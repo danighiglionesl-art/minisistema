@@ -64,9 +64,11 @@
     // Filtros Seguimiento de Presupuestos
     quotesSearch: '',
     quotesStatusFilter: 'ALL',
-    // Gestión comercios / usuarios / AFIP
+    // Gestión comercios / usuarios / módulos / AFIP
     managingUsersSlug: null,
     managingUsersList: [],
+    managingModulesSlug: null,
+    managingModulesSelected: {},
     afipSelectedSlug: 'minisistema',
     afipTenantInfo: null,
     usersSearch: '',
@@ -1212,6 +1214,62 @@
       );
     }
 
+    if (STATE_SA.managingModulesSlug) {
+      var targetModTenant = tenants.find(function (t) {
+        return t.slug === STATE_SA.managingModulesSlug;
+      });
+      var allCommercialMods = (STATE_SA.data && STATE_SA.data.commercialModules) || [];
+      var modTreeHtml = allCommercialMods
+        .map(function (m) {
+          var subs = getModuleSubmodules(m);
+          var selSubs = subs.filter(function (s) {
+            return Boolean(STATE_SA.managingModulesSelected[s.key]);
+          });
+          var allOn = subs.length > 0 && selSubs.length === subs.length;
+          var someOn = selSubs.length > 0;
+          return (
+            '<div style="border:1px solid rgba(17,45,58,0.14);border-radius:10px;padding:0.65rem 0.85rem;background:' +
+            (someOn ? 'rgba(86,215,161,0.06)' : '#fff') +
+            ';">' +
+              '<label style="display:flex;align-items:center;gap:0.5rem;font-weight:800;color:#112D3A;cursor:pointer;margin-bottom:0.4rem;">' +
+                '<input type="checkbox" data-tm-mod-chk="' + esc(m.key) + '" ' + (allOn ? 'checked' : '') + '>' +
+                '<span>' + esc(m.name) + '</span>' +
+                '<small style="margin-left:auto;font-weight:700;color:#0f766e;">' + selSubs.length + '/' + subs.length + '</small>' +
+              '</label>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0.3rem 0.65rem;padding-left:1.35rem;">' +
+                subs
+                  .map(function (s) {
+                    var on = Boolean(STATE_SA.managingModulesSelected[s.key]);
+                    return (
+                      '<label style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem;color:#334155;cursor:pointer;">' +
+                        '<input type="checkbox" data-tm-sub-chk="' + esc(s.key) + '" data-tm-parent="' + esc(m.key) + '" ' + (on ? 'checked' : '') + '>' +
+                        '<span>' + esc(s.name) + '</span>' +
+                      '</label>'
+                    );
+                  })
+                  .join('') +
+              '</div>' +
+            '</div>'
+          );
+        })
+        .join('');
+
+      return (
+        '<div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:1rem;">' +
+            '<h3 style="margin:0;">🧩 Gestionar Módulos Habilitados — ' +
+              esc(targetModTenant ? targetModTenant.fantasy_name : STATE_SA.managingModulesSlug) +
+            '</h3>' +
+            '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+              '<button type="button" class="ms-sa-btn" id="ms-sa-save-tmods-btn">💾 Guardar Módulos</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-sa-back-tenants-mods">← Volver a Comercios</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:grid;gap:0.65rem;">' + modTreeHtml + '</div>' +
+        '</div>'
+      );
+    }
+
     var cards = tenants
       .map(function (t) {
         var sub = t.subscription || {};
@@ -1382,6 +1440,11 @@
           '<button type="button" class="ms-sa-btn ms-sa-btn--dark" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-manage-users="' +
           esc(t.slug) +
           '">👥 Admin / Usuarios</button>' +
+          (t.is_base
+            ? ''
+            : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-manage-modules="' +
+              esc(t.slug) +
+              '">🧩 Módulos</button>') +
           '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-open-afip-tenant="' +
           esc(t.slug) +
           '">🏛️ Credenciales AFIP</button>' +
@@ -1756,7 +1819,7 @@
         var allChecked = totCnt > 0 && selCnt === totCnt;
         var someChecked = selCnt > 0;
         var isExpanded = Boolean(STATE_SA.expandedModules[m.key]);
-        var isFreePriceMod = m.key === 'minisistema_medida';
+        var isFreePriceMod = m.key === 'minisistema_medida' || m.key === 'mega_sistemas';
         var modDisplayPrice = someChecked ? bInfo.selectedBaseSum : bInfo.catalogSum;
         var modDisc = bInfo.discountPct;
 
@@ -3370,7 +3433,7 @@
         if (cntSpan) cntSpan.textContent = b.selectedSubsCount + '/' + b.totalSubsCount;
 
         var pNote = bodyEl.querySelector('[data-tree-partial-note="' + b.key + '"]');
-        var isFreeMod = b.key === 'minisistema_medida';
+        var isFreeMod = b.key === 'minisistema_medida' || b.key === 'mega_sistemas';
         if (pNote) {
           var cajaTagLive =
             b.key === 'facturacion' && STATE_SA.selectedSubmodules['facturacion:caja']
@@ -3561,8 +3624,8 @@
           if (sChk) sChk.checked = nextVal;
         });
         syncIndeterminateAndDomTotals();
-        if (mKey === 'minisistema_medida' && nextVal) {
-          var freeInp = bodyEl.querySelector('[data-cfg-mod-price="minisistema_medida"]');
+        if ((mKey === 'minisistema_medida' || mKey === 'mega_sistemas') && nextVal) {
+          var freeInp = bodyEl.querySelector('[data-cfg-mod-price="' + mKey + '"]');
           if (freeInp) {
             freeInp.disabled = false;
             freeInp.focus();
@@ -3576,11 +3639,12 @@
     bodyEl.querySelectorAll('[data-tree-sub-chk]').forEach(function (sChk) {
       sChk.addEventListener('change', function () {
         var sKey = sChk.getAttribute('data-tree-sub-chk');
+        var parentMod = sChk.getAttribute('data-parent-mod') || '';
         var nextVal = Boolean(sChk.checked);
         STATE_SA.selectedSubmodules[sKey] = nextVal;
         syncIndeterminateAndDomTotals();
-        if (sKey === 'minisistema_medida' && nextVal) {
-          var freeSubInp = bodyEl.querySelector('[data-cfg-sub-price="minisistema_medida"]') || bodyEl.querySelector('[data-cfg-mod-price="minisistema_medida"]');
+        if ((parentMod === 'minisistema_medida' || parentMod === 'mega_sistemas') && nextVal) {
+          var freeSubInp = bodyEl.querySelector('[data-cfg-sub-price="' + sKey + '"]') || bodyEl.querySelector('[data-cfg-mod-price="' + parentMod + '"]');
           if (freeSubInp) {
             freeSubInp.disabled = false;
             freeSubInp.focus();
@@ -4319,6 +4383,107 @@
         }
       });
     });
+
+    // Gestión de Módulos Habilitados de un comercio existente
+    bodyEl.querySelectorAll('[data-manage-modules]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var slug = btn.getAttribute('data-manage-modules');
+        var tenants = (STATE_SA.data && STATE_SA.data.tenants) || [];
+        var targetT = tenants.find(function (t) { return t.slug === slug; });
+        if (!targetT) return;
+        var enList = Array.isArray(targetT.enabled_modules) ? targetT.enabled_modules : [];
+        var enSet = {};
+        enList.forEach(function (k) { enSet[String(k || '').trim().toLowerCase()] = true; });
+        var selMap = {};
+        ((STATE_SA.data && STATE_SA.data.commercialModules) || []).forEach(function (m) {
+          var subs = getModuleSubmodules(m);
+          var hasAnyChild = subs.some(function (s) {
+            return enSet[s.key.toLowerCase()] || (s.key === 'facturacion:caja' && enList.some(function (ek) { return /^facturacion:caja\d+$/i.test(ek); }));
+          });
+          subs.forEach(function (s) {
+            var isCaja = s.key === 'facturacion:caja';
+            var hasSub = isCaja
+              ? enList.some(function (ek) { return /^facturacion:caja\d+$/i.test(ek); }) || Boolean(enSet['facturacion:caja'])
+              : Boolean(enSet[s.key.toLowerCase()]);
+            if (hasSub || (!hasAnyChild && enSet[m.key.toLowerCase()])) {
+              selMap[s.key] = true;
+            }
+          });
+        });
+        STATE_SA.managingUsersSlug = null;
+        STATE_SA.managingModulesSlug = slug;
+        STATE_SA.managingModulesSelected = selMap;
+        renderContent();
+      });
+    });
+
+    var backFromMods = bodyEl.querySelector('#ms-sa-back-tenants-mods');
+    if (backFromMods) {
+      backFromMods.addEventListener('click', function () {
+        STATE_SA.managingModulesSlug = null;
+        renderContent();
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-tm-mod-chk]').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        var mKey = chk.getAttribute('data-tm-mod-chk');
+        var mod = ((STATE_SA.data && STATE_SA.data.commercialModules) || []).find(function (x) { return x.key === mKey; });
+        if (!mod) return;
+        var nextVal = Boolean(chk.checked);
+        getModuleSubmodules(mod).forEach(function (s) {
+          STATE_SA.managingModulesSelected[s.key] = nextVal;
+        });
+        renderContent();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-tm-sub-chk]').forEach(function (sChk) {
+      sChk.addEventListener('change', function () {
+        var sKey = sChk.getAttribute('data-tm-sub-chk');
+        STATE_SA.managingModulesSelected[sKey] = Boolean(sChk.checked);
+        renderContent();
+      });
+    });
+
+    var saveTenantModsBtn = bodyEl.querySelector('#ms-sa-save-tmods-btn');
+    if (saveTenantModsBtn) {
+      saveTenantModsBtn.addEventListener('click', async function () {
+        var slug = STATE_SA.managingModulesSlug;
+        if (!slug) return;
+        var allMods = (STATE_SA.data && STATE_SA.data.commercialModules) || [];
+        var selectedSubKeys = [];
+        var selectedModKeys = [];
+        allMods.forEach(function (m) {
+          var subs = getModuleSubmodules(m);
+          var anyOn = false;
+          subs.forEach(function (s) {
+            if (STATE_SA.managingModulesSelected[s.key]) {
+              selectedSubKeys.push(s.key);
+              anyOn = true;
+            }
+          });
+          if (anyOn) selectedModKeys.push(m.key);
+        });
+        saveTenantModsBtn.disabled = true;
+        saveTenantModsBtn.textContent = '⏳ Guardando...';
+        var res = await apiSuperAdmin('POST', {
+          action: 'update_tenant',
+          slug: slug,
+          commercialModuleKeys: selectedModKeys,
+          selectedSubmoduleKeys: selectedSubKeys
+        });
+        saveTenantModsBtn.disabled = false;
+        saveTenantModsBtn.textContent = '💾 Guardar Módulos';
+        if (res && res.ok) {
+          showFeedback('Módulos de "' + slug + '" actualizados (' + selectedModKeys.length + ' módulos · ' + selectedSubKeys.length + ' submódulos).', false);
+          STATE_SA.managingModulesSlug = null;
+          await reloadSuperAdminData(true);
+        } else {
+          showFeedback((res && res.message) || 'No se pudieron actualizar los módulos.', true);
+        }
+      });
+    }
 
     // Tab Credenciales AFIP + Secretos
     bodyEl.querySelectorAll('[data-open-afip-tenant]').forEach(function (btn) {

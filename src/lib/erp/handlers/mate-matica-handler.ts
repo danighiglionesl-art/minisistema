@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -29,12 +30,12 @@ export async function handleErpMateMatica(
   const session =
     extractErpSessionFromRequest(req, tenant.slug) ||
     extractErpSessionFromRequest(req, "minisistema");
-  if (!isGeneralAdmin(session)) {
+  if (!canSessionAccessTenantModule(session, tenant, ["minisistema_medida:mate_matica", "minisistema_medida"])) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema para gestionar Mate-Mática.",
+          "Acceso no autorizado al módulo Mate-Mática. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

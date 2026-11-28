@@ -268,6 +268,38 @@ const ALL_SYSTEM_MODULES = [
       { key: 'academias:config', label: 'Configuración, Opcionales y Portal', selector: '#sec-menu-academias [data-ac-sub="config"]', sections: [] }
     ]
   },
+  {
+    key: 'minisistema_medida',
+    label: 'MiniSistemas a Medida',
+    sections: ['sec-menu-minisistemas-medida', 'sec-minisistemas-medida-detail'],
+    submodules: [
+      { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica', selector: '', sections: [] }
+    ]
+  },
+  {
+    key: 'mega_sistemas',
+    label: 'Mega Sistemas',
+    sections: [
+      'sec-menu-megasistemas',
+      'sec-menu-reikionline',
+      'sec-reikionline-detail',
+      'sec-menu-feriarte',
+      'sec-feriarte-detail',
+      'sec-menu-doncontador',
+      'sec-doncontador-detail',
+      'sec-menu-bibliotecaroncedo',
+      'sec-bibliotecaroncedo-detail',
+      'sec-menu-appcadi',
+      'sec-appcadi-detail'
+    ],
+    submodules: [
+      { key: 'mega_sistemas:reikionline', label: 'ReikiOnLine', selector: '#ms-megasistemas-grid [data-mega-sub="reikionline"]', sections: ['sec-menu-reikionline', 'sec-reikionline-detail'] },
+      { key: 'mega_sistemas:feriarte', label: 'FeriARTE', selector: '#ms-megasistemas-grid [data-mega-sub="feriarte"]', sections: ['sec-menu-feriarte', 'sec-feriarte-detail'] },
+      { key: 'mega_sistemas:doncontador', label: 'Don Contador', selector: '#ms-megasistemas-grid [data-mega-sub="doncontador"]', sections: ['sec-menu-doncontador', 'sec-doncontador-detail'] },
+      { key: 'mega_sistemas:bibliotecaroncedo', label: 'Biblioteca Roncedo', selector: '#ms-megasistemas-grid [data-mega-sub="bibliotecaroncedo"]', sections: ['sec-menu-bibliotecaroncedo', 'sec-bibliotecaroncedo-detail'] },
+      { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] }
+    ]
+  },
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
@@ -1550,6 +1582,51 @@ function getUserAllowedModules(username) {
   }
   return [...DEFAULT_MODULE_KEYS];
 }
+
+// Helper unificado para todos los módulos (actuales y futuros) controlados desde Administrador General
+window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
+  const cleanMod = String(modKey || '').trim().toLowerCase();
+  const cleanSub = String(subKey || '').trim().toLowerCase();
+  const curUser = STATE.currentUser || null;
+  const uKey = String(curUser?.username || '').trim().toLowerCase();
+  const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+  if (isBaseTenant && (uKey === 'danielg' || uKey === 'danielg@minisistema.com.ar')) {
+    return true;
+  }
+  if (!curUser || !uKey) return false;
+
+  const tenantModsRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+    ? ACTIVE_BRAND.enabledModules
+    : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+      ? window.__ERP_TENANT_BOOT__.enabledModules
+      : [];
+  const tenantMods = tenantModsRaw.map((k) => String(k || '').trim().toLowerCase());
+  const tenantSet = new Set(tenantMods);
+
+  if (!isBaseTenant) {
+    if (tenantMods.length === 0) return false;
+    if (cleanSub) {
+      const hasAnyChild = cleanMod && tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
+      const tenantHasSub =
+        tenantSet.has(cleanSub) || (cleanMod && tenantSet.has(cleanMod) && !hasAnyChild);
+      if (!tenantHasSub) return false;
+    } else if (cleanMod) {
+      const tenantHasMod =
+        tenantSet.has(cleanMod) || tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
+      if (!tenantHasMod) return false;
+    }
+  } else {
+    // En MiniSistema Base, si no es @danielg, respetar los módulos asignados al usuario
+    if (!cleanMod && !cleanSub) return false;
+  }
+
+  if (isErpAdminUser(curUser)) return true;
+  const userAllowed = new Set(getUserAllowedModules(uKey).map((k) => String(k || '').trim().toLowerCase()));
+  if (cleanSub) {
+    return userAllowed.has(cleanSub) || (cleanMod && userAllowed.has(cleanMod));
+  }
+  return !cleanMod || userAllowed.has(cleanMod) || Array.from(userAllowed).some((k) => k.startsWith(`${cleanMod}:`));
+};
 
 function applyUserAllowedModules(user) {
   const uKey = String(user?.username || STATE.currentUser?.username || '').toLowerCase();

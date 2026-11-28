@@ -151,6 +151,9 @@
   }
 
   function isGeneralAdmin() {
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('minisistema_medida'));
+    }
     var isBaseTenant = Boolean(
       (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) ||
         (window.ERP_BRAND && window.ERP_BRAND.isBase)

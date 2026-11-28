@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import { getPlatformSupabase } from "../supabase-server";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -45,12 +46,12 @@ export async function handleErpDonContador(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!isGeneralAdmin(session)) {
+  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:doncontador"])) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema para gestionar Don Contador.",
+          "Acceso no autorizado al módulo Don Contador. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

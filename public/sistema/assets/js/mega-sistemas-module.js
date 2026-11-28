@@ -90,7 +90,6 @@
       (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) ||
         (window.ERP_BRAND && window.ERP_BRAND.isBase)
     );
-    if (!isBaseTenant) return false;
     var user =
       typeof window.__MS_GET_ACTIVE_USER__ === 'function'
         ? window.__MS_GET_ACTIVE_USER__()
@@ -108,7 +107,27 @@
     }
     if (!user || !user.username) return false;
     var u = String(user.username).trim().toLowerCase();
-    return u === 'danielg' || u === 'danielg@minisistema.com.ar';
+    if (isBaseTenant && (u === 'danielg' || u === 'danielg@minisistema.com.ar')) {
+      return true;
+    }
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('mega_sistemas'));
+    }
+    var bootMods =
+      (window.ERP_BRAND && window.ERP_BRAND.enabledModules) ||
+      (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.enabledModules) ||
+      [];
+    return Array.isArray(bootMods) && bootMods.some(function (k) {
+      var s = String(k || '').toLowerCase();
+      return s === 'mega_sistemas' || s.indexOf('mega_sistemas:') === 0;
+    });
+  }
+
+  function isMegaSubAllowed(subKey) {
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('mega_sistemas', 'mega_sistemas:' + subKey));
+    }
+    return isGeneralAdmin();
   }
 
   function hideAllErpSections() {
@@ -163,7 +182,10 @@
   function renderSubmodulesGrid() {
     var grid = document.getElementById('ms-megasistemas-grid');
     if (!grid) return;
-    grid.innerHTML = SUBMODULES.map(function (m) {
+    var visibleSubs = SUBMODULES.filter(function (m) {
+      return isMegaSubAllowed(m.key);
+    });
+    grid.innerHTML = visibleSubs.map(function (m) {
       return (
         '<article class="module-card" role="button" tabindex="0" data-mega-sub="' + esc(m.key) + '">' +
           '<div class="module-icon" aria-hidden="true">' +

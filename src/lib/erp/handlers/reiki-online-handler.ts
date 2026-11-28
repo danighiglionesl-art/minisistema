@@ -3,6 +3,7 @@ import { extractErpSessionFromRequest } from "../erp-session";
 import { getTenantDoc, putTenantDoc } from "../supabase-server";
 import { ensureBaseMiniSistemaTenant } from "../tenant-service";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -951,12 +952,12 @@ export async function handleErpReikiOnline(
   const session =
     extractErpSessionFromRequest(req, tenant.slug) ||
     extractErpSessionFromRequest(req, "minisistema");
-  if (!isGeneralAdmin(session)) {
+  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:reikionline"])) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema para gestionar Reiki online.",
+          "Acceso no autorizado al módulo ReikiOnLine. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

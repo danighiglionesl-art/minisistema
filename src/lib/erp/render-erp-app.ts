@@ -434,9 +434,16 @@ export function renderErpHtmlResponse(params: {
     const hasMod = (prefix: string) =>
       tenant.is_base ||
       enabledList.some((k) => k === prefix || String(k).startsWith(`${prefix}:`));
+    const hasExactOrUnscoped = (parent: string, subKey: string) => {
+      if (tenant.is_base) return true;
+      const full = `${parent}:${subKey}`;
+      if (enabledList.includes(full)) return true;
+      const hasAnyChild = enabledList.some((k) => String(k).startsWith(`${parent}:`));
+      return enabledList.includes(parent) && !hasAnyChild;
+    };
 
     const extraScripts: string[] = [];
-    // Panel Maestro Único y productos globales exclusivos de MiniSistema Base (www.minisistema.com.ar/sistema)
+    // Panel Maestro Único y productos globales de MiniSistema Base (www.minisistema.com.ar/sistema)
     if (tenant.is_base) {
       extraScripts.push(`/sistema/assets/js/superadmin-panel.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/mega-sistemas-module.js?v=${assetVer}`);
@@ -449,34 +456,60 @@ export function renderErpHtmlResponse(params: {
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/club-fidel-module.js?v=${assetVer}`);
     }
+    if (hasMod("mega_sistemas")) {
+      extraScripts.push(`/sistema/assets/js/mega-sistemas-module.js?v=${assetVer}`);
+    }
+    if (hasExactOrUnscoped("mega_sistemas", "reikionline") || hasMod("reikionline")) {
+      extraScripts.push(`/sistema/assets/js/reiki-online-module.js?v=${assetVer}`);
+    }
+    if (hasExactOrUnscoped("mega_sistemas", "feriarte") || hasMod("feriarte")) {
+      extraScripts.push(`/sistema/assets/js/feriarte-module.js?v=${assetVer}`);
+    }
+    if (hasExactOrUnscoped("mega_sistemas", "doncontador") || hasMod("doncontador")) {
+      extraScripts.push(`/sistema/assets/js/don-contador-module.js?v=${assetVer}`);
+    }
+    if (
+      hasExactOrUnscoped("mega_sistemas", "bibliotecaroncedo") ||
+      hasMod("biblioteca_roncedo") ||
+      hasMod("roncedo")
+    ) {
+      extraScripts.push(`/sistema/assets/js/biblioteca-roncedo-module.js?v=${assetVer}`);
+    }
+    if (
+      hasExactOrUnscoped("mega_sistemas", "appcadi") ||
+      hasMod("appcadi") ||
+      hasMod("cadi")
+    ) {
+      extraScripts.push(`/sistema/assets/js/appcadi-module.js?v=${assetVer}`);
+    }
     if (hasMod("club_fidel") || hasMod("clubfidel")) {
       extraScripts.push(`/sistema/assets/js/club-fidel-module.js?v=${assetVer}`);
     }
     if (hasMod("campo_directo") || hasMod("campodirecto")) {
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
     }
-    if (hasMod("appcadi") || hasMod("cadi")) {
-      extraScripts.push(`/sistema/assets/js/appcadi-module.js?v=${assetVer}`);
-    }
     if (hasMod("minisistema_medida")) {
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
     }
-    if (hasMod("biblioteca_roncedo") || hasMod("roncedo")) {
-      extraScripts.push(`/sistema/assets/js/biblioteca-roncedo-module.js?v=${assetVer}`);
-    }
-    if (hasMod("cv") || hasMod("personal")) {
+    if (hasMod("cv") || hasMod("personal") || hasMod("administracion_personal")) {
       extraScripts.push(`/sistema/assets/js/cv-module.js?v=${assetVer}`);
     }
-    if (hasMod("asistencia") || hasMod("personal")) {
+    if (hasMod("asistencia") || hasMod("personal") || hasMod("administracion_personal") || hasMod("cv")) {
       extraScripts.push(`/sistema/assets/js/asistencia-module.js?v=${assetVer}`);
     }
-    if (hasMod("personal") || hasMod("cv") || hasMod("asistencia")) {
+    if (hasMod("personal") || hasMod("administracion_personal") || hasMod("cv") || hasMod("asistencia")) {
       extraScripts.push(`/sistema/assets/js/personal-module.js?v=${assetVer}`);
     }
-    if (hasMod("turnos")) {
+    if (hasMod("turnos") || hasMod("gestion_consultorios")) {
       extraScripts.push(`/sistema/assets/js/turnos-module.js?v=${assetVer}`);
     }
-    if (hasMod("consultorios")) {
+    if (
+      hasMod("consultorios") ||
+      hasMod("gestion_consultorios") ||
+      hasMod("turnos") ||
+      hasMod("historia_clinica") ||
+      hasMod("laboratorio")
+    ) {
       extraScripts.push(`/sistema/assets/js/gestion-consultorios-module.js?v=${assetVer}`);
     }
     if (

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { extractErpSessionFromRequest } from "../erp-session";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -82,12 +83,17 @@ export async function handleErpBibliotecaRoncedo(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!isGeneralAdmin(session)) {
+  if (
+    !canSessionAccessTenantModule(session, tenant, [
+      "mega_sistemas:bibliotecaroncedo",
+      "biblioteca_roncedo",
+    ])
+  ) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema (@danielg) para gestionar Biblioteca Roncedo.",
+          "Acceso no autorizado al módulo Biblioteca Roncedo. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

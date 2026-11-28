@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import { getPlatformSupabase } from "../supabase-server";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -31,12 +32,12 @@ export async function handleErpFeriarte(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!isGeneralAdmin(session)) {
+  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:feriarte"])) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema para gestionar FeriARTE.",
+          "Acceso no autorizado al módulo FeriARTE. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

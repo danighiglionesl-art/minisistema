@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import { getTenantDoc, putTenantDoc } from "../supabase-server";
 import {
+  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -483,12 +484,12 @@ export async function handleErpAppCadi(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!isGeneralAdmin(session)) {
+  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:appcadi", "appcadi"])) {
     return NextResponse.json(
       {
         ok: false,
         message:
-          "Acceso exclusivo del Administrador General de MiniSistema para gestionar AppCaDi.",
+          "Acceso no autorizado al módulo AppCaDi. Habilitalo desde el Administrador General.",
       },
       { status: 403 }
     );

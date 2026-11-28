@@ -387,6 +387,13 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "ayuda:manual_usuario",
   "ayuda:reporte_mejoras",
   "minisistema_medida",
+  "minisistema_medida:mate_matica",
+  "mega_sistemas",
+  "mega_sistemas:reikionline",
+  "mega_sistemas:feriarte",
+  "mega_sistemas:doncontador",
+  "mega_sistemas:bibliotecaroncedo",
+  "mega_sistemas:appcadi",
   "campo_directo",
   "campo_directo:cotizaciones",
   "campo_directo:catalogo",
@@ -871,12 +878,35 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
   },
   {
     key: "minisistema_medida",
-    name: "Minisistema a medida",
-    description: "Desarrollo y gestión de MiniSistema personalizado a medida con precio de colocación libre al tildarlo.",
+    name: "MiniSistemas a Medida",
+    description: "Desarrollo y gestión de MiniSistemas personalizados a medida (como Mate-Matica y desarrollos a medida) con precio de colocación libre al tildarlo.",
     defaultMonthlyArs: 0,
-    erpModuleKeys: ["minisistema_medida"],
+    erpModuleKeys: ["minisistema_medida", "minisistema_medida:mate_matica"],
     submodules: [
-      { key: "minisistema_medida", name: "Minisistema a medida (Precio libre)", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida:mate_matica", name: "Mate-Matica", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida", name: "MiniSistema a medida (Precio libre)", defaultMonthlyArs: 0 },
+    ],
+  },
+  {
+    key: "mega_sistemas",
+    name: "Mega Sistemas",
+    description:
+      "Ecosistema de Mega Sistemas integrados y gestionados desde MiniSistema: ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo y AppCadi (precio libre configurable por opción).",
+    defaultMonthlyArs: 0,
+    erpModuleKeys: [
+      "mega_sistemas",
+      "mega_sistemas:reikionline",
+      "mega_sistemas:feriarte",
+      "mega_sistemas:doncontador",
+      "mega_sistemas:bibliotecaroncedo",
+      "mega_sistemas:appcadi",
+    ],
+    submodules: [
+      { key: "mega_sistemas:reikionline", name: "ReikiOnLine", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:feriarte", name: "FeriARTE", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:doncontador", name: "Don Contador", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:bibliotecaroncedo", name: "Biblioteca Roncedo", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:appcadi", name: "AppCadi", defaultMonthlyArs: 0 },
     ],
   },
 ];
@@ -905,6 +935,39 @@ export interface ErpPricingConfigRecord {
   }>;
   currency: "ARS";
   updated_at?: string;
+}
+
+export function canSessionAccessTenantModule(
+  session: { username: string; role: string } | null,
+  tenant: ErpTenantRecord,
+  requiredKeys: string[]
+): boolean {
+  if (!session) return false;
+  const user = String(session.username || "").trim().toLowerCase();
+  if (
+    user === GENERAL_ADMIN_USERNAME ||
+    normalizeErpRole(session.role, user) === "Administrador General"
+  ) {
+    return true;
+  }
+  const enabled = Array.isArray(tenant?.enabled_modules)
+    ? tenant.enabled_modules.map((k) => String(k || "").trim().toLowerCase())
+    : [];
+  if (enabled.length === 0) return false;
+  const enabledSet = new Set(enabled);
+  for (const rawKey of requiredKeys) {
+    const clean = String(rawKey || "").trim().toLowerCase();
+    if (!clean) continue;
+    if (enabledSet.has(clean)) return true;
+    // Si está habilitado el módulo contenedor sin submódulos específicos, también autorizar
+    const colonIdx = clean.indexOf(":");
+    if (colonIdx > 0) {
+      const parent = clean.slice(0, colonIdx);
+      const hasAnyChild = enabled.some((k) => k.startsWith(`${parent}:`));
+      if (enabledSet.has(parent) && !hasAnyChild) return true;
+    }
+  }
+  return false;
 }
 
 export function normalizeErpRole(rawRole: unknown, username = ""): ErpUserRole {
@@ -1065,8 +1128,15 @@ export function expandCommercialToErpModules(
   }
 
   for (const raw of rawCleaned) {
-    if (ALL_ERP_MODULE_KEYS.includes(raw) || /^facturacion:caja\d+$/.test(raw)) {
+    if (
+      ALL_ERP_MODULE_KEYS.includes(raw) ||
+      /^facturacion:caja\d+$/.test(raw) ||
+      /^mega_sistemas:[a-z0-9_-]+$/.test(raw) ||
+      /^minisistema_medida:[a-z0-9_-]+$/.test(raw)
+    ) {
       out.add(raw);
+      if (raw.startsWith("mega_sistemas:")) out.add("mega_sistemas");
+      if (raw.startsWith("minisistema_medida:")) out.add("minisistema_medida");
     }
   }
   return Array.from(out);
