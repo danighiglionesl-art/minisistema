@@ -70,11 +70,18 @@
   }
 
   function isModuleAllowed() {
-    var allowed = window.__ERP_SESSION__ && window.__ERP_SESSION__.modules;
-    if (!allowed || !Array.isArray(allowed)) return true;
-    var user = (window.__ERP_SESSION__ && window.__ERP_SESSION__.username || '').toLowerCase();
-    if (user === 'danielg' || user === 'admin') return true;
-    return allowed.indexOf('campo_directo') >= 0 || allowed.indexOf('campodirecto') >= 0;
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('campo_directo'));
+    }
+    var user = typeof window.__MS_GET_ACTIVE_USER__ === 'function' ? window.__MS_GET_ACTIVE_USER__() : null;
+    if (!user || !user.username) return false;
+    var uName = String(user.username || '').trim().toLowerCase();
+    if (uName === 'danielg') return true;
+    var allowed = Array.isArray(user.modules) ? user.modules : [];
+    return allowed.some(function (k) {
+      var s = String(k || '').toLowerCase();
+      return s === 'campo_directo' || s === 'campodirecto' || s.indexOf('campo_directo:') === 0;
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -116,10 +123,22 @@
      SECCIÓN 1: INYECCIÓN DE LA TARJETA PRINCIPAL EN #sec-inicio
      -------------------------------------------------------------------------- */
   function injectHomeCard() {
-    if (!isModuleAllowed()) return;
+    var allowed = isModuleAllowed();
+    var existing = document.getElementById('ms-campo-directo-home-card');
+    if (!allowed) {
+      if (existing) {
+        existing.hidden = true;
+        existing.style.display = 'none';
+      }
+      return;
+    }
+    if (existing) {
+      existing.hidden = false;
+      existing.style.display = '';
+      return;
+    }
     var inicioGrid = document.querySelector('#sec-inicio .modules-grid');
     if (!inicioGrid) return;
-    if (document.getElementById('ms-campo-directo-home-card')) return;
 
     var card = document.createElement('article');
     card.id = 'ms-campo-directo-home-card';

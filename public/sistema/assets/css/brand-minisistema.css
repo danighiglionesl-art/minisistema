@@ -448,7 +448,7 @@ html[data-tenant="casanueva"] .verificador-speech-bubble p strong {
   align-items: stretch !important;
 }
 
-.modules-grid > .module-card {
+.modules-grid > .module-card:not([hidden]) {
   min-height: 158px !important;
   height: 100% !important;
   min-width: 0 !important;
@@ -457,6 +457,11 @@ html[data-tenant="casanueva"] .verificador-speech-bubble p strong {
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
+}
+
+.modules-grid > .module-card[hidden],
+.module-card[hidden] {
+  display: none !important;
 }
 
 html[data-brand="minisistema"] .module-icon {

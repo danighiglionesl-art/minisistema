@@ -1619,13 +1619,20 @@ function updateTopbarUserDisplay(user) {
 function getUserAllowedModules(username) {
   const uKey = String(username || STATE.currentUser?.username || '').toLowerCase();
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return [...DEFAULT_MODULE_KEYS];
+  const currUserMatches =
+    STATE.currentUser &&
+    String(STATE.currentUser.username || '').toLowerCase() === uKey &&
+    Array.isArray(STATE.currentUser.modules);
   const dir = ADMIN_DIRECTORY[uKey];
-  if (dir && Array.isArray(dir.modules) && dir.modules.length > 0) {
-    const expanded = expandUserModulesWithDefaults(dir.modules);
+  const rawMods = currUserMatches
+    ? STATE.currentUser.modules
+    : (dir && Array.isArray(dir.modules) ? dir.modules : null);
+  if (Array.isArray(rawMods)) {
+    const expanded = rawMods.length > 0 ? expandUserModulesWithDefaults(rawMods) : [];
     const mods = new Set([...expanded, 'perfil', 'ayuda', 'ayuda:manual_usuario', 'ayuda:reporte_mejoras', 'manual_usuario']);
     return Array.from(mods);
   }
-  return [...DEFAULT_MODULE_KEYS];
+  return [...STANDARD_DEFAULT_MODULE_KEYS];
 }
 
 // Helper unificado para todos los módulos (actuales y futuros) controlados desde Administrador General
@@ -1695,25 +1702,31 @@ function applyUserAllowedModules(user) {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
     if (modKey === 'crm') {
-      // Todos los usuarios (en MiniSistema y en cada cliente, incluido @danielg en CasaNuevaERP)
-      // pueden ingresar al CRM: en clientes se muestra en modo solo consulta filtrado por equipo y módulos;
-      // la gestión/solución completa queda exclusiva de MiniSistema Base (@danielg).
-      card.hidden = false;
+      // En clientes, todos los usuarios acceden al CRM en modo equipo.
+      // En MiniSistema Base, solo el Administrador General (@danielg) o usuarios con permiso explícito 'crm'.
+      const hideCrm = isBaseTenant && !isGenAdmin && !allowed.has('crm');
+      card.hidden = hideCrm;
+      card.style.display = hideCrm ? 'none' : '';
       return;
     }
     if (hasTenantRestriction && !tenantModSet.has(modKey)) {
       card.hidden = true;
+      card.style.display = 'none';
       return;
     }
-    card.hidden = !isPrimary && !allowed.has(modKey);
+    const hideMod = !isPrimary && !allowed.has(modKey);
+    card.hidden = hideMod;
+    card.style.display = hideMod ? 'none' : '';
   });
   ALL_SYSTEM_MODULES.forEach((mod) => {
     if (!Array.isArray(mod.submodules)) return;
     mod.submodules.forEach((sub) => {
       if (!sub.selector) return;
       const tenantBlockedSub = hasTenantRestriction && !tenantModSet.has(sub.key);
+      const hideSub = tenantBlockedSub || (!isPrimary && (!allowed.has(mod.key) || !allowed.has(sub.key)));
       document.querySelectorAll(sub.selector).forEach((el) => {
-        el.hidden = tenantBlockedSub || (!isPrimary && (!allowed.has(mod.key) || !allowed.has(sub.key)));
+        el.hidden = hideSub;
+        el.style.display = hideSub ? 'none' : '';
       });
     });
   });
