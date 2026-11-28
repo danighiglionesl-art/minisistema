@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
-import { getTenantDoc, putTenantDoc } from "../supabase-server";
+import {
+  canSessionAccessTenantModuleAsync,
+  getTenantDoc,
+  putTenantDoc,
+} from "../supabase-server";
 import { ensureBaseMiniSistemaTenant } from "../tenant-service";
 import {
-  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -952,7 +955,7 @@ export async function handleErpReikiOnline(
   const session =
     extractErpSessionFromRequest(req, tenant.slug) ||
     extractErpSessionFromRequest(req, "minisistema");
-  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:reikionline"])) {
+  if (!(await canSessionAccessTenantModuleAsync(session, tenant, ["mega_sistemas:reikionline"]))) {
     return NextResponse.json(
       {
         ok: false,

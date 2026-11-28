@@ -1,6 +1,12 @@
 import zlib from "node:zlib";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { ErpTenantRecord, ErpUserRecord } from "./types";
+import {
+  canSessionAccessTenantModule,
+  GENERAL_ADMIN_USERNAME,
+  normalizeErpRole,
+  type ErpTenantRecord,
+  type ErpUserRecord,
+} from "./types";
 
 const HEAVY_DOC_KEYS = new Set([
   "catalog_db",
@@ -1302,4 +1308,68 @@ export async function markCatalogDeltasCompacted(
   });
   if (error) return 0;
   return Number(data || 0);
+}
+
+/**
+ * Validación unificada Backend (tenant + permisos granulares del usuario en users_db):
+ * - @danielg (Administrador General) siempre tiene acceso total.
+ * - En MiniSistema Base (tenant.is_base): un usuario delegado (no @danielg) SOLO accede
+ *   si el módulo/submódulo requerido figura explícitamente en su registro de usuario (`uRec.modules`).
+ * - En comercios clientes (!tenant.is_base): primero verifica que el tenant tenga contratado el módulo
+ *   y luego valida permisos del usuario (Administrador del comercio o permiso explícito en `uRec.modules`).
+ */
+export async function canSessionAccessTenantModuleAsync(
+  session: { username: string; role: string } | null,
+  tenant: ErpTenantRecord,
+  requiredKeys: string[]
+): Promise<boolean> {
+  if (!session) return false;
+  const uLower = String(session.username || "").trim().toLowerCase();
+  if (
+    uLower === GENERAL_ADMIN_USERNAME ||
+    normalizeErpRole(session.role, uLower) === "Administrador General"
+  ) {
+    return true;
+  }
+
+  // En comercios clientes, el tenant debe tener habilitado el módulo
+  if (!tenant.is_base && !canSessionAccessTenantModule(session, tenant, requiredKeys)) {
+    return false;
+  }
+
+  let users: ErpUserRecord[] = [];
+  try {
+    users = await listTenantUsersFromDb(tenant);
+  } catch {
+    return false;
+  }
+
+  const uRec = users.find((u) => String(u.username || "").trim().toLowerCase() === uLower);
+  if (!uRec || uRec.active === false) {
+    return false;
+  }
+
+  const userMods = Array.isArray(uRec.modules)
+    ? uRec.modules.map((k) => String(k || "").trim().toLowerCase()).filter(Boolean)
+    : [];
+  const userSet = new Set(userMods);
+
+  const normRole = normalizeErpRole(uRec.role, uLower);
+  // En comercios clientes, el Administrador del comercio hereda acceso a los módulos habilitados del comercio
+  if (!tenant.is_base && normRole === "Administrador" && userMods.length === 0) {
+    return true;
+  }
+
+  for (const rawKey of requiredKeys) {
+    const clean = String(rawKey || "").trim().toLowerCase();
+    if (!clean) continue;
+    if (userSet.has(clean)) return true;
+    const colonIdx = clean.indexOf(":");
+    if (colonIdx > 0) {
+      const parent = clean.slice(0, colonIdx);
+      const hasAnyChild = userMods.some((k) => k.startsWith(`${parent}:`));
+      if (userSet.has(parent) && !hasAnyChild) return true;
+    }
+  }
+  return false;
 }

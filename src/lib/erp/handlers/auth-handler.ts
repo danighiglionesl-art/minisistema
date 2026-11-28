@@ -623,10 +623,15 @@ export async function handleErpAuth(
       }
 
       const tenantAllowed = new Set([
+        ...(tenant.is_base ? ALL_ERP_MODULE_KEYS : []),
         ...(tenant.enabled_modules || ALL_ERP_MODULE_KEYS),
         "perfil",
         "tema",
         "atajos",
+        "ayuda",
+        "ayuda:atajos",
+        "ayuda:manual_usuario",
+        "ayuda:reporte_mejoras",
         "manual_usuario",
       ]);
 

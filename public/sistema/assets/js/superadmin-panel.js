@@ -67,6 +67,7 @@
     // Gestión comercios / usuarios / módulos / AFIP
     managingUsersSlug: null,
     managingUsersList: [],
+    managingUserEditing: null,
     managingModulesSlug: null,
     managingModulesSelected: {},
     afipSelectedSlug: 'minisistema',
@@ -93,6 +94,252 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function getUserPermCatalogForTenant(targetTenant) {
+    var allCatalog = (STATE_SA.data && STATE_SA.data.userPermissionModules) || [];
+    if (!targetTenant || targetTenant.is_base) {
+      return allCatalog;
+    }
+    var enList = Array.isArray(targetTenant.enabled_modules) ? targetTenant.enabled_modules : [];
+    if (enList.length === 0) {
+      return allCatalog.filter(function (m) { return !m.adminOnlyBase; });
+    }
+    var enSet = {};
+    enList.forEach(function (k) { enSet[String(k || '').trim().toLowerCase()] = true; });
+    var alwaysAllow = { perfil: true, tema: true, ayuda: true };
+    return allCatalog
+      .map(function (m) {
+        if (m.adminOnlyBase && !enSet[m.key] && !(m.submodules || []).some(function (s) { return enSet[s.key]; })) {
+          return null;
+        }
+        var subs = Array.isArray(m.submodules) ? m.submodules : [];
+        if (alwaysAllow[m.key]) return m;
+        if (subs.length === 0) {
+          return enSet[m.key] ? m : null;
+        }
+        var hasAnyChild = subs.some(function (s) { return Boolean(enSet[s.key.toLowerCase()]); });
+        var filteredSubs = hasAnyChild
+          ? subs.filter(function (s) { return Boolean(enSet[s.key.toLowerCase()]); })
+          : enSet[m.key.toLowerCase()]
+            ? subs
+            : [];
+        if (filteredSubs.length === 0) return null;
+        return { key: m.key, name: m.name, adminOnlyBase: Boolean(m.adminOnlyBase), submodules: filteredSubs };
+      })
+      .filter(Boolean);
+  }
+
+  function buildInitialUserPermMap(targetTenant, existingModules, isNewUser) {
+    var catalog = getUserPermCatalogForTenant(targetTenant);
+    var map = {};
+    if (Array.isArray(existingModules) && existingModules.length > 0) {
+      var rawSet = {};
+      var rawLower = existingModules.map(function (k) {
+        var c = String(k || '').trim().toLowerCase();
+        rawSet[c] = true;
+        return c;
+      });
+      catalog.forEach(function (m) {
+        var subs = Array.isArray(m.submodules) ? m.submodules : [];
+        if (subs.length === 0) {
+          if (rawSet[m.key.toLowerCase()]) map[m.key] = true;
+        } else {
+          var anyChild = subs.some(function (s) { return Boolean(rawSet[s.key.toLowerCase()]); });
+          subs.forEach(function (s) {
+            if (rawSet[s.key.toLowerCase()] || (!anyChild && rawSet[m.key.toLowerCase()])) {
+              map[s.key] = true;
+            }
+          });
+          if (anyChild || rawSet[m.key.toLowerCase()]) {
+            map[m.key] = true;
+          }
+        }
+      });
+      return map;
+    }
+    if (isNewUser) {
+      catalog.forEach(function (m) {
+        // En Base MiniSistema, los módulos internos (Mega Sistemas / MiniSistemas a Medida / Campo Directo)
+        // inician destildados para delegarlos explícitamente solo a los usuarios deseados.
+        if (m.adminOnlyBase) return;
+        map[m.key] = true;
+        (m.submodules || []).forEach(function (s) { map[s.key] = true; });
+      });
+    }
+    return map;
+  }
+
+  function renderUserPermTreeHtml(containerId, targetTenant, selectedMap) {
+    var catalog = getUserPermCatalogForTenant(targetTenant);
+    var isBase = Boolean(!targetTenant || targetTenant.is_base);
+    var cardsHtml = catalog
+      .map(function (m) {
+        var subs = Array.isArray(m.submodules) ? m.submodules : [];
+        var checkedSubs = subs.filter(function (s) { return Boolean(selectedMap[s.key]); });
+        var allOn = subs.length > 0 ? checkedSubs.length === subs.length : Boolean(selectedMap[m.key]);
+        var someOn = subs.length > 0 ? checkedSubs.length > 0 : Boolean(selectedMap[m.key]);
+        var isSpecial = Boolean(m.adminOnlyBase);
+        var borderStyle = isSpecial
+          ? 'border:1.5px solid #0f766e;background:' + (someOn ? 'rgba(86,215,161,0.14)' : 'rgba(15,118,110,0.04)') + ';'
+          : 'border:1px solid rgba(17,45,58,0.14);background:' + (someOn ? 'rgba(86,215,161,0.06)' : '#fff') + ';';
+
+        return (
+          '<div data-upt-branch="' + esc(m.key) + '" style="border-radius:10px;padding:0.55rem 0.7rem;' + borderStyle + '">' +
+            '<label style="display:flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.82rem;color:#112D3A;cursor:pointer;margin-bottom:' + (subs.length ? '0.38rem' : '0') + ';">' +
+              '<input type="checkbox" data-upt-parent="' + esc(m.key) + '" ' + (allOn ? 'checked' : '') + '>' +
+              '<span>' + esc(m.name) + '</span>' +
+              (subs.length > 0
+                ? '<small data-upt-cnt="' + esc(m.key) + '" style="margin-left:auto;font-weight:700;color:#0f766e;font-size:0.73rem;">' + checkedSubs.length + '/' + subs.length + '</small>'
+                : '') +
+            '</label>' +
+            (subs.length > 0
+              ? '<div style="display:grid;gap:0.22rem;padding-left:1.25rem;">' +
+                  subs
+                    .map(function (s) {
+                      var on = Boolean(selectedMap[s.key]);
+                      return (
+                        '<label style="display:flex;align-items:center;gap:0.38rem;font-size:0.78rem;color:#334155;cursor:pointer;">' +
+                          '<input type="checkbox" data-upt-child="' + esc(s.key) + '" data-upt-of="' + esc(m.key) + '" ' + (on ? 'checked' : '') + '>' +
+                          '<span>' + esc(s.name) + '</span>' +
+                        '</label>'
+                      );
+                    })
+                    .join('') +
+                '</div>'
+              : '') +
+          '</div>'
+        );
+      })
+      .join('');
+
+    return (
+      '<div id="' + esc(containerId) + '" style="border:1px solid rgba(17,45,58,0.18);border-radius:12px;padding:0.75rem;background:#fff;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">' +
+          '<div>' +
+            '<strong style="font-size:0.88rem;color:#112D3A;">🧩 Organigrama de Módulos y Submódulos del Usuario</strong>' +
+            '<div style="font-size:0.75rem;color:#475569;">' +
+              (isBase
+                ? 'Incluye todos los módulos ERP + <strong>Mega Sistemas</strong> (ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi) y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
+                : 'Solo se muestran los módulos contratados para ' + esc(targetTenant.fantasy_name) + '.') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-all style="padding:0.25rem 0.55rem;font-size:0.73rem;">✓ Todos</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-none style="padding:0.25rem 0.55rem;font-size:0.73rem;">✕ Ninguno</button>' +
+            (isBase
+              ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-mega style="padding:0.25rem 0.55rem;font-size:0.73rem;border-color:#0f766e;color:#0f766e;">🚀 Solo Mega Sistemas</button>'
+              : '') +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:0.5rem;max-height:360px;overflow-y:auto;padding-right:0.25rem;">' +
+          cardsHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function bindUserPermTree(containerEl) {
+    if (!containerEl) return;
+    function syncParent(modKey) {
+      var pChk = containerEl.querySelector('[data-upt-parent="' + modKey + '"]');
+      var children = Array.from(containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]'));
+      if (!pChk || children.length === 0) return;
+      var onCount = children.filter(function (c) { return c.checked; }).length;
+      pChk.checked = onCount > 0;
+      pChk.indeterminate = onCount > 0 && onCount < children.length;
+      var cnt = containerEl.querySelector('[data-upt-cnt="' + modKey + '"]');
+      if (cnt) cnt.textContent = onCount + '/' + children.length;
+    }
+
+    containerEl.querySelectorAll('[data-upt-parent]').forEach(function (pChk) {
+      var modKey = pChk.getAttribute('data-upt-parent');
+      syncParent(modKey);
+      pChk.addEventListener('change', function () {
+        pChk.indeterminate = false;
+        var children = containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]');
+        children.forEach(function (c) { c.checked = pChk.checked; });
+        syncParent(modKey);
+      });
+    });
+
+    containerEl.querySelectorAll('[data-upt-child]').forEach(function (cChk) {
+      cChk.addEventListener('change', function () {
+        syncParent(cChk.getAttribute('data-upt-of'));
+      });
+    });
+
+    var btnAll = containerEl.querySelector('[data-upt-all]');
+    if (btnAll) {
+      btnAll.addEventListener('click', function () {
+        containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
+          chk.checked = true;
+          chk.indeterminate = false;
+        });
+        containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
+          syncParent(p.getAttribute('data-upt-parent'));
+        });
+      });
+    }
+
+    var btnNone = containerEl.querySelector('[data-upt-none]');
+    if (btnNone) {
+      btnNone.addEventListener('click', function () {
+        containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
+          chk.checked = false;
+          chk.indeterminate = false;
+        });
+        containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
+          syncParent(p.getAttribute('data-upt-parent'));
+        });
+      });
+    }
+
+    var btnMega = containerEl.querySelector('[data-upt-only-mega]');
+    if (btnMega) {
+      btnMega.addEventListener('click', function () {
+        containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
+          chk.checked = false;
+          chk.indeterminate = false;
+        });
+        var megaParent = containerEl.querySelector('[data-upt-parent="mega_sistemas"]');
+        if (megaParent) {
+          megaParent.checked = true;
+          containerEl.querySelectorAll('[data-upt-of="mega_sistemas"]').forEach(function (c) {
+            c.checked = true;
+          });
+        }
+        containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
+          syncParent(p.getAttribute('data-upt-parent'));
+        });
+        var megaBranch = containerEl.querySelector('[data-upt-branch="mega_sistemas"]');
+        if (megaBranch && typeof megaBranch.scrollIntoView === 'function') {
+          megaBranch.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+  }
+
+  function collectUserPermTreeKeys(containerEl) {
+    if (!containerEl) return [];
+    var set = { perfil: true };
+    containerEl.querySelectorAll('[data-upt-parent]').forEach(function (pChk) {
+      var modKey = pChk.getAttribute('data-upt-parent');
+      var children = Array.from(containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]'));
+      if (children.length === 0) {
+        if (pChk.checked) set[modKey] = true;
+      } else {
+        var anyOn = false;
+        children.forEach(function (c) {
+          if (c.checked) {
+            set[c.getAttribute('data-upt-child')] = true;
+            anyOn = true;
+          }
+        });
+        if (anyOn) set[modKey] = true;
+      }
+    });
+    return Object.keys(set);
   }
 
   function sanitizeSlugLocal(raw) {
@@ -1166,10 +1413,13 @@
             '<td style="padding:0.55rem;">' +
             (u.active !== false ? '🟢 Habilitado' : '⛔ Suspendido') +
             '</td>' +
-            '<td style="padding:0.55rem;">' +
+            '<td style="padding:0.55rem;white-space:nowrap;">' +
             (isDaniel
               ? '<small>Fijo (Admin. General)</small>'
-              : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;" data-del-tuser="' +
+              : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;margin-right:0.3rem;" data-edit-tuser="' +
+                esc(u.username) +
+                '">✏️ Editar</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;" data-del-tuser="' +
                 esc(u.username) +
                 '">Dar de baja</button>') +
             '</td>' +
@@ -1177,6 +1427,9 @@
           );
         })
         .join('');
+
+      var edTU = STATE_SA.managingUserEditing || null;
+      var tuPermMap = buildInitialUserPermMap(targetT, edTU ? edTU.modules : null, !edTU);
 
       return (
         '<div>' +
@@ -1199,13 +1452,21 @@
         '</table>' +
         '</div>' +
         '<div class="ms-sa-card">' +
-        '<h4 style="margin-top:0;">➕ Habilitar / Actualizar Administrador o Usuario</h4>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">' +
+        '<h4 style="margin:0;">' +
+        (edTU ? '✏️ Editando a @' + esc(edTU.username) : '➕ Habilitar / Actualizar Administrador o Usuario') +
+        '</h4>' +
+        (edTU
+          ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-sa-tuser-reset" style="padding:0.25rem 0.6rem;font-size:0.74rem;">➕ Nuevo</button>'
+          : '') +
+        '</div>' +
         '<form id="ms-sa-save-tuser-form" style="display:grid;gap:0.7rem;">' +
-        '<div><label class="ms-sa-label">Usuario (@login)</label><input class="ms-sa-input" name="username" required placeholder="ej: admincomercio"></div>' +
-        '<div><label class="ms-sa-label">Nombre y Apellido</label><input class="ms-sa-input" name="name" required placeholder="Ej: Juan Pérez"></div>' +
-        '<div><label class="ms-sa-label">Rol en Jerarquía</label><select class="ms-sa-select" name="role"><option value="Administrador">👑 Administrador (habilita Usuarios)</option><option value="Usuario">👤 Usuario / Operador</option></select></div>' +
-        '<div><label class="ms-sa-label">Contraseña</label><input class="ms-sa-input" name="password" required placeholder="Mínimo 4 caracteres"></div>' +
-        '<div><label class="ms-sa-label">WhatsApp (opcional)</label><input class="ms-sa-input" name="whatsapp" placeholder="+54 9 358..."></div>' +
+        '<div><label class="ms-sa-label">Usuario (@login)</label><input class="ms-sa-input" name="username" required value="' + esc(edTU ? edTU.username : '') + '" placeholder="ej: admincomercio"></div>' +
+        '<div><label class="ms-sa-label">Nombre y Apellido</label><input class="ms-sa-input" name="name" required value="' + esc(edTU ? edTU.name : '') + '" placeholder="Ej: Juan Pérez"></div>' +
+        '<div><label class="ms-sa-label">Rol en Jerarquía</label><select class="ms-sa-select" name="role"><option value="Usuario" ' + (!edTU || edTU.role !== 'Administrador' ? 'selected' : '') + '>👤 Usuario / Operador</option><option value="Administrador" ' + (edTU && edTU.role === 'Administrador' ? 'selected' : '') + '>👑 Administrador (habilita Usuarios)</option></select></div>' +
+        '<div><label class="ms-sa-label">Contraseña</label><input class="ms-sa-input" name="password" required value="' + esc(edTU ? (edTU.pass || '') : '') + '" placeholder="Mínimo 4 caracteres"></div>' +
+        '<div><label class="ms-sa-label">WhatsApp (opcional)</label><input class="ms-sa-input" name="whatsapp" value="' + esc(edTU ? (edTU.whatsapp || '') : '') + '" placeholder="+54 9 358..."></div>' +
+        renderUserPermTreeHtml('ms-sa-tuser-perm-tree', targetT, tuPermMap) +
         '<button type="submit" class="ms-sa-btn">Guardar y Habilitar Usuario</button>' +
         '</form>' +
         '</div>' +
@@ -1819,7 +2080,7 @@
         var allChecked = totCnt > 0 && selCnt === totCnt;
         var someChecked = selCnt > 0;
         var isExpanded = Boolean(STATE_SA.expandedModules[m.key]);
-        var isFreePriceMod = m.key === 'minisistema_medida' || m.key === 'mega_sistemas';
+        var isFreePriceMod = m.key === 'minisistema_medida';
         var modDisplayPrice = someChecked ? bInfo.selectedBaseSum : bInfo.catalogSum;
         var modDisc = bInfo.discountPct;
 
@@ -2524,6 +2785,16 @@
         })
         .join('');
 
+      var edInitialTenantSlug = edTargetMode.indexOf('erp:') === 0 ? edTargetMode.slice(4) : '';
+      var edInitialTenant = edInitialTenantSlug
+        ? tenants.find(function (t) { return t.slug === edInitialTenantSlug; }) || null
+        : null;
+      var edPermMap = buildInitialUserPermMap(
+        edInitialTenant,
+        ed && Array.isArray(ed.modules) ? ed.modules : null,
+        !ed
+      );
+
       formHtml =
         '<div class="ms-sa-card" style="border:2px solid #56D7A1;margin-bottom:1rem;background:#f8fafc;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
@@ -2603,6 +2874,9 @@
                 '<label class="ms-sa-label">Observaciones / Detalle de Rol o Suspensión</label>' +
                 '<input class="ms-sa-input" name="notes" value="' + esc(ed ? ed.notes : '') + '" placeholder="Ej: Abono mensual vencido / Cajero turno mañana / Permisos especiales...">' +
               '</div>' +
+            '</div>' +
+            '<div id="ms-gu-perm-tree-wrap" style="' + (edTargetMode === 'vault' ? 'display:none;' : '') + '">' +
+              (edTargetMode === 'vault' ? '' : renderUserPermTreeHtml('ms-gu-perm-tree', edInitialTenant, edPermMap)) +
             '</div>' +
             '<div style="display:flex;gap:0.6rem;justify-content:flex-end;">' +
               '<button type="submit" class="ms-sa-btn">💾 Guardar Usuario</button>' +
@@ -2886,14 +3160,36 @@
       });
     }
 
+    var guPermTreeInit = bodyEl.querySelector('#ms-gu-perm-tree');
+    if (guPermTreeInit) {
+      bindUserPermTree(guPermTreeInit);
+    }
+
     var targetModeSel = bodyEl.querySelector('#ms-gu-target-mode');
     if (targetModeSel) {
       targetModeSel.addEventListener('change', function () {
-        var isVault = targetModeSel.value === 'vault';
+        var modeVal = String(targetModeSel.value || 'vault');
+        var isVault = modeVal === 'vault';
         var w1 = bodyEl.querySelector('#ms-gu-vault-proj-wrap');
         var w2 = bodyEl.querySelector('#ms-gu-vault-url-wrap');
         if (w1) w1.style.display = isVault ? '' : 'none';
         if (w2) w2.style.display = isVault ? '' : 'none';
+        var permWrap = bodyEl.querySelector('#ms-gu-perm-tree-wrap');
+        if (permWrap) {
+          if (isVault) {
+            permWrap.style.display = 'none';
+            permWrap.innerHTML = '';
+          } else {
+            var nextSlug = modeVal.indexOf('erp:') === 0 ? modeVal.slice(4) : '';
+            var nextTenant = ((STATE_SA.data && STATE_SA.data.tenants) || []).find(function (t) {
+              return t.slug === nextSlug;
+            }) || null;
+            var nextMap = buildInitialUserPermMap(nextTenant, null, true);
+            permWrap.style.display = '';
+            permWrap.innerHTML = renderUserPermTreeHtml('ms-gu-perm-tree', nextTenant, nextMap);
+            bindUserPermTree(permWrap.querySelector('#ms-gu-perm-tree'));
+          }
+        }
       });
     }
 
@@ -2912,7 +3208,8 @@
         var fd = new FormData(abmForm);
         var mode = String(fd.get('targetMode') || 'vault');
         var tenantSlug = mode.indexOf('erp:') === 0 ? mode.slice(4) : '';
-        var res = await apiSuperAdmin('POST', {
+        var permTreeEl = abmForm.querySelector('#ms-gu-perm-tree');
+        var payload = {
           action: 'save_global_user',
           id: String(fd.get('id') || ''),
           tenantSlug: tenantSlug,
@@ -2926,7 +3223,11 @@
           email: String(fd.get('email') || ''),
           whatsapp: String(fd.get('whatsapp') || ''),
           notes: String(fd.get('notes') || '')
-        });
+        };
+        if (tenantSlug && permTreeEl) {
+          payload.modules = collectUserPermTreeKeys(permTreeEl);
+        }
+        var res = await apiSuperAdmin('POST', payload);
         if (res && res.ok) {
           showFeedback(res.message, false);
           STATE_SA.usersFormOpen = false;
@@ -3433,7 +3734,7 @@
         if (cntSpan) cntSpan.textContent = b.selectedSubsCount + '/' + b.totalSubsCount;
 
         var pNote = bodyEl.querySelector('[data-tree-partial-note="' + b.key + '"]');
-        var isFreeMod = b.key === 'minisistema_medida' || b.key === 'mega_sistemas';
+        var isFreeMod = b.key === 'minisistema_medida';
         if (pNote) {
           var cajaTagLive =
             b.key === 'facturacion' && STATE_SA.selectedSubmodules['facturacion:caja']
@@ -3624,7 +3925,7 @@
           if (sChk) sChk.checked = nextVal;
         });
         syncIndeterminateAndDomTotals();
-        if ((mKey === 'minisistema_medida' || mKey === 'mega_sistemas') && nextVal) {
+        if (mKey === 'minisistema_medida' && nextVal) {
           var freeInp = bodyEl.querySelector('[data-cfg-mod-price="' + mKey + '"]');
           if (freeInp) {
             freeInp.disabled = false;
@@ -3643,7 +3944,7 @@
         var nextVal = Boolean(sChk.checked);
         STATE_SA.selectedSubmodules[sKey] = nextVal;
         syncIndeterminateAndDomTotals();
-        if ((parentMod === 'minisistema_medida' || parentMod === 'mega_sistemas') && nextVal) {
+        if (parentMod === 'minisistema_medida' && nextVal) {
           var freeSubInp = bodyEl.querySelector('[data-cfg-sub-price="' + sKey + '"]') || bodyEl.querySelector('[data-cfg-mod-price="' + parentMod + '"]');
           if (freeSubInp) {
             freeSubInp.disabled = false;
@@ -4210,6 +4511,7 @@
         if (res && res.ok) {
           STATE_SA.managingUsersSlug = slug;
           STATE_SA.managingUsersList = res.users || [];
+          STATE_SA.managingUserEditing = null;
           renderBody();
         }
       });
@@ -4219,15 +4521,43 @@
     if (backTenants) {
       backTenants.addEventListener('click', function () {
         STATE_SA.managingUsersSlug = null;
+        STATE_SA.managingUserEditing = null;
         renderBody();
       });
     }
+
+    var tuserPermTree = bodyEl.querySelector('#ms-sa-tuser-perm-tree');
+    if (tuserPermTree) {
+      bindUserPermTree(tuserPermTree);
+    }
+
+    var resetTUserBtn = bodyEl.querySelector('#ms-sa-tuser-reset');
+    if (resetTUserBtn) {
+      resetTUserBtn.addEventListener('click', function () {
+        STATE_SA.managingUserEditing = null;
+        renderBody();
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-edit-tuser]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uName = String(btn.getAttribute('data-edit-tuser') || '').toLowerCase();
+        var found = (STATE_SA.managingUsersList || []).find(function (x) {
+          return String(x.username || '').toLowerCase() === uName;
+        });
+        if (!found) return;
+        STATE_SA.managingUserEditing = found;
+        renderBody();
+      });
+    });
 
     var saveTUserForm = bodyEl.querySelector('#ms-sa-save-tuser-form');
     if (saveTUserForm) {
       saveTUserForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         var fd = new FormData(saveTUserForm);
+        var permEl = saveTUserForm.querySelector('#ms-sa-tuser-perm-tree');
+        var selectedMods = permEl ? collectUserPermTreeKeys(permEl) : undefined;
         var res = await apiSuperAdmin('POST', {
           action: 'save_tenant_user',
           slug: STATE_SA.managingUsersSlug,
@@ -4235,10 +4565,12 @@
           name: fd.get('name'),
           role: fd.get('role'),
           password: fd.get('password'),
-          whatsapp: fd.get('whatsapp')
+          whatsapp: fd.get('whatsapp'),
+          modules: selectedMods
         });
         if (res && res.ok) {
           showFeedback(res.message || 'Usuario habilitado.', false);
+          STATE_SA.managingUserEditing = null;
           var listRes = await apiSuperAdmin('GET', {
             action: 'tenant_users',
             slug: STATE_SA.managingUsersSlug
@@ -4413,7 +4745,7 @@
         STATE_SA.managingUsersSlug = null;
         STATE_SA.managingModulesSlug = slug;
         STATE_SA.managingModulesSelected = selMap;
-        renderContent();
+        renderBody();
       });
     });
 
@@ -4421,7 +4753,7 @@
     if (backFromMods) {
       backFromMods.addEventListener('click', function () {
         STATE_SA.managingModulesSlug = null;
-        renderContent();
+        renderBody();
       });
     }
 
@@ -4434,7 +4766,7 @@
         getModuleSubmodules(mod).forEach(function (s) {
           STATE_SA.managingModulesSelected[s.key] = nextVal;
         });
-        renderContent();
+        renderBody();
       });
     });
 
@@ -4442,7 +4774,7 @@
       sChk.addEventListener('change', function () {
         var sKey = sChk.getAttribute('data-tm-sub-chk');
         STATE_SA.managingModulesSelected[sKey] = Boolean(sChk.checked);
-        renderContent();
+        renderBody();
       });
     });
 

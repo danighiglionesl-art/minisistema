@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
-import { getTenantDoc, putTenantDoc } from "../supabase-server";
 import {
-  canSessionAccessTenantModule,
+  canSessionAccessTenantModuleAsync,
+  getTenantDoc,
+  putTenantDoc,
+} from "../supabase-server";
+import {
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -484,7 +487,7 @@ export async function handleErpAppCadi(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:appcadi", "appcadi"])) {
+  if (!(await canSessionAccessTenantModuleAsync(session, tenant, ["mega_sistemas:appcadi", "appcadi"]))) {
     return NextResponse.json(
       {
         ok: false,

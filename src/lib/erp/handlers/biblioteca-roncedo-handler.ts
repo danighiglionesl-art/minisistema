@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { extractErpSessionFromRequest } from "../erp-session";
+import { canSessionAccessTenantModuleAsync } from "../supabase-server";
 import {
-  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -84,10 +84,10 @@ export async function handleErpBibliotecaRoncedo(
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
   if (
-    !canSessionAccessTenantModule(session, tenant, [
+    !(await canSessionAccessTenantModuleAsync(session, tenant, [
       "mega_sistemas:bibliotecaroncedo",
       "biblioteca_roncedo",
-    ])
+    ]))
   ) {
     return NextResponse.json(
       {

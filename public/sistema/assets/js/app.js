@@ -196,6 +196,17 @@ const ALL_SYSTEM_MODULES = [
     ]
   },
   {
+    key: 'historia_clinica',
+    label: 'Historia Clínica',
+    sections: ['sec-menu-gestion-consultorios', 'sec-hc-workspace'],
+    submodules: [
+      { key: 'historia_clinica:fichas', label: 'Fichas Médicas', selector: '', sections: [] },
+      { key: 'historia_clinica:evoluciones', label: 'Evoluciones SOAP', selector: '', sections: [] },
+      { key: 'historia_clinica:estudios', label: 'Estudios Adjuntos', selector: '', sections: [] },
+      { key: 'historia_clinica:recetas', label: 'Recetas Digitales', selector: '', sections: [] }
+    ]
+  },
+  {
     key: 'laboratorio',
     label: 'Laboratorio Bioquímico',
     sections: ['sec-menu-laboratorio', 'sec-laboratorio-workspace'],
@@ -206,6 +217,17 @@ const ALL_SYSTEM_MODULES = [
       { key: 'laboratorio:nomenclador', label: 'ABM Prestaciones y Nomenclador', selector: '#sec-menu-laboratorio [data-lab-sub="nomenclador"]', sections: [] },
       { key: 'laboratorio:obras_sociales', label: 'Valores por Obra Social', selector: '#sec-menu-laboratorio [data-lab-sub="obras_sociales"]', sections: [] },
       { key: 'laboratorio:firma', label: 'Firma Digital y Membrete', selector: '#sec-menu-laboratorio [data-lab-sub="firma"]', sections: [] }
+    ]
+  },
+  {
+    key: 'gestion_web',
+    label: 'Gestión Web',
+    sections: ['sec-menu-gestion-web', 'sec-gestion-web-workspace'],
+    submodules: [
+      { key: 'gestion_web:usuarios', label: 'Usuarios Registrados del Portal', selector: '', sections: [] },
+      { key: 'gestion_web:editor', label: 'Editor de Contenidos Web en Vivo', selector: '', sections: [] },
+      { key: 'gestion_web:recetas', label: 'Solicitud y Carga de Recetas Digitales', selector: '', sections: [] },
+      { key: 'gestion_web:profesionales', label: 'Accesos y Perfiles de Profesionales', selector: '', sections: [] }
     ]
   },
   {
@@ -271,6 +293,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'minisistema_medida',
     label: 'MiniSistemas a Medida',
+    adminOnlyBase: true,
     sections: ['sec-menu-minisistemas-medida', 'sec-minisistemas-medida-detail'],
     submodules: [
       { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica', selector: '', sections: [] }
@@ -279,6 +302,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'mega_sistemas',
     label: 'Mega Sistemas',
+    adminOnlyBase: true,
     sections: [
       'sec-menu-megasistemas',
       'sec-menu-reikionline',
@@ -300,6 +324,20 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] }
     ]
   },
+  {
+    key: 'campo_directo',
+    label: 'Campo Directo',
+    adminOnlyBase: true,
+    sections: ['sec-menu-campodirecto', 'sec-campodirecto-detail'],
+    submodules: [
+      { key: 'campo_directo:cotizaciones', label: 'Cotizaciones', selector: '', sections: [] },
+      { key: 'campo_directo:catalogo', label: 'Catálogo', selector: '', sections: [] },
+      { key: 'campo_directo:fabricas', label: 'Fábricas', selector: '', sections: [] },
+      { key: 'campo_directo:productores', label: 'Productores', selector: '', sections: [] },
+      { key: 'campo_directo:pagos', label: 'Pagos', selector: '', sections: [] },
+      { key: 'campo_directo:config', label: 'Configuración', selector: '', sections: [] }
+    ]
+  },
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
@@ -317,6 +355,13 @@ const DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES.flatMap((m) => [
   m.key,
   ...(Array.isArray(m.submodules) ? m.submodules.map((s) => s.key) : [])
 ]);
+
+const STANDARD_DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES
+  .filter((m) => !m.adminOnlyBase)
+  .flatMap((m) => [
+    m.key,
+    ...(Array.isArray(m.submodules) ? m.submodules.map((s) => s.key) : [])
+  ]);
 
 function normalizeErpUserRole(role, username = '') {
   const uKey = String(username || '').trim().toLowerCase();
@@ -386,7 +431,7 @@ const LEGACY_MODULE_KEY_ALIASES = {
 
 function expandUserModulesWithDefaults(rawModules) {
   if (!Array.isArray(rawModules) || rawModules.length === 0) {
-    return [...DEFAULT_MODULE_KEYS];
+    return [...STANDARD_DEFAULT_MODULE_KEYS];
   }
   const normalized = rawModules.map((k) => {
     const clean = String(k || '').trim();
@@ -1615,17 +1660,19 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
         tenantSet.has(cleanMod) || tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
       if (!tenantHasMod) return false;
     }
+    if (isErpAdminUser(curUser)) return true;
   } else {
-    // En MiniSistema Base, si no es @danielg, respetar los módulos asignados al usuario
+    // En MiniSistema Base, si no es @danielg, validar estrictamente los módulos delegados al usuario
     if (!cleanMod && !cleanSub) return false;
   }
 
-  if (isErpAdminUser(curUser)) return true;
-  const userAllowed = new Set(getUserAllowedModules(uKey).map((k) => String(k || '').trim().toLowerCase()));
+  const userAllowedList = getUserAllowedModules(uKey).map((k) => String(k || '').trim().toLowerCase());
+  const userAllowed = new Set(userAllowedList);
   if (cleanSub) {
-    return userAllowed.has(cleanSub) || (cleanMod && userAllowed.has(cleanMod));
+    const hasAnyUserChild = cleanMod && userAllowedList.some((k) => k.startsWith(`${cleanMod}:`));
+    return userAllowed.has(cleanSub) || (cleanMod && userAllowed.has(cleanMod) && !hasAnyUserChild);
   }
-  return !cleanMod || userAllowed.has(cleanMod) || Array.from(userAllowed).some((k) => k.startsWith(`${cleanMod}:`));
+  return !cleanMod || userAllowed.has(cleanMod) || userAllowedList.some((k) => k.startsWith(`${cleanMod}:`));
 };
 
 function applyUserAllowedModules(user) {
@@ -35084,7 +35131,34 @@ function initApp() {
     const branchesEl = document.createElement('div');
     branchesEl.className = 'admin-orgchart-branches';
 
-    ALL_SYSTEM_MODULES.forEach((mod) => {
+    const isBaseTenantNow = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+    const tenantEnabledRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+      ? ACTIVE_BRAND.enabledModules
+      : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+        ? window.__ERP_TENANT_BOOT__.enabledModules
+        : [];
+    const tenantEnabledSet = new Set(
+      tenantEnabledRaw.map((k) => String(k || '').trim().toLowerCase())
+    );
+    const hasTenantFilter = !isBaseTenantNow && tenantEnabledSet.size > 0;
+    const alwaysAllowedModKeys = new Set(['perfil', 'tema', 'ayuda']);
+
+    const visibleSystemModules = ALL_SYSTEM_MODULES.filter((mod) => {
+      if (isBaseTenantNow) return true;
+      if (mod.adminOnlyBase) {
+        return (
+          tenantEnabledSet.has(mod.key) ||
+          (Array.isArray(mod.submodules) && mod.submodules.some((s) => tenantEnabledSet.has(s.key)))
+        );
+      }
+      if (!hasTenantFilter || alwaysAllowedModKeys.has(mod.key)) return true;
+      return (
+        tenantEnabledSet.has(mod.key) ||
+        (Array.isArray(mod.submodules) && mod.submodules.some((s) => tenantEnabledSet.has(s.key)))
+      );
+    });
+
+    visibleSystemModules.forEach((mod) => {
       const branch = document.createElement('div');
       branch.className = 'admin-orgchart-branch';
 
@@ -35250,7 +35324,7 @@ function initApp() {
       document.getElementById('admin-edit-whatsapp').value = '';
       document.getElementById('admin-edit-branch').value = ACTIVE_BRAND.defaultBranch || 'Casa Central';
       setAdminEditorAvatarState('', 'U');
-      renderAdminModulesCheckboxes(DEFAULT_MODULE_KEYS, false);
+      renderAdminModulesCheckboxes(STANDARD_DEFAULT_MODULE_KEYS, false);
     } else {
       if (headingEl) headingEl.textContent = `✏️ Editando a ${rec.name} (@${uKey})`;
       if (subEl) {

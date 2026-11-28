@@ -878,20 +878,38 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
   },
   {
     key: "minisistema_medida",
+    name: "Minisistema a medida",
+    description: "Desarrollo y configuración de un Minisistema personalizado a medida con precio de colocación libre al tildarlo.",
+    defaultMonthlyArs: 0,
+    erpModuleKeys: ["minisistema_medida"],
+    submodules: [
+      { key: "minisistema_medida", name: "Minisistema a medida (Precio libre)", defaultMonthlyArs: 0 },
+    ],
+  },
+];
+
+/**
+ * Módulos internos / no comercializables del ecosistema MiniSistema.
+ * NO aparecen en el árbol comercial de "Habilitar Nuevo Sistema" ni presupuestos,
+ * pero SÍ aparecen automáticamente en el Organigrama de "Nuevo Usuario / Editar Usuario"
+ * dentro del Administrador General (@danielg) para delegar acceso granular por usuario.
+ */
+export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
+  {
+    key: "minisistema_medida",
     name: "MiniSistemas a Medida",
-    description: "Desarrollo y gestión de MiniSistemas personalizados a medida (como Mate-Matica y desarrollos a medida) con precio de colocación libre al tildarlo.",
+    description: "MiniSistemas a medida gestionados desde MiniSistema Base (@danielg).",
     defaultMonthlyArs: 0,
     erpModuleKeys: ["minisistema_medida", "minisistema_medida:mate_matica"],
     submodules: [
       { key: "minisistema_medida:mate_matica", name: "Mate-Matica", defaultMonthlyArs: 0 },
-      { key: "minisistema_medida", name: "MiniSistema a medida (Precio libre)", defaultMonthlyArs: 0 },
     ],
   },
   {
     key: "mega_sistemas",
     name: "Mega Sistemas",
     description:
-      "Ecosistema de Mega Sistemas integrados y gestionados desde MiniSistema: ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo y AppCadi (precio libre configurable por opción).",
+      "Ecosistema de Mega Sistemas gestionados internamente desde MiniSistema (delegables por usuario desde @danielg): ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo y AppCadi.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
       "mega_sistemas",
@@ -909,7 +927,94 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "mega_sistemas:appcadi", name: "AppCadi", defaultMonthlyArs: 0 },
     ],
   },
+  {
+    key: "campo_directo",
+    name: "Campo Directo",
+    description: "Gestión interna de Campo Directo (cotizaciones, catálogo, fábricas, productores y pagos).",
+    defaultMonthlyArs: 0,
+    erpModuleKeys: [
+      "campo_directo",
+      "campo_directo:cotizaciones",
+      "campo_directo:catalogo",
+      "campo_directo:fabricas",
+      "campo_directo:productores",
+      "campo_directo:pagos",
+      "campo_directo:config",
+    ],
+    submodules: [
+      { key: "campo_directo:cotizaciones", name: "Cotizaciones", defaultMonthlyArs: 0 },
+      { key: "campo_directo:catalogo", name: "Catálogo", defaultMonthlyArs: 0 },
+      { key: "campo_directo:fabricas", name: "Fábricas", defaultMonthlyArs: 0 },
+      { key: "campo_directo:productores", name: "Productores", defaultMonthlyArs: 0 },
+      { key: "campo_directo:pagos", name: "Pagos", defaultMonthlyArs: 0 },
+      { key: "campo_directo:config", name: "Configuración", defaultMonthlyArs: 0 },
+    ],
+  },
 ];
+
+export interface UserPermissionModuleDef {
+  key: string;
+  name: string;
+  adminOnlyBase?: boolean;
+  submodules: Array<{ key: string; name: string }>;
+}
+
+/**
+ * Construye el catálogo unificado del Organigrama de Permisos por Usuario
+ * (incluye todos los módulos comerciales actuales/futuros y, para MiniSistema Base,
+ * también los módulos internos no comercializables como Mega Sistemas y MiniSistemas a Medida).
+ */
+export function getUserPermissionModulesCatalog(includeBaseAdminModules = true): UserPermissionModuleDef[] {
+  const out: UserPermissionModuleDef[] = [];
+  for (const mod of ERP_COMMERCIAL_MODULES) {
+    if (mod.key === "minisistema_medida" && includeBaseAdminModules) {
+      // En Base, se reemplaza por la versión con sus submódulos concretos (ej: Mate-Matica)
+      continue;
+    }
+    if (mod.key === "facturacion") {
+      const subs: Array<{ key: string; name: string }> = [
+        { key: "facturacion:caja1", name: "Caja 1" },
+        { key: "facturacion:caja2", name: "Caja 2" },
+        { key: "facturacion:caja3", name: "Caja 3" },
+      ];
+      for (const s of mod.submodules) {
+        if (s.key === "facturacion:caja") continue;
+        subs.push({ key: s.key, name: s.name });
+      }
+      out.push({ key: "facturacion", name: mod.name, submodules: subs });
+      continue;
+    }
+    if (mod.key === "manual_usuario") {
+      out.push({
+        key: "ayuda",
+        name: mod.name,
+        submodules: mod.submodules.map((s) => ({ key: s.key, name: s.name })),
+      });
+      continue;
+    }
+    const isLeafSameKey =
+      mod.submodules.length === 1 && mod.submodules[0].key === mod.key;
+    out.push({
+      key: mod.key,
+      name: mod.name,
+      submodules: isLeafSameKey
+        ? []
+        : mod.submodules.map((s) => ({ key: s.key, name: s.name })),
+    });
+  }
+
+  if (includeBaseAdminModules) {
+    for (const admMod of NON_COMMERCIAL_ADMIN_MODULES) {
+      out.push({
+        key: admMod.key,
+        name: admMod.name,
+        adminOnlyBase: true,
+        submodules: admMod.submodules.map((s) => ({ key: s.key, name: s.name })),
+      });
+    }
+  }
+  return out;
+}
 
 export interface ErpPricingConfigRecord {
   id: string;

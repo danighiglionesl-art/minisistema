@@ -24,6 +24,7 @@ export interface GlobalManagedUserRecord {
   suspendedReason: string;
   whatsapp?: string;
   notes?: string;
+  modules?: string[];
   deleted?: boolean;
   createdAt: string;
   updatedAt: string;

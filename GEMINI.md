@@ -9,11 +9,11 @@
   2. **Panel de Administración del Cliente (`/sistema`)**: gestión operativa del producto con tarjetas uniformes y permisos por módulo/submódulo.
   3. **Cara Pública (Web / Portal / PWA)**: Opción 1 (dominio y marca propia) u Opción 2 (subruta en MiniSistema), configurable desde el panel.
 - **Multi-Tenant desde el día 1**: Toda nueva funcionalidad debe aislar datos, archivos y configuraciones por `tenant` (en Supabase/Storage). Si un servicio específico conviene desplegarlo en un repositorio/proyecto Vercel separado por rendimiento o escala, debe igualmente integrarse por API/base de datos para administrarse desde MiniSistema.
-- **Registro Obligatorio de Todo Módulo/Submódulo en el Organigrama del Administrador General**: Todo módulo o submódulo nuevo (estándar, MiniSistema a Medida o Mega Sistema) **DEBE** registrarse desde el día 1 en:
-  1. `ALL_ERP_MODULE_KEYS` y `ERP_COMMERCIAL_MODULES` en `src/lib/erp/types.ts` (fuente única del organigrama de **Habilitar Nuevo Sistema**, presupuestos y **Comercios Habilitados**).
-  2. `ALL_SYSTEM_MODULES` en `public/sistema/assets/js/app.js` (para gestión de permisos por usuario dentro de cada comercio).
-  3. Carga condicional de script en `src/lib/erp/render-erp-app.ts` según `tenant.enabled_modules`.
-  4. Control de acceso unificado usando `canSessionAccessTenantModule(session, tenant, [...])` en el backend handler y `window.__MS_HAS_MODULE_ACCESS__(modKey, subKey)` en el frontend (nunca hardcodear solo `@danielg` si el módulo debe poder habilitarse a otros clientes/usuarios desde el Administrador General).
+- **Registro Obligatorio de Todo Módulo/Submódulo en el Organigrama del Administrador General**: Todo módulo o submódulo nuevo **DEBE** registrarse desde el día 1 según su naturaleza:
+  1. **Módulos comerciales** (vendibles a comercios/clientes): registrar en `ALL_ERP_MODULE_KEYS` y `ERP_COMMERCIAL_MODULES` en `src/lib/erp/types.ts` (aparecen automáticamente en **Habilitar Nuevo Sistema**, Presupuestos, **Comercios Habilitados** y en el organigrama de **Nuevo Usuario / Editar Usuario**).
+  2. **Módulos internos / no comercializables** (como **Mega Sistemas** y desarrollos internos de **MiniSistemas a Medida**): registrar en `ALL_ERP_MODULE_KEYS` y `NON_COMMERCIAL_ADMIN_MODULES` en `src/lib/erp/types.ts` (NO aparecen en el árbol comercial de **Habilitar Nuevo Sistema**, pero SÍ aparecen automáticamente en el organigrama de **Nuevo Usuario / Editar Usuario** dentro del Administrador General `@danielg` para delegar ingreso puntual a usuarios determinados).
+  3. **Permisos de usuario en cliente (`app.js`)**: registrar también en `ALL_SYSTEM_MODULES` en `public/sistema/assets/js/app.js` (marcando `adminOnlyBase: true` si es interno/no comercializable para que no se muestre a administradores de comercios clientes).
+  4. **Carga condicional y control de acceso unificado**: incluir la carga del script en `src/lib/erp/render-erp-app.ts` y validar acceso mediante `await canSessionAccessTenantModuleAsync(session, tenant, [...])` en el backend handler (`src/lib/erp/supabase-server.ts`) y `window.__MS_HAS_MODULE_ACCESS__(modKey, subKey)` en el frontend (nunca hardcodear solo `@danielg` si el módulo debe poder delegarse a usuarios desde el Administrador General).
 
 ## Tarjetas de Módulos y Submódulos (`.modules-grid` / `.module-card`)
 

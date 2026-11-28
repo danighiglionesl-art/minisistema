@@ -33,6 +33,7 @@ import {
   INITIAL_ANTIGRAVITY_USERS,
 } from "../global-users-seed";
 import {
+  ALL_ERP_MODULE_KEYS,
   type DiscountDurationType,
   ERP_COMMERCIAL_MODULES,
   type ErpTenantRecord,
@@ -40,6 +41,7 @@ import {
   expandCommercialToErpModules,
   GENERAL_ADMIN_DEFAULT_PASS,
   GENERAL_ADMIN_USERNAME,
+  getUserPermissionModulesCatalog,
   normalizeErpRole,
   type SuperAdminQuoteRecord,
   type SuperAdminQuoteStatus,
@@ -261,6 +263,12 @@ async function buildGlobalUsersInventory(
             status,
             suspendedReason,
             whatsapp: u.whatsapp || "",
+            modules:
+              uLower === GENERAL_ADMIN_USERNAME
+                ? ALL_ERP_MODULE_KEYS
+                : Array.isArray((u as AnyObj).modules)
+                  ? ((u as AnyObj).modules as string[])
+                  : [],
             notes:
               meta.note ||
               vaultOverride?.notes ||
@@ -440,6 +448,7 @@ export async function handleErpSuperAdmin(
       return NextResponse.json({
         ok: true,
         definedUserTypes: DEFINED_USER_TYPES,
+        userPermissionModules: getUserPermissionModulesCatalog(true),
         globalUsers,
       });
     }
@@ -447,6 +456,7 @@ export async function handleErpSuperAdmin(
     return NextResponse.json({
       ok: true,
       commercialModules: ERP_COMMERCIAL_MODULES,
+      userPermissionModules: getUserPermissionModulesCatalog(true),
       definedUserTypes: DEFINED_USER_TYPES,
       globalUsers,
       pricingConfig: pricing,
@@ -1837,6 +1847,33 @@ export async function handleErpSuperAdmin(
             : "Usuario";
       const pass = String(body.password || "").trim();
       const name = String(body.name || username).trim();
+      const tenantAllowed = new Set([
+        ...(targetTenant.is_base ? ALL_ERP_MODULE_KEYS : []),
+        ...(targetTenant.enabled_modules || ALL_ERP_MODULE_KEYS),
+        "perfil",
+        "tema",
+        "atajos",
+        "ayuda",
+        "ayuda:atajos",
+        "ayuda:manual_usuario",
+        "ayuda:reporte_mejoras",
+        "manual_usuario",
+      ]);
+      const resolvedModules =
+        username === GENERAL_ADMIN_USERNAME
+          ? ALL_ERP_MODULE_KEYS
+          : Array.isArray(body.modules)
+            ? Array.from(
+                new Set([
+                  ...body.modules
+                    .map((k: unknown) => String(k || "").trim())
+                    .filter((k: string) => k && tenantAllowed.has(k)),
+                  "perfil",
+                  "manual_usuario",
+                ])
+              )
+            : targetTenant.enabled_modules;
+
       const saved = await upsertTenantUserInDb(targetTenant, {
         username,
         password_hash: pass.length >= 4 ? hashPassword(pass) : "",
@@ -1847,10 +1884,7 @@ export async function handleErpSuperAdmin(
         branch: String(body.branch || targetTenant.fantasy_name || "Casa Central"),
         whatsapp: String(body.whatsapp || ""),
         avatar: "",
-        modules:
-          Array.isArray(body.modules) && body.modules.length > 0
-            ? body.modules
-            : targetTenant.enabled_modules,
+        modules: resolvedModules,
         active: body.active !== false,
         actor: GENERAL_ADMIN_USERNAME,
       });
@@ -1916,6 +1950,39 @@ export async function handleErpSuperAdmin(
         const effectiveStatus: GlobalUserStatus = isProtectedDaniel ? "active" : status;
         const erpRole = mapUserTypeToErpRole(userType, cleanErpUser);
 
+        const existingTenantUsers = await listTenantUsersFromDb(targetTenant);
+        const existingUserRec = existingTenantUsers.find(
+          (u) => String(u.username || "").trim().toLowerCase() === cleanErpUser
+        );
+        const tenantAllowed = new Set([
+          ...(targetTenant.is_base ? ALL_ERP_MODULE_KEYS : []),
+          ...(targetTenant.enabled_modules || ALL_ERP_MODULE_KEYS),
+          "perfil",
+          "tema",
+          "atajos",
+          "ayuda",
+          "ayuda:atajos",
+          "ayuda:manual_usuario",
+          "ayuda:reporte_mejoras",
+          "manual_usuario",
+        ]);
+        const resolvedUserModules =
+          cleanErpUser === GENERAL_ADMIN_USERNAME
+            ? ALL_ERP_MODULE_KEYS
+            : Array.isArray(body.modules)
+              ? Array.from(
+                  new Set([
+                    ...body.modules
+                      .map((k: unknown) => String(k || "").trim())
+                      .filter((k: string) => k && tenantAllowed.has(k)),
+                    "perfil",
+                    "manual_usuario",
+                  ])
+                )
+              : Array.isArray(existingUserRec?.modules) && existingUserRec.modules.length > 0
+                ? existingUserRec.modules
+                : targetTenant.enabled_modules;
+
         await upsertTenantUserInDb(targetTenant, {
           username: cleanErpUser,
           password_hash: password.length >= 3 ? hashPassword(password) : "",
@@ -1926,7 +1993,7 @@ export async function handleErpSuperAdmin(
           branch: targetTenant.fantasy_name || "Casa Central",
           whatsapp,
           avatar: "",
-          modules: targetTenant.enabled_modules,
+          modules: resolvedUserModules,
           active: effectiveStatus === "active",
           actor: GENERAL_ADMIN_USERNAME,
         });

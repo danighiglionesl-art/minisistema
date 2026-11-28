@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
+import { canSessionAccessTenantModuleAsync } from "../supabase-server";
 import {
-  canSessionAccessTenantModule,
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -30,7 +30,7 @@ export async function handleErpMateMatica(
   const session =
     extractErpSessionFromRequest(req, tenant.slug) ||
     extractErpSessionFromRequest(req, "minisistema");
-  if (!canSessionAccessTenantModule(session, tenant, ["minisistema_medida:mate_matica", "minisistema_medida"])) {
+  if (!(await canSessionAccessTenantModuleAsync(session, tenant, ["minisistema_medida:mate_matica"]))) {
     return NextResponse.json(
       {
         ok: false,

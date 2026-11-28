@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
-import { getPlatformSupabase } from "../supabase-server";
 import {
-  canSessionAccessTenantModule,
+  canSessionAccessTenantModuleAsync,
+  getPlatformSupabase,
+} from "../supabase-server";
+import {
   type ErpTenantRecord,
   GENERAL_ADMIN_USERNAME,
   normalizeErpRole,
@@ -32,7 +34,7 @@ export async function handleErpFeriarte(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const session = extractErpSessionFromRequest(req, tenant.slug);
-  if (!canSessionAccessTenantModule(session, tenant, ["mega_sistemas:feriarte"])) {
+  if (!(await canSessionAccessTenantModuleAsync(session, tenant, ["mega_sistemas:feriarte"]))) {
     return NextResponse.json(
       {
         ok: false,

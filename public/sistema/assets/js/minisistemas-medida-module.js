@@ -312,10 +312,18 @@
     );
   }
 
+  function isMmSubAllowed(subKey) {
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('minisistema_medida', 'minisistema_medida:' + subKey));
+    }
+    return isGeneralAdmin();
+  }
+
   function renderSubmodulesMenu() {
     var grid = document.getElementById('mm-submodules-grid');
     if (!grid) return;
-    grid.innerHTML = SUBMODULES.map(function (s) {
+    var visibleSubs = SUBMODULES.filter(function (s) { return isMmSubAllowed(s.key); });
+    grid.innerHTML = visibleSubs.map(function (s) {
       return (
         '<article class="module-card" role="button" tabindex="0" data-mm-sub="' + esc(s.key) + '">' +
           '<div class="module-icon" aria-hidden="true">' +
