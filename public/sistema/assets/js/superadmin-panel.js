@@ -130,18 +130,28 @@
       .filter(Boolean);
   }
 
-  function buildInitialUserPermMap(targetTenant, existingModules, isNewUser) {
+  function buildInitialUserPermMap(targetTenant, existingModules, isNewUser, isLockedPrimaryAdmin) {
     var catalog = getUserPermCatalogForTenant(targetTenant);
-    var map = {};
+    var map = { perfil: true };
+    if (isLockedPrimaryAdmin) {
+      catalog.forEach(function (m) {
+        map[m.key] = true;
+        (m.submodules || []).forEach(function (s) { map[s.key] = true; });
+      });
+      return map;
+    }
     if (Array.isArray(existingModules) && existingModules.length > 0) {
       var rawSet = {};
-      var rawLower = existingModules.map(function (k) {
+      existingModules.forEach(function (k) {
         var c = String(k || '').trim().toLowerCase();
-        rawSet[c] = true;
-        return c;
+        if (c) rawSet[c] = true;
       });
       catalog.forEach(function (m) {
         var subs = Array.isArray(m.submodules) ? m.submodules : [];
+        if (m.key === 'perfil') {
+          map.perfil = true;
+          return;
+        }
         if (subs.length === 0) {
           if (rawSet[m.key.toLowerCase()]) map[m.key] = true;
         } else {
@@ -158,82 +168,125 @@
       });
       return map;
     }
-    if (isNewUser) {
-      catalog.forEach(function (m) {
-        // En Base MiniSistema, los módulos internos (Mega Sistemas / MiniSistemas a Medida / Campo Directo)
-        // inician destildados para delegarlos explícitamente solo a los usuarios deseados.
-        if (m.adminOnlyBase) return;
-        map[m.key] = true;
-        (m.submodules || []).forEach(function (s) { map[s.key] = true; });
-      });
-    }
+    // Usuario nuevo o usuario histórico sin restricción granular guardada:
+    // activar todos los módulos operativos contratados y dejar los internos (adminOnlyBase) destildados por defecto.
+    catalog.forEach(function (m) {
+      if (m.adminOnlyBase) return;
+      map[m.key] = true;
+      (m.submodules || []).forEach(function (s) { map[s.key] = true; });
+    });
     return map;
   }
 
-  function renderUserPermTreeHtml(containerId, targetTenant, selectedMap) {
+  function renderUserPermTreeHtml(containerId, targetTenant, selectedMap, opts) {
+    var options = opts || {};
+    var isLocked = Boolean(options.isLockedPrimaryAdmin);
     var catalog = getUserPermCatalogForTenant(targetTenant);
     var isBase = Boolean(!targetTenant || targetTenant.is_base);
-    var cardsHtml = catalog
+    var activeBranchesCount = 0;
+    var activeLeavesCount = 0;
+
+    var branchesHtml = catalog
       .map(function (m) {
         var subs = Array.isArray(m.submodules) ? m.submodules : [];
-        var checkedSubs = subs.filter(function (s) { return Boolean(selectedMap[s.key]); });
-        var allOn = subs.length > 0 ? checkedSubs.length === subs.length : Boolean(selectedMap[m.key]);
-        var someOn = subs.length > 0 ? checkedSubs.length > 0 : Boolean(selectedMap[m.key]);
+        var isPerfil = m.key === 'perfil';
+        var checkedSubs = subs.filter(function (s) {
+          return isLocked || Boolean(selectedMap[s.key]);
+        });
+        var allOn = isLocked || isPerfil || (subs.length > 0 ? checkedSubs.length === subs.length : Boolean(selectedMap[m.key]));
+        var someOn = isLocked || isPerfil || (subs.length > 0 ? checkedSubs.length > 0 : Boolean(selectedMap[m.key]));
+        if (someOn) {
+          activeBranchesCount += 1;
+          activeLeavesCount += subs.length > 0 ? checkedSubs.length : 1;
+        }
         var isSpecial = Boolean(m.adminOnlyBase);
-        var borderStyle = isSpecial
-          ? 'border:1.5px solid #0f766e;background:' + (someOn ? 'rgba(86,215,161,0.14)' : 'rgba(15,118,110,0.04)') + ';'
-          : 'border:1px solid rgba(17,45,58,0.14);background:' + (someOn ? 'rgba(86,215,161,0.06)' : '#fff') + ';';
+        var parentDisabled = isLocked || isPerfil;
+
+        var childrenOrLeafHtml = '';
+        if (subs.length > 0) {
+          childrenOrLeafHtml =
+            '<div class="admin-orgchart-children">' +
+              subs
+                .map(function (s) {
+                  var on = isLocked || Boolean(selectedMap[s.key]);
+                  return (
+                    '<label class="admin-orgchart-child-label' + (on ? ' is-checked' : '') + '">' +
+                      '<input type="checkbox" data-upt-child="' + esc(s.key) + '" data-upt-of="' + esc(m.key) + '" ' + (on ? 'checked' : '') + (isLocked ? ' disabled' : '') + '>' +
+                      '<span>' + esc(s.name) + '</span>' +
+                    '</label>'
+                  );
+                })
+                .join('') +
+            '</div>';
+        } else {
+          childrenOrLeafHtml =
+            '<div class="admin-orgchart-leaf-note">' +
+              (isPerfil ? 'Acceso directo obligatorio' : 'Módulo de acceso directo') +
+            '</div>';
+        }
 
         return (
-          '<div data-upt-branch="' + esc(m.key) + '" style="border-radius:10px;padding:0.55rem 0.7rem;' + borderStyle + '">' +
-            '<label style="display:flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.82rem;color:#112D3A;cursor:pointer;margin-bottom:' + (subs.length ? '0.38rem' : '0') + ';">' +
-              '<input type="checkbox" data-upt-parent="' + esc(m.key) + '" ' + (allOn ? 'checked' : '') + '>' +
-              '<span>' + esc(m.name) + '</span>' +
+          '<div class="admin-orgchart-branch' + (someOn ? ' is-checked' : '') + '" data-upt-branch="' + esc(m.key) + '"' +
+            (isSpecial ? ' style="border-color:rgba(15,118,110,0.45);"' : '') + '>' +
+            '<label class="admin-orgchart-parent-label"' +
+              (isSpecial ? ' style="background:rgba(15,118,110,0.1);border-color:rgba(15,118,110,0.35);"' : '') + '>' +
+              '<input type="checkbox" data-upt-parent="' + esc(m.key) + '" ' + (allOn ? 'checked' : '') + (parentDisabled ? ' disabled' : '') + '>' +
+              '<span style="flex:1;">' + esc(m.name) + '</span>' +
+              (isSpecial
+                ? '<span style="font-size:0.64rem;font-weight:800;padding:0.1rem 0.38rem;border-radius:999px;background:#0f766e;color:#fff;">Interno</span>'
+                : '') +
               (subs.length > 0
-                ? '<small data-upt-cnt="' + esc(m.key) + '" style="margin-left:auto;font-weight:700;color:#0f766e;font-size:0.73rem;">' + checkedSubs.length + '/' + subs.length + '</small>'
+                ? '<small data-upt-cnt="' + esc(m.key) + '" style="font-weight:800;color:#0f766e;font-size:0.72rem;white-space:nowrap;">' + checkedSubs.length + '/' + subs.length + '</small>'
                 : '') +
             '</label>' +
-            (subs.length > 0
-              ? '<div style="display:grid;gap:0.22rem;padding-left:1.25rem;">' +
-                  subs
-                    .map(function (s) {
-                      var on = Boolean(selectedMap[s.key]);
-                      return (
-                        '<label style="display:flex;align-items:center;gap:0.38rem;font-size:0.78rem;color:#334155;cursor:pointer;">' +
-                          '<input type="checkbox" data-upt-child="' + esc(s.key) + '" data-upt-of="' + esc(m.key) + '" ' + (on ? 'checked' : '') + '>' +
-                          '<span>' + esc(s.name) + '</span>' +
-                        '</label>'
-                      );
-                    })
-                    .join('') +
-                '</div>'
-              : '') +
+            childrenOrLeafHtml +
           '</div>'
         );
       })
       .join('');
 
+    var rootTitle = isBase
+      ? 'MiniSistema ERP · Organigrama de Módulos y Submódulos'
+      : esc(targetTenant.fantasy_name) + ' · Organigrama de Módulos y Submódulos';
+
     return (
-      '<div id="' + esc(containerId) + '" style="border:1px solid rgba(17,45,58,0.18);border-radius:12px;padding:0.75rem;background:#fff;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">' +
+      '<div id="' + esc(containerId) + '" class="admin-orgchart-container" data-upt-locked="' + (isLocked ? '1' : '0') + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.9rem;">' +
           '<div>' +
-            '<strong style="font-size:0.88rem;color:#112D3A;">🧩 Organigrama de Módulos y Submódulos del Usuario</strong>' +
-            '<div style="font-size:0.75rem;color:#475569;">' +
-              (isBase
-                ? 'Incluye todos los módulos ERP + <strong>Mega Sistemas</strong> (ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi) y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
-                : 'Solo se muestran los módulos contratados para ' + esc(targetTenant.fantasy_name) + '.') +
+            '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.5rem;">' +
+              '<strong style="font-size:0.92rem;color:var(--text-primary,#112D3A);">🌳 Organigrama de Fichas / Módulos Asignados</strong>' +
+              '<span data-upt-total-badge style="font-size:0.73rem;font-weight:800;padding:0.16rem 0.55rem;border-radius:999px;background:rgba(16,185,129,0.14);color:#065f46;border:1px solid rgba(16,185,129,0.35);">' +
+                activeBranchesCount + ' módulos · ' + activeLeavesCount + ' fichas' +
+              '</span>' +
+            '</div>' +
+            '<div style="font-size:0.76rem;color:var(--text-secondary,#475569);margin-top:0.2rem;">' +
+              (isLocked
+                ? 'Administrador General (@danielg): acceso total fijo a todos los módulos y submódulos del ecosistema.'
+                : isBase
+                  ? 'Tildá o destildá módulos padre o submódulos específicos. Incluye <strong>Mega Sistemas</strong> y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
+                  : 'Tildá o destildá los módulos y submódulos contratados para <strong>' + esc(targetTenant.fantasy_name) + '</strong>.') +
             '</div>' +
           '</div>' +
-          '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
-            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-all style="padding:0.25rem 0.55rem;font-size:0.73rem;">✓ Todos</button>' +
-            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-none style="padding:0.25rem 0.55rem;font-size:0.73rem;">✕ Ninguno</button>' +
-            (isBase
-              ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-mega style="padding:0.25rem 0.55rem;font-size:0.73rem;border-color:#0f766e;color:#0f766e;">🚀 Solo Mega Sistemas</button>'
-              : '') +
-          '</div>' +
+          (!isLocked
+            ? '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-all style="padding:0.28rem 0.6rem;font-size:0.74rem;">✓ Todos</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-none style="padding:0.28rem 0.6rem;font-size:0.74rem;">✕ Ninguno</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-preset-caja style="padding:0.28rem 0.6rem;font-size:0.74rem;">🧾 Perfil Caja</button>' +
+                (isBase
+                  ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-mega style="padding:0.28rem 0.6rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;">🚀 Solo Mega Sistemas</button>'
+                  : '') +
+              '</div>'
+            : '') +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:0.5rem;max-height:360px;overflow-y:auto;padding-right:0.25rem;">' +
-          cardsHtml +
+        '<div class="admin-orgchart-root-wrap">' +
+          '<div class="admin-orgchart-root-node">' +
+            '<span>🏢</span>' +
+            '<span>' + rootTitle + '</span>' +
+          '</div>' +
+          '<div class="admin-orgchart-root-stem"></div>' +
+        '</div>' +
+        '<div class="admin-orgchart-branches">' +
+          branchesHtml +
         '</div>' +
       '</div>'
     );
@@ -241,15 +294,51 @@
 
   function bindUserPermTree(containerEl) {
     if (!containerEl) return;
+
+    function updateTotalSummary() {
+      var badge = containerEl.querySelector('[data-upt-total-badge]');
+      if (!badge) return;
+      var modCount = 0;
+      var leafCount = 0;
+      containerEl.querySelectorAll('[data-upt-parent]').forEach(function (pChk) {
+        var modKey = pChk.getAttribute('data-upt-parent');
+        var children = Array.from(containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]'));
+        if (children.length > 0) {
+          var onCount = children.filter(function (c) { return c.checked; }).length;
+          if (onCount > 0) {
+            modCount += 1;
+            leafCount += onCount;
+          }
+        } else if (pChk.checked) {
+          modCount += 1;
+          leafCount += 1;
+        }
+      });
+      badge.textContent = modCount + ' módulos · ' + leafCount + ' fichas';
+    }
+
     function syncParent(modKey) {
       var pChk = containerEl.querySelector('[data-upt-parent="' + modKey + '"]');
+      var branch = containerEl.querySelector('[data-upt-branch="' + modKey + '"]');
       var children = Array.from(containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]'));
-      if (!pChk || children.length === 0) return;
-      var onCount = children.filter(function (c) { return c.checked; }).length;
+      if (!pChk) return;
+      if (children.length === 0) {
+        if (branch) branch.classList.toggle('is-checked', Boolean(pChk.checked));
+        updateTotalSummary();
+        return;
+      }
+      var onCount = 0;
+      children.forEach(function (c) {
+        if (c.checked) onCount += 1;
+        var lbl = c.closest('.admin-orgchart-child-label');
+        if (lbl) lbl.classList.toggle('is-checked', Boolean(c.checked));
+      });
       pChk.checked = onCount > 0;
       pChk.indeterminate = onCount > 0 && onCount < children.length;
+      if (branch) branch.classList.toggle('is-checked', onCount > 0);
       var cnt = containerEl.querySelector('[data-upt-cnt="' + modKey + '"]');
       if (cnt) cnt.textContent = onCount + '/' + children.length;
+      updateTotalSummary();
     }
 
     containerEl.querySelectorAll('[data-upt-parent]').forEach(function (pChk) {
@@ -258,7 +347,9 @@
       pChk.addEventListener('change', function () {
         pChk.indeterminate = false;
         var children = containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]');
-        children.forEach(function (c) { c.checked = pChk.checked; });
+        children.forEach(function (c) {
+          if (!c.disabled) c.checked = pChk.checked;
+        });
         syncParent(modKey);
       });
     });
@@ -273,8 +364,10 @@
     if (btnAll) {
       btnAll.addEventListener('click', function () {
         containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
-          chk.checked = true;
-          chk.indeterminate = false;
+          if (!chk.disabled) {
+            chk.checked = true;
+            chk.indeterminate = false;
+          }
         });
         containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
           syncParent(p.getAttribute('data-upt-parent'));
@@ -286,11 +379,34 @@
     if (btnNone) {
       btnNone.addEventListener('click', function () {
         containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
-          chk.checked = false;
-          chk.indeterminate = false;
+          if (!chk.disabled) {
+            chk.checked = false;
+            chk.indeterminate = false;
+          }
         });
         containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
           syncParent(p.getAttribute('data-upt-parent'));
+        });
+      });
+    }
+
+    var btnCaja = containerEl.querySelector('[data-upt-preset-caja]');
+    if (btnCaja) {
+      btnCaja.addEventListener('click', function () {
+        var cajaParents = { facturacion: true, clientes: true, fidelizacion: true, verificador: true, tema: true, perfil: true };
+        containerEl.querySelectorAll('[data-upt-parent]').forEach(function (pChk) {
+          var modKey = pChk.getAttribute('data-upt-parent');
+          var isOn = Boolean(cajaParents[modKey]);
+          if (!pChk.disabled) {
+            pChk.checked = isOn;
+            pChk.indeterminate = false;
+          }
+          containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]').forEach(function (c) {
+            if (!c.disabled) {
+              c.checked = isOn || (modKey === 'ayuda' && c.getAttribute('data-upt-child') === 'ayuda:atajos');
+            }
+          });
+          syncParent(modKey);
         });
       });
     }
@@ -299,14 +415,16 @@
     if (btnMega) {
       btnMega.addEventListener('click', function () {
         containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
-          chk.checked = false;
-          chk.indeterminate = false;
+          if (!chk.disabled) {
+            chk.checked = false;
+            chk.indeterminate = false;
+          }
         });
         var megaParent = containerEl.querySelector('[data-upt-parent="mega_sistemas"]');
-        if (megaParent) {
+        if (megaParent && !megaParent.disabled) {
           megaParent.checked = true;
           containerEl.querySelectorAll('[data-upt-of="mega_sistemas"]').forEach(function (c) {
-            c.checked = true;
+            if (!c.disabled) c.checked = true;
           });
         }
         containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
@@ -1399,9 +1517,11 @@
           var isDaniel = String(u.username).toLowerCase() === 'danielg';
           return (
             '<tr style="border-bottom:1px solid #e2ecf0;">' +
-            '<td style="padding:0.55rem;"><strong>' +
-            esc(u.name) +
-            '</strong><br><small>@' +
+            '<td style="padding:0.55rem;">' +
+            (isDaniel
+              ? '<strong>' + esc(u.name) + '</strong>'
+              : '<button type="button" data-edit-tuser="' + esc(u.username) + '" title="Abrir ficha y organigrama de módulos" style="border:none;background:transparent;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;font-weight:800;color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;">' + esc(u.name) + '</button>') +
+            '<br><small>@' +
             esc(u.username) +
             '</small></td>' +
             '<td style="padding:0.55rem;"><span class="ms-sa-pill">' +
@@ -1418,7 +1538,7 @@
               ? '<small>Fijo (Admin. General)</small>'
               : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;margin-right:0.3rem;" data-edit-tuser="' +
                 esc(u.username) +
-                '">✏️ Editar</button>' +
+                '">📋 Ficha</button>' +
                 '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;" data-del-tuser="' +
                 esc(u.username) +
                 '">Dar de baja</button>') +
@@ -1428,48 +1548,27 @@
         })
         .join('');
 
-      var edTU = STATE_SA.managingUserEditing || null;
-      var tuPermMap = buildInitialUserPermMap(targetT, edTU ? edTU.modules : null, !edTU);
-
       return (
         '<div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">' +
-        '<h3 style="margin:0;">👥 Habilitar Administradores y Usuarios — ' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:1rem;">' +
+        '<h3 style="margin:0;">👥 Administradores y Usuarios — ' +
         esc(targetT ? targetT.fantasy_name : STATE_SA.managingUsersSlug) +
         '</h3>' +
+        '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+        '<button type="button" class="ms-sa-btn" id="ms-sa-tuser-open-new">➕ Nuevo Usuario</button>' +
         '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-sa-back-tenants">← Volver a Comercios</button>' +
         '</div>' +
-        '<div class="ms-sa-grid">' +
-        '<div class="ms-sa-card">' +
+        '</div>' +
+        '<div class="ms-sa-card" style="overflow-x:auto;">' +
         '<h4 style="margin-top:0;">Usuarios del Sistema (Esquema <code>' +
         esc(targetT ? targetT.db_schema : '') +
-        '</code>)</h4>' +
+        '</code>) · Hacé clic en <strong>📋 Ficha</strong> para editar datos y el Organigrama de módulos</h4>' +
         '<table class="ms-sa-table" data-excel-table-key="sa-tenant-users" style="width:100%;border-collapse:collapse;font-size:0.86rem;">' +
         '<thead><tr style="text-align:left;border-bottom:2px solid #112D3A;"><th style="padding:0.45rem;">Usuario</th><th style="padding:0.45rem;">Jerarquía</th><th style="padding:0.45rem;">Clave</th><th style="padding:0.45rem;">Estado</th><th style="padding:0.45rem;">Acción</th></tr></thead>' +
         '<tbody>' +
         rowsHtml +
         '</tbody>' +
         '</table>' +
-        '</div>' +
-        '<div class="ms-sa-card">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">' +
-        '<h4 style="margin:0;">' +
-        (edTU ? '✏️ Editando a @' + esc(edTU.username) : '➕ Habilitar / Actualizar Administrador o Usuario') +
-        '</h4>' +
-        (edTU
-          ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-sa-tuser-reset" style="padding:0.25rem 0.6rem;font-size:0.74rem;">➕ Nuevo</button>'
-          : '') +
-        '</div>' +
-        '<form id="ms-sa-save-tuser-form" style="display:grid;gap:0.7rem;">' +
-        '<div><label class="ms-sa-label">Usuario (@login)</label><input class="ms-sa-input" name="username" required value="' + esc(edTU ? edTU.username : '') + '" placeholder="ej: admincomercio"></div>' +
-        '<div><label class="ms-sa-label">Nombre y Apellido</label><input class="ms-sa-input" name="name" required value="' + esc(edTU ? edTU.name : '') + '" placeholder="Ej: Juan Pérez"></div>' +
-        '<div><label class="ms-sa-label">Rol en Jerarquía</label><select class="ms-sa-select" name="role"><option value="Usuario" ' + (!edTU || edTU.role !== 'Administrador' ? 'selected' : '') + '>👤 Usuario / Operador</option><option value="Administrador" ' + (edTU && edTU.role === 'Administrador' ? 'selected' : '') + '>👑 Administrador (habilita Usuarios)</option></select></div>' +
-        '<div><label class="ms-sa-label">Contraseña</label><input class="ms-sa-input" name="password" required value="' + esc(edTU ? (edTU.pass || '') : '') + '" placeholder="Mínimo 4 caracteres"></div>' +
-        '<div><label class="ms-sa-label">WhatsApp (opcional)</label><input class="ms-sa-input" name="whatsapp" value="' + esc(edTU ? (edTU.whatsapp || '') : '') + '" placeholder="+54 9 358..."></div>' +
-        renderUserPermTreeHtml('ms-sa-tuser-perm-tree', targetT, tuPermMap) +
-        '<button type="submit" class="ms-sa-btn">Guardar y Habilitar Usuario</button>' +
-        '</form>' +
-        '</div>' +
         '</div>' +
         '</div>'
       );
@@ -2686,7 +2785,6 @@
     });
 
     var filtered = getFilteredGlobalUsers();
-    var ed = STATE_SA.usersEditingItem || null;
 
     var kpiHtml =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:0.8rem;margin-bottom:1rem;">' +
@@ -2750,140 +2848,6 @@
             .join('') +
         '</div>' +
       '</div>';
-
-    var formHtml = '';
-    if (STATE_SA.usersFormOpen) {
-      var edTargetMode = ed
-        ? ed.tenantSlug
-          ? 'erp:' + ed.tenantSlug
-          : 'vault'
-        : 'erp:minisistema';
-      var tenantSelectOpts =
-        tenants
-          .map(function (t) {
-            var val = 'erp:' + t.slug;
-            return (
-              '<option value="' +
-              esc(val) +
-              '" ' +
-              (edTargetMode === val ? 'selected' : '') +
-              '>⚡ Sistema ERP Activo: ' +
-              esc(t.fantasy_name) +
-              ' (' +
-              esc(t.slug) +
-              ')</option>'
-            );
-          })
-          .join('') +
-        '<option value="vault" ' +
-        (edTargetMode === 'vault' ? 'selected' : '') +
-        '>🗂️ Proyecto Externo / Otro Sistema Antigravity</option>';
-
-      var datalistProjects = projectNames
-        .map(function (p) {
-          return '<option value="' + esc(p) + '"></option>';
-        })
-        .join('');
-
-      var edInitialTenantSlug = edTargetMode.indexOf('erp:') === 0 ? edTargetMode.slice(4) : '';
-      var edInitialTenant = edInitialTenantSlug
-        ? tenants.find(function (t) { return t.slug === edInitialTenantSlug; }) || null
-        : null;
-      var edPermMap = buildInitialUserPermMap(
-        edInitialTenant,
-        ed && Array.isArray(ed.modules) ? ed.modules : null,
-        !ed
-      );
-
-      formHtml =
-        '<div class="ms-sa-card" style="border:2px solid #56D7A1;margin-bottom:1rem;background:#f8fafc;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
-            '<h4 style="margin:0;color:#112D3A;">' +
-              (ed ? '✏️ Modificar Usuario: ' + esc(ed.username) + ' (' + esc(ed.project) + ')' : '➕ Alta de Nuevo Usuario en Sistema / Proyecto') +
-            '</h4>' +
-            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-cancel-form" style="padding:0.3rem 0.7rem;font-size:0.76rem;">✕ Cerrar</button>' +
-          '</div>' +
-          '<form id="ms-gu-abm-form" style="display:grid;gap:0.75rem;">' +
-            '<input type="hidden" name="id" value="' + esc(ed ? ed.id : '') + '">' +
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem;">' +
-              '<div>' +
-                '<label class="ms-sa-label">Asociar a Sistema / Proyecto *</label>' +
-                '<select class="ms-sa-select" name="targetMode" id="ms-gu-target-mode">' +
-                  tenantSelectOpts +
-                '</select>' +
-              '</div>' +
-              '<div id="ms-gu-vault-proj-wrap" style="' + (edTargetMode === 'vault' ? '' : 'display:none;') + '">' +
-                '<label class="ms-sa-label">Nombre del Proyecto *</label>' +
-                '<input class="ms-sa-input" name="project" list="ms-gu-projects-dl" value="' + esc(ed ? ed.project : '') + '" placeholder="Ej: Casa Nueva ERP, Mate-Mática, Nova...">' +
-                '<datalist id="ms-gu-projects-dl">' + datalistProjects + '</datalist>' +
-              '</div>' +
-              '<div id="ms-gu-vault-url-wrap" style="' + (edTargetMode === 'vault' ? '' : 'display:none;') + '">' +
-                '<label class="ms-sa-label">URL / Acceso del Proyecto</label>' +
-                '<input class="ms-sa-input" name="projectUrl" value="' + esc(ed ? ed.projectUrl : '') + '" placeholder="https://...">' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Nombre y Apellido / Titular *</label>' +
-                '<input class="ms-sa-input" name="name" required value="' + esc(ed ? ed.name : '') + '" placeholder="Ej: Juan Pérez">' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Usuario / Login (@usuario o Email) *</label>' +
-                '<input class="ms-sa-input" name="username" required value="' + esc(ed ? ed.username : '') + '" placeholder="Ej: juanp">' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Contraseña *</label>' +
-                '<div style="display:flex;gap:0.35rem;">' +
-                  '<input class="ms-sa-input" type="text" name="password" id="ms-gu-pass-inp" required value="' + esc(ed ? ed.password : '') + '" placeholder="Clave de acceso">' +
-                  '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-gen-pass" title="Generar clave segura" style="padding:0.4rem 0.65rem;">🎲</button>' +
-                '</div>' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Tipo de Usuario Definido *</label>' +
-                '<select class="ms-sa-select" name="userType">' +
-                  defTypes
-                    .map(function (t) {
-                      return (
-                        '<option value="' +
-                        esc(t.key) +
-                        '" ' +
-                        (ed && ed.userType === t.key ? 'selected' : !ed && t.key === 'Usuario' ? 'selected' : '') +
-                        '>' +
-                        esc(t.label) +
-                        '</option>'
-                      );
-                    })
-                    .join('') +
-                '</select>' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Estado de Acceso *</label>' +
-                '<select class="ms-sa-select" name="status">' +
-                  '<option value="active" ' + (!ed || ed.status === 'active' ? 'selected' : '') + '>✅ Activo (Habilitado)</option>' +
-                  '<option value="suspended_nonpayment" ' + (ed && ed.status === 'suspended_nonpayment' ? 'selected' : '') + '>⏸️ Deshabilitado transitoriamente (Falta de Pago)</option>' +
-                  '<option value="disabled" ' + (ed && ed.status === 'disabled' ? 'selected' : '') + '>⛔ Deshabilitado / Baja Lógica</option>' +
-                '</select>' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">Correo Electrónico (Opcional)</label>' +
-                '<input class="ms-sa-input" name="email" value="' + esc(ed ? ed.email : '') + '" placeholder="correo@dominio.com">' +
-              '</div>' +
-              '<div>' +
-                '<label class="ms-sa-label">WhatsApp (Opcional)</label>' +
-                '<input class="ms-sa-input" name="whatsapp" value="' + esc(ed ? ed.whatsapp : '') + '" placeholder="+54 9 358...">' +
-              '</div>' +
-              '<div style="grid-column:1 / -1;">' +
-                '<label class="ms-sa-label">Observaciones / Detalle de Rol o Suspensión</label>' +
-                '<input class="ms-sa-input" name="notes" value="' + esc(ed ? ed.notes : '') + '" placeholder="Ej: Abono mensual vencido / Cajero turno mañana / Permisos especiales...">' +
-              '</div>' +
-            '</div>' +
-            '<div id="ms-gu-perm-tree-wrap" style="' + (edTargetMode === 'vault' ? 'display:none;' : '') + '">' +
-              (edTargetMode === 'vault' ? '' : renderUserPermTreeHtml('ms-gu-perm-tree', edInitialTenant, edPermMap)) +
-            '</div>' +
-            '<div style="display:flex;gap:0.6rem;justify-content:flex-end;">' +
-              '<button type="submit" class="ms-sa-btn">💾 Guardar Usuario</button>' +
-            '</div>' +
-          '</form>' +
-        '</div>';
-    }
 
     var selectedProjSlug =
       STATE_SA.usersProjectFilter !== 'ALL'
@@ -2962,7 +2926,7 @@
                 : '') +
             '</td>' +
             '<td>' +
-              '<div style="font-weight:700;">' + esc(u.name || '—') + '</div>' +
+              '<button type="button" data-gu-edit="' + esc(u.id) + '" title="Abrir ficha y organigrama de módulos" style="border:none;background:transparent;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;font-weight:800;color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;">' + esc(u.name || '—') + '</button>' +
               (u.notes ? '<div style="font-size:0.72rem;opacity:0.75;">' + esc(u.notes) + '</div>' : '') +
             '</td>' +
             '<td>' +
@@ -2990,7 +2954,7 @@
             '<td>' + renderStatusBadgeHtml(u.status, u.suspendedReason) + '</td>' +
             '<td>' +
               '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-edit="' + esc(u.id) + '" style="padding:0.28rem 0.55rem;font-size:0.73rem;">✏️ Editar</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-edit="' + esc(u.id) + '" style="padding:0.28rem 0.6rem;font-size:0.73rem;">📋 Ficha</button>' +
                 (!isBaseDaniel
                   ? isSuspended
                     ? '<button type="button" class="ms-sa-btn" data-gu-status="' + esc(u.id) + '" data-next-status="active" style="padding:0.28rem 0.55rem;font-size:0.73rem;">▶️ Habilitar</button>'
@@ -3026,7 +2990,355 @@
         '</table>' +
       '</div>';
 
-    return kpiHtml + typePillsHtml + formHtml + filterBarHtml + tableCardHtml;
+    return kpiHtml + typePillsHtml + filterBarHtml + tableCardHtml;
+  }
+
+  function closeGlobalUserFichaModal() {
+    var existing = document.getElementById('ms-sa-user-ficha-modal');
+    if (existing) existing.remove();
+    if (window.__MS_SA_USER_MODAL_ESC__) {
+      document.removeEventListener('keydown', window.__MS_SA_USER_MODAL_ESC__);
+      window.__MS_SA_USER_MODAL_ESC__ = null;
+    }
+    STATE_SA.usersFormOpen = false;
+    STATE_SA.usersEditingItem = null;
+  }
+
+  function openGlobalUserFichaModal(ed) {
+    closeGlobalUserFichaModal();
+    STATE_SA.usersEditingItem = ed || null;
+    STATE_SA.usersFormOpen = true;
+
+    var d = STATE_SA.data || {};
+    var all = Array.isArray(d.globalUsers) ? d.globalUsers : [];
+    var defTypes = Array.isArray(d.definedUserTypes) ? d.definedUserTypes : [];
+    var tenants = Array.isArray(d.tenants) ? d.tenants : [];
+
+    var projectSet = {};
+    all.forEach(function (u) {
+      if (u && u.project) projectSet[u.project] = true;
+    });
+    var projectNames = Object.keys(projectSet).sort(function (a, b) {
+      return a.localeCompare(b, 'es');
+    });
+
+    var edTargetMode = ed
+      ? ed.tenantSlug
+        ? 'erp:' + ed.tenantSlug
+        : 'vault'
+      : 'erp:minisistema';
+
+    var tenantSelectOpts =
+      tenants
+        .map(function (t) {
+          var val = 'erp:' + t.slug;
+          return (
+            '<option value="' +
+            esc(val) +
+            '" ' +
+            (edTargetMode === val ? 'selected' : '') +
+            '>⚡ Sistema ERP Activo: ' +
+            esc(t.fantasy_name) +
+            ' (' +
+            esc(t.slug) +
+            ')</option>'
+          );
+        })
+        .join('') +
+      '<option value="vault" ' +
+      (edTargetMode === 'vault' ? 'selected' : '') +
+      '>🗂️ Proyecto Externo / Otro Sistema Antigravity</option>';
+
+    var datalistProjects = projectNames
+      .map(function (p) {
+        return '<option value="' + esc(p) + '"></option>';
+      })
+      .join('');
+
+    var edInitialTenantSlug = edTargetMode.indexOf('erp:') === 0 ? edTargetMode.slice(4) : '';
+    var edInitialTenant = edInitialTenantSlug
+      ? tenants.find(function (t) { return t.slug === edInitialTenantSlug; }) || null
+      : null;
+    var isBaseDaniel = Boolean(
+      ed &&
+      edInitialTenantSlug === 'minisistema' &&
+      String(ed.username || '').trim().toLowerCase() === 'danielg'
+    );
+    var edPermMap = buildInitialUserPermMap(
+      edInitialTenant,
+      ed && Array.isArray(ed.modules) ? ed.modules : null,
+      !ed,
+      isBaseDaniel
+    );
+
+    var initials = String((ed && (ed.name || ed.username)) || 'NU')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(function (p) { return p.charAt(0).toUpperCase(); })
+      .join('') || 'U';
+
+    var modalTitle = ed
+      ? 'Ficha de Usuario · ' + esc(ed.name || ed.username) + ' (@' + esc(ed.username) + ')'
+      : '➕ Alta de Nuevo Usuario en Sistema / Proyecto';
+
+    var modalSub = ed
+      ? (ed.source === 'erp_tenant'
+          ? '⚡ ' + esc(ed.project) + ' · Sincronizado con Supabase'
+          : '🗂️ ' + esc(ed.project) + ' · Proyecto Externo')
+      : 'Completá los datos del titular y tildá las fichas/módulos habilitados en el Organigrama.';
+
+    var overlay = document.createElement('div');
+    overlay.id = 'ms-sa-user-ficha-modal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', ed ? 'Ficha de usuario ' + (ed.username || '') : 'Nuevo usuario');
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.62);backdrop-filter:blur(3px);' +
+      'display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;';
+
+    overlay.innerHTML =
+      '<div data-ms-modal-panel style="width:100%;max-width:1100px;max-height:92vh;background:var(--bg-card,#ffffff);border-radius:16px;' +
+        'box-shadow:0 24px 64px rgba(15,23,42,0.38);border:1.5px solid rgba(17,45,58,0.2);' +
+        'display:flex;flex-direction:column;overflow:hidden;">' +
+        // Sticky Header
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.85rem;padding:0.95rem 1.3rem;' +
+          'background:linear-gradient(135deg,#112D3A 0%,#1a4254 100%);color:#ffffff;flex-shrink:0;">' +
+          '<div style="display:flex;align-items:center;gap:0.8rem;min-width:0;">' +
+            '<div style="width:42px;height:42px;border-radius:50%;background:rgba(86,215,161,0.2);border:2px solid #56D7A1;' +
+              'color:#56D7A1;font-weight:900;font-size:0.95rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+              esc(initials) +
+            '</div>' +
+            '<div style="min-width:0;">' +
+              '<h3 style="margin:0;font-size:1.05rem;font-weight:900;color:#ffffff;line-height:1.25;">' + modalTitle + '</h3>' +
+              '<div style="font-size:0.78rem;color:rgba(255,255,255,0.82);margin-top:0.15rem;">' + modalSub + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="ms-gu-modal-close-x" title="Cerrar (Esc)" ' +
+            'style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);' +
+            'background:rgba(255,255,255,0.1);color:#ffffff;font-size:1.1rem;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>' +
+        '</div>' +
+        // Form wrapping scrollable body + sticky footer
+        '<form id="ms-gu-abm-form" style="display:flex;flex-direction:column;min-height:0;flex:1;">' +
+          '<input type="hidden" name="id" value="' + esc(ed ? ed.id : '') + '">' +
+          '<div style="flex:1;overflow-y:auto;padding:1.15rem 1.3rem;display:grid;gap:1.05rem;background:var(--bg-body,#f8fafc);">' +
+            // Card Datos del Usuario
+            '<div class="ms-sa-card" style="padding:0.95rem 1.05rem;">' +
+              '<div style="font-size:0.82rem;font-weight:900;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.7rem;">👤 Datos de la Ficha y Acceso</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:0.65rem;">' +
+                '<div>' +
+                  '<label class="ms-sa-label">Asociar a Sistema / Proyecto *</label>' +
+                  '<select class="ms-sa-select" name="targetMode" id="ms-gu-target-mode"' + (isBaseDaniel ? ' disabled' : '') + '>' +
+                    tenantSelectOpts +
+                  '</select>' +
+                  (isBaseDaniel ? '<input type="hidden" name="targetMode" value="erp:minisistema">' : '') +
+                '</div>' +
+                '<div id="ms-gu-vault-proj-wrap" style="' + (edTargetMode === 'vault' ? '' : 'display:none;') + '">' +
+                  '<label class="ms-sa-label">Nombre del Proyecto *</label>' +
+                  '<input class="ms-sa-input" name="project" list="ms-gu-projects-dl" value="' + esc(ed ? ed.project : '') + '" placeholder="Ej: Casa Nueva ERP, Mate-Mática, Nova...">' +
+                  '<datalist id="ms-gu-projects-dl">' + datalistProjects + '</datalist>' +
+                '</div>' +
+                '<div id="ms-gu-vault-url-wrap" style="' + (edTargetMode === 'vault' ? '' : 'display:none;') + '">' +
+                  '<label class="ms-sa-label">URL / Acceso del Proyecto</label>' +
+                  '<input class="ms-sa-input" name="projectUrl" value="' + esc(ed ? ed.projectUrl : '') + '" placeholder="https://...">' +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Nombre y Apellido / Titular *</label>' +
+                  '<input class="ms-sa-input" name="name" required value="' + esc(ed ? ed.name : '') + '" placeholder="Ej: Juan Pérez">' +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Usuario / Login (@usuario o Email) *</label>' +
+                  '<input class="ms-sa-input" name="username" required' + (isBaseDaniel ? ' readonly' : '') + ' value="' + esc(ed ? ed.username : '') + '" placeholder="Ej: juanp">' +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Contraseña *</label>' +
+                  '<div style="display:flex;gap:0.35rem;">' +
+                    '<input class="ms-sa-input" type="text" name="password" id="ms-gu-pass-inp" required value="' + esc(ed ? ed.password : '') + '" placeholder="Clave de acceso">' +
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-gen-pass" title="Generar clave segura" style="padding:0.4rem 0.65rem;">🎲</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Tipo de Usuario Definido *</label>' +
+                  '<select class="ms-sa-select" name="userType"' + (isBaseDaniel ? ' disabled' : '') + '>' +
+                    defTypes
+                      .map(function (t) {
+                        return (
+                          '<option value="' +
+                          esc(t.key) +
+                          '" ' +
+                          (ed && ed.userType === t.key ? 'selected' : !ed && t.key === 'Usuario' ? 'selected' : '') +
+                          '>' +
+                          esc(t.label) +
+                          '</option>'
+                        );
+                      })
+                      .join('') +
+                  '</select>' +
+                  (isBaseDaniel ? '<input type="hidden" name="userType" value="Admin. Gral.">' : '') +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Estado de Acceso *</label>' +
+                  '<select class="ms-sa-select" name="status"' + (isBaseDaniel ? ' disabled' : '') + '>' +
+                    '<option value="active" ' + (!ed || ed.status === 'active' ? 'selected' : '') + '>✅ Activo (Habilitado)</option>' +
+                    '<option value="suspended_nonpayment" ' + (ed && ed.status === 'suspended_nonpayment' ? 'selected' : '') + '>⏸️ Deshabilitado transitoriamente (Falta de Pago)</option>' +
+                    '<option value="disabled" ' + (ed && ed.status === 'disabled' ? 'selected' : '') + '>⛔ Deshabilitado / Baja Lógica</option>' +
+                  '</select>' +
+                  (isBaseDaniel ? '<input type="hidden" name="status" value="active">' : '') +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">Correo Electrónico (Opcional)</label>' +
+                  '<input class="ms-sa-input" name="email" value="' + esc(ed ? ed.email : '') + '" placeholder="correo@dominio.com">' +
+                '</div>' +
+                '<div>' +
+                  '<label class="ms-sa-label">WhatsApp (Opcional)</label>' +
+                  '<input class="ms-sa-input" name="whatsapp" value="' + esc(ed ? ed.whatsapp : '') + '" placeholder="+54 9 358...">' +
+                '</div>' +
+                '<div style="grid-column:1 / -1;">' +
+                  '<label class="ms-sa-label">Observaciones / Detalle de Rol o Suspensión</label>' +
+                  '<input class="ms-sa-input" name="notes" value="' + esc(ed ? ed.notes : '') + '" placeholder="Ej: Abono mensual vencido / Cajero turno mañana / Permisos especiales...">' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            // Organigrama de Fichas / Módulos Asignados (CasaNuevaERP style)
+            '<div id="ms-gu-perm-tree-wrap">' +
+              (edTargetMode === 'vault'
+                ? '<div style="border:1px dashed rgba(17,45,58,0.25);border-radius:12px;padding:0.9rem 1.05rem;background:#ffffff;color:#475569;font-size:0.82rem;">' +
+                    '🗂️ Este usuario pertenece a un <strong>Proyecto Externo</strong> (fuera del núcleo ERP). Si lo asociás a un Sistema ERP Activo arriba, acá vas a poder tildar su <strong>Organigrama de Fichas y Módulos</strong>.' +
+                  '</div>'
+                : renderUserPermTreeHtml('ms-gu-perm-tree', edInitialTenant, edPermMap, {
+                    isLockedPrimaryAdmin: isBaseDaniel
+                  })) +
+            '</div>' +
+          '</div>' +
+          // Sticky Footer
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding:0.85rem 1.3rem;' +
+            'border-top:1px solid var(--border-subtle,#e2e8f0);background:var(--bg-card,#ffffff);flex-shrink:0;">' +
+            '<div id="ms-gu-modal-msg" style="font-size:0.82rem;font-weight:700;color:#475569;"></div>' +
+            '<div style="display:flex;gap:0.55rem;align-items:center;">' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-cancel-form">Cancelar</button>' +
+              '<button type="submit" class="ms-sa-btn" id="ms-gu-submit-btn">💾 Guardar Ficha y Permisos</button>' +
+            '</div>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+
+    var closeX = overlay.querySelector('#ms-gu-modal-close-x');
+    var cancelBtn = overlay.querySelector('#ms-gu-cancel-form');
+    if (closeX) closeX.addEventListener('click', closeGlobalUserFichaModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeGlobalUserFichaModal);
+
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) closeGlobalUserFichaModal();
+    });
+
+    window.__MS_SA_USER_MODAL_ESC__ = function (ev) {
+      if (ev.key === 'Escape') closeGlobalUserFichaModal();
+    };
+    document.addEventListener('keydown', window.__MS_SA_USER_MODAL_ESC__);
+
+    var permTreeEl = overlay.querySelector('#ms-gu-perm-tree');
+    if (permTreeEl) {
+      bindUserPermTree(permTreeEl);
+    }
+
+    var targetModeSel = overlay.querySelector('#ms-gu-target-mode');
+    if (targetModeSel) {
+      targetModeSel.addEventListener('change', function () {
+        var modeVal = String(targetModeSel.value || 'vault');
+        var isVault = modeVal === 'vault';
+        var w1 = overlay.querySelector('#ms-gu-vault-proj-wrap');
+        var w2 = overlay.querySelector('#ms-gu-vault-url-wrap');
+        if (w1) w1.style.display = isVault ? '' : 'none';
+        if (w2) w2.style.display = isVault ? '' : 'none';
+        var permWrap = overlay.querySelector('#ms-gu-perm-tree-wrap');
+        if (permWrap) {
+          if (isVault) {
+            permWrap.innerHTML =
+              '<div style="border:1px dashed rgba(17,45,58,0.25);border-radius:12px;padding:0.9rem 1.05rem;background:#ffffff;color:#475569;font-size:0.82rem;">' +
+                '🗂️ Este usuario pertenece a un <strong>Proyecto Externo</strong> (fuera del núcleo ERP). Si lo asociás a un Sistema ERP Activo arriba, acá vas a poder tildar su <strong>Organigrama de Fichas y Módulos</strong>.' +
+              '</div>';
+          } else {
+            var nextSlug = modeVal.indexOf('erp:') === 0 ? modeVal.slice(4) : '';
+            var nextTenant = tenants.find(function (t) { return t.slug === nextSlug; }) || null;
+            var sameAsEditingTenant = Boolean(ed && ed.tenantSlug === nextSlug);
+            var nextMap = buildInitialUserPermMap(
+              nextTenant,
+              sameAsEditingTenant && Array.isArray(ed.modules) ? ed.modules : null,
+              !sameAsEditingTenant,
+              false
+            );
+            permWrap.innerHTML = renderUserPermTreeHtml('ms-gu-perm-tree', nextTenant, nextMap);
+            bindUserPermTree(permWrap.querySelector('#ms-gu-perm-tree'));
+          }
+        }
+      });
+    }
+
+    var genPassBtn = overlay.querySelector('#ms-gu-gen-pass');
+    if (genPassBtn) {
+      genPassBtn.addEventListener('click', function () {
+        var inp = overlay.querySelector('#ms-gu-pass-inp');
+        if (inp) inp.value = generateRandomPass();
+      });
+    }
+
+    var abmForm = overlay.querySelector('#ms-gu-abm-form');
+    if (abmForm) {
+      abmForm.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var submitBtn = overlay.querySelector('#ms-gu-submit-btn');
+        var msgEl = overlay.querySelector('#ms-gu-modal-msg');
+        var fd = new FormData(abmForm);
+        var mode = String(fd.get('targetMode') || 'vault');
+        var tenantSlug = mode.indexOf('erp:') === 0 ? mode.slice(4) : '';
+        var currentPermTree = abmForm.querySelector('#ms-gu-perm-tree');
+        var payload = {
+          action: 'save_global_user',
+          id: String(fd.get('id') || ''),
+          tenantSlug: tenantSlug,
+          project: String(fd.get('project') || ''),
+          projectUrl: String(fd.get('projectUrl') || ''),
+          name: String(fd.get('name') || ''),
+          username: String(fd.get('username') || ''),
+          password: String(fd.get('password') || ''),
+          userType: String(fd.get('userType') || 'Usuario'),
+          status: String(fd.get('status') || 'active'),
+          email: String(fd.get('email') || ''),
+          whatsapp: String(fd.get('whatsapp') || ''),
+          notes: String(fd.get('notes') || '')
+        };
+        if (tenantSlug && currentPermTree) {
+          payload.modules = collectUserPermTreeKeys(currentPermTree);
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '⏳ Guardando...';
+        }
+        if (msgEl) {
+          msgEl.style.color = '#475569';
+          msgEl.textContent = 'Sincronizando ficha y permisos con Supabase...';
+        }
+        var res = await apiSuperAdmin('POST', payload);
+        if (res && res.ok) {
+          closeGlobalUserFichaModal();
+          showFeedback(res.message, false);
+          await reloadSuperAdminData(true);
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '💾 Guardar Ficha y Permisos';
+          }
+          var errTxt = (res && res.message) || 'No se pudo guardar el usuario.';
+          if (msgEl) {
+            msgEl.style.color = '#b91c1c';
+            msgEl.textContent = '❌ ' + errTxt;
+          }
+          showFeedback(errTxt, true);
+        }
+      });
+    }
   }
 
   function bindUsersTabEvents(bodyEl) {
@@ -3145,97 +3457,7 @@
     var openNewBtn = bodyEl.querySelector('#ms-gu-open-new');
     if (openNewBtn) {
       openNewBtn.addEventListener('click', function () {
-        STATE_SA.usersEditingItem = null;
-        STATE_SA.usersFormOpen = true;
-        renderBody();
-      });
-    }
-
-    var cancelFormBtn = bodyEl.querySelector('#ms-gu-cancel-form');
-    if (cancelFormBtn) {
-      cancelFormBtn.addEventListener('click', function () {
-        STATE_SA.usersFormOpen = false;
-        STATE_SA.usersEditingItem = null;
-        renderBody();
-      });
-    }
-
-    var guPermTreeInit = bodyEl.querySelector('#ms-gu-perm-tree');
-    if (guPermTreeInit) {
-      bindUserPermTree(guPermTreeInit);
-    }
-
-    var targetModeSel = bodyEl.querySelector('#ms-gu-target-mode');
-    if (targetModeSel) {
-      targetModeSel.addEventListener('change', function () {
-        var modeVal = String(targetModeSel.value || 'vault');
-        var isVault = modeVal === 'vault';
-        var w1 = bodyEl.querySelector('#ms-gu-vault-proj-wrap');
-        var w2 = bodyEl.querySelector('#ms-gu-vault-url-wrap');
-        if (w1) w1.style.display = isVault ? '' : 'none';
-        if (w2) w2.style.display = isVault ? '' : 'none';
-        var permWrap = bodyEl.querySelector('#ms-gu-perm-tree-wrap');
-        if (permWrap) {
-          if (isVault) {
-            permWrap.style.display = 'none';
-            permWrap.innerHTML = '';
-          } else {
-            var nextSlug = modeVal.indexOf('erp:') === 0 ? modeVal.slice(4) : '';
-            var nextTenant = ((STATE_SA.data && STATE_SA.data.tenants) || []).find(function (t) {
-              return t.slug === nextSlug;
-            }) || null;
-            var nextMap = buildInitialUserPermMap(nextTenant, null, true);
-            permWrap.style.display = '';
-            permWrap.innerHTML = renderUserPermTreeHtml('ms-gu-perm-tree', nextTenant, nextMap);
-            bindUserPermTree(permWrap.querySelector('#ms-gu-perm-tree'));
-          }
-        }
-      });
-    }
-
-    var genPassBtn = bodyEl.querySelector('#ms-gu-gen-pass');
-    if (genPassBtn) {
-      genPassBtn.addEventListener('click', function () {
-        var inp = bodyEl.querySelector('#ms-gu-pass-inp');
-        if (inp) inp.value = generateRandomPass();
-      });
-    }
-
-    var abmForm = bodyEl.querySelector('#ms-gu-abm-form');
-    if (abmForm) {
-      abmForm.addEventListener('submit', async function (ev) {
-        ev.preventDefault();
-        var fd = new FormData(abmForm);
-        var mode = String(fd.get('targetMode') || 'vault');
-        var tenantSlug = mode.indexOf('erp:') === 0 ? mode.slice(4) : '';
-        var permTreeEl = abmForm.querySelector('#ms-gu-perm-tree');
-        var payload = {
-          action: 'save_global_user',
-          id: String(fd.get('id') || ''),
-          tenantSlug: tenantSlug,
-          project: String(fd.get('project') || ''),
-          projectUrl: String(fd.get('projectUrl') || ''),
-          name: String(fd.get('name') || ''),
-          username: String(fd.get('username') || ''),
-          password: String(fd.get('password') || ''),
-          userType: String(fd.get('userType') || 'Usuario'),
-          status: String(fd.get('status') || 'active'),
-          email: String(fd.get('email') || ''),
-          whatsapp: String(fd.get('whatsapp') || ''),
-          notes: String(fd.get('notes') || '')
-        };
-        if (tenantSlug && permTreeEl) {
-          payload.modules = collectUserPermTreeKeys(permTreeEl);
-        }
-        var res = await apiSuperAdmin('POST', payload);
-        if (res && res.ok) {
-          showFeedback(res.message, false);
-          STATE_SA.usersFormOpen = false;
-          STATE_SA.usersEditingItem = null;
-          await reloadSuperAdminData(true);
-        } else {
-          showFeedback((res && res.message) || 'No se pudo guardar el usuario.', true);
-        }
+        openGlobalUserFichaModal(null);
       });
     }
 
@@ -3244,10 +3466,7 @@
         var id = btn.getAttribute('data-gu-edit');
         var found = all.find(function (x) { return x.id === id; });
         if (!found) return;
-        STATE_SA.usersEditingItem = found;
-        STATE_SA.usersFormOpen = true;
-        renderBody();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        openGlobalUserFichaModal(found);
       });
     });
 
@@ -4526,16 +4745,161 @@
       });
     }
 
-    var tuserPermTree = bodyEl.querySelector('#ms-sa-tuser-perm-tree');
-    if (tuserPermTree) {
-      bindUserPermTree(tuserPermTree);
+    function closeTenantUserFichaModal() {
+      var existing = document.getElementById('ms-sa-tuser-ficha-modal');
+      if (existing) existing.remove();
+      if (window.__MS_SA_TUSER_MODAL_ESC__) {
+        document.removeEventListener('keydown', window.__MS_SA_TUSER_MODAL_ESC__);
+        window.__MS_SA_TUSER_MODAL_ESC__ = null;
+      }
+      STATE_SA.managingUserEditing = null;
     }
 
-    var resetTUserBtn = bodyEl.querySelector('#ms-sa-tuser-reset');
-    if (resetTUserBtn) {
-      resetTUserBtn.addEventListener('click', function () {
-        STATE_SA.managingUserEditing = null;
-        renderBody();
+    function openTenantUserFichaModal(edTU) {
+      closeTenantUserFichaModal();
+      STATE_SA.managingUserEditing = edTU || null;
+      var tenants = (STATE_SA.data && STATE_SA.data.tenants) || [];
+      var targetT = tenants.find(function (x) {
+        return x.slug === STATE_SA.managingUsersSlug;
+      }) || null;
+      var tuPermMap = buildInitialUserPermMap(targetT, edTU ? edTU.modules : null, !edTU, false);
+      var initials = String((edTU && (edTU.name || edTU.username)) || 'NU')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(function (p) { return p.charAt(0).toUpperCase(); })
+        .join('') || 'U';
+
+      var overlay = document.createElement('div');
+      overlay.id = 'ms-sa-tuser-ficha-modal';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.62);backdrop-filter:blur(3px);' +
+        'display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;';
+
+      overlay.innerHTML =
+        '<div style="width:100%;max-width:1100px;max-height:92vh;background:var(--bg-card,#ffffff);border-radius:16px;' +
+          'box-shadow:0 24px 64px rgba(15,23,42,0.38);border:1.5px solid rgba(17,45,58,0.2);' +
+          'display:flex;flex-direction:column;overflow:hidden;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.85rem;padding:0.95rem 1.3rem;' +
+            'background:linear-gradient(135deg,#112D3A 0%,#1a4254 100%);color:#ffffff;flex-shrink:0;">' +
+            '<div style="display:flex;align-items:center;gap:0.8rem;min-width:0;">' +
+              '<div style="width:42px;height:42px;border-radius:50%;background:rgba(86,215,161,0.2);border:2px solid #56D7A1;' +
+                'color:#56D7A1;font-weight:900;font-size:0.95rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                esc(initials) +
+              '</div>' +
+              '<div style="min-width:0;">' +
+                '<h3 style="margin:0;font-size:1.05rem;font-weight:900;color:#ffffff;line-height:1.25;">' +
+                  (edTU
+                    ? 'Ficha de Usuario · ' + esc(edTU.name || edTU.username) + ' (@' + esc(edTU.username) + ')'
+                    : '➕ Habilitar Nuevo Administrador o Usuario') +
+                '</h3>' +
+                '<div style="font-size:0.78rem;color:rgba(255,255,255,0.82);margin-top:0.15rem;">⚡ ' +
+                  esc(targetT ? targetT.fantasy_name : STATE_SA.managingUsersSlug) +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" id="ms-tu-modal-close-x" title="Cerrar (Esc)" ' +
+              'style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);' +
+              'background:rgba(255,255,255,0.1);color:#ffffff;font-size:1.1rem;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>' +
+          '</div>' +
+          '<form id="ms-sa-save-tuser-form" style="display:flex;flex-direction:column;min-height:0;flex:1;">' +
+            '<div style="flex:1;overflow-y:auto;padding:1.15rem 1.3rem;display:grid;gap:1.05rem;background:var(--bg-body,#f8fafc);">' +
+              '<div class="ms-sa-card" style="padding:0.95rem 1.05rem;">' +
+                '<div style="font-size:0.82rem;font-weight:900;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.7rem;">👤 Datos de la Ficha y Acceso</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem;">' +
+                  '<div><label class="ms-sa-label">Usuario (@login) *</label><input class="ms-sa-input" name="username" required value="' + esc(edTU ? edTU.username : '') + '" placeholder="ej: admincomercio"></div>' +
+                  '<div><label class="ms-sa-label">Nombre y Apellido *</label><input class="ms-sa-input" name="name" required value="' + esc(edTU ? edTU.name : '') + '" placeholder="Ej: Juan Pérez"></div>' +
+                  '<div><label class="ms-sa-label">Rol en Jerarquía *</label><select class="ms-sa-select" name="role"><option value="Usuario" ' + (!edTU || edTU.role !== 'Administrador' ? 'selected' : '') + '>👤 Usuario / Operador</option><option value="Administrador" ' + (edTU && edTU.role === 'Administrador' ? 'selected' : '') + '>👑 Administrador (habilita Usuarios)</option></select></div>' +
+                  '<div><label class="ms-sa-label">Contraseña *</label><input class="ms-sa-input" name="password" required value="' + esc(edTU ? (edTU.pass || '') : '') + '" placeholder="Mínimo 4 caracteres"></div>' +
+                  '<div><label class="ms-sa-label">WhatsApp (opcional)</label><input class="ms-sa-input" name="whatsapp" value="' + esc(edTU ? (edTU.whatsapp || '') : '') + '" placeholder="+54 9 358..."></div>' +
+                '</div>' +
+              '</div>' +
+              renderUserPermTreeHtml('ms-sa-tuser-perm-tree', targetT, tuPermMap) +
+            '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding:0.85rem 1.3rem;' +
+              'border-top:1px solid var(--border-subtle,#e2e8f0);background:var(--bg-card,#ffffff);flex-shrink:0;">' +
+              '<div id="ms-tu-modal-msg" style="font-size:0.82rem;font-weight:700;color:#475569;"></div>' +
+              '<div style="display:flex;gap:0.55rem;align-items:center;">' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-tu-modal-cancel">Cancelar</button>' +
+                '<button type="submit" class="ms-sa-btn" id="ms-tu-modal-submit">💾 Guardar Ficha y Permisos</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>' +
+        '</div>';
+
+      document.body.appendChild(overlay);
+
+      var closeX = overlay.querySelector('#ms-tu-modal-close-x');
+      var cancelBtn = overlay.querySelector('#ms-tu-modal-cancel');
+      if (closeX) closeX.addEventListener('click', closeTenantUserFichaModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeTenantUserFichaModal);
+      overlay.addEventListener('click', function (ev) {
+        if (ev.target === overlay) closeTenantUserFichaModal();
+      });
+      window.__MS_SA_TUSER_MODAL_ESC__ = function (ev) {
+        if (ev.key === 'Escape') closeTenantUserFichaModal();
+      };
+      document.addEventListener('keydown', window.__MS_SA_TUSER_MODAL_ESC__);
+
+      var tuserPermTree = overlay.querySelector('#ms-sa-tuser-perm-tree');
+      if (tuserPermTree) {
+        bindUserPermTree(tuserPermTree);
+      }
+
+      var saveTUserForm = overlay.querySelector('#ms-sa-save-tuser-form');
+      if (saveTUserForm) {
+        saveTUserForm.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var submitBtn = overlay.querySelector('#ms-tu-modal-submit');
+          var msgEl = overlay.querySelector('#ms-tu-modal-msg');
+          var fd = new FormData(saveTUserForm);
+          var permEl = saveTUserForm.querySelector('#ms-sa-tuser-perm-tree');
+          var selectedMods = permEl ? collectUserPermTreeKeys(permEl) : undefined;
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Guardando...';
+          }
+          var res = await apiSuperAdmin('POST', {
+            action: 'save_tenant_user',
+            slug: STATE_SA.managingUsersSlug,
+            username: fd.get('username'),
+            name: fd.get('name'),
+            role: fd.get('role'),
+            password: fd.get('password'),
+            whatsapp: fd.get('whatsapp'),
+            modules: selectedMods
+          });
+          if (res && res.ok) {
+            closeTenantUserFichaModal();
+            showFeedback(res.message || 'Usuario habilitado.', false);
+            var listRes = await apiSuperAdmin('GET', {
+              action: 'tenant_users',
+              slug: STATE_SA.managingUsersSlug
+            });
+            STATE_SA.managingUsersList = (listRes && listRes.users) || [];
+            renderBody();
+          } else {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = '💾 Guardar Ficha y Permisos';
+            }
+            var errTxt = (res && res.message) || 'Error al guardar usuario.';
+            if (msgEl) {
+              msgEl.style.color = '#b91c1c';
+              msgEl.textContent = '❌ ' + errTxt;
+            }
+            showFeedback(errTxt, true);
+          }
+        });
+      }
+    }
+
+    var openNewTUserBtn = bodyEl.querySelector('#ms-sa-tuser-open-new');
+    if (openNewTUserBtn) {
+      openNewTUserBtn.addEventListener('click', function () {
+        openTenantUserFichaModal(null);
       });
     }
 
@@ -4546,42 +4910,9 @@
           return String(x.username || '').toLowerCase() === uName;
         });
         if (!found) return;
-        STATE_SA.managingUserEditing = found;
-        renderBody();
+        openTenantUserFichaModal(found);
       });
     });
-
-    var saveTUserForm = bodyEl.querySelector('#ms-sa-save-tuser-form');
-    if (saveTUserForm) {
-      saveTUserForm.addEventListener('submit', async function (ev) {
-        ev.preventDefault();
-        var fd = new FormData(saveTUserForm);
-        var permEl = saveTUserForm.querySelector('#ms-sa-tuser-perm-tree');
-        var selectedMods = permEl ? collectUserPermTreeKeys(permEl) : undefined;
-        var res = await apiSuperAdmin('POST', {
-          action: 'save_tenant_user',
-          slug: STATE_SA.managingUsersSlug,
-          username: fd.get('username'),
-          name: fd.get('name'),
-          role: fd.get('role'),
-          password: fd.get('password'),
-          whatsapp: fd.get('whatsapp'),
-          modules: selectedMods
-        });
-        if (res && res.ok) {
-          showFeedback(res.message || 'Usuario habilitado.', false);
-          STATE_SA.managingUserEditing = null;
-          var listRes = await apiSuperAdmin('GET', {
-            action: 'tenant_users',
-            slug: STATE_SA.managingUsersSlug
-          });
-          STATE_SA.managingUsersList = (listRes && listRes.users) || [];
-          renderBody();
-        } else {
-          showFeedback((res && res.message) || 'Error al guardar usuario.', true);
-        }
-      });
-    }
 
     bodyEl.querySelectorAll('[data-del-tuser]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
