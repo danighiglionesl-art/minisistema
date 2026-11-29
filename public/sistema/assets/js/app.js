@@ -1761,6 +1761,47 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (sectionId === 'sec-crm') {
     return Boolean(uKey);
   }
+
+  // 1) Restricción a nivel comercio/tenant: aplica de forma coherente tanto a tarjetas como al buscador y navegación directa
+  const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+  const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules)
+    ? ACTIVE_BRAND.enabledModules
+    : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+      ? window.__ERP_TENANT_BOOT__.enabledModules
+      : [];
+  const hasTenantRestriction = !isBaseTenant && tenantMods.length > 0;
+  const tenantModSet = new Set([
+    ...tenantMods,
+    'perfil',
+    'tema',
+    'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
+    'atajos',
+    'manual_usuario'
+  ]);
+
+  if (hasTenantRestriction) {
+    for (const mod of ALL_SYSTEM_MODULES) {
+      if (Array.isArray(mod.submodules)) {
+        for (const sub of mod.submodules) {
+          if (Array.isArray(sub.sections) && sub.sections.includes(sectionId)) {
+            if (!tenantModSet.has(mod.key) || !tenantModSet.has(sub.key)) {
+              return false;
+            }
+          }
+        }
+      }
+      if (Array.isArray(mod.sections) && mod.sections.includes(sectionId)) {
+        if (!tenantModSet.has(mod.key)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
   for (const mod of ALL_SYSTEM_MODULES) {
@@ -28790,6 +28831,12 @@ function initApp() {
       action: () => switchSection('sec-stock-negativo')
     },
     {
+      title: 'Actualización Masiva de Precios (Por Lista, Porcentaje o Productos)',
+      category: 'Artículos, Stock y Precios',
+      keywords: 'actualizacion masiva precios aumento porcentaje lista proveedor marca rubro masivo',
+      action: () => switchSection('sec-menu-actualizacion-masiva')
+    },
+    {
       title: 'Precios en Góndola (Etiquetas A4 de Cambios de Precio)',
       category: 'Artículos, Stock y Precios',
       keywords: 'precios en gondola etiquetas cartelitos a4 pdf imprimir actualizacion precios variacion',
@@ -29142,12 +29189,42 @@ function initApp() {
     }
   ];
 
+  function isOmniboxItemAllowed(item) {
+    if (!item) return false;
+    if (item.sectionId) {
+      return isSectionAllowedForCurrentUser(item.sectionId);
+    }
+    const fnSrc = typeof item.action === 'function' ? String(item.action) : '';
+    const secMatch = fnSrc.match(/switchSection\(\s*['"]([^'"]+)['"]\s*\)/);
+    if (secMatch && secMatch[1]) {
+      return isSectionAllowedForCurrentUser(secMatch[1]);
+    }
+    const cajaMatch = fnSrc.match(/openCajaSubmenu\(\s*['"](caja\d+)['"]\s*\)/);
+    if (cajaMatch && cajaMatch[1]) {
+      const subKey = `facturacion:${cajaMatch[1]}`;
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules)
+        ? ACTIVE_BRAND.enabledModules
+        : [];
+      if (!isBaseTenant && tenantMods.length > 0 && !tenantMods.includes(subKey)) {
+        return false;
+      }
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      if (uKey && uKey !== PRIMARY_ADMIN_USER) {
+        const allowed = new Set(getUserAllowedModules(uKey));
+        return allowed.has('facturacion') && allowed.has(subKey);
+      }
+    }
+    return true;
+  }
+
   function renderFuncOmnibox(rawQuery) {
     if (!funcResultsBox) return;
     const q = normalizeStr(rawQuery);
     const tokens = q.split(/\s+/).filter(Boolean);
 
     currentFuncMatches = ERP_FUNCTIONS_DIRECTORY.filter((item) => {
+      if (!isOmniboxItemAllowed(item)) return false;
       if (tokens.length === 0) return true;
       const hay = normalizeStr(`${item.title} ${item.category} ${item.keywords}`);
       return tokens.every((t) => hay.includes(t));
@@ -29155,47 +29232,53 @@ function initApp() {
 
     if (rawQuery.trim().length >= 2) {
       const cleanTerm = rawQuery.trim();
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm}" en Artículos y Stock`,
-        category: 'Búsqueda directa',
-        keywords: '',
-        action: () => {
-          switchSection('sec-articulos');
-          const fq = document.getElementById('filter-q');
-          fq.value = cleanTerm;
-          applyCatalogFilters(1);
-        }
-      });
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Clientes`,
-        category: 'Clientes y Cta. Cte.',
-        keywords: '',
-        action: () => {
-          switchSection('sec-clientes');
-          loadClientesDatabase().then(() => {
-            const cq = document.getElementById('cli-filter-q');
-            if (cq) {
-              cq.value = cleanTerm.toUpperCase();
-              applyClientesFilters(1);
-            }
-          });
-        }
-      });
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Proveedores`,
-        category: 'Proveedores y Cta. Cte.',
-        keywords: '',
-        action: () => {
-          switchSection('sec-proveedores');
-          loadClientesDatabase().then(() => {
-            const pq = document.getElementById('prov-filter-q');
-            if (pq) {
-              pq.value = cleanTerm.toUpperCase();
-              applyProveedoresFilters(1);
-            }
-          });
-        }
-      });
+      if (isSectionAllowedForCurrentUser('sec-articulos')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm}" en Artículos y Stock`,
+          category: 'Búsqueda directa',
+          keywords: '',
+          action: () => {
+            switchSection('sec-articulos');
+            const fq = document.getElementById('filter-q');
+            fq.value = cleanTerm;
+            applyCatalogFilters(1);
+          }
+        });
+      }
+      if (isSectionAllowedForCurrentUser('sec-clientes')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Clientes`,
+          category: 'Clientes y Cta. Cte.',
+          keywords: '',
+          action: () => {
+            switchSection('sec-clientes');
+            loadClientesDatabase().then(() => {
+              const cq = document.getElementById('cli-filter-q');
+              if (cq) {
+                cq.value = cleanTerm.toUpperCase();
+                applyClientesFilters(1);
+              }
+            });
+          }
+        });
+      }
+      if (isSectionAllowedForCurrentUser('sec-proveedores')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Proveedores`,
+          category: 'Proveedores y Cta. Cte.',
+          keywords: '',
+          action: () => {
+            switchSection('sec-proveedores');
+            loadClientesDatabase().then(() => {
+              const pq = document.getElementById('prov-filter-q');
+              if (pq) {
+                pq.value = cleanTerm.toUpperCase();
+                applyProveedoresFilters(1);
+              }
+            });
+          }
+        });
+      }
     }
 
     highlightedFuncIdx = 0;
