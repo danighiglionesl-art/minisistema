@@ -401,6 +401,11 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "campo_directo:productores",
   "campo_directo:pagos",
   "campo_directo:config",
+  "crm",
+  "crm:bandeja",
+  "crm:gestion",
+  "crm:antigravity",
+  "crm:eliminar",
 ];
 
 export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
@@ -950,6 +955,26 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       { key: "campo_directo:config", name: "Configuración", defaultMonthlyArs: 0 },
     ],
   },
+  {
+    key: "crm",
+    name: "CRM · Reporte de Mejoras",
+    description:
+      "Bandeja centralizada del CRM de MiniSistema: visualización global de tickets y adjuntos de todos los sistemas, gestión de estados, respuestas a usuarios, cola de Antigravity y eliminación.",
+    defaultMonthlyArs: 0,
+    erpModuleKeys: [
+      "crm",
+      "crm:bandeja",
+      "crm:gestion",
+      "crm:antigravity",
+      "crm:eliminar",
+    ],
+    submodules: [
+      { key: "crm:bandeja", name: "Bandeja Global de Tickets", defaultMonthlyArs: 0 },
+      { key: "crm:gestion", name: "Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
+      { key: "crm:antigravity", name: "Enviar a Antigravity", defaultMonthlyArs: 0 },
+      { key: "crm:eliminar", name: "Eliminar Tickets", defaultMonthlyArs: 0 },
+    ],
+  },
 ];
 
 export interface UserPermissionModuleDef {
@@ -1237,11 +1262,13 @@ export function expandCommercialToErpModules(
       ALL_ERP_MODULE_KEYS.includes(raw) ||
       /^facturacion:caja\d+$/.test(raw) ||
       /^mega_sistemas:[a-z0-9_-]+$/.test(raw) ||
-      /^minisistema_medida:[a-z0-9_-]+$/.test(raw)
+      /^minisistema_medida:[a-z0-9_-]+$/.test(raw) ||
+      /^crm:[a-z0-9_-]+$/.test(raw)
     ) {
       out.add(raw);
       if (raw.startsWith("mega_sistemas:")) out.add("mega_sistemas");
       if (raw.startsWith("minisistema_medida:")) out.add("minisistema_medida");
+      if (raw.startsWith("crm:")) out.add("crm");
     }
   }
   return Array.from(out);

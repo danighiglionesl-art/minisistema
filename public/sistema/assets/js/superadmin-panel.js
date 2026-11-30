@@ -265,7 +265,7 @@
               (isLocked
                 ? 'Administrador General (@danielg): acceso total fijo a todos los módulos y submódulos del ecosistema.'
                 : isBase
-                  ? 'Tildá o destildá módulos padre o submódulos específicos. Incluye <strong>Mega Sistemas</strong> y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
+                  ? 'Tildá o destildá módulos padre o submódulos específicos. Incluye <strong>CRM</strong>, <strong>Mega Sistemas</strong>, <strong>Campo Directo</strong> y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
                   : 'Tildá o destildá los módulos y submódulos contratados para <strong>' + esc(targetTenant.fantasy_name) + '</strong>.') +
             '</div>' +
           '</div>' +
@@ -275,7 +275,8 @@
                 '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-none style="padding:0.28rem 0.6rem;font-size:0.74rem;">✕ Ninguno</button>' +
                 '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-preset-caja style="padding:0.28rem 0.6rem;font-size:0.74rem;">🧾 Perfil Caja</button>' +
                 (isBase
-                  ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-mega style="padding:0.28rem 0.6rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;">🚀 Solo Mega Sistemas</button>'
+                  ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-crm style="padding:0.28rem 0.6rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;">📋 Solo CRM</button>' +
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-upt-only-mega style="padding:0.28rem 0.6rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;">🚀 Solo Mega Sistemas</button>'
                   : '') +
               '</div>'
             : '') +
@@ -410,6 +411,32 @@
           });
           syncParent(modKey);
         });
+      });
+    }
+
+    var btnOnlyCrm = containerEl.querySelector('[data-upt-only-crm]');
+    if (btnOnlyCrm) {
+      btnOnlyCrm.addEventListener('click', function () {
+        containerEl.querySelectorAll('[data-upt-parent], [data-upt-child]').forEach(function (chk) {
+          if (!chk.disabled) {
+            chk.checked = false;
+            chk.indeterminate = false;
+          }
+        });
+        var crmParent = containerEl.querySelector('[data-upt-parent="crm"]');
+        if (crmParent && !crmParent.disabled) {
+          crmParent.checked = true;
+          containerEl.querySelectorAll('[data-upt-of="crm"]').forEach(function (c) {
+            if (!c.disabled) c.checked = true;
+          });
+        }
+        containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
+          syncParent(p.getAttribute('data-upt-parent'));
+        });
+        var crmBranch = containerEl.querySelector('[data-upt-branch="crm"]');
+        if (crmBranch && typeof crmBranch.scrollIntoView === 'function') {
+          crmBranch.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       });
     }
 
