@@ -583,6 +583,203 @@ function processReferralDualBonus(
   };
 }
 
+function parseCtaCteDateToIso(raw: unknown): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (m) {
+    return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  return "";
+}
+
+function isMovCompraInvoiceServer(m: AnyObj): boolean {
+  const orig = String(m?.origen || "VENTA").trim().toUpperCase();
+  const tcn = String(m?.tcn || m?.tipoComp || "").trim().toUpperCase();
+  const tca = String(m?.tca || "").trim().toUpperCase();
+  return (
+    orig === "COMPRA" &&
+    Number(m?.h || 0) > 0.009 &&
+    tca !== "OP" &&
+    tca !== "RE" &&
+    tca !== "RC" &&
+    !tcn.includes("ORDEN DE PAGO") &&
+    !tcn.includes("RECIBO")
+  );
+}
+
+function isMovCompensacionServer(m: AnyObj): boolean {
+  return Boolean(
+    m?.esCompensacion || /COMPENSACI[ÓO]N/i.test(String(m?.tcn || m?.tipoComp || ""))
+  );
+}
+
+function getMovBaseAmountServer(m: AnyObj): number {
+  const d = Number(m?.d || 0);
+  const h = Number(m?.h || 0);
+  if (d > 0.009) return round2(d);
+  if (h > 0.009) return round2(h);
+  return round2(Math.max(0, Number(m?.imp || 0)));
+}
+
+function getMovOpenPendingServer(m: AnyObj): number {
+  if (!m || m.anulado || isMovCompensacionServer(m)) return 0;
+  const base = getMovBaseAmountServer(m);
+  if (base <= 0.009) return 0;
+  const canc = round2(Math.max(0, Number(m.canc ?? 0)));
+  let pend =
+    m.pend !== undefined && m.pend !== null
+      ? round2(Math.max(0, Number(m.pend)))
+      : round2(Math.max(0, base - canc));
+  if (isMovCompraInvoiceServer(m) && pend <= 0.009 && canc <= 0.009) {
+    pend = base;
+  }
+  if (pend > base) pend = base;
+  return pend;
+}
+
+function formatMovComprobanteLabel(m: AnyObj): string {
+  const parts = [m?.tca, m?.l, m?.n]
+    .map((p) => String(p || "").trim())
+    .filter(Boolean);
+  return parts.join(" ") || String(m?.n || `MOV #${m?.id || ""}`).trim();
+}
+
+function sortMovsOldestFirst(list: AnyObj[]): AnyObj[] {
+  return [...list].sort((a, b) => {
+    const isoA = parseCtaCteDateToIso(a?.fi || a?.f);
+    const isoB = parseCtaCteDateToIso(b?.fi || b?.f);
+    if (isoA && isoB && isoA !== isoB) return isoA.localeCompare(isoB);
+    if (isoA && !isoB) return -1;
+    if (!isoA && isoB) return 1;
+    return Number(a?.id || 0) - Number(b?.id || 0);
+  });
+}
+
+function applyImputacionesOnAddMovement(
+  db: AnyObj,
+  cId: number,
+  mov: AnyObj,
+  rawImputaciones: AnyObj[],
+  strictImputaciones: boolean
+) {
+  const imp = round2(Number(mov.imp || 0));
+  if (imp <= 0.009 || isMovCompensacionServer(mov)) return;
+
+  const isDebe = Number(mov.dh) === 1 || Number(mov.d || 0) > 0.009;
+  const origenUpper = String(mov.origen || "VENTA").trim().toUpperCase();
+  const tcnUpper = String(mov.tcn || "").trim().toUpperCase();
+  const tcaUpper = String(mov.tca || "").trim().toUpperCase();
+
+  // Determinar si este movimiento imputa contra el lado opuesto:
+  // - Pago/Recibo/NC de Cliente (dh === -1, no es factura de compra) -> imputa contra DEBE abiertos
+  // - Orden de Pago / Recibo de Proveedor (dh === 1, origen COMPRA, OP/RECIBO) -> imputa contra HABER abiertos
+  const isClientCreditOrPayment = !isDebe && !isMovCompraInvoiceServer(mov);
+  const isProviderPayment =
+    isDebe &&
+    origenUpper === "COMPRA" &&
+    (tcaUpper === "OP" ||
+      tcaUpper === "RE" ||
+      tcaUpper === "RC" ||
+      tcnUpper.includes("ORDEN DE PAGO") ||
+      tcnUpper.includes("RECIBO"));
+
+  if (!isClientCreditOrPayment && !isProviderPayment) {
+    return;
+  }
+
+  const targetSideIsDebe = isClientCreditOrPayment;
+  const allClientMovs = (Array.isArray(db.movimientosCtaCte) ? db.movimientosCtaCte : []).filter(
+    (m: AnyObj) =>
+      m &&
+      !m.anulado &&
+      Number(m.cId) === cId &&
+      Number(m.id) !== Number(mov.id) &&
+      !isMovCompensacionServer(m) &&
+      (targetSideIsDebe ? Number(m.d || 0) > 0.009 : Number(m.h || 0) > 0.009)
+  );
+
+  let remaining = imp;
+  let appliedTotal = 0;
+  const appliedRecords: AnyObj[] = [];
+
+  const applyToTarget = (targetMov: AnyObj, desiredAmount: number, allowLegacyFallback = false) => {
+    if (remaining <= 0.009 || desiredAmount <= 0.009) return;
+    const base = getMovBaseAmountServer(targetMov);
+    let openPend = getMovOpenPendingServer(targetMov);
+    if (openPend <= 0.009 && allowLegacyFallback && Number(targetMov.canc || 0) <= 0.009) {
+      openPend = base;
+    }
+    if (openPend <= 0.009) return;
+    const amt = round2(Math.min(openPend, remaining, desiredAmount));
+    if (amt <= 0.009) return;
+    const newCanc = round2(Math.min(base, round2(Number(targetMov.canc || 0)) + amt));
+    const newPend = round2(Math.max(0, base - newCanc));
+    targetMov.canc = newCanc;
+    targetMov.pend = newPend;
+    remaining = round2(Math.max(0, remaining - amt));
+    appliedTotal = round2(appliedTotal + amt);
+    appliedRecords.push({
+      movId: Number(targetMov.id || 0),
+      comp: formatMovComprobanteLabel(targetMov),
+      fecha: String(targetMov.f || targetMov.fi || ""),
+      amount: amt,
+    });
+  };
+
+  // 1) Imputaciones explícitas seleccionadas por el operador
+  if (Array.isArray(rawImputaciones) && rawImputaciones.length > 0) {
+    for (const entry of rawImputaciones) {
+      if (remaining <= 0.009) break;
+      if (!entry || typeof entry !== "object") continue;
+      const tId = Number(entry.movId || entry.comprobanteId || entry.id || 0);
+      const tAmt = round2(Number(entry.amount ?? entry.importeAplicado ?? entry.importe ?? 0));
+      if (tId <= 0 || tAmt <= 0.009) continue;
+      const targetMov = allClientMovs.find((m: AnyObj) => Number(m.id) === tId);
+      if (targetMov) {
+        applyToTarget(targetMov, tAmt, true);
+      }
+    }
+  }
+
+  // 2) Si no es estrictamente solo los tildados (ej: pago a cuenta sin tildar), imputar FIFO del más viejo al más nuevo
+  if (remaining > 0.009 && !strictImputaciones) {
+    const oldestTargets = sortMovsOldestFirst(allClientMovs);
+    for (const targetMov of oldestTargets) {
+      if (remaining <= 0.009) break;
+      const openPend = getMovOpenPendingServer(targetMov);
+      if (openPend > 0.009) {
+        applyToTarget(targetMov, openPend);
+      }
+    }
+  }
+
+  mov.canc = appliedTotal;
+  mov.pend = round2(Math.max(0, imp - appliedTotal));
+  if (appliedRecords.length > 0) {
+    mov.imputacionesAplicadas = appliedRecords;
+  }
+}
+
+function restoreImputacionesOnDeleteMovement(db: AnyObj, deletedMov: AnyObj) {
+  if (!deletedMov || !Array.isArray(deletedMov.imputacionesAplicadas)) return;
+  const cId = Number(deletedMov.cId || 0);
+  for (const imp of deletedMov.imputacionesAplicadas) {
+    const tId = Number(imp?.movId || 0);
+    const amt = round2(Number(imp?.amount || 0));
+    if (tId <= 0 || amt <= 0.009) continue;
+    const tMov = (db.movimientosCtaCte || []).find(
+      (m: AnyObj) => Number(m.id) === tId && (!cId || Number(m.cId) === cId)
+    );
+    if (!tMov) continue;
+    const base = getMovBaseAmountServer(tMov);
+    const nextCanc = round2(Math.max(0, round2(Number(tMov.canc || 0)) - amt));
+    tMov.canc = nextCanc;
+    tMov.pend = round2(Math.min(base, Math.max(0, base - nextCanc)));
+  }
+}
+
 function recomputeEntityCtaCteStats(db: AnyObj, cId: number) {
   const movs = (Array.isArray(db.movimientosCtaCte) ? db.movimientosCtaCte : []).filter(
     (m: AnyObj) => Number(m.cId) === cId && !m.anulado
@@ -740,6 +937,13 @@ export async function handleErpClientes(
           s: round2(m.s || 0),
           obs: m.obs || "",
           origen: String(m.origen || "VENTA").toUpperCase(),
+          esCompensacion: Boolean(m.esCompensacion || /COMPENSACI[ÓO]N/i.test(String(m.tcn || ""))),
+          imputacionesCompensadas: Array.isArray(m.imputacionesCompensadas)
+            ? m.imputacionesCompensadas
+            : [],
+          imputacionesAplicadas: Array.isArray(m.imputacionesAplicadas)
+            ? m.imputacionesAplicadas
+            : [],
         }));
       return NextResponse.json({ ok: true, movimientos: movs });
     }
@@ -1543,6 +1747,16 @@ export async function handleErpClientes(
         createdAt: new Date().toISOString(),
         usuario: actor,
       };
+      const rawImputaciones = Array.isArray(movIn.imputaciones)
+        ? movIn.imputaciones
+        : Array.isArray(payload.imputaciones)
+        ? payload.imputaciones
+        : [];
+      const strictImputaciones = Boolean(
+        movIn.strictImputaciones ?? payload.strictImputaciones ?? false
+      );
+      applyImputacionesOnAddMovement(db, cId, mov, rawImputaciones, strictImputaciones);
+
       db.movimientosCtaCte.push(mov);
       recomputeEntityCtaCteStats(db, cId);
       const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === cId);
@@ -1636,6 +1850,7 @@ export async function handleErpClientes(
           { status: 404 }
         );
       }
+      restoreImputacionesOnDeleteMovement(db, mov);
       mov.anulado = true;
       db.movimientosCtaCte = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.id) !== movId);
       recomputeEntityCtaCteStats(db, Number(mov.cId));
@@ -1726,6 +1941,7 @@ export async function handleErpClientes(
 
       const affectedCid = Number(targetMov.cId || resolvedCid || 0);
       const deletedId = Number(targetMov.id || 0);
+      restoreImputacionesOnDeleteMovement(db, targetMov);
       db.movimientosCtaCte = db.movimientosCtaCte.filter(
         (m: AnyObj) => Number(m.id) !== deletedId
       );
@@ -1747,9 +1963,257 @@ export async function handleErpClientes(
 
     if (
       postAction === "impute_existing_credits" ||
-      postAction === "compensar_saldos_ctacte" ||
-      postAction === "unify_clientes_proveedores_codes"
+      postAction === "compensar_saldos_ctacte"
     ) {
+      const cId = Number(payload.cId || payload.idCliente || payload.clienteId || 0);
+      const ent = (db.clientes || []).find((c: AnyObj) => Number(c.id) === cId);
+      if (!ent) {
+        return NextResponse.json(
+          { ok: false, message: "Titular no encontrado para compensar saldos." },
+          { status: 404 }
+        );
+      }
+
+      const creditMovId = Number(payload.creditMovId || 0);
+      const debitMovId = Number(payload.debitMovId || 0);
+      const requestedMonto = round2(Math.max(0, Number(payload.montoCompensar || 0)));
+      const userObs = String(payload.obs || "").trim();
+
+      const allMovs = sortMovsOldestFirst(
+        (Array.isArray(db.movimientosCtaCte) ? db.movimientosCtaCte : []).filter(
+          (m: AnyObj) => m && !m.anulado && Number(m.cId) === cId && !isMovCompensacionServer(m)
+        )
+      );
+
+      // Normalizar pendientes abiertos (incluyendo facturas de compra históricas sin pend explícito)
+      for (const m of allMovs) {
+        const base = getMovBaseAmountServer(m);
+        if (base <= 0.009) continue;
+        const openP = getMovOpenPendingServer(m);
+        m.pend = openP;
+        m.canc = round2(Math.max(0, base - openP));
+      }
+
+      // Reconstruir pendientes implícitos si el saldo neto difiere de la suma de pendientes explícitos
+      recomputeEntityCtaCteStats(db, cId);
+      const saldoEnt = round2(Number(ent.saldoActual) || 0);
+      const sumPendDebeInit = round2(
+        allMovs.reduce((acc, m) => acc + (Number(m.d || 0) > 0.009 ? Number(m.pend || 0) : 0), 0)
+      );
+      const sumPendHaberInit = round2(
+        allMovs.reduce((acc, m) => acc + (Number(m.h || 0) > 0.009 ? Number(m.pend || 0) : 0), 0)
+      );
+      const expectedOpenDebe = round2(saldoEnt + sumPendHaberInit);
+      if (expectedOpenDebe > sumPendDebeInit + 0.05) {
+        let rem = round2(expectedOpenDebe - sumPendDebeInit);
+        for (let i = allMovs.length - 1; i >= 0 && rem > 0.009; i--) {
+          const m = allMovs[i];
+          const base = Number(m.d || 0);
+          if (base > 0.009) {
+            const room = round2(Math.max(0, base - Number(m.pend || 0)));
+            if (room > 0.009) {
+              const add = round2(Math.min(room, rem));
+              m.pend = round2(Number(m.pend || 0) + add);
+              m.canc = round2(Math.max(0, base - m.pend));
+              rem = round2(rem - add);
+            }
+          }
+        }
+      }
+      const sumPendDebeNow = round2(
+        allMovs.reduce((acc, m) => acc + (Number(m.d || 0) > 0.009 ? Number(m.pend || 0) : 0), 0)
+      );
+      const expectedOpenHaber = round2(-saldoEnt + sumPendDebeNow);
+      if (expectedOpenHaber > sumPendHaberInit + 0.05) {
+        let rem = round2(expectedOpenHaber - sumPendHaberInit);
+        for (let i = allMovs.length - 1; i >= 0 && rem > 0.009; i--) {
+          const m = allMovs[i];
+          const base = Number(m.h || 0);
+          if (base > 0.009) {
+            const room = round2(Math.max(0, base - Number(m.pend || 0)));
+            if (room > 0.009) {
+              const add = round2(Math.min(room, rem));
+              m.pend = round2(Number(m.pend || 0) + add);
+              m.canc = round2(Math.max(0, base - m.pend));
+              rem = round2(rem - add);
+            }
+          }
+        }
+      }
+
+      const openDebits = allMovs.filter(
+        (m: AnyObj) =>
+          Number(m.d || 0) > 0.009 &&
+          Number(m.pend || 0) > 0.009 &&
+          (!debitMovId || Number(m.id) === debitMovId)
+      );
+      const openCredits = allMovs.filter(
+        (m: AnyObj) =>
+          Number(m.h || 0) > 0.009 &&
+          Number(m.pend || 0) > 0.009 &&
+          (!creditMovId || Number(m.id) === creditMovId)
+      );
+
+      const totalOpenDebe = round2(openDebits.reduce((acc, m) => acc + Number(m.pend || 0), 0));
+      const totalOpenHaber = round2(openCredits.reduce((acc, m) => acc + Number(m.pend || 0), 0));
+      const maxCompensable = round2(Math.min(totalOpenDebe, totalOpenHaber));
+      const capAmount =
+        requestedMonto > 0.009 ? round2(Math.min(maxCompensable, requestedMonto)) : maxCompensable;
+
+      if (capAmount <= 0.009) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "No hay saldos abiertos en Debe y Haber disponibles para compensar en este titular.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let remainingBudget = capAmount;
+      let totalCompensado = 0;
+      const imputaciones: AnyObj[] = [];
+
+      const pairMovs = (dMov: AnyObj, hMov: AnyObj, maxPairAmt?: number) => {
+        if (remainingBudget <= 0.009) return;
+        const dPend = round2(Math.max(0, Number(dMov.pend || 0)));
+        const hPend = round2(Math.max(0, Number(hMov.pend || 0)));
+        if (dPend <= 0.009 || hPend <= 0.009) return;
+        let amt = round2(Math.min(dPend, hPend, remainingBudget));
+        if (maxPairAmt !== undefined && maxPairAmt > 0.009) {
+          amt = round2(Math.min(amt, maxPairAmt));
+        }
+        if (amt <= 0.009) return;
+
+        const dBase = getMovBaseAmountServer(dMov);
+        const hBase = getMovBaseAmountServer(hMov);
+        dMov.canc = round2(Math.min(dBase, round2(Number(dMov.canc || 0)) + amt));
+        dMov.pend = round2(Math.max(0, dBase - dMov.canc));
+        hMov.canc = round2(Math.min(hBase, round2(Number(hMov.canc || 0)) + amt));
+        hMov.pend = round2(Math.max(0, hBase - hMov.canc));
+
+        remainingBudget = round2(Math.max(0, remainingBudget - amt));
+        totalCompensado = round2(totalCompensado + amt);
+        imputaciones.push({
+          debeMovId: Number(dMov.id || 0),
+          debeTipo: String(dMov.tcn || "FACTURA"),
+          debeComp: formatMovComprobanteLabel(dMov),
+          debeFecha: String(dMov.f || dMov.fi || ""),
+          haberMovId: Number(hMov.id || 0),
+          haberTipo: String(hMov.tcn || "COMPROBANTE"),
+          haberComp: formatMovComprobanteLabel(hMov),
+          haberFecha: String(hMov.f || hMov.fi || ""),
+          monto: amt,
+        });
+      };
+
+      // 1) Primero respetar imputaciones explícitas mencionadas en `obs` (IMPUTADO A: XXXX-XXXXXXXX)
+      //    para recibos emitidos previamente antes de la corrección de add_ctacte_movement
+      for (const hMov of openCredits) {
+        if (remainingBudget <= 0.009) break;
+        const obsStr = String(hMov.obs || "");
+        const impMatch = obsStr.match(/IMPUTADO A:\s*([^·]+)/i);
+        if (!impMatch) continue;
+        const mentionedNums = Array.from(impMatch[1].matchAll(/\d{4}-\d{6,8}/g)).map((m) =>
+          m[0].toUpperCase()
+        );
+        for (const numToken of mentionedNums) {
+          if (remainingBudget <= 0.009 || Number(hMov.pend || 0) <= 0.009) break;
+          const dMatch = openDebits.find(
+            (d) =>
+              Number(d.pend || 0) > 0.009 &&
+              String(d.n || "").trim().toUpperCase().includes(numToken)
+          );
+          if (dMatch) {
+            pairMovs(dMatch, hMov);
+          }
+        }
+      }
+
+      // 2) Imputar el resto estrictamente FIFO (de la deuda más vieja a la más nueva)
+      for (const hMov of openCredits) {
+        if (remainingBudget <= 0.009) break;
+        for (const dMov of openDebits) {
+          if (remainingBudget <= 0.009 || Number(hMov.pend || 0) <= 0.009) break;
+          if (Number(dMov.pend || 0) <= 0.009) continue;
+          pairMovs(dMov, hMov);
+        }
+      }
+
+      const { iso: todayIso, fmt: todayFmt, hora } = getArDateParts();
+      const maxMovId = db.movimientosCtaCte.reduce(
+        (mx: number, m: AnyObj) => Math.max(mx, Number(m.id || 0)),
+        0
+      );
+      const compCount = db.movimientosCtaCte.filter((m: AnyObj) => isMovCompensacionServer(m)).length;
+      const nroCompStr = `0099-${String(compCount + 1).padStart(8, "0")}`;
+      const isCobroDir = totalOpenDebe >= totalOpenHaber;
+      const tipoCompRecibo = isCobroDir
+        ? "RECIBO DE COBRO POR COMPENSACIÓN DE SALDOS"
+        : "RECIBO DE PAGO POR COMPENSACIÓN DE SALDOS";
+      const obsFinal =
+        userObs ||
+        `COMPENSACIÓN DE SALDOS CLIENTE ↔ PROVEEDOR (${imputaciones.length} imputación/es · $ ${totalCompensado.toFixed(2)})`;
+
+      const compMov: AnyObj = {
+        id: maxMovId + 1,
+        cId,
+        f: todayFmt,
+        fi: todayIso,
+        v: todayFmt,
+        hora,
+        tc: 99,
+        tcn: tipoCompRecibo,
+        tca: "RC",
+        l: "X",
+        n: nroCompStr,
+        dh: isCobroDir ? -1 : 1,
+        imp: totalCompensado,
+        d: 0,
+        h: 0,
+        canc: totalCompensado,
+        pend: 0,
+        obs: obsFinal,
+        origen: isCobroDir ? "VENTA" : "COMPRA",
+        esCompensacion: true,
+        imputacionesCompensadas: imputaciones,
+        createdAt: new Date().toISOString(),
+        usuario: actor,
+      };
+      db.movimientosCtaCte.push(compMov);
+
+      recomputeEntityCtaCteStats(db, cId);
+      const saldoNetoResultante = round2(Number(ent.saldoActual) || 0);
+      const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === cId);
+
+      const compensacionReceipt = {
+        id: compMov.id,
+        clientId: cId,
+        clienteNombre: ent.razonSocial || ent.nombre || "",
+        clienteDoc: ent.nroDoc || "",
+        numero: nroCompStr,
+        comprobante: `RC X ${nroCompStr}`,
+        fecha: todayFmt,
+        hora,
+        tipoComp: tipoCompRecibo,
+        subtipoRecibo: isCobroDir ? "COBRO" : "PAGO",
+        montoCompensado: totalCompensado,
+        saldoNetoResultante,
+        obs: obsFinal,
+        imputaciones,
+      };
+
+      return commit(postAction, {
+        montoCompensado: totalCompensado,
+        imputaciones,
+        compensacionReceipt,
+        client: ent,
+        movimientos: clientMovs,
+      });
+    }
+
+    if (postAction === "unify_clientes_proveedores_codes") {
       if (payload.cId) recomputeEntityCtaCteStats(db, Number(payload.cId));
       return commit(postAction, {});
     }

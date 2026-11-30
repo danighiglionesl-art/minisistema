@@ -18984,25 +18984,52 @@ function initApp() {
         const allComp = buildClientCtaCteComposition(client);
         const openDebe = round2(allComp.reduce((acc, r) => acc + (r.debe > 0 ? r.pendiente : 0), 0));
         const openHaber = round2(allComp.reduce((acc, r) => acc + (r.haber > 0 ? r.pendiente : 0), 0));
+        const openHaberCompras = round2(
+          allComp.reduce((acc, r) => acc + (r.haber > 0 && String(r.origen || '').toUpperCase() === 'COMPRA' ? r.pendiente : 0), 0)
+        );
+        const openHaberCreditos = round2(Math.max(0, openHaber - openHaberCompras));
         const compensable = round2(Math.min(openDebe, openHaber));
         if (compensable > 0.009) {
           const isCobroDir = openDebe >= openHaber;
           const nuevoNeto = round2(openDebe - openHaber);
           if (compTitleCaja) {
-            compTitleCaja.textContent = isCobroDir
-              ? `Este cliente registra compras como Proveedor por $ ${formatArs(openHaber)} para imputar a su deuda más vieja`
-              : `Este proveedor registra deuda como Cliente por $ ${formatArs(openDebe)} para imputar a la compra más vieja`;
+            if (!isCobroDir) {
+              compTitleCaja.textContent = `Este proveedor registra deuda como Cliente por $ ${formatArs(openDebe)} para imputar a la compra más vieja`;
+            } else if (openHaberCompras > 0.009 && openHaberCreditos <= 0.009) {
+              compTitleCaja.textContent = `Este cliente registra compras como Proveedor por $ ${formatArs(openHaber)} para imputar a su deuda más vieja`;
+            } else if (openHaberCreditos > 0.009 && openHaberCompras <= 0.009) {
+              compTitleCaja.textContent = `Este cliente registra recibos/créditos a favor sin imputar por $ ${formatArs(openHaber)} para aplicar a su deuda más vieja`;
+            } else {
+              compTitleCaja.textContent = `Este cliente registra créditos y compras como Proveedor sin imputar por $ ${formatArs(openHaber)} para aplicar a su deuda más vieja`;
+            }
           }
           if (compDescCaja) {
-            compDescCaja.innerHTML = `Deuda como Cliente: <strong>$ ${formatArs(openDebe)}</strong> · Compras/Créditos como Proveedor: <strong>$ ${formatArs(openHaber)}</strong> · Monto a compensar: <strong>$ ${formatArs(compensable)}</strong> · Saldo Neto resultante: <strong>$ ${formatArs(nuevoNeto)}</strong>.`;
+            const haberLabel =
+              openHaberCompras > 0.009 && openHaberCreditos <= 0.009
+                ? 'Compras/Créditos como Proveedor'
+                : openHaberCreditos > 0.009 && openHaberCompras <= 0.009
+                ? 'Recibos/Créditos a favor sin imputar'
+                : 'Compras como Proveedor + Recibos/Créditos sin imputar';
+            compDescCaja.innerHTML = `Deuda como Cliente: <strong>$ ${formatArs(openDebe)}</strong> · ${haberLabel}: <strong>$ ${formatArs(openHaber)}</strong> · Monto a compensar: <strong>$ ${formatArs(compensable)}</strong> · Saldo Neto resultante: <strong>$ ${formatArs(nuevoNeto)}</strong>.`;
           }
           if (btnCompCaja) {
+            btnCompCaja.disabled = false;
             btnCompCaja.textContent = `⚖️ Compensar $ ${formatArs(compensable)} y Emitir Recibo`;
-            btnCompCaja.onclick = () => {
-              imputeExistingCreditsForClient(client.id).then(() => {
+            btnCompCaja.onclick = async () => {
+              if (btnCompCaja.disabled) return;
+              btnCompCaja.disabled = true;
+              const prevTxt = btnCompCaja.textContent;
+              btnCompCaja.textContent = '⏳ Compensando...';
+              try {
+                await imputeExistingCreditsForClient(client.id);
                 const refreshed = STATE.clientes.find((c) => Number(c.id) === Number(client.id));
                 if (refreshed) selectClientForCajaReciboPago(refreshed);
-              });
+              } finally {
+                btnCompCaja.disabled = false;
+                if (btnCompCaja.textContent === '⏳ Compensando...') {
+                  btnCompCaja.textContent = prevTxt;
+                }
+              }
             };
           }
           compBannerCaja.hidden = false;
@@ -20117,7 +20144,7 @@ function initApp() {
           });
 
           try {
-            await fetch('api/clientes.php', {
+            const recRes = await fetch('api/clientes.php', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -20141,6 +20168,17 @@ function initApp() {
                 }
               })
             });
+            const recJson = await recRes.json().catch(() => null);
+            if (recRes.ok && recJson && recJson.ok) {
+              if (recJson.client) {
+                const normCli = normalizeClientRecord(recJson.client, STATE.clientesCatalogs);
+                const idx = STATE.clientes.findIndex((c) => Number(c.id) === Number(normCli.id));
+                if (idx >= 0) Object.assign(STATE.clientes[idx], normCli);
+              }
+              if (Array.isArray(recJson.movimientos)) {
+                STATE.movimientosPorCliente[cliKey] = recJson.movimientos.map(normalizeMovimientoRecord);
+              }
+            }
           } catch {}
 
           const reciboCuentaBancariaId = document.getElementById('recibo-pay-banco-select')?.value || '';
@@ -58685,7 +58723,10 @@ function initApp() {
       if (typeof renderActiveCtaCteModalContent === 'function' && Number(STATE.activeCtaCteClientId) === Number(clientId)) {
         renderActiveCtaCteModalContent();
       }
-      if (typeof renderCajaReciboPagoItemsAndKpis === 'function') {
+      if (typeof selectClientForCajaReciboPago === 'function' && Number(CAJA_RECIBO_STATE.clientId) === Number(clientId)) {
+        const refreshedCli = STATE.clientes.find((c) => Number(c.id) === Number(clientId));
+        if (refreshedCli) selectClientForCajaReciboPago(refreshedCli);
+      } else if (typeof renderCajaReciboPagoItemsAndKpis === 'function') {
         renderCajaReciboPagoItemsAndKpis();
       }
       if (typeof applyProveedoresFilters === 'function') {
