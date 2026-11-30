@@ -25017,12 +25017,11 @@ function initApp() {
       const adaptiveQuality = measuredRect.height > 2200 ? 0.90 : 0.94;
 
       // Evitar que html2canvas clone los 20.000 nodos del resto del ERP (acelera 10x-20x el guardado en PDF)
+      // IMPORTANTE: jamás omitir nodos de <head> (como <base href="/sistema/">, <link>, <style>) para no perder los estilos.
       const ignoreNonPdfElements = (el) => {
-        if (!el || el === document.documentElement || el === document.body || el === document.head) {
+        if (!el || el.parentElement !== document.body) {
           return false;
         }
-        const tag = el.tagName;
-        if (tag === 'STYLE' || tag === 'LINK' || tag === 'META' || tag === 'TITLE') return false;
         const overlay = pdfWorker?.prop?.overlay || null;
         if (el === tempContainer || el === overlay || el === targetEl) return false;
         if (overlay && (overlay.contains(el) || el.contains(overlay))) return false;
@@ -25030,8 +25029,14 @@ function initApp() {
         return true;
       };
 
+      const inlinedPdfCss = getCachedPosTicketPrintCss();
       const fixClonedPdfLayout = (clonedDoc) => {
         try {
+          if (inlinedPdfCss && clonedDoc.head) {
+            const st = clonedDoc.createElement('style');
+            st.textContent = inlinedPdfCss;
+            clonedDoc.head.appendChild(st);
+          }
           clonedDoc.querySelectorAll('.html2pdf__overlay').forEach((el) => {
             el.style.left = '0px';
             el.style.top = '0px';
