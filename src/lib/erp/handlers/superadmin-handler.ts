@@ -1901,9 +1901,8 @@ export async function handleErpSuperAdmin(
                 new Set([
                   ...body.modules
                     .map((k: unknown) => String(k || "").trim())
-                    .filter((k: string) => k && tenantAllowed.has(k)),
+                    .filter((k: string) => k && k !== "manual_usuario" && k !== "atajos" && tenantAllowed.has(k)),
                   "perfil",
-                  "manual_usuario",
                 ])
               )
             : targetTenant.enabled_modules;
@@ -2027,9 +2026,8 @@ export async function handleErpSuperAdmin(
                   new Set([
                     ...body.modules
                       .map((k: unknown) => String(k || "").trim())
-                      .filter((k: string) => k && tenantAllowed.has(k)),
+                      .filter((k: string) => k && k !== "manual_usuario" && k !== "atajos" && tenantAllowed.has(k)),
                     "perfil",
-                    "manual_usuario",
                   ])
                 )
               : Array.isArray(existingUserRec?.modules) && existingUserRec.modules.length > 0

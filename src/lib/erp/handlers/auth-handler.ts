@@ -74,7 +74,6 @@ function buildPublicUserProfile(
         : Array.from(tenantAllowed);
     effectiveModules = rawMods.filter((m) => tenantAllowed.has(m));
     if (!effectiveModules.includes("perfil")) effectiveModules.push("perfil");
-    if (!effectiveModules.includes("manual_usuario")) effectiveModules.push("manual_usuario");
   }
 
   return {
@@ -342,11 +341,10 @@ export async function handleErpAuth(
               ? ALL_ERP_MODULE_KEYS
               : Array.from(
                   new Set([
-                    ...(uRec.modules || tenant.enabled_modules || ALL_ERP_MODULE_KEYS),
+                    ...(Array.isArray(uRec.modules) && uRec.modules.length > 0
+                      ? uRec.modules
+                      : tenant.enabled_modules || ALL_ERP_MODULE_KEYS),
                     "perfil",
-                    "tema",
-                    "atajos",
-                    "manual_usuario",
                   ])
                 ),
           cajaAbierta: uRec.cajaAbierta ?? null,
@@ -655,9 +653,8 @@ export async function handleErpAuth(
           ? ALL_ERP_MODULE_KEYS
           : Array.from(
               new Set([
-                ...rawModules.filter((m) => tenantAllowed.has(m)),
+                ...rawModules.filter((m) => tenantAllowed.has(m) && m !== "manual_usuario" && m !== "atajos"),
                 "perfil",
-                "manual_usuario",
               ])
             );
 

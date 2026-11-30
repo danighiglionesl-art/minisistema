@@ -159,11 +159,11 @@
         } else {
           var anyChild = subs.some(function (s) { return Boolean(rawSet[s.key.toLowerCase()]); });
           subs.forEach(function (s) {
-            if (rawSet[s.key.toLowerCase()] || (!anyChild && rawSet[m.key.toLowerCase()])) {
+            if (rawSet[s.key.toLowerCase()] || (!anyChild && m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
               map[s.key] = true;
             }
           });
-          if (anyChild || rawSet[m.key.toLowerCase()]) {
+          if (anyChild || (m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
             map[m.key] = true;
           }
         }
@@ -406,7 +406,7 @@
           }
           containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]').forEach(function (c) {
             if (!c.disabled) {
-              c.checked = isOn || (modKey === 'ayuda' && c.getAttribute('data-upt-child') === 'ayuda:atajos');
+              c.checked = isOn;
             }
           });
           syncParent(modKey);

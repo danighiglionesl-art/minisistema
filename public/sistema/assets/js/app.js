@@ -425,28 +425,22 @@ const LEGACY_MODULE_KEY_ALIASES = {
   'articulos:pedidos': 'proveedores:pedidos',
   'fondos:caja_tesoreria': 'fondos:caja',
   'fondos:stock_val': 'fondos:stock_valorizado',
-  'carrito:registro_online': 'carrito:reg_online',
-  'atajos': 'ayuda:atajos',
-  'manual_usuario': 'ayuda:manual_usuario'
+  'carrito:registro_online': 'carrito:reg_online'
 };
 
 function expandUserModulesWithDefaults(rawModules) {
   if (!Array.isArray(rawModules) || rawModules.length === 0) {
     return [...STANDARD_DEFAULT_MODULE_KEYS];
   }
-  const normalized = rawModules.map((k) => {
-    const clean = String(k || '').trim();
-    return LEGACY_MODULE_KEY_ALIASES[clean] || clean;
-  });
+  const normalized = rawModules
+    .map((k) => {
+      const clean = String(k || '').trim();
+      return LEGACY_MODULE_KEY_ALIASES[clean] || clean;
+    })
+    // Ignorar claves legacy que antes se inyectaban automáticamente para todos los usuarios
+    .filter((k) => k && k !== 'manual_usuario' && k !== 'atajos');
   const set = new Set(normalized);
   set.add('perfil');
-  set.add('ayuda');
-  set.add('ayuda:manual_usuario');
-  set.add('ayuda:reporte_mejoras');
-  set.add('manual_usuario');
-  if (set.has('ayuda:atajos')) {
-    set.add('atajos');
-  }
   if (set.has('carrito:banners') || set.has('carrito')) {
     set.add('carrito:ventana_emergente');
   }
@@ -458,6 +452,9 @@ function expandUserModulesWithDefaults(rawModules) {
       const anySubChecked = mod.submodules.some((sub) => set.has(sub.key));
       if (anySubChecked) {
         set.add(mod.key);
+      } else if (mod.key === 'ayuda') {
+        // Respetar permisos granulares de Ayuda: no abrir Atajos/Manual si ningún submódulo está tildado
+        set.delete('ayuda');
       } else if (set.has(mod.key)) {
         mod.submodules.forEach((sub) => set.add(sub.key));
       }
@@ -1630,7 +1627,7 @@ function getUserAllowedModules(username) {
     : (dir && Array.isArray(dir.modules) ? dir.modules : null);
   if (Array.isArray(rawMods)) {
     const expanded = rawMods.length > 0 ? expandUserModulesWithDefaults(rawMods) : [];
-    const mods = new Set([...expanded, 'perfil', 'ayuda', 'ayuda:manual_usuario', 'ayuda:reporte_mejoras', 'manual_usuario']);
+    const mods = new Set([...expanded, 'perfil']);
     return Array.from(mods);
   }
   return [...STANDARD_DEFAULT_MODULE_KEYS];
@@ -1695,6 +1692,9 @@ function applyUserAllowedModules(user) {
     'perfil',
     'tema',
     'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
     'atajos',
     'manual_usuario'
   ]);
@@ -1760,10 +1760,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (
     !sectionId ||
     sectionId === 'sec-inicio' ||
-    sectionId === 'sec-perfil-usuario' ||
-    sectionId === 'sec-menu-ayuda' ||
-    sectionId === 'sec-manual-usuario' ||
-    sectionId === 'sec-reporte-mejoras'
+    sectionId === 'sec-perfil-usuario'
   ) {
     return true;
   }
