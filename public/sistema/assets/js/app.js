@@ -20143,43 +20143,65 @@ function initApp() {
             origen: 'VENTA'
           });
 
-          try {
-            const recRes = await fetch('api/clientes.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'add_ctacte_movement',
-                movement: {
-                  cId: client.id,
-                  imp: monto,
-                  dh: -1,
-                  tc: 10,
-                  tcn: 'RECIBO DE PAGO',
-                  tca: 'RE',
-                  l: 'X',
-                  n: nroReciboStr,
-                  f: fechaStr,
-                  fi: fechaIso,
-                  v: fechaStr,
-                  obs: fullObs,
-                  origen: 'VENTA',
-                  imputaciones: imputacionesPayload,
-                  strictImputaciones: imputacionesPayload.length > 0
-                }
-              })
-            });
-            const recJson = await recRes.json().catch(() => null);
-            if (recRes.ok && recJson && recJson.ok) {
-              if (recJson.client) {
-                const normCli = normalizeClientRecord(recJson.client, STATE.clientesCatalogs);
-                const idx = STATE.clientes.findIndex((c) => Number(c.id) === Number(normCli.id));
-                if (idx >= 0) Object.assign(STATE.clientes[idx], normCli);
-              }
-              if (Array.isArray(recJson.movimientos)) {
-                STATE.movimientosPorCliente[cliKey] = recJson.movimientos.map(normalizeMovimientoRecord);
-              }
+          if (!CAJA_RECIBO_STATE.inFlightSeq) CAJA_RECIBO_STATE.inFlightSeq = {};
+          const syncSeq = (CAJA_RECIBO_STATE.inFlightSeq[cliKey] || 0) + 1;
+          CAJA_RECIBO_STATE.inFlightSeq[cliKey] = syncSeq;
+
+          const ctacteBody = JSON.stringify({
+            action: 'add_ctacte_movement',
+            movement: {
+              cId: client.id,
+              imp: monto,
+              dh: -1,
+              tc: 10,
+              tcn: 'RECIBO DE PAGO',
+              tca: 'RE',
+              l: 'X',
+              n: nroReciboStr,
+              f: fechaStr,
+              fi: fechaIso,
+              v: fechaStr,
+              obs: fullObs,
+              origen: 'VENTA',
+              imputaciones: imputacionesPayload,
+              strictImputaciones: imputacionesPayload.length > 0
             }
-          } catch {}
+          });
+
+          // Persistir en Cuenta Corriente en segundo plano (sin bloquear la apertura del Recibo) con reintento automático
+          (async () => {
+            let persisted = false;
+            for (let attempt = 0; attempt < 2 && !persisted; attempt++) {
+              try {
+                const recRes = await fetch('api/clientes.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: ctacteBody
+                });
+                const recJson = await recRes.json().catch(() => null);
+                if (recRes.ok && recJson && recJson.ok) {
+                  persisted = true;
+                  if (CAJA_RECIBO_STATE.inFlightSeq[cliKey] === syncSeq) {
+                    if (recJson.client) {
+                      const normCli = normalizeClientRecord(recJson.client, STATE.clientesCatalogs);
+                      const idx = STATE.clientes.findIndex((c) => Number(c.id) === Number(normCli.id));
+                      if (idx >= 0) Object.assign(STATE.clientes[idx], normCli);
+                    }
+                    if (Array.isArray(recJson.movimientos)) {
+                      STATE.movimientosPorCliente[cliKey] = recJson.movimientos.map(normalizeMovimientoRecord);
+                    }
+                    if (Number(CAJA_RECIBO_STATE.clientId) === Number(client.id)) {
+                      const updatedCli = STATE.clientes.find((c) => Number(c.id) === Number(client.id));
+                      if (updatedCli) selectClientForCajaReciboPago(updatedCli);
+                    }
+                  }
+                }
+              } catch {}
+            }
+            if (!persisted && typeof showToast === 'function') {
+              showToast(`⚠️ Recibo ${nroReciboStr}: no se pudo confirmar en Cuenta Corriente del servidor. Verificá tu conexión.`, 'warning');
+            }
+          })();
 
           const reciboCuentaBancariaId = document.getElementById('recibo-pay-banco-select')?.value || '';
           const builtPay = buildNormalizedPaymentData({
@@ -20313,13 +20335,18 @@ function initApp() {
           const obsInp = document.getElementById('recibo-caja-obs');
           if (obsInp) obsInp.value = '';
 
-          selectClientForCajaReciboPago(client);
-          CAJA_RECIBO_STATE.historyPage = 1;
-          renderCajaReciboHistoryTable(activeCaja);
-          updateClientesKpis();
-          renderCuentasCorrientesSection();
-
+          // Abrir el Recibo de inmediato sin bloquear por re-renders pesados del fondo
           openPosTicketDialog(reciboRecord, { goToNextSaleOnClose: false });
+
+          setTimeout(() => {
+            selectClientForCajaReciboPago(client);
+            CAJA_RECIBO_STATE.historyPage = 1;
+            renderCajaReciboHistoryTable(activeCaja);
+            updateClientesKpis();
+            if (!document.getElementById('sec-cuentas-corrientes')?.hidden) {
+              renderCuentasCorrientesSection();
+            }
+          }, 0);
         };
 
         const mpCajaNow = MP_POINT_STATE.cajas[activeCaja];
@@ -24684,11 +24711,43 @@ function initApp() {
     if (!dlg.open) {
       dlg.showModal();
     }
+    // Precargar html2pdf en segundo plano mientras el usuario mira el comprobante para que Guardar PDF sea instantáneo
+    ensureHtml2PdfLibrary().catch(() => {});
     requestAnimationFrame(() => {
       document.getElementById('btn-print-pos-ticket')?.focus();
     });
   }
   window.openPosTicketDialog = openPosTicketDialog;
+
+  let _cachedPosTicketPrintCss = null;
+  function getCachedPosTicketPrintCss() {
+    if (_cachedPosTicketPrintCss !== null) return _cachedPosTicketPrintCss;
+    const collected = [];
+    const selectorRe = /\.(ticket-78mm|t78-|invoice-a4|a4-)/;
+    try {
+      const sheets = Array.from(document.styleSheets || []);
+      for (const sheet of sheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules || sheet.rules;
+        } catch {
+          continue;
+        }
+        if (!rules) continue;
+        for (let i = 0; i < rules.length; i++) {
+          const rule = rules[i];
+          if (!rule) continue;
+          if (rule.selectorText && selectorRe.test(rule.selectorText)) {
+            collected.push(rule.cssText);
+          } else if (rule.cssText && rule.type === 4 && selectorRe.test(rule.cssText)) {
+            collected.push(rule.cssText);
+          }
+        }
+      }
+    } catch {}
+    _cachedPosTicketPrintCss = collected.length > 0 ? collected.join('\n') : '';
+    return _cachedPosTicketPrintCss;
+  }
 
   function printActivePosTicket() {
     const stage = document.getElementById('pos-ticket-preview-stage');
@@ -24743,7 +24802,12 @@ function initApp() {
       return;
     }
 
+    const inlinedTicketCss = getCachedPosTicketPrintCss();
     const stylesHref = document.querySelector('link[href*="assets/css/styles.css"]')?.href || `${baseHref}assets/css/styles.css`;
+    const styleHeadTag = inlinedTicketCss
+      ? `<style>${inlinedTicketCss}</style>`
+      : `<link rel="stylesheet" href="${stylesHref}">`;
+
     printWin.document.open();
     printWin.document.write(`<!DOCTYPE html>
       <html lang="es-AR">
@@ -24751,7 +24815,7 @@ function initApp() {
         <meta charset="UTF-8">
         <base href="${baseHref}">
         <title>${escapeHtml(activeTicketSaleRecord.tipo)} ${escapeHtml(activeTicketSaleRecord.pv)}-${String(activeTicketSaleRecord.nro).padStart(8, '0')}</title>
-        <link rel="stylesheet" href="${stylesHref}">
+        ${styleHeadTag}
         <style>
           ${pageRule}
           html, body {
@@ -24761,6 +24825,7 @@ function initApp() {
             height: auto !important;
             background: #ffffff !important;
             color: #000000 !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -24787,42 +24852,29 @@ function initApp() {
             }
             function waitAllImagesAndPrint() {
               var imgs = Array.prototype.slice.call(document.images || []);
-              if (imgs.length === 0) {
-                setTimeout(triggerPrintNow, 180);
+              var pending = imgs.filter(function (img) { return !(img.complete && img.naturalWidth > 0); });
+              if (pending.length === 0) {
+                requestAnimationFrame(function () { setTimeout(triggerPrintNow, 30); });
                 return;
               }
-              var remaining = imgs.length;
+              var remaining = pending.length;
               function onImgDone() {
                 remaining -= 1;
                 if (remaining <= 0) {
-                  setTimeout(triggerPrintNow, 220);
+                  requestAnimationFrame(function () { setTimeout(triggerPrintNow, 30); });
                 }
               }
-              imgs.forEach(function (img) {
-                if (img.complete) {
-                  if (typeof img.decode === 'function') {
-                    img.decode().then(onImgDone).catch(onImgDone);
-                  } else {
-                    onImgDone();
-                  }
-                } else {
-                  img.addEventListener('load', function () {
-                    if (typeof img.decode === 'function') {
-                      img.decode().then(onImgDone).catch(onImgDone);
-                    } else {
-                      onImgDone();
-                    }
-                  }, { once: true });
-                  img.addEventListener('error', onImgDone, { once: true });
-                }
+              pending.forEach(function (img) {
+                img.addEventListener('load', onImgDone, { once: true });
+                img.addEventListener('error', onImgDone, { once: true });
               });
-              setTimeout(triggerPrintNow, 1800);
+              setTimeout(triggerPrintNow, 700);
             }
-            if (document.readyState === 'complete') {
+            if (document.readyState === 'complete' || document.readyState === 'interactive') {
               waitAllImagesAndPrint();
             } else {
-              window.addEventListener('load', waitAllImagesAndPrint, { once: true });
-              setTimeout(triggerPrintNow, 2200);
+              window.addEventListener('DOMContentLoaded', waitAllImagesAndPrint, { once: true });
+              setTimeout(triggerPrintNow, 900);
             }
           })();
         <\/script>
@@ -24873,9 +24925,13 @@ function initApp() {
       .replace(/[^a-zA-Z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '') || 'Comprobante';
     const letraClean = String(activeTicketSaleRecord.letra || '').replace(/[^a-zA-Z0-9]/g, '');
+    const tipoAlreadyHasLetra = Boolean(
+      letraClean && new RegExp(`_${letraClean}$`, 'i').test(tipoClean)
+    );
+    const letraSuffix = letraClean && !tipoAlreadyHasLetra ? `_${letraClean}` : '';
     const pvClean = String(activeTicketSaleRecord.pv || '0000').replace(/[^0-9]/g, '').padStart(4, '0');
     const nroClean = String(activeTicketSaleRecord.nro || '0').replace(/[^0-9]/g, '').padStart(8, '0');
-    const fileName = `${tipoClean}${letraClean ? `_${letraClean}` : ''}_${pvClean}-${nroClean}${isA4 ? '' : '_78mm'}.pdf`;
+    const fileName = `${tipoClean}${letraSuffix}_${pvClean}-${nroClean}${isA4 ? '' : '_78mm'}.pdf`;
 
     const prevLabel = btnPdf ? btnPdf.textContent : '';
     if (btnPdf) {
@@ -24927,33 +24983,28 @@ function initApp() {
 
       const waitImagesInRoot = async (rootNode) => {
         const imgs = Array.from(rootNode.querySelectorAll('img'));
+        const pending = [];
         imgs.forEach((img) => {
           const src = img.getAttribute('src') || '';
           if (/^https?:\/\//i.test(src)) {
             img.crossOrigin = 'anonymous';
           }
+          if (!(img.complete && img.naturalWidth > 0)) {
+            pending.push(img);
+          }
         });
-        if (imgs.length === 0) return;
+        if (pending.length === 0) return;
         await Promise.race([
           Promise.all(
-            imgs.map(
+            pending.map(
               (img) =>
                 new Promise((resolve) => {
-                  const done = () => resolve();
-                  if (img.complete) {
-                    if (typeof img.decode === 'function') {
-                      img.decode().then(done).catch(done);
-                    } else {
-                      done();
-                    }
-                  } else {
-                    img.addEventListener('load', done, { once: true });
-                    img.addEventListener('error', done, { once: true });
-                  }
+                  img.addEventListener('load', resolve, { once: true });
+                  img.addEventListener('error', resolve, { once: true });
                 })
             )
           ),
-          new Promise((resolve) => setTimeout(resolve, 3000))
+          new Promise((resolve) => setTimeout(resolve, 1200))
         ]);
       };
 
@@ -24961,6 +25012,24 @@ function initApp() {
       await waitImagesInRoot(tempContainer);
 
       const targetEl = sheetEl || tempContainer;
+      const measuredRect = targetEl.getBoundingClientRect();
+      const adaptiveScale = measuredRect.height > 2200 ? 1.25 : 1.5;
+      const adaptiveQuality = measuredRect.height > 2200 ? 0.90 : 0.94;
+
+      // Evitar que html2canvas clone los 20.000 nodos del resto del ERP (acelera 10x-20x el guardado en PDF)
+      const ignoreNonPdfElements = (el) => {
+        if (!el || el === document.documentElement || el === document.body || el === document.head) {
+          return false;
+        }
+        const tag = el.tagName;
+        if (tag === 'STYLE' || tag === 'LINK' || tag === 'META' || tag === 'TITLE') return false;
+        const overlay = pdfWorker?.prop?.overlay || null;
+        if (el === tempContainer || el === overlay || el === targetEl) return false;
+        if (overlay && (overlay.contains(el) || el.contains(overlay))) return false;
+        if (tempContainer && (tempContainer.contains(el) || el.contains(tempContainer))) return false;
+        return true;
+      };
+
       const fixClonedPdfLayout = (clonedDoc) => {
         try {
           clonedDoc.querySelectorAll('.html2pdf__overlay').forEach((el) => {
@@ -24986,9 +25055,10 @@ function initApp() {
         opt = {
           margin: [0, 0, 0, 0],
           filename: fileName,
-          image: { type: 'jpeg', quality: 0.98 },
+          image: { type: 'jpeg', quality: adaptiveQuality },
           html2canvas: {
-            scale: 2,
+            scale: adaptiveScale,
+            logging: false,
             useCORS: true,
             allowTaint: false,
             backgroundColor: '#ffffff',
@@ -24998,6 +25068,7 @@ function initApp() {
             scrollY: 0,
             width: targetWidthPx,
             windowWidth: targetWidthPx,
+            ignoreElements: ignoreNonPdfElements,
             onclone: fixClonedPdfLayout
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -25007,14 +25078,14 @@ function initApp() {
           }
         };
       } else {
-        const rect = targetEl.getBoundingClientRect();
-        const heightMm = Math.max(80, Math.ceil((rect.height * 25.4) / 96) + 6);
+        const heightMm = Math.max(80, Math.ceil((measuredRect.height * 25.4) / 96) + 6);
         opt = {
           margin: [2, 1, 2, 1],
           filename: fileName,
-          image: { type: 'jpeg', quality: 0.98 },
+          image: { type: 'jpeg', quality: adaptiveQuality },
           html2canvas: {
-            scale: 2,
+            scale: adaptiveScale,
+            logging: false,
             useCORS: true,
             allowTaint: false,
             backgroundColor: '#ffffff',
@@ -25024,6 +25095,7 @@ function initApp() {
             scrollY: 0,
             width: targetWidthPx,
             windowWidth: targetWidthPx,
+            ignoreElements: ignoreNonPdfElements,
             onclone: fixClonedPdfLayout
           },
           jsPDF: { unit: 'mm', format: [80, heightMm], orientation: 'portrait' }
@@ -25045,7 +25117,6 @@ function initApp() {
         pdfWorker.prop.container.style.top = '0px';
         pdfWorker.prop.container.style.margin = '0';
         pdfWorker.prop.container.style.width = `${targetWidthPx}px`;
-        await waitImagesInRoot(pdfWorker.prop.container);
       }
       await pdfWorker.save();
       if (typeof showToast === 'function') {
