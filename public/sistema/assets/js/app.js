@@ -63292,22 +63292,81 @@ function initApp() {
       .join('');
   }
 
+  function findTerceroForOpBeneficiario(beneficiarioText, explicitId = null) {
+    const list = (Array.isArray(STATE.clientes) ? STATE.clientes : []).filter(
+      (c) => c && !c.baja && !isSystemConfigClient(c)
+    );
+    const numId = Number(explicitId || 0);
+    if (numId > 0) {
+      const byId = list.find((c) => Number(c.id) === numId);
+      if (byId) return byId;
+    }
+    const normBen = normalizeOpSearchText(beneficiarioText || '');
+    if (!normBen) return null;
+    // 1) Coincidencia exacta
+    const exact = list.find((c) => normalizeOpSearchText(c.nombre || '') === normBen);
+    if (exact) return exact;
+    // 2) Coincidencia exacta por conjunto de palabras (ej: "JIMENA ROJO" <-> "ROJO, JIMENA")
+    const tokenize = (str) =>
+      normalizeOpSearchText(str)
+        .replace(/[,.;:/\-]+/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2);
+    const benTokens = tokenize(normBen);
+    if (benTokens.length >= 2) {
+      const tokenMatch = list.find((c) => {
+        const cTokens = tokenize(c.nombre || '');
+        if (cTokens.length !== benTokens.length) return false;
+        return benTokens.every((t) => cTokens.includes(t));
+      });
+      if (tokenMatch) return tokenMatch;
+    }
+    return null;
+  }
+
+  function updateOpGastoCtaCteHint() {
+    const hintEl = document.getElementById('op-gasto-ctacte-hint');
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (!hintEl || !benInp) return;
+    const raw = String(benInp.value || '').trim();
+    if (!raw) {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+      hintEl.hidden = true;
+      hintEl.textContent = '';
+      return;
+    }
+    const matched = findTerceroForOpBeneficiario(raw, ORDEN_PAGO_UI.selectedGastoTerceroId);
+    if (matched) {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = Number(matched.id);
+      hintEl.hidden = false;
+      hintEl.style.color = '#15803d';
+      hintEl.textContent = `📒 Imputa en Cuenta Corriente: #${matched.codigo || matched.id} · ${matched.nombre}`;
+    } else {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+      hintEl.hidden = false;
+      hintEl.style.color = 'var(--text-secondary)';
+      hintEl.textContent = 'ℹ️ Entidad externa (se registra en Caja Central / Bancos sin Cuenta Corriente)';
+    }
+  }
+
   let _reconcilingOpsIntoCtaCte = false;
   async function reconcileLocalOrdenesPagoIntoCtaCte() {
     if (_reconcilingOpsIntoCtaCte) return;
     const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
-    const mercOps = ops.filter((o) => o && o.tipoOrden === 'COMPRA_MERCADERIA' && roundMoney(o.importe) > 0);
-    if (mercOps.length === 0) return;
+    const candidateOps = ops.filter(
+      (o) => o && (o.tipoOrden === 'COMPRA_MERCADERIA' || o.tipoOrden === 'GASTO') && roundMoney(o.importe) > 0
+    );
+    if (candidateOps.length === 0) return;
 
     _reconcilingOpsIntoCtaCte = true;
+    let updatedAnyOp = false;
     try {
       await loadClientesDatabase();
-      for (const op of [...mercOps].reverse()) {
-        let prov = (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId));
-        if (!prov && op.proveedorNombre) {
-          const targetNom = String(op.proveedorNombre).trim().toUpperCase();
-          prov = (STATE.clientes || []).find((c) => c && String(c.nombre || '').trim().toUpperCase() === targetNom);
-        }
+      for (const op of [...candidateOps].reverse()) {
+        const prov =
+          op.tipoOrden === 'COMPRA_MERCADERIA'
+            ? findTerceroForOpBeneficiario(op.proveedorNombre, op.proveedorId)
+            : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, op.proveedorId);
         if (!prov) continue;
 
         const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
@@ -63316,26 +63375,37 @@ function initApp() {
         const existingMovs = STATE.movimientosPorCliente?.[String(prov.id)] || [];
         const alreadyInCtaCte = existingMovs.some((m) => {
           if (!m) return false;
+          if (op.ctacteMovId && Number(m.id) === Number(op.ctacteMovId)) return true;
           const compStr = String(m.comprobante || m.n || '').toUpperCase();
           return compStr.includes(cleanNro) && Number(m.dh) === 1;
         });
 
         if (!alreadyInCtaCte) {
+          const isGastoOp = op.tipoOrden === 'GASTO';
           const savedMov = await imputarMovimientoEnCuentaCorrienteTercero({
             terceroObj: prov,
             fechaIso: op.fechaIso || getTodayIsoLocal(),
-            tipoComp: 'ORDEN DE PAGO (COMPRA MERCADERÍA)',
+            tipoComp: isGastoOp
+              ? `ORDEN DE PAGO · GASTO (${op.categoriaNombre || 'GASTO'})`
+              : 'ORDEN DE PAGO (COMPRA MERCADERÍA)',
             numeroComp: op.numero || cleanNro,
             dh: 1,
             importe: roundMoney(op.importe),
-            obs: `CAJA CENTRAL · ${op.concepto || op.observacion || 'COMPRA DE MERCADERÍA'}`,
+            obs: `CAJA CENTRAL · ${op.concepto || op.observacion || (isGastoOp ? 'GASTO OPERATIVO' : 'COMPRA DE MERCADERÍA')}`,
             origen: 'COMPRA',
-            imputaciones: op.imputacionesDetalle || []
+            imputaciones: op.imputacionesDetalle || [],
+            silentAlert: true
           });
-          if (savedMov && savedMov.id) {
+          if (savedMov && savedMov._persistedToServer && savedMov.id) {
+            op.proveedorId = Number(prov.id);
+            op.proveedorNombre = String(prov.nombre || '').toUpperCase();
             op.ctacteMovId = Number(savedMov.id);
+            updatedAnyOp = true;
           }
         }
+      }
+      if (updatedAnyOp) {
+        saveFondosState(true);
       }
     } finally {
       _reconcilingOpsIntoCtaCte = false;
@@ -63364,7 +63434,7 @@ function initApp() {
 
   function buildOpGastoBeneficiarioCandidates() {
     const seen = new Map();
-    const addCandidate = (nombreRaw, role, roleClass, meta, priority, extraHay) => {
+    const addCandidate = (nombreRaw, role, roleClass, meta, priority, extraHay, clientId = null) => {
       const nombre = String(nombreRaw || '').trim();
       const key = normalizeOpSearchText(nombre);
       if (!key) return;
@@ -63372,6 +63442,7 @@ function initApp() {
       if (existing && existing.priority <= priority) return;
       seen.set(key, {
         nombre,
+        clientId: clientId ? Number(clientId) : null,
         role,
         roleClass,
         meta: String(meta || '').trim(),
@@ -63388,9 +63459,9 @@ function initApp() {
       if (c.codigo || c.id) metaParts.push(`Cód. #${c.codigo || c.id}`);
       if (doc) metaParts.push(`CUIT/DNI: ${doc}`);
       if (c.esProveedor) {
-        addCandidate(c.nombre, 'PROVEEDOR', 'pos-autocomplete-role--prov', metaParts.join(' · '), 1, `${c.codigo || ''} ${doc}`);
+        addCandidate(c.nombre, 'PROVEEDOR', 'pos-autocomplete-role--prov', metaParts.join(' · '), 1, `${c.codigo || ''} ${doc}`, c.id);
       } else {
-        addCandidate(c.nombre, 'CLIENTE', 'pos-autocomplete-role--cli', metaParts.join(' · '), 3, `${c.codigo || ''} ${doc}`);
+        addCandidate(c.nombre, 'CLIENTE', 'pos-autocomplete-role--cli', metaParts.join(' · '), 3, `${c.codigo || ''} ${doc}`, c.id);
       }
     });
 
@@ -63610,17 +63681,24 @@ function initApp() {
         const picked = matches[idx];
         if (!picked || !benInp) return;
         benInp.value = picked.nombre;
+        ORDEN_PAGO_UI.selectedGastoTerceroId = picked.clientId ? Number(picked.clientId) : null;
         if (benSug) benSug.hidden = true;
+        updateOpGastoCtaCteHint();
       };
       benInp?.addEventListener('focus', () => {
         if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
           loadClientesDatabase().then(() => {
             if (document.activeElement === benInp) renderOpGastoBeneficiarioSuggestions(true);
+            updateOpGastoCtaCteHint();
           });
         }
         renderOpGastoBeneficiarioSuggestions(true);
       });
-      benInp?.addEventListener('input', () => renderOpGastoBeneficiarioSuggestions(true));
+      benInp?.addEventListener('input', () => {
+        ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+        renderOpGastoBeneficiarioSuggestions(true);
+        updateOpGastoCtaCteHint();
+      });
       benInp?.addEventListener('keydown', (e) => {
         if (!benSug || benSug.hidden) return;
         const matches = Array.isArray(ORDEN_PAGO_UI.gastoBenMatches) ? ORDEN_PAGO_UI.gastoBenMatches : [];
@@ -63891,7 +63969,8 @@ function initApp() {
       });
 
       // Confirmar Orden de Pago por Gasto Operativo
-      document.getElementById('btn-op-confirmar-gasto')?.addEventListener('click', () => {
+      document.getElementById('btn-op-confirmar-gasto')?.addEventListener('click', async () => {
+        if (ORDEN_PAGO_UI.isSubmitting) return;
         const catId = String(document.getElementById('op-gasto-categoria-select')?.value || '');
         const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
         if (!catObj) {
@@ -63925,77 +64004,110 @@ function initApp() {
         const conceptoFinal = `GASTO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
         const movCajaId = `CAJA-GASTO-${Date.now()}`;
 
-        if (medioPago === 'Efectivo') {
-          FONDOS_STATE.movimientosCaja.unshift({
-            id: movCajaId,
-            fechaIso,
-            fechaHora,
-            tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
-            imputacion: 'GASTO',
-            categoriaGastoId: catObj.id,
-            categoriaGastoNombre: catObj.nombre,
-            periodoImputado,
-            comprobante: numeroOp,
-            destinatario: beneficiario || catObj.nombre,
-            concepto: conceptoFinal,
-            ingreso: 0,
-            egreso: monto,
-            usuario,
-            createdAt: now.toISOString()
-          });
-        } else {
-          const bancoId = String(document.getElementById('op-gasto-banco-select')?.value || '');
-          const cta = FONDOS_STATE.cuentasBancarias.find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
-          if (cta) {
-            FONDOS_STATE.movimientosBancarios.unshift({
-              id: `MOV-GASTO-${Date.now()}`,
-              cuentaId: cta.id,
+        ORDEN_PAGO_UI.isSubmitting = true;
+        try {
+          await loadClientesDatabase();
+          const matchedTercero = findTerceroForOpBeneficiario(
+            beneficiario,
+            ORDEN_PAGO_UI.selectedGastoTerceroId
+          );
+
+          // 1. Si el beneficiario está registrado en Clientes/Proveedores, imputar SIEMPRE en su Cuenta Corriente
+          let savedCtaMov = null;
+          if (matchedTercero) {
+            savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
+              terceroObj: matchedTercero,
               fechaIso,
-              tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
-              concepto: `${numeroOp} · ${conceptoFinal}`,
-              comprobante: numeroOp,
-              tercero: beneficiario || catObj.nombre,
-              debe: 0,
-              haber: monto,
-              conciliado: false,
-              createdAt: now.toISOString()
+              tipoComp: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              numeroComp: numeroOp,
+              dh: 1,
+              importe: monto,
+              obs: `CAJA CENTRAL · ${conceptoFinal}`,
+              origen: 'COMPRA',
+              imputaciones: []
             });
           }
+
+          if (medioPago === 'Efectivo') {
+            FONDOS_STATE.movimientosCaja.unshift({
+              id: movCajaId,
+              fechaIso,
+              fechaHora,
+              tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              imputacion: 'GASTO',
+              categoriaGastoId: catObj.id,
+              categoriaGastoNombre: catObj.nombre,
+              periodoImputado,
+              comprobante: numeroOp,
+              destinatario: beneficiario || catObj.nombre,
+              concepto: conceptoFinal,
+              ingreso: 0,
+              egreso: monto,
+              usuario,
+              createdAt: now.toISOString()
+            });
+          } else {
+            const bancoId = String(document.getElementById('op-gasto-banco-select')?.value || '');
+            const cta = FONDOS_STATE.cuentasBancarias.find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
+            if (cta) {
+              FONDOS_STATE.movimientosBancarios.unshift({
+                id: `MOV-GASTO-${Date.now()}`,
+                cuentaId: cta.id,
+                fechaIso,
+                tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+                concepto: `${numeroOp} · ${conceptoFinal}`,
+                comprobante: numeroOp,
+                tercero: beneficiario || catObj.nombre,
+                debe: 0,
+                haber: monto,
+                conciliado: false,
+                createdAt: now.toISOString()
+              });
+            }
+          }
+
+          const opRecord = {
+            id: `OP-GASTO-${Date.now()}`,
+            movCajaId,
+            ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
+            proveedorId: matchedTercero ? Number(matchedTercero.id) : 0,
+            proveedorNombre: matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '',
+            proveedorDoc: matchedTercero ? String(matchedTercero.nroDoc || matchedTercero.cuit || '') : '',
+            numero: numeroOp,
+            fechaIso,
+            fechaHora,
+            tipoOrden: 'GASTO',
+            categoriaId: catObj.id,
+            categoriaNombre: catObj.nombre,
+            periodoImputado,
+            beneficiario: beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : ''),
+            comprobanteRef,
+            medioPago,
+            importe: monto,
+            concepto: conceptoFinal,
+            observacion: obsUser,
+            usuario,
+            createdAt: now.toISOString()
+          };
+
+          FONDOS_STATE.ordenesPago.unshift(opRecord);
+          saveFondosState(true);
+
+          // Limpiar importe y campos opcionales
+          ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+          ['op-gasto-monto-input', 'op-gasto-beneficiario', 'op-gasto-comprobante-ref', 'op-gasto-obs-input'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+          updateOpGastoCtaCteHint();
+
+          updateOrdenPagoHeaderStatus();
+          updateOrdenPagoGastoLiveKpis();
+          renderOrdenPagoHistorialTable();
+          printOrdenPagoVoucher(opRecord);
+        } finally {
+          ORDEN_PAGO_UI.isSubmitting = false;
         }
-
-        const opRecord = {
-          id: `OP-GASTO-${Date.now()}`,
-          movCajaId,
-          numero: numeroOp,
-          fechaIso,
-          fechaHora,
-          tipoOrden: 'GASTO',
-          categoriaId: catObj.id,
-          categoriaNombre: catObj.nombre,
-          periodoImputado,
-          beneficiario,
-          comprobanteRef,
-          medioPago,
-          importe: monto,
-          concepto: conceptoFinal,
-          observacion: obsUser,
-          usuario,
-          createdAt: now.toISOString()
-        };
-
-        FONDOS_STATE.ordenesPago.unshift(opRecord);
-        saveFondosState(true);
-
-        // Limpiar importe y campos opcionales
-        ['op-gasto-monto-input', 'op-gasto-beneficiario', 'op-gasto-comprobante-ref', 'op-gasto-obs-input'].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.value = '';
-        });
-
-        updateOrdenPagoHeaderStatus();
-        updateOrdenPagoGastoLiveKpis();
-        renderOrdenPagoHistorialTable();
-        printOrdenPagoVoucher(opRecord);
       });
 
       // Filtros e interacciones del Historial de Órdenes de Pago
@@ -64030,9 +64142,13 @@ function initApp() {
             );
             if (bMovIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bMovIdx, 1);
 
-            // Si era Orden de Pago de Compra de Mercadería, anular también el movimiento en Cuenta Corriente del Proveedor
-            if (op.tipoOrden === 'COMPRA_MERCADERIA' && op.proveedorId) {
-              const cid = Number(op.proveedorId);
+            // Si la Orden de Pago (Compra de Mercadería o Gasto) estaba vinculada a Cuenta Corriente, anularla también allí
+            const linkedTercero =
+              op.proveedorId
+                ? (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId))
+                : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, 0);
+            if (linkedTercero && linkedTercero.id) {
+              const cid = Number(linkedTercero.id);
               const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
               const movsList = STATE.movimientosPorCliente?.[String(cid)] || [];
               const targetMov = movsList.find((m) => {
@@ -64372,7 +64488,7 @@ function initApp() {
     );
   }
 
-  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones }) {
+  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, silentAlert = false }) {
     if (!terceroObj || !(importe > 0)) return null;
     await loadClientesDatabase();
     const cid = Number(terceroObj.id);
@@ -64402,56 +64518,73 @@ function initApp() {
         })).filter((it) => it.movId > 0 && it.amount > 0)
       : [];
 
-    let savedMov = null;
-    try {
-      const res = await fetch('api/clientes.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'add_ctacte_movement',
-          clienteId: cid,
-          esProveedor: Boolean(cli.esProveedor),
-          movement: {
-            cId: cid,
-            imp: monto,
-            dh: dhVal,
-            tc: isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1),
-            tcn: tipoStr,
-            tca: tcaVal,
-            l: 'X',
-            n: cleanNro,
-            f: fechaAr,
-            fi: fechaIso,
-            v: fechaAr,
-            obs: obs || '',
-            origen: origenVal,
-            imputaciones: imputacionesPayload
-          }
-        })
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json && json.ok) {
-        if (json.client) {
-          const normCli = normalizeClientRecord(json.client, STATE.clientesCatalogs);
-          Object.assign(cli, normCli);
-        }
-        const cliKey = String(cid);
-        if (Array.isArray(json.movimientos)) {
-          STATE.movimientosPorCliente[cliKey] = json.movimientos.map(normalizeMovimientoRecord);
-          ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
-        } else if (json.movement) {
-          if (!Array.isArray(STATE.movimientosPorCliente[cliKey])) {
-            STATE.movimientosPorCliente[cliKey] = [];
-          }
-          savedMov = normalizeMovimientoRecord(json.movement);
-          STATE.movimientosPorCliente[cliKey].push(savedMov);
-          ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
-        }
-        if (json.movement) {
-          savedMov = normalizeMovimientoRecord(json.movement);
-        }
+    const reqBody = JSON.stringify({
+      action: 'add_ctacte_movement',
+      clienteId: cid,
+      esProveedor: Boolean(cli.esProveedor),
+      movement: {
+        cId: cid,
+        imp: monto,
+        dh: dhVal,
+        tc: isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1),
+        tcn: tipoStr,
+        tca: tcaVal,
+        l: 'X',
+        n: cleanNro,
+        f: fechaAr,
+        fi: fechaIso,
+        v: fechaAr,
+        obs: obs || '',
+        origen: origenVal,
+        imputaciones: imputacionesPayload
       }
-    } catch {}
+    });
+
+    let savedMov = null;
+    let persistedToServer = false;
+    for (let attempt = 0; attempt < 2 && !persistedToServer; attempt++) {
+      try {
+        const res = await fetch('api/clientes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: reqBody
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok) {
+          persistedToServer = true;
+          if (json.client) {
+            const normCli = normalizeClientRecord(json.client, STATE.clientesCatalogs);
+            Object.assign(cli, normCli);
+          }
+          const cliKey = String(cid);
+          if (Array.isArray(json.movimientos)) {
+            STATE.movimientosPorCliente[cliKey] = json.movimientos.map(normalizeMovimientoRecord);
+            ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
+          } else if (json.movement) {
+            if (!Array.isArray(STATE.movimientosPorCliente[cliKey])) {
+              STATE.movimientosPorCliente[cliKey] = [];
+            }
+            savedMov = normalizeMovimientoRecord(json.movement);
+            STATE.movimientosPorCliente[cliKey].push(savedMov);
+            ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
+          }
+          if (json.movement) {
+            savedMov = normalizeMovimientoRecord(json.movement);
+          }
+        }
+      } catch {}
+    }
+
+    if (persistedToServer) {
+      if (savedMov) savedMov._persistedToServer = true;
+      if (typeof updateClientesKpis === 'function') updateClientesKpis();
+      if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+      if (typeof renderDetalleCtaCteView === 'function') renderDetalleCtaCteView();
+    } else if (!silentAlert) {
+      window.alert(
+        `⚠️ Atención: el comprobante ${numeroComp || cleanNro} no pudo grabarse en la Cuenta Corriente de ${cli.nombre} en el servidor. Verificá la conexión y volvé a abrir Orden de Pago para sincronizarlo automáticamente.`
+      );
+    }
 
     // Fallback local si hubo corte momentáneo de red
     if (!savedMov) {

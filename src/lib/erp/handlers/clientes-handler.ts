@@ -1852,9 +1852,12 @@ export async function handleErpClientes(
       }
       restoreImputacionesOnDeleteMovement(db, mov);
       mov.anulado = true;
+      const affectedCid = Number(mov.cId || 0);
       db.movimientosCtaCte = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.id) !== movId);
-      recomputeEntityCtaCteStats(db, Number(mov.cId));
-      return commit("annul_ctacte_movement", { movId });
+      if (affectedCid > 0) recomputeEntityCtaCteStats(db, affectedCid);
+      const updatedEnt = (db.clientes || []).find((c: AnyObj) => Number(c.id) === affectedCid) || null;
+      const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === affectedCid);
+      return commit("annul_ctacte_movement", { movId, client: updatedEnt, movimientos: clientMovs });
     }
 
     if (postAction === "delete_ctacte_recibo") {
