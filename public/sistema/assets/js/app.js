@@ -77999,13 +77999,13 @@ function initApp() {
         if (h2) {
           h2.textContent = canManageCrm
             ? 'Módulo CRM · Administración General de Reportes, Problemas y Mejoras'
-            : `Módulo CRM · Seguimiento de Reportes de ${ACTIVE_BRAND?.name || 'tu Equipo'} (Solo Consulta)`;
+            : `Módulo CRM · Seguimiento de Reportes de ${ACTIVE_BRAND?.name || 'tu Equipo'}`;
         }
         const bc = secCrmEl.querySelector('.module-breadcrumb strong');
         if (bc) {
           bc.textContent = canManageCrm
             ? 'CRM · Bandeja de Reportes de Mejoras y Problemas (Administrador General)'
-            : 'CRM · Seguimiento de Reportes del Equipo (Solo Consulta)';
+            : 'CRM · Seguimiento de Reportes del Equipo';
         }
       }
 
