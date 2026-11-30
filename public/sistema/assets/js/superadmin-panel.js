@@ -76,6 +76,8 @@
     usersProjectFilter: 'ALL',
     usersTypeFilter: 'ALL',
     usersStatusFilter: 'ALL',
+    usersPage: 1,
+    usersPageSize: 10,
     usersShowAllPasswords: true,
     usersRevealedMap: {},
     usersFormOpen: false,
@@ -2785,6 +2787,14 @@
     });
 
     var filtered = getFilteredGlobalUsers();
+    var pageSize = STATE_SA.usersPageSize || 10;
+    var totalFiltered = filtered.length;
+    var totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+    var currentPage = Math.max(1, Math.min(totalPages, Number(STATE_SA.usersPage || 1)));
+    STATE_SA.usersPage = currentPage;
+    var startIdx = (currentPage - 1) * pageSize;
+    var endIdx = Math.min(totalFiltered, startIdx + pageSize);
+    var pageSlice = filtered.slice(startIdx, endIdx);
 
     var kpiHtml =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:0.8rem;margin-bottom:1rem;">' +
@@ -2796,7 +2806,7 @@
         '<div class="ms-sa-card" style="padding:0.9rem 1.1rem;border-left:4px solid #56D7A1;">' +
           '<div style="font-size:0.73rem;font-weight:800;text-transform:uppercase;opacity:0.75;">Total Usuarios y Claves</div>' +
           '<div style="font-size:1.65rem;font-weight:900;color:#112D3A;">' + all.length + '</div>' +
-          '<div style="font-size:0.74rem;opacity:0.75;">Mostrando ' + filtered.length + ' en tabla</div>' +
+          '<div style="font-size:0.74rem;opacity:0.75;">' + (totalFiltered > 0 ? 'Mostrando ' + (startIdx + 1) + '–' + endIdx + ' de ' + totalFiltered : 'Sin coincidencias') + '</div>' +
         '</div>' +
         '<div class="ms-sa-card" style="padding:0.9rem 1.1rem;border-left:4px solid #22c55e;">' +
           '<div style="font-size:0.73rem;font-weight:800;text-transform:uppercase;opacity:0.75;">Usuarios Habilitados</div>' +
@@ -2905,7 +2915,7 @@
           : '') +
       '</div>';
 
-    var rowsHtml = filtered
+    var rowsHtml = pageSlice
       .map(function (u) {
         var hasRowOverride = Object.prototype.hasOwnProperty.call(STATE_SA.usersRevealedMap, u.id);
         var showPass = hasRowOverride
@@ -2972,6 +2982,44 @@
       })
       .join('');
 
+    var pageNumsHtml = '';
+    if (totalPages > 1) {
+      var winStart = Math.max(1, currentPage - 2);
+      var winEnd = Math.min(totalPages, winStart + 4);
+      winStart = Math.max(1, winEnd - 4);
+      for (var pIdx = winStart; pIdx <= winEnd; pIdx++) {
+        var isCur = pIdx === currentPage;
+        pageNumsHtml +=
+          '<button type="button" data-gu-page="' + pIdx + '" style="cursor:pointer;min-width:30px;height:30px;padding:0 0.45rem;border-radius:7px;font-size:0.76rem;font-weight:800;border:1px solid ' +
+          (isCur ? '#112D3A' : 'rgba(17,45,58,0.22)') +
+          ';background:' +
+          (isCur ? '#112D3A' : '#ffffff') +
+          ';color:' +
+          (isCur ? '#56D7A1' : '#112D3A') +
+          ';">' +
+          pIdx +
+          '</button>';
+      }
+    }
+
+    var paginationBarHtml =
+      '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid rgba(17,45,58,0.12);font-size:0.78rem;">' +
+        '<div style="color:#475569;font-weight:700;">' +
+          (totalFiltered > 0
+            ? 'Mostrando <strong>' + (startIdx + 1) + '–' + endIdx + '</strong> de <strong>' + totalFiltered + '</strong> usuarios · Página <strong>' + currentPage + '</strong> de <strong>' + totalPages + '</strong> (de 10 en 10)'
+            : 'Mostrando 0 usuarios') +
+        '</div>' +
+        (totalPages > 1
+          ? '<div style="display:flex;align-items:center;gap:0.32rem;flex-wrap:wrap;">' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-page="1" ' + (currentPage <= 1 ? 'disabled style="opacity:0.45;cursor:not-allowed;padding:0.28rem 0.55rem;font-size:0.75rem;"' : 'style="padding:0.28rem 0.55rem;font-size:0.75rem;"') + '>« Primera</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-page="' + Math.max(1, currentPage - 1) + '" ' + (currentPage <= 1 ? 'disabled style="opacity:0.45;cursor:not-allowed;padding:0.28rem 0.6rem;font-size:0.75rem;"' : 'style="padding:0.28rem 0.6rem;font-size:0.75rem;"') + '>‹ Anterior</button>' +
+              pageNumsHtml +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-page="' + Math.min(totalPages, currentPage + 1) + '" ' + (currentPage >= totalPages ? 'disabled style="opacity:0.45;cursor:not-allowed;padding:0.28rem 0.6rem;font-size:0.75rem;"' : 'style="padding:0.28rem 0.6rem;font-size:0.75rem;"') + '>Siguiente ›</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-page="' + totalPages + '" ' + (currentPage >= totalPages ? 'disabled style="opacity:0.45;cursor:not-allowed;padding:0.28rem 0.55rem;font-size:0.75rem;"' : 'style="padding:0.28rem 0.55rem;font-size:0.75rem;"') + '>Última »</button>' +
+            '</div>'
+          : '') +
+      '</div>';
+
     var tableCardHtml =
       '<div class="ms-sa-card" style="overflow-x:auto;padding:0.65rem 0.75rem;">' +
         '<table class="ms-sa-table ms-sa-gu-table" data-excel-table-key="sa-global-users" style="min-width:960px;">' +
@@ -2990,6 +3038,7 @@
             (rowsHtml || '<tr><td colspan="7" style="text-align:center;padding:1.25rem;opacity:0.7;">No se encontraron usuarios con los filtros actuales.</td></tr>') +
           '</tbody>' +
         '</table>' +
+        paginationBarHtml +
       '</div>';
 
     return kpiHtml + typePillsHtml + filterBarHtml + tableCardHtml;
@@ -3352,6 +3401,7 @@
       searchInp.addEventListener('input', function () {
         var pos = searchInp.selectionStart || 0;
         STATE_SA.usersSearch = searchInp.value;
+        STATE_SA.usersPage = 1;
         renderBody();
         var nextInp = document.getElementById('ms-gu-search');
         if (nextInp) {
@@ -3365,6 +3415,7 @@
     if (projSel) {
       projSel.addEventListener('change', function () {
         STATE_SA.usersProjectFilter = projSel.value;
+        STATE_SA.usersPage = 1;
         renderBody();
       });
     }
@@ -3373,6 +3424,7 @@
     if (stSel) {
       stSel.addEventListener('change', function () {
         STATE_SA.usersStatusFilter = stSel.value;
+        STATE_SA.usersPage = 1;
         renderBody();
       });
     }
@@ -3380,7 +3432,19 @@
     bodyEl.querySelectorAll('[data-gu-type-pill]').forEach(function (pill) {
       pill.addEventListener('click', function () {
         STATE_SA.usersTypeFilter = pill.getAttribute('data-gu-type-pill') || 'ALL';
+        STATE_SA.usersPage = 1;
         renderBody();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-gu-page]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        var nextP = Math.max(1, Math.round(Number(btn.getAttribute('data-gu-page') || 1)));
+        if (nextP !== STATE_SA.usersPage) {
+          STATE_SA.usersPage = nextP;
+          renderBody();
+        }
       });
     });
 
