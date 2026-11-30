@@ -2405,7 +2405,7 @@
                 '<div><label class="ms-sa-label">WhatsApp Cliente</label><input class="ms-sa-input" name="whatsappDigits" value="' + esc(df.whatsappDigits) + '" placeholder="549358..."></div>' +
               '</div>' +
               '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Email Cliente / Pagador Mercado Pago</label><input type="email" class="ms-sa-input" name="payerEmail" value="' + esc(df.payerEmail) + '" placeholder="cliente@comercio.com.ar"></div>' +
+                '<div><label class="ms-sa-label">Email Cliente / Pagador Mercado Pago</label><input type="email" class="ms-sa-input lowercase-input" data-lowercase="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="payerEmail" value="' + esc(String(df.payerEmail || '').toLowerCase()) + '" placeholder="cliente@comercio.com.ar"></div>' +
                 '<div><label class="ms-sa-label">Localidad</label><input class="ms-sa-input" name="localidad" value="' + esc(df.localidad || 'RÍO CUARTO') + '"></div>' +
               '</div>' +
               (isOpt1
@@ -2459,11 +2459,11 @@
                   '</div>' +
                 '</div>' +
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
-                  '<div><label class="ms-sa-label" style="color:#78350f;">Usuario Demo (@login)</label><input class="ms-sa-input" name="demoUsername" id="ms-inp-demo-user" value="' + esc(df.demoUsername) + '" placeholder="ej: demo_cliente"></div>' +
+                  '<div><label class="ms-sa-label" style="color:#78350f;">Usuario Demo (@login)</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoUsername" id="ms-inp-demo-user" value="' + esc(df.demoUsername) + '" placeholder="ej: demo_cliente"></div>' +
                   '<div>' +
                     '<label class="ms-sa-label" style="color:#78350f;">Contraseña Demo</label>' +
                     '<div style="display:flex;gap:0.3rem;">' +
-                      '<input class="ms-sa-input" name="demoPassword" id="ms-inp-demo-pass" value="' + esc(df.demoPassword || 'Demo2026') + '">' +
+                      '<input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoPassword" id="ms-inp-demo-pass" value="' + esc(df.demoPassword || 'Demo2026') + '">' +
                       '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gen-demo-pass" title="Generar clave demo" style="padding:0.35rem 0.6rem;">🎲</button>' +
                     '</div>' +
                   '</div>' +
@@ -2473,8 +2473,8 @@
               '<div style="margin-top:0.85rem;padding:0.75rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;display:grid;gap:0.55rem;">' +
                 '<strong style="font-size:0.81rem;color:#112D3A;">👑 Usuario Administrador Titular (Opcional · Para Alta directa de Plan):</strong>' +
                 '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.5rem;">' +
-                  '<div><label class="ms-sa-label">Usuario Admin</label><input class="ms-sa-input" name="adminUsername" value="' + esc(df.adminUsername) + '" placeholder="ej: adminsol"></div>' +
-                  '<div><label class="ms-sa-label">Clave Admin</label><input class="ms-sa-input" name="adminPassword" value="' + esc(df.adminPassword) + '" placeholder="Mín. 4 caract."></div>' +
+                  '<div><label class="ms-sa-label">Usuario Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminUsername" value="' + esc(df.adminUsername) + '" placeholder="ej: adminsol"></div>' +
+                  '<div><label class="ms-sa-label">Clave Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminPassword" value="' + esc(df.adminPassword) + '" placeholder="Mín. 4 caract."></div>' +
                   '<div><label class="ms-sa-label">Nombre Titular</label><input class="ms-sa-input" name="adminName" value="' + esc(df.adminName) + '" placeholder="Ej: Carlos Gómez"></div>' +
                 '</div>' +
               '</div>' +
@@ -3199,12 +3199,12 @@
                 '</div>' +
                 '<div>' +
                   '<label class="ms-sa-label">Usuario / Login (@usuario o Email) *</label>' +
-                  '<input class="ms-sa-input" name="username" required' + (isBaseDaniel ? ' readonly' : '') + ' value="' + esc(ed ? ed.username : '') + '" placeholder="Ej: juanp">' +
+                  '<input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="username" required' + (isBaseDaniel ? ' readonly' : '') + ' value="' + esc(ed ? ed.username : '') + '" placeholder="Ej: juanp">' +
                 '</div>' +
                 '<div>' +
                   '<label class="ms-sa-label">Contraseña *</label>' +
                   '<div style="display:flex;gap:0.35rem;">' +
-                    '<input class="ms-sa-input" type="text" name="password" id="ms-gu-pass-inp" required value="' + esc(ed ? ed.password : '') + '" placeholder="Clave de acceso">' +
+                    '<input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" type="text" name="password" id="ms-gu-pass-inp" required value="' + esc(ed ? ed.password : '') + '" placeholder="Clave de acceso">' +
                     '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-gen-pass" title="Generar clave segura" style="padding:0.4rem 0.65rem;">🎲</button>' +
                   '</div>' +
                 '</div>' +
@@ -3238,7 +3238,7 @@
                 '</div>' +
                 '<div>' +
                   '<label class="ms-sa-label">Correo Electrónico (Opcional)</label>' +
-                  '<input class="ms-sa-input" name="email" value="' + esc(ed ? ed.email : '') + '" placeholder="correo@dominio.com">' +
+                  '<input type="email" class="ms-sa-input lowercase-input" data-lowercase="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="email" value="' + esc(ed && ed.email ? String(ed.email).toLowerCase() : '') + '" placeholder="correo@dominio.com">' +
                 '</div>' +
                 '<div>' +
                   '<label class="ms-sa-label">WhatsApp (Opcional)</label>' +
@@ -3352,11 +3352,11 @@
           project: String(fd.get('project') || ''),
           projectUrl: String(fd.get('projectUrl') || ''),
           name: String(fd.get('name') || ''),
-          username: String(fd.get('username') || ''),
+          username: String(fd.get('username') || '').trim(),
           password: String(fd.get('password') || ''),
           userType: String(fd.get('userType') || 'Usuario'),
           status: String(fd.get('status') || 'active'),
-          email: String(fd.get('email') || ''),
+          email: String(fd.get('email') || '').trim().toLowerCase(),
           whatsapp: String(fd.get('whatsapp') || ''),
           notes: String(fd.get('notes') || '')
         };
@@ -4959,10 +4959,10 @@
               '<div class="ms-sa-card" style="padding:0.95rem 1.05rem;">' +
                 '<div style="font-size:0.82rem;font-weight:900;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.7rem;">👤 Datos de la Ficha y Acceso</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem;">' +
-                  '<div><label class="ms-sa-label">Usuario (@login) *</label><input class="ms-sa-input" name="username" required value="' + esc(edTU ? edTU.username : '') + '" placeholder="ej: admincomercio"></div>' +
+                  '<div><label class="ms-sa-label">Usuario (@login) *</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="username" required value="' + esc(edTU ? edTU.username : '') + '" placeholder="ej: admincomercio"></div>' +
                   '<div><label class="ms-sa-label">Nombre y Apellido *</label><input class="ms-sa-input" name="name" required value="' + esc(edTU ? edTU.name : '') + '" placeholder="Ej: Juan Pérez"></div>' +
                   '<div><label class="ms-sa-label">Rol en Jerarquía *</label><select class="ms-sa-select" name="role"><option value="Usuario" ' + (!edTU || edTU.role !== 'Administrador' ? 'selected' : '') + '>👤 Usuario / Operador</option><option value="Administrador" ' + (edTU && edTU.role === 'Administrador' ? 'selected' : '') + '>👑 Administrador (habilita Usuarios)</option></select></div>' +
-                  '<div><label class="ms-sa-label">Contraseña *</label><input class="ms-sa-input" name="password" required value="' + esc(edTU ? (edTU.pass || '') : '') + '" placeholder="Mínimo 4 caracteres"></div>' +
+                  '<div><label class="ms-sa-label">Contraseña *</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="password" required value="' + esc(edTU ? (edTU.pass || '') : '') + '" placeholder="Mínimo 4 caracteres"></div>' +
                   '<div><label class="ms-sa-label">WhatsApp (opcional)</label><input class="ms-sa-input" name="whatsapp" value="' + esc(edTU ? (edTU.whatsapp || '') : '') + '" placeholder="+54 9 358..."></div>' +
                 '</div>' +
               '</div>' +

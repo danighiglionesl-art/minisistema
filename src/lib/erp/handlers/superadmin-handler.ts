@@ -180,11 +180,18 @@ async function buildGlobalUsersInventory(
       try {
         const [tUsers, { payload: suspDb }] = await Promise.all([
           listTenantUsersFromDb(t),
-          getTenantDoc<Record<string, { reason?: string; note?: string; userType?: DefinedUserType }>>(
-            t,
-            "users_suspension_meta",
-            {}
-          ),
+          getTenantDoc<
+            Record<
+              string,
+              {
+                reason?: string;
+                note?: string;
+                userType?: DefinedUserType;
+                exactUsername?: string;
+                email?: string;
+              }
+            >
+          >(t, "users_suspension_meta", {}),
         ]);
         const projLabel = t.is_base
           ? "MiniSistema ERP (/sistema)"
@@ -251,9 +258,14 @@ async function buildGlobalUsersInventory(
             tenantSlug: t.slug,
             project: projLabel,
             projectUrl: projUrl,
-            name: u.name || u.username,
-            username: u.username,
-            email: vaultOverride?.email || "",
+            name: u.name || meta.exactUsername || u.username,
+            username:
+              uLower === GENERAL_ADMIN_USERNAME
+                ? GENERAL_ADMIN_USERNAME
+                : meta.exactUsername || u.username,
+            email: String(meta.email || vaultOverride?.email || "")
+              .trim()
+              .toLowerCase(),
             password:
               u.plain_compat ||
               vaultOverride?.password ||
@@ -344,15 +356,30 @@ export async function handleErpSuperAdmin(
           { status: 404 }
         );
       }
-      const users = await listTenantUsersFromDb(targetTenant);
+      const [users, { payload: suspDb }] = await Promise.all([
+        listTenantUsersFromDb(targetTenant),
+        getTenantDoc<Record<string, { exactUsername?: string }>>(
+          targetTenant,
+          "users_suspension_meta",
+          {}
+        ),
+      ]);
       return NextResponse.json({
         ok: true,
         tenant: targetTenant,
-        users: users.map((u) => ({
-          ...u,
-          pass: u.plain_compat || "",
-          role: normalizeErpRole(u.role, u.username),
-        })),
+        users: users.map((u) => {
+          const uLow = u.username.toLowerCase();
+          const exactUsername =
+            uLow === GENERAL_ADMIN_USERNAME
+              ? GENERAL_ADMIN_USERNAME
+              : suspDb?.[uLow]?.exactUsername || u.username;
+          return {
+            ...u,
+            username: exactUsername,
+            pass: u.plain_compat || "",
+            role: normalizeErpRole(u.role, u.username),
+          };
+        }),
       });
     }
 
@@ -890,10 +917,10 @@ export async function handleErpSuperAdmin(
             `demo_${(cleanSlugCandidate || "cliente").slice(0, 12)}`
         )
           .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9._-]/g, "") || "demo";
+          .replace(/^@+/, "")
+          .replace(/[^A-Za-z0-9._-]/g, "") || "demo";
       const demoPassword =
-        String(qIn.demoPassword ?? prev?.demoPassword ?? "Demo2026").trim() ||
+        String(qIn.demoPassword ?? prev?.demoPassword ?? "Demo2026") ||
         "Demo2026";
 
       const nowIso = new Date().toISOString();
@@ -925,7 +952,9 @@ export async function handleErpSuperAdmin(
         businessName,
         cuit: String(qIn.cuit ?? prev?.cuit ?? "").trim(),
         contactName: String(qIn.contactName ?? prev?.contactName ?? "").trim(),
-        payerEmail: String(qIn.payerEmail ?? prev?.payerEmail ?? "").trim(),
+        payerEmail: String(qIn.payerEmail ?? prev?.payerEmail ?? "")
+          .trim()
+          .toLowerCase(),
         whatsappDigits: String(qIn.whatsappDigits ?? prev?.whatsappDigits ?? "").trim(),
         localidad: String(qIn.localidad ?? prev?.localidad ?? "RÍO CUARTO").trim(),
         optionType,
@@ -1829,24 +1858,29 @@ export async function handleErpSuperAdmin(
           { status: 404 }
         );
       }
-      const username = String(body.username || "")
+      const exactUsername = String(body.username || "")
         .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, "");
-      if (!username || username.length < 3) {
+        .replace(/^@+/, "")
+        .replace(/[^A-Za-z0-9._-]/g, "");
+      const usernameKey = exactUsername.toLowerCase();
+      if (!usernameKey || usernameKey.length < 3) {
         return NextResponse.json(
           { ok: false, message: "Usuario inválido (mínimo 3 caracteres)." },
           { status: 400 }
         );
       }
+      const finalUsername =
+        usernameKey === GENERAL_ADMIN_USERNAME
+          ? GENERAL_ADMIN_USERNAME
+          : exactUsername;
       const role =
-        username === GENERAL_ADMIN_USERNAME
+        usernameKey === GENERAL_ADMIN_USERNAME
           ? "Administrador General"
           : String(body.role || "Usuario") === "Administrador"
             ? "Administrador"
             : "Usuario";
-      const pass = String(body.password || "").trim();
-      const name = String(body.name || username).trim();
+      const pass = String(body.password || "");
+      const name = String(body.name || finalUsername).trim();
       const tenantAllowed = new Set([
         ...(targetTenant.is_base ? ALL_ERP_MODULE_KEYS : []),
         ...(targetTenant.enabled_modules || ALL_ERP_MODULE_KEYS),
@@ -1860,7 +1894,7 @@ export async function handleErpSuperAdmin(
         "manual_usuario",
       ]);
       const resolvedModules =
-        username === GENERAL_ADMIN_USERNAME
+        usernameKey === GENERAL_ADMIN_USERNAME
           ? ALL_ERP_MODULE_KEYS
           : Array.isArray(body.modules)
             ? Array.from(
@@ -1875,7 +1909,7 @@ export async function handleErpSuperAdmin(
             : targetTenant.enabled_modules;
 
       const saved = await upsertTenantUserInDb(targetTenant, {
-        username,
+        username: finalUsername,
         password_hash: pass.length >= 4 ? hashPassword(pass) : "",
         plain_compat: pass.length >= 4 ? pass : "",
         name,
@@ -1888,10 +1922,26 @@ export async function handleErpSuperAdmin(
         active: body.active !== false,
         actor: GENERAL_ADMIN_USERNAME,
       });
+
+      const { payload: suspDb } = await getTenantDoc<
+        Record<string, { reason?: string; note?: string; userType?: DefinedUserType; exactUsername?: string; email?: string }>
+      >(targetTenant, "users_suspension_meta", {});
+      suspDb[usernameKey] = {
+        ...(suspDb[usernameKey] || {}),
+        exactUsername: finalUsername,
+      };
+      await putTenantDoc(
+        targetTenant,
+        "users_suspension_meta",
+        suspDb,
+        GENERAL_ADMIN_USERNAME,
+        "save_tenant_user_exact_case"
+      );
+
       return NextResponse.json({
         ok: true,
-        message: `Usuario @${saved.username} (${role}) actualizado en ${targetTenant.fantasy_name}.`,
-        user: saved,
+        message: `Usuario @${finalUsername} (${role}) actualizado en ${targetTenant.fantasy_name}.`,
+        user: { ...saved, username: finalUsername },
       });
     }
 
@@ -1914,10 +1964,10 @@ export async function handleErpSuperAdmin(
 
     if (action === "save_global_user") {
       const targetSlug = String(body.tenantSlug || "").trim().toLowerCase();
-      const rawUsername = String(body.username || "").trim();
-      const password = String(body.password || "").trim();
+      const rawUsername = String(body.username || "").trim().replace(/^@+/, "");
+      const password = String(body.password || "");
       const name = String(body.name || rawUsername).trim();
-      const email = String(body.email || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
       const whatsapp = String(body.whatsapp || "").trim();
       const notes = String(body.notes || "").trim();
       const rawStatus = String(body.status || "active") as GlobalUserStatus;
@@ -1942,11 +1992,14 @@ export async function handleErpSuperAdmin(
             { status: 404 }
           );
         }
-        const cleanErpUser = rawUsername
-          .toLowerCase()
-          .replace(/[^a-z0-9._@-]/g, "");
+        const exactErpUser = rawUsername.replace(/[^A-Za-z0-9._@-]/g, "");
+        const cleanErpUser = exactErpUser.toLowerCase();
         const isProtectedDaniel =
           cleanErpUser === GENERAL_ADMIN_USERNAME && targetTenant.is_base;
+        const finalExactErpUser =
+          cleanErpUser === GENERAL_ADMIN_USERNAME
+            ? GENERAL_ADMIN_USERNAME
+            : exactErpUser;
         const effectiveStatus: GlobalUserStatus = isProtectedDaniel ? "active" : status;
         const erpRole = mapUserTypeToErpRole(userType, cleanErpUser);
 
@@ -1984,7 +2037,7 @@ export async function handleErpSuperAdmin(
                 : targetTenant.enabled_modules;
 
         await upsertTenantUserInDb(targetTenant, {
-          username: cleanErpUser,
+          username: finalExactErpUser,
           password_hash: password.length >= 3 ? hashPassword(password) : "",
           plain_compat: password.length >= 3 ? password : "",
           name,
@@ -1999,9 +2052,19 @@ export async function handleErpSuperAdmin(
         });
 
         const { payload: suspDb } = await getTenantDoc<
-          Record<string, { reason?: string; note?: string; userType?: DefinedUserType }>
+          Record<
+            string,
+            {
+              reason?: string;
+              note?: string;
+              userType?: DefinedUserType;
+              exactUsername?: string;
+              email?: string;
+            }
+          >
         >(targetTenant, "users_suspension_meta", {});
         suspDb[cleanErpUser] = {
+          ...(suspDb[cleanErpUser] || {}),
           reason:
             effectiveStatus === "suspended_nonpayment"
               ? "falta_pago"
@@ -2010,6 +2073,8 @@ export async function handleErpSuperAdmin(
                 : "",
           note: notes,
           userType,
+          exactUsername: finalExactErpUser,
+          email,
         };
         await putTenantDoc(
           targetTenant,
@@ -2021,7 +2086,7 @@ export async function handleErpSuperAdmin(
 
         return NextResponse.json({
           ok: true,
-          message: `Usuario @${cleanErpUser} (${userType}) guardado y sincronizado en ${targetTenant.fantasy_name}.`,
+          message: `Usuario @${finalExactErpUser} (${userType}) guardado y sincronizado en ${targetTenant.fantasy_name}.`,
         });
       }
 

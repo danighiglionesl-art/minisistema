@@ -1849,7 +1849,8 @@ function resizeUserAvatarImageFile(file) {
 }
 
 async function authenticateCredentials(rawUsername, rawPassword) {
-  const username = rawUsername.trim().toLowerCase();
+  const typedUsername = String(rawUsername || '').trim().replace(/^@+/, '');
+  const usernameKey = typedUsername.toLowerCase();
   const password = rawPassword;
 
   let lastServerErr = '';
@@ -1861,16 +1862,17 @@ async function authenticateCredentials(rawUsername, rawPassword) {
       const response = await fetch('api/auth.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username: typedUsername, password })
       });
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
         const result = await response.json();
         if (response.ok && result.ok && result.user) {
-          saveCustomUserOverride(username, {
+          saveCustomUserOverride(usernameKey, {
+            username: result.user.username || typedUsername,
             name: result.user.name,
             vendedor: result.user.vendedor,
-            role: username === PRIMARY_ADMIN_USER ? 'Administrador' : result.user.role,
+            role: usernameKey === PRIMARY_ADMIN_USER ? 'Administrador' : result.user.role,
             branch: result.user.branch,
             whatsapp: result.user.whatsapp || '',
             avatar: result.user.avatar || '',
@@ -1895,15 +1897,18 @@ async function authenticateCredentials(rawUsername, rawPassword) {
     }
   }
 
-  const record = ADMIN_DIRECTORY[username];
-  if (!record) {
-    return { ok: false, message: lastServerErr || 'Usuario o contraseña incorrectos.' };
+  const record = ADMIN_DIRECTORY[usernameKey];
+  if (!record || String(record.username || '') !== typedUsername) {
+    return {
+      ok: false,
+      message: lastServerErr || 'Usuario o contraseña incorrectos. Verificá mayúsculas, minúsculas y números.'
+    };
   }
-  const computed = await sha256Hex(`cn-erp-2026:${username}:${password}`);
+  const computed = await sha256Hex(`cn-erp-2026:${usernameKey}:${password}`);
   if (computed !== record.hash && password !== record.pass) {
     return {
       ok: false,
-      message: lastServerErr || 'Usuario o contraseña incorrectos. Verificá mayúsculas y números.'
+      message: lastServerErr || 'Usuario o contraseña incorrectos. Verificá mayúsculas, minúsculas y números.'
     };
   }
   return {
@@ -1912,7 +1917,7 @@ async function authenticateCredentials(rawUsername, rawPassword) {
       username: record.username,
       name: record.name,
       vendedor: record.vendedor,
-      role: username === PRIMARY_ADMIN_USER ? 'Administrador' : record.role,
+      role: usernameKey === PRIMARY_ADMIN_USER ? 'Administrador' : record.role,
       branch: record.branch,
       whatsapp: record.whatsapp || '',
       avatar: record.avatar || '',
@@ -35752,15 +35757,15 @@ function initApp() {
     if (alertEl) alertEl.hidden = true;
     if (globalOk) globalOk.hidden = true;
 
-    const existingUsername = (document.getElementById('admin-edit-username')?.value || '').trim().toLowerCase();
+    const existingUsernameRaw = (document.getElementById('admin-edit-username')?.value || '').trim();
+    const existingUsername = existingUsernameRaw.toLowerCase();
     const typedUsername = (document.getElementById('admin-edit-username-input')?.value || '')
       .trim()
-      .toLowerCase()
       .replace(/^@+/, '')
-      .replace(/[^a-z0-9._-]/g, '');
+      .replace(/[^A-Za-z0-9._-]/g, '');
     const isCreatingNew = !existingUsername;
     const isPrimaryTarget = existingUsername === PRIMARY_ADMIN_USER;
-    const targetUsername = isPrimaryTarget ? PRIMARY_ADMIN_USER : (typedUsername || existingUsername);
+    const targetUsername = isPrimaryTarget ? PRIMARY_ADMIN_USER : (typedUsername || existingUsernameRaw);
 
     if (!targetUsername || targetUsername.length < 3) {
       if (alertEl) {
@@ -79191,8 +79196,14 @@ function initApp() {
       'reset'
     ]);
 
+    const EMAIL_LOWERCASE_FIELD_RX =
+      /(email|e-mail|correo|(^|[-_\s])mail([-_\s]|$))/i;
+
+    const USER_OR_LOGIN_FIELD_RX =
+      /(username|user[-_]?name|usuario|login)/i;
+
     const CASE_SENSITIVE_FIELD_RX =
-      /(^|[-_\s])(username|login|pass|password|clave|pwd|email|mail|correo|url|link|webhook|token|secret|apikey|sid|twilio|usuario[-_]?web|slug|dominio|domain|host|raw[-_]?text)([-_\s]|$)/i;
+      /(username|user[-_]?name|login|usuario|password|passwd|contrasena|contraseña|(^|[-_\s])(user|pass|clave|pwd|url|link|webhook|token|secret|apikey|sid|twilio|slug|dominio|domain|host|raw[-_]?text)([-_\s]|$)|Pass$|Pwd$|User$|Login$)/i;
 
     function isEditableInputOrTextarea(el) {
       if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
@@ -79206,25 +79217,103 @@ function initApp() {
       return true;
     }
 
-    function shouldAutoUppercaseField(el) {
+    function shouldAutoLowercaseField(el) {
       if (!isEditableInputOrTextarea(el)) return false;
       if (
         el.dataset.preserveCase === 'true' ||
-        el.dataset.lowercase === 'true' ||
         el.classList.contains('preserve-case-input')
       ) {
+        return false;
+      }
+      if (
+        el.dataset.lowercase === 'true' ||
+        el.classList.contains('lowercase-input')
+      ) {
+        return true;
+      }
+      const t = el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+      const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+      if (t === 'email' || ac === 'email') return true;
+      const key = `${el.id || ''} ${el.name || ''}`;
+      if (EMAIL_LOWERCASE_FIELD_RX.test(key) && !USER_OR_LOGIN_FIELD_RX.test(key)) {
+        return true;
+      }
+      return false;
+    }
+
+    function shouldPreserveExactCaseField(el) {
+      if (!isEditableInputOrTextarea(el)) return false;
+      if (shouldAutoLowercaseField(el)) return false;
+      if (
+        el.dataset.preserveCase === 'true' ||
+        el.classList.contains('preserve-case-input')
+      ) {
+        return true;
+      }
+      const t = el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+      const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+      if (t === 'password' || ['username', 'current-password', 'new-password'].includes(ac)) {
+        return true;
+      }
+      const key = `${el.id || ''} ${el.name || ''}`;
+      return CASE_SENSITIVE_FIELD_RX.test(key);
+    }
+
+    function shouldAutoUppercaseField(el) {
+      if (!isEditableInputOrTextarea(el)) return false;
+      if (shouldAutoLowercaseField(el) || shouldPreserveExactCaseField(el)) {
         return false;
       }
       if (el.tagName === 'INPUT') {
         const t = String(el.type || 'text').toLowerCase();
         if (NON_TEXT_INPUT_TYPES.has(t)) return false;
       }
-      const key = `${el.id || ''} ${el.name || ''}`;
-      if (CASE_SENSITIVE_FIELD_RX.test(key)) return false;
       return true;
     }
 
+    function applyLowercasePreservingCaret(el) {
+      if (!shouldAutoLowercaseField(el)) return;
+      el.classList.remove('auto-upper-field', 'uppercase-input');
+      if (!el.classList.contains('auto-lower-field')) {
+        el.classList.add('auto-lower-field');
+      }
+      const val = String(el.value ?? '');
+      const lower = val.toLowerCase();
+      if (val !== lower) {
+        let start = null;
+        let end = null;
+        try {
+          start = el.selectionStart;
+          end = el.selectionEnd;
+        } catch {}
+        el.value = lower;
+        if (typeof start === 'number' && typeof end === 'number') {
+          try {
+            el.setSelectionRange(start, end);
+          } catch {}
+        }
+      }
+    }
+
+    function ensureExactCaseFieldAttrs(el) {
+      if (!shouldPreserveExactCaseField(el)) return;
+      el.classList.remove('auto-upper-field', 'uppercase-input', 'auto-lower-field', 'lowercase-input');
+      if (!el.classList.contains('preserve-case-input')) {
+        el.classList.add('preserve-case-input');
+      }
+      if (!el.hasAttribute('autocapitalize')) el.setAttribute('autocapitalize', 'off');
+      if (!el.hasAttribute('spellcheck')) el.setAttribute('spellcheck', 'false');
+    }
+
     function applyUppercasePreservingCaret(el) {
+      if (shouldAutoLowercaseField(el)) {
+        applyLowercasePreservingCaret(el);
+        return;
+      }
+      if (shouldPreserveExactCaseField(el)) {
+        ensureExactCaseFieldAttrs(el);
+        return;
+      }
       if (!shouldAutoUppercaseField(el)) return;
       if (!el.classList.contains('auto-upper-field')) {
         el.classList.add('auto-upper-field');
@@ -79232,8 +79321,12 @@ function initApp() {
       const val = String(el.value ?? '');
       const upper = val.toUpperCase();
       if (val !== upper) {
-        const start = el.selectionStart;
-        const end = el.selectionEnd;
+        let start = null;
+        let end = null;
+        try {
+          start = el.selectionStart;
+          end = el.selectionEnd;
+        } catch {}
         el.value = upper;
         if (typeof start === 'number' && typeof end === 'number') {
           try {
@@ -79245,7 +79338,11 @@ function initApp() {
 
     // Marcar visualmente todos los campos editables ya presentes en el DOM
     document.querySelectorAll('input, textarea').forEach((el) => {
-      if (shouldAutoUppercaseField(el)) {
+      if (shouldAutoLowercaseField(el)) {
+        applyLowercasePreservingCaret(el);
+      } else if (shouldPreserveExactCaseField(el)) {
+        ensureExactCaseFieldAttrs(el);
+      } else if (shouldAutoUppercaseField(el)) {
         el.classList.add('auto-upper-field');
       }
     });
@@ -79255,9 +79352,7 @@ function initApp() {
       (e) => {
         if (e.isComposing) return;
         const el = e.target;
-        if (shouldAutoUppercaseField(el)) {
-          applyUppercasePreservingCaret(el);
-        }
+        applyUppercasePreservingCaret(el);
       },
       true
     );
@@ -79266,9 +79361,7 @@ function initApp() {
       'compositionend',
       (e) => {
         const el = e.target;
-        if (shouldAutoUppercaseField(el)) {
-          applyUppercasePreservingCaret(el);
-        }
+        applyUppercasePreservingCaret(el);
       },
       true
     );
@@ -79277,9 +79370,7 @@ function initApp() {
       'change',
       (e) => {
         const el = e.target;
-        if (shouldAutoUppercaseField(el)) {
-          applyUppercasePreservingCaret(el);
-        }
+        applyUppercasePreservingCaret(el);
       },
       true
     );
@@ -79291,7 +79382,11 @@ function initApp() {
         const el = e.target;
         if (!isEditableInputOrTextarea(el)) return;
 
-        if (shouldAutoUppercaseField(el)) {
+        if (shouldAutoLowercaseField(el)) {
+          applyLowercasePreservingCaret(el);
+        } else if (shouldPreserveExactCaseField(el)) {
+          ensureExactCaseFieldAttrs(el);
+        } else if (shouldAutoUppercaseField(el)) {
           el.classList.add('auto-upper-field');
         }
 
@@ -79330,9 +79425,7 @@ function initApp() {
         const el = e.target;
         if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
 
-        if (shouldAutoUppercaseField(el)) {
-          applyUppercasePreservingCaret(el);
-        }
+        applyUppercasePreservingCaret(el);
 
         if (el.dataset.msSavedPlaceholder !== undefined) {
           if (el.placeholder === '') {

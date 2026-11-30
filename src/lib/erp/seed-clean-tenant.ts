@@ -407,6 +407,8 @@ export function buildCleanTenantSeed(opts: CleanSeedOptions): {
     },
   ];
 
+  const usersSuspensionMeta: Record<string, { exactUsername?: string }> = {};
+
   if (
     opts.initialAdmin &&
     opts.initialAdmin.username &&
@@ -415,9 +417,12 @@ export function buildCleanTenantSeed(opts: CleanSeedOptions): {
   ) {
     const cleanAdminUser = opts.initialAdmin.username
       .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, "");
+      .replace(/^@+/, "")
+      .replace(/[^A-Za-z0-9._-]/g, "");
     if (cleanAdminUser.length >= 3) {
+      usersSuspensionMeta[cleanAdminUser.toLowerCase()] = {
+        exactUsername: cleanAdminUser,
+      };
       const adminMods =
         Array.isArray(opts.enabledModules) && opts.enabledModules.length > 0
           ? opts.enabledModules
@@ -457,6 +462,7 @@ export function buildCleanTenantSeed(opts: CleanSeedOptions): {
       mp_point_db: mpPointDb,
       whatsapp_cloud_db: whatsappCloudDb,
       servicios_db: serviciosDb,
+      users_suspension_meta: usersSuspensionMeta,
     },
     users,
   };

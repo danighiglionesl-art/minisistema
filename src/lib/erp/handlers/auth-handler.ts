@@ -221,10 +221,19 @@ export async function handleErpAuth(
 
   let users = await listTenantUsersFromDb(tenant);
   users = await ensureGeneralAdminPresent(tenant, users);
+  const { payload: suspMetaDoc } = await getTenantDoc<
+    Record<string, { reason?: string; note?: string; exactUsername?: string; email?: string }>
+  >(tenant, "users_suspension_meta", {});
   const byKey = new Map<string, ErpUserRecord>();
   for (const u of users) {
-    byKey.set(u.username.toLowerCase(), {
+    const uKeyLower = u.username.toLowerCase();
+    const exactUsername =
+      uKeyLower === GENERAL_ADMIN_USERNAME
+        ? GENERAL_ADMIN_USERNAME
+        : suspMetaDoc?.[uKeyLower]?.exactUsername || u.username;
+    byKey.set(uKeyLower, {
       ...u,
+      username: exactUsername,
       role: normalizeErpRole(u.role, u.username),
     });
   }
@@ -548,14 +557,16 @@ export async function handleErpAuth(
         );
       }
 
-      const prevUser = String(payload.previousUsername || "")
+      const prevUserRaw = String(payload.previousUsername || "")
         .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, "");
-      const targetUser = String(payload.targetUsername || "")
+        .replace(/^@+/, "")
+        .replace(/[^A-Za-z0-9._@-]/g, "");
+      const prevUser = prevUserRaw.toLowerCase();
+      const targetUserExact = String(payload.targetUsername || "")
         .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, "");
+        .replace(/^@+/, "")
+        .replace(/[^A-Za-z0-9._@-]/g, "");
+      const targetUser = targetUserExact.toLowerCase();
 
       if (!targetUser || targetUser.length < 3) {
         return NextResponse.json(
@@ -610,8 +621,8 @@ export async function handleErpAuth(
         );
       }
 
-      const name = String(payload.name ?? existingTarget?.name ?? targetUser).trim();
-      const newPass = String(payload.pass ?? "").trim();
+      const name = String(payload.name ?? existingTarget?.name ?? targetUserExact).trim();
+      const newPass = String(payload.pass ?? "");
       if (!existingTarget && newPass.length < 4) {
         return NextResponse.json(
           {
@@ -657,9 +668,14 @@ export async function handleErpAuth(
             ? Boolean(payload.active)
             : existingTarget?.active !== false;
 
+      const finalExactUsername =
+        targetUser === GENERAL_ADMIN_USERNAME
+          ? GENERAL_ADMIN_USERNAME
+          : targetUserExact;
+
       const saved = await upsertTenantUserInDb(tenant, {
         previousUsername: prevUser,
-        username: targetUser,
+        username: finalExactUsername,
         password_hash:
           newPass.length >= 4
             ? hashPassword(newPass)
@@ -685,11 +701,26 @@ export async function handleErpAuth(
         actor: actorRec.username,
       });
 
+      if (prevUser && prevUser !== targetUser && suspMetaDoc[prevUser]) {
+        delete suspMetaDoc[prevUser];
+      }
+      suspMetaDoc[targetUser] = {
+        ...(suspMetaDoc[targetUser] || {}),
+        exactUsername: finalExactUsername,
+      };
+      await putTenantDoc(
+        tenant,
+        "users_suspension_meta",
+        suspMetaDoc,
+        actorRec.username,
+        "save_user_exact_case"
+      );
+
       return NextResponse.json({
         ok: true,
-        message: `Usuario @${saved.username} (${saved.role}) guardado por @${actorRec.username}.`,
+        message: `Usuario @${finalExactUsername} (${saved.role}) guardado por @${actorRec.username}.`,
         user: {
-          username: saved.username,
+          username: finalExactUsername,
           pass: saved.plain_compat || "",
           name: saved.name,
           vendedor: saved.vendedor,
@@ -924,11 +955,14 @@ export async function handleErpAuth(
       });
     }
 
-    // Default POST action: LOGIN
-    const username = String(payload.username || "").trim().toLowerCase();
+    // Default POST action: LOGIN (Usuario y Contraseña distinguen mayúsculas de minúsculas)
+    const typedUsername = String(payload.username || "")
+      .trim()
+      .replace(/^@+/, "");
+    const username = typedUsername.toLowerCase();
     const password = String(payload.password || "");
 
-    if (!username || !password) {
+    if (!typedUsername || !password) {
       return NextResponse.json(
         { ok: false, message: "Por favor ingresá tu usuario y contraseña." },
         { status: 400 }
@@ -936,12 +970,16 @@ export async function handleErpAuth(
     }
 
     const rec = byKey.get(username);
-    if (!rec || !verifyErpUserPassword(password, rec)) {
+    if (
+      !rec ||
+      typedUsername !== rec.username ||
+      !verifyErpUserPassword(password, rec)
+    ) {
       return NextResponse.json(
         {
           ok: false,
           message:
-            "Usuario o contraseña incorrectos. Verificá las mayúsculas y números.",
+            "Usuario o contraseña incorrectos. Verificá las mayúsculas, minúsculas y números.",
         },
         { status: 401 }
       );

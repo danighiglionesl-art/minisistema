@@ -1590,14 +1590,14 @@ export async function provisionNewCommerceTenant(input: {
       `demo_${cleanSlug.slice(0, 12)}`
   )
     .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, "");
+    .replace(/^@+/, "")
+    .replace(/[^A-Za-z0-9._-]/g, "");
   const demoPassClean =
     String(
       input.trialConfig?.demoPassword ||
         input.initialAdmin?.password ||
         "Demo2026"
-    ).trim() || "Demo2026";
+    ) || "Demo2026";
 
   const trialMeta: ErpTenantTrialInfo | null = isTrialMode
     ? {
