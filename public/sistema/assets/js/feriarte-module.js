@@ -1731,14 +1731,14 @@
           };
           return (
             '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">' +
-              '<button type="button" data-fa-page="1" ' + (page <= 1 ? 'disabled' : '') + ' style="' + btnStyle(false, page <= 1) + '">«</button>' +
+              '<button type="button" data-fa-page="1" ' + (page <= 1 ? 'disabled' : '') + ' style="' + btnStyle(false, page <= 1) + '">« Primero</button>' +
               '<button type="button" data-fa-page="' + (page - 1) + '" ' + (page <= 1 ? 'disabled' : '') + ' style="' + btnStyle(false, page <= 1) + '">‹ Anterior</button>' +
               nums.map(function (n) {
                 if (n === '...') return '<span style="padding:0 4px;color:#64748b;font-size:12px;">…</span>';
                 return '<button type="button" data-fa-page="' + n + '" style="' + btnStyle(n === page, false) + '">' + n + '</button>';
               }).join('') +
               '<button type="button" data-fa-page="' + (page + 1) + '" ' + (page >= totalPages ? 'disabled' : '') + ' style="' + btnStyle(false, page >= totalPages) + '">Siguiente ›</button>' +
-              '<button type="button" data-fa-page="' + totalPages + '" ' + (page >= totalPages ? 'disabled' : '') + ' style="' + btnStyle(false, page >= totalPages) + '">»</button>' +
+              '<button type="button" data-fa-page="' + totalPages + '" ' + (page >= totalPages ? 'disabled' : '') + ' style="' + btnStyle(false, page >= totalPages) + '">Último »</button>' +
             '</div>'
           );
         };

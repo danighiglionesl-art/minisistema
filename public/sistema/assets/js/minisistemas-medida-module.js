@@ -1222,11 +1222,13 @@
           '</table>' +
         '</div>' +
         (totalPages > 1
-          ? '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;">' +
+          ? '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px;">' +
               '<span>Página ' + STATE.ordersPage + ' de ' + totalPages + ' (' + filtered.length + ' presupuestos)</span>' +
-              '<div style="display:flex;gap:6px;">' +
-                '<button type="button" id="mm-page-prev" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">← Anterior</button>' +
-                '<button type="button" id="mm-page-next" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">Siguiente →</button>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" id="mm-page-first" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">« Primero</button>' +
+                '<button type="button" id="mm-page-prev" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">‹ Anterior</button>' +
+                '<button type="button" id="mm-page-next" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">Siguiente ›</button>' +
+                '<button type="button" id="mm-page-last" data-total-pages="' + totalPages + '" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">Último »</button>' +
               '</div>' +
             '</div>'
           : '') +
@@ -1705,6 +1707,15 @@
         });
       }
 
+      var firstBtn = body.querySelector('#mm-page-first');
+      if (firstBtn) {
+        firstBtn.addEventListener('click', function () {
+          if (STATE.ordersPage > 1) {
+            STATE.ordersPage = 1;
+            renderMateMaticaDetail();
+          }
+        });
+      }
       var prevBtn = body.querySelector('#mm-page-prev');
       if (prevBtn) {
         prevBtn.addEventListener('click', function () {
@@ -1719,6 +1730,16 @@
         nextBtn.addEventListener('click', function () {
           STATE.ordersPage++;
           renderMateMaticaDetail();
+        });
+      }
+      var lastBtn = body.querySelector('#mm-page-last');
+      if (lastBtn) {
+        lastBtn.addEventListener('click', function () {
+          var tp = Math.max(1, Number(lastBtn.getAttribute('data-total-pages')) || 1);
+          if (STATE.ordersPage < tp) {
+            STATE.ordersPage = tp;
+            renderMateMaticaDetail();
+          }
         });
       }
 

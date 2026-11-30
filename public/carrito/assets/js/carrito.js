@@ -1005,14 +1005,22 @@
     if (numTop) numTop.innerHTML = numsHtml;
     if (numBot) numBot.innerHTML = numsHtml;
 
+    const firstTop = document.getElementById('btn-page-first');
     const prevTop = document.getElementById('btn-page-prev');
     const nextTop = document.getElementById('btn-page-next');
+    const lastTop = document.getElementById('btn-page-last');
+    const firstBot = document.getElementById('btn-page-first-bottom');
     const prevBot = document.getElementById('btn-page-prev-bottom');
     const nextBot = document.getElementById('btn-page-next-bottom');
+    const lastBot = document.getElementById('btn-page-last-bottom');
+    if (firstTop) firstTop.disabled = state.currentPage <= 1;
+    if (firstBot) firstBot.disabled = state.currentPage <= 1;
     if (prevTop) prevTop.disabled = state.currentPage <= 1;
     if (prevBot) prevBot.disabled = state.currentPage <= 1;
     if (nextTop) nextTop.disabled = state.currentPage >= totalPages;
     if (nextBot) nextBot.disabled = state.currentPage >= totalPages;
+    if (lastTop) { lastTop.disabled = state.currentPage >= totalPages; lastTop.dataset.totalPages = String(totalPages); }
+    if (lastBot) { lastBot.disabled = state.currentPage >= totalPages; lastBot.dataset.totalPages = String(totalPages); }
 
     if (pageItems.length === 0) {
       grid.innerHTML = `
@@ -2367,16 +2375,21 @@
     });
 
     // Pagination
-    const goPage = (delta) => {
-      state.currentPage += delta;
+    const goToPage = (targetPage) => {
+      state.currentPage = Math.max(1, Number(targetPage) || 1);
       renderCatalogGrid();
       syncUrlQueryParams();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+    const goPage = (delta) => goToPage(state.currentPage + delta);
+    document.getElementById('btn-page-first')?.addEventListener('click', () => goToPage(1));
     document.getElementById('btn-page-prev')?.addEventListener('click', () => goPage(-1));
     document.getElementById('btn-page-next')?.addEventListener('click', () => goPage(1));
+    document.getElementById('btn-page-last')?.addEventListener('click', (e) => goToPage(Number(e.currentTarget?.dataset?.totalPages) || 1));
+    document.getElementById('btn-page-first-bottom')?.addEventListener('click', () => goToPage(1));
     document.getElementById('btn-page-prev-bottom')?.addEventListener('click', () => goPage(-1));
     document.getElementById('btn-page-next-bottom')?.addEventListener('click', () => goPage(1));
+    document.getElementById('btn-page-last-bottom')?.addEventListener('click', (e) => goToPage(Number(e.currentTarget?.dataset?.totalPages) || 1));
 
     const handlePageNumberClick = (e) => {
       const btn = e.target.closest('button[data-goto-page]');
@@ -5295,10 +5308,12 @@
 
     return `
       <div class="catalog-pagination">
+        <button type="button" class="btn-page btn-page-first" data-puntos-page="1" aria-label="Primera página" ${currentPage <= 1 ? 'disabled' : ''}>« Primero</button>
         <button type="button" class="btn-page" data-puntos-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
         <div class="pagination-numbers">${pages.join('')}</div>
         <span class="page-indicator">Página ${currentPage} de ${totalPages.toLocaleString('es-AR')}</span>
         <button type="button" class="btn-page" data-puntos-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
+        <button type="button" class="btn-page btn-page-last" data-puntos-page="${totalPages}" aria-label="Última página" ${currentPage >= totalPages ? 'disabled' : ''}>Último »</button>
       </div>
     `;
   };
@@ -6237,10 +6252,12 @@
 
     return `
       <div class="catalog-pagination">
+        <button type="button" class="btn-page btn-page-first" data-compras-page="1" aria-label="Primera página" ${currentPage <= 1 ? 'disabled' : ''}>« Primero</button>
         <button type="button" class="btn-page" data-compras-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
         <div class="pagination-numbers">${pages.join('')}</div>
         <span class="page-indicator">Página ${currentPage} de ${totalPages.toLocaleString('es-AR')}</span>
         <button type="button" class="btn-page" data-compras-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
+        <button type="button" class="btn-page btn-page-last" data-compras-page="${totalPages}" aria-label="Última página" ${currentPage >= totalPages ? 'disabled' : ''}>Último »</button>
       </div>
     `;
   };

@@ -338,6 +338,18 @@ const ALL_SYSTEM_MODULES = [
       { key: 'campo_directo:config', label: 'Configuración', selector: '', sections: [] }
     ]
   },
+  {
+    key: 'crm',
+    label: 'CRM · Reporte de Mejoras',
+    adminOnlyBase: true,
+    sections: ['sec-crm'],
+    submodules: [
+      { key: 'crm:bandeja', label: 'Bandeja Global de Tickets', selector: '', sections: [] },
+      { key: 'crm:gestion', label: 'Gestión de Estados y Respuestas', selector: '', sections: [] },
+      { key: 'crm:antigravity', label: 'Enviar a Antigravity', selector: '', sections: [] },
+      { key: 'crm:eliminar', label: 'Eliminar Tickets', selector: '', sections: [] }
+    ]
+  },
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
@@ -1703,8 +1715,13 @@ function applyUserAllowedModules(user) {
     if (!modKey) return;
     if (modKey === 'crm') {
       // En clientes, todos los usuarios acceden al CRM en modo equipo.
-      // En MiniSistema Base, solo el Administrador General (@danielg) o usuarios con permiso explícito 'crm'.
-      const hideCrm = isBaseTenant && !isGenAdmin && !allowed.has('crm');
+      // En MiniSistema Base, solo el Administrador General (@danielg) o usuarios con permiso explícito 'crm' / 'crm:*'.
+      const hasDelegatedCrm = Boolean(
+        allowed.has('crm') ||
+          Array.from(allowed).some((k) => String(k || '').toLowerCase().startsWith('crm:')) ||
+          (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function' && window.__MS_HAS_MODULE_ACCESS__('crm'))
+      );
+      const hideCrm = isBaseTenant && !isGenAdmin && !hasDelegatedCrm;
       card.hidden = hideCrm;
       card.style.display = hideCrm ? 'none' : '';
       return;
@@ -1733,10 +1750,14 @@ function applyUserAllowedModules(user) {
   const btnGoCrm = document.getElementById('btn-reporte-go-crm');
   if (btnGoCrm) {
     btnGoCrm.hidden = false;
-    btnGoCrm.textContent =
-      isGenAdmin && isBaseTenant
-        ? '📋 Ir al Módulo CRM (Administrador General)'
-        : '📋 Ver Bandeja CRM del Equipo';
+    const hasCentralCrm =
+      isBaseTenant &&
+      (isGenAdmin ||
+        allowed.has('crm') ||
+        Array.from(allowed).some((k) => String(k || '').toLowerCase().startsWith('crm:')));
+    btnGoCrm.textContent = hasCentralCrm
+      ? '📋 Ir al Módulo CRM (Bandeja Central)'
+      : '📋 Ver Bandeja CRM del Equipo';
   }
   if (typeof window.refreshCrmPendingBadge === 'function') {
     window.refreshCrmPendingBadge();
@@ -10708,14 +10729,60 @@ function renderFidQuickCanjeCards() {
 function syncUnifiedPaginationControls(pageIndEl, prevBtnEl, nextBtnEl, currentPage, totalPages, onPageChange) {
   const cur = Math.max(1, Number(currentPage) || 1);
   const tot = Math.max(1, Number(totalPages) || 1);
-  if (prevBtnEl) {
+
+  if (prevBtnEl && prevBtnEl.parentElement) {
+    const prevParent = prevBtnEl.parentElement;
+    let firstBtn = prevParent.querySelector(':scope > .btn-page-first');
+    if (!firstBtn) {
+      firstBtn = document.createElement('button');
+      firstBtn.type = 'button';
+      firstBtn.className = 'btn-page btn-page-first';
+      firstBtn.textContent = '« Primero';
+      firstBtn.setAttribute('aria-label', 'Primera página');
+      firstBtn.addEventListener('click', () => {
+        if (firstBtn.disabled) return;
+        if (typeof firstBtn._msOnPageChange === 'function') {
+          firstBtn._msOnPageChange(1);
+        }
+      });
+      prevParent.insertBefore(firstBtn, prevBtnEl);
+    }
+    firstBtn.disabled = cur <= 1;
+    firstBtn._msOnPageChange = onPageChange;
+    prevBtnEl.textContent = '‹ Anterior';
+    prevBtnEl.disabled = cur <= 1;
+  } else if (prevBtnEl) {
     prevBtnEl.textContent = '‹ Anterior';
     prevBtnEl.disabled = cur <= 1;
   }
-  if (nextBtnEl) {
+
+  if (nextBtnEl && nextBtnEl.parentElement) {
+    const nextParent = nextBtnEl.parentElement;
+    nextBtnEl.textContent = 'Siguiente ›';
+    nextBtnEl.disabled = cur >= tot;
+    let lastBtn = nextParent.querySelector(':scope > .btn-page-last');
+    if (!lastBtn) {
+      lastBtn = document.createElement('button');
+      lastBtn.type = 'button';
+      lastBtn.className = 'btn-page btn-page-last';
+      lastBtn.textContent = 'Último »';
+      lastBtn.setAttribute('aria-label', 'Última página');
+      lastBtn.addEventListener('click', () => {
+        if (lastBtn.disabled) return;
+        if (typeof lastBtn._msOnPageChange === 'function') {
+          lastBtn._msOnPageChange(lastBtn._msTotalPages || 1);
+        }
+      });
+      nextParent.insertBefore(lastBtn, nextBtnEl.nextSibling);
+    }
+    lastBtn.disabled = cur >= tot;
+    lastBtn._msTotalPages = tot;
+    lastBtn._msOnPageChange = onPageChange;
+  } else if (nextBtnEl) {
     nextBtnEl.textContent = 'Siguiente ›';
     nextBtnEl.disabled = cur >= tot;
   }
+
   if (!pageIndEl) return;
   pageIndEl.textContent = `Página ${cur.toLocaleString('es-AR')} de ${tot.toLocaleString('es-AR')}`;
 
@@ -10781,10 +10848,27 @@ function renderTenByTenPaginationBar({
   pagBar.style.border = '1px solid var(--border-subtle, #e2e8f0)';
   pagBar.style.background = 'var(--bg-surface, #ffffff)';
 
+  const navBtnStyle = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto;';
+
+  const btnFirst = document.createElement('button');
+  btnFirst.type = 'button';
+  btnFirst.className = 'btn-page btn-page-first';
+  btnFirst.style.cssText = navBtnStyle;
+  btnFirst.disabled = cur <= 1;
+  if (btnFirst.disabled) btnFirst.style.opacity = '0.48';
+  btnFirst.textContent = '« Primero';
+  btnFirst.setAttribute('aria-label', 'Primera página');
+  btnFirst.addEventListener('click', () => {
+    if (cur > 1 && typeof onPageChange === 'function') {
+      onPageChange(1);
+    }
+  });
+  pagBar.appendChild(btnFirst);
+
   const btnPrev = document.createElement('button');
   btnPrev.type = 'button';
   btnPrev.className = 'btn-page';
-  btnPrev.style.cssText = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto;';
+  btnPrev.style.cssText = navBtnStyle;
   btnPrev.disabled = cur <= 1;
   if (btnPrev.disabled) btnPrev.style.opacity = '0.48';
   btnPrev.textContent = '‹ Anterior';
@@ -10827,7 +10911,7 @@ function renderTenByTenPaginationBar({
   const btnNext = document.createElement('button');
   btnNext.type = 'button';
   btnNext.className = 'btn-page';
-  btnNext.style.cssText = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto; margin-left:auto;';
+  btnNext.style.cssText = navBtnStyle + ' margin-left:auto;';
   btnNext.disabled = cur >= totalPages;
   if (btnNext.disabled) btnNext.style.opacity = '0.48';
   btnNext.textContent = 'Siguiente ›';
@@ -10837,6 +10921,21 @@ function renderTenByTenPaginationBar({
     }
   });
   pagBar.appendChild(btnNext);
+
+  const btnLast = document.createElement('button');
+  btnLast.type = 'button';
+  btnLast.className = 'btn-page btn-page-last';
+  btnLast.style.cssText = navBtnStyle;
+  btnLast.disabled = cur >= totalPages;
+  if (btnLast.disabled) btnLast.style.opacity = '0.48';
+  btnLast.textContent = 'Último »';
+  btnLast.setAttribute('aria-label', 'Última página');
+  btnLast.addEventListener('click', () => {
+    if (cur < totalPages && typeof onPageChange === 'function') {
+      onPageChange(totalPages);
+    }
+  });
+  pagBar.appendChild(btnLast);
 }
 
 function stampTableDataLabelsFromThead(table) {
@@ -77081,10 +77180,25 @@ function initApp() {
       return Boolean(ACTIVE_BRAND?.isBase) || String(ACTIVE_BRAND?.slug || '').toLowerCase() === 'minisistema';
     }
 
+    function hasDelegatedCrmSubmodule(subKey) {
+      if (!isMiniSistemaBaseInstance()) return false;
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      if (uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey)) {
+        return true;
+      }
+      if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+        return Boolean(window.__MS_HAS_MODULE_ACCESS__('crm', subKey || ''));
+      }
+      return false;
+    }
+
     function isCrmMasterAdminUser() {
       if (!isMiniSistemaBaseInstance()) return false;
       const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-      return uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey);
+      if (uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey)) {
+        return true;
+      }
+      return hasDelegatedCrmSubmodule('');
     }
 
     function getReportAttachments(report) {
@@ -77222,17 +77336,25 @@ function initApp() {
         <span style="color:var(--text-secondary); font-weight:600;">
           Mostrando <strong>${startIdx}–${endIdx}</strong> de <strong>${totalItems}</strong> reportes
         </span>
-        <div style="display:flex; align-items:center; gap:0.45rem;">
-          <button type="button" class="btn-secondary btn-sm crm-pg-prev" ${safePage <= 1 ? 'disabled' : ''} style="width:auto;">← Anterior</button>
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-sm crm-pg-first" ${safePage <= 1 ? 'disabled' : ''} style="width:auto;">« Primero</button>
+          <button type="button" class="btn-secondary btn-sm crm-pg-prev" ${safePage <= 1 ? 'disabled' : ''} style="width:auto;">‹ Anterior</button>
           <span style="font-weight:700; padding:0 0.35rem;">Página ${safePage} de ${totalPages}</span>
-          <button type="button" class="btn-secondary btn-sm crm-pg-next" ${safePage >= totalPages ? 'disabled' : ''} style="width:auto;">Siguiente →</button>
+          <button type="button" class="btn-secondary btn-sm crm-pg-next" ${safePage >= totalPages ? 'disabled' : ''} style="width:auto;">Siguiente ›</button>
+          <button type="button" class="btn-secondary btn-sm crm-pg-last" ${safePage >= totalPages ? 'disabled' : ''} style="width:auto;">Último »</button>
         </div>
       `;
+      el.querySelector('.crm-pg-first')?.addEventListener('click', () => {
+        if (safePage > 1) onPageChange(1);
+      });
       el.querySelector('.crm-pg-prev')?.addEventListener('click', () => {
         if (safePage > 1) onPageChange(safePage - 1);
       });
       el.querySelector('.crm-pg-next')?.addEventListener('click', () => {
         if (safePage < totalPages) onPageChange(safePage + 1);
+      });
+      el.querySelector('.crm-pg-last')?.addEventListener('click', () => {
+        if (safePage < totalPages) onPageChange(totalPages);
       });
     }
 
@@ -78311,24 +78433,35 @@ function initApp() {
         }
       }
 
+      const canEditCrmStatus = isAdminManage && hasDelegatedCrmSubmodule('crm:gestion');
+      const canQueueCrmAntigravity = isAdminManage && hasDelegatedCrmSubmodule('crm:antigravity');
+      const canDeleteCrmTicket = isAdminManage && hasDelegatedCrmSubmodule('crm:eliminar');
+      const showAdminMgmtPanel = isAdminManage && (canEditCrmStatus || canQueueCrmAntigravity || canDeleteCrmTicket);
+
       if (adminPanel) {
-        adminPanel.hidden = !isAdminManage;
-        adminPanel.style.display = isAdminManage ? 'flex' : 'none';
+        adminPanel.hidden = !showAdminMgmtPanel;
+        adminPanel.style.display = showAdminMgmtPanel ? 'flex' : 'none';
+      }
+      if (estadoSel) {
+        estadoSel.disabled = !canEditCrmStatus;
+      }
+      if (respInp) {
+        respInp.disabled = !canEditCrmStatus;
       }
       if (btnSave) {
-        btnSave.hidden = !isAdminManage;
-        btnSave.style.display = isAdminManage ? '' : 'none';
+        btnSave.hidden = !canEditCrmStatus;
+        btnSave.style.display = canEditCrmStatus ? '' : 'none';
       }
       if (btnDelete) {
-        btnDelete.hidden = !isAdminManage;
-        btnDelete.style.display = isAdminManage ? '' : 'none';
+        btnDelete.hidden = !canDeleteCrmTicket;
+        btnDelete.style.display = canDeleteCrmTicket ? '' : 'none';
       }
       if (btnAntigravity) {
-        btnAntigravity.hidden = !isAdminManage;
-        btnAntigravity.style.display = isAdminManage ? 'inline-flex' : 'none';
+        btnAntigravity.hidden = !canQueueCrmAntigravity;
+        btnAntigravity.style.display = canQueueCrmAntigravity ? 'inline-flex' : 'none';
       }
 
-      if (isAdminManage) {
+      if (showAdminMgmtPanel) {
         if (estadoSel) estadoSel.value = report.estado || 'PENDIENTE';
         if (respInp) respInp.value = report.respuestaAdmin || '';
         if (agStatus) {
@@ -78862,6 +78995,7 @@ function initApp() {
 
       // Botón "Enviar a Antigravity" (encola ticket en Supabase + copia prompt estructurado)
       document.getElementById('btn-crm-dialog-antigravity')?.addEventListener('click', async () => {
+        if (!hasDelegatedCrmSubmodule('crm:antigravity')) return;
         const rep = activeCrmDialogReport;
         const id = activeCrmDialogReportId || rep?.id;
         if (!id || !rep) return;
@@ -78933,6 +79067,7 @@ function initApp() {
       });
 
       document.getElementById('btn-crm-dialog-save')?.addEventListener('click', async () => {
+        if (!hasDelegatedCrmSubmodule('crm:gestion')) return;
         const id = activeCrmDialogReportId;
         if (!id) return;
         const btnSave = document.getElementById('btn-crm-dialog-save');
@@ -78996,6 +79131,7 @@ function initApp() {
       });
 
       document.getElementById('btn-crm-dialog-delete')?.addEventListener('click', async () => {
+        if (!hasDelegatedCrmSubmodule('crm:eliminar')) return;
         const id = activeCrmDialogReportId;
         if (!id) return;
         const found = crmReportsList.find((item) => String(item.id) === String(id));

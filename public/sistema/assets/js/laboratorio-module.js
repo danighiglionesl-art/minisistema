@@ -1508,12 +1508,14 @@
           '</table>' +
         '</div>' +
 
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.8rem;font-size:0.8rem;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-top:0.8rem;font-size:0.8rem;">' +
           '<span>Mostrando ' + slice.length + ' de <strong>' + filtered.length + '</strong> prestaciones</span>' +
-          '<div style="display:flex;gap:0.4rem;align-items:center;">' +
-            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-prev" ' + (STATE.nomPage <= 1 ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">◀ Anterior</button>' +
+          '<div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap;">' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-first" ' + (STATE.nomPage <= 1 ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">« Primero</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-prev" ' + (STATE.nomPage <= 1 ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">‹ Anterior</button>' +
             '<span>Página ' + STATE.nomPage + ' / ' + totalPages + '</span>' +
-            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-next" ' + (STATE.nomPage >= totalPages ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">Siguiente ▶</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-next" ' + (STATE.nomPage >= totalPages ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">Siguiente ›</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-nom-last" data-total-pages="' + totalPages + '" ' + (STATE.nomPage >= totalPages ? 'disabled' : '') + ' style="padding:0.25rem 0.6rem;">Último »</button>' +
           '</div>' +
         '</div>' +
       '</div>'
@@ -2458,10 +2460,14 @@
         renderWorkspace();
       });
     }
+    var nomFirst = bodyEl.querySelector('#ms-nom-first');
+    if (nomFirst) nomFirst.addEventListener('click', function () { STATE.nomPage = 1; renderWorkspace(); });
     var nomPrev = bodyEl.querySelector('#ms-nom-prev');
     if (nomPrev) nomPrev.addEventListener('click', function () { STATE.nomPage = Math.max(1, STATE.nomPage - 1); renderWorkspace(); });
     var nomNext = bodyEl.querySelector('#ms-nom-next');
     if (nomNext) nomNext.addEventListener('click', function () { STATE.nomPage += 1; renderWorkspace(); });
+    var nomLast = bodyEl.querySelector('#ms-nom-last');
+    if (nomLast) nomLast.addEventListener('click', function () { STATE.nomPage = Math.max(1, Number(nomLast.getAttribute('data-total-pages')) || 1); renderWorkspace(); });
 
     var nomNewBtn = bodyEl.querySelector('#ms-lab-nom-new');
     if (nomNewBtn) {

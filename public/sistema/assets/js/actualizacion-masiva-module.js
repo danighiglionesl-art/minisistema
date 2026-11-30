@@ -1685,8 +1685,46 @@
         : '💾 Guardar Cambios Modificados';
     }
     if (discBtn) discBtn.disabled = modCount === 0;
-    if (prevBtn) prevBtn.disabled = AM_STATE.gridPage <= 1;
-    if (nextBtn) nextBtn.disabled = AM_STATE.gridPage >= totalPages;
+    if (prevBtn && prevBtn.parentElement) {
+      let firstBtn = document.getElementById('btn-amg-first');
+      if (!firstBtn) {
+        firstBtn = document.createElement('button');
+        firstBtn.type = 'button';
+        firstBtn.id = 'btn-amg-first';
+        firstBtn.className = 'btn-page btn-page-first';
+        firstBtn.textContent = '« Primero';
+        firstBtn.addEventListener('click', () => {
+          if (AM_STATE.gridPage > 1) renderGridTable(1);
+        });
+        prevBtn.parentElement.insertBefore(firstBtn, prevBtn);
+      }
+      firstBtn.disabled = AM_STATE.gridPage <= 1;
+      prevBtn.textContent = '‹ Anterior';
+      prevBtn.disabled = AM_STATE.gridPage <= 1;
+    } else if (prevBtn) {
+      prevBtn.disabled = AM_STATE.gridPage <= 1;
+    }
+    if (nextBtn && nextBtn.parentElement) {
+      nextBtn.textContent = 'Siguiente ›';
+      nextBtn.disabled = AM_STATE.gridPage >= totalPages;
+      let lastBtn = document.getElementById('btn-amg-last');
+      if (!lastBtn) {
+        lastBtn = document.createElement('button');
+        lastBtn.type = 'button';
+        lastBtn.id = 'btn-amg-last';
+        lastBtn.className = 'btn-page btn-page-last';
+        lastBtn.textContent = 'Último »';
+        lastBtn.addEventListener('click', () => {
+          const tp = Number(lastBtn.dataset.totalPages) || 1;
+          if (AM_STATE.gridPage < tp) renderGridTable(tp);
+        });
+        nextBtn.parentElement.insertBefore(lastBtn, nextBtn.nextSibling);
+      }
+      lastBtn.dataset.totalPages = String(totalPages);
+      lastBtn.disabled = AM_STATE.gridPage >= totalPages;
+    } else if (nextBtn) {
+      nextBtn.disabled = AM_STATE.gridPage >= totalPages;
+    }
     if (pageInd) pageInd.textContent = `Página ${AM_STATE.gridPage} de ${totalPages}`;
   }
 

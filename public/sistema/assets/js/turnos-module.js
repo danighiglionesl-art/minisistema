@@ -994,9 +994,11 @@
             : '0 resultados') +
         '</span>' +
         '<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">' +
-          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="' + Math.max(1, currentPage - 1) + '" ' + (currentPage <= 1 ? 'disabled style="opacity:0.45;padding:0.32rem 0.65rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.65rem;font-size:0.76rem;"') + '>« Anterior</button>' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="1" ' + (currentPage <= 1 ? 'disabled style="opacity:0.45;padding:0.32rem 0.6rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.6rem;font-size:0.76rem;"') + '>« Primero</button>' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="' + Math.max(1, currentPage - 1) + '" ' + (currentPage <= 1 ? 'disabled style="opacity:0.45;padding:0.32rem 0.65rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.65rem;font-size:0.76rem;"') + '>‹ Anterior</button>' +
           pageBtns +
-          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="' + Math.min(totalPages, currentPage + 1) + '" ' + (currentPage >= totalPages ? 'disabled style="opacity:0.45;padding:0.32rem 0.65rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.65rem;font-size:0.76rem;"') + '>Siguiente »</button>' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="' + Math.min(totalPages, currentPage + 1) + '" ' + (currentPage >= totalPages ? 'disabled style="opacity:0.45;padding:0.32rem 0.65rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.65rem;font-size:0.76rem;"') + '>Siguiente ›</button>' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-esp-page="' + totalPages + '" ' + (currentPage >= totalPages ? 'disabled style="opacity:0.45;padding:0.32rem 0.6rem;font-size:0.76rem;"' : 'style="padding:0.32rem 0.6rem;font-size:0.76rem;"') + '>Último »</button>' +
         '</div>' +
       '</div>';
 
