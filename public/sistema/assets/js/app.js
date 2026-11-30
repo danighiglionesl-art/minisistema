@@ -25030,6 +25030,7 @@ function initApp() {
         const origenPosOperacion = hasServiceItems && hasProductItems ? 'MIXTA' : hasServiceItems ? 'SERVICIOS' : 'VENTA';
         const pendingSrvCtx = STATE.pendingServiceBillingContext || null;
 
+        let ctaCtePromise = Promise.resolve();
         if (method === 'ctacte' && selectedCliIdSnapshot) {
           const tcaPos =
             tipoBase === 'Nota de Crédito'
@@ -25042,7 +25043,7 @@ function initApp() {
           const cleanPvNro = `${pv}-${String(nro).padStart(8, '0')}`;
           const compFormatted = `${tcaPos} ${letra} ${cleanPvNro}`;
           const dh = tipoBase === 'Nota de Crédito' ? -1 : 1;
-          postPosWithOutbox(
+          ctaCtePromise = postPosWithOutbox(
             'api/clientes.php',
             {
               action: 'add_ctacte_movement',
@@ -25095,16 +25096,19 @@ function initApp() {
         ) {
           const compPrefix = tipoBase === 'Comprobante Interno' ? 'CI' : 'FA';
           const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
-          accreditClientPurchasePoints({
-            clientId: selectedCliObj.id,
-            montoCompra: importe,
-            items: itemsSnapshot,
-            fechaIso,
-            comprobante: compFormatted,
-            observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
-            notify: autoSumarPts && autoNotifyPts,
-            canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
-          }).catch(() => {});
+          // Encadenar después de Cta. Cte. para evitar escritura concurrente sobre clientes_db
+          ctaCtePromise.finally(() => {
+            accreditClientPurchasePoints({
+              clientId: selectedCliObj.id,
+              montoCompra: importe,
+              items: itemsSnapshot,
+              fechaIso,
+              comprobante: compFormatted,
+              observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
+              notify: autoSumarPts && autoNotifyPts,
+              canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
+            }).catch(() => {});
+          });
         }
       } finally {
         if (confirmBtn) confirmBtn.disabled = false;
@@ -25709,6 +25713,7 @@ function initApp() {
     let totalCtaCte = 0;
     let ctaCteCount = 0;
     const ctaCteDetalle = [];
+    const retirosDetalle = [];
     let subtotalFiscal = 0;
     let subtotalInterno = 0;
     let ventasCount = 0;
@@ -25740,6 +25745,21 @@ function initApp() {
       if (entryType === 'retiro') {
         totalRetirosEfectivo = round2(totalRetirosEfectivo + imp);
         retirosCount++;
+        const nroRet = item.numeroCompleto || `${String(item.pv || '0099').padStart(4, '0')}-${String(item.nro || 0).padStart(8, '0')}`;
+        retirosDetalle.push({
+          uid: item.uid || item.id || '',
+          numeroCompleto: nroRet,
+          pv: item.pv || '0099',
+          nro: item.nro || 0,
+          fechaHora: String(item.fechaHora || ''),
+          cliente: String(item.cliente || '—').trim(),
+          concepto: String(item.concepto || item.payment?.observaciones || 'RETIRO DE EFECTIVO').trim(),
+          importe: imp,
+          usuario: String(item.usuario || ''),
+          username: String(item.username || ''),
+          cajaId: String(item.cajaId || cfg?.id || ''),
+          entryType: 'retiro'
+        });
         return;
       }
 
@@ -25878,6 +25898,7 @@ function initApp() {
       cobranzasRecibosEfectivo,
       ingresosEfectivo,
       totalRetirosEfectivo,
+      retirosDetalle,
       esperadoEfectivo,
       esperadoTarjetas,
       esperadoTransferencia,
@@ -26835,6 +26856,7 @@ function initApp() {
       transferencia: summary.transferencia,
       egresos: summary.egresos,
       retiros: summary.retiros,
+      retirosDetalle: Array.isArray(summary.expected.retirosDetalle) ? summary.expected.retirosDetalle.map((d) => ({ ...d })) : [],
       totalCtaCte: summary.expected.totalCtaCte,
       ctaCteCount: summary.expected.ctaCteCount || 0,
       ctaCteDetalle: Array.isArray(summary.expected.ctaCteDetalle) ? summary.expected.ctaCteDetalle.map((d) => ({ ...d })) : [],
@@ -26869,6 +26891,7 @@ function initApp() {
       cobranzasRecibosEfectivo: summary.expected.cobranzasRecibosEfectivo,
       ingresosEfectivoBruto: summary.expected.ingresosEfectivo,
       retirosEfectivoTurno: summary.expected.totalRetirosEfectivo,
+      retirosDetalle: Array.isArray(summary.expected.retirosDetalle) ? summary.expected.retirosDetalle.map((d) => ({ ...d })) : [],
       efectivoEsperadoFinal: summary.efectivoEsperadoFinal,
       efectivoEsperadoTraspasoCentral: summary.efectivoEsperadoTraspasoCentral,
       esperadoContadoPos: summary.expected.esperadoContadoPos,
@@ -28410,9 +28433,15 @@ function initApp() {
     if (Array.isArray(cierre.retirosDetalle) && cierre.retirosDetalle.length > 0) {
       return cierre.retirosDetalle;
     }
+    if (Array.isArray(cierre.arqueoOriginalCajero?.retirosDetalle) && cierre.arqueoOriginalCajero.retirosDetalle.length > 0) {
+      return cierre.arqueoOriginalCajero.retirosDetalle;
+    }
     const cajaId = String(cierre.cajaId || '').toLowerCase();
+    const cajaNombreNorm = normalizeStr(cierre.cajaNombre || cajaId);
     const fechaRef = String(cierre.fechaCierre || cierre.fechaApertura || (cierre.fechaHora || '').slice(0, 10)).trim();
+    const fechaAp = String(cierre.fechaApertura || fechaRef).trim();
     const usrRef = normalizeStr(cierre.usuario || cierre.username || '');
+    const unameRef = normalizeStr(cierre.username || '');
     const pool = [];
     const seen = new Set();
     const addFrom = (arr) => {
@@ -28422,9 +28451,10 @@ function initApp() {
         const itCaja = String(it.cajaId || '').toLowerCase();
         if (cajaId && itCaja && itCaja !== cajaId) return;
         const itFecha = String(it.fechaHora || '').slice(0, 10);
-        if (fechaRef && itFecha && itFecha !== fechaRef) return;
+        if (fechaRef && itFecha && itFecha !== fechaRef && itFecha !== fechaAp) return;
         const itUsr = normalizeStr(it.usuario || it.username || '');
-        if (usrRef && itUsr && itUsr !== usrRef) return;
+        const itUname = normalizeStr(it.username || '');
+        if (usrRef && itUsr && itUsr !== usrRef && (!unameRef || itUname !== unameRef)) return;
         const key = String(it.uid || it.numeroCompleto || `${it.pv}-${it.nro}-${it.fechaHora}-${it.importe}`);
         if (seen.has(key)) return;
         seen.add(key);
@@ -28434,6 +28464,33 @@ function initApp() {
     if (cajaId) {
       addFrom(STATE.turnosCajas?.[cajaId]);
       addFrom(STATE.comprobantesPorCaja?.[cajaId]);
+    }
+    if (pool.length === 0 && Array.isArray(STATE.movimientosCtaCte)) {
+      STATE.movimientosCtaCte.forEach((m) => {
+        if (!m || !/RETIRO\s*CAJA/i.test(String(m.tcn || ''))) return;
+        const mFecha = String(m.f || '').trim();
+        if (fechaRef && mFecha && mFecha !== fechaRef && mFecha !== fechaAp) return;
+        const mUname = normalizeStr(m.usuario || '');
+        const mObsNorm = normalizeStr(m.obs || '');
+        if (cajaNombreNorm && mObsNorm && !mObsNorm.includes(cajaNombreNorm)) return;
+        if (unameRef && mUname && mUname !== unameRef) return;
+        const key = String(m.n || m.id || '');
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        const entObj = Array.isArray(STATE.clientes)
+          ? STATE.clientes.find((x) => Number(x.id) === Number(m.cId))
+          : null;
+        pool.push({
+          uid: `ctacte-ret-${m.id}`,
+          numeroCompleto: String(m.n || ''),
+          fechaHora: mFecha,
+          cliente: entObj ? String(entObj.nombre || '—') : '—',
+          concepto: String(m.obs || m.tcn || 'RETIRO DE CAJA'),
+          importe: Math.abs(Number(m.imp || m.d || 0)),
+          usuario: String(m.usuario || ''),
+          entryType: 'retiro'
+        });
+      });
     }
     return pool;
   }

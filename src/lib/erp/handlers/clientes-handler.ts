@@ -609,7 +609,11 @@ export async function handleErpClientes(
       payload.usuario || payload.actor || req.headers.get("x-erp-user") || "sistema"
     );
 
-    const { payload: db } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback);
+    const docSnap = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
+      bypassTrustWindow: true,
+    });
+    const initialRev = docSnap.rev;
+    const db = docSnap.payload;
     if (!Array.isArray(db.clientes)) db.clientes = [];
     if (!Array.isArray(db.movimientosCtaCte)) db.movimientosCtaCte = [];
     if (!Array.isArray(db.movimientosFidelizacion)) db.movimientosFidelizacion = [];
@@ -617,19 +621,93 @@ export async function handleErpClientes(
     if (!Array.isArray(db.ticketsSoyCajero)) {
       db.ticketsSoyCajero = Array.isArray(db.soyCajeroTickets) ? [...db.soyCajeroTickets] : [];
     }
+    const initialCtaCteLen = db.movimientosCtaCte.length;
+    const initialFidLen = db.movimientosFidelizacion.length;
 
     const defaultLoc = toUpperUtf8(tenant.branding.localidad || (tenant.slug === "casanueva" ? "ALCIRA GIGENA" : "RÍO CUARTO"));
     const defaultProv = toUpperUtf8(tenant.branding.provincia || "CÓRDOBA");
     const defaultCp = String(tenant.branding.cp || (tenant.slug === "casanueva" ? "5813" : "5800"));
 
     const commit = async (tag: string, extra: AnyObj = {}) => {
-      db.updatedAt = new Date().toISOString();
-      db.totalClientes = db.clientes.length;
-      db.totalProveedores = db.clientes.filter((c: AnyObj) => c.esProveedor && !c.bajaLogica).length;
-      db.totalMovimientosCtaCte = db.movimientosCtaCte.length;
-      db.lastModifiedBy = actor;
-      db.lastAction = tag;
-      const saved = await putTenantDoc(tenant, "clientes_db", db, actor, tag);
+      let targetDb = db;
+      const isAppendOnlySafeTag =
+        tag === "add_ctacte_movement" ||
+        tag === "add_fidelizacion_points" ||
+        tag === "redeem_fidelizacion_points" ||
+        tag === "fidelizacion_sumar_puntos";
+
+      // Protección anti lost-update entre instancias concurrentes (p. ej. Cta. Cte. + Fidelización o 2 cajas a la vez)
+      if (isAppendOnlySafeTag) {
+        try {
+          const latestSnap = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
+            bypassTrustWindow: true,
+          });
+          if (latestSnap.rev > initialRev && latestSnap.payload && latestSnap.payload !== db) {
+            const freshDb = latestSnap.payload;
+            if (!Array.isArray(freshDb.clientes)) freshDb.clientes = [];
+            if (!Array.isArray(freshDb.movimientosCtaCte)) freshDb.movimientosCtaCte = [];
+            if (!Array.isArray(freshDb.movimientosFidelizacion)) freshDb.movimientosFidelizacion = [];
+
+            const touchedClientIds = new Set<number>();
+            const addedCta = db.movimientosCtaCte.slice(initialCtaCteLen);
+            if (addedCta.length > 0) {
+              let maxId = freshDb.movimientosCtaCte.reduce(
+                (mx: number, m: AnyObj) => Math.max(mx, Number(m?.id || 0)),
+                0
+              );
+              for (const nm of addedCta) {
+                const dup = freshDb.movimientosCtaCte.some(
+                  (m: AnyObj) =>
+                    Number(m?.cId) === Number(nm?.cId) &&
+                    String(m?.n || "").trim().toUpperCase() === String(nm?.n || "").trim().toUpperCase() &&
+                    String(m?.origen || "VENTA").trim().toUpperCase() === String(nm?.origen || "VENTA").trim().toUpperCase() &&
+                    Math.abs(Number(m?.imp || 0) - Number(nm?.imp || 0)) < 0.01
+                );
+                if (!dup) {
+                  maxId += 1;
+                  freshDb.movimientosCtaCte.push({ ...nm, id: maxId });
+                  if (Number(nm?.cId) > 0) touchedClientIds.add(Number(nm.cId));
+                }
+              }
+            }
+
+            const addedFid = db.movimientosFidelizacion.slice(initialFidLen);
+            if (addedFid.length > 0) {
+              let maxFidId = freshDb.movimientosFidelizacion.reduce(
+                (mx: number, m: AnyObj) => Math.max(mx, Number(m?.id || 0)),
+                0
+              );
+              for (const nf of addedFid) {
+                const dup = freshDb.movimientosFidelizacion.some(
+                  (m: AnyObj) =>
+                    Number(m?.cId || m?.clienteId) === Number(nf?.cId || nf?.clienteId) &&
+                    String(m?.comprobante || "").trim().toUpperCase() === String(nf?.comprobante || "").trim().toUpperCase() &&
+                    String(m?.tipo || "").trim().toUpperCase() === String(nf?.tipo || "").trim().toUpperCase()
+                );
+                if (!dup) {
+                  maxFidId += 1;
+                  freshDb.movimientosFidelizacion.push({ ...nf, id: maxFidId });
+                }
+              }
+            }
+
+            for (const cid of touchedClientIds) {
+              recomputeEntityCtaCteStats(freshDb, cid);
+            }
+            targetDb = freshDb;
+          }
+        } catch {
+          // Si falla la lectura de control, guardar db actual
+        }
+      }
+
+      targetDb.updatedAt = new Date().toISOString();
+      targetDb.totalClientes = targetDb.clientes.length;
+      targetDb.totalProveedores = targetDb.clientes.filter((c: AnyObj) => c.esProveedor && !c.bajaLogica).length;
+      targetDb.totalMovimientosCtaCte = targetDb.movimientosCtaCte.length;
+      targetDb.lastModifiedBy = actor;
+      targetDb.lastAction = tag;
+      const saved = await putTenantDoc(tenant, "clientes_db", targetDb, actor, tag);
       return NextResponse.json({ ok: true, rev: saved.rev, ...extra });
     };
 

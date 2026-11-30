@@ -500,14 +500,16 @@ export async function getTenantDocGzippedSnapshot(
 export async function getTenantDoc<T = Record<string, unknown>>(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
   docKey: string,
-  fallback: T
+  fallback: T,
+  options?: { bypassTrustWindow?: boolean }
 ): Promise<{ payload: T; rev: number; updatedAt: string }> {
   const isHeavy = HEAVY_DOC_KEYS.has(docKey);
   const cacheKey = `${tenant.db_schema}:${docKey}`;
+  const bypassTrust = Boolean(options?.bypassTrustWindow);
 
   if (isHeavy) {
     const cached = docMemoryCache.get(cacheKey);
-    if (cached && cached.payload !== undefined && Date.now() - cached.checkedAt < META_TRUST_MS) {
+    if (!bypassTrust && cached && cached.payload !== undefined && Date.now() - cached.checkedAt < META_TRUST_MS) {
       return {
         payload: cached.payload as T,
         rev: cached.rev,
@@ -515,7 +517,7 @@ export async function getTenantDoc<T = Record<string, unknown>>(
       };
     }
 
-    const existingPromise = inFlightDocReads.get(cacheKey);
+    const existingPromise = !bypassTrust ? inFlightDocReads.get(cacheKey) : undefined;
     if (existingPromise) {
       const res = await existingPromise;
       if (res.payload !== undefined) {

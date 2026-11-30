@@ -318,11 +318,72 @@ export async function handleErpVentas(
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
 
     if (getAction === "cierres" || getAction === "fondos") {
-      const cierresList = Array.isArray(db.cierresCajaCentral)
+      const rawCierresList = Array.isArray(db.cierresCajaCentral)
         ? db.cierresCajaCentral
         : Array.isArray(db.cierresCaja)
           ? db.cierresCaja
           : [];
+      const compsByCaja =
+        db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object"
+          ? (db.comprobantesPorCaja as Record<string, AnyObj[]>)
+          : {};
+
+      // Enriquecer automáticamente cada cierre con su retirosDetalle real desde comprobantesPorCaja / eventos POS
+      const cierresList = rawCierresList.map((c: AnyObj) => {
+        if (!c || typeof c !== "object") return c;
+        if (Array.isArray(c.retirosDetalle) && c.retirosDetalle.length > 0) return c;
+        const cCaja = String(c.cajaId || "").toLowerCase();
+        const cajaItems = Array.isArray(compsByCaja[cCaja]) ? compsByCaja[cCaja] : [];
+        if (cajaItems.length === 0) return c;
+        const planillaNum = Number(c.numeroPlanilla || 0);
+        const fechaCierre = String(c.fechaCierre || (c.fechaHora || "").slice(0, 10)).trim();
+        const fechaApertura = String(c.fechaApertura || fechaCierre).trim();
+        const cUser = String(c.username || "").trim().toLowerCase();
+        const cDisplay = String(c.usuario || "").trim().toLowerCase();
+        const closedMs = Date.parse(String(c.closedAtIso || c.createdAt || "")) || 0;
+
+        const matched = cajaItems.filter((it: AnyObj) => {
+          if (!it || String(it.entryType || "").toLowerCase() !== "retiro") return false;
+          if (planillaNum > 0 && Number(it.cerradoPorPlanilla || 0) === planillaNum) {
+            return true;
+          }
+          const itFecha = String(it.fechaHora || "").slice(0, 10).trim();
+          const dateOk = !fechaCierre || itFecha === fechaCierre || itFecha === fechaApertura;
+          if (!dateOk) return false;
+          const itUname = String(it.username || "").trim().toLowerCase();
+          const itUsr = String(it.usuario || "").trim().toLowerCase();
+          const userOk =
+            (!cUser && !cDisplay) ||
+            (cUser && itUname && itUname === cUser) ||
+            (cDisplay && itUsr && itUsr === cDisplay);
+          if (!userOk) return false;
+          if (closedMs > 0) {
+            const itMs = Date.parse(String(it.createdAt || "")) || 0;
+            if (itMs > closedMs + 60_000) return false;
+          }
+          return true;
+        });
+
+        if (matched.length === 0) return c;
+        return {
+          ...c,
+          retirosDetalle: matched.map((r: AnyObj) => ({
+            uid: r.uid || r.id || "",
+            numeroCompleto: r.numeroCompleto || `${String(r.pv || "0099").padStart(4, "0")}-${String(r.nro || 0).padStart(8, "0")}`,
+            pv: r.pv || "0099",
+            nro: r.nro || 0,
+            fechaHora: r.fechaHora || "",
+            cliente: r.cliente || "—",
+            concepto: r.concepto || r.payment?.observaciones || "RETIRO DE EFECTIVO",
+            importe: Math.abs(Number(r.importe || 0)),
+            usuario: r.usuario || "",
+            username: r.username || "",
+            cajaId: r.cajaId || cCaja,
+            entryType: "retiro",
+          })),
+        };
+      });
+
       const maxPlanilla = cierresList.reduce(
         (mx: number, c: AnyObj) => Math.max(mx, Number(c?.numeroPlanilla || 0)),
         0
