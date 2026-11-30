@@ -102,6 +102,91 @@
       .replace(/"/g, '&quot;');
   }
 
+  function normGeo(str) {
+    return String(str == null ? '' : str)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toUpperCase();
+  }
+
+  function getProvinciasList() {
+    var list = STATE.catalogs && Array.isArray(STATE.catalogs.provincias) && STATE.catalogs.provincias.length
+      ? STATE.catalogs.provincias
+      : ['CÓRDOBA'];
+    return list;
+  }
+
+  function resolveProvinciaKey(rawProv) {
+    var target = normGeo(rawProv || 'CÓRDOBA');
+    var provs = getProvinciasList();
+    for (var i = 0; i < provs.length; i++) {
+      if (normGeo(provs[i]) === target) return provs[i];
+    }
+    return rawProv || provs[0] || 'CÓRDOBA';
+  }
+
+  function getLocalidadesForProvincia(rawProv) {
+    var map = (STATE.catalogs && STATE.catalogs.localidadesPorProvincia) || {};
+    if (Array.isArray(map[rawProv]) && map[rawProv].length) return map[rawProv];
+    var target = normGeo(rawProv || 'CÓRDOBA');
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      if (normGeo(keys[i]) === target && Array.isArray(map[keys[i]])) {
+        return map[keys[i]];
+      }
+    }
+    return [];
+  }
+
+  function buildProvinciasOptionsHtml(selectedProv) {
+    var provs = getProvinciasList();
+    var resolved = resolveProvinciaKey(selectedProv || 'CÓRDOBA');
+    var normSel = normGeo(resolved);
+    var hasMatch = provs.some(function (p) { return normGeo(p) === normSel; });
+    var html = '';
+    if (resolved && !hasMatch) {
+      html += '<option value="' + esc(resolved) + '" selected>' + esc(resolved) + '</option>';
+    }
+    html += provs.map(function (pr) {
+      var isSel = normGeo(pr) === normSel;
+      return '<option value="' + esc(pr) + '" ' + (isSel ? 'selected' : '') + '>' + esc(pr) + '</option>';
+    }).join('');
+    return html;
+  }
+
+  function buildLocalidadesOptionsHtml(rawProv, selectedLoc) {
+    var locs = getLocalidadesForProvincia(rawProv);
+    var normSel = normGeo(selectedLoc || '');
+    var hasMatch = normSel ? locs.some(function (l) { return normGeo(l && l.nombre) === normSel; }) : false;
+    var html = '';
+    if (selectedLoc && !hasMatch) {
+      html += '<option value="' + esc(selectedLoc) + '" selected>' + esc(selectedLoc) + '</option>';
+    }
+    if (!locs.length && !selectedLoc) {
+      html += '<option value="RÍO CUARTO" selected>RÍO CUARTO</option>';
+      return html;
+    }
+    html += locs.map(function (l, idx) {
+      var nom = String((l && l.nombre) || '').trim();
+      var isSel = normSel ? (normGeo(nom) === normSel) : (idx === 0 && !selectedLoc);
+      var label = l && l.cp ? (nom + ' (CP ' + l.cp + ')') : nom;
+      return '<option value="' + esc(nom) + '" ' + (isSel ? 'selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+    return html;
+  }
+
+  function bindProvLocalidadPair(provSel, locSel) {
+    if (!provSel || !locSel) return;
+    provSel.addEventListener('change', function () {
+      var prevLoc = locSel.value || '';
+      var locs = getLocalidadesForProvincia(provSel.value);
+      var keepPrev = prevLoc && locs.some(function (l) { return normGeo(l && l.nombre) === normGeo(prevLoc); });
+      var nextDefault = keepPrev ? prevLoc : (locs[0] && locs[0].nombre) || '';
+      locSel.innerHTML = buildLocalidadesOptionsHtml(provSel.value, nextDefault);
+    });
+  }
+
   function fmtMoney(val, mon) {
     var n = Number(val || 0);
     if (mon === 'USD') return 'USD ' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
@@ -526,8 +611,12 @@
       '</div>' +
 
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.6rem;">' +
-      '<div><label class="ms-sa-label">Provincia</label><input class="ms-sa-input" name="provincia" value="' + esc((editing && editing.provincia) || 'CÓRDOBA') + '"></div>' +
-      '<div><label class="ms-sa-label">Localidad</label><input class="ms-sa-input" name="localidad" value="' + esc((editing && editing.localidad) || 'RÍO CUARTO') + '"></div>' +
+      '<div><label class="ms-sa-label">Provincia</label><select class="ms-sa-select" name="provincia" data-inmo-prov-sel>' +
+      buildProvinciasOptionsHtml((editing && editing.provincia) || 'CÓRDOBA') +
+      '</select></div>' +
+      '<div><label class="ms-sa-label">Localidad</label><select class="ms-sa-select" name="localidad" data-inmo-loc-sel>' +
+      buildLocalidadesOptionsHtml((editing && editing.provincia) || 'CÓRDOBA', (editing && editing.localidad) || 'RÍO CUARTO') +
+      '</select></div>' +
       '<div><label class="ms-sa-label">Barrio / Zona</label><input class="ms-sa-input" name="barrio" value="' + esc((editing && editing.barrio) || '') + '"></div>' +
       '<div><label class="ms-sa-label">Dirección</label><input class="ms-sa-input" name="direccion" value="' + esc((editing && editing.direccion) || '') + '"></div>' +
       '<div><label class="ms-sa-label">Latitud (Google Maps)</label><input class="ms-sa-input" name="lat" value="' + esc(editing && editing.lat != null ? editing.lat : '') + '" placeholder="-33.1232"></div>' +
@@ -706,6 +795,11 @@
         }
       });
     }
+
+    bindProvLocalidadPair(
+      rootEl.querySelector('[data-inmo-prov-sel]'),
+      rootEl.querySelector('[data-inmo-loc-sel]')
+    );
 
     refreshPreview();
   }
@@ -906,9 +1000,8 @@
     var editing = STATE.editingClienteId
       ? list.find(function (c) { return c.id === STATE.editingClienteId; })
       : null;
-    var provincias = (STATE.catalogs && STATE.catalogs.provincias) || ['CÓRDOBA'];
-    var selProv = (editing && editing.provincia) || 'CÓRDOBA';
-    var locs = ((STATE.catalogs && STATE.catalogs.localidadesPorProvincia) || {})[selProv] || [];
+    var selProv = resolveProvinciaKey((editing && editing.provincia) || 'CÓRDOBA');
+    var selLoc = (editing && editing.localidad) || 'RÍO CUARTO';
 
     var rows = list.filter(function (c) {
       if (!STATE.searchCliente) return true;
@@ -942,15 +1035,19 @@
       '</select></div>' +
       '<div><label class="ms-sa-label">Apellido(s) *</label><input class="ms-sa-input" name="apellidos" required value="' + esc(editing ? editing.apellidos : '') + '"></div>' +
       '<div><label class="ms-sa-label">Nombre(s) *</label><input class="ms-sa-input" name="nombres" required value="' + esc(editing ? editing.nombres : '') + '"></div>' +
-      '<div><label class="ms-sa-label">Tipo Doc.</label><select class="ms-sa-select" name="tipoDoc"><option value="DNI">DNI</option><option value="CUIT">CUIT</option><option value="CUIL">CUIL</option></select></div>' +
+      '<div><label class="ms-sa-label">Tipo Doc.</label><select class="ms-sa-select" name="tipoDoc">' +
+      '<option value="DNI" ' + (!editing || editing.tipoDoc === 'DNI' ? 'selected' : '') + '>DNI</option>' +
+      '<option value="CUIT" ' + (editing && editing.tipoDoc === 'CUIT' ? 'selected' : '') + '>CUIT</option>' +
+      '<option value="CUIL" ' + (editing && editing.tipoDoc === 'CUIL' ? 'selected' : '') + '>CUIL</option>' +
+      '</select></div>' +
       '<div><label class="ms-sa-label">N° Documento *</label><input class="ms-sa-input" name="nroDoc" required value="' + esc(editing ? editing.nroDoc : '') + '"></div>' +
       '<div><label class="ms-sa-label">CUIT / CUIL</label><input class="ms-sa-input" name="cuitCuil" value="' + esc(editing ? editing.cuitCuil : '') + '"></div>' +
       '<div><label class="ms-sa-label">Provincia</label><select class="ms-sa-select" name="provincia" id="ms-inmo-cli-prov">' +
-      provincias.map(function (pr) { return '<option value="' + esc(pr) + '" ' + (selProv === pr ? 'selected' : '') + '>' + esc(pr) + '</option>'; }).join('') +
+      buildProvinciasOptionsHtml(selProv) +
       '</select></div>' +
-      '<div><label class="ms-sa-label">Localidad</label><input list="ms-inmo-cli-locs-dl" class="ms-sa-input" name="localidad" value="' + esc((editing && editing.localidad) || 'RÍO CUARTO') + '"><datalist id="ms-inmo-cli-locs-dl">' +
-      locs.map(function (l) { return '<option value="' + esc(l.nombre) + '">'; }).join('') +
-      '</datalist></div>' +
+      '<div><label class="ms-sa-label">Localidad</label><select class="ms-sa-select" name="localidad" id="ms-inmo-cli-loc">' +
+      buildLocalidadesOptionsHtml(selProv, selLoc) +
+      '</select></div>' +
       '<div><label class="ms-sa-label">Calle</label><input class="ms-sa-input" name="domicilioCalle" value="' + esc(editing ? editing.domicilioCalle : '') + '"></div>' +
       '<div><label class="ms-sa-label">Número</label><input class="ms-sa-input" name="domicilioNumero" value="' + esc(editing ? editing.domicilioNumero : '') + '"></div>' +
       '<div><label class="ms-sa-label">Barrio</label><input class="ms-sa-input" name="domicilioBarrio" value="' + esc(editing ? editing.domicilioBarrio : '') + '"></div>' +
@@ -958,8 +1055,8 @@
       WA_COUNTRIES.map(function (w) { return '<option value="' + esc(w.prefix) + '" ' + (editing && editing.whatsappPrefijo === w.prefix ? 'selected' : '') + '>' + esc(w.label) + '</option>'; }).join('') +
       '</select></div>' +
       '<div><label class="ms-sa-label">N° WhatsApp</label><input class="ms-sa-input" name="whatsappNumero" value="' + esc(editing ? editing.whatsappNumero : '') + '" placeholder="3585095475"></div>' +
-      '<div><label class="ms-sa-label">Correo Electrónico *</label><input type="email" class="ms-sa-input" name="email" required value="' + esc(editing ? editing.email : '') + '"></div>' +
-      '<div><label class="ms-sa-label">Clave Portal (opcional)</label><input type="password" class="ms-sa-input" name="password" placeholder="Dejar vacío para conservar"></div>' +
+      '<div><label class="ms-sa-label">Correo Electrónico *</label><input type="email" autocomplete="off" class="ms-sa-input" name="email" required value="' + esc(editing ? editing.email : '') + '"></div>' +
+      '<div><label class="ms-sa-label">Clave Portal (opcional)</label><input type="password" autocomplete="new-password" class="ms-sa-input" name="password" placeholder="Dejar vacío para conservar"></div>' +
       '<div><label class="ms-sa-label">CBU / Alias (Propietario Split)</label><input class="ms-sa-input" name="cbuAlias" value="' + esc(editing ? editing.cbuAlias : '') + '" placeholder="Para liquidación propietario"></div>' +
       '</div>' +
       '<div style="display:flex;gap:0.5rem;">' +
@@ -1377,6 +1474,10 @@
     if (propOpSel) propOpSel.addEventListener('change', function () { STATE.filterPropOp = propOpSel.value; renderWorkspace(); });
 
     // --- CLIENTES ---
+    var cliProvSel = bodyEl.querySelector('#ms-inmo-cli-prov');
+    var cliLocSel = bodyEl.querySelector('#ms-inmo-cli-loc');
+    bindProvLocalidadPair(cliProvSel, cliLocSel);
+
     var cliForm = bodyEl.querySelector('#ms-inmo-cli-form');
     if (cliForm) {
       cliForm.addEventListener('submit', async function (ev) {
