@@ -14723,7 +14723,11 @@ function initApp() {
     let subCode = 'Cód. ARCA 006';
 
     if (isInternalPv) {
-      subCode = `Comprobante Interno ${letra}`;
+      subCode = tipoComp === 'Nota de Crédito'
+        ? `Nota de Crédito Interna ${letra}`
+        : tipoComp === 'Nota de Débito'
+          ? `Nota de Débito Interna ${letra}`
+          : `Comprobante Interno ${letra}`;
     } else if (isRespInsc) {
       subCode = tipoComp === 'Nota de Crédito' ? 'Cód. ARCA 003' : tipoComp === 'Nota de Débito' ? 'Cód. ARCA 002' : 'Cód. ARCA 001';
     } else {
@@ -15265,6 +15269,7 @@ function initApp() {
 
   function resetInvoiceToDefaults() {
     STATE.factItems = [];
+    STATE.pendingNcSourceRecord = null;
     setFactMultiplier(1);
     const tipoCompEl = document.getElementById('pos-tipo-comp');
     if (tipoCompEl) tipoCompEl.value = 'Factura';
@@ -15603,6 +15608,359 @@ function initApp() {
     return true;
   };
 
+  function isComprobanteReciboRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    return (
+      String(rec.entryType || '').toLowerCase() === 'recibo' ||
+      /recibo/i.test(String(rec.tipo || rec.tipoBase || ''))
+    );
+  }
+
+  function canEmitNotaCreditoForRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    if (isComprobanteReciboRecord(rec)) return false;
+    if (String(rec.entryType || '').toLowerCase() === 'retiro' || /retiro/i.test(String(rec.tipo || rec.tipoBase || ''))) {
+      return false;
+    }
+    if (/cr[eé]dito|\bnc\b/i.test(String(rec.tipo || rec.tipoBase || ''))) {
+      return false;
+    }
+    return true;
+  }
+
+  async function deleteReciboDePagoRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    const pvStr = String(rec.pv || '0099').replace(/\D/g, '').padStart(4, '0');
+    const nroStr = String(rec.nro || 0).padStart(8, '0');
+    const nroComp = String(rec.numeroCompleto || `${pvStr}-${nroStr}`).trim().toUpperCase();
+    const cliNombre = String(rec.cliente || 'CLIENTE').trim();
+    const importe = round2(Number(rec.importe) || 0);
+    const medioTxt = String(rec.medioPago || 'Efectivo').trim();
+
+    const confirmed = await showBrandConfirmDialog(
+      `¿Eliminar el Recibo de Pago ${nroComp} de ${cliNombre} por $ ${formatArs(importe)} (${medioTxt})?\n\n` +
+      `Esta acción:\n` +
+      `• Eliminará el recibo de la caja y de Comprobantes Emitidos.\n` +
+      `• Restaurará el saldo correspondiente en la Cuenta Corriente del cliente.\n` +
+      `• Eliminará cualquier ingreso vinculado en Caja Central o Bancos.`
+    );
+    if (!confirmed) return false;
+
+    const matchRecLocal = (x) => {
+      if (!x || typeof x !== 'object') return false;
+      if (!isComprobanteReciboRecord(x)) return false;
+      if (rec.uid && x.uid && String(x.uid).trim() === String(rec.uid).trim()) return true;
+      if (rec.id && x.id && String(x.id).trim() === String(rec.id).trim()) return true;
+      const xPv = String(x.pv || '0099').replace(/\D/g, '').padStart(4, '0');
+      const xNro = String(x.nro || 0).padStart(8, '0');
+      const xComp = String(x.numeroCompleto || `${xPv}-${xNro}`).trim().toUpperCase();
+      return Boolean(nroComp && xComp === nroComp);
+    };
+
+    // 1. Eliminar en backend de ventas (evento atómico en erp_pos_events)
+    try {
+      await fetch('api/ventas.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_caja_recibo',
+          uid: rec.uid || '',
+          id: rec.id || '',
+          numeroCompleto: nroComp,
+          cajaId: rec.cajaId || ''
+        })
+      });
+    } catch {}
+
+    // 2. Revertir movimiento en Cuenta Corriente del cliente en backend
+    let ctaCteResData = null;
+    const cliObjLocal = (STATE.clientes || []).find((c) => {
+      if (!c) return false;
+      if (rec.clienteCodigo && String(rec.clienteCodigo) !== '1' && String(rec.clienteCodigo) !== '2') {
+        if (String(c.codigo) === String(rec.clienteCodigo)) return true;
+      }
+      return String(c.nombre || '').trim().toUpperCase() === cliNombre.toUpperCase();
+    }) || null;
+
+    try {
+      const rCli = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_ctacte_recibo',
+          cId: cliObjLocal ? cliObjLocal.id : 0,
+          clienteCodigo: rec.clienteCodigo || '',
+          clienteNombre: cliNombre,
+          numeroCompleto: nroComp,
+          importe,
+          fechaIso: rec.fechaIso || ''
+        })
+      });
+      ctaCteResData = await rCli.json().catch(() => null);
+    } catch {}
+
+    // 3. Limpiar en estado local de Cajas y Ventas
+    const allCajaKeys = [...getAllPosCajaIds(), 'caja_central'];
+    allCajaKeys.forEach((ck) => {
+      if (Array.isArray(STATE.turnosCajas?.[ck])) {
+        STATE.turnosCajas[ck] = STATE.turnosCajas[ck].filter((x) => !matchRecLocal(x));
+      }
+      if (Array.isArray(STATE.ventasDb?.comprobantesPorCaja?.[ck])) {
+        STATE.ventasDb.comprobantesPorCaja[ck] = STATE.ventasDb.comprobantesPorCaja[ck].filter((x) => !matchRecLocal(x));
+      }
+    });
+    if (Array.isArray(STATE.ventasDb?.comprobantesEmitidos)) {
+      STATE.ventasDb.comprobantesEmitidos = STATE.ventasDb.comprobantesEmitidos.filter((x) => !matchRecLocal(x));
+    }
+    if (Array.isArray(STATE.ventasDb?.cajaCentral)) {
+      STATE.ventasDb.cajaCentral = STATE.ventasDb.cajaCentral.filter((x) => !matchRecLocal(x));
+    }
+    if (Array.isArray(STATE.ventasDb?.lastEmitidosDetalle)) {
+      STATE.ventasDb.lastEmitidosDetalle = STATE.ventasDb.lastEmitidosDetalle.filter((x) => !matchRecLocal(x));
+    }
+    STATE.estDatasetCache = null;
+    saveCajasState();
+
+    // 4. Sincronizar Cuenta Corriente local del cliente
+    const resolvedCid = Number(ctaCteResData?.cId || cliObjLocal?.id || 0);
+    if (resolvedCid > 0) {
+      const cliKey = String(resolvedCid);
+      if (ctaCteResData?.client && Array.isArray(STATE.clientes)) {
+        const cIdx = STATE.clientes.findIndex((c) => Number(c.id) === resolvedCid);
+        if (cIdx >= 0) {
+          STATE.clientes[cIdx] = { ...STATE.clientes[cIdx], ...ctaCteResData.client };
+        }
+      }
+      if (Array.isArray(ctaCteResData?.movimientos)) {
+        STATE.movimientosPorCliente[cliKey] = ctaCteResData.movimientos.map((m) => ({
+          id: m.id,
+          fecha: m.f || m.fecha || '',
+          hora: m.hora || '',
+          vencimiento: m.v || m.vencimiento || m.f || '',
+          tipoComp: m.tcn || m.tipoComp || 'MOVIMIENTO',
+          comprobante: `${m.tca || ''} ${m.l || ''} ${m.n || ''}`.trim(),
+          debe: round2(Number(m.d ?? (Number(m.dh) === 1 ? m.imp : 0)) || 0),
+          haber: round2(Number(m.h ?? (Number(m.dh) === -1 ? m.imp : 0)) || 0),
+          importe: round2(Number(m.imp ?? m.importe ?? 0) || 0),
+          cancelado: round2(Number(m.canc ?? m.cancelado ?? 0) || 0),
+          pendiente: round2(Number(m.pend ?? m.pendiente ?? 0) || 0),
+          dh: Number(m.dh || 1),
+          obs: m.obs || '',
+          origen: m.origen || 'VENTA'
+        }));
+      } else if (Array.isArray(STATE.movimientosPorCliente?.[cliKey])) {
+        const beforeLen = STATE.movimientosPorCliente[cliKey].length;
+        STATE.movimientosPorCliente[cliKey] = STATE.movimientosPorCliente[cliKey].filter((m) => {
+          const mComp = String(m.comprobante || '').toUpperCase();
+          return !(Number(m.dh) === -1 && mComp.includes(nroComp));
+        });
+        if (STATE.movimientosPorCliente[cliKey].length !== beforeLen && cliObjLocal) {
+          cliObjLocal.totalHaber = round2(Math.max(0, (Number(cliObjLocal.totalHaber) || 0) - importe));
+          cliObjLocal.saldoActual = round2((Number(cliObjLocal.saldoActual) || 0) + importe);
+        }
+      }
+      if (typeof loadClientesDatabase === 'function') {
+        loadClientesDatabase(true).catch(() => {});
+      }
+    }
+
+    // 5. Eliminar cualquier movimiento asociado en Fondos (Bancos / Caja Central)
+    try {
+      let fondosChanged = false;
+      const refKey = `TRANSF-COMP-${rec.uid || nroComp}`;
+      if (Array.isArray(FONDOS_STATE?.movimientosBancarios)) {
+        const prevLen = FONDOS_STATE.movimientosBancarios.length;
+        FONDOS_STATE.movimientosBancarios = FONDOS_STATE.movimientosBancarios.filter(
+          (m) => !(m && (m.cierreRefKey === refKey || (String(m.comprobante || '').toUpperCase() === nroComp && String(m.cierreRefKey || '').startsWith('TRANSF-COMP-'))))
+        );
+        if (FONDOS_STATE.movimientosBancarios.length !== prevLen) fondosChanged = true;
+      }
+      if (Array.isArray(FONDOS_STATE?.movimientosCaja)) {
+        const prevLenC = FONDOS_STATE.movimientosCaja.length;
+        FONDOS_STATE.movimientosCaja = FONDOS_STATE.movimientosCaja.filter(
+          (m) => !(m && m.origenReciboCajaCentral && String(m.comprobante || '').toUpperCase().includes(nroComp))
+        );
+        if (FONDOS_STATE.movimientosCaja.length !== prevLenC) fondosChanged = true;
+      }
+      if (fondosChanged && typeof saveFondosState === 'function') {
+        saveFondosState(true);
+        if (typeof renderAllFondosPanels === 'function') renderAllFondosPanels();
+        if (typeof renderCajaTesoreriaSection === 'function') renderCajaTesoreriaSection();
+      }
+    } catch {}
+
+    // 6. Refrescar vistas abiertas
+    if (typeof renderComprobantesEmitidosView === 'function') renderComprobantesEmitidosView();
+    if (typeof renderCajaPosView === 'function') renderCajaPosView();
+    if (typeof renderCajaReciboHistoryTable === 'function') renderCajaReciboHistoryTable(STATE.activeCajaId || rec.cajaId || 'caja1');
+    if (typeof updateClientesKpis === 'function') updateClientesKpis();
+    if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+    if (CAJA_RECIBO_STATE?.selectedClient && Number(CAJA_RECIBO_STATE.selectedClient.id) === resolvedCid) {
+      const updatedSel = (STATE.clientes || []).find((c) => Number(c.id) === resolvedCid);
+      if (updatedSel && typeof selectClientForCajaReciboPago === 'function') {
+        selectClientForCajaReciboPago(updatedSel);
+      }
+    }
+
+    showBrandAlertDialog(`✅ Recibo de Pago ${nroComp} eliminado correctamente.\nSe restauró la Cuenta Corriente de ${cliNombre}.`);
+    return true;
+  }
+
+  async function openNotaCreditoFromComprobante(v) {
+    if (!v || typeof v !== 'object') return false;
+    if (!canEmitNotaCreditoForRecord(v)) return false;
+
+    if (typeof loadClientesDatabase === 'function' && (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0)) {
+      await loadClientesDatabase(false);
+    }
+    if (typeof loadCatalogDatabase === 'function' && (!Array.isArray(STATE.articulos) || STATE.articulos.length === 0)) {
+      await loadCatalogDatabase();
+    }
+
+    const origPv = String(v.pv || '0002').replace(/\D/g, '').padStart(4, '0');
+    const origNro = `${origPv}-${String(v.nro || 0).padStart(8, '0')}`;
+    const origCajaId = v.cajaId || inferCajaIdFromPv(origPv) || 'caja1';
+    const origIsFiscal = typeof v.isFiscal === 'boolean'
+      ? v.isFiscal
+      : (origPv === '0002' || origPv === '0003' || origPv === '0004' || !/interno/i.test(String(v.tipo || v.tipoBase || '')));
+
+    // Preferir la caja del comprobante si está abierta por el usuario; si no, la caja abierta del usuario; si no, la del comprobante
+    let targetCajaId = origCajaId;
+    const origHasMyAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? Boolean(getActiveShiftAperturaForCaja(origCajaId, true))
+      : false;
+    if (!origHasMyAp) {
+      const userOpenCaja = getAllPosCajaIds().find((cid) =>
+        typeof getActiveShiftAperturaForCaja === 'function' && Boolean(getActiveShiftAperturaForCaja(cid, true))
+      );
+      if (userOpenCaja) {
+        targetCajaId = userOpenCaja;
+      }
+    }
+    if (!CAJAS_CONFIG[targetCajaId]) targetCajaId = 'caja1';
+
+    openCajaPos(targetCajaId, true);
+    resetInvoiceToDefaults();
+
+    const cfg = CAJAS_CONFIG[targetCajaId];
+
+    // 1. Seleccionar el cliente original
+    const origCliCod = String(v.clienteCodigo || '').trim();
+    const origCliDocDigits = String(v.clienteDoc || '').replace(/\D/g, '');
+    const origCliName = String(v.cliente || '').trim().toUpperCase();
+    let matchedCli = null;
+    if (origCliCod && origCliCod !== '1' && origCliCod !== '2') {
+      matchedCli = (STATE.clientes || []).find((c) => c && String(c.codigo) === origCliCod) || null;
+    }
+    if (!matchedCli && origCliDocDigits && !/^0+$/.test(origCliDocDigits)) {
+      matchedCli = (STATE.clientes || []).find((c) => {
+        if (!c || isSystemConfigClient(c)) return false;
+        return String(c.nroDoc || '').replace(/\D/g, '') === origCliDocDigits;
+      }) || null;
+    }
+    if (!matchedCli && origCliName && origCliName !== 'CONSUMIDOR FINAL' && origCliName !== 'CLIENTE OCASIONAL') {
+      matchedCli = (STATE.clientes || []).find((c) => c && String(c.nombre || '').trim().toUpperCase() === origCliName) || null;
+    }
+
+    if (matchedCli) {
+      selectClientForInvoice(matchedCli);
+    } else if (origCliName && origCliName !== 'CONSUMIDOR FINAL') {
+      activateOccasionalClientMode({ focusField: 'items', autoLookup: false });
+      const nameInp = document.getElementById('pos-cliente-input');
+      const docInp = document.getElementById('fact-cli-nrodoc');
+      if (nameInp) nameInp.value = origCliName;
+      if (docInp && v.clienteDoc) docInp.value = String(v.clienteDoc);
+      if (v.clienteRespIva) setFactCliRespIvaValue(v.clienteRespIva, true);
+    }
+
+    // 2. Configurar tipo = Nota de Crédito y Punto de Venta (Fiscal ARCA vs Interno)
+    const pvSel = document.getElementById('pos-select-pv');
+    const tipoSel = document.getElementById('pos-tipo-comp');
+    if (tipoSel) tipoSel.value = 'Nota de Crédito';
+    if (pvSel && cfg) {
+      pvSel.value = origIsFiscal ? cfg.pvFiscal : cfg.pvInterno;
+    }
+
+    // Si el comprobante original fue en Cuenta Corriente y el cliente lo permite, preseleccionar Cuenta Corriente
+    const origWasCtaCte = String(v.payment?.method || '').toLowerCase() === 'ctacte' || /cuenta\s*corriente/i.test(String(v.medioPago || ''));
+    const medioSel = document.getElementById('pos-medio-pago');
+    if (medioSel) {
+      if (origWasCtaCte && matchedCli && doesClientAllowCtaCte(matchedCli)) {
+        medioSel.value = 'Cuenta Corriente';
+      } else {
+        medioSel.value = 'Contado';
+      }
+    }
+
+    // 3. Precargar ítems del comprobante original para restaurar stock al emitir la NC
+    const rawItems = Array.isArray(v.items) ? v.items : [];
+    const loadedItems = [];
+    rawItems.forEach((it) => {
+      if (!it || typeof it !== 'object') return;
+      const rawArtId = Number(it.artId || it.id || 0);
+      const rawCode = String(it.c || it.codigo || '').trim();
+      let liveArt = rawArtId > 0 ? (STATE.articulos || []).find((a) => Number(a.id) === rawArtId) : null;
+      if (!liveArt && rawCode) {
+        liveArt = (STATE.articulos || []).find((a) => String(a.c || '').trim().toUpperCase() === rawCode.toUpperCase()) || null;
+      }
+      const qty = Number(it.qty ?? it.cantidad ?? 1) || 1;
+      const unitPrice = Number(it.unitPrice ?? it.precioFinal ?? it.precio ?? (qty > 0 && it.subtotal ? Number(it.subtotal) / qty : 0)) || 0;
+      loadedItems.push({
+        uid: Date.now() + Math.random(),
+        artId: liveArt ? Number(liveArt.id) : rawArtId,
+        codigo: rawCode || (liveArt ? String(liveArt.c || '') : ''),
+        nombre: String(it.n || it.descripcion || it.nombre || liveArt?.n || 'ARTÍCULO'),
+        isGeneric: Boolean(it.isGeneric || isGenericArticleCode(rawCode) || (!liveArt && !rawArtId)),
+        isService: Boolean(it.isService || it.itemType === 'service'),
+        itemType: it.itemType || undefined,
+        isScaleTicket: Boolean(it.isScaleTicket || (qty % 1 !== 0)),
+        scaleBarcode: null,
+        cantidad: qty > 0 ? qty : 1,
+        precioFinal: unitPrice >= 0 ? unitPrice : 0,
+        descPct: Number(it.descPct || 0) || 0,
+        ivaPct: Number(it.ivaPct ?? it.iva ?? liveArt?.iva ?? 21) || 21,
+        stock: liveArt ? Number(liveArt.sf || 0) : 0
+      });
+    });
+
+    STATE.factItems = loadedItems;
+    const dtoPjeEl = document.getElementById('fact-dto-pje');
+    if (dtoPjeEl) dtoPjeEl.value = (Number(v.dtoPje || 0) || 0).toFixed(2);
+    const obsEl = document.getElementById('fact-observacion-txt');
+    if (obsEl) obsEl.value = `NC REF. ${String(v.tipo || v.tipoBase || 'COMPROBANTE').toUpperCase()} ${origNro}`;
+
+    STATE.pendingNcSourceRecord = {
+      uid: v.uid || '',
+      pv: origPv,
+      nro: Number(v.nro || 0),
+      numeroCompleto: origNro,
+      tipo: v.tipo || 'Factura B',
+      tipoBase: v.tipoBase || 'Factura',
+      letra: v.letra || 'B',
+      isFiscal: origIsFiscal,
+      medioPago: v.medioPago || 'Efectivo',
+      payment: v.payment || null
+    };
+
+    updateFactLetraAndNumber();
+    renderFactItemsAndTotals();
+
+    const alertEl = document.getElementById('fact-alert-msg');
+    if (alertEl) {
+      alertEl.hidden = false;
+      if (loadedItems.length > 0) {
+        alertEl.textContent =
+          `↩️ Nota de Crédito (${origIsFiscal ? 'ARCA' : 'Interna'}) precargada desde ${v.tipo || 'Comprobante'} ${origNro} con ${loadedItems.length} artículo(s). ` +
+          `Al confirmar la emisión se restaurará automáticamente el stock de los ítems incluidos (podés quitar o modificar cantidades si es parcial).`;
+      } else {
+        alertEl.textContent =
+          `↩️ Nota de Crédito (${origIsFiscal ? 'ARCA' : 'Interna'}) para ${v.tipo || 'Comprobante'} ${origNro}. ` +
+          `Este comprobante histórico no tenía detalle de ítems guardado: cargá los artículos a devolver para emitir la Nota de Crédito y restaurar el stock.`;
+      }
+    }
+    return true;
+  }
+
   function renderCajaPosView() {
     const cajaId = STATE.activeCajaId;
     const cfg = CAJAS_CONFIG[cajaId];
@@ -15707,6 +16065,40 @@ function initApp() {
       });
       btnActionsWrap.appendChild(btnEditPago);
 
+      if (isComprobanteReciboRecord(v)) {
+        const btnDelRec = document.createElement('button');
+        btnDelRec.type = 'button';
+        btnDelRec.className = 'btn-secondary btn-sm';
+        btnDelRec.style.padding = '0.22rem 0.55rem';
+        btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.width = 'auto';
+        btnDelRec.style.whiteSpace = 'nowrap';
+        btnDelRec.style.borderColor = '#ef4444';
+        btnDelRec.style.color = '#b91c1c';
+        btnDelRec.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+        btnDelRec.textContent = '🗑️ Eliminar';
+        btnDelRec.addEventListener('click', () => {
+          deleteReciboDePagoRecord(v);
+        });
+        btnActionsWrap.appendChild(btnDelRec);
+      } else if (canEmitNotaCreditoForRecord(v)) {
+        const btnNc = document.createElement('button');
+        btnNc.type = 'button';
+        btnNc.className = 'btn-secondary btn-sm';
+        btnNc.style.padding = '0.22rem 0.55rem';
+        btnNc.style.fontSize = '0.75rem';
+        btnNc.style.width = 'auto';
+        btnNc.style.whiteSpace = 'nowrap';
+        btnNc.style.borderColor = '#d97706';
+        btnNc.style.color = '#92400e';
+        btnNc.title = 'Abrir Facturador en modo Nota de Crédito con los artículos del comprobante para restaurar stock';
+        btnNc.textContent = '↩️ Nota de Crédito';
+        btnNc.addEventListener('click', () => {
+          openNotaCreditoFromComprobante(v);
+        });
+        btnActionsWrap.appendChild(btnNc);
+      }
+
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
       btnReprint.className = 'btn-secondary btn-sm';
@@ -15772,6 +16164,7 @@ function initApp() {
 
     const addRecord = (raw, defaultCajaId) => {
       if (!raw || typeof raw !== 'object') return;
+      if (raw.anulado === true || raw.eliminado === true) return;
       const pv = String(raw.pv || '0002').replace(/\D/g, '').padStart(4, '0');
       const nro = Number(raw.nro) || 0;
       if (nro <= 0) return;
@@ -16019,6 +16412,40 @@ function initApp() {
         }
       });
       btnActionsWrap.appendChild(btnEditPago);
+
+      if (isComprobanteReciboRecord(v)) {
+        const btnDelRec = document.createElement('button');
+        btnDelRec.type = 'button';
+        btnDelRec.className = 'btn-secondary btn-sm';
+        btnDelRec.style.padding = '0.22rem 0.55rem';
+        btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.width = 'auto';
+        btnDelRec.style.whiteSpace = 'nowrap';
+        btnDelRec.style.borderColor = '#ef4444';
+        btnDelRec.style.color = '#b91c1c';
+        btnDelRec.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+        btnDelRec.textContent = '🗑️ Eliminar';
+        btnDelRec.addEventListener('click', () => {
+          deleteReciboDePagoRecord(v);
+        });
+        btnActionsWrap.appendChild(btnDelRec);
+      } else if (canEmitNotaCreditoForRecord(v)) {
+        const btnNc = document.createElement('button');
+        btnNc.type = 'button';
+        btnNc.className = 'btn-secondary btn-sm';
+        btnNc.style.padding = '0.22rem 0.55rem';
+        btnNc.style.fontSize = '0.75rem';
+        btnNc.style.width = 'auto';
+        btnNc.style.whiteSpace = 'nowrap';
+        btnNc.style.borderColor = '#d97706';
+        btnNc.style.color = '#92400e';
+        btnNc.title = 'Abrir Facturador en modo Nota de Crédito con los artículos del comprobante para restaurar stock';
+        btnNc.textContent = '↩️ Nota de Crédito';
+        btnNc.addEventListener('click', () => {
+          openNotaCreditoFromComprobante(v);
+        });
+        btnActionsWrap.appendChild(btnNc);
+      }
 
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
@@ -18589,6 +19016,22 @@ function initApp() {
         }
       });
       wrap.appendChild(btnEditPago);
+
+      const btnDelRecHist = document.createElement('button');
+      btnDelRecHist.type = 'button';
+      btnDelRecHist.className = 'btn-secondary btn-sm';
+      btnDelRecHist.style.width = 'auto';
+      btnDelRecHist.style.padding = '0.2rem 0.5rem';
+      btnDelRecHist.style.fontSize = '0.75rem';
+      btnDelRecHist.style.whiteSpace = 'nowrap';
+      btnDelRecHist.style.borderColor = '#ef4444';
+      btnDelRecHist.style.color = '#b91c1c';
+      btnDelRecHist.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+      btnDelRecHist.textContent = '🗑️ Eliminar';
+      btnDelRecHist.addEventListener('click', () => {
+        deleteReciboDePagoRecord(rec);
+      });
+      wrap.appendChild(btnDelRecHist);
 
       const btnTicket = document.createElement('button');
       btnTicket.type = 'button';
@@ -22526,7 +22969,7 @@ function initApp() {
     if (cfg && pvSel) {
       if (tipoVal === 'Comprobante Interno') {
         pvSel.value = cfg.pvInterno;
-      } else if (pvSel.value === cfg.pvInterno) {
+      } else if (tipoVal === 'Factura' && pvSel.value === cfg.pvInterno) {
         pvSel.value = cfg.pvFiscal;
       }
     }
@@ -23130,7 +23573,13 @@ function initApp() {
     const emisionMode = document.querySelector('input[name="pos_pay_emision"]:checked')?.value || 'arca';
     const tipoCompNow = document.getElementById('pos-tipo-comp')?.value || 'Factura';
     const tipoFiscalNow = (!tipoCompNow || tipoCompNow === 'Comprobante Interno') ? 'Factura' : tipoCompNow;
-    const emisionShort = emisionMode === 'interno' ? 'Comprobante Interno' : `${tipoFiscalNow} ARCA`;
+    const emisionShort = emisionMode === 'interno'
+      ? (tipoCompNow === 'Nota de Crédito'
+          ? 'Nota de Crédito Interna'
+          : tipoCompNow === 'Nota de Débito'
+            ? 'Nota de Débito Interna'
+            : 'Comprobante Interno')
+      : `${tipoFiscalNow} ARCA`;
     const activeCajaIdNow = STATE.activeCajaId || 'caja1';
     const mpElecCode = method === 'combinado' ? combElec : method;
     const mpAmountToSend = method === 'combinado'
@@ -23263,7 +23712,11 @@ function initApp() {
     // Preseleccionar método de pago predictivo según lo que haya elegido el cajero (Contado vs Cuenta Corriente)
     const radEfectivo = document.getElementById('pos-pay-method-efectivo');
     const radCtaCte = document.getElementById('pos-pay-method-ctacte');
-    if (allowCtaCte && formaPagoPos === 'Cuenta Corriente' && radCtaCte) {
+    const ncSrcPayMethod = String(STATE.pendingNcSourceRecord?.payment?.method || '').toLowerCase();
+    const ncSrcWasCtaCte =
+      ncSrcPayMethod === 'ctacte' ||
+      /cuenta\s*corriente/i.test(String(STATE.pendingNcSourceRecord?.medioPago || ''));
+    if (allowCtaCte && (formaPagoPos === 'Cuenta Corriente' || ncSrcWasCtaCte) && radCtaCte) {
       radCtaCte.checked = true;
     } else if (radEfectivo) {
       radEfectivo.checked = true;
@@ -24678,10 +25131,19 @@ function initApp() {
         const letra = isRespInscEmit ? 'A' : 'B';
 
         const rawTipoComp = document.getElementById('pos-tipo-comp')?.value || 'Factura';
-        const tipoBase = isFiscal
-          ? (rawTipoComp === 'Comprobante Interno' ? 'Factura' : rawTipoComp)
-          : 'Comprobante Interno';
-        const tipo = `${tipoBase} ${letra}`;
+        const tipoBase =
+          rawTipoComp === 'Nota de Crédito' || rawTipoComp === 'Nota de Débito'
+            ? rawTipoComp
+            : isFiscal
+              ? 'Factura'
+              : 'Comprobante Interno';
+        const tipo = isFiscal
+          ? `${tipoBase} ${letra}`
+          : (tipoBase === 'Nota de Crédito'
+              ? `Nota de Crédito Interna ${letra}`
+              : tipoBase === 'Nota de Débito'
+                ? `Nota de Débito Interna ${letra}`
+                : `${tipoBase} ${letra}`);
 
         const isOccasionalSale = Boolean(
           STATE.factIsOccasionalClient ||
@@ -24896,6 +25358,18 @@ function initApp() {
           tipoBase,
           letra,
           tipo,
+          ...(tipoBase === 'Nota de Crédito' && STATE.pendingNcSourceRecord
+            ? {
+                comprobanteAsociado: {
+                  uid: STATE.pendingNcSourceRecord.uid || '',
+                  pv: STATE.pendingNcSourceRecord.pv || '',
+                  nro: STATE.pendingNcSourceRecord.nro || 0,
+                  numeroCompleto: STATE.pendingNcSourceRecord.numeroCompleto || '',
+                  tipo: STATE.pendingNcSourceRecord.tipo || '',
+                  letra: STATE.pendingNcSourceRecord.letra || 'B'
+                }
+              }
+            : {}),
           codArca: arcaMeta.codArca,
           cae: arcaMeta.cae,
           caeVto: arcaMeta.caeVto,

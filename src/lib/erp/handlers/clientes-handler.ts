@@ -1483,6 +1483,109 @@ export async function handleErpClientes(
       return commit("annul_ctacte_movement", { movId });
     }
 
+    if (postAction === "delete_ctacte_recibo") {
+      const movId = Number(payload.movId || payload.id || 0);
+      const rawCid = Number(payload.cId || payload.clienteId || 0);
+      const rawCliCod = String(payload.clienteCodigo || "").trim();
+      const rawCliName = toUpperUtf8(payload.clienteNombre || payload.cliente || "");
+      const rawNum = String(payload.numeroCompleto || payload.numero || "")
+        .trim()
+        .toUpperCase()
+        .replace(/^RE\s*X\s*/i, "")
+        .replace(/^RC\s*X\s*/i, "")
+        .trim();
+      const targetImp = round2(payload.importe || 0);
+
+      let resolvedCid = rawCid;
+      if (!resolvedCid && rawCliCod && rawCliCod !== "1" && rawCliCod !== "2") {
+        const cliByCod = (db.clientes || []).find(
+          (c: AnyObj) => String(c?.codigo || "") === rawCliCod
+        );
+        if (cliByCod) resolvedCid = Number(cliByCod.id || 0);
+      }
+      if (!resolvedCid && rawCliName) {
+        const cliByName = (db.clientes || []).find(
+          (c: AnyObj) => toUpperUtf8(c?.nombre || "") === rawCliName
+        );
+        if (cliByName) resolvedCid = Number(cliByName.id || 0);
+      }
+
+      const normMovNum = (m: AnyObj) =>
+        String(m?.n || m?.numero || "")
+          .trim()
+          .toUpperCase()
+          .replace(/^RE\s*X\s*/i, "")
+          .replace(/^RC\s*X\s*/i, "")
+          .trim();
+
+      let targetMov: AnyObj | undefined;
+      if (movId > 0) {
+        targetMov = db.movimientosCtaCte.find(
+          (m: AnyObj) => Number(m.id) === movId && (!resolvedCid || Number(m.cId) === resolvedCid)
+        );
+      }
+      if (!targetMov && rawNum) {
+        targetMov = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (!m || m.anulado) return false;
+          if (resolvedCid && Number(m.cId) !== resolvedCid) return false;
+          const isRecMov =
+            Number(m.dh) === -1 &&
+            (Number(m.tc) === 10 ||
+              String(m.tca || "").toUpperCase() === "RE" ||
+              String(m.tca || "").toUpperCase() === "RC" ||
+              /recibo/i.test(String(m.tcn || "")));
+          if (!isRecMov) return false;
+          if (normMovNum(m) !== rawNum) return false;
+          if (targetImp > 0.009 && Math.abs(Number(m.imp || m.h || 0) - targetImp) > 0.05) {
+            return false;
+          }
+          return true;
+        });
+      }
+      if (!targetMov && rawNum) {
+        // Segundo intento sin restringir importe en caso de redondeo o edición previa
+        targetMov = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (!m || m.anulado) return false;
+          if (resolvedCid && Number(m.cId) !== resolvedCid) return false;
+          const isRecMov =
+            Number(m.dh) === -1 &&
+            (Number(m.tc) === 10 ||
+              String(m.tca || "").toUpperCase() === "RE" ||
+              String(m.tca || "").toUpperCase() === "RC" ||
+              /recibo/i.test(String(m.tcn || "")));
+          return isRecMov && normMovNum(m) === rawNum;
+        });
+      }
+
+      if (!targetMov) {
+        return NextResponse.json({
+          ok: true,
+          notFoundInCtaCte: true,
+          cId: resolvedCid || null,
+        });
+      }
+
+      const affectedCid = Number(targetMov.cId || resolvedCid || 0);
+      const deletedId = Number(targetMov.id || 0);
+      db.movimientosCtaCte = db.movimientosCtaCte.filter(
+        (m: AnyObj) => Number(m.id) !== deletedId
+      );
+      if (affectedCid > 0) {
+        recomputeEntityCtaCteStats(db, affectedCid);
+      }
+      const updatedClient =
+        (db.clientes || []).find((c: AnyObj) => Number(c.id) === affectedCid) || null;
+      const clientMovs = db.movimientosCtaCte.filter(
+        (m: AnyObj) => Number(m.cId) === affectedCid
+      );
+      return commit("delete_ctacte_recibo", {
+        deletedMovId: deletedId,
+        cId: affectedCid,
+        client: updatedClient,
+        movimientos: clientMovs,
+      });
+    }
+
     if (
       postAction === "impute_existing_credits" ||
       postAction === "compensar_saldos_ctacte" ||

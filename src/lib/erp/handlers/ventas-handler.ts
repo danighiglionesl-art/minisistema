@@ -197,7 +197,8 @@ function applyPendingVentasEvents(
     } else if (ev.event_type === "annul_caja_movement") {
       const id = String(p.id || "");
       if (!id) continue;
-      for (const cKey of ["caja1", "caja2", "caja3"]) {
+      for (const cKey of Object.keys(db.comprobantesPorCaja || {})) {
+        if (!Array.isArray(db.comprobantesPorCaja[cKey])) continue;
         const idx = db.comprobantesPorCaja[cKey].findIndex(
           (x: AnyObj) => x && String(x.id) === id
         );
@@ -207,6 +208,42 @@ function applyPendingVentasEvents(
             anulado: true,
           };
         }
+      }
+    } else if (ev.event_type === "delete_caja_recibo") {
+      const targetUid = String(p.uid || "").trim();
+      const targetId = String(p.id || "").trim();
+      const targetNum = String(p.numeroCompleto || "").trim().toUpperCase();
+      const matchesRecibo = (x: AnyObj) => {
+        if (!x || typeof x !== "object") return false;
+        const isRec =
+          String(x.entryType || "").toLowerCase() === "recibo" ||
+          /recibo/i.test(String(x.tipo || x.tipoBase || ""));
+        if (!isRec) return false;
+        if (targetUid && String(x.uid || "").trim() === targetUid) return true;
+        if (targetId && String(x.id || "").trim() === targetId) return true;
+        const xNum = String(
+          x.numeroCompleto ||
+            (x.pv && x.nro ? `${String(x.pv).padStart(4, "0")}-${String(x.nro).padStart(8, "0")}` : "")
+        )
+          .trim()
+          .toUpperCase();
+        if (targetNum && xNum === targetNum) return true;
+        return false;
+      };
+      for (const cKey of Object.keys(db.comprobantesPorCaja || {})) {
+        if (Array.isArray(db.comprobantesPorCaja[cKey])) {
+          db.comprobantesPorCaja[cKey] = db.comprobantesPorCaja[cKey].filter(
+            (x: AnyObj) => !matchesRecibo(x)
+          );
+        }
+      }
+      if (Array.isArray(db.comprobantesEmitidos)) {
+        db.comprobantesEmitidos = db.comprobantesEmitidos.filter(
+          (x: AnyObj) => !matchesRecibo(x)
+        );
+      }
+      if (Array.isArray(db.cajaCentral)) {
+        db.cajaCentral = db.cajaCentral.filter((x: AnyObj) => !matchesRecibo(x));
       }
     } else if (ev.event_type === "update_comprobante_medio_pago") {
       const id = String(p.id || "");
@@ -600,11 +637,23 @@ export async function handleErpVentas(
           const ym = fechaIso.slice(0, 7);
           for (const it of items) {
             if (it.isService || it.itemType === "service") continue;
-            const artId = Number(it.artId || it.id || 0);
+            let artId = Number(it.artId || it.id || 0);
             const qty = Number(it.cantidad || it.qty || 0);
             if (!qty || artId === 4407) continue;
-            const art = catDb.articulos.find((a: AnyObj) => Number(a.id) === artId);
-            if (art) {
+            let art =
+              artId > 0
+                ? catDb.articulos.find((a: AnyObj) => Number(a.id) === artId)
+                : null;
+            if (!art) {
+              const codeLook = String(it.c || it.codigo || "").trim().toUpperCase();
+              if (codeLook) {
+                art = catDb.articulos.find(
+                  (a: AnyObj) => String(a?.c || "").trim().toUpperCase() === codeLook
+                );
+                if (art) artId = Number(art.id || 0);
+              }
+            }
+            if (art && artId > 0 && artId !== 4407) {
               if (!skipStock) {
                 const delta = isNC ? qty : -qty;
                 stockDeltas.push({ artId, delta });
@@ -788,6 +837,32 @@ export async function handleErpVentas(
         false
       );
       return NextResponse.json({ ok: true, id });
+    }
+
+    if (action === "delete_caja_recibo") {
+      const uid = String(payload.uid || "").trim();
+      const id = String(payload.id || "").trim();
+      const numeroCompleto = String(payload.numeroCompleto || "").trim().toUpperCase();
+      const cajaId = String(payload.cajaId || "").trim();
+      if (!uid && !id && !numeroCompleto) {
+        return NextResponse.json(
+          { ok: false, message: "Falta identificar el recibo a eliminar." },
+          { status: 400 }
+        );
+      }
+      const dedupeKey = `del_recibo:${uid || id || numeroCompleto}`;
+      await appendPosEvent(
+        tenant,
+        "delete_caja_recibo",
+        dedupeKey,
+        { uid, id, numeroCompleto, cajaId },
+        actor,
+        false
+      );
+      return NextResponse.json({
+        ok: true,
+        deleted: { uid, id, numeroCompleto, cajaId },
+      });
     }
 
     if (action === "update_comprobante_medio_pago") {
