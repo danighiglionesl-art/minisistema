@@ -74,6 +74,18 @@
           window.__MS_APPCADI_OPEN__('menu');
         }
       }
+    },
+    {
+      key: 'campodirecto',
+      label: 'Campo Directo',
+      icon:
+        '<path d="M11 20A7 7 0 0 1 4 13a7 7 0 0 1 7-7 7 7 0 0 1 7 7v7h-7z"></path>' +
+        '<path d="M11 13a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3v3h-3z"></path>',
+      open: function () {
+        if (typeof window.__MS_CAMPODIRECTO_OPEN__ === 'function') {
+          window.__MS_CAMPODIRECTO_OPEN__();
+        }
+      }
     }
   ];
 
@@ -271,7 +283,9 @@
       'ms-feriarte-home-card',
       'ms-doncontador-home-card',
       'ms-bibliotecaroncedo-home-card',
-      'ms-appcadi-home-card'
+      'ms-appcadi-home-card',
+      'ms-campo-directo-home-card',
+      'ms-campodirecto-home-card'
     ].forEach(function (id) {
       var el = document.getElementById(id);
       if (el && el.parentNode) el.parentNode.removeChild(el);

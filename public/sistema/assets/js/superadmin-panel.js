@@ -265,7 +265,7 @@
               (isLocked
                 ? 'Administrador General (@danielg): acceso total fijo a todos los módulos y submódulos del ecosistema.'
                 : isBase
-                  ? 'Tildá o destildá módulos padre o submódulos específicos. Incluye <strong>CRM</strong>, <strong>Mega Sistemas</strong>, <strong>Campo Directo</strong> y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
+                  ? 'Tildá o destildá módulos padre o submódulos específicos. Incluye <strong>CRM</strong>, <strong>Mega Sistemas</strong> (ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi y Campo Directo) y <strong>MiniSistemas a Medida</strong> para delegar acceso puntual.'
                   : 'Tildá o destildá los módulos y submódulos contratados para <strong>' + esc(targetTenant.fantasy_name) + '</strong>.') +
             '</div>' +
           '</div>' +

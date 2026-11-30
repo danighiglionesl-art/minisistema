@@ -491,7 +491,11 @@ export function renderErpHtmlResponse(params: {
     if (hasMod("club_fidel") || hasMod("clubfidel")) {
       extraScripts.push(`/sistema/assets/js/club-fidel-module.js?v=${assetVer}`);
     }
-    if (hasMod("campo_directo") || hasMod("campodirecto")) {
+    if (
+      hasExactOrUnscoped("mega_sistemas", "campodirecto") ||
+      hasMod("campo_directo") ||
+      hasMod("campodirecto")
+    ) {
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
     }
     if (hasMod("minisistema_medida")) {

@@ -65,13 +65,20 @@
 
   function closeToHome() {
     hideAllErpSections();
+    if (typeof window.__MS_MEGASISTEMAS_OPEN__ === 'function') {
+      window.__MS_MEGASISTEMAS_OPEN__();
+      return;
+    }
     var inicio = document.getElementById('sec-inicio');
     if (inicio) inicio.hidden = false;
   }
 
   function isModuleAllowed() {
     if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
-      return Boolean(window.__MS_HAS_MODULE_ACCESS__('campo_directo'));
+      return Boolean(
+        window.__MS_HAS_MODULE_ACCESS__('mega_sistemas', 'mega_sistemas:campodirecto') ||
+        window.__MS_HAS_MODULE_ACCESS__('campo_directo')
+      );
     }
     var user = typeof window.__MS_GET_ACTIVE_USER__ === 'function' ? window.__MS_GET_ACTIVE_USER__() : null;
     if (!user || !user.username) return false;
@@ -80,7 +87,7 @@
     var allowed = Array.isArray(user.modules) ? user.modules : [];
     return allowed.some(function (k) {
       var s = String(k || '').toLowerCase();
-      return s === 'campo_directo' || s === 'campodirecto' || s.indexOf('campo_directo:') === 0;
+      return s === 'mega_sistemas:campodirecto' || s === 'campo_directo' || s === 'campodirecto' || s.indexOf('campo_directo:') === 0;
     });
   }
 
@@ -120,58 +127,12 @@
   }
 
   /* --------------------------------------------------------------------------
-     SECCIÓN 1: INYECCIÓN DE LA TARJETA PRINCIPAL EN #sec-inicio
+     SECCIÓN 1: CAMPO DIRECTO VIVE DENTRO DE MEGA SISTEMAS (NO TARJETA SUELTA)
      -------------------------------------------------------------------------- */
   function injectHomeCard() {
-    var allowed = isModuleAllowed();
     var existing = document.getElementById('ms-campo-directo-home-card');
-    if (!allowed) {
-      if (existing) {
-        existing.hidden = true;
-        existing.style.display = 'none';
-      }
-      return;
-    }
-    if (existing) {
-      existing.hidden = false;
-      existing.style.display = '';
-      return;
-    }
-    var inicioGrid = document.querySelector('#sec-inicio .modules-grid');
-    if (!inicioGrid) return;
-
-    var card = document.createElement('article');
-    card.id = 'ms-campo-directo-home-card';
-    card.className = 'module-card';
-    card.setAttribute('data-module-key', 'campo_directo');
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.style.cursor = 'pointer';
-    card.innerHTML =
-      '<div class="module-icon" aria-hidden="true">' +
-        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M11 20A7 7 0 0 1 4 13a7 7 0 0 1 7-7 7 7 0 0 1 7 7v7h-7z"></path>' +
-          '<path d="M11 13a3 3 0 0 1-3-3 3 3 0 0 1 3-3 3 3 0 0 1 3 3v3h-3z"></path>' +
-        '</svg>' +
-      '</div>' +
-      '<h3>Campo Directo</h3>';
-
-    card.addEventListener('click', function () {
-      openModuleMenu();
-    });
-    card.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openModuleMenu();
-      }
-    });
-
-    // Insertar en la grilla antes de Tema o Perfil si están al final
-    var themeCard = document.getElementById('module-card-theme-toggle');
-    if (themeCard && themeCard.parentNode === inicioGrid) {
-      inicioGrid.insertBefore(card, themeCard);
-    } else {
-      inicioGrid.appendChild(card);
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
     }
   }
 
@@ -190,8 +151,8 @@
       menuSec.hidden = true;
       menuSec.innerHTML =
         '<div class="module-back-bar">' +
-          '<button type="button" class="btn-back-home" id="ms-cd-back-home-btn">← Volver a Pantalla Principal</button>' +
-          '<span class="module-breadcrumb">ERP en Línea · <strong>Campo Directo</strong></span>' +
+          '<button type="button" class="btn-back-home" id="ms-cd-back-home-btn">← Volver a Mega Sistemas</button>' +
+          '<span class="module-breadcrumb">Mega Sistemas · <strong>Campo Directo</strong></span>' +
         '</div>' +
         '<div class="modules-grid" aria-label="Submódulos de Campo Directo">' +
           '<article class="module-card" role="button" tabindex="0" data-cd-sub="cotizaciones">' +
@@ -285,12 +246,23 @@
   }
 
   function openModuleMenu() {
+    if (!isModuleAllowed()) return;
     hideAllErpSections();
     ensureMenuMounted();
     var menuSec = document.getElementById('sec-menu-campo-directo');
     if (menuSec) menuSec.hidden = false;
+    var backBtn = document.getElementById('btn-topbar-back-facturacion');
+    if (backBtn) backBtn.hidden = false;
+    var topbarModInd = document.getElementById('topbar-caja-indicator');
+    if (topbarModInd) {
+      topbarModInd.textContent = 'Campo Directo';
+      topbarModInd.hidden = false;
+    }
     fetchCampoDirectoData();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  window.__MS_CAMPODIRECTO_OPEN__ = openModuleMenu;
 
   /* --------------------------------------------------------------------------
      SECCIÓN 3: ESPACIO DE TRABAJO (WORKSPACE)
@@ -955,7 +927,34 @@
   /* --------------------------------------------------------------------------
      INICIALIZACIÓN
      -------------------------------------------------------------------------- */
+  function bindGlobalNav() {
+    if (window.__MS_CD_NAV_BOUND__) return;
+    window.__MS_CD_NAV_BOUND__ = true;
+    document.addEventListener(
+      'click',
+      function (ev) {
+        var target = ev.target;
+        if (!target || typeof target.closest !== 'function') return;
+        var backBtn = target.closest('#btn-topbar-back-facturacion');
+        if (!backBtn) return;
+        var wsSec = document.getElementById('sec-campo-directo-workspace');
+        var menuSec = document.getElementById('sec-menu-campo-directo');
+        if (wsSec && !wsSec.hidden) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openModuleMenu();
+        } else if (menuSec && !menuSec.hidden) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeToHome();
+        }
+      },
+      true
+    );
+  }
+
   function init() {
+    bindGlobalNav();
     injectHomeCard();
     ensureMenuMounted();
     ensureWorkspaceMounted();

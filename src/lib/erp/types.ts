@@ -394,6 +394,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "mega_sistemas:doncontador",
   "mega_sistemas:bibliotecaroncedo",
   "mega_sistemas:appcadi",
+  "mega_sistemas:campodirecto",
   "campo_directo",
   "campo_directo:cotizaciones",
   "campo_directo:catalogo",
@@ -914,7 +915,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
     key: "mega_sistemas",
     name: "Mega Sistemas",
     description:
-      "Ecosistema de Mega Sistemas gestionados internamente desde MiniSistema (delegables por usuario desde @danielg): ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo y AppCadi.",
+      "Ecosistema de Mega Sistemas gestionados internamente desde MiniSistema (delegables por usuario desde @danielg): ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi y Campo Directo.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
       "mega_sistemas",
@@ -923,6 +924,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       "mega_sistemas:doncontador",
       "mega_sistemas:bibliotecaroncedo",
       "mega_sistemas:appcadi",
+      "mega_sistemas:campodirecto",
     ],
     submodules: [
       { key: "mega_sistemas:reikionline", name: "ReikiOnLine", defaultMonthlyArs: 0 },
@@ -930,29 +932,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       { key: "mega_sistemas:doncontador", name: "Don Contador", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:bibliotecaroncedo", name: "Biblioteca Roncedo", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:appcadi", name: "AppCadi", defaultMonthlyArs: 0 },
-    ],
-  },
-  {
-    key: "campo_directo",
-    name: "Campo Directo",
-    description: "Gestión interna de Campo Directo (cotizaciones, catálogo, fábricas, productores y pagos).",
-    defaultMonthlyArs: 0,
-    erpModuleKeys: [
-      "campo_directo",
-      "campo_directo:cotizaciones",
-      "campo_directo:catalogo",
-      "campo_directo:fabricas",
-      "campo_directo:productores",
-      "campo_directo:pagos",
-      "campo_directo:config",
-    ],
-    submodules: [
-      { key: "campo_directo:cotizaciones", name: "Cotizaciones", defaultMonthlyArs: 0 },
-      { key: "campo_directo:catalogo", name: "Catálogo", defaultMonthlyArs: 0 },
-      { key: "campo_directo:fabricas", name: "Fábricas", defaultMonthlyArs: 0 },
-      { key: "campo_directo:productores", name: "Productores", defaultMonthlyArs: 0 },
-      { key: "campo_directo:pagos", name: "Pagos", defaultMonthlyArs: 0 },
-      { key: "campo_directo:config", name: "Configuración", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:campodirecto", name: "Campo Directo", defaultMonthlyArs: 0 },
     ],
   },
   {

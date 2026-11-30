@@ -314,28 +314,17 @@ const ALL_SYSTEM_MODULES = [
       'sec-menu-bibliotecaroncedo',
       'sec-bibliotecaroncedo-detail',
       'sec-menu-appcadi',
-      'sec-appcadi-detail'
+      'sec-appcadi-detail',
+      'sec-menu-campo-directo',
+      'sec-campo-directo-workspace'
     ],
     submodules: [
       { key: 'mega_sistemas:reikionline', label: 'ReikiOnLine', selector: '#ms-megasistemas-grid [data-mega-sub="reikionline"]', sections: ['sec-menu-reikionline', 'sec-reikionline-detail'] },
       { key: 'mega_sistemas:feriarte', label: 'FeriARTE', selector: '#ms-megasistemas-grid [data-mega-sub="feriarte"]', sections: ['sec-menu-feriarte', 'sec-feriarte-detail'] },
       { key: 'mega_sistemas:doncontador', label: 'Don Contador', selector: '#ms-megasistemas-grid [data-mega-sub="doncontador"]', sections: ['sec-menu-doncontador', 'sec-doncontador-detail'] },
       { key: 'mega_sistemas:bibliotecaroncedo', label: 'Biblioteca Roncedo', selector: '#ms-megasistemas-grid [data-mega-sub="bibliotecaroncedo"]', sections: ['sec-menu-bibliotecaroncedo', 'sec-bibliotecaroncedo-detail'] },
-      { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] }
-    ]
-  },
-  {
-    key: 'campo_directo',
-    label: 'Campo Directo',
-    adminOnlyBase: true,
-    sections: ['sec-menu-campodirecto', 'sec-campodirecto-detail'],
-    submodules: [
-      { key: 'campo_directo:cotizaciones', label: 'Cotizaciones', selector: '', sections: [] },
-      { key: 'campo_directo:catalogo', label: 'Catálogo', selector: '', sections: [] },
-      { key: 'campo_directo:fabricas', label: 'Fábricas', selector: '', sections: [] },
-      { key: 'campo_directo:productores', label: 'Productores', selector: '', sections: [] },
-      { key: 'campo_directo:pagos', label: 'Pagos', selector: '', sections: [] },
-      { key: 'campo_directo:config', label: 'Configuración', selector: '', sections: [] }
+      { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] },
+      { key: 'mega_sistemas:campodirecto', label: 'Campo Directo', selector: '#ms-megasistemas-grid [data-mega-sub="campodirecto"]', sections: ['sec-menu-campo-directo', 'sec-campo-directo-workspace'] }
     ]
   },
   {
