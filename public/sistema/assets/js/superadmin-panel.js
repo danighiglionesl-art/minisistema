@@ -2699,19 +2699,19 @@
   function renderStatusBadgeHtml(status, reason) {
     if (status === 'suspended_nonpayment') {
       return (
-        '<span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.22rem 0.55rem;border-radius:999px;font-size:0.73rem;font-weight:800;background:#ffedd5;color:#9a3412;border:1px solid #fb923c;" title="' +
+        '<span style="display:inline-flex;align-items:center;gap:0.2rem;padding:0.15rem 0.46rem;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;background:#ffedd5;color:#9a3412;border:1px solid #fb923c;" title="' +
         esc(reason || 'Deshabilitado transitoriamente por falta de pago') +
-        '">⏸️ Falta de Pago</span>'
+        '">⏸️ Falta Pago</span>'
       );
     }
     if (status === 'disabled') {
       return (
-        '<span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.22rem 0.55rem;border-radius:999px;font-size:0.73rem;font-weight:800;background:#fee2e2;color:#991b1b;border:1px solid #f87171;" title="' +
+        '<span style="display:inline-flex;align-items:center;gap:0.2rem;padding:0.15rem 0.46rem;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;background:#fee2e2;color:#991b1b;border:1px solid #f87171;" title="' +
         esc(reason || 'Deshabilitado') +
         '">⛔ Deshabilitado</span>'
       );
     }
-    return '<span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.22rem 0.55rem;border-radius:999px;font-size:0.73rem;font-weight:800;background:#dcfce7;color:#166534;border:1px solid #4ade80;">✅ Activo</span>';
+    return '<span style="display:inline-flex;align-items:center;gap:0.2rem;padding:0.15rem 0.46rem;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;background:#dcfce7;color:#166534;border:1px solid #4ade80;">✅ Activo</span>';
   }
 
   function getFilteredGlobalUsers() {
@@ -2917,51 +2917,53 @@
         return (
           '<tr style="' + (u.status === 'suspended_nonpayment' ? 'background:rgba(251,146,60,0.08);' : '') + '">' +
             '<td>' +
-              '<div style="font-weight:800;color:#112D3A;">' + esc(u.project) + '</div>' +
-              (u.projectUrl
-                ? '<a href="' + esc(u.projectUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.73rem;color:#0f766e;text-decoration:underline;word-break:break-all;">' + esc(u.projectUrl.replace(/^https?:\/\//, '')) + ' ↗</a>'
-                : '') +
-              (u.source === 'erp_tenant'
-                ? '<div><span style="font-size:0.66rem;font-weight:800;background:#dcfce7;color:#166534;padding:0.1rem 0.4rem;border-radius:4px;">⚡ Sincronizado Supabase</span></div>'
-                : '') +
-            '</td>' +
-            '<td>' +
-              '<button type="button" data-gu-edit="' + esc(u.id) + '" title="Abrir ficha y organigrama de módulos" style="border:none;background:transparent;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;font-weight:800;color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;">' + esc(u.name || '—') + '</button>' +
-              (u.notes ? '<div style="font-size:0.72rem;opacity:0.75;">' + esc(u.notes) + '</div>' : '') +
-            '</td>' +
-            '<td>' +
-              '<code style="font-weight:900;font-size:0.84rem;background:rgba(17,45,58,0.07);padding:0.18rem 0.45rem;border-radius:6px;color:#112D3A;">' + esc(u.username) + '</code>' +
-              (u.email && u.email !== u.username ? '<div style="font-size:0.72rem;opacity:0.8;margin-top:0.15rem;">' + esc(u.email) + '</div>' : '') +
-            '</td>' +
-            '<td>' +
-              '<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">' +
-                '<code data-gu-pass-code="' + esc(u.id) + '" data-gu-pass-raw="' + esc(u.password || '—') + '" style="font-weight:800;font-size:0.83rem;padding:0.18rem 0.48rem;border-radius:6px;background:' +
-                  (showPass ? '#ecfdf5' : '#f1f5f9') +
-                  ';color:#064e3b;border:1px solid rgba(16,185,129,0.35);">' +
-                  (showPass ? esc(u.password || '—') : '••••••••••') +
-                '</code>' +
-                '<button type="button" data-gu-reveal="' + esc(u.id) + '" title="' + (showPass ? 'Ocultar contraseña' : 'Mostrar contraseña') + '" style="border:none;background:transparent;cursor:pointer;font-size:0.88rem;padding:0.15rem;">' + (showPass ? '🙈' : '👁️') + '</button>' +
-                (u.password
-                  ? '<button type="button" data-gu-copy="' + esc(u.password) + '" title="Copiar contraseña" style="border:none;background:transparent;cursor:pointer;font-size:0.85rem;padding:0.15rem;">📋</button>'
+              '<div class="ms-sa-gu-proj-name" title="' + esc(u.project) + '">' + esc(u.project) + '</div>' +
+              '<div class="ms-sa-gu-proj-meta">' +
+                (u.projectUrl
+                  ? '<a href="' + esc(u.projectUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.68rem;color:#0f766e;text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;" title="' + esc(u.projectUrl) + '">' + esc(u.projectUrl.replace(/^https?:\/\//, '')) + ' ↗</a>'
+                  : '') +
+                (u.source === 'erp_tenant'
+                  ? '<span style="font-size:0.62rem;font-weight:800;background:#dcfce7;color:#166534;padding:0.06rem 0.34rem;border-radius:4px;white-space:nowrap;" title="Sincronizado con Supabase">⚡ Supabase</span>'
                   : '') +
               '</div>' +
             '</td>' +
             '<td>' +
-              '<span style="display:inline-block;padding:0.22rem 0.58rem;border-radius:999px;font-size:0.73rem;font-weight:800;' + getUserTypeBadgeStyle(u.userType) + '">' +
+              '<button type="button" data-gu-edit="' + esc(u.id) + '" title="Abrir ficha y organigrama de módulos" style="border:none;background:transparent;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;font-size:0.8rem;font-weight:800;color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;white-space:nowrap;">' + esc(u.name || '—') + '</button>' +
+              (u.notes ? '<div style="font-size:0.68rem;opacity:0.74;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;" title="' + esc(u.notes) + '">' + esc(u.notes) + '</div>' : '') +
+            '</td>' +
+            '<td>' +
+              '<code style="font-weight:900;font-size:0.76rem;background:rgba(17,45,58,0.07);padding:0.12rem 0.38rem;border-radius:5px;color:#112D3A;white-space:nowrap;">' + esc(u.username) + '</code>' +
+              (u.email && u.email !== u.username ? '<div style="font-size:0.68rem;opacity:0.78;margin-top:0.08rem;white-space:nowrap;">' + esc(u.email) + '</div>' : '') +
+            '</td>' +
+            '<td>' +
+              '<div style="display:inline-flex;align-items:center;gap:0.22rem;flex-wrap:nowrap;">' +
+                '<code data-gu-pass-code="' + esc(u.id) + '" data-gu-pass-raw="' + esc(u.password || '—') + '" style="font-weight:800;font-size:0.75rem;padding:0.12rem 0.38rem;border-radius:5px;white-space:nowrap;background:' +
+                  (showPass ? '#ecfdf5' : '#f1f5f9') +
+                  ';color:#064e3b;border:1px solid rgba(16,185,129,0.35);">' +
+                  (showPass ? esc(u.password || '—') : '••••••••') +
+                '</code>' +
+                '<button type="button" data-gu-reveal="' + esc(u.id) + '" title="' + (showPass ? 'Ocultar contraseña' : 'Mostrar contraseña') + '" style="border:none;background:transparent;cursor:pointer;font-size:0.8rem;padding:0.1rem;line-height:1;">' + (showPass ? '🙈' : '👁️') + '</button>' +
+                (u.password
+                  ? '<button type="button" data-gu-copy="' + esc(u.password) + '" title="Copiar contraseña" style="border:none;background:transparent;cursor:pointer;font-size:0.78rem;padding:0.1rem;line-height:1;">📋</button>'
+                  : '') +
+              '</div>' +
+            '</td>' +
+            '<td>' +
+              '<span style="display:inline-block;padding:0.15rem 0.46rem;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;' + getUserTypeBadgeStyle(u.userType) + '">' +
                 esc(u.userType) +
               '</span>' +
             '</td>' +
             '<td>' + renderStatusBadgeHtml(u.status, u.suspendedReason) + '</td>' +
             '<td>' +
-              '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-edit="' + esc(u.id) + '" style="padding:0.28rem 0.6rem;font-size:0.73rem;">📋 Ficha</button>' +
+              '<div class="ms-sa-gu-actions">' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-gu-act-btn" data-gu-edit="' + esc(u.id) + '" title="Abrir ficha de usuario">📋 Ficha</button>' +
                 (!isBaseDaniel
                   ? isSuspended
-                    ? '<button type="button" class="ms-sa-btn" data-gu-status="' + esc(u.id) + '" data-next-status="active" style="padding:0.28rem 0.55rem;font-size:0.73rem;">▶️ Habilitar</button>'
-                    : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-status="' + esc(u.id) + '" data-next-status="suspended_nonpayment" style="padding:0.28rem 0.55rem;font-size:0.73rem;border-color:#ea580c;color:#9a3412;">⏸️ Falta Pago</button>'
+                    ? '<button type="button" class="ms-sa-btn ms-sa-gu-act-btn" data-gu-status="' + esc(u.id) + '" data-next-status="active" title="Rehabilitar acceso">▶️ Habilitar</button>'
+                    : '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-gu-act-btn" data-gu-status="' + esc(u.id) + '" data-next-status="suspended_nonpayment" style="border-color:#ea580c;color:#9a3412;" title="Suspender por falta de pago">⏸️ Falta Pago</button>'
                   : '') +
                 (!isBaseDaniel
-                  ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gu-del="' + esc(u.id) + '" style="padding:0.28rem 0.52rem;font-size:0.73rem;border-color:#ef4444;color:#991b1b;">🗑️</button>'
+                  ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-gu-act-btn" data-gu-del="' + esc(u.id) + '" style="border-color:#ef4444;color:#991b1b;" title="Eliminar usuario">🗑️ Eliminar</button>'
                   : '') +
               '</div>' +
             '</td>' +
@@ -2971,21 +2973,21 @@
       .join('');
 
     var tableCardHtml =
-      '<div class="ms-sa-card" style="overflow-x:auto;">' +
-        '<table class="ms-sa-table" data-excel-table-key="sa-global-users" style="width:100%;min-width:880px;">' +
+      '<div class="ms-sa-card" style="overflow-x:auto;padding:0.65rem 0.75rem;">' +
+        '<table class="ms-sa-table ms-sa-gu-table" data-excel-table-key="sa-global-users" style="min-width:960px;">' +
           '<thead>' +
             '<tr>' +
-              '<th>Proyecto / Sistema Asociado</th>' +
-              '<th>Nombre / Referencia</th>' +
-              '<th>Usuario / Login</th>' +
+              '<th>Proyecto / Sistema</th>' +
+              '<th>Nombre / Ref.</th>' +
+              '<th>Usuario</th>' +
               '<th>Contraseña</th>' +
-              '<th>Tipo de Usuario</th>' +
+              '<th>Tipo</th>' +
               '<th>Estado</th>' +
-              '<th>Acciones ABM</th>' +
+              '<th>Acciones</th>' +
             '</tr>' +
           '</thead>' +
           '<tbody>' +
-            (rowsHtml || '<tr><td colspan="7" style="text-align:center;padding:1.5rem;opacity:0.7;">No se encontraron usuarios con los filtros actuales.</td></tr>') +
+            (rowsHtml || '<tr><td colspan="7" style="text-align:center;padding:1.25rem;opacity:0.7;">No se encontraron usuarios con los filtros actuales.</td></tr>') +
           '</tbody>' +
         '</table>' +
       '</div>';
@@ -3492,24 +3494,108 @@
       });
     });
 
-    bodyEl.querySelectorAll('[data-gu-del]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        var id = btn.getAttribute('data-gu-del');
-        var found = all.find(function (x) { return x.id === id; });
-        if (!found) return;
-        if (!window.confirm('¿Confirmás dar de baja al usuario "' + found.username + '" del proyecto "' + found.project + '"?')) return;
+  function closeGlobalUserDeleteConfirmModal() {
+    var existing = document.getElementById('ms-sa-user-delete-modal');
+    if (existing) existing.remove();
+    if (window.__MS_SA_USER_DEL_MODAL_ESC__) {
+      document.removeEventListener('keydown', window.__MS_SA_USER_DEL_MODAL_ESC__);
+      window.__MS_SA_USER_DEL_MODAL_ESC__ = null;
+    }
+  }
+
+  function openGlobalUserDeleteConfirmModal(found) {
+    if (!found) return;
+    closeGlobalUserDeleteConfirmModal();
+
+    var overlay = document.createElement('div');
+    overlay.id = 'ms-sa-user-delete-modal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Confirmar eliminación de usuario');
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);' +
+      'display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;';
+
+    overlay.innerHTML =
+      '<div data-ms-del-panel style="width:100%;max-width:460px;background:var(--bg-card,#ffffff);border-radius:16px;' +
+        'box-shadow:0 24px 64px rgba(15,23,42,0.42);border:1.5px solid rgba(239,68,68,0.35);overflow:hidden;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.9rem 1.15rem;' +
+          'background:linear-gradient(135deg,#7f1d1d 0%,#991b1b 100%);color:#ffffff;">' +
+          '<div style="display:flex;align-items:center;gap:0.65rem;">' +
+            '<span style="font-size:1.35rem;line-height:1;">🗑️</span>' +
+            '<div>' +
+              '<h3 style="margin:0;font-size:0.98rem;font-weight:900;color:#ffffff;">¿Realmente deseás eliminar este usuario?</h3>' +
+              '<div style="font-size:0.74rem;color:rgba(255,255,255,0.85);margin-top:0.1rem;">Esta acción quitará el acceso de forma definitiva.</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="ms-gu-del-close-x" title="Cerrar (Esc)" ' +
+            'style="width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.28);' +
+            'background:rgba(255,255,255,0.12);color:#ffffff;font-size:1rem;font-weight:800;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div style="padding:1rem 1.15rem;display:grid;gap:0.75rem;">' +
+          '<div style="padding:0.75rem 0.9rem;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;font-size:0.84rem;display:grid;gap:0.28rem;">' +
+            '<div><strong>Titular:</strong> ' + esc(found.name || '—') + '</div>' +
+            '<div><strong>Usuario / Login:</strong> <code style="font-weight:900;background:rgba(127,29,29,0.1);padding:0.08rem 0.35rem;border-radius:5px;">' + esc(found.username || '—') + '</code></div>' +
+            '<div><strong>Proyecto / Sistema:</strong> ' + esc(found.project || '—') + '</div>' +
+          '</div>' +
+          '<div style="font-size:0.78rem;color:#475569;line-height:1.4;">' +
+            'Si solo querés bloquear el ingreso temporalmente sin borrar la ficha, podés usar <strong>⏸️ Falta Pago</strong> en lugar de eliminar.' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:0.55rem;padding:0.8rem 1.15rem;background:rgba(15,23,42,0.03);border-top:1px solid rgba(15,23,42,0.08);">' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gu-del-cancel" style="padding:0.45rem 0.95rem;font-size:0.8rem;">Cancelar</button>' +
+          '<button type="button" class="ms-sa-btn" id="ms-gu-del-confirm" style="padding:0.45rem 1rem;font-size:0.8rem;background:#dc2626;color:#ffffff;">🗑️ Sí, eliminar usuario</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+
+    var closeBtn = overlay.querySelector('#ms-gu-del-close-x');
+    var cancelBtn = overlay.querySelector('#ms-gu-del-cancel');
+    var confirmBtn = overlay.querySelector('#ms-gu-del-confirm');
+
+    window.__MS_SA_USER_DEL_MODAL_ESC__ = function (ev) {
+      if (ev.key === 'Escape') closeGlobalUserDeleteConfirmModal();
+    };
+    document.addEventListener('keydown', window.__MS_SA_USER_DEL_MODAL_ESC__);
+
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) closeGlobalUserDeleteConfirmModal();
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeGlobalUserDeleteConfirmModal);
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', closeGlobalUserDeleteConfirmModal);
+      cancelBtn.focus();
+    }
+
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async function () {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '⏳ Eliminando...';
+        if (cancelBtn) cancelBtn.disabled = true;
         var res = await apiSuperAdmin('POST', {
           action: 'delete_global_user',
           id: found.id,
           tenantSlug: found.tenantSlug || '',
           username: found.username
         });
+        closeGlobalUserDeleteConfirmModal();
         if (res && res.ok) {
           showFeedback(res.message, false);
           await reloadSuperAdminData(true);
         } else {
           showFeedback((res && res.message) || 'No se pudo eliminar el usuario.', true);
         }
+      });
+    }
+  }
+
+    bodyEl.querySelectorAll('[data-gu-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-gu-del');
+        var found = all.find(function (x) { return x.id === id; });
+        if (!found) return;
+        openGlobalUserDeleteConfirmModal(found);
       });
     });
 
