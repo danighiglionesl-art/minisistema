@@ -7029,6 +7029,20 @@ html[data-theme="dark"] .pos-ticket-fmt-pill {
 }
 
 /* --- FORMATO 2: REPORTE HOJA A4 (CAJA 3 - IDÉNTICO AL PDF DE PRUEBA) --- */
+.html2pdf__overlay {
+  left: 0 !important;
+  top: 0 !important;
+  right: auto !important;
+}
+
+.html2pdf__container {
+  position: absolute !important;
+  left: 0 !important;
+  right: auto !important;
+  top: 0 !important;
+  margin: 0 !important;
+}
+
 .invoice-a4-sheet {
   width: 210mm;
   min-height: 282mm;

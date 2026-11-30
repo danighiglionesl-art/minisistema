@@ -24846,6 +24846,7 @@ function initApp() {
     }
 
     let tempContainer = null;
+    let pdfWorker = null;
     try {
       const ready = await ensureHtml2PdfLibrary();
       if (!ready) {
@@ -24858,49 +24859,43 @@ function initApp() {
 
       tempContainer = document.createElement('div');
       tempContainer.style.position = 'fixed';
-      tempContainer.style.left = '-10000px';
-      tempContainer.style.top = '0';
+      tempContainer.style.left = '0px';
+      tempContainer.style.top = '0px';
+      tempContainer.style.margin = '0';
+      tempContainer.style.padding = '0';
       tempContainer.style.background = '#ffffff';
-      tempContainer.style.zIndex = '-1';
+      tempContainer.style.opacity = '0';
+      tempContainer.style.pointerEvents = 'none';
+      tempContainer.style.zIndex = '-9999';
       tempContainer.innerHTML = isA4
         ? buildInvoiceA4Html(activeTicketSaleRecord)
         : buildTicket78mmHtml(activeTicketSaleRecord);
 
       const sheetEl = tempContainer.querySelector(isA4 ? '.invoice-a4-sheet' : '.ticket-78mm-sheet');
-      if (isA4) {
-        tempContainer.style.width = '794px';
-        tempContainer.style.minWidth = '794px';
-        if (sheetEl) {
-          sheetEl.style.width = '794px';
-          sheetEl.style.minWidth = '794px';
-          sheetEl.style.maxWidth = 'none';
-          sheetEl.style.boxShadow = 'none';
-          sheetEl.style.margin = '0';
-        }
-      } else {
-        tempContainer.style.width = '295px';
-        tempContainer.style.minWidth = '295px';
-        if (sheetEl) {
+      const targetWidthPx = isA4 ? 794 : 295;
+      tempContainer.style.width = `${targetWidthPx}px`;
+      tempContainer.style.minWidth = `${targetWidthPx}px`;
+      tempContainer.style.maxWidth = `${targetWidthPx}px`;
+      if (sheetEl) {
+        if (!isA4) {
           sheetEl.querySelector('.t78-cutter-feed')?.remove();
-          sheetEl.style.width = '295px';
-          sheetEl.style.minWidth = '295px';
-          sheetEl.style.maxWidth = 'none';
-          sheetEl.style.boxShadow = 'none';
-          sheetEl.style.margin = '0';
         }
+        sheetEl.style.width = `${targetWidthPx}px`;
+        sheetEl.style.minWidth = `${targetWidthPx}px`;
+        sheetEl.style.maxWidth = `${targetWidthPx}px`;
+        sheetEl.style.boxShadow = 'none';
+        sheetEl.style.margin = '0';
       }
 
-      const imgs = Array.from(tempContainer.querySelectorAll('img'));
-      imgs.forEach((img) => {
-        const src = img.getAttribute('src') || '';
-        if (/^https?:\/\//i.test(src)) {
-          img.crossOrigin = 'anonymous';
-        }
-      });
-
-      document.body.appendChild(tempContainer);
-
-      if (imgs.length > 0) {
+      const waitImagesInRoot = async (rootNode) => {
+        const imgs = Array.from(rootNode.querySelectorAll('img'));
+        imgs.forEach((img) => {
+          const src = img.getAttribute('src') || '';
+          if (/^https?:\/\//i.test(src)) {
+            img.crossOrigin = 'anonymous';
+          }
+        });
+        if (imgs.length === 0) return;
         await Promise.race([
           Promise.all(
             imgs.map(
@@ -24922,9 +24917,32 @@ function initApp() {
           ),
           new Promise((resolve) => setTimeout(resolve, 3000))
         ]);
-      }
+      };
+
+      document.body.appendChild(tempContainer);
+      await waitImagesInRoot(tempContainer);
 
       const targetEl = sheetEl || tempContainer;
+      const fixClonedPdfLayout = (clonedDoc) => {
+        try {
+          clonedDoc.querySelectorAll('.html2pdf__overlay').forEach((el) => {
+            el.style.left = '0px';
+            el.style.top = '0px';
+            el.style.right = 'auto';
+            el.style.margin = '0';
+            el.style.width = `${targetWidthPx}px`;
+          });
+          clonedDoc.querySelectorAll('.html2pdf__container').forEach((el) => {
+            el.style.position = 'relative';
+            el.style.left = '0px';
+            el.style.top = '0px';
+            el.style.right = 'auto';
+            el.style.margin = '0';
+            el.style.width = `${targetWidthPx}px`;
+          });
+        } catch (_e) {}
+      };
+
       let opt;
       if (isA4) {
         opt = {
@@ -24936,11 +24954,19 @@ function initApp() {
             useCORS: true,
             allowTaint: false,
             backgroundColor: '#ffffff',
-            width: 794,
-            windowWidth: 1024
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0,
+            width: targetWidthPx,
+            windowWidth: targetWidthPx,
+            onclone: fixClonedPdfLayout
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: ['tr', '.a4-totals-table', '.a4-arca-row', '.a4-caja-footer-box']
+          }
         };
       } else {
         const rect = targetEl.getBoundingClientRect();
@@ -24954,14 +24980,36 @@ function initApp() {
             useCORS: true,
             allowTaint: false,
             backgroundColor: '#ffffff',
-            width: 295,
-            windowWidth: 400
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0,
+            width: targetWidthPx,
+            windowWidth: targetWidthPx,
+            onclone: fixClonedPdfLayout
           },
           jsPDF: { unit: 'mm', format: [80, heightMm], orientation: 'portrait' }
         };
       }
 
-      await window.html2pdf().set(opt).from(targetEl).save();
+      pdfWorker = window.html2pdf().set(opt).from(targetEl);
+      await pdfWorker.toContainer();
+      if (pdfWorker.prop && pdfWorker.prop.overlay) {
+        pdfWorker.prop.overlay.style.left = '0px';
+        pdfWorker.prop.overlay.style.top = '0px';
+        pdfWorker.prop.overlay.style.right = 'auto';
+        pdfWorker.prop.overlay.style.width = `${targetWidthPx}px`;
+      }
+      if (pdfWorker.prop && pdfWorker.prop.container) {
+        pdfWorker.prop.container.style.position = 'relative';
+        pdfWorker.prop.container.style.left = '0px';
+        pdfWorker.prop.container.style.right = 'auto';
+        pdfWorker.prop.container.style.top = '0px';
+        pdfWorker.prop.container.style.margin = '0';
+        pdfWorker.prop.container.style.width = `${targetWidthPx}px`;
+        await waitImagesInRoot(pdfWorker.prop.container);
+      }
+      await pdfWorker.save();
       if (typeof showToast === 'function') {
         showToast(`✅ PDF guardado (${fileName}).`);
       }
@@ -24969,6 +25017,9 @@ function initApp() {
       console.warn('Error generando PDF directo, fallback a impresión:', err);
       printActivePosTicket();
     } finally {
+      if (pdfWorker?.prop?.overlay?.parentNode) {
+        pdfWorker.prop.overlay.parentNode.removeChild(pdfWorker.prop.overlay);
+      }
       if (tempContainer && tempContainer.parentNode) {
         tempContainer.parentNode.removeChild(tempContainer);
       }
