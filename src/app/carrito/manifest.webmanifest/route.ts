@@ -25,60 +25,83 @@ export async function GET(req: NextRequest) {
   const icons = isCasaNueva
     ? [
         {
-          src: "/carrito/assets/img/icon-192.png?v=25",
+          src: "/sistema/assets/img/casanueva/favicon-64.png?v=26",
+          sizes: "64x64",
+          type: "image/png",
+          purpose: "any",
+        },
+        {
+          src: "/sistema/assets/img/casanueva/icon-192.png?v=26",
           sizes: "192x192",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/carrito/assets/img/icon-512.png?v=25",
+          src: "/sistema/assets/img/casanueva/icon-512.png?v=26",
           sizes: "512x512",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/carrito/assets/img/icon-maskable-192.png?v=25",
-          sizes: "192x192",
-          type: "image/png",
-          purpose: "maskable",
-        },
-        {
-          src: "/carrito/assets/img/icon-maskable-512.png?v=25",
+          src: "/sistema/assets/img/casanueva/icon-maskable-512.png?v=26",
           sizes: "512x512",
           type: "image/png",
           purpose: "maskable",
         },
       ]
-    : [
-        {
-          src: brand.logoSymbolUrl,
-          sizes: "192x192",
-          type: "image/png",
-          purpose: "any",
-        },
-        {
-          src: brand.logoSymbolUrl,
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "any",
-        },
-        {
-          src: brand.logoSymbolUrl,
-          sizes: "192x192",
-          type: "image/png",
-          purpose: "maskable",
-        },
-        {
-          src: brand.logoSymbolUrl,
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "maskable",
-        },
-      ];
+    : tenant.is_base
+      ? [
+          {
+            src: "/sistema/assets/img/minisistema/icon-192.png?v=4",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/sistema/assets/img/minisistema/icon-512.png?v=4",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/sistema/assets/img/minisistema/icon-maskable-512.png?v=4",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ]
+      : [
+          {
+            src: brand.logoSymbolUrl,
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: brand.logoSymbolUrl,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: brand.logoSymbolUrl,
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "maskable",
+          },
+          {
+            src: brand.logoSymbolUrl,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ];
 
   const shortcutIconSrc = isCasaNueva
-    ? "/carrito/assets/img/icon-192.png?v=25"
-    : brand.logoSymbolUrl;
+    ? "/sistema/assets/img/casanueva/icon-192.png?v=26"
+    : tenant.is_base
+      ? "/sistema/assets/img/minisistema/icon-192.png?v=4"
+      : brand.logoSymbolUrl;
 
   const rawHost = (
     req.headers.get("x-forwarded-host") ||

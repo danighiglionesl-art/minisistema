@@ -319,24 +319,30 @@ export function renderErpHtmlResponse(params: {
     `${url}${url.includes("?") ? "&" : "?"}v=${assetVer}`;
   const faviconHref = tenant.is_base
     ? `/sistema/assets/img/minisistema/favicon-64.png?v=4`
-    : withAssetVer(brand.logoSymbolUrl);
+    : tenant.slug === "casanueva"
+      ? `/sistema/assets/img/casanueva/favicon-64.png?v=26`
+      : withAssetVer(brand.logoSymbolUrl);
   const icon192Href = tenant.is_base
     ? `/sistema/assets/img/minisistema/icon-192.png?v=4`
-    : withAssetVer(brand.logoSymbolUrl);
+    : tenant.slug === "casanueva"
+      ? `/sistema/assets/img/casanueva/icon-192.png?v=26`
+      : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="icon"[^>]*>/gi,
     `<link rel="icon" type="image/png" sizes="64x64" href="${faviconHref}">\n  <link rel="icon" type="image/png" sizes="192x192" href="${icon192Href}">`
   );
   const appleTouchIconHref = tenant.is_base
     ? `/sistema/assets/img/minisistema/apple-touch-icon.png?v=4`
-    : withAssetVer(brand.logoSymbolUrl);
+    : tenant.slug === "casanueva"
+      ? `/sistema/assets/img/casanueva/apple-touch-icon.png?v=26`
+      : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="apple-touch-icon"[^>]*>/gi,
     `<link rel="apple-touch-icon" sizes="180x180" href="${appleTouchIconHref}">`
   );
   html = html.replace(
     /<link\s+rel="manifest"\s+href="[^"]*"\s*\/?>/i,
-    `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}">`
+    `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}&v=26">`
   );
 
   // 4. Reemplazar logos estáticos iniciales por la identidad oficial activa (MiniSistema u Opción 1)
