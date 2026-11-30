@@ -82,6 +82,7 @@
     bannerDraftImg: '',
     editingPropId: null,
     propDraftFotos: [],
+    propEditDraftFotos: [],
     filterPropOp: '',
     searchProp: '',
     editingClienteId: null,
@@ -454,11 +455,22 @@
   }
 
   // ---------------- SUBMÓDULO 2: PROPIEDADES ----------------
-  function renderPropiedadesView() {
-    var list = STATE.data.propiedades || [];
-    var editing = STATE.editingPropId
-      ? list.find(function (p) { return p.id === STATE.editingPropId; })
-      : null;
+  function renderPropFotosPreviewHtml(fotosList, removeAttrName) {
+    if (!Array.isArray(fotosList) || fotosList.length === 0) {
+      return '<small style="opacity:0.65;">Aún sin fotos cargadas.</small>';
+    }
+    return fotosList.map(function (f, idx) {
+      return (
+        '<div style="position:relative;width:82px;height:62px;border-radius:8px;overflow:hidden;border:2px solid ' + (idx === 0 ? '#56D7A1' : '#cbd5e1') + ';">' +
+        '<img src="' + esc(f) + '" style="width:100%;height:100%;object-fit:cover;">' +
+        '<button type="button" ' + removeAttrName + '="' + idx + '" style="position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border:none;border-radius:999px;width:18px;height:18px;font-size:10px;cursor:pointer;line-height:1;">✕</button>' +
+        (idx === 0 ? '<span style="position:absolute;bottom:0;left:0;right:0;background:#112D3A;color:#56D7A1;font-size:9px;text-align:center;font-weight:800;">PORTADA</span>' : '') +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function buildPropiedadFormFieldsHtml(editing, fotosList, ids) {
     var c = (editing && editing.caracteristicas) || {};
     var etiquetas = (STATE.data.portalConfig && STATE.data.portalConfig.etiquetasPersonalizadas) || [
       'Nuevo Ingreso', 'Oportunidad', 'Liquidación', 'Escucho Ofertas'
@@ -466,48 +478,10 @@
     var propietarios = (STATE.data.clientes || []).filter(function (cl) {
       return cl.rol === 'propietario' || cl.rol === 'ambos';
     });
-
-    var filtered = list.filter(function (p) {
-      if (STATE.filterPropOp && p.operacion !== STATE.filterPropOp) return false;
-      if (STATE.searchProp) {
-        var q = STATE.searchProp.toLowerCase();
-        var hay = [p.codigo, p.titulo, p.barrio, p.localidad, p.cartelCruzado, p.tipoPropiedad].join(' ').toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
-
-    var fotosPreview = (STATE.propDraftFotos || []).map(function (f, idx) {
-      return (
-        '<div style="position:relative;width:82px;height:62px;border-radius:8px;overflow:hidden;border:2px solid ' + (idx === 0 ? '#56D7A1' : '#cbd5e1') + ';">' +
-        '<img src="' + esc(f) + '" style="width:100%;height:100%;object-fit:cover;">' +
-        '<button type="button" data-rm-prop-foto="' + idx + '" style="position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border:none;border-radius:999px;width:18px;height:18px;font-size:10px;cursor:pointer;">✕</button>' +
-        (idx === 0 ? '<span style="position:absolute;bottom:0;left:0;right:0;background:#112D3A;color:#56D7A1;font-size:9px;text-align:center;font-weight:800;">PORTADA</span>' : '') +
-        '</div>'
-      );
-    }).join('');
-
-    var rows = filtered.map(function (p) {
-      var expired = p.fechaCaducidad && p.fechaCaducidad < new Date().toISOString().slice(0, 10);
-      return (
-        '<tr style="border-bottom:1px solid #e2ecf0;">' +
-        '<td style="padding:0.55rem;"><strong>' + esc(p.codigo) + '</strong><br><span class="ms-sa-pill">' + esc(p.operacion) + '</span></td>' +
-        '<td style="padding:0.55rem;"><strong>' + esc(p.titulo) + '</strong><br><small>' + esc(p.tipoPropiedad) + ' · ' + esc(p.ambito) + ' · ' + esc(p.localidad) + (p.cartelCruzado ? ' · 🏷️ ' + esc(p.cartelCruzado) : '') + '</small></td>' +
-        '<td style="padding:0.55rem;font-weight:800;">' + (p.mostrarPrecio ? fmtMoney(p.precio, p.moneda) : esc(p.textoConsulta || 'Consultar')) + '</td>' +
-        '<td style="padding:0.55rem;font-size:0.78rem;">' + (p.destacada ? '⭐ Destacada<br>' : '') + (p.fechaCaducidad ? (expired ? '<span style="color:#dc2626;font-weight:800;">⛔ Caducada ' + esc(p.fechaCaducidad) + '</span>' : '⏱ Hasta ' + esc(p.fechaCaducidad)) : 'Sin caducidad') + '</td>' +
-        '<td style="padding:0.55rem;text-align:right;white-space:nowrap;">' +
-        '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.35rem 0.65rem;font-size:0.75rem;" data-edit-prop="' + esc(p.id) + '">✏️ Editar</button> ' +
-        '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.35rem 0.65rem;font-size:0.75rem;border-color:#dc2626;color:#dc2626;" data-del-prop="' + esc(p.id) + '">🗑</button>' +
-        '</td>' +
-        '</tr>'
-      );
-    }).join('');
+    var fotosPreview = renderPropFotosPreviewHtml(fotosList, ids.rmAttr);
+    var dlId = ids.prefix + '-ribbons-dl';
 
     return (
-      '<div style="display:grid;gap:1.1rem;">' +
-      '<div class="ms-sa-card">' +
-      '<h4 style="margin-top:0;">🏠 ' + (editing ? 'Editar Propiedad (' + esc(editing.codigo) + ')' : 'Publicar Nueva Propiedad') + '</h4>' +
-      '<form id="ms-inmo-prop-form" style="display:grid;gap:0.9rem;">' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.65rem;">' +
       '<div style="grid-column:span 2;"><label class="ms-sa-label">Título de la publicación *</label><input class="ms-sa-input" name="titulo" required value="' + esc(editing ? editing.titulo : '') + '" placeholder="Ej: Casa 3 dormitorios con pileta y garage doble"></div>' +
       '<div><label class="ms-sa-label">Operación (Pestaña) *</label><select class="ms-sa-select" name="operacion">' +
@@ -535,7 +509,7 @@
       '<div><label class="ms-sa-label">Moneda</label><select class="ms-sa-select" name="moneda"><option value="USD" ' + (!editing || editing.moneda === 'USD' ? 'selected' : '') + '>USD (Dólares)</option><option value="ARS" ' + (editing && editing.moneda === 'ARS' ? 'selected' : '') + '>ARS (Pesos)</option></select></div>' +
       '<div><label class="ms-sa-label">Precio</label><input type="number" class="ms-sa-input" name="precio" value="' + esc(editing ? editing.precio : 0) + '"></div>' +
       '<div><label class="ms-sa-label">Mostrar Precio o Consulta</label><select class="ms-sa-select" name="mostrarPrecio"><option value="1" ' + (!editing || editing.mostrarPrecio !== false ? 'selected' : '') + '>Mostrar Precio</option><option value="0" ' + (editing && editing.mostrarPrecio === false ? 'selected' : '') + '>Mostrar "Consultar"</option></select></div>' +
-      '<div><label class="ms-sa-label">Cartel Cruzado 1ra Foto</label><input list="ms-inmo-ribbons-dl" class="ms-sa-input" name="cartelCruzado" value="' + esc(editing ? editing.cartelCruzado : '') + '" placeholder="Ej: Nuevo Ingreso, Oportunidad..."><datalist id="ms-inmo-ribbons-dl">' +
+      '<div><label class="ms-sa-label">Cartel Cruzado 1ra Foto</label><input list="' + dlId + '" class="ms-sa-input" name="cartelCruzado" value="' + esc(editing ? editing.cartelCruzado : '') + '" placeholder="Ej: Nuevo Ingreso, Oportunidad..."><datalist id="' + dlId + '">' +
       etiquetas.map(function (et) { return '<option value="' + esc(et) + '">'; }).join('') +
       '</datalist></div>' +
       '<div><label class="ms-sa-label">Color Cartel Cruzado</label><input type="color" class="ms-sa-input" style="height:40px;padding:4px;" name="cartelColorBg" value="' + esc((editing && editing.cartelColorBg) || '#56D7A1') + '"></div>' +
@@ -614,16 +588,295 @@
       '<div style="padding:0.75rem;border:1.5px dashed #56D7A1;border-radius:12px;">' +
       '<label class="ms-sa-label">📷 Fotografías de la Propiedad (la 1ra lleva el Cartel Cruzado)</label>' +
       '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.5rem;">' +
-      '<input type="file" id="ms-inmo-prop-fotos-file" accept="image/*" multiple>' +
-      '<input class="ms-sa-input" id="ms-inmo-prop-foto-url" style="max-width:300px;" placeholder="O pegar URL https://...">' +
-      '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-inmo-add-foto-url">+ Agregar URL</button>' +
+      '<input type="file" id="' + ids.fileId + '" accept="image/*" multiple>' +
+      '<input class="ms-sa-input" id="' + ids.urlId + '" style="max-width:300px;" placeholder="O pegar URL https://...">' +
+      '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="' + ids.addUrlId + '">+ Agregar URL</button>' +
       '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;">' + (fotosPreview || '<small style="opacity:0.65;">Aún sin fotos cargadas.</small>') + '</div>' +
-      '</div>' +
+      '<div id="' + ids.previewId + '" style="display:flex;flex-wrap:wrap;gap:0.5rem;">' + fotosPreview + '</div>' +
+      '</div>'
+    );
+  }
 
+  function extractPropiedadPayloadFromForm(formEl, propId, fotosList) {
+    var fd = new FormData(formEl);
+    var chk = function (n) { var el = formEl.querySelector('[name="' + n + '"]'); return Boolean(el && el.checked); };
+    return {
+      id: propId || null,
+      titulo: fd.get('titulo'),
+      descripcion: fd.get('descripcion'),
+      operacion: fd.get('operacion'),
+      tipoPropiedad: fd.get('tipoPropiedad'),
+      ambito: fd.get('ambito'),
+      regimen: fd.get('regimen'),
+      estadoConstruccion: fd.get('estadoConstruccion'),
+      moneda: fd.get('moneda'),
+      precio: Number(fd.get('precio') || 0),
+      mostrarPrecio: fd.get('mostrarPrecio') !== '0',
+      cartelCruzado: fd.get('cartelCruzado'),
+      cartelColorBg: fd.get('cartelColorBg'),
+      fechaCaducidad: fd.get('fechaCaducidad') || null,
+      propietarioId: fd.get('propietarioId') || null,
+      destacada: chk('destacada'),
+      activa: chk('activa'),
+      mostrarDireccionExacta: chk('mostrarDireccionExacta'),
+      provincia: fd.get('provincia'),
+      localidad: fd.get('localidad'),
+      barrio: fd.get('barrio'),
+      direccion: fd.get('direccion'),
+      lat: fd.get('lat'),
+      lng: fd.get('lng'),
+      fotos: fotosList,
+      caracteristicas: {
+        cantidadHabitaciones: Number(fd.get('cantidadHabitaciones') || 0),
+        cantidadBanos: Number(fd.get('cantidadBanos') || 0),
+        cantidadVehiculosGarage: Number(fd.get('cantidadVehiculosGarage') || 0),
+        superficieTotalM2: fd.get('superficieTotalM2'),
+        superficieCubiertaM2: fd.get('superficieCubiertaM2'),
+        superficieHectareas: fd.get('superficieHectareas'),
+        tipoCalefaccion: fd.get('tipoCalefaccion'),
+        tipoRefrigeracion: fd.get('tipoRefrigeracion'),
+        pisoDepartamento: fd.get('pisoDepartamento'),
+        expensasMensualesArs: fd.get('expensasMensualesArs'),
+        garantiasSolicitadas: fd.get('garantiasSolicitadas'),
+        mesDeposito: fd.get('mesDeposito'),
+        ajusteContrato: fd.get('ajusteContrato'),
+        tieneGarage: chk('tieneGarage'),
+        garageCubierto: chk('garageCubierto'),
+        tienePileta: chk('tienePileta'),
+        tieneQuincho: chk('tieneQuincho'),
+        tieneCocina: chk('tieneCocina'),
+        tieneCocinaComedor: chk('tieneCocinaComedor'),
+        tieneLavadero: chk('tieneLavadero'),
+        tieneDependencias: chk('tieneDependencias'),
+        tieneLiving: chk('tieneLiving'),
+        tieneLivingComedor: chk('tieneLivingComedor'),
+        tienePlacares: chk('tienePlacares'),
+        esDepartamento: chk('esDepartamento'),
+        esInterno: chk('esInterno'),
+        tieneBalcon: chk('tieneBalcon'),
+        tieneAscensor: chk('tieneAscensor'),
+        permiteMascotas: chk('permiteMascotas'),
+        aptoCredito: chk('aptoCredito'),
+        amoblado: chk('amoblado')
+      }
+    };
+  }
+
+  function bindPropFotosControls(rootEl, fotosRefGetter, fotosRefSetter, ids) {
+    function refreshPreview() {
+      var prevEl = rootEl.querySelector('#' + ids.previewId);
+      if (!prevEl) return;
+      prevEl.innerHTML = renderPropFotosPreviewHtml(fotosRefGetter(), ids.rmAttr);
+      prevEl.querySelectorAll('[' + ids.rmAttr + ']').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = Number(btn.getAttribute(ids.rmAttr));
+          var list = fotosRefGetter().slice();
+          list.splice(idx, 1);
+          fotosRefSetter(list);
+          refreshPreview();
+        });
+      });
+    }
+
+    var fileInp = rootEl.querySelector('#' + ids.fileId);
+    if (fileInp) {
+      fileInp.addEventListener('change', async function () {
+        var files = Array.from(fileInp.files || []);
+        var list = fotosRefGetter().slice();
+        for (var i = 0; i < files.length; i++) {
+          var b64 = await readFileAsDataUrl(files[i]);
+          list.push(b64);
+        }
+        fileInp.value = '';
+        fotosRefSetter(list);
+        refreshPreview();
+      });
+    }
+
+    var addUrlBtn = rootEl.querySelector('#' + ids.addUrlId);
+    if (addUrlBtn) {
+      addUrlBtn.addEventListener('click', function () {
+        var inp = rootEl.querySelector('#' + ids.urlId);
+        if (inp && inp.value.trim()) {
+          var list = fotosRefGetter().slice();
+          list.push(inp.value.trim());
+          fotosRefSetter(list);
+          inp.value = '';
+          refreshPreview();
+        }
+      });
+    }
+
+    refreshPreview();
+  }
+
+  function openEditPropiedadModal(prop) {
+    if (!prop) return;
+    STATE.editingPropId = prop.id;
+    STATE.propEditDraftFotos = Array.isArray(prop.fotos) ? prop.fotos.slice() : [];
+
+    var dlg = document.getElementById('ms-inmo-prop-edit-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ms-inmo-prop-edit-dialog';
+      dlg.className = 'erp-dialog';
+      dlg.setAttribute('aria-labelledby', 'ms-inmo-prop-edit-dialog-title');
+      dlg.style.maxInlineSize = '1020px';
+      dlg.style.width = '96vw';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', function (ev) {
+        if (ev.target === dlg) {
+          STATE.editingPropId = null;
+          STATE.propEditDraftFotos = [];
+          dlg.close();
+        }
+      });
+      dlg.addEventListener('cancel', function () {
+        STATE.editingPropId = null;
+        STATE.propEditDraftFotos = [];
+      });
+    }
+
+    var modalIds = {
+      prefix: 'ms-inmo-prop-modal',
+      fileId: 'ms-inmo-prop-modal-fotos-file',
+      urlId: 'ms-inmo-prop-modal-foto-url',
+      addUrlId: 'ms-inmo-prop-modal-add-foto-url',
+      previewId: 'ms-inmo-prop-modal-fotos-preview',
+      rmAttr: 'data-rm-prop-modal-foto'
+    };
+
+    dlg.innerHTML =
+      '<form id="ms-inmo-prop-modal-form" class="dialog-form">' +
+        '<header class="dialog-header">' +
+          '<div class="dialog-title-wrap" style="flex-direction:column;align-items:flex-start;gap:0.2rem;">' +
+            '<span class="badge badge--gold">EDITAR PROPIEDAD · ' + esc(prop.codigo) + '</span>' +
+            '<h2 id="ms-inmo-prop-edit-dialog-title" style="margin:0;font-size:1.08rem;">🏠 ' + esc(prop.titulo || prop.codigo) + '</h2>' +
+          '</div>' +
+          '<button type="button" id="ms-inmo-prop-modal-close" class="btn-icon-close" aria-label="Cerrar ventana de edición">✕</button>' +
+        '</header>' +
+        '<div class="dialog-body" style="display:grid;gap:0.9rem;max-block-size:74vh;overflow-y:auto;">' +
+          '<div id="ms-inmo-prop-modal-alert" class="form-alert" role="alert" hidden style="margin:0;"></div>' +
+          buildPropiedadFormFieldsHtml(prop, STATE.propEditDraftFotos, modalIds) +
+        '</div>' +
+        '<footer class="dialog-footer" style="justify-content:flex-end;gap:0.6rem;">' +
+          '<button type="button" id="ms-inmo-prop-modal-cancel" class="ms-sa-btn ms-sa-btn--outline">Cancelar</button>' +
+          '<button type="submit" id="ms-inmo-prop-modal-save" class="ms-sa-btn">💾 Guardar Cambios</button>' +
+        '</footer>' +
+      '</form>';
+
+    var closeModal = function () {
+      STATE.editingPropId = null;
+      STATE.propEditDraftFotos = [];
+      if (dlg.open) dlg.close();
+    };
+
+    var btnX = dlg.querySelector('#ms-inmo-prop-modal-close');
+    var btnCancel = dlg.querySelector('#ms-inmo-prop-modal-cancel');
+    if (btnX) btnX.addEventListener('click', closeModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeModal);
+
+    bindPropFotosControls(
+      dlg,
+      function () { return STATE.propEditDraftFotos; },
+      function (next) { STATE.propEditDraftFotos = next; },
+      modalIds
+    );
+
+    var modalForm = dlg.querySelector('#ms-inmo-prop-modal-form');
+    if (modalForm) {
+      modalForm.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var saveBtn = dlg.querySelector('#ms-inmo-prop-modal-save');
+        var alertEl = dlg.querySelector('#ms-inmo-prop-modal-alert');
+        if (alertEl) alertEl.hidden = true;
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Guardando...';
+        }
+        try {
+          var res = await apiInmo('POST', {
+            action: 'save_propiedad',
+            propiedad: extractPropiedadPayloadFromForm(modalForm, prop.id, STATE.propEditDraftFotos)
+          });
+          if (res && res.ok) {
+            closeModal();
+            showToast(res.message || 'Propiedad actualizada correctamente.', false);
+            await reloadData(true);
+          } else {
+            if (alertEl) {
+              alertEl.textContent = (res && res.message) || 'Error guardando propiedad.';
+              alertEl.hidden = false;
+            }
+            if (saveBtn) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = '💾 Guardar Cambios';
+            }
+          }
+        } catch (_err) {
+          if (alertEl) {
+            alertEl.textContent = 'Error de conexión al guardar la propiedad.';
+            alertEl.hidden = false;
+          }
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = '💾 Guardar Cambios';
+          }
+        }
+      });
+    }
+
+    if (!dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  function renderPropiedadesView() {
+    var list = STATE.data.propiedades || [];
+
+    var filtered = list.filter(function (p) {
+      if (STATE.filterPropOp && p.operacion !== STATE.filterPropOp) return false;
+      if (STATE.searchProp) {
+        var q = STATE.searchProp.toLowerCase();
+        var hay = [p.codigo, p.titulo, p.barrio, p.localidad, p.cartelCruzado, p.tipoPropiedad].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    var rows = filtered.map(function (p) {
+      var expired = p.fechaCaducidad && p.fechaCaducidad < new Date().toISOString().slice(0, 10);
+      return (
+        '<tr style="border-bottom:1px solid #e2ecf0;">' +
+        '<td style="padding:0.55rem;"><strong>' + esc(p.codigo) + '</strong><br><span class="ms-sa-pill">' + esc(p.operacion) + '</span></td>' +
+        '<td style="padding:0.55rem;"><strong>' + esc(p.titulo) + '</strong><br><small>' + esc(p.tipoPropiedad) + ' · ' + esc(p.ambito) + ' · ' + esc(p.localidad) + (p.cartelCruzado ? ' · 🏷️ ' + esc(p.cartelCruzado) : '') + '</small></td>' +
+        '<td style="padding:0.55rem;font-weight:800;">' + (p.mostrarPrecio ? fmtMoney(p.precio, p.moneda) : esc(p.textoConsulta || 'Consultar')) + '</td>' +
+        '<td style="padding:0.55rem;font-size:0.78rem;">' + (p.destacada ? '⭐ Destacada<br>' : '') + (p.fechaCaducidad ? (expired ? '<span style="color:#dc2626;font-weight:800;">⛔ Caducada ' + esc(p.fechaCaducidad) + '</span>' : '⏱ Hasta ' + esc(p.fechaCaducidad)) : 'Sin caducidad') + '</td>' +
+        '<td style="padding:0.55rem;text-align:right;white-space:nowrap;">' +
+        '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.35rem 0.65rem;font-size:0.75rem;" data-edit-prop="' + esc(p.id) + '">✏️ Editar</button> ' +
+        '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.35rem 0.65rem;font-size:0.75rem;border-color:#dc2626;color:#dc2626;" data-del-prop="' + esc(p.id) + '">🗑</button>' +
+        '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    var inlineIds = {
+      prefix: 'ms-inmo-prop-new',
+      fileId: 'ms-inmo-prop-fotos-file',
+      urlId: 'ms-inmo-prop-foto-url',
+      addUrlId: 'ms-inmo-add-foto-url',
+      previewId: 'ms-inmo-prop-fotos-preview',
+      rmAttr: 'data-rm-prop-foto'
+    };
+
+    return (
+      '<div style="display:grid;gap:1.1rem;">' +
+      '<div class="ms-sa-card">' +
+      '<h4 style="margin-top:0;">🏠 Publicar Nueva Propiedad</h4>' +
+      '<form id="ms-inmo-prop-form" style="display:grid;gap:0.9rem;">' +
+      buildPropiedadFormFieldsHtml(null, STATE.propDraftFotos, inlineIds) +
       '<div style="display:flex;gap:0.5rem;">' +
       '<button type="submit" class="ms-sa-btn">💾 Guardar y Publicar Propiedad</button>' +
-      (editing ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-inmo-cancel-prop">Cancelar edición</button>' : '') +
       '</div>' +
       '</form>' +
       '</div>' +
@@ -1068,121 +1321,40 @@
     });
 
     // --- PROPIEDADES ---
-    var propFile = bodyEl.querySelector('#ms-inmo-prop-fotos-file');
-    if (propFile) {
-      propFile.addEventListener('change', async function () {
-        var files = Array.from(propFile.files || []);
-        for (var i = 0; i < files.length; i++) {
-          var b64 = await readFileAsDataUrl(files[i]);
-          STATE.propDraftFotos.push(b64);
-        }
-        renderWorkspace();
-      });
-    }
-    var addFotoUrlBtn = bodyEl.querySelector('#ms-inmo-add-foto-url');
-    if (addFotoUrlBtn) {
-      addFotoUrlBtn.addEventListener('click', function () {
-        var inp = bodyEl.querySelector('#ms-inmo-prop-foto-url');
-        if (inp && inp.value.trim()) {
-          STATE.propDraftFotos.push(inp.value.trim());
-          renderWorkspace();
-        }
-      });
-    }
-    bodyEl.querySelectorAll('[data-rm-prop-foto]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var idx = Number(btn.getAttribute('data-rm-prop-foto'));
-        STATE.propDraftFotos.splice(idx, 1);
-        renderWorkspace();
-      });
-    });
     var propForm = bodyEl.querySelector('#ms-inmo-prop-form');
     if (propForm) {
+      bindPropFotosControls(
+        propForm,
+        function () { return STATE.propDraftFotos; },
+        function (next) { STATE.propDraftFotos = next; },
+        {
+          fileId: 'ms-inmo-prop-fotos-file',
+          urlId: 'ms-inmo-prop-foto-url',
+          addUrlId: 'ms-inmo-add-foto-url',
+          previewId: 'ms-inmo-prop-fotos-preview',
+          rmAttr: 'data-rm-prop-foto'
+        }
+      );
       propForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
-        var fd = new FormData(propForm);
-        var chk = function (n) { var el = propForm.querySelector('[name="' + n + '"]'); return Boolean(el && el.checked); };
         var res = await apiInmo('POST', {
           action: 'save_propiedad',
-          propiedad: {
-            id: STATE.editingPropId,
-            titulo: fd.get('titulo'),
-            descripcion: fd.get('descripcion'),
-            operacion: fd.get('operacion'),
-            tipoPropiedad: fd.get('tipoPropiedad'),
-            ambito: fd.get('ambito'),
-            regimen: fd.get('regimen'),
-            estadoConstruccion: fd.get('estadoConstruccion'),
-            moneda: fd.get('moneda'),
-            precio: Number(fd.get('precio') || 0),
-            mostrarPrecio: fd.get('mostrarPrecio') !== '0',
-            cartelCruzado: fd.get('cartelCruzado'),
-            cartelColorBg: fd.get('cartelColorBg'),
-            fechaCaducidad: fd.get('fechaCaducidad') || null,
-            propietarioId: fd.get('propietarioId') || null,
-            destacada: chk('destacada'),
-            activa: chk('activa'),
-            mostrarDireccionExacta: chk('mostrarDireccionExacta'),
-            provincia: fd.get('provincia'),
-            localidad: fd.get('localidad'),
-            barrio: fd.get('barrio'),
-            direccion: fd.get('direccion'),
-            lat: fd.get('lat'),
-            lng: fd.get('lng'),
-            fotos: STATE.propDraftFotos,
-            caracteristicas: {
-              cantidadHabitaciones: Number(fd.get('cantidadHabitaciones') || 0),
-              cantidadBanos: Number(fd.get('cantidadBanos') || 0),
-              cantidadVehiculosGarage: Number(fd.get('cantidadVehiculosGarage') || 0),
-              superficieTotalM2: fd.get('superficieTotalM2'),
-              superficieCubiertaM2: fd.get('superficieCubiertaM2'),
-              superficieHectareas: fd.get('superficieHectareas'),
-              tipoCalefaccion: fd.get('tipoCalefaccion'),
-              tipoRefrigeracion: fd.get('tipoRefrigeracion'),
-              pisoDepartamento: fd.get('pisoDepartamento'),
-              expensasMensualesArs: fd.get('expensasMensualesArs'),
-              garantiasSolicitadas: fd.get('garantiasSolicitadas'),
-              mesDeposito: fd.get('mesDeposito'),
-              ajusteContrato: fd.get('ajusteContrato'),
-              tieneGarage: chk('tieneGarage'),
-              garageCubierto: chk('garageCubierto'),
-              tienePileta: chk('tienePileta'),
-              tieneQuincho: chk('tieneQuincho'),
-              tieneCocina: chk('tieneCocina'),
-              tieneCocinaComedor: chk('tieneCocinaComedor'),
-              tieneLavadero: chk('tieneLavadero'),
-              tieneDependencias: chk('tieneDependencias'),
-              tieneLiving: chk('tieneLiving'),
-              tieneLivingComedor: chk('tieneLivingComedor'),
-              tienePlacares: chk('tienePlacares'),
-              esDepartamento: chk('esDepartamento'),
-              esInterno: chk('esInterno'),
-              tieneBalcon: chk('tieneBalcon'),
-              tieneAscensor: chk('tieneAscensor'),
-              permiteMascotas: chk('permiteMascotas'),
-              aptoCredito: chk('aptoCredito'),
-              amoblado: chk('amoblado')
-            }
-          }
+          propiedad: extractPropiedadPayloadFromForm(propForm, null, STATE.propDraftFotos)
         });
         if (res && res.ok) {
-          STATE.editingPropId = null;
           STATE.propDraftFotos = [];
           showToast(res.message, false);
           await reloadData(true);
         } else showToast((res && res.message) || 'Error guardando propiedad', true);
       });
     }
-    var cancelProp = bodyEl.querySelector('#ms-inmo-cancel-prop');
-    if (cancelProp) cancelProp.addEventListener('click', function () { STATE.editingPropId = null; STATE.propDraftFotos = []; renderWorkspace(); });
     bodyEl.querySelectorAll('[data-edit-prop]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-edit-prop');
         var found = (STATE.data.propiedades || []).find(function (x) { return x.id === id; });
-        STATE.editingPropId = id;
-        STATE.propDraftFotos = found && Array.isArray(found.fotos) ? found.fotos.slice() : [];
-        renderWorkspace();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (found) {
+          openEditPropiedadModal(found);
+        }
       });
     });
     bodyEl.querySelectorAll('[data-del-prop]').forEach(function (btn) {
