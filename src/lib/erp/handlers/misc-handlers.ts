@@ -1768,6 +1768,68 @@ async function mirrorCrmActionToCasaNuevaIfNeeded(
   return;
 }
 
+function normalizeCrmGeoText(raw: unknown): string {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function isGlobalCrmMasterSession(
+  session: ReturnType<typeof extractErpSessionFromRequest>,
+  tenant: ErpTenantRecord
+): boolean {
+  if (!tenant.is_base || !session) return false;
+  const u = String(session.username || "").trim().toLowerCase();
+  const r = String(session.role || "").trim();
+  return u === "danielg" || u === "danielg@minisistema.com.ar" || r === "Administrador General";
+}
+
+function doesCrmReportBelongToTenantServer(
+  report: AnyObj,
+  tenant: ErpTenantRecord
+): boolean {
+  if (!report || typeof report !== "object") return false;
+  const currentSlug = String(tenant.slug || "minisistema").trim().toLowerCase();
+  const repSlug = String(report.tenantSlug || "").trim().toLowerCase();
+  if (repSlug) {
+    return repSlug === currentSlug;
+  }
+  const repMarca = normalizeCrmGeoText(report.marca);
+  const repSuc = normalizeCrmGeoText(report.sucursal);
+  const brandName = normalizeCrmGeoText(tenant.fantasy_name || tenant.business_name);
+  if (currentSlug === "casanueva") {
+    if (
+      repMarca.includes("casa nueva") ||
+      repMarca === "cn" ||
+      repSuc.includes("casa central") ||
+      repSuc.includes("casa nueva")
+    ) {
+      return true;
+    }
+    return !repMarca && !repSuc;
+  }
+  if (currentSlug === "paseoalberdi") {
+    return repMarca.includes("paseo") || repSuc.includes("paseo");
+  }
+  if (currentSlug === "minisistema") {
+    return repMarca.includes("minisistema") || repSuc.includes("minisistema");
+  }
+  return Boolean(brandName && (repMarca.includes(brandName) || repSuc.includes(brandName)));
+}
+
+function scopeCrmReportsForRequest(
+  reports: AnyObj[],
+  tenant: ErpTenantRecord,
+  session: ReturnType<typeof extractErpSessionFromRequest>
+): AnyObj[] {
+  if (isGlobalCrmMasterSession(session, tenant)) {
+    return reports;
+  }
+  return reports.filter((r) => doesCrmReportBelongToTenantServer(r, tenant));
+}
+
 export async function handleErpManualAi(
   req: NextRequest,
   tenant: ErpTenantRecord
@@ -1783,6 +1845,9 @@ export async function handleErpManualAi(
     return new NextResponse(null, { status: 204, headers: corsHeaders });
   }
 
+  const session = extractErpSessionFromRequest(req, tenant.slug);
+  const isGlobalMaster = isGlobalCrmMasterSession(session, tenant);
+
   const fallback = { updates: [] as AnyObj[] };
   const { payload: db } = await getTenantDoc<AnyObj>(
     tenant,
@@ -1794,12 +1859,13 @@ export async function handleErpManualAi(
   if (req.method === "GET") {
     const getAction = (req.nextUrl.searchParams.get("action") || "").trim();
     const { reports: mergedReports } = await getCentralCrmReports();
+    const scopedReports = scopeCrmReportsForRequest(mergedReports, tenant, session);
 
     if (getAction === "crm_reports") {
       return NextResponse.json(
         {
           ok: true,
-          reports: mergedReports,
+          reports: scopedReports,
         },
         { headers: corsHeaders }
       );
@@ -1827,7 +1893,7 @@ export async function handleErpManualAi(
       {
         ok: true,
         updates: db.updates,
-        crmReports: mergedReports,
+        crmReports: scopedReports,
       },
       { headers: corsHeaders }
     );
@@ -2017,7 +2083,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: newReport,
-          reports,
+          reports: scopeCrmReportsForRequest(reports, tenant, session),
         },
         { headers: corsHeaders }
       );
@@ -2029,6 +2095,9 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let changed = false;
       for (const item of batch) {
         if (!item || typeof item !== "object") continue;
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(item, tenant)) {
+          continue;
+        }
         const tTit = String(item.titulo || "").trim();
         const tDesc = String(item.descripcion || "").trim();
         if (!tTit && !tDesc) continue;
@@ -2095,12 +2164,18 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         );
       }
       return NextResponse.json(
-        { ok: true, reports },
+        { ok: true, reports: scopeCrmReportsForRequest(reports, tenant, session) },
         { headers: corsHeaders }
       );
     }
 
     if (action === "update_crm_report") {
+      if (session && !isGlobalMaster) {
+        return NextResponse.json(
+          { ok: false, message: "Solo el Administrador General puede gestionar reportes globales del CRM." },
+          { status: 403, headers: corsHeaders }
+        );
+      }
       const id = String(payload.id || "").trim();
       const codigo = String(payload.codigo || "").trim();
       const matchUsername = String(payload.username || "").trim().toLowerCase();
@@ -2224,13 +2299,19 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: updatedItem,
-          reports,
+          reports: scopeCrmReportsForRequest(reports, tenant, session),
         },
         { headers: corsHeaders }
       );
     }
 
     if (action === "queue_antigravity") {
+      if (session && !isGlobalMaster) {
+        return NextResponse.json(
+          { ok: false, message: "Solo el Administrador General puede enviar tickets a Antigravity." },
+          { status: 403, headers: corsHeaders }
+        );
+      }
       const id = String(payload.id || "").trim();
       const codigo = String(payload.codigo || "").trim();
       if (!id && !codigo) {
@@ -2293,7 +2374,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: queuedItem,
-          reports,
+          reports: scopeCrmReportsForRequest(reports, tenant, session),
         },
         { headers: corsHeaders }
       );
@@ -2319,6 +2400,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let confirmedItem: AnyObj | null = null;
       for (const rep of reports) {
         if (!rep || typeof rep !== "object") continue;
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, tenant)) continue;
         const isMatch =
           (id &&
             (String(rep.id || "") === id || String(rep.codigo || "") === id)) ||
@@ -2356,7 +2438,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: confirmedItem,
-          reports,
+          reports: scopeCrmReportsForRequest(reports, tenant, session),
         },
         { headers: corsHeaders }
       );
@@ -2388,6 +2470,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let reopenedItem: AnyObj | null = null;
       for (const rep of reports) {
         if (!rep || typeof rep !== "object") continue;
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, tenant)) continue;
         const isMatch =
           (id &&
             (String(rep.id || "") === id || String(rep.codigo || "") === id)) ||
@@ -2441,13 +2524,19 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: reopenedItem,
-          reports,
+          reports: scopeCrmReportsForRequest(reports, tenant, session),
         },
         { headers: corsHeaders }
       );
     }
 
     if (action === "delete_crm_report") {
+      if (session && !isGlobalMaster) {
+        return NextResponse.json(
+          { ok: false, message: "Solo el Administrador General puede eliminar tickets del CRM." },
+          { status: 403, headers: corsHeaders }
+        );
+      }
       const id = String(payload.id || "").trim();
       const { baseTenant, reports } = await getCentralCrmReports();
       const filtered = reports.filter(
@@ -2466,7 +2555,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       return NextResponse.json(
         {
           ok: true,
-          reports: filtered,
+          reports: scopeCrmReportsForRequest(filtered, tenant, session),
         },
         { headers: corsHeaders }
       );

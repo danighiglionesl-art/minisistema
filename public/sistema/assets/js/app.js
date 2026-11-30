@@ -1739,11 +1739,7 @@ function applyUserAllowedModules(user) {
   const btnGoCrm = document.getElementById('btn-reporte-go-crm');
   if (btnGoCrm) {
     btnGoCrm.hidden = false;
-    const hasCentralCrm =
-      isBaseTenant &&
-      (isGenAdmin ||
-        allowed.has('crm') ||
-        Array.from(allowed).some((k) => String(k || '').toLowerCase().startsWith('crm:')));
+    const hasCentralCrm = isBaseTenant && isGenAdmin;
     btnGoCrm.textContent = hasCentralCrm
       ? '📋 Ir al Módulo CRM (Bandeja Central)'
       : '📋 Ver Bandeja CRM del Equipo';
@@ -9594,6 +9590,7 @@ function recalcAllClientsFidelizacionPoints() {
         activos: 0,
         acumulados: 0,
         canjeados: 0,
+        descontadosNc: 0,
         vencidos: 0,
         porVencer30d: 0,
         proximoVencIso: null,
@@ -9637,6 +9634,8 @@ function recalcAllClientsFidelizacionPoints() {
       }
     } else if (tipo === 'CANJE') {
       st.canjeados += Math.abs(Math.round(Number(mov.puntos) || 0));
+    } else if (tipo === 'NOTA_CREDITO') {
+      st.descontadosNc += Math.abs(Math.round(Number(mov.puntos) || 0));
     }
   }
 
@@ -9652,8 +9651,8 @@ function recalcAllClientsFidelizacionPoints() {
     c.fechaAltaClubFmt = resolvedAltaIso ? formatIsoToDdMmYyyy(resolvedAltaIso) : '';
 
     if (st) {
-      c.puntosFidelizacion = st.activos;
-      c.puntosAcumuladosHist = st.acumulados;
+      c.puntosFidelizacion = Math.max(0, st.activos);
+      c.puntosAcumuladosHist = Math.max(0, st.acumulados - st.descontadosNc);
       c.puntosCanjeadosHist = st.canjeados;
       c.puntosVencidosHist = st.vencidos;
       c.puntosPorVencer30d = st.porVencer30d;
@@ -10085,18 +10084,45 @@ function updatePosFidelizacionStrip() {
   const importe = Number(document.getElementById('pos-importe-input')?.value || 0);
   const cli = STATE.clientes.find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
   const isClubMember = Boolean(cli && String(cli.codigo) !== '1');
+  const tipoCompVal = String(document.getElementById('pos-tipo-comp')?.value || 'Factura').trim();
+  const isNotaCredito = /cr[eé]dito/i.test(tipoCompVal);
 
-  const calc = isClubMember ? calcPointsFromPurchase(importe, pct) : { points: 0 };
+  const calc = isClubMember
+    ? (Array.isArray(STATE.factItems) && STATE.factItems.length > 0
+        ? calcPointsFromPosSaleItems(STATE.factItems, importe)
+        : calcPointsFromPurchase(importe, pct))
+    : { points: 0 };
   const currentPts = isClubMember ? (Number(cli.puntosFidelizacion) || 0) : 0;
-  const totalPts = currentPts + calc.points;
+  const totalPts = isNotaCredito
+    ? Math.max(0, currentPts - calc.points)
+    : currentPts + calc.points;
 
-  const ptsStr = `+${calc.points.toLocaleString('es-AR')} pts`;
+  const ptsStr = isNotaCredito
+    ? (calc.points > 0 ? `-${calc.points.toLocaleString('es-AR')} pts` : '0 pts')
+    : `+${calc.points.toLocaleString('es-AR')} pts`;
   const totalStr = `${totalPts.toLocaleString('es-AR')} pts`;
 
+  const actionLbl = document.getElementById('pos-fid-action-lbl');
+  if (actionLbl) {
+    actionLbl.textContent = isNotaCredito ? 'Esta Nota de Crédito resta:' : 'Esta compra suma:';
+  }
+
+  const stripEl = document.getElementById('pos-fid-strip');
+  if (stripEl) {
+    stripEl.style.borderColor = isNotaCredito ? 'rgba(220, 38, 38, 0.35)' : '';
+    stripEl.style.background = isNotaCredito ? 'rgba(254, 242, 242, 0.88)' : '';
+  }
+
   const prevEl = document.getElementById('pos-fid-points-preview');
-  if (prevEl) prevEl.textContent = ptsStr;
+  if (prevEl) {
+    prevEl.textContent = ptsStr;
+    prevEl.style.color = isNotaCredito && calc.points > 0 ? '#dc2626' : '';
+  }
   const prevEl2 = document.getElementById('pos-fid-pts-preview');
-  if (prevEl2) prevEl2.textContent = ptsStr;
+  if (prevEl2) {
+    prevEl2.textContent = ptsStr;
+    prevEl2.style.color = isNotaCredito && calc.points > 0 ? '#dc2626' : '';
+  }
 
   const totalEl = document.getElementById('pos-fid-total-pts');
   if (totalEl) totalEl.textContent = totalStr;
@@ -11039,7 +11065,9 @@ function renderFidClientMovementsTable(page = null) {
   const frag = document.createDocumentFragment();
   pageMovs.forEach((m) => {
     const tr = document.createElement('tr');
-    const isSuma = String(m.tipo || 'SUMA').toUpperCase() === 'SUMA';
+    const tipoMovUpper = String(m.tipo || 'SUMA').toUpperCase();
+    const isSuma = tipoMovUpper === 'SUMA';
+    const isNotaCreditoMov = tipoMovUpper === 'NOTA_CREDITO';
 
     const th = document.createElement('th');
     th.scope = 'row';
@@ -11055,7 +11083,9 @@ function renderFidClientMovementsTable(page = null) {
     tdTipo.dataset.label = 'Tipo';
     tdTipo.innerHTML = isSuma
       ? '<span class="badge badge--green">➕ SUMA COMPRA</span>'
-      : '<span class="badge badge--gold">🎁 CANJE PREMIO</span>';
+      : isNotaCreditoMov
+        ? '<span class="badge" style="background:rgba(220,38,38,0.14);color:#b91c1c;border:1px solid rgba(220,38,38,0.35);">↩️ NOTA DE CRÉDITO</span>'
+        : '<span class="badge badge--gold">🎁 CANJE PREMIO</span>';
     tr.appendChild(tdTipo);
 
     const tdDet = document.createElement('td');
@@ -11066,14 +11096,19 @@ function renderFidClientMovementsTable(page = null) {
     const tdMonto = document.createElement('td');
     tdMonto.dataset.label = 'Monto Compra';
     tdMonto.style.textAlign = 'right';
-    tdMonto.textContent = isSuma && Number(m.montoCompra) > 0 ? `$ ${formatArs(m.montoCompra)}` : '—';
+    tdMonto.textContent = isSuma && Number(m.montoCompra) > 0
+      ? `$ ${formatArs(m.montoCompra)}`
+      : isNotaCreditoMov && Number(m.montoCompra) > 0
+        ? `- $ ${formatArs(m.montoCompra)}`
+        : '—';
     tr.appendChild(tdMonto);
 
     const tdPts = document.createElement('td');
     tdPts.dataset.label = 'Puntos Mov.';
     tdPts.style.textAlign = 'right';
     const ptsNum = Math.round(Number(m.puntos) || 0);
-    tdPts.innerHTML = `<strong style="color:${ptsNum >= 0 ? 'var(--success)' : 'var(--gold-dark)'}; font-size:0.95rem;">${ptsNum >= 0 ? '+' : ''}${ptsNum.toLocaleString('es-AR')} pts</strong>`;
+    const ptsColor = ptsNum >= 0 ? 'var(--success)' : (isNotaCreditoMov ? '#dc2626' : 'var(--gold-dark)');
+    tdPts.innerHTML = `<strong style="color:${ptsColor}; font-size:0.95rem;">${ptsNum >= 0 ? '+' : ''}${ptsNum.toLocaleString('es-AR')} pts</strong>`;
     tr.appendChild(tdPts);
 
     const tdRest = document.createElement('td');
@@ -11085,12 +11120,14 @@ function renderFidClientMovementsTable(page = null) {
     const tdEst = document.createElement('td');
     tdEst.dataset.label = 'Estado';
     const est = String(m.estado || 'VIGENTE').toUpperCase();
-    if (!isSuma) {
+    if (isNotaCreditoMov) {
+      tdEst.innerHTML = '<span class="saldo-badge saldo-badge--deudor">DESCONTADO</span>';
+    } else if (!isSuma) {
       tdEst.innerHTML = '<span class="badge badge--gold">APLICADO</span>';
     } else if (est === 'VENCIDO') {
       tdEst.innerHTML = '<span class="saldo-badge saldo-badge--deudor">VENCIDO (+1 AÑO)</span>';
     } else if (Number(m.puntosRestantes) <= 0) {
-      tdEst.innerHTML = '<span class="badge">CONSUMIDO EN CANJE</span>';
+      tdEst.innerHTML = '<span class="badge">CONSUMIDO</span>';
     } else {
       tdEst.innerHTML = '<span class="badge badge--green">VIGENTE</span>';
     }
@@ -11113,7 +11150,9 @@ function renderFidClientMovementsTable(page = null) {
             saldoPuntos: client.puntosFidelizacion || 0,
             vencimiento: m.fechaVencimiento || ''
           })
-        : formatFidelizacionTemplate(STATE.fidelizacionConfig.plantillaCanje, {
+        : isNotaCreditoMov
+          ? `Hola ${client.nombre}, se descontaron ${Math.abs(ptsNum).toLocaleString('es-AR')} puntos por Nota de Crédito (${m.comprobante || 'NC'}). Saldo actual: ${(client.puntosFidelizacion || 0).toLocaleString('es-AR')} pts.`
+          : formatFidelizacionTemplate(STATE.fidelizacionConfig.plantillaCanje, {
             nombre: client.nombre,
             dni,
             producto: m.productoNombre || m.observacion || 'Producto Catálogo',
@@ -11262,6 +11301,143 @@ async function accreditClientPurchasePoints({
     renderFidOperacionesClientView();
   }
   return { ok: true, movement: newMov, pointsAdded: calc.points, newBalance: client.puntosFidelizacion };
+}
+
+async function deductClientCreditNotePoints({
+  clientId,
+  montoCompra,
+  comprobante = '',
+  comprobanteOrigen = '',
+  observacion = '',
+  items = null,
+  fechaIso = '',
+  rubroId = 0
+}) {
+  const client = STATE.clientes.find((c) => Number(c.id) === Number(clientId));
+  if (!client) return { ok: false, message: 'Cliente no encontrado.' };
+
+  const calc = Array.isArray(items) && items.length > 0
+    ? calcPointsFromPosSaleItems(items, montoCompra, fechaIso)
+    : calcPointsFromPurchase(montoCompra, null, rubroId, fechaIso);
+  if (calc.points <= 0) {
+    return { ok: false, message: 'El monto de la Nota de Crédito no alcanza para restar al menos 1 punto.' };
+  }
+
+  const dni = extractDisplayDni(client);
+  const now = new Date();
+  const fechaEmisionIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const fechaEmision = todayFormatted();
+  const hora = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const origMatch = /(\d{4}-\d{8})/.exec(String(comprobanteOrigen || '').toUpperCase());
+  const origNorm = origMatch ? origMatch[1] : '';
+
+  // Consumir localmente de los lotes SUMA del cliente (primero el lote del comprobante origen si existe, luego LIFO)
+  let porDescontar = calc.points;
+  if (origNorm) {
+    for (const mRef of STATE.movimientosFidelizacion) {
+      if (porDescontar <= 0) break;
+      if (!mRef || String(mRef.tipo || '').toUpperCase() !== 'SUMA') continue;
+      if (Number(mRef.clientId ?? mRef.cId ?? 0) !== Number(client.id)) continue;
+      if (!String(mRef.comprobante || '').toUpperCase().includes(origNorm)) continue;
+      const rem = Math.max(0, Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0)));
+      if (rem > 0) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+      }
+    }
+  }
+  if (porDescontar > 0) {
+    for (const mRef of STATE.movimientosFidelizacion) {
+      if (porDescontar <= 0) break;
+      if (!mRef || String(mRef.tipo || '').toUpperCase() !== 'SUMA') continue;
+      if (Number(mRef.clientId ?? mRef.cId ?? 0) !== Number(client.id)) continue;
+      const rem = Math.max(0, Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0)));
+      const vIso = String(mRef.fechaVencimientoIso || mRef.fechaVencIso || '2099-12-31');
+      if (rem > 0 && (!vIso || vIso >= fechaEmisionIso)) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+      }
+    }
+  }
+  const hasAnyLocalSuma = STATE.movimientosFidelizacion.some(
+    (mRef) => mRef && String(mRef.tipo || '').toUpperCase() === 'SUMA' && Number(mRef.clientId ?? mRef.cId ?? 0) === Number(client.id)
+  );
+  if (!hasAnyLocalSuma && porDescontar > 0) {
+    client.puntosFidelizacion = Math.max(0, Math.round(Number(client.puntosFidelizacion) || 0) - porDescontar);
+  }
+
+  let serverMov = null;
+  let alreadyExists = false;
+  try {
+    const res = await fetch('api/clientes.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'deduct_fidelizacion_nc_points',
+        cId: client.id,
+        idCliente: client.id,
+        clienteCodigo: client.codigo || '',
+        dni: client.nroDoc || dni || '',
+        montoCompra,
+        porcentaje: calc.pct,
+        porcentajeAplicado: calc.pct,
+        puntosManual: calc.points,
+        comprobante: comprobante || 'NOTA DE CRÉDITO',
+        comprobanteOrigen: comprobanteOrigen || '',
+        obs: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)} (-${calc.points} pts)`,
+        observacion: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)} (-${calc.points} pts)`
+      })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.ok && json.movement) {
+        serverMov = json.movement;
+        alreadyExists = Boolean(json.alreadyExists);
+        if (json.client && Number.isFinite(Number(json.client.puntosFidelizacion))) {
+          client.puntosFidelizacion = Math.max(0, Math.round(Number(json.client.puntosFidelizacion)));
+        }
+      }
+    }
+  } catch {}
+
+  const newMov = serverMov || {
+    id: STATE.movimientosFidelizacion.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1,
+    cId: client.id,
+    clientId: client.id,
+    dni: client.nroDoc || '',
+    clienteNombre: client.nombre,
+    tipo: 'NOTA_CREDITO',
+    fechaEmisionIso,
+    fechaEmision,
+    hora,
+    fechaVencIso: '',
+    fechaVencimientoIso: null,
+    fechaVencimiento: '-',
+    montoCompra: round2(montoCompra),
+    porcentajeAplicado: calc.pct,
+    puntos: -calc.points,
+    puntosRestantes: 0,
+    comprobante: comprobante || 'NOTA DE CRÉDITO',
+    comprobanteOrigen: comprobanteOrigen || '',
+    obs: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)}`,
+    observacion: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)}`,
+    estado: 'DESCONTADO'
+  };
+
+  if (!alreadyExists) {
+    STATE.movimientosFidelizacion.unshift(newMov);
+  } else if (serverMov && !STATE.movimientosFidelizacion.some((m) => Number(m.id) === Number(serverMov.id))) {
+    STATE.movimientosFidelizacion.unshift(newMov);
+  }
+  recalcAllClientsFidelizacionPoints();
+  saveLocalFidelizacionStore();
+  updateFidelizacionKpisAndSummary();
+  if (Number(STATE.fidSelectedClientId) === Number(client.id)) {
+    renderFidOperacionesClientView();
+  }
+  return { ok: true, movement: newMov, pointsDeducted: calc.points, newBalance: client.puntosFidelizacion };
 }
 
 async function redeemClientCatalogProduct({ clientId, artId, cantidad = 1, notify = true }) {
@@ -23045,6 +23221,7 @@ function initApp() {
       }
     }
     updateFactLetraAndNumber();
+    updatePosFidelizacionStrip();
     focusFirstCodeInput();
   });
   document.getElementById('pos-tipo-comp')?.addEventListener('change', () => {
@@ -23059,6 +23236,7 @@ function initApp() {
       }
     }
     updateFactLetraAndNumber();
+    updatePosFidelizacionStrip();
     focusFirstCodeInput();
   });
   document.getElementById('fact-lista-precio')?.addEventListener('change', () => {
@@ -25476,6 +25654,7 @@ function initApp() {
           totalIva,
           itemsCount: itemsSnapshot.length,
           items: itemsSnapshot,
+          ncSourceComprobante: STATE.pendingNcSourceRecord?.numeroCompleto || '',
           usuario: activeClosureUser.displayName,
           username: activeClosureUser.username,
           payment: {
@@ -25517,6 +25696,10 @@ function initApp() {
         const autoNotifyPts =
           canalPos !== 'NO_ENVIAR' &&
           (document.getElementById('pos-fid-auto-notify')?.checked === true || canalPos === 'WHATSAPP' || canalPos === 'EMAIL');
+
+        const ncSourceSnapshot = STATE.pendingNcSourceRecord
+          ? { ...STATE.pendingNcSourceRecord }
+          : null;
 
         saveCajasState();
         renderCajaPosView();
@@ -25653,26 +25836,43 @@ function initApp() {
         STATE.pendingServiceBillingContext = null;
 
         if (
-          tipoBase !== 'Nota de Crédito' &&
           selectedCliObj &&
           String(selectedCliObj.codigo) !== '1' &&
           importe > 0
         ) {
-          const compPrefix = tipoBase === 'Comprobante Interno' ? 'CI' : 'FA';
-          const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
-          // Encadenar después de Cta. Cte. para evitar escritura concurrente sobre clientes_db
-          ctaCtePromise.finally(() => {
-            accreditClientPurchasePoints({
-              clientId: selectedCliObj.id,
-              montoCompra: importe,
-              items: itemsSnapshot,
-              fechaIso,
-              comprobante: compFormatted,
-              observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
-              notify: autoSumarPts && autoNotifyPts,
-              canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
-            }).catch(() => {});
-          });
+          if (tipoBase === 'Nota de Crédito') {
+            const compFormattedNc = `NC ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
+            const origRefStr = ncSourceSnapshot?.numeroCompleto
+              ? `${ncSourceSnapshot.tipo || 'COMP.'} ${ncSourceSnapshot.numeroCompleto}`
+              : fullObs;
+            ctaCtePromise.finally(() => {
+              deductClientCreditNotePoints({
+                clientId: selectedCliObj.id,
+                montoCompra: importe,
+                items: itemsSnapshot,
+                fechaIso,
+                comprobante: compFormattedNc,
+                comprobanteOrigen: origRefStr,
+                observacion: `NOTA DE CRÉDITO POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})${ncSourceSnapshot?.numeroCompleto ? ` · REF. ${ncSourceSnapshot.numeroCompleto}` : ''}`
+              }).catch(() => {});
+            });
+          } else {
+            const compPrefix = tipoBase === 'Comprobante Interno' ? 'CI' : 'FA';
+            const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
+            // Encadenar después de Cta. Cte. para evitar escritura concurrente sobre clientes_db
+            ctaCtePromise.finally(() => {
+              accreditClientPurchasePoints({
+                clientId: selectedCliObj.id,
+                montoCompra: importe,
+                items: itemsSnapshot,
+                fechaIso,
+                comprobante: compFormatted,
+                observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
+                notify: autoSumarPts && autoNotifyPts,
+                canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
+              }).catch(() => {});
+            });
+          }
         }
       } finally {
         if (confirmBtn) confirmBtn.disabled = false;
@@ -77172,19 +77372,13 @@ function initApp() {
       if (uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey)) {
         return true;
       }
-      if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
-        return Boolean(window.__MS_HAS_MODULE_ACCESS__('crm', subKey || ''));
-      }
       return false;
     }
 
     function isCrmMasterAdminUser() {
       if (!isMiniSistemaBaseInstance()) return false;
       const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-      if (uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey)) {
-        return true;
-      }
-      return hasDelegatedCrmSubmodule('');
+      return uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey);
     }
 
     function getReportAttachments(report) {
@@ -77370,19 +77564,35 @@ function initApp() {
       return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
+    function getScopedCrmStorageKey() {
+      const pfx = String(ACTIVE_BRAND?.storagePrefix || 'ms_minisistema_');
+      if (isCrmMasterAdminUser()) {
+        return `${pfx}cn_erp_crm_reports_master_v2`;
+      }
+      const uKey = String(STATE.currentUser?.username || 'user').trim().toLowerCase() || 'user';
+      return `${pfx}cn_erp_crm_reports_v2_${uKey}`;
+    }
+
     function loadLocalCrmReports() {
       const combined = [];
       try {
-        const candidateKeys = [
-          CRM_LOCAL_STORAGE_KEY,
-          `${ACTIVE_BRAND?.storagePrefix || ''}cn_erp_crm_reports_v1`,
-          'pa_cn_erp_crm_reports_v1',
-          'ms_minisistema_cn_erp_crm_reports_v1'
-        ];
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.toLowerCase().includes('crm_reports') && !candidateKeys.includes(k)) {
-            candidateKeys.push(k);
+        const isMaster = isCrmMasterAdminUser();
+        const scopedKey = getScopedCrmStorageKey();
+        const candidateKeys = isMaster
+          ? [
+              scopedKey,
+              CRM_LOCAL_STORAGE_KEY,
+              `${ACTIVE_BRAND?.storagePrefix || ''}cn_erp_crm_reports_v1`,
+              'pa_cn_erp_crm_reports_v1',
+              'ms_minisistema_cn_erp_crm_reports_v1'
+            ]
+          : [scopedKey];
+        if (isMaster) {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.toLowerCase().includes('crm_reports') && !candidateKeys.includes(k)) {
+              candidateKeys.push(k);
+            }
           }
         }
         candidateKeys.forEach((k) => {
@@ -77394,7 +77604,9 @@ function initApp() {
             if (Array.isArray(parsed)) {
               parsed.forEach((it) => {
                 if (it && typeof it === 'object' && (it.titulo || it.descripcion)) {
-                  combined.push(it);
+                  if (isMaster || doesReportBelongToCurrentTeam(it)) {
+                    combined.push(it);
+                  }
                 }
               });
             }
@@ -77405,9 +77617,13 @@ function initApp() {
     }
 
     function saveLocalCrmReports(list) {
-      const arr = Array.isArray(list) ? list : [];
+      const isMaster = isCrmMasterAdminUser();
+      const arr = (Array.isArray(list) ? list : []).filter((it) =>
+        isMaster ? true : doesReportBelongToCurrentTeam(it)
+      );
+      const storageKey = getScopedCrmStorageKey();
       try {
-        localStorage.setItem(CRM_LOCAL_STORAGE_KEY, JSON.stringify(arr));
+        localStorage.setItem(storageKey, JSON.stringify(arr));
       } catch {
         // Si supera la cuota de localStorage por las capturas en base64, guardar los metadatos livianos
         try {
@@ -77422,7 +77638,7 @@ function initApp() {
                 }
               : it
           );
-          localStorage.setItem(CRM_LOCAL_STORAGE_KEY, JSON.stringify(lite));
+          localStorage.setItem(storageKey, JSON.stringify(lite));
         } catch {}
       }
     }
@@ -77478,6 +77694,7 @@ function initApp() {
     });
 
     function mountCasaNuevaCrmLocalBridgeIframes() {
+      if (!isCrmMasterAdminUser()) return;
       if (!window.location.hostname.includes('minisistema')) return;
       ['https://www.cn.com.ar', 'https://cn.com.ar'].forEach((originUrl, idx) => {
         const frameId = `cn-crm-local-bridge-frame-${idx}`;
@@ -77512,10 +77729,17 @@ function initApp() {
 
     let crmFetchInFlight = null;
     let crmLastFetchTs = 0;
+    let crmLastFetchUser = '';
 
     async function fetchCrmReportsFromServer(allowTopBridgeRedirect = true, forceRefresh = false) {
       if (!STATE.currentUser) {
         return crmReportsList;
+      }
+      const curUserKey = `${ACTIVE_BRAND?.slug || 'minisistema'}:${String(STATE.currentUser?.username || '').toLowerCase()}`;
+      if (crmLastFetchUser && crmLastFetchUser !== curUserKey) {
+        crmReportsList = [];
+        crmLastFetchTs = 0;
+        forceRefresh = true;
       }
       if (crmFetchInFlight) {
         return crmFetchInFlight;
@@ -77523,6 +77747,7 @@ function initApp() {
       if (!forceRefresh && crmLastFetchTs > 0 && Date.now() - crmLastFetchTs < 20000) {
         return crmReportsList;
       }
+      crmLastFetchUser = curUserKey;
 
       crmFetchInFlight = (async () => {
       const localCached = loadLocalCrmReports();
@@ -77592,6 +77817,7 @@ function initApp() {
 
       // En MiniSistema: si aún no hay reportes sincronizados desde el navegador local de www.cn.com.ar, ejecutar puente top-level una vez por sesión para rescatar reportes guardados en localStorage de cn.com.ar
       if (
+        isCrmMasterAdminUser() &&
         allowTopBridgeRedirect &&
         window.location.hostname.includes('minisistema') &&
         crmReportsList.length === 0
@@ -78661,6 +78887,12 @@ function initApp() {
           bc.textContent = canManageCrm
             ? 'CRM · Bandeja de Reportes de Mejoras y Problemas (Administrador General)'
             : 'CRM · Seguimiento de Reportes del Equipo';
+        }
+        const topbarInd = document.getElementById('topbar-caja-indicator');
+        if (topbarInd && !secCrmEl.hidden) {
+          topbarInd.textContent = canManageCrm
+            ? 'CRM · Reportes de Mejoras (Gestión General)'
+            : 'CRM · Reportes del Equipo';
         }
       }
 
