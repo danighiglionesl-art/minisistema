@@ -23,6 +23,7 @@ import {
 const RESERVED_SLUGS = new Set([
   "sistema",
   "carrito",
+  "instalar",
   "verificador",
   "cv",
   "asistencia",
