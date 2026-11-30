@@ -5378,7 +5378,9 @@
       .map((m) => {
         const pts = Number(m.puntos) || 0;
         const isPositive = pts >= 0;
-        const isCanje = String(m.tipo || '').toUpperCase() === 'CANJE' || pts < 0;
+        const tipoUpper = String(m.tipo || '').toUpperCase();
+        const isNotaCredito = tipoUpper === 'NOTA_CREDITO';
+        const isCanje = !isNotaCredito && (tipoUpper === 'CANJE' || pts < 0);
         const tkCode = m.nroTicketCanje || (isCanje ? `CJ-${String(m.id || 1).padStart(5, '0')}` : '');
         const isEntregado = String(m.estadoEntrega || (m.stockDescontado ? 'ENTREGADO' : 'PENDIENTE')).toUpperCase() === 'ENTREGADO';
         return `
@@ -5388,6 +5390,7 @@
               <div style="font-size:0.78rem; color:#71717a;">
                 Fecha: ${escapeHtml(m.fechaEmision || '')} ${escapeHtml(m.hora || '')}
                 ${m.fechaVencimiento && m.fechaVencimiento !== '-' ? ` · Vence: ${escapeHtml(m.fechaVencimiento)}` : ''}
+                ${isNotaCredito ? ' · <strong style="color:#dc2626;">↩️ Descuento por Nota de Crédito</strong>' : ''}
                 ${isCanje ? ` · <strong style="color:${isEntregado ? '#15803d' : '#b45309'};">${isEntregado ? '✅ Entregado' : '⏳ Pendiente de retiro en Supermercado'}</strong>` : ''}
               </div>
             </div>

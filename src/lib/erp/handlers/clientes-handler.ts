@@ -215,13 +215,14 @@ function recomputeClientFidTotals(db: AnyObj, clientIdx: number): {
   let vigentes = 0;
   let acumulados = 0;
   let canjeados = 0;
+  let descontadosNc = 0;
 
   for (const mRow of Array.isArray(db.movimientosFidelizacion) ? db.movimientosFidelizacion : []) {
     if (!mRow) continue;
     const mCid = getfidMovClientId(mRow);
     const mDoc = cleanDocDigits(mRow.dni);
     if (mCid !== cId && (!cDoc || cDoc.length < 6 || mDoc !== cDoc)) continue;
-    const t = String(mRow.tipo || "");
+    const t = String(mRow.tipo || "").toUpperCase();
     const p = Math.round(Number(mRow.puntos || 0));
     if (t === "SUMA" && p > 0) {
       acumulados += p;
@@ -232,13 +233,171 @@ function recomputeClientFidTotals(db: AnyObj, clientIdx: number): {
       }
     } else if (t === "CANJE") {
       canjeados += Math.abs(p);
+    } else if (t === "NOTA_CREDITO") {
+      descontadosNc += Math.abs(p);
     }
   }
 
-  cli.puntosFidelizacion = vigentes;
-  cli.puntosAcumuladosHist = acumulados;
+  cli.puntosFidelizacion = Math.max(0, vigentes);
+  cli.puntosAcumuladosHist = Math.max(0, acumulados - descontadosNc);
   cli.puntosCanjeadosHist = canjeados;
-  return { vigentes, acumulados, canjeados };
+  return { vigentes: cli.puntosFidelizacion, acumulados: cli.puntosAcumuladosHist, canjeados };
+}
+
+function applyFidelizacionNcDeductionToDb(
+  db: AnyObj,
+  clientIdx: number,
+  opts: {
+    puntosRestar: number;
+    montoNc: number;
+    porcentaje: number;
+    comprobante: string;
+    comprobanteOrigen?: string;
+    canalEnviado?: string;
+    obs?: string;
+    actor?: string;
+    fechaEmisionIso?: string;
+    fechaEmisionFmt?: string;
+    hora?: string;
+  }
+): { alreadyExists: boolean; movement: AnyObj; puntosEfectivos: number } {
+  const cliRef = db.clientes[clientIdx];
+  const cId = Number(cliRef?.id || 0);
+  const cDoc = cleanDocDigits(cliRef?.nroDoc);
+  const { iso: todayIso, fmt: todayFmt, hora: nowHora } = getArDateParts();
+  const fIso = opts.fechaEmisionIso || todayIso;
+  const fFmt = opts.fechaEmisionFmt || todayFmt;
+  const hora = opts.hora || nowHora;
+  const compUpper = toUpperUtf8(opts.comprobante || "NOTA DE CRÉDITO");
+  const origUpper = toUpperUtf8(opts.comprobanteOrigen || "");
+  const mComp = /(\d{4}-\d{8})/.exec(compUpper);
+  const compNormMatch = mComp ? mComp[1] : "";
+  const mOrig = /(\d{4}-\d{8})/.exec(origUpper);
+  const origNormMatch = mOrig ? mOrig[1] : "";
+
+  if (!Array.isArray(db.movimientosFidelizacion)) db.movimientosFidelizacion = [];
+
+  if (compNormMatch) {
+    const existingMov = db.movimientosFidelizacion.find(
+      (fm: AnyObj) =>
+        getfidMovClientId(fm) === cId &&
+        String(fm?.tipo || "").toUpperCase() === "NOTA_CREDITO" &&
+        String(fm?.comprobante || "").includes(compNormMatch)
+    );
+    if (existingMov) {
+      return {
+        alreadyExists: true,
+        movement: existingMov,
+        puntosEfectivos: Math.abs(Math.round(Number(existingMov.puntos || 0))),
+      };
+    }
+  }
+
+  let porDescontar = Math.max(0, Math.round(Number(opts.puntosRestar) || 0));
+  let descontadosDeLotes = 0;
+
+  // 1) Descontar primero del lote SUMA del comprobante original si está identificado
+  if (porDescontar > 0 && origNormMatch) {
+    for (const mRef of db.movimientosFidelizacion) {
+      if (porDescontar <= 0) break;
+      if (!mRef || String(mRef.tipo || "").toUpperCase() !== "SUMA") continue;
+      const mCid = getfidMovClientId(mRef);
+      const mDoc = cleanDocDigits(mRef.dni);
+      if (mCid !== cId && (!cDoc || cDoc.length < 6 || mDoc !== cDoc)) continue;
+      if (!String(mRef.comprobante || "").includes(origNormMatch)) continue;
+      const rem = Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0));
+      if (rem > 0) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosConsumidos = Math.round(Number(mRef.puntosConsumidos || 0)) + usar;
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+        descontadosDeLotes += usar;
+      }
+    }
+  }
+
+  // 2) Si aún restan puntos por descontar, consumir de los lotes vigentes más recientes (LIFO)
+  if (porDescontar > 0) {
+    for (let i = db.movimientosFidelizacion.length - 1; i >= 0 && porDescontar > 0; i--) {
+      const mRef = db.movimientosFidelizacion[i];
+      if (!mRef || String(mRef.tipo || "").toUpperCase() !== "SUMA") continue;
+      const mCid = getfidMovClientId(mRef);
+      const mDoc = cleanDocDigits(mRef.dni);
+      if (mCid !== cId && (!cDoc || cDoc.length < 6 || mDoc !== cDoc)) continue;
+      const rem = Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0));
+      const vIso = String(mRef.fechaVencIso ?? mRef.fechaVencimientoIso ?? "2099-12-31");
+      if (rem > 0 && (!vIso || vIso >= todayIso)) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosConsumidos = Math.round(Number(mRef.puntosConsumidos || 0)) + usar;
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+        descontadosDeLotes += usar;
+      }
+    }
+  }
+
+  // Resguardo para saldos iniciales sin lotes SUMA detallados
+  const hasAnySumaLot = db.movimientosFidelizacion.some(
+    (mRef: AnyObj) =>
+      mRef &&
+      String(mRef.tipo || "").toUpperCase() === "SUMA" &&
+      (getfidMovClientId(mRef) === cId || (cDoc.length >= 6 && cleanDocDigits(mRef.dni) === cDoc))
+  );
+  if (!hasAnySumaLot && porDescontar > 0) {
+    const prevSaldo = Math.max(0, Math.round(Number(cliRef.puntosFidelizacion || 0)));
+    const usarDirecto = Math.min(prevSaldo, porDescontar);
+    cliRef.puntosFidelizacion = Math.max(0, prevSaldo - usarDirecto);
+    descontadosDeLotes += usarDirecto;
+  }
+
+  const maxFid = db.movimientosFidelizacion.reduce(
+    (m: number, x: AnyObj) => Math.max(m, Number(x?.id || 0)),
+    0
+  );
+  const obsClean = toUpperUtf8(
+    opts.obs || `DESCUENTO POR NOTA DE CRÉDITO ${compUpper}`
+  );
+  const newFidMov: AnyObj = {
+    id: maxFid + 1,
+    cId,
+    clientId: cId,
+    clienteId: cId,
+    dni: cliRef.nroDoc || "",
+    clienteNombre: cliRef.nombre || "",
+    tipo: "NOTA_CREDITO",
+    fechaEmision: fFmt,
+    fechaEmisionIso: fIso,
+    hora,
+    fechaVencimiento: "-",
+    fechaVencIso: "",
+    fechaVencimientoIso: null,
+    montoCompra: round2(opts.montoNc || 0),
+    importeCompra: round2(opts.montoNc || 0),
+    porcentajeAplicado: opts.porcentaje,
+    puntos: -Math.max(0, Math.round(Number(opts.puntosRestar) || 0)),
+    puntosEfectivosRestados: descontadosDeLotes,
+    puntosConsumidos: 0,
+    puntosRestantes: 0,
+    comprobante: compUpper,
+    comprobanteOrigen: origUpper,
+    canalEnviado: toUpperUtf8(opts.canalEnviado || cliRef.canalFidelizacion || "POS"),
+    obs: obsClean,
+    observacion: obsClean,
+    estado: "DESCONTADO",
+    usuario: opts.actor || "sistema",
+  };
+
+  db.movimientosFidelizacion.push(newFidMov);
+  if (hasAnySumaLot) {
+    recomputeClientFidTotals(db, clientIdx);
+  }
+  cliRef.ultimoMovFidelizacion = fFmt;
+
+  return {
+    alreadyExists: false,
+    movement: newFidMov,
+    puntosEfectivos: descontadosDeLotes,
+  };
 }
 
 function grantClubFidelBonusPoints(
@@ -2008,6 +2167,104 @@ export async function handleErpClientes(
       });
     }
 
+    if (postAction === "deduct_fidelizacion_nc_points") {
+      let cId = Number(
+        payload.cId ?? payload.idCliente ?? payload.clienteId ?? payload.clientId ?? 0
+      );
+      const clienteCodigo = String(payload.clienteCodigo ?? payload.codigo ?? "").trim();
+      const dniRaw = String(
+        payload.dni ?? payload.nroDoc ?? payload.clienteDoc ?? ""
+      ).trim();
+      const montoNc = round2(payload.montoCompra ?? payload.montoNc ?? payload.importe ?? 0);
+      const porcentaje =
+        Number(payload.porcentaje || 0) > 0
+          ? Number(payload.porcentaje)
+          : Number(payload.porcentajeAplicado || 0) > 0
+            ? Number(payload.porcentajeAplicado)
+            : Number(db.fidelizacionConfig?.porcentajeCompra ?? 0.8);
+      const puntosManual =
+        payload.puntosManual !== undefined || payload.puntos !== undefined
+          ? Math.abs(Math.round(Number(payload.puntosManual ?? payload.puntos ?? 0)))
+          : 0;
+      const puntosRestar =
+        puntosManual > 0
+          ? puntosManual
+          : Math.max(0, Math.round(montoNc * (porcentaje / 100)));
+
+      if (puntosRestar <= 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: "El monto de la Nota de Crédito no alcanza para restar al menos 1 punto.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let clientIdx = -1;
+      if (cId > 0) {
+        clientIdx = db.clientes.findIndex((c: AnyObj) => {
+          const aliasIds = Array.isArray(c.aliasIds)
+            ? c.aliasIds.map((x: unknown) => Number(x))
+            : [];
+          return Number(c.id || 0) === cId || aliasIds.includes(cId);
+        });
+      }
+      if (clientIdx < 0 && clienteCodigo && clienteCodigo !== "1") {
+        clientIdx = db.clientes.findIndex((c: AnyObj) => {
+          const aliasCods = Array.isArray(c.aliasCodigos)
+            ? c.aliasCodigos.map((x: unknown) => String(x))
+            : [];
+          return String(c.codigo || "") === clienteCodigo || aliasCods.includes(clienteCodigo);
+        });
+      }
+      if (clientIdx < 0 && dniRaw) {
+        const tKeys = extractDocKeys(dniRaw);
+        clientIdx = db.clientes.findIndex((c: AnyObj) =>
+          hasDocIntersection(tKeys, extractDocKeys(c.nroDoc))
+        );
+      }
+
+      if (clientIdx < 0) {
+        return NextResponse.json(
+          { ok: false, message: "Cliente no encontrado." },
+          { status: 404 }
+        );
+      }
+
+      const cliRef = db.clientes[clientIdx];
+      const result = applyFidelizacionNcDeductionToDb(db, clientIdx, {
+        puntosRestar,
+        montoNc,
+        porcentaje,
+        comprobante: String(payload.comprobante || "NOTA DE CRÉDITO"),
+        comprobanteOrigen: String(payload.comprobanteOrigen || ""),
+        canalEnviado: String(
+          payload.canalEnviado ?? payload.canalNotificacion ?? cliRef.canalFidelizacion ?? "POS"
+        ),
+        obs: String(payload.obs ?? payload.observacion ?? ""),
+        actor,
+      });
+
+      if (result.alreadyExists) {
+        return NextResponse.json({
+          ok: true,
+          alreadyExists: true,
+          movement: result.movement,
+          movimiento: result.movement,
+          client: cliRef,
+        });
+      }
+
+      return commit("deduct_fidelizacion_nc_points", {
+        movement: result.movement,
+        movimiento: result.movement,
+        puntosRestados: puntosRestar,
+        puntosEfectivosRestados: result.puntosEfectivos,
+        client: cliRef,
+      });
+    }
+
     if (postAction === "deliver_fidelizacion_canje") {
       const targetMovId = Number(payload.movId ?? payload.id ?? payload.canjeId ?? 0);
       const targetMovIds = Array.isArray(payload.movIds)
@@ -2582,6 +2839,7 @@ export async function handleErpClientes(
       const targetNombre = toUpperUtf8(clientObj.nombre);
 
       const accreditedPvNros = new Set<string>();
+      const deductedNcPvNros = new Set<string>();
       let maxFidId = 0;
       for (const mf of db.movimientosFidelizacion) {
         const fid = Number(mf?.id || 0);
@@ -2592,9 +2850,13 @@ export async function handleErpClientes(
           mfCid === targetId ||
           (targetDoc.length >= 6 && mfDoc === targetDoc)
         ) {
-          if (mf?.tipo === "SUMA") {
+          const mfTipo = String(mf?.tipo || "").toUpperCase();
+          if (mfTipo === "SUMA") {
             const mC = /(\d{4}-\d{8})/.exec(String(mf.comprobante || ""));
             if (mC) accreditedPvNros.add(mC[1]);
+          } else if (mfTipo === "NOTA_CREDITO") {
+            const mNc = /(\d{4}-\d{8})/.exec(String(mf.comprobante || ""));
+            if (mNc) deductedNcPvNros.add(mNc[1]);
           }
         }
       }
@@ -2738,6 +3000,55 @@ export async function handleErpClientes(
                 accreditedPvNros.add(pvNro);
                 reconciledNewPoints = true;
               }
+            } else if (
+              targetCodigo !== "1" &&
+              isNotaCredito &&
+              !sale.origenOliver &&
+              importeVenta > 0 &&
+              !deductedNcPvNros.has(pvNro)
+            ) {
+              const { iso: todayIso, fmt: todayFmt, hora } = getArDateParts();
+              const fEmisionIso = String(sale.fechaIso || todayIso);
+              if (fEmisionIso >= "2026-11-30") {
+                const calcNcPts = calcSaleFidPointsWithRubroRules(
+                  db.fidelizacionConfig || {},
+                  importeVenta,
+                  Array.isArray(sale.items) ? sale.items : [],
+                  fEmisionIso
+                );
+                if (calcNcPts.points > 0) {
+                  const fhParts = String(sale.fechaHora || "").split(" ");
+                  const fEmisionFmt = fhParts[0] || todayFmt;
+                  const horaEmision = fhParts[1] || hora;
+                  const compLabelNc = `NC ${letraVenta} ${pvNro}`;
+                  const origRef = String(
+                    sale.ncSourceComprobante || sale.observacion || sale.obs || ""
+                  );
+                  const clientIdxLookup = db.clientes.findIndex(
+                    (c: AnyObj) => Number(c?.id || 0) === targetId
+                  );
+                  if (clientIdxLookup >= 0) {
+                    applyFidelizacionNcDeductionToDb(db, clientIdxLookup, {
+                      puntosRestar: calcNcPts.points,
+                      montoNc: importeVenta,
+                      porcentaje: calcNcPts.effectivePct,
+                      comprobante: compLabelNc,
+                      comprobanteOrigen: origRef,
+                      canalEnviado: toUpperUtf8(clientObj.canalFidelizacion || "POS"),
+                      obs: `NOTA DE CRÉDITO POS ${cajaLabel} ($ ${importeVenta.toLocaleString("es-AR", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })})`,
+                      actor: String(sale.usuario || actor),
+                      fechaEmisionIso: fEmisionIso,
+                      fechaEmisionFmt: fEmisionFmt,
+                      hora: horaEmision,
+                    });
+                    deductedNcPvNros.add(pvNro);
+                    reconciledNewPoints = true;
+                  }
+                }
+              }
             }
 
             misCompras.push({
@@ -2797,6 +3108,7 @@ export async function handleErpClientes(
       let puntosVigentes = 0;
       let puntosAcumHist = 0;
       let puntosCanjeHist = 0;
+      let puntosDescontadosNcHist = 0;
 
       for (const mf of db.movimientosFidelizacion) {
         if (!mf) continue;
@@ -2807,7 +3119,7 @@ export async function handleErpClientes(
           (targetDoc.length >= 6 && mfDoc === targetDoc)
         ) {
           movsFid.push(mf);
-          const tipo = String(mf.tipo || "");
+          const tipo = String(mf.tipo || "").toUpperCase();
           const pts = Math.round(Number(mf.puntos || 0));
           if (tipo === "SUMA" && pts > 0) {
             puntosAcumHist += pts;
@@ -2818,6 +3130,8 @@ export async function handleErpClientes(
             }
           } else if (tipo === "CANJE") {
             puntosCanjeHist += Math.abs(pts);
+          } else if (tipo === "NOTA_CREDITO") {
+            puntosDescontadosNcHist += Math.abs(pts);
           }
         }
       }
@@ -2830,8 +3144,8 @@ export async function handleErpClientes(
           Math.round(Number(clientObj.puntosAcumuladosHist || puntosVigentes))
         );
       }
-      clientObj.puntosFidelizacion = puntosVigentes;
-      clientObj.puntosAcumuladosHist = puntosAcumHist;
+      clientObj.puntosFidelizacion = Math.max(0, puntosVigentes);
+      clientObj.puntosAcumuladosHist = Math.max(0, puntosAcumHist - puntosDescontadosNcHist);
       clientObj.puntosCanjeadosHist = puntosCanjeHist;
 
       if (reconciledNewPoints) {
