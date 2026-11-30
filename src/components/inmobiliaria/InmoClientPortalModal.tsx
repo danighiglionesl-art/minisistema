@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   InmoClienteRecord,
   InmoContratoRecord,
   InmoCuotaContratoRecord,
+  InmoGaranteRecord,
 } from "@/lib/erp/inmobiliaria-types";
 
 interface PaisItem {
@@ -64,11 +65,83 @@ function fmtMoney(val: number, moneda: "ARS" | "USD"): string {
   return `$ ${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
 }
 
+interface GaranteDraft {
+  id: string;
+  fotoUrl: string;
+  fotoBase64: string;
+  apellidos: string;
+  nombres: string;
+  tipoDoc: string;
+  nroDoc: string;
+  cuitCuil: string;
+  fechaNacimiento: string;
+  estadoCivil: string;
+  nacionalidad: string;
+  pais: string;
+  provincia: string;
+  localidad: string;
+  cp: string;
+  domicilioCalle: string;
+  domicilioNumero: string;
+  domicilioPiso: string;
+  domicilioDpto: string;
+  domicilioEdificio: string;
+  domicilioTorre: string;
+  domicilioBarrio: string;
+  waCountryIdx: number;
+  whatsappNumero: string;
+  telefonoAlternativo: string;
+  email: string;
+}
+
+async function compressAvatarFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("No se pudo leer la imagen seleccionada."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("El archivo seleccionado no es una imagen válida."));
+      img.onload = () => {
+        const maxSide = 400;
+        let w = img.width;
+        let h = img.height;
+        if (w > h && w > maxSide) {
+          h = Math.round((h * maxSide) / w);
+          w = maxSide;
+        } else if (h >= w && h > maxSide) {
+          w = Math.round((w * maxSide) / h);
+          h = maxSide;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, w);
+        canvas.height = Math.max(1, h);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result || ""));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function getInitials(nombres?: string, apellidos?: string): string {
+  const a = (nombres || "").trim().slice(0, 1);
+  const b = (apellidos || "").trim().slice(0, 1);
+  return (a + b).toUpperCase() || "CL";
+}
+
 export default function InmoClientPortalModal(props: InmoClientPortalModalProps) {
   const [authTab, setAuthTab] = useState<"login" | "register" | "recover">("login");
-  const [dashTab, setDashTab] = useState<"vigente" | "pasado" | "futuro" | "perfil">("vigente");
+  const [dashTab, setDashTab] = useState<"vigente" | "pasado" | "futuro" | "perfil" | "garantes">("vigente");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; isErr: boolean } | null>(null);
+  const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const garantePhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Login form
   const [loginEmail, setLoginEmail] = useState("");
@@ -83,7 +156,10 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
   const [recCode, setRecCode] = useState("");
   const [recNewPass, setRecNewPass] = useState("");
 
-  // Register / Profile form (mismos campos que el resto de portales + cascada localidad/provincia/WA)
+  // Register / Profile form (todos los campos requeridos para contratos + foto de perfil)
+  const [fotoUrl, setFotoUrl] = useState("");
+  const [pendingFotoBase64, setPendingFotoBase64] = useState("");
+  const [resetFotoToGoogle, setResetFotoToGoogle] = useState(false);
   const [apellidos, setApellidos] = useState("");
   const [nombres, setNombres] = useState("");
   const [tipoDoc, setTipoDoc] = useState("DNI");
@@ -100,21 +176,75 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
   const [domicilioNumero, setDomicilioNumero] = useState("");
   const [domicilioPiso, setDomicilioPiso] = useState("");
   const [domicilioDpto, setDomicilioDpto] = useState("");
+  const [domicilioEdificio, setDomicilioEdificio] = useState("");
+  const [domicilioTorre, setDomicilioTorre] = useState("");
   const [domicilioBarrio, setDomicilioBarrio] = useState("");
   const [waCountryIdx, setWaCountryIdx] = useState(0);
   const [whatsappNumero, setWhatsappNumero] = useState("");
   const [telefonoAlternativo, setTelefonoAlternativo] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
+
+  // Garantes (múltiples garantes con los mismos datos de contrato)
+  const [garantes, setGarantes] = useState<InmoGaranteRecord[]>([]);
+  const [editingGaranteId, setEditingGaranteId] = useState<string | null>(null);
+  const makeEmptyGarante = (): GaranteDraft => ({
+    id: "",
+    fotoUrl: "",
+    fotoBase64: "",
+    apellidos: "",
+    nombres: "",
+    tipoDoc: "DNI",
+    nroDoc: "",
+    cuitCuil: "",
+    fechaNacimiento: "",
+    estadoCivil: "Soltero/a",
+    nacionalidad: "ARGENTINA",
+    pais: "ARGENTINA",
+    provincia: props.defaultProvincia || "CÓRDOBA",
+    localidad: props.defaultLocalidad || "RÍO CUARTO",
+    cp: props.defaultCp || "5800",
+    domicilioCalle: "",
+    domicilioNumero: "",
+    domicilioPiso: "",
+    domicilioDpto: "",
+    domicilioEdificio: "",
+    domicilioTorre: "",
+    domicilioBarrio: "",
+    waCountryIdx: 0,
+    whatsappNumero: "",
+    telefonoAlternativo: "",
+    email: "",
+  });
+  const [garDraft, setGarDraft] = useState<GaranteDraft>(makeEmptyGarante);
 
   // Contrato seleccionado para ver PDF / Cuenta Corriente
   const [selectedContractId, setSelectedContractId] = useState<string>("");
   const [payingCuotaId, setPayingCuotaId] = useState<string>("");
 
-  // Sincronizar campos de perfil cuando hay cliente logueado
+  // Auto-ocultar mensajes de éxito tras 4 segundos para que no queden pegados en pantalla
+  useEffect(() => {
+    if (!msg || msg.isErr) return;
+    const t = setTimeout(() => setMsg(null), 4000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  // Limpiar mensajes al abrir/cerrar el modal
+  useEffect(() => {
+    if (!props.open) {
+      setMsg(null);
+      setEditingGaranteId(null);
+    }
+  }, [props.open]);
+
+  // Sincronizar campos de perfil y garantes cuando hay cliente logueado
   useEffect(() => {
     if (!props.loggedClient) return;
     const c = props.loggedClient;
+    setFotoUrl(c.fotoUrl || c.googlePhotoUrl || "");
+    setPendingFotoBase64("");
+    setResetFotoToGoogle(false);
     setApellidos(c.apellidos || "");
     setNombres(c.nombres || "");
     setTipoDoc(c.tipoDoc || "DNI");
@@ -131,6 +261,8 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     setDomicilioNumero(c.domicilioNumero || "");
     setDomicilioPiso(c.domicilioPiso || "");
     setDomicilioDpto(c.domicilioDpto || "");
+    setDomicilioEdificio(c.domicilioEdificio || "");
+    setDomicilioTorre(c.domicilioTorre || "");
     setDomicilioBarrio(c.domicilioBarrio || "");
     const wIdx = WHATSAPP_COUNTRIES.findIndex(
       (w) => w.prefix === c.whatsappPrefijo || w.country === c.whatsappPais
@@ -138,6 +270,8 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     if (wIdx >= 0) setWaCountryIdx(wIdx);
     setWhatsappNumero(c.whatsappNumero || "");
     setTelefonoAlternativo(c.telefonoAlternativo || "");
+    setProfileEmail(c.email || "");
+    setGarantes(Array.isArray(c.garantes) ? c.garantes : []);
   }, [props.loggedClient, props.defaultProvincia, props.defaultLocalidad, props.defaultCp]);
 
   const resolvedGoogleClientId =
@@ -298,6 +432,11 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     return props.catalogs.localidadesPorProvincia[provincia] || [];
   }, [pais, provincia, props.catalogs.localidadesPorProvincia]);
 
+  const garLocalidadesDisponibles = useMemo(() => {
+    if (garDraft.pais !== "ARGENTINA") return [];
+    return props.catalogs.localidadesPorProvincia[garDraft.provincia] || [];
+  }, [garDraft.pais, garDraft.provincia, props.catalogs.localidadesPorProvincia]);
+
   useEffect(() => {
     if (pais !== "ARGENTINA") return;
     const list = props.catalogs.localidadesPorProvincia[provincia] || [];
@@ -392,6 +531,8 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
           domicilioNumero,
           domicilioPiso,
           domicilioDpto,
+          domicilioEdificio,
+          domicilioTorre,
           domicilioBarrio,
           whatsappPais: wa.country,
           whatsappPrefijo: wa.prefix,
@@ -464,42 +605,83 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     }
   };
 
+  const handleProfilePhotoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      setFotoUrl(dataUrl);
+      setPendingFotoBase64(dataUrl);
+      setResetFotoToGoogle(false);
+      setMsg(null);
+    } catch (err: any) {
+      setMsg({ text: err?.message || "No se pudo procesar la foto.", isErr: true });
+    }
+  };
+
+  const handleGarantePhotoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      setGarDraft((prev) => ({ ...prev, fotoUrl: dataUrl, fotoBase64: dataUrl }));
+      setMsg(null);
+    } catch (err: any) {
+      setMsg({ text: err?.message || "No se pudo procesar la foto del garante.", isErr: true });
+    }
+  };
+
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
     const wa = WHATSAPP_COUNTRIES[waCountryIdx] || WHATSAPP_COUNTRIES[0];
     try {
+      const payload: Record<string, unknown> = {
+        action: "client_update_profile",
+        apellidos,
+        nombres,
+        tipoDoc,
+        nroDoc,
+        cuitCuil,
+        fechaNacimiento,
+        estadoCivil,
+        nacionalidad,
+        pais,
+        provincia,
+        localidad,
+        cp,
+        domicilioCalle,
+        domicilioNumero,
+        domicilioPiso,
+        domicilioDpto,
+        domicilioEdificio,
+        domicilioTorre,
+        domicilioBarrio,
+        whatsappPais: wa.country,
+        whatsappPrefijo: wa.prefix,
+        whatsappNumero,
+        telefonoAlternativo,
+        email: profileEmail,
+      };
+      if (resetFotoToGoogle) {
+        payload.resetFotoToGoogle = true;
+      } else if (pendingFotoBase64) {
+        payload.fotoBase64 = pendingFotoBase64;
+      } else {
+        payload.fotoUrl = fotoUrl;
+      }
       const res = await fetch(`/api/inmobiliaria?tenant=${encodeURIComponent(props.tenantSlug)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "client_update_profile",
-          apellidos,
-          nombres,
-          tipoDoc,
-          nroDoc,
-          cuitCuil,
-          fechaNacimiento,
-          estadoCivil,
-          nacionalidad,
-          pais,
-          provincia,
-          localidad,
-          cp,
-          domicilioCalle,
-          domicilioNumero,
-          domicilioPiso,
-          domicilioDpto,
-          domicilioBarrio,
-          whatsappPais: wa.country,
-          whatsappPrefijo: wa.prefix,
-          whatsappNumero,
-          telefonoAlternativo,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
+        setPendingFotoBase64("");
+        setResetFotoToGoogle(false);
         props.onSessionUpdate(data.client, props.loggedContracts);
         setMsg({ text: "Tus datos personales fueron actualizados correctamente.", isErr: false });
       } else {
@@ -508,6 +690,127 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     } finally {
       setBusy(false);
     }
+  };
+
+  const persistGarantesList = async (nextList: Array<Record<string, unknown>>, successText: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/inmobiliaria?tenant=${encodeURIComponent(props.tenantSlug)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "client_save_garantes",
+          garantes: nextList,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        props.onSessionUpdate(data.client, props.loggedContracts);
+        setGarantes(Array.isArray(data.garantes) ? data.garantes : []);
+        setEditingGaranteId(null);
+        setMsg({ text: successText, isErr: false });
+      } else {
+        setMsg({ text: data.message || "Error al guardar los garantes.", isErr: true });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openNewGaranteForm = () => {
+    setMsg(null);
+    setGarDraft(makeEmptyGarante());
+    setEditingGaranteId("__new__");
+  };
+
+  const openEditGaranteForm = (g: InmoGaranteRecord) => {
+    setMsg(null);
+    const wIdx = WHATSAPP_COUNTRIES.findIndex(
+      (w) => w.prefix === g.whatsappPrefijo || w.country === g.whatsappPais
+    );
+    setGarDraft({
+      id: g.id,
+      fotoUrl: g.fotoUrl || "",
+      fotoBase64: "",
+      apellidos: g.apellidos || "",
+      nombres: g.nombres || "",
+      tipoDoc: g.tipoDoc || "DNI",
+      nroDoc: g.nroDoc || "",
+      cuitCuil: g.cuitCuil || "",
+      fechaNacimiento: g.fechaNacimiento || "",
+      estadoCivil: g.estadoCivil || "Soltero/a",
+      nacionalidad: g.nacionalidad || "ARGENTINA",
+      pais: g.pais || "ARGENTINA",
+      provincia: g.provincia || props.defaultProvincia || "CÓRDOBA",
+      localidad: g.localidad || props.defaultLocalidad || "RÍO CUARTO",
+      cp: g.cp || props.defaultCp || "5800",
+      domicilioCalle: g.domicilioCalle || "",
+      domicilioNumero: g.domicilioNumero || "",
+      domicilioPiso: g.domicilioPiso || "",
+      domicilioDpto: g.domicilioDpto || "",
+      domicilioEdificio: g.domicilioEdificio || "",
+      domicilioTorre: g.domicilioTorre || "",
+      domicilioBarrio: g.domicilioBarrio || "",
+      waCountryIdx: wIdx >= 0 ? wIdx : 0,
+      whatsappNumero: g.whatsappNumero || "",
+      telefonoAlternativo: g.telefonoAlternativo || "",
+      email: g.email || "",
+    });
+    setEditingGaranteId(g.id);
+  };
+
+  const handleSaveGaranteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!garDraft.apellidos.trim() || !garDraft.nombres.trim()) {
+      setMsg({ text: "Completá Apellido(s) y Nombre(s) del garante.", isErr: true });
+      return;
+    }
+    const wa = WHATSAPP_COUNTRIES[garDraft.waCountryIdx] || WHATSAPP_COUNTRIES[0];
+    const itemPayload: Record<string, unknown> = {
+      id: editingGaranteId && editingGaranteId !== "__new__" ? editingGaranteId : "",
+      fotoUrl: garDraft.fotoBase64 ? "" : garDraft.fotoUrl,
+      fotoBase64: garDraft.fotoBase64 || "",
+      apellidos: garDraft.apellidos.trim(),
+      nombres: garDraft.nombres.trim(),
+      tipoDoc: garDraft.tipoDoc,
+      nroDoc: garDraft.nroDoc.trim(),
+      cuitCuil: garDraft.cuitCuil.trim(),
+      fechaNacimiento: garDraft.fechaNacimiento,
+      estadoCivil: garDraft.estadoCivil,
+      nacionalidad: garDraft.nacionalidad,
+      pais: garDraft.pais,
+      provincia: garDraft.provincia,
+      localidad: garDraft.localidad,
+      cp: garDraft.cp.trim(),
+      domicilioCalle: garDraft.domicilioCalle.trim(),
+      domicilioNumero: garDraft.domicilioNumero.trim(),
+      domicilioPiso: garDraft.domicilioPiso.trim(),
+      domicilioDpto: garDraft.domicilioDpto.trim(),
+      domicilioEdificio: garDraft.domicilioEdificio.trim(),
+      domicilioTorre: garDraft.domicilioTorre.trim(),
+      domicilioBarrio: garDraft.domicilioBarrio.trim(),
+      whatsappPais: wa.country,
+      whatsappPrefijo: wa.prefix,
+      whatsappNumero: garDraft.whatsappNumero.trim(),
+      telefonoAlternativo: garDraft.telefonoAlternativo.trim(),
+      email: garDraft.email.trim(),
+    };
+    const isEdit = Boolean(editingGaranteId && editingGaranteId !== "__new__");
+    const nextList = isEdit
+      ? garantes.map((g) => (g.id === editingGaranteId ? itemPayload : (g as unknown as Record<string, unknown>)))
+      : [...garantes.map((g) => g as unknown as Record<string, unknown>), itemPayload];
+    await persistGarantesList(
+      nextList,
+      isEdit ? "Datos del garante actualizados correctamente." : "Garante agregado correctamente."
+    );
+  };
+
+  const handleDeleteGarante = async (garId: string) => {
+    const nextList = garantes
+      .filter((g) => g.id !== garId)
+      .map((g) => g as unknown as Record<string, unknown>);
+    await persistGarantesList(nextList, "Garante eliminado correctamente.");
   };
 
   const handleLogout = async () => {
@@ -608,6 +911,9 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     </svg>
   );
 
+  const activeAvatarUrl =
+    fotoUrl || props.loggedClient?.fotoUrl || props.loggedClient?.googlePhotoUrl || "";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1F1F]/75 p-3 backdrop-blur-sm sm:p-5"
@@ -615,32 +921,55 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative max-h-[92dvh] w-full ${modalWidthClass} overflow-y-auto rounded-3xl border bg-[#FFFFFF] p-6 text-[#1F1F1F] shadow-2xl sm:p-8`}
-        style={{ borderColor: `color-mix(in srgb, ${accent} 38%, transparent)` }}
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-3xl border bg-[#FFFFFF] text-[#1F1F1F] shadow-2xl ${modalWidthClass}`}
+        style={{ borderColor: `color-mix(in srgb, ${accent} 42%, transparent)` }}
       >
-        {/* BORDE SUPERIOR FIJO Y LIMPIO (ESTILO REIKIONLINE CON COLORES DE LA INMOBILIARIA) */}
+        {/* ENCABEZADO FIJO SIN SUPERPOSICIÓN */}
         <div
-          className="sticky top-0 z-20 -mx-6 -mt-6 rounded-t-3xl border-b bg-[#FFFFFF]/95 px-6 pt-5 pb-4 backdrop-blur-md shadow-xs sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-6 sm:pb-4"
-          style={{ borderColor: `color-mix(in srgb, ${primary} 12%, transparent)` }}
+          className="shrink-0 border-b bg-[#FFFFFF] px-5 pt-5 pb-4 sm:px-8 sm:pt-6 sm:pb-4"
+          style={{ borderColor: `color-mix(in srgb, ${primary} 14%, transparent)` }}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div
-                className="shrink-0 overflow-hidden rounded-2xl p-1.5 shadow-sm"
-                style={{ backgroundColor: primary }}
-              >
-                {props.logo1x1Url ? (
-                  <img
-                    src={props.logo1x1Url}
-                    alt={props.fantasyName}
-                    className="h-10 w-10 object-contain"
-                  />
-                ) : (
-                  <div className="flex h-10 w-10 items-center justify-center text-sm font-black text-[#FFFFFF]">
-                    {(props.fantasyName || "I").slice(0, 1).toUpperCase()}
-                  </div>
-                )}
-              </div>
+              {props.loggedClient ? (
+                <div
+                  className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 shadow-sm"
+                  style={{
+                    backgroundColor: primary,
+                    borderColor: accent,
+                  }}
+                >
+                  {activeAvatarUrl ? (
+                    <img
+                      src={activeAvatarUrl}
+                      alt={`${props.loggedClient.nombres} ${props.loggedClient.apellidos}`}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-sm font-black text-[#FFFFFF]">
+                      {getInitials(props.loggedClient.nombres, props.loggedClient.apellidos)}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className="shrink-0 overflow-hidden rounded-2xl p-1.5 shadow-sm"
+                  style={{ backgroundColor: primary }}
+                >
+                  {props.logo1x1Url ? (
+                    <img
+                      src={props.logo1x1Url}
+                      alt={props.fantasyName}
+                      className="h-10 w-10 object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center text-sm font-black text-[#FFFFFF]">
+                      {(props.fantasyName || "I").slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              )}
               <div>
                 <h2 className="text-lg font-bold leading-tight sm:text-xl" style={{ color: primary }}>
                   {props.loggedClient
@@ -663,10 +992,10 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
                   type="button"
                   onClick={handleLogout}
                   title="Salir"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors hover:bg-[#FAF8F6]"
-                  style={{ borderColor: `color-mix(in srgb, ${primary} 22%, transparent)`, color: primary }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold shadow-xs transition-all hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
+                  style={{ borderColor: `color-mix(in srgb, ${primary} 35%, transparent)`, color: primary }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                     <polyline points="16 17 21 12 16 7" />
                     <line x1="21" y1="12" x2="9" y2="12" />
@@ -678,9 +1007,9 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
                 type="button"
                 onClick={props.onClose}
                 aria-label="Cerrar ventana de acceso"
-                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#FAF8F6] text-[#1F1F1F] shadow-xs transition-colors hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#1F1F1F]/25 bg-[#F3EFEA] text-[#1F1F1F] shadow-xs transition-colors hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -688,11 +1017,11 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
             </div>
           </div>
 
-          {/* BARRA DE NAVEGACIÓN SUPERIOR EN VISTA LOGUEADO (ESTILO REIKIONLINE) */}
+          {/* BARRA DE NAVEGACIÓN SUPERIOR EN VISTA LOGUEADO */}
           {props.loggedClient && (
             <nav
               aria-label="Secciones del portal de clientes"
-              className="mt-3.5 grid grid-cols-2 gap-2 rounded-2xl bg-[#FAF8F6] p-2 sm:grid-cols-4"
+              className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-[#1F1F1F]/15 bg-[#EFECE7] p-1.5 sm:grid-cols-5"
             >
               {(
                 [
@@ -709,6 +1038,7 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
                     l: `Futuros (${props.loggedContracts.filter((c) => c.estado === "futuro").length})`,
                   },
                   { k: "perfil" as const, l: "Mi Perfil" },
+                  { k: "garantes" as const, l: `Garantes (${garantes.length})` },
                 ]
               ).map((t) => {
                 const isActive = dashTab === t.k;
@@ -716,12 +1046,21 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
                   <button
                     key={t.k}
                     type="button"
-                    onClick={() => setDashTab(t.k)}
-                    className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all sm:text-sm"
+                    onClick={() => {
+                      setMsg(null);
+                      setEditingGaranteId(null);
+                      setDashTab(t.k);
+                    }}
+                    className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border px-3 py-2.5 text-xs font-bold transition-all sm:text-sm"
                     style={{
                       backgroundColor: isActive ? primary : "#FFFFFF",
-                      color: isActive ? accent : primary,
-                      boxShadow: isActive ? "0 2px 6px rgba(31,31,31,0.14)" : "none",
+                      color: isActive ? "#FFFFFF" : primary,
+                      borderColor: isActive
+                        ? primary
+                        : `color-mix(in srgb, ${primary} 22%, transparent)`,
+                      boxShadow: isActive
+                        ? `0 3px 8px color-mix(in srgb, ${primary} 28%, transparent)`
+                        : "0 1px 2px rgba(0,0,0,0.06)",
                     }}
                   >
                     {t.l}
@@ -732,18 +1071,26 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
           )}
         </div>
 
-        <div className="mt-5 space-y-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-8 space-y-5">
           {msg && (
             <div
               role="alert"
-              className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+              className="flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-xs"
               style={{
                 backgroundColor: msg.isErr ? "#fee2e2" : "#dcfce7",
                 color: msg.isErr ? "#991b1b" : "#065f46",
                 borderColor: msg.isErr ? "#fca5a5" : "#6ee7b7",
               }}
             >
-              {msg.text}
+              <span>{msg.text}</span>
+              <button
+                type="button"
+                onClick={() => setMsg(null)}
+                aria-label="Cerrar aviso"
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-75 transition hover:opacity-100"
+              >
+                ✕
+              </button>
             </div>
           )}
 
@@ -994,6 +1341,22 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
                         <input value={domicilioNumero} onChange={(e) => setDomicilioNumero(e.target.value)} className={inputCls} />
                       </div>
                       <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#1F1F1F]">Piso</label>
+                        <input value={domicilioPiso} onChange={(e) => setDomicilioPiso(e.target.value)} className={inputCls} placeholder="Ej: 3" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#1F1F1F]">Dpto.</label>
+                        <input value={domicilioDpto} onChange={(e) => setDomicilioDpto(e.target.value)} className={inputCls} placeholder="Ej: B" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#1F1F1F]">Edificio</label>
+                        <input value={domicilioEdificio} onChange={(e) => setDomicilioEdificio(e.target.value)} className={inputCls} placeholder="Ej: Edificio Norte" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-[#1F1F1F]">Torre</label>
+                        <input value={domicilioTorre} onChange={(e) => setDomicilioTorre(e.target.value)} className={inputCls} placeholder="Ej: Torre 1" />
+                      </div>
+                      <div>
                         <label className="mb-1 block text-xs font-semibold text-[#1F1F1F]">Barrio</label>
                         <input value={domicilioBarrio} onChange={(e) => setDomicilioBarrio(e.target.value)} className={inputCls} />
                       </div>
@@ -1184,50 +1547,759 @@ export default function InmoClientPortalModal(props: InmoClientPortalModalProps)
             /* VISTA LOGUEADO: CONTRATOS VIGENTES / PASADOS / FUTUROS, PDF, CTA CTE Y PAGO SPLIT */
             <div className="space-y-5">
               {dashTab === "perfil" ? (
-                <form onSubmit={handleUpdateProfile} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">Apellidos</label>
-                    <input value={apellidos} onChange={(e) => setApellidos(e.target.value)} className={inputCls} />
+                <form onSubmit={handleUpdateProfile} className="space-y-5">
+                  {/* FOTO DE PERFIL (TOMA LA DE GOOGLE Y PERMITE CAMBIARLA) */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#1F1F1F]/15 bg-[#FAF8F6] p-4">
+                    <div className="flex items-center gap-4">
+                      <div
+                        className="relative flex h-18 w-18 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 shadow-sm"
+                        style={{ backgroundColor: primary, borderColor: accent }}
+                      >
+                        {fotoUrl ? (
+                          <img
+                            src={fotoUrl}
+                            alt={`${nombres} ${apellidos}`}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-lg font-black text-[#FFFFFF]">
+                            {getInitials(nombres, apellidos)}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-[#1F1F1F]">Foto de Perfil</div>
+                        <div className="mt-0.5 text-xs text-[#1F1F1F]/65">
+                          {fotoUrl && props.loggedClient?.googlePhotoUrl && fotoUrl === props.loggedClient.googlePhotoUrl
+                            ? "Usando tu foto de Google. Podés cambiarla cuando quieras."
+                            : fotoUrl
+                              ? "Foto personalizada lista para tu ficha."
+                              : "Subí una foto o vinculá tu cuenta de Google."}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={profilePhotoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleProfilePhotoPick}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => profilePhotoInputRef.current?.click()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold shadow-xs transition hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
+                        style={{ borderColor: primary, color: primary }}
+                      >
+                        <span>📷 Cambiar foto</span>
+                      </button>
+                      {props.loggedClient?.googlePhotoUrl &&
+                        fotoUrl !== props.loggedClient.googlePhotoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFotoUrl(props.loggedClient?.googlePhotoUrl || "");
+                              setPendingFotoBase64("");
+                              setResetFotoToGoogle(true);
+                              setMsg(null);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#1F1F1F]/25 bg-[#FFFFFF] px-3 py-2 text-xs font-bold text-[#1F1F1F] shadow-xs transition hover:bg-[#FAF8F6]"
+                          >
+                            <GoogleGIcon />
+                            <span>Usar foto de Google</span>
+                          </button>
+                        )}
+                      {fotoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFotoUrl("");
+                            setPendingFotoBase64("");
+                            setResetFotoToGoogle(false);
+                            setMsg(null);
+                          }}
+                          className="inline-flex cursor-pointer items-center rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                        >
+                          Quitar
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">Nombres</label>
-                    <input value={nombres} onChange={(e) => setNombres(e.target.value)} className={inputCls} />
+
+                  {/* SECCIÓN 1: DATOS PERSONALES PARA CONTRATO */}
+                  <div className="rounded-2xl border border-[#1F1F1F]/14 p-4">
+                    <h3 className="mb-3 text-xs font-black tracking-wide uppercase" style={{ color: primary }}>
+                      1. Datos Personales e Identidad (para Contrato)
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Apellido(s) *</label>
+                        <input required value={apellidos} onChange={(e) => setApellidos(e.target.value)} className={inputCls} />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Nombre(s) *</label>
+                        <input required value={nombres} onChange={(e) => setNombres(e.target.value)} className={inputCls} />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Tipo Doc.</label>
+                        <select value={tipoDoc} onChange={(e) => setTipoDoc(e.target.value)} className={inputCls}>
+                          <option value="DNI">DNI</option>
+                          <option value="CUIT">CUIT</option>
+                          <option value="CUIL">CUIL</option>
+                          <option value="Pasaporte">Pasaporte</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">N° Documento *</label>
+                        <input required value={nroDoc} onChange={(e) => setNroDoc(e.target.value)} className={inputCls} placeholder="38123456" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">CUIT / CUIL</label>
+                        <input value={cuitCuil} onChange={(e) => setCuitCuil(e.target.value)} className={inputCls} placeholder="20-38123456-7" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Fecha de Nacimiento</label>
+                        <input type="date" value={fechaNacimiento} onChange={(e) => setFechaNacimiento(e.target.value)} className={inputCls} />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Estado Civil</label>
+                        <select value={estadoCivil} onChange={(e) => setEstadoCivil(e.target.value)} className={inputCls}>
+                          <option value="Soltero/a">Soltero/a</option>
+                          <option value="Casado/a">Casado/a</option>
+                          <option value="Unión convivencial">Unión convivencial</option>
+                          <option value="Divorciado/a">Divorciado/a</option>
+                          <option value="Viudo/a">Viudo/a</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Nacionalidad</label>
+                        <select value={nacionalidad} onChange={(e) => setNacionalidad(e.target.value)} className={inputCls}>
+                          {props.catalogs.paises.map((p) => (
+                            <option key={`prof-nac-${p.id}-${p.nombre}`} value={p.nombre}>{p.nombre}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">DNI</label>
-                    <input value={nroDoc} onChange={(e) => setNroDoc(e.target.value)} className={inputCls} />
+
+                  {/* SECCIÓN 2: CONTACTO */}
+                  <div className="rounded-2xl border border-[#1F1F1F]/14 p-4">
+                    <h3 className="mb-3 text-xs font-black tracking-wide uppercase" style={{ color: primary }}>
+                      2. Contacto y Notificaciones
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Correo Electrónico *</label>
+                        <input
+                          type="email"
+                          required
+                          value={profileEmail}
+                          onChange={(e) => setProfileEmail(e.target.value)}
+                          className={inputCls}
+                          placeholder="correo@ejemplo.com"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">País WhatsApp</label>
+                        <select
+                          value={waCountryIdx}
+                          onChange={(e) => setWaCountryIdx(Number(e.target.value))}
+                          className={inputCls}
+                        >
+                          {WHATSAPP_COUNTRIES.map((w, i) => (
+                            <option key={`prof-wa-${w.prefix}`} value={i}>{w.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">N° WhatsApp</label>
+                        <input value={whatsappNumero} onChange={(e) => setWhatsappNumero(e.target.value)} className={inputCls} placeholder="3585095475" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Teléfono Alternativo</label>
+                        <input value={telefonoAlternativo} onChange={(e) => setTelefonoAlternativo(e.target.value)} className={inputCls} placeholder="Opcional" />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">Provincia</label>
-                    <select value={provincia} onChange={(e) => setProvincia(e.target.value)} className={inputCls}>
-                      {props.catalogs.provincias.map((pr) => (
-                        <option key={pr} value={pr}>{pr}</option>
-                      ))}
-                    </select>
+
+                  {/* SECCIÓN 3: DOMICILIO REAL COMPLETO */}
+                  <div className="rounded-2xl border border-[#1F1F1F]/14 p-4">
+                    <h3 className="mb-3 text-xs font-black tracking-wide uppercase" style={{ color: primary }}>
+                      3. Domicilio Real (para Contrato)
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Calle</label>
+                        <input value={domicilioCalle} onChange={(e) => setDomicilioCalle(e.target.value)} className={inputCls} placeholder="Ej: Av. San Martín" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Número</label>
+                        <input value={domicilioNumero} onChange={(e) => setDomicilioNumero(e.target.value)} className={inputCls} placeholder="Ej: 1240" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Piso</label>
+                        <input value={domicilioPiso} onChange={(e) => setDomicilioPiso(e.target.value)} className={inputCls} placeholder="Ej: 3" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Dpto.</label>
+                        <input value={domicilioDpto} onChange={(e) => setDomicilioDpto(e.target.value)} className={inputCls} placeholder="Ej: B" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Edificio</label>
+                        <input value={domicilioEdificio} onChange={(e) => setDomicilioEdificio(e.target.value)} className={inputCls} placeholder="Ej: Edificio Norte" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Torre</label>
+                        <input value={domicilioTorre} onChange={(e) => setDomicilioTorre(e.target.value)} className={inputCls} placeholder="Ej: Torre 1" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Barrio</label>
+                        <input value={domicilioBarrio} onChange={(e) => setDomicilioBarrio(e.target.value)} className={inputCls} placeholder="Ej: Centro" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Código Postal</label>
+                        <input value={cp} onChange={(e) => setCp(e.target.value)} className={inputCls} placeholder="Ej: 5800" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">País</label>
+                        <select value={pais} onChange={(e) => setPais(e.target.value)} className={inputCls}>
+                          {props.catalogs.paises.map((p) => (
+                            <option key={`prof-p-${p.id}-${p.nombre}`} value={p.nombre}>{p.nombre}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Provincia</label>
+                        {pais === "ARGENTINA" ? (
+                          <select value={provincia} onChange={(e) => setProvincia(e.target.value)} className={inputCls}>
+                            {props.catalogs.provincias.map((pr) => (
+                              <option key={pr} value={pr}>{pr}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input value={provincia} onChange={(e) => setProvincia(e.target.value)} className={inputCls} />
+                        )}
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Localidad</label>
+                        {pais === "ARGENTINA" && localidadesDisponibles.length > 0 ? (
+                          <select
+                            value={localidad}
+                            onChange={(e) => {
+                              setLocalidad(e.target.value);
+                              const m = localidadesDisponibles.find((l) => l.nombre === e.target.value);
+                              if (m?.cp) setCp(m.cp);
+                            }}
+                            className={inputCls}
+                          >
+                            {localidadesDisponibles.map((l, idx) => (
+                              <option key={`${l.nombre}-${idx}`} value={l.nombre}>{l.nombre}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input value={localidad} onChange={(e) => setLocalidad(e.target.value)} className={inputCls} />
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">Localidad</label>
-                    <select value={localidad} onChange={(e) => setLocalidad(e.target.value)} className={inputCls}>
-                      {localidadesDisponibles.map((l, idx) => (
-                        <option key={`${l.nombre}-${idx}`} value={l.nombre}>{l.nombre}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase">WhatsApp</label>
-                    <input value={whatsappNumero} onChange={(e) => setWhatsappNumero(e.target.value)} className={inputCls} />
-                  </div>
-                  <div className="sm:col-span-2 lg:col-span-3">
+
+                  <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                     <button
                       type="submit"
                       disabled={busy}
-                      className="rounded-xl px-5 py-2.5 text-xs font-bold text-[#FFFFFF] shadow transition hover:brightness-110"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-[#FFFFFF] shadow-md transition hover:brightness-110 disabled:opacity-60"
                       style={{ backgroundColor: primary }}
                     >
-                      Guardar Mis Datos
+                      <span>{busy ? "Guardando..." : "💾 Guardar Mis Datos"}</span>
                     </button>
                   </div>
                 </form>
+              ) : dashTab === "garantes" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1F1F1F]/14 bg-[#FAF8F6] px-4 py-3.5">
+                    <div>
+                      <h3 className="text-sm font-black text-[#1F1F1F]">
+                        Ficha de Garantes ({garantes.length})
+                      </h3>
+                      <p className="text-xs text-[#1F1F1F]/65">
+                        Cargá uno o más garantes con todos los datos requeridos para tus contratos.
+                      </p>
+                    </div>
+                    {!editingGaranteId && (
+                      <button
+                        type="button"
+                        onClick={openNewGaranteForm}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-[#FFFFFF] shadow-sm transition hover:brightness-110"
+                        style={{ backgroundColor: primary }}
+                      >
+                        <span>+ Agregar Garante</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {editingGaranteId ? (
+                    <form onSubmit={handleSaveGaranteSubmit} className="space-y-4 rounded-2xl border-2 bg-[#FFFFFF] p-4 shadow-sm" style={{ borderColor: accent }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F1F]/10 pb-3">
+                        <h4 className="text-sm font-black" style={{ color: primary }}>
+                          {editingGaranteId === "__new__" ? "Nuevo Garante" : "Editar Garante"}
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingGaranteId(null);
+                            setMsg(null);
+                          }}
+                          className="inline-flex cursor-pointer items-center rounded-xl border border-[#1F1F1F]/25 bg-[#FFFFFF] px-3 py-1.5 text-xs font-bold text-[#1F1F1F] transition hover:bg-[#FAF8F6]"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+
+                      {/* Foto del Garante */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1F1F1F]/12 bg-[#FAF8F6] p-3">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2"
+                            style={{ backgroundColor: primary, borderColor: accent }}
+                          >
+                            {garDraft.fotoUrl ? (
+                              <img
+                                src={garDraft.fotoUrl}
+                                alt={`${garDraft.nombres} ${garDraft.apellidos}`}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-sm font-black text-[#FFFFFF]">
+                                {getInitials(garDraft.nombres, garDraft.apellidos)}
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-[#1F1F1F]">Foto del Garante (opcional)</div>
+                            <div className="text-[11px] text-[#1F1F1F]/60">JPG, PNG o WebP.</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={garantePhotoInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={handleGarantePhotoPick}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => garantePhotoInputRef.current?.click()}
+                            className="inline-flex cursor-pointer items-center rounded-xl border-2 bg-[#FFFFFF] px-3 py-1.5 text-xs font-bold shadow-xs transition hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
+                            style={{ borderColor: primary, color: primary }}
+                          >
+                            📷 {garDraft.fotoUrl ? "Cambiar foto" : "Subir foto"}
+                          </button>
+                          {garDraft.fotoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setGarDraft((p) => ({ ...p, fotoUrl: "", fotoBase64: "" }))}
+                              className="inline-flex cursor-pointer items-center rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Datos Personales del Garante */}
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Apellido(s) *</label>
+                          <input
+                            required
+                            value={garDraft.apellidos}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, apellidos: e.target.value }))}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Nombre(s) *</label>
+                          <input
+                            required
+                            value={garDraft.nombres}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, nombres: e.target.value }))}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Tipo Doc.</label>
+                          <select
+                            value={garDraft.tipoDoc}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, tipoDoc: e.target.value }))}
+                            className={inputCls}
+                          >
+                            <option value="DNI">DNI</option>
+                            <option value="CUIT">CUIT</option>
+                            <option value="CUIL">CUIL</option>
+                            <option value="Pasaporte">Pasaporte</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">N° Documento *</label>
+                          <input
+                            required
+                            value={garDraft.nroDoc}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, nroDoc: e.target.value }))}
+                            className={inputCls}
+                            placeholder="38123456"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">CUIT / CUIL</label>
+                          <input
+                            value={garDraft.cuitCuil}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, cuitCuil: e.target.value }))}
+                            className={inputCls}
+                            placeholder="20-38123456-7"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Fecha de Nacimiento</label>
+                          <input
+                            type="date"
+                            value={garDraft.fechaNacimiento}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, fechaNacimiento: e.target.value }))}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Estado Civil</label>
+                          <select
+                            value={garDraft.estadoCivil}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, estadoCivil: e.target.value }))}
+                            className={inputCls}
+                          >
+                            <option value="Soltero/a">Soltero/a</option>
+                            <option value="Casado/a">Casado/a</option>
+                            <option value="Unión convivencial">Unión convivencial</option>
+                            <option value="Divorciado/a">Divorciado/a</option>
+                            <option value="Viudo/a">Viudo/a</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Nacionalidad</label>
+                          <select
+                            value={garDraft.nacionalidad}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, nacionalidad: e.target.value }))}
+                            className={inputCls}
+                          >
+                            {props.catalogs.paises.map((p) => (
+                              <option key={`gar-nac-${p.id}-${p.nombre}`} value={p.nombre}>{p.nombre}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Contacto */}
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Correo Electrónico</label>
+                          <input
+                            type="email"
+                            value={garDraft.email}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, email: e.target.value }))}
+                            className={inputCls}
+                            placeholder="garante@ejemplo.com"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">País WhatsApp</label>
+                          <select
+                            value={garDraft.waCountryIdx}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, waCountryIdx: Number(e.target.value) }))}
+                            className={inputCls}
+                          >
+                            {WHATSAPP_COUNTRIES.map((w, i) => (
+                              <option key={`gar-wa-${w.prefix}`} value={i}>{w.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">N° WhatsApp</label>
+                          <input
+                            value={garDraft.whatsappNumero}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, whatsappNumero: e.target.value }))}
+                            className={inputCls}
+                            placeholder="3585095475"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Teléfono Alternativo</label>
+                          <input
+                            value={garDraft.telefonoAlternativo}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, telefonoAlternativo: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Opcional"
+                          />
+                        </div>
+
+                        {/* Domicilio Completo */}
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Calle</label>
+                          <input
+                            value={garDraft.domicilioCalle}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioCalle: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: Av. San Martín"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Número</label>
+                          <input
+                            value={garDraft.domicilioNumero}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioNumero: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: 1240"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Piso</label>
+                          <input
+                            value={garDraft.domicilioPiso}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioPiso: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: 3"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Dpto.</label>
+                          <input
+                            value={garDraft.domicilioDpto}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioDpto: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: B"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Edificio</label>
+                          <input
+                            value={garDraft.domicilioEdificio}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioEdificio: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: Edificio Norte"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Torre</label>
+                          <input
+                            value={garDraft.domicilioTorre}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioTorre: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: Torre 1"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Barrio</label>
+                          <input
+                            value={garDraft.domicilioBarrio}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, domicilioBarrio: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: Centro"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Código Postal</label>
+                          <input
+                            value={garDraft.cp}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, cp: e.target.value }))}
+                            className={inputCls}
+                            placeholder="Ej: 5800"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">País</label>
+                          <select
+                            value={garDraft.pais}
+                            onChange={(e) => setGarDraft((p) => ({ ...p, pais: e.target.value }))}
+                            className={inputCls}
+                          >
+                            {props.catalogs.paises.map((p) => (
+                              <option key={`gar-p-${p.id}-${p.nombre}`} value={p.nombre}>{p.nombre}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Provincia</label>
+                          {garDraft.pais === "ARGENTINA" ? (
+                            <select
+                              value={garDraft.provincia}
+                              onChange={(e) => {
+                                const nextProv = e.target.value;
+                                const list = props.catalogs.localidadesPorProvincia[nextProv] || [];
+                                setGarDraft((p) => ({
+                                  ...p,
+                                  provincia: nextProv,
+                                  localidad: list[0]?.nombre || p.localidad,
+                                  cp: list[0]?.cp || p.cp,
+                                }));
+                              }}
+                              className={inputCls}
+                            >
+                              {props.catalogs.provincias.map((pr) => (
+                                <option key={`gar-pr-${pr}`} value={pr}>{pr}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              value={garDraft.provincia}
+                              onChange={(e) => setGarDraft((p) => ({ ...p, provincia: e.target.value }))}
+                              className={inputCls}
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-[#1F1F1F]">Localidad</label>
+                          {garDraft.pais === "ARGENTINA" && garLocalidadesDisponibles.length > 0 ? (
+                            <select
+                              value={garDraft.localidad}
+                              onChange={(e) => {
+                                const nextLoc = e.target.value;
+                                const m = garLocalidadesDisponibles.find((l) => l.nombre === nextLoc);
+                                setGarDraft((p) => ({
+                                  ...p,
+                                  localidad: nextLoc,
+                                  cp: m?.cp || p.cp,
+                                }));
+                              }}
+                              className={inputCls}
+                            >
+                              {garLocalidadesDisponibles.map((l, idx) => (
+                                <option key={`gar-loc-${l.nombre}-${idx}`} value={l.nombre}>{l.nombre}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              value={garDraft.localidad}
+                              onChange={(e) => setGarDraft((p) => ({ ...p, localidad: e.target.value }))}
+                              className={inputCls}
+                            />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#1F1F1F]/10 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingGaranteId(null);
+                            setMsg(null);
+                          }}
+                          className="inline-flex cursor-pointer items-center rounded-xl border-2 border-[#1F1F1F]/25 bg-[#FFFFFF] px-4 py-2.5 text-xs font-bold text-[#1F1F1F] transition hover:bg-[#FAF8F6]"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-[#FFFFFF] shadow-md transition hover:brightness-110 disabled:opacity-60"
+                          style={{ backgroundColor: primary }}
+                        >
+                          <span>{busy ? "Guardando..." : "💾 Guardar Garante"}</span>
+                        </button>
+                      </div>
+                    </form>
+                  ) : garantes.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#1F1F1F]/25 p-8 text-center">
+                      <p className="text-sm font-medium text-[#1F1F1F]/70">
+                        Todavía no cargaste ningún garante. Podés agregar uno o varios con todos los datos necesarios para tu contrato.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openNewGaranteForm}
+                        className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-[#FFFFFF] shadow-sm transition hover:brightness-110"
+                        style={{ backgroundColor: primary }}
+                      >
+                        <span>+ Agregar Primer Garante</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {garantes.map((g, idx) => (
+                        <div
+                          key={g.id || `gar-${idx}`}
+                          className="flex flex-col justify-between gap-3 rounded-2xl border border-[#1F1F1F]/18 bg-[#FFFFFF] p-4 shadow-xs"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div
+                              className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2"
+                              style={{ backgroundColor: primary, borderColor: accent }}
+                            >
+                              {g.fotoUrl ? (
+                                <img src={g.fotoUrl} alt={g.nombreCompleto} className="h-full w-full object-cover" />
+                              ) : (
+                                <span className="text-xs font-black text-[#FFFFFF]">
+                                  {getInitials(g.nombres, g.apellidos)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase"
+                                  style={{ backgroundColor: `color-mix(in srgb, ${accent} 20%, #FFFFFF)`, color: primary }}
+                                >
+                                  Garante #{idx + 1}
+                                </span>
+                                <h4 className="truncate text-sm font-black text-[#1F1F1F]">
+                                  {g.nombreCompleto || `${g.apellidos} ${g.nombres}`}
+                                </h4>
+                              </div>
+                              <div className="text-xs text-[#1F1F1F]/75">
+                                <strong>{g.tipoDoc || "DNI"}:</strong> {g.nroDoc || "—"}
+                                {g.cuitCuil ? ` · CUIT/CUIL: ${g.cuitCuil}` : ""}
+                              </div>
+                              {(g.fechaNacimiento || g.estadoCivil) && (
+                                <div className="text-xs text-[#1F1F1F]/70">
+                                  {g.fechaNacimiento ? `Nac.: ${g.fechaNacimiento}` : ""}
+                                  {g.fechaNacimiento && g.estadoCivil ? " · " : ""}
+                                  {g.estadoCivil || ""}
+                                </div>
+                              )}
+                              {(g.domicilio || g.localidad || g.cp) && (
+                                <div className="text-xs text-[#1F1F1F]/75">
+                                  📍 {[g.domicilio, g.cp ? `CP ${g.cp}` : "", g.localidad, g.provincia].filter(Boolean).join(", ")}
+                                </div>
+                              )}
+                              {(g.email || g.whatsappCompleto) && (
+                                <div className="text-xs text-[#1F1F1F]/75">
+                                  {g.email ? `✉️ ${g.email}` : ""}
+                                  {g.email && g.whatsappCompleto ? " · " : ""}
+                                  {g.whatsappCompleto ? `📱 ${g.whatsappCompleto}` : ""}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 border-t border-[#1F1F1F]/10 pt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditGaranteForm(g)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 bg-[#FFFFFF] px-3 py-1.5 text-xs font-bold shadow-xs transition hover:bg-[#1F1F1F] hover:text-[#FFFFFF]"
+                              style={{ borderColor: primary, color: primary }}
+                            >
+                              <span>✏️ Editar</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleDeleteGarante(g.id)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                            >
+                              <span>🗑️ Eliminar</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ) : filteredContracts.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[#1F1F1F]/20 p-8 text-center text-sm text-[#1F1F1F]/70">
                   No tenés contratos registrados en esta categoría ({dashTab}). Cuando la inmobiliaria cargue tu contrato con tu DNI o correo, aparecerá automáticamente acá.

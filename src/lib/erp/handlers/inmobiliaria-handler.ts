@@ -14,6 +14,7 @@ import {
   type InmoContratoRecord,
   type InmoCuotaContratoRecord,
   type InmoDbDoc,
+  type InmoGaranteRecord,
   type InmoPlantillaContratoRecord,
   type InmoPropiedadCaracteristicas,
   type InmoPropiedadRecord,
@@ -142,6 +143,99 @@ function sanitizeClientForPublic(c: InmoClienteRecord): Omit<
 function normalizeDoc(raw: string): string {
   const digits = String(raw || "").replace(/\D/g, "");
   return digits.length >= 6 ? digits : String(raw || "").trim().toUpperCase();
+}
+
+function composeInmoDomicilio(d: {
+  domicilioCalle?: string;
+  domicilioNumero?: string;
+  domicilioPiso?: string;
+  domicilioDpto?: string;
+  domicilioEdificio?: string;
+  domicilioTorre?: string;
+  domicilioBarrio?: string;
+}): string {
+  return [
+    `${String(d.domicilioCalle || "").trim()} ${String(d.domicilioNumero || "").trim()}`.trim(),
+    String(d.domicilioPiso || "").trim() ? `Piso ${String(d.domicilioPiso || "").trim()}` : "",
+    String(d.domicilioDpto || "").trim() ? `Dpto. ${String(d.domicilioDpto || "").trim()}` : "",
+    String(d.domicilioEdificio || "").trim() ? `Edif. ${String(d.domicilioEdificio || "").trim()}` : "",
+    String(d.domicilioTorre || "").trim() ? `Torre ${String(d.domicilioTorre || "").trim()}` : "",
+    String(d.domicilioBarrio || "").trim() ? `B° ${String(d.domicilioBarrio || "").trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+async function normalizeGarantesList(
+  rawList: unknown,
+  tenant: ErpTenantRecord,
+  nowIso: string
+): Promise<InmoGaranteRecord[]> {
+  if (!Array.isArray(rawList)) return [];
+  const out: InmoGaranteRecord[] = [];
+  for (let i = 0; i < rawList.length && i < 20; i++) {
+    const g = (rawList[i] || {}) as AnyObj;
+    const apellidos = String(g.apellidos || "").trim();
+    const nombres = String(g.nombres || "").trim();
+    if (!apellidos && !nombres) continue;
+    const rawFoto = String(g.fotoBase64 || g.fotoUrl || "").trim();
+    const fotoUrl = rawFoto
+      ? await uploadMediaIfBase64(tenant, rawFoto, `inmo_gar_${i}`, "products")
+      : "";
+    const domicilioCalle = String(g.domicilioCalle || "").trim();
+    const domicilioNumero = String(g.domicilioNumero || "").trim();
+    const domicilioPiso = String(g.domicilioPiso || "").trim();
+    const domicilioDpto = String(g.domicilioDpto || "").trim();
+    const domicilioEdificio = String(g.domicilioEdificio || "").trim();
+    const domicilioTorre = String(g.domicilioTorre || "").trim();
+    const domicilioBarrio = String(g.domicilioBarrio || "").trim();
+    const whatsappPrefijo = String(g.whatsappPrefijo || "+549").trim();
+    const whatsappPais = String(g.whatsappPais || "Argentina").trim();
+    const whatsappNumero = String(g.whatsappNumero || "").replace(/[^\d]/g, "");
+    out.push({
+      id: String(g.id || "").trim() || `gar_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+      fotoUrl,
+      apellidos,
+      nombres,
+      nombreCompleto: `${apellidos.toUpperCase()}, ${nombres}`.replace(/^,\s*/, ""),
+      tipoDoc: String(g.tipoDoc || "DNI").trim(),
+      nroDoc: String(g.nroDoc || "").trim(),
+      cuitCuil: String(g.cuitCuil || "").trim(),
+      fechaNacimiento: String(g.fechaNacimiento || "").trim(),
+      estadoCivil: String(g.estadoCivil || "").trim(),
+      nacionalidad: String(g.nacionalidad || "ARGENTINA").trim(),
+      pais: String(g.pais || "ARGENTINA").trim(),
+      provincia: String(g.provincia || "").trim(),
+      localidad: String(g.localidad || "").trim(),
+      cp: String(g.cp || "").trim(),
+      domicilioCalle,
+      domicilioNumero,
+      domicilioPiso,
+      domicilioDpto,
+      domicilioEdificio,
+      domicilioTorre,
+      domicilioBarrio,
+      domicilio: composeInmoDomicilio({
+        domicilioCalle,
+        domicilioNumero,
+        domicilioPiso,
+        domicilioDpto,
+        domicilioEdificio,
+        domicilioTorre,
+        domicilioBarrio,
+      }),
+      whatsappPais,
+      whatsappPrefijo,
+      whatsappNumero,
+      whatsappCompleto: whatsappNumero
+        ? `${whatsappPrefijo.replace(/[^\d+]/g, "")}${whatsappNumero}`
+        : "",
+      telefonoAlternativo: String(g.telefonoAlternativo || "").trim(),
+      email: String(g.email || "").trim().toLowerCase(),
+      updatedAt: nowIso,
+    });
+  }
+  return out;
 }
 
 export async function loadInmobiliariaDb(tenant: ErpTenantRecord): Promise<InmoDbDoc> {
@@ -429,13 +523,30 @@ function buildContractVars(params: {
     CLIENTE_TIPO_DOC: inq?.tipoDoc || "DNI",
     CLIENTE_DNI: inq?.nroDoc || params.contrato.inquilinoDni || "",
     CLIENTE_CUIT: inq?.cuitCuil || "",
+    CLIENTE_FECHA_NACIMIENTO: inq?.fechaNacimiento || "",
     CLIENTE_DOMICILIO: inq?.domicilio || "",
+    CLIENTE_CALLE: inq?.domicilioCalle || "",
+    CLIENTE_NUMERO: inq?.domicilioNumero || "",
+    CLIENTE_PISO: inq?.domicilioPiso || "",
+    CLIENTE_DPTO: inq?.domicilioDpto || "",
+    CLIENTE_EDIFICIO: inq?.domicilioEdificio || "",
+    CLIENTE_TORRE: inq?.domicilioTorre || "",
+    CLIENTE_CP: inq?.cp || "",
     CLIENTE_LOCALIDAD: inq?.localidad || "",
     CLIENTE_PROVINCIA: inq?.provincia || "",
     CLIENTE_EMAIL: inq?.email || params.contrato.inquilinoEmail || "",
     CLIENTE_WHATSAPP: inq?.whatsappCompleto || "",
     CLIENTE_ESTADO_CIVIL: inq?.estadoCivil || "",
     CLIENTE_NACIONALIDAD: inq?.nacionalidad || "ARGENTINA",
+    GARANTES_DETALLE:
+      Array.isArray(inq?.garantes) && inq!.garantes!.length > 0
+        ? inq!.garantes!
+            .map(
+              (g, idx) =>
+                `${idx + 1}) ${g.nombreCompleto} (${g.tipoDoc || "DNI"} ${g.nroDoc}${g.cuitCuil ? `, CUIT/CUIL ${g.cuitCuil}` : ""}${g.domicilio ? `, domicilio en ${g.domicilio}${g.localidad ? ` - ${g.localidad}` : ""}${g.provincia ? `, ${g.provincia}` : ""}` : ""}${g.email ? `, email ${g.email}` : ""})`
+            )
+            .join("; ")
+        : params.contrato.garantiasDetalle || "",
     PROPIETARIO_NOMBRE_COMPLETO:
       propCli?.nombreCompleto || params.contrato.propietarioNombre || "",
     PROPIETARIO_DNI: propCli?.nroDoc || params.contrato.propietarioDni || "",
@@ -886,15 +997,21 @@ export async function handlePublicInmobiliariaPost(
     const domicilioNumero = String(body.domicilioNumero || "").trim();
     const domicilioPiso = String(body.domicilioPiso || "").trim();
     const domicilioDpto = String(body.domicilioDpto || "").trim();
+    const domicilioEdificio = String(body.domicilioEdificio || "").trim();
+    const domicilioTorre = String(body.domicilioTorre || "").trim();
     const domicilioBarrio = String(body.domicilioBarrio || "").trim();
-    const domicilioComposed = [
-      `${domicilioCalle} ${domicilioNumero}`.trim(),
-      domicilioPiso ? `Piso ${domicilioPiso}` : "",
-      domicilioDpto ? `Dpto. ${domicilioDpto}` : "",
-      domicilioBarrio ? `B° ${domicilioBarrio}` : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
+    const domicilioComposed = composeInmoDomicilio({
+      domicilioCalle,
+      domicilioNumero,
+      domicilioPiso,
+      domicilioDpto,
+      domicilioEdificio,
+      domicilioTorre,
+      domicilioBarrio,
+    });
+    const uploadedAvatar = body.fotoBase64
+      ? await uploadMediaIfBase64(tenant, String(body.fotoBase64), "inmo_cli_avatar", "products")
+      : String(body.fotoUrl || "").trim();
 
     if (existing) {
       // Si ya fue creado por el administrador sin contraseña, o actualiza sus datos
@@ -908,6 +1025,7 @@ export async function handlePublicInmobiliariaPost(
           { status: 409 }
         );
       }
+      if (uploadedAvatar) existing.fotoUrl = uploadedAvatar;
       existing.apellidos = apellidos;
       existing.nombres = nombres;
       existing.nombreCompleto = `${apellidos.toUpperCase()}, ${nombres}`;
@@ -925,6 +1043,8 @@ export async function handlePublicInmobiliariaPost(
       existing.domicilioNumero = domicilioNumero || existing.domicilioNumero;
       existing.domicilioPiso = domicilioPiso || existing.domicilioPiso;
       existing.domicilioDpto = domicilioDpto || existing.domicilioDpto;
+      existing.domicilioEdificio = domicilioEdificio || existing.domicilioEdificio || "";
+      existing.domicilioTorre = domicilioTorre || existing.domicilioTorre || "";
       existing.domicilioBarrio = domicilioBarrio || existing.domicilioBarrio;
       existing.domicilio = domicilioComposed || existing.domicilio;
       existing.whatsappPais = whatsappPais;
@@ -940,6 +1060,7 @@ export async function handlePublicInmobiliariaPost(
       existing = {
         id: `inmocli_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         rol: (body.rol as any) || "inquilino",
+        fotoUrl: uploadedAvatar || "",
         apellidos,
         nombres,
         nombreCompleto: `${apellidos.toUpperCase()}, ${nombres}`,
@@ -957,6 +1078,8 @@ export async function handlePublicInmobiliariaPost(
         domicilioNumero,
         domicilioPiso,
         domicilioDpto,
+        domicilioEdificio,
+        domicilioTorre,
         domicilioBarrio,
         domicilio: domicilioComposed,
         whatsappPais,
@@ -965,6 +1088,7 @@ export async function handlePublicInmobiliariaPost(
         whatsappCompleto: `${whatsappPrefijo.replace(/[^\d+]/g, "")}${whatsappNumero}`,
         telefonoAlternativo: String(body.telefonoAlternativo || "").trim(),
         email,
+        garantes: [],
         passwordHash: hashClientPassword(password),
         activo: true,
         origen: "web",
@@ -1056,6 +1180,7 @@ export async function handlePublicInmobiliariaPost(
     let googleName = "";
     let googleGivenName = "";
     let googleFamilyName = "";
+    let googlePhotoUrl = "";
 
     if (idToken) {
       try {
@@ -1074,6 +1199,7 @@ export async function handlePublicInmobiliariaPost(
         googleName = String(gData.name || "").trim();
         googleGivenName = String(gData.given_name || "").trim();
         googleFamilyName = String(gData.family_name || "").trim();
+        googlePhotoUrl = String(gData.picture || "").trim();
       } catch {
         return NextResponse.json(
           { ok: false, message: "Error al contactar con Google Identity." },
@@ -1097,6 +1223,7 @@ export async function handlePublicInmobiliariaPost(
         googleName = String(uData.name || "").trim();
         googleGivenName = String(uData.given_name || "").trim();
         googleFamilyName = String(uData.family_name || "").trim();
+        googlePhotoUrl = String(uData.picture || "").trim();
       } catch {
         return NextResponse.json(
           { ok: false, message: "Error al obtener tu perfil de Google." },
@@ -1107,6 +1234,7 @@ export async function handlePublicInmobiliariaPost(
       // Modo asistido si aún no se cargó GOOGLE_CLIENT_ID: permite vinculación de cuenta Google por correo existente o registro rápido
       googleEmail = String(body.googleEmail).trim().toLowerCase();
       googleName = String(body.googleName || "").trim();
+      googlePhotoUrl = String(body.googlePhotoUrl || "").trim();
     }
 
     if (!googleEmail) {
@@ -1135,6 +1263,8 @@ export async function handlePublicInmobiliariaPost(
       client = {
         id: `inmocli_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         rol: "inquilino",
+        fotoUrl: googlePhotoUrl,
+        googlePhotoUrl,
         apellidos,
         nombres,
         nombreCompleto: `${apellidos.toUpperCase()}, ${nombres}`,
@@ -1152,6 +1282,8 @@ export async function handlePublicInmobiliariaPost(
         domicilioNumero: "",
         domicilioPiso: "",
         domicilioDpto: "",
+        domicilioEdificio: "",
+        domicilioTorre: "",
         domicilioBarrio: "",
         domicilio: "",
         whatsappPais: "Argentina",
@@ -1160,6 +1292,7 @@ export async function handlePublicInmobiliariaPost(
         whatsappCompleto: "",
         telefonoAlternativo: "",
         email: googleEmail,
+        garantes: [],
         googleLinked: true,
         googleEmail,
         activo: true,
@@ -1171,6 +1304,12 @@ export async function handlePublicInmobiliariaPost(
     } else {
       client.googleLinked = true;
       client.googleEmail = googleEmail;
+      if (googlePhotoUrl) {
+        client.googlePhotoUrl = googlePhotoUrl;
+        if (!client.fotoUrl) {
+          client.fotoUrl = googlePhotoUrl;
+        }
+      }
       client.updatedAt = nowIso;
     }
 
@@ -1296,6 +1435,25 @@ export async function handlePublicInmobiliariaPost(
     if (!client) {
       return NextResponse.json({ ok: false, message: "Cliente no encontrado." }, { status: 404 });
     }
+    if (body.email !== undefined) {
+      const nextEmail = String(body.email || "").trim().toLowerCase();
+      if (!nextEmail || !nextEmail.includes("@")) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un correo electrónico válido." },
+          { status: 400 }
+        );
+      }
+      const dupEmail = db.clientes.find(
+        (c) => c.id !== client.id && c.activo !== false && c.email.toLowerCase() === nextEmail
+      );
+      if (dupEmail) {
+        return NextResponse.json(
+          { ok: false, message: "Ese correo electrónico ya está registrado en otra cuenta." },
+          { status: 409 }
+        );
+      }
+      client.email = nextEmail;
+    }
     const fields = [
       "apellidos",
       "nombres",
@@ -1313,6 +1471,8 @@ export async function handlePublicInmobiliariaPost(
       "domicilioNumero",
       "domicilioPiso",
       "domicilioDpto",
+      "domicilioEdificio",
+      "domicilioTorre",
       "domicilioBarrio",
       "whatsappPais",
       "whatsappPrefijo",
@@ -1324,19 +1484,71 @@ export async function handlePublicInmobiliariaPost(
         (client as AnyObj)[f] = String(body[f] || "").trim();
       }
     }
+    if (body.resetFotoToGoogle === true) {
+      client.fotoUrl = client.googlePhotoUrl || "";
+    } else if (body.fotoBase64) {
+      client.fotoUrl = await uploadMediaIfBase64(
+        tenant,
+        String(body.fotoBase64),
+        "inmo_cli_avatar",
+        "products"
+      );
+    } else if (body.fotoUrl !== undefined) {
+      client.fotoUrl = String(body.fotoUrl || "").trim();
+    }
+    if (Array.isArray(body.garantes)) {
+      client.garantes = await normalizeGarantesList(body.garantes, tenant, nowIso);
+    }
     client.nombreCompleto = `${client.apellidos.toUpperCase()}, ${client.nombres}`;
-    client.domicilio = [
-      `${client.domicilioCalle} ${client.domicilioNumero}`.trim(),
-      client.domicilioPiso ? `Piso ${client.domicilioPiso}` : "",
-      client.domicilioDpto ? `Dpto. ${client.domicilioDpto}` : "",
-      client.domicilioBarrio ? `B° ${client.domicilioBarrio}` : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
-    client.whatsappCompleto = `${client.whatsappPrefijo.replace(/[^\d+]/g, "")}${client.whatsappNumero.replace(/\D/g, "")}`;
+    client.domicilio = composeInmoDomicilio(client);
+    const waDigits = String(client.whatsappNumero || "").replace(/\D/g, "");
+    client.whatsappNumero = waDigits;
+    client.whatsappCompleto = waDigits
+      ? `${String(client.whatsappPrefijo || "+549").replace(/[^\d+]/g, "")}${waDigits}`
+      : "";
     client.updatedAt = nowIso;
     await putTenantDoc(tenant, INMO_DOC_KEY, db, client.email, "inmo_client_update_profile");
-    return NextResponse.json({ ok: true, client: sanitizeClientForPublic(client), message: "Datos actualizados." });
+    const res = NextResponse.json({
+      ok: true,
+      client: sanitizeClientForPublic(client),
+      message: "Datos actualizados.",
+    });
+    if (client.email !== sess.email) {
+      const refreshedToken = signClientToken({
+        clientId: client.id,
+        tenantSlug: tenant.slug,
+        email: client.email,
+      });
+      res.cookies.set(CLIENT_SESSION_COOKIE, refreshedToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 14,
+      });
+    }
+    return res;
+  }
+
+  // 9b. Guardar listado de Garantes del cliente logueado (permite agregar, editar y eliminar múltiples garantes)
+  if (action === "client_save_garantes") {
+    const sess = extractClientSession(req, tenant.slug);
+    if (!sess) {
+      return NextResponse.json({ ok: false, message: "Iniciá sesión para gestionar tus garantes." }, { status: 401 });
+    }
+    const client = db.clientes.find((c) => c.id === sess.clientId);
+    if (!client) {
+      return NextResponse.json({ ok: false, message: "Cliente no encontrado." }, { status: 404 });
+    }
+    client.garantes = await normalizeGarantesList(body.garantes, tenant, nowIso);
+    client.updatedAt = nowIso;
+    await putTenantDoc(tenant, INMO_DOC_KEY, db, client.email, "inmo_client_save_garantes");
+    return NextResponse.json({
+      ok: true,
+      client: sanitizeClientForPublic(client),
+      garantes: client.garantes,
+      message: "Garantes actualizados correctamente.",
+    });
   }
 
   // 10. Pago online de cuota con Split modalidad ReikiOnline (% Propietario / % Inmobiliaria)
@@ -1780,21 +1992,34 @@ export async function handleErpInmobiliaria(
         const domNum = String(cIn.domicilioNumero || "").trim();
         const domPiso = String(cIn.domicilioPiso || "").trim();
         const domDpto = String(cIn.domicilioDpto || "").trim();
+        const domEdificio = String(cIn.domicilioEdificio || prev?.domicilioEdificio || "").trim();
+        const domTorre = String(cIn.domicilioTorre || prev?.domicilioTorre || "").trim();
         const domBarrio = String(cIn.domicilioBarrio || "").trim();
         const domFull =
-          [
-            `${domCalle} ${domNum}`.trim(),
-            domPiso ? `Piso ${domPiso}` : "",
-            domDpto ? `Dpto. ${domDpto}` : "",
-            domBarrio ? `B° ${domBarrio}` : "",
-          ]
-            .filter(Boolean)
-            .join(", ") || String(cIn.domicilio || "").trim();
+          composeInmoDomicilio({
+            domicilioCalle: domCalle,
+            domicilioNumero: domNum,
+            domicilioPiso: domPiso,
+            domicilioDpto: domDpto,
+            domicilioEdificio: domEdificio,
+            domicilioTorre: domTorre,
+            domicilioBarrio: domBarrio,
+          }) || String(cIn.domicilio || "").trim();
 
         const newPass = String(cIn.password || "").trim();
+        const nextFotoUrl = cIn.fotoBase64
+          ? await uploadMediaIfBase64(tenant, String(cIn.fotoBase64), "inmo_cli_avatar", "products")
+          : cIn.fotoUrl !== undefined
+            ? String(cIn.fotoUrl || "").trim()
+            : prev?.fotoUrl || "";
+        const nextGarantes = Array.isArray(cIn.garantes)
+          ? await normalizeGarantesList(cIn.garantes, tenant, nowIso)
+          : prev?.garantes || [];
         const record: InmoClienteRecord = {
           id: prev ? prev.id : `inmocli_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
           rol: cIn.rol || prev?.rol || "inquilino",
+          fotoUrl: nextFotoUrl,
+          googlePhotoUrl: prev?.googlePhotoUrl,
           apellidos,
           nombres,
           nombreCompleto: `${apellidos.toUpperCase()}, ${nombres}`,
@@ -1812,6 +2037,8 @@ export async function handleErpInmobiliaria(
           domicilioNumero: domNum,
           domicilioPiso: domPiso,
           domicilioDpto: domDpto,
+          domicilioEdificio: domEdificio,
+          domicilioTorre: domTorre,
           domicilioBarrio: domBarrio,
           domicilio: domFull,
           whatsappPais: String(cIn.whatsappPais || "Argentina").trim(),
@@ -1820,6 +2047,7 @@ export async function handleErpInmobiliaria(
           whatsappCompleto: `${waPref.replace(/[^\d+]/g, "")}${waNum}`,
           telefonoAlternativo: String(cIn.telefonoAlternativo || "").trim(),
           email: String(cIn.email || "").trim().toLowerCase(),
+          garantes: nextGarantes,
           passwordHash: newPass ? hashClientPassword(newPass) : prev?.passwordHash,
           googleLinked: prev?.googleLinked,
           googleEmail: prev?.googleEmail,

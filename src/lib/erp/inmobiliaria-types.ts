@@ -159,9 +159,9 @@ export interface InmoPropiedadRecord {
   updatedAt: string;
 }
 
-export interface InmoClienteRecord {
+export interface InmoGaranteRecord {
   id: string;
-  rol: "inquilino" | "propietario" | "ambos" | "interesado";
+  fotoUrl?: string;
   apellidos: string;
   nombres: string;
   nombreCompleto: string;
@@ -179,6 +179,8 @@ export interface InmoClienteRecord {
   domicilioNumero: string;
   domicilioPiso: string;
   domicilioDpto: string;
+  domicilioEdificio: string;
+  domicilioTorre: string;
   domicilioBarrio: string;
   domicilio: string;
   whatsappPais: string;
@@ -187,6 +189,42 @@ export interface InmoClienteRecord {
   whatsappCompleto: string;
   telefonoAlternativo: string;
   email: string;
+  updatedAt?: string;
+}
+
+export interface InmoClienteRecord {
+  id: string;
+  rol: "inquilino" | "propietario" | "ambos" | "interesado";
+  fotoUrl?: string;
+  googlePhotoUrl?: string;
+  apellidos: string;
+  nombres: string;
+  nombreCompleto: string;
+  tipoDoc: string;
+  nroDoc: string;
+  cuitCuil: string;
+  fechaNacimiento: string;
+  estadoCivil: string;
+  nacionalidad: string;
+  pais: string;
+  provincia: string;
+  localidad: string;
+  cp: string;
+  domicilioCalle: string;
+  domicilioNumero: string;
+  domicilioPiso: string;
+  domicilioDpto: string;
+  domicilioEdificio?: string;
+  domicilioTorre?: string;
+  domicilioBarrio: string;
+  domicilio: string;
+  whatsappPais: string;
+  whatsappPrefijo: string;
+  whatsappNumero: string;
+  whatsappCompleto: string;
+  telefonoAlternativo: string;
+  email: string;
+  garantes?: InmoGaranteRecord[];
   // Credenciales portal de clientes
   passwordHash?: string;
   passwordPlainCompat?: string;
@@ -421,13 +459,22 @@ export const CONTRACT_PLACEHOLDERS: Array<{ key: string; desc: string }> = [
   { key: "{{CLIENTE_TIPO_DOC}}", desc: "Tipo de documento (DNI/CUIT)" },
   { key: "{{CLIENTE_DNI}}", desc: "Número de documento del Cliente" },
   { key: "{{CLIENTE_CUIT}}", desc: "CUIT / CUIL del Cliente" },
+  { key: "{{CLIENTE_FECHA_NACIMIENTO}}", desc: "Fecha de nacimiento del Cliente" },
   { key: "{{CLIENTE_DOMICILIO}}", desc: "Domicilio completo del Cliente" },
+  { key: "{{CLIENTE_CALLE}}", desc: "Calle del domicilio del Cliente" },
+  { key: "{{CLIENTE_NUMERO}}", desc: "Número de puerta del Cliente" },
+  { key: "{{CLIENTE_PISO}}", desc: "Piso del domicilio del Cliente" },
+  { key: "{{CLIENTE_DPTO}}", desc: "Departamento del domicilio del Cliente" },
+  { key: "{{CLIENTE_EDIFICIO}}", desc: "Edificio del domicilio del Cliente" },
+  { key: "{{CLIENTE_TORRE}}", desc: "Torre del domicilio del Cliente" },
+  { key: "{{CLIENTE_CP}}", desc: "Código Postal del Cliente" },
   { key: "{{CLIENTE_LOCALIDAD}}", desc: "Localidad del Cliente" },
   { key: "{{CLIENTE_PROVINCIA}}", desc: "Provincia del Cliente" },
   { key: "{{CLIENTE_EMAIL}}", desc: "Email del Cliente" },
   { key: "{{CLIENTE_WHATSAPP}}", desc: "WhatsApp completo del Cliente" },
   { key: "{{CLIENTE_ESTADO_CIVIL}}", desc: "Estado civil del Cliente" },
   { key: "{{CLIENTE_NACIONALIDAD}}", desc: "Nacionalidad del Cliente" },
+  { key: "{{GARANTES_DETALLE}}", desc: "Listado completo de garantes declarados por el Cliente" },
   { key: "{{PROPIETARIO_NOMBRE_COMPLETO}}", desc: "Apellido y Nombre del Propietario / Locador" },
   { key: "{{PROPIETARIO_DNI}}", desc: "DNI / CUIT del Propietario" },
   { key: "{{PROPIETARIO_DOMICILIO}}", desc: "Domicilio del Propietario" },
