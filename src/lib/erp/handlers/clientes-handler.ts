@@ -4,12 +4,14 @@ import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   getTenantDoc,
   listCatalogDeltas,
+  listPendingPosEvents,
   putTenantDoc,
   upsertCatalogDeltas,
 } from "../supabase-server";
 import type { ErpTenantRecord } from "../types";
 import {
   applyCatalogDeltas,
+  applyPendingStockDeltas,
   CATALOG_META_DELTA_ID,
 } from "./catalog-handler";
 
@@ -834,11 +836,17 @@ async function deductCatalogStockForCanje(
   if (!itemsToDeduct.length) return [];
   const catFallback = buildCleanTenantSeed({ businessName: tenant.business_name }).docs
     .catalog_db as AnyObj;
-  const [{ payload: rawCatDb }, deltas] = await Promise.all([
+  const [{ payload: rawCatDb }, deltas, pendingStockEvents] = await Promise.all([
     getTenantDoc<AnyObj>(tenant, "catalog_db", catFallback),
     listCatalogDeltas(tenant),
+    listPendingPosEvents(tenant, "catalog"),
   ]);
-  const catDb = applyCatalogDeltas(rawCatDb, deltas);
+  const catDb = applyPendingStockDeltas(
+    applyCatalogDeltas(rawCatDb, deltas),
+    pendingStockEvents,
+    false,
+    deltas
+  );
   if (!catDb || !Array.isArray(catDb.articulos)) return [];
 
   const updatedArticles: AnyObj[] = [];

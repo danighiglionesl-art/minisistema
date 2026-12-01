@@ -109,7 +109,9 @@ export function applyCatalogDeltas(
     }
     for (const [aid, patch] of upMap.entries()) {
       if (!seen.has(aid) && !delIds.has(aid)) {
-        nextArts.push(patch);
+        if (patch.n !== undefined || patch.c !== undefined) {
+          nextArts.push(patch);
+        }
       }
     }
     out.articulos = nextArts;
@@ -126,7 +128,66 @@ export function applyCatalogDeltas(
   return out;
 }
 
-function applyPendingStockDeltas(
+const AUTO_COMPACT_DELTA_THRESHOLD = 120;
+const AUTO_COMPACT_POS_THRESHOLD = 40;
+const inFlightCatalogCompactions = new Map<
+  string,
+  Promise<{ rev: number; compactedDeltas: number; compactedPosEvents: number }>
+>();
+
+async function compactMergedCatalogSnapshot(
+  tenant: ErpTenantRecord,
+  mergedDb: AnyObj,
+  maxDeltaRev: number,
+  maxStockEvId: number,
+  actor = "system",
+  action = "compact_catalog_deltas"
+): Promise<{ rev: number; compactedDeltas: number; compactedPosEvents: number }> {
+  const key = tenant.db_schema;
+  const existing = inFlightCatalogCompactions.get(key);
+  if (existing) return existing;
+
+  const work = (async () => {
+    const arts = Array.isArray(mergedDb.articulos) ? mergedDb.articulos : [];
+    const consolidatedDoc: AnyObj = {
+      ...mergedDb,
+      articulos: arts,
+      totalArticulos: arts.length,
+      totalActivos: arts.filter((a: AnyObj) => !a.bl).length,
+      totalCarritoWeb: arts.filter(
+        (a: AnyObj) => !a.bl && Number(a.cw ?? 1) === 1
+      ).length,
+      updatedAt: mergedDb.updatedAt || new Date().toISOString(),
+      lastModifiedBy: mergedDb.lastModifiedBy || actor,
+      lastAction: mergedDb.lastAction || action,
+    };
+    const saved = await putTenantDoc(
+      tenant,
+      "catalog_db",
+      consolidatedDoc,
+      actor,
+      action
+    );
+    const compactedDeltas =
+      maxDeltaRev > 0 ? await markCatalogDeltasCompacted(tenant, maxDeltaRev) : 0;
+    const compactedPosEvents =
+      maxStockEvId > 0
+        ? await markPosEventsCompacted(tenant, maxStockEvId, "catalog")
+        : 0;
+    fullCatalogGzipCache.delete(key);
+    storeGzipCache.delete(key);
+    return { rev: saved.rev, compactedDeltas, compactedPosEvents };
+  })();
+
+  inFlightCatalogCompactions.set(key, work);
+  try {
+    return await work;
+  } finally {
+    inFlightCatalogCompactions.delete(key);
+  }
+}
+
+export function applyPendingStockDeltas(
   db: AnyObj,
   stockEvents: ErpPosEventRecord[],
   mutateInPlace = false,
@@ -330,9 +391,30 @@ export async function handleErpCatalog(
       }
       const withDeltas = applyCatalogDeltas(rawDb, catalogDeltas);
       const db = applyPendingStockDeltas(withDeltas, pendingStockEvents, false, catalogDeltas);
+      const shouldAutoCompact =
+        catalogDeltas.length >= AUTO_COMPACT_DELTA_THRESHOLD ||
+        pendingStockEvents.length >= AUTO_COMPACT_POS_THRESHOLD;
+      let compactedResult: { rev: number } | null = null;
+      if (shouldAutoCompact) {
+        compactedResult = await compactMergedCatalogSnapshot(
+          tenant,
+          db,
+          maxDeltaRev,
+          maxStockEvId,
+          "system",
+          "auto_compact_deltas"
+        ).catch(() => null);
+      }
       if (acceptEnc.includes("gzip")) {
         const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), { level: 4 });
-        fullCatalogGzipCache.set(fullCacheKey, { rev, maxDeltaRev, maxEvId: maxStockEvId, gzBuf });
+        if (!compactedResult) {
+          fullCatalogGzipCache.set(fullCacheKey, {
+            rev,
+            maxDeltaRev,
+            maxEvId: maxStockEvId,
+            gzBuf,
+          });
+        }
         return new NextResponse(new Uint8Array(gzBuf), {
           status: 200,
           headers: {
@@ -599,6 +681,52 @@ export async function handleErpCatalog(
       });
     }
 
+    if (postAction === "compact_deltas") {
+      const [docRes, pendingStockEvents, existingDeltas] = await Promise.all([
+        getTenantDoc<AnyObj>(tenant, "catalog_db", fallback),
+        listPendingPosEvents(tenant, "catalog"),
+        listCatalogDeltas(tenant),
+      ]);
+      const maxStockEvId = pendingStockEvents.reduce(
+        (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+        0
+      );
+      const maxExistingDeltaRev = existingDeltas.reduce(
+        (mx, d) => Math.max(mx, Number(d.rev || 0)),
+        0
+      );
+      if (existingDeltas.length === 0 && pendingStockEvents.length === 0) {
+        return NextResponse.json({
+          ok: true,
+          rev: docRes.rev,
+          compactedDeltas: 0,
+          compactedPosEvents: 0,
+          alreadyClean: true,
+        });
+      }
+      const merged = applyPendingStockDeltas(
+        applyCatalogDeltas(docRes.payload, existingDeltas),
+        pendingStockEvents,
+        false,
+        existingDeltas
+      );
+      const compacted = await compactMergedCatalogSnapshot(
+        tenant,
+        merged,
+        maxExistingDeltaRev,
+        maxStockEvId,
+        actor,
+        "compact_catalog_deltas"
+      );
+      return NextResponse.json({
+        ok: true,
+        rev: compacted.rev,
+        compactedDeltas: compacted.compactedDeltas,
+        compactedPosEvents: compacted.compactedPosEvents,
+        totalArticulos: Array.isArray(merged.articulos) ? merged.articulos.length : 0,
+      });
+    }
+
     // Fast-path O(1) en tabla erp_catalog_deltas (~500 bytes, <50ms, cero RAM en Postgres)
     if (postAction === "save_article" || postAction === "") {
       const artIn = (payload.article || payload.articulo || payload) as AnyObj;
@@ -664,7 +792,7 @@ export async function handleErpCatalog(
     }
 
     if (postAction === "delete") {
-      const id = Number(payload.id || 0);
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
       if (id === 4407) {
         return NextResponse.json(
           { ok: false, message: "El Artículo Genérico 00020 no puede eliminarse." },
@@ -688,7 +816,7 @@ export async function handleErpCatalog(
     }
 
     if (postAction === "update_article_stock_minimo") {
-      const id = Number(payload.id || payload.artId || 0);
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
       if (id > 0) {
         const sm = round2(payload.sm ?? payload.stockMinimo ?? 0);
         const saved = await upsertCatalogDeltas(tenant, {
@@ -701,11 +829,11 @@ export async function handleErpCatalog(
     }
 
     if (postAction === "toggle_envase_retornable") {
-      const id = Number(payload.id || payload.artId || 0);
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
       if (id > 0) {
         const env = payload.env ? 1 : 0;
         const saved = await upsertCatalogDeltas(tenant, {
-          upserts: [{ id, env }],
+          upserts: [{ id, env, idEnvase: env === 1 ? 7860 : 0 }],
           actor,
           action: "toggle_envase",
         });
@@ -1019,7 +1147,7 @@ export async function handleErpCatalog(
     }
 
     if (postAction === "update_article_stock_minimo") {
-      const id = Number(payload.id || payload.artId || 0);
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
       const sm = round2(payload.sm ?? payload.stockMinimo ?? 0);
       const art = db.articulos.find((a: AnyObj) => Number(a.id) === id);
       if (!art) {
@@ -1033,7 +1161,7 @@ export async function handleErpCatalog(
     }
 
     if (postAction === "toggle_envase_retornable") {
-      const id = Number(payload.id || payload.artId || 0);
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
       const art = db.articulos.find((a: AnyObj) => Number(a.id) === id);
       if (!art) {
         return NextResponse.json(
@@ -1451,7 +1579,9 @@ export async function handleErpCatalog(
     ) {
       if (postAction === "update_article_canje") {
         const art = db.articulos.find(
-          (a: AnyObj) => Number(a.id) === Number(payload.id || payload.artId)
+          (a: AnyObj) =>
+            Number(a.id) ===
+            Number(payload.id || payload.artId || payload.articleId)
         );
         if (art) {
           art.cfid = payload.cfid ? 1 : 0;

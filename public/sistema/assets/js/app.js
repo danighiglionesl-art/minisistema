@@ -2472,52 +2472,46 @@ async function toggleArticleEnvaseRetornable(art, checked) {
   } catch {}
 }
 
+let catalogLoadInFlightPromise = null;
+
 async function loadCatalogDatabase(forceReload = false) {
   if (STATE.loaded && !forceReload) return;
-  const statusEl = document.getElementById('catalog-status-msg');
-  if (statusEl && !STATE.loaded) {
-    statusEl.textContent = 'Descargando base de datos de 12.633 artículos...';
+  if (catalogLoadInFlightPromise) {
+    return catalogLoadInFlightPromise;
   }
-
-  let data = null;
-  let lastErrMsg = '';
-  for (let attempt = 0; attempt < 3 && (!data || !Array.isArray(data.articulos)); attempt++) {
-    if (attempt > 0) {
-      await new Promise((r) => setTimeout(r, 700 * attempt));
+  catalogLoadInFlightPromise = (async () => {
+    const statusEl = document.getElementById('catalog-status-msg');
+    if (statusEl && !STATE.loaded) {
+      statusEl.textContent = 'Descargando base de datos de artículos...';
     }
-    try {
-      const res = await fetch(`api/catalog.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
-      const parsed = await res.json().catch(() => null);
-      if (res.ok && parsed && Array.isArray(parsed.articulos)) {
-        data = parsed;
-      } else if (parsed && parsed.message) {
-        lastErrMsg = String(parsed.message);
+
+    let data = null;
+    let lastErrMsg = '';
+    for (let attempt = 0; attempt < 3 && (!data || !Array.isArray(data.articulos)); attempt++) {
+      if (attempt > 0) {
+        await new Promise((r) => setTimeout(r, 700 * attempt));
       }
-    } catch (err) {
-      lastErrMsg = err instanceof Error ? err.message : 'Error de red';
-    }
-  }
-
-  if (!data || !Array.isArray(data.articulos)) {
-    try {
-      const resFallback = await fetch(`data/catalog_db.json?_t=${Date.now()}`, { cache: 'no-store' });
-      if (resFallback.ok) {
-        const parsedFb = await resFallback.json().catch(() => null);
-        if (parsedFb && Array.isArray(parsedFb.articulos)) {
-          data = parsedFb;
+      try {
+        const res = await fetch(`api/catalog.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
+        const parsed = await res.json().catch(() => null);
+        if (res.ok && parsed && Array.isArray(parsed.articulos)) {
+          data = parsed;
+        } else if (parsed && (parsed.message || parsed.error)) {
+          lastErrMsg = String(parsed.message || parsed.error);
+        } else if (!res.ok) {
+          lastErrMsg = `HTTP ${res.status}`;
         }
+      } catch (err) {
+        lastErrMsg = err instanceof Error ? err.message : 'Error de red';
       }
-    } catch {
-      // No static fallback available
     }
-  }
 
-  if (!data || !Array.isArray(data.articulos)) {
-    if (statusEl) {
-      statusEl.textContent = `No se pudo cargar el catálogo (${lastErrMsg || 'reintentá en unos segundos'}).`;
+    if (!data || !Array.isArray(data.articulos)) {
+      if (statusEl && !STATE.loaded) {
+        statusEl.textContent = `No se pudo cargar el catálogo (${lastErrMsg || 'reintentá en unos segundos'}).`;
+      }
+      throw new Error(lastErrMsg || 'No se pudo descargar catalog_db desde el servidor.');
     }
-    throw new Error(lastErrMsg || 'No se pudo descargar catalog_db desde el servidor.');
-  }
 
   STATE.rubros = data.rubros || [];
   STATE.proveedores = data.proveedores || [];
@@ -2631,6 +2625,12 @@ async function loadCatalogDatabase(forceReload = false) {
   }
   if (forceReload && typeof window.onCatalogUpdatedForAllActiveViews === 'function') {
     window.onCatalogUpdatedForAllActiveViews(null);
+  }
+  })();
+  try {
+    return await catalogLoadInFlightPromise;
+  } finally {
+    catalogLoadInFlightPromise = null;
   }
 }
 
@@ -31313,8 +31313,11 @@ function initApp() {
       }
 
       const jsonSave = await resSave.json().catch(() => null);
-      if (jsonSave && jsonSave.ok === false) {
-        showArticleSaveError(jsonSave.message || jsonSave.error || 'No se pudo guardar el artículo en el servidor.');
+      if (!jsonSave || jsonSave.ok !== true) {
+        showArticleSaveError(
+          (jsonSave && (jsonSave.message || jsonSave.error)) ||
+            'No se recibió confirmación válida del servidor al guardar el artículo.'
+        );
         return;
       }
       if (jsonSave && jsonSave.article && typeof jsonSave.article === 'object') {
@@ -57648,9 +57651,15 @@ function initApp() {
       if (dbs.catalog_db) {
         const rev = `${dbs.catalog_db.rev}:${dbs.catalog_db.mtime}:${dbs.catalog_db.size}`;
         if (dbRevisionsKnown.catalog_db !== null && dbRevisionsKnown.catalog_db !== rev && STATE.loaded) {
-          await loadCatalogDatabase(true);
+          try {
+            await loadCatalogDatabase(true);
+            dbRevisionsKnown.catalog_db = rev;
+          } catch {
+            // Si falla transitoriamente la recarga en segundo plano, conservar STATE.articulos actual y reintentar en el próximo ciclo
+          }
+        } else {
+          dbRevisionsKnown.catalog_db = rev;
         }
-        dbRevisionsKnown.catalog_db = rev;
       }
 
       // 2. Clientes, Proveedores, Cuentas Corrientes y Club Cachita

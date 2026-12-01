@@ -1212,16 +1212,24 @@ export async function listPendingPosEvents(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
   scope: "ventas" | "catalog" = "ventas"
 ): Promise<ErpPosEventRecord[]> {
-  const sb = await getTenantDataSupabase(tenant);
-  const { data, error } = await sb.rpc("erp_list_pos_events", {
-    p_schema: tenant.db_schema,
-    p_scope: scope,
-  });
-  if (error) {
-    // Degradación controlada: si falla el RPC, no romper lectura base del ERP
-    return [];
+  let lastErrMsg = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 200 * attempt));
+    }
+    const sb = await getTenantDataSupabase(tenant);
+    const { data, error } = await sb.rpc("erp_list_pos_events", {
+      p_schema: tenant.db_schema,
+      p_scope: scope,
+    });
+    if (!error && Array.isArray(data)) {
+      return data as ErpPosEventRecord[];
+    }
+    lastErrMsg = error?.message || "Respuesta inválida en erp_list_pos_events";
   }
-  return Array.isArray(data) ? (data as ErpPosEventRecord[]) : [];
+  throw new Error(
+    `Error leyendo eventos POS pendientes (${tenant.db_schema}/${scope}): ${lastErrMsg}`
+  );
 }
 
 export async function markPosEventsCompacted(
@@ -1288,14 +1296,23 @@ export async function upsertCatalogDeltas(
 export async function listCatalogDeltas(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">
 ): Promise<ErpCatalogDeltaRecord[]> {
-  const sb = await getTenantDataSupabase(tenant);
-  const { data, error } = await sb.rpc("erp_catalog_list_deltas", {
-    p_schema: tenant.db_schema,
-  });
-  if (error || !Array.isArray(data)) {
-    return [];
+  let lastErrMsg = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 200 * attempt));
+    }
+    const sb = await getTenantDataSupabase(tenant);
+    const { data, error } = await sb.rpc("erp_catalog_list_deltas", {
+      p_schema: tenant.db_schema,
+    });
+    if (!error && Array.isArray(data)) {
+      return data as ErpCatalogDeltaRecord[];
+    }
+    lastErrMsg = error?.message || "Respuesta inválida en erp_catalog_list_deltas";
   }
-  return data as ErpCatalogDeltaRecord[];
+  throw new Error(
+    `Error leyendo deltas de catálogo (${tenant.db_schema}): ${lastErrMsg}`
+  );
 }
 
 export async function markCatalogDeltasCompacted(

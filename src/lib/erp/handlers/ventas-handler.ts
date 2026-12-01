@@ -4,6 +4,7 @@ import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   appendPosEvent,
   getTenantDoc,
+  listCatalogDeltas,
   listPendingPosEvents,
   listTenantUsersFromDb,
   patchTenantDocKeys,
@@ -12,6 +13,7 @@ import {
   type ErpPosEventRecord,
 } from "../supabase-server";
 import type { ErpTenantRecord } from "../types";
+import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 
 type AnyObj = Record<string, any>;
 
@@ -618,21 +620,18 @@ export async function handleErpVentas(
 
       if (items.length > 0) {
         const catFallback = seedDocs.catalog_db as AnyObj;
-        const [catRes, pendingStockEvents] = await Promise.all([
+        const [catRes, pendingStockEvents, catalogDeltas] = await Promise.all([
           getTenantDoc<AnyObj>(tenant, "catalog_db", catFallback),
           listPendingPosEvents(tenant, "catalog"),
+          listCatalogDeltas(tenant),
         ]);
-        const catDb = catRes.payload;
-        const pendingDeltaByArt = new Map<number, number>();
-        for (const ev of pendingStockEvents) {
-          for (const sd of Array.isArray(ev.stock_deltas) ? ev.stock_deltas : []) {
-            const aid = Number(sd?.artId || 0);
-            const delta = Number(sd?.delta || 0);
-            if (aid > 0 && delta) {
-              pendingDeltaByArt.set(aid, (pendingDeltaByArt.get(aid) || 0) + delta);
-            }
-          }
-        }
+        const catDb = applyPendingStockDeltas(
+          applyCatalogDeltas(catRes.payload, catalogDeltas),
+          pendingStockEvents,
+          false,
+          catalogDeltas
+        );
+        const currentSaleDeltaByArt = new Map<number, number>();
         if (Array.isArray(catDb.articulos)) {
           const ym = fechaIso.slice(0, 7);
           for (const it of items) {
@@ -658,11 +657,11 @@ export async function handleErpVentas(
                 const delta = isNC ? qty : -qty;
                 stockDeltas.push({ artId, delta });
                 const prevSf =
-                  Number(art.sf || 0) + (pendingDeltaByArt.get(artId) || 0);
+                  Number(art.sf || 0) + (currentSaleDeltaByArt.get(artId) || 0);
                 const newSf = round3(prevSf + delta);
-                pendingDeltaByArt.set(
+                currentSaleDeltaByArt.set(
                   artId,
-                  (pendingDeltaByArt.get(artId) || 0) + delta
+                  (currentSaleDeltaByArt.get(artId) || 0) + delta
                 );
                 updatedStocks[String(artId)] = newSf;
               }
