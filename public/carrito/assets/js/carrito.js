@@ -4517,30 +4517,6 @@
 
     setVal('nx-prof-usuario', cli.email || cli.usuarioWeb || cli.uw || '');
     setVal('nx-prof-clave', '');
-
-    const waBtn = document.getElementById('btn-prof-verify-whatsapp');
-    const waHint = document.getElementById('nx-prof-whatsapp-status') || document.getElementById('nx-prof-wa-hint');
-    const profOtpBox = document.getElementById('nx-prof-otp-verify-box');
-    if (profOtpBox) profOtpBox.hidden = true;
-    if (cli.whatsappRegistrado) {
-      if (waBtn) {
-        waBtn.classList.add('is-verified');
-        waBtn.textContent = '✓ WhatsApp Registrado';
-      }
-      if (waHint) {
-        waHint.textContent = '✓ Tu número de WhatsApp está registrado en tu ficha.';
-        waHint.style.color = 'var(--status-ok)';
-      }
-    } else {
-      if (waBtn) {
-        waBtn.classList.remove('is-verified');
-        waBtn.textContent = '📲 Enviar Código';
-      }
-      if (waHint) {
-        waHint.textContent = 'Recibí un código de 6 dígitos para verificar tu número en Club Fidel.';
-        waHint.style.color = '';
-      }
-    }
   };
 
   // 2. SECCIÓN CONSULTADOR DE PRECIOS
