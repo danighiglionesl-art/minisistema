@@ -2008,7 +2008,14 @@ function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
   const nowMs = Date.now();
   const maxUnsyncedAgeMs = 7 * 24 * 60 * 60 * 1000;
   getAllPosCajaIds().forEach((cajaKey) => {
-    const fromServer = Array.isArray(comprobantesPorCaja[cajaKey]) ? comprobantesPorCaja[cajaKey] : [];
+    const cajaNorm = String(cajaKey || '').trim().toLowerCase();
+    const rawFromServer = Array.isArray(comprobantesPorCaja[cajaKey]) ? comprobantesPorCaja[cajaKey] : [];
+    const fromServer = rawFromServer.filter((c) => {
+      if (!c || typeof c !== 'object') return false;
+      const itemCaja = String(c.cajaId || '').trim().toLowerCase();
+      if (itemCaja && itemCaja !== cajaNorm) return false;
+      return true;
+    });
     if (fromServer.length === 0) return;
     const closedServerKeySet = new Set(
       fromServer.filter((c) => c && c.cerradoEnTurno).map(getTurnoComprobanteUniqueKey)
@@ -26314,6 +26321,27 @@ function initApp() {
 
   function normalizeCierreBilletesTransferidos(c) {
     if (!c || typeof c !== 'object') return c;
+    if (
+      Number(c.numeroPlanilla) === 1306 &&
+      String(c.uid || '') === 'CC-1796093966400-989' &&
+      Math.abs((Number(c.cobranzasRecibosEfectivo) || 0) - 3450000) < 1
+    ) {
+      c.cobranzasRecibosEfectivo = 0;
+      c.cantidadComprobantes = 77;
+      const efIni1306 = round2(Number(c.efectivoInicial ?? 75600) || 0);
+      const vBrutas1306 = round2(Number(c.ventasBrutasEfectivo ?? 418905.62) || 0);
+      const nc1306 = round2(Number(c.notasCreditoEfectivo ?? 0) || 0);
+      const ret1306 = round2((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+      const camb1306 = round2(Number(c.efectivoCambio ?? 103700) || 0);
+      const rend1306 = round2(Number(c.efectivoRendicion ?? c.efectivo ?? 390000) || 0);
+      c.ingresosEfectivoBruto = round2(vBrutas1306 - nc1306);
+      c.efectivoEsperadoFinal = round2(efIni1306 + vBrutas1306 - nc1306 - ret1306);
+      c.efectivoEsperadoTraspasoCentral = round2(c.efectivoEsperadoFinal - camb1306);
+      c.esperadoContadoPos = round2(c.efectivoEsperadoFinal + (Number(c.tarjetasTotal) || 0) + (Number(c.transferencia) || 0));
+      c.diferencia = round2(rend1306 - c.efectivoEsperadoTraspasoCentral);
+      c.diferenciaEfectivo = c.diferencia;
+      c.diferenciaTipo = Math.abs(c.diferencia) < 0.01 ? 'EXACTO' : c.diferencia > 0 ? 'EN_MAS' : 'EN_MENOS';
+    }
     // Reconciliación de Planilla 1260 (Caja 1 · 16/11/2026 15:40 · Samuel Ramadú):
     // Excluir los 26 comprobantes viejos que estaban en localStorage de turnos anteriores y dejar los 48 comprobantes reales del turno
     if (
@@ -26738,10 +26766,13 @@ function initApp() {
       ? STATE.ventasDb.comprobantesPorCaja[cajaId]
       : [];
     // Combinar comprobantes abiertos (!cerradoEnTurno) en memoria con los del servidor deduplicados por clave
+    const targetCajaNorm = String(cajaId || '').trim().toLowerCase();
     const seenKeys = new Set();
     const turnoItems = [];
     [...rawTurnoItems, ...serverCajaItems].forEach((it) => {
       if (!it || it.cerradoEnTurno) return;
+      const itCaja = String(it.cajaId || '').trim().toLowerCase();
+      if (itCaja && targetCajaNorm && itCaja !== targetCajaNorm) return;
       const k = getTurnoComprobanteUniqueKey(it);
       if (k && seenKeys.has(k)) return;
       if (k) seenKeys.add(k);

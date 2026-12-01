@@ -27,6 +27,18 @@ function round3(v: unknown): number {
   return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
 }
 
+const ALL_CAJA_IDS = ["caja1", "caja2", "caja3", "caja_central"] as const;
+
+function resolveValidCajaId(rawCajaId: unknown, rawPv?: unknown): string {
+  const c = String(rawCajaId || "").trim().toLowerCase();
+  if ((ALL_CAJA_IDS as readonly string[]).includes(c)) return c;
+  const pv = String(rawPv || "").replace(/\D/g, "").padStart(4, "0");
+  if (pv === "0003" || pv === "0100") return "caja2";
+  if (pv === "0004") return "caja3";
+  if (pv === "0101") return "caja_central";
+  return "caja1";
+}
+
 function applyPendingVentasEvents(
   rawDb: AnyObj,
   events: ErpPosEventRecord[]
@@ -43,6 +55,7 @@ function applyPendingVentasEvents(
       caja1: Array.isArray(baseComp.caja1) ? [...baseComp.caja1] : [],
       caja2: Array.isArray(baseComp.caja2) ? [...baseComp.caja2] : [],
       caja3: Array.isArray(baseComp.caja3) ? [...baseComp.caja3] : [],
+      caja_central: Array.isArray(baseComp.caja_central) ? [...baseComp.caja_central] : [],
     },
     nextCorrelativos: {
       ...(rawDb.nextCorrelativos && typeof rawDb.nextCorrelativos === "object"
@@ -82,11 +95,9 @@ function applyPendingVentasEvents(
   for (const ev of events) {
     const p = ev.payload && typeof ev.payload === "object" ? ev.payload : {};
     if (ev.event_type === "record_pos_sale") {
-      const cajaId = ["caja1", "caja2", "caja3"].includes(String(p.cajaId))
-        ? String(p.cajaId)
-        : "caja1";
       const saleRecord = p.saleRecord as AnyObj | undefined;
       if (!saleRecord || typeof saleRecord !== "object") continue;
+      const cajaId = resolveValidCajaId(saleRecord.cajaId || p.cajaId, saleRecord.pv);
 
       const corrKey = String(p.corrKey || "");
       const assignedNro = Number(p.assignedNro || saleRecord.nro || 0);
@@ -170,11 +181,12 @@ function applyPendingVentasEvents(
       ev.event_type === "record_caja_retiro" ||
       ev.event_type === "record_caja_recibo"
     ) {
-      const cajaId = ["caja1", "caja2", "caja3"].includes(String(p.cajaId))
-        ? String(p.cajaId)
-        : "caja1";
       const mov = p.movement as AnyObj | undefined;
       if (!mov || typeof mov !== "object") continue;
+      const cajaId = resolveValidCajaId(mov.cajaId || p.cajaId, mov.pv);
+      if (!Array.isArray(db.comprobantesPorCaja[cajaId])) {
+        db.comprobantesPorCaja[cajaId] = [];
+      }
       const movUid = String(mov.uid || "").trim();
       const movNum = String(mov.numeroCompleto || "").trim();
       const movFechaIso = String(mov.fechaIso || "").trim();
@@ -250,7 +262,8 @@ function applyPendingVentasEvents(
     } else if (ev.event_type === "update_comprobante_medio_pago") {
       const id = String(p.id || "");
       const num = String(p.numeroCompleto || "");
-      for (const cKey of ["caja1", "caja2", "caja3"]) {
+      for (const cKey of ALL_CAJA_IDS) {
+        if (!Array.isArray(db.comprobantesPorCaja[cKey])) continue;
         db.comprobantesPorCaja[cKey] = db.comprobantesPorCaja[cKey].map((row: AnyObj) => {
           if (
             row &&
@@ -468,7 +481,7 @@ export async function handleErpVentas(
     ]);
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
     if (!db.comprobantesPorCaja || typeof db.comprobantesPorCaja !== "object") {
-      db.comprobantesPorCaja = { caja1: [], caja2: [], caja3: [] };
+      db.comprobantesPorCaja = { caja1: [], caja2: [], caja3: [], caja_central: [] };
     }
     if (!db.nextCorrelativos || typeof db.nextCorrelativos !== "object") {
       db.nextCorrelativos = {};
@@ -513,11 +526,18 @@ export async function handleErpVentas(
       const src = (payload.sale && typeof payload.sale === "object"
         ? payload.sale
         : payload) as AnyObj;
-      const cajaId = ["caja1", "caja2", "caja3"].includes(String(src.cajaId || payload.cajaId))
-        ? String(src.cajaId || payload.cajaId)
-        : "caja1";
+      const cajaId = resolveValidCajaId(src.cajaId || payload.cajaId, src.pv);
 
-      const pv = String(src.pv || (cajaId === "caja2" ? "0003" : cajaId === "caja3" ? "0004" : "0002")).padStart(4, "0");
+      const pv = String(
+        src.pv ||
+          (cajaId === "caja2"
+            ? "0003"
+            : cajaId === "caja3"
+              ? "0004"
+              : cajaId === "caja_central"
+                ? "0101"
+                : "0002")
+      ).padStart(4, "0");
       const letra = String(src.letra || "B").trim().toUpperCase();
       const tipoBase = String(src.tipoBase || "Factura").trim();
       const isNC = /cr[eé]dito/i.test(tipoBase);
@@ -774,12 +794,10 @@ export async function handleErpVentas(
       action === "record_caja_retiro" ||
       action === "record_caja_recibo"
     ) {
-      const cajaId = ["caja1", "caja2", "caja3"].includes(String(payload.cajaId))
-        ? String(payload.cajaId)
-        : "caja1";
       const rawMov = (payload.movement && typeof payload.movement === "object"
         ? payload.movement
         : payload) as AnyObj;
+      const cajaId = resolveValidCajaId(rawMov.cajaId || payload.cajaId, rawMov.pv);
       const mov: AnyObj = {
         id: rawMov.id || payload.id || `mov_${Date.now()}`,
         entryType:
@@ -791,6 +809,7 @@ export async function handleErpVentas(
         createdAt: rawMov.createdAt || new Date().toISOString(),
         usuario: rawMov.usuario || actor,
         ...rawMov,
+        cajaId,
       };
       if (!Array.isArray(db.comprobantesPorCaja[cajaId])) {
         db.comprobantesPorCaja[cajaId] = [];
@@ -868,7 +887,7 @@ export async function handleErpVentas(
       const id = String(payload.id || "");
       const numeroCompleto = String(payload.numeroCompleto || "");
       let updated: AnyObj | null = null;
-      for (const cKey of ["caja1", "caja2", "caja3"]) {
+      for (const cKey of ALL_CAJA_IDS) {
         for (const row of db.comprobantesPorCaja[cKey] || []) {
           if (String(row.id) === id || (numeroCompleto && String(row.numeroCompleto) === numeroCompleto)) {
             updated = {
