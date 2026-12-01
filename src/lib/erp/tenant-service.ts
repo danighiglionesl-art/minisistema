@@ -109,6 +109,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "fondos:bancos",
   "fondos:stock_valorizado",
   "carrito",
+  "carrito:gestion_compras",
   "carrito:usuarios",
   "carrito:articulos",
   "carrito:banners",
@@ -351,6 +352,13 @@ export function invalidateTenantCache(slug?: string): void {
 function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hostKey?: string): void {
   const expiresAt = Date.now() + TENANT_CACHE_TTL_MS;
   if (tenant) {
+    if (
+      Array.isArray(tenant.enabled_modules) &&
+      tenant.enabled_modules.includes("carrito") &&
+      !tenant.enabled_modules.includes("carrito:gestion_compras")
+    ) {
+      tenant.enabled_modules = [...tenant.enabled_modules, "carrito:gestion_compras"];
+    }
     tenantBySlugCache.set(tenant.slug.toLowerCase(), { value: tenant, expiresAt });
     if (tenant.custom_domain) {
       const dom = tenant.custom_domain.trim().toLowerCase();

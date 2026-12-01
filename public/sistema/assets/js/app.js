@@ -1698,7 +1698,13 @@ function applyUserAllowedModules(user) {
     'atajos',
     'manual_usuario'
   ]);
+  if (tenantModSet.has('carrito')) {
+    tenantModSet.add('carrito:gestion_compras');
+  }
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('carrito')) {
+    allowed.add('carrito:gestion_compras');
+  }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
@@ -1787,6 +1793,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'atajos',
     'manual_usuario'
   ]);
+  if (tenantModSet.has('carrito')) {
+    tenantModSet.add('carrito:gestion_compras');
+  }
 
   if (hasTenantRestriction) {
     for (const mod of ALL_SYSTEM_MODULES) {
@@ -1810,6 +1819,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
   // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('carrito')) {
+    allowed.add('carrito:gestion_compras');
+  }
   for (const mod of ALL_SYSTEM_MODULES) {
     if (Array.isArray(mod.submodules)) {
       for (const sub of mod.submodules) {

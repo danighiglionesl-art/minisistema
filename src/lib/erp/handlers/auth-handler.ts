@@ -59,6 +59,9 @@ function buildPublicUserProfile(
     "atajos",
     "manual_usuario",
   ]);
+  if (tenantAllowed.has("carrito")) {
+    tenantAllowed.add("carrito:gestion_compras");
+  }
 
   let effectiveModules: string[];
   if (cleanRole === "Administrador General") {
@@ -70,8 +73,15 @@ function buildPublicUserProfile(
   } else {
     const rawMods =
       Array.isArray(record.modules) && record.modules.length > 0
-        ? record.modules
+        ? [...record.modules]
         : Array.from(tenantAllowed);
+    if (
+      tenantAllowed.has("carrito:gestion_compras") &&
+      rawMods.includes("carrito") &&
+      !rawMods.includes("carrito:gestion_compras")
+    ) {
+      rawMods.push("carrito:gestion_compras");
+    }
     effectiveModules = rawMods.filter((m) => tenantAllowed.has(m));
     if (!effectiveModules.includes("perfil")) effectiveModules.push("perfil");
   }
