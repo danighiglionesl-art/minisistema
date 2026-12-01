@@ -3585,6 +3585,222 @@
       });
     });
 
+  function formatTrialHoursEquivalence(hsVal) {
+    var h = Math.max(0, Math.round(Number(hsVal) || 0));
+    if (!h) return 'Ingresá una cantidad de horas mayor a 0.';
+    var days = Math.floor(h / 24);
+    var rem = h % 24;
+    if (days === 0) return '⏱️ Equivale a ' + h + (h === 1 ? ' hora' : ' horas') + ' de prueba operativa.';
+    if (rem === 0) return '⏱️ Equivale a ' + days + (days === 1 ? ' día exacto' : ' días exactos') + ' (' + h + ' hs).';
+    return '⏱️ Equivale a ' + days + (days === 1 ? ' día' : ' días') + ' y ' + rem + ' hs (' + h + ' hs totales).';
+  }
+
+  function openMiniSistemaDialog(opts) {
+    opts = opts || {};
+    var existing = document.getElementById('ms-sa-branded-dialog');
+    if (existing) existing.remove();
+
+    return new Promise(function (resolve) {
+      var settled = false;
+      var dlg = document.createElement('dialog');
+      dlg.id = 'ms-sa-branded-dialog';
+      dlg.setAttribute('aria-label', opts.title || 'MiniSistema');
+      dlg.style.cssText =
+        'padding:0;border:none;border-radius:18px;max-width:480px;width:calc(100vw - 2rem);' +
+        'background:#ffffff;color:#0f172a;box-shadow:0 28px 70px rgba(15,23,42,0.45);overflow:hidden;';
+
+      if (!document.getElementById('ms-sa-branded-dialog-style')) {
+        var st = document.createElement('style');
+        st.id = 'ms-sa-branded-dialog-style';
+        st.textContent =
+          '#ms-sa-branded-dialog::backdrop{background:rgba(11,34,45,0.62);backdrop-filter:blur(4px);}' +
+          '#ms-sa-branded-dialog[open]{animation:msSaDlgIn .16s cubic-bezier(.16,1,.3,1);}' +
+          '@keyframes msSaDlgIn{from{opacity:0;transform:translateY(8px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}' +
+          '.ms-sa-dlg-input:focus{outline:none;border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(86,215,161,0.32)!important;}' +
+          '.ms-sa-dlg-preset{border:1px solid #cbd5e1;background:#f8fafc;color:#112D3A;font-size:0.75rem;font-weight:800;padding:0.28rem 0.6rem;border-radius:999px;cursor:pointer;transition:all .14s ease;}' +
+          '.ms-sa-dlg-preset:hover,.ms-sa-dlg-preset.is-active{background:#112D3A;color:#56D7A1;border-color:#112D3A;}';
+        document.head.appendChild(st);
+      }
+
+      var isHoursPrompt = opts.mode === 'hours';
+      var isDanger = Boolean(opts.danger);
+      var badgeText = opts.badge || (isHoursPrompt ? 'PERÍODO DE PRUEBA' : isDanger ? 'ATENCIÓN' : 'CONFIRMACIÓN');
+      var badgeBg = isDanger ? '#fca5a5' : '#56D7A1';
+      var badgeColor = isDanger ? '#7f1d1d' : '#112D3A';
+      var defaultVal = opts.defaultValue !== undefined ? String(opts.defaultValue) : '72';
+      var presets = [
+        { hs: 24, lbl: '24 hs · 1d' },
+        { hs: 48, lbl: '48 hs · 2d' },
+        { hs: 72, lbl: '72 hs · 3d' },
+        { hs: 168, lbl: '168 hs · 7d' },
+        { hs: 360, lbl: '360 hs · 15d' }
+      ];
+
+      var presetsHtml = '';
+      if (isHoursPrompt) {
+        presetsHtml =
+          '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.55rem;">' +
+          presets
+            .map(function (p) {
+              var activeCls = Number(defaultVal) === p.hs ? ' is-active' : '';
+              return (
+                '<button type="button" class="ms-sa-dlg-preset' +
+                activeCls +
+                '" data-ms-dlg-preset="' +
+                p.hs +
+                '">' +
+                esc(p.lbl) +
+                '</button>'
+              );
+            })
+            .join('') +
+          '</div>';
+      }
+
+      var confirmBg = isDanger
+        ? 'linear-gradient(135deg,#dc2626 0%,#b91c1c 100%)'
+        : 'linear-gradient(135deg,#112D3A 0%,#0f766e 100%)';
+
+      dlg.innerHTML =
+        '<form method="dialog" id="ms-sa-dlg-form" style="margin:0;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.9rem 1.2rem;' +
+            'background:linear-gradient(135deg,#0b222d 0%,#112D3A 55%,#164052 100%);border-bottom:2.5px solid ' +
+            (isDanger ? '#ef4444' : '#56D7A1') +
+            ';">' +
+            '<div style="display:flex;align-items:center;gap:0.7rem;min-width:0;">' +
+              '<img src="/sistema/assets/img/minisistema/logo-horizontal.png" alt="MiniSistema" ' +
+                'style="height:28px;width:auto;object-fit:contain;display:block;flex-shrink:0;" ' +
+                'onerror="this.src=\'/sistema/assets/img/minisistema/icon-192.png\';this.style.borderRadius=\'7px\';">' +
+              '<span style="background:' +
+                badgeBg +
+                ';color:' +
+                badgeColor +
+                ';font-size:0.66rem;font-weight:900;letter-spacing:0.04em;padding:0.18rem 0.55rem;border-radius:999px;white-space:nowrap;">' +
+                esc(badgeText) +
+              '</span>' +
+            '</div>' +
+            '<button type="button" id="ms-sa-dlg-close" title="Cerrar (Esc)" ' +
+              'style="width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.22);' +
+              'background:rgba(255,255,255,0.1);color:#ffffff;font-size:0.95rem;font-weight:800;cursor:pointer;flex-shrink:0;">✕</button>' +
+          '</div>' +
+          '<div style="padding:1.15rem 1.25rem;display:grid;gap:0.75rem;">' +
+            (opts.title
+              ? '<div style="font-size:1.02rem;font-weight:900;color:#112D3A;line-height:1.3;">' + esc(opts.title) + '</div>'
+              : '') +
+            '<div style="font-size:0.88rem;color:#334155;line-height:1.48;">' +
+              (opts.messageHtml ? opts.messageHtml : esc(opts.message || '')) +
+            '</div>' +
+            (isHoursPrompt
+              ? '<div>' +
+                  '<div style="position:relative;display:flex;align-items:center;">' +
+                    '<input type="number" id="ms-sa-dlg-input" class="ms-sa-dlg-input" min="1" max="8760" step="1" required value="' +
+                      esc(defaultVal) +
+                      '" style="width:100%;padding:0.68rem 3.8rem 0.68rem 0.9rem;border-radius:11px;border:1.8px solid #94a3b8;font-size:1.05rem;font-weight:800;color:#112D3A;background:#ffffff;box-sizing:border-box;">' +
+                    '<span style="position:absolute;right:0.85rem;font-size:0.78rem;font-weight:800;color:#64748b;pointer-events:none;">horas</span>' +
+                  '</div>' +
+                  presetsHtml +
+                  '<div id="ms-sa-dlg-eq" style="margin-top:0.5rem;font-size:0.78rem;font-weight:700;color:#0f766e;">' +
+                    esc(formatTrialHoursEquivalence(defaultVal)) +
+                  '</div>' +
+                '</div>'
+              : '') +
+          '</div>' +
+          '<div style="display:flex;justify-content:flex-end;align-items:center;gap:0.55rem;padding:0.85rem 1.25rem;background:#f8fafc;border-top:1px solid #e2e8f0;">' +
+            '<button type="button" id="ms-sa-dlg-cancel" class="ms-sa-btn ms-sa-btn--outline" ' +
+              'style="padding:0.5rem 1.05rem;font-size:0.83rem;border-radius:999px;">' +
+              esc(opts.cancelLabel || 'Cancelar') +
+            '</button>' +
+            '<button type="submit" id="ms-sa-dlg-ok" class="ms-sa-btn" ' +
+              'style="padding:0.5rem 1.2rem;font-size:0.83rem;font-weight:800;border-radius:999px;border:none;background:' +
+              confirmBg +
+              ';color:#ffffff;cursor:pointer;box-shadow:0 4px 12px rgba(17,45,58,0.22);">' +
+              esc(opts.confirmLabel || 'Aceptar') +
+            '</button>' +
+          '</div>' +
+        '</form>';
+
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        try {
+          if (dlg.open && typeof dlg.close === 'function') dlg.close();
+        } catch (_e) {}
+        dlg.remove();
+        resolve(result);
+      }
+
+      document.body.appendChild(dlg);
+      if (typeof dlg.showModal === 'function') {
+        dlg.showModal();
+      } else {
+        dlg.setAttribute('open', 'open');
+      }
+
+      var inp = dlg.querySelector('#ms-sa-dlg-input');
+      var eqEl = dlg.querySelector('#ms-sa-dlg-eq');
+      var presetBtns = dlg.querySelectorAll('[data-ms-dlg-preset]');
+
+      function syncHourUi(val) {
+        if (eqEl) eqEl.textContent = formatTrialHoursEquivalence(val);
+        var num = Math.round(Number(val) || 0);
+        presetBtns.forEach(function (b) {
+          b.classList.toggle('is-active', Number(b.getAttribute('data-ms-dlg-preset')) === num);
+        });
+      }
+
+      if (inp) {
+        inp.addEventListener('input', function () {
+          syncHourUi(inp.value);
+        });
+        presetBtns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            inp.value = b.getAttribute('data-ms-dlg-preset') || '72';
+            syncHourUi(inp.value);
+            inp.focus();
+            try { inp.select(); } catch (_e) {}
+          });
+        });
+        setTimeout(function () {
+          inp.focus();
+          try { inp.select(); } catch (_e) {}
+        }, 20);
+      } else {
+        var okBtn = dlg.querySelector('#ms-sa-dlg-ok');
+        if (okBtn) setTimeout(function () { okBtn.focus(); }, 20);
+      }
+
+      dlg.querySelector('#ms-sa-dlg-close').addEventListener('click', function () {
+        finish(isHoursPrompt ? null : false);
+      });
+      dlg.querySelector('#ms-sa-dlg-cancel').addEventListener('click', function () {
+        finish(isHoursPrompt ? null : false);
+      });
+      dlg.addEventListener('cancel', function (ev) {
+        ev.preventDefault();
+        finish(isHoursPrompt ? null : false);
+      });
+      dlg.addEventListener('click', function (ev) {
+        if (ev.target === dlg) {
+          finish(isHoursPrompt ? null : false);
+        }
+      });
+      dlg.querySelector('#ms-sa-dlg-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (isHoursPrompt) {
+          var v = inp ? String(inp.value || '').trim() : '';
+          var n = Math.round(Number(v));
+          if (!n || n < 1) {
+            if (inp) inp.focus();
+            return;
+          }
+          finish(String(n));
+        } else {
+          finish(true);
+        }
+      });
+    });
+  }
+
   function closeGlobalUserDeleteConfirmModal() {
     var existing = document.getElementById('ms-sa-user-delete-modal');
     if (existing) existing.remove();
@@ -3611,12 +3827,12 @@
       '<div data-ms-del-panel style="width:100%;max-width:460px;background:var(--bg-card,#ffffff);border-radius:16px;' +
         'box-shadow:0 24px 64px rgba(15,23,42,0.42);border:1.5px solid rgba(239,68,68,0.35);overflow:hidden;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.9rem 1.15rem;' +
-          'background:linear-gradient(135deg,#7f1d1d 0%,#991b1b 100%);color:#ffffff;">' +
-          '<div style="display:flex;align-items:center;gap:0.65rem;">' +
-            '<span style="font-size:1.35rem;line-height:1;">🗑️</span>' +
+          'background:linear-gradient(135deg,#0b222d 0%,#112D3A 55%,#7f1d1d 100%);border-bottom:2.5px solid #ef4444;color:#ffffff;">' +
+          '<div style="display:flex;align-items:center;gap:0.7rem;">' +
+            '<img src="/sistema/assets/img/minisistema/logo-horizontal.png" alt="MiniSistema" style="height:26px;width:auto;object-fit:contain;display:block;flex-shrink:0;">' +
             '<div>' +
-              '<h3 style="margin:0;font-size:0.98rem;font-weight:900;color:#ffffff;">¿Realmente deseás eliminar este usuario?</h3>' +
-              '<div style="font-size:0.74rem;color:rgba(255,255,255,0.85);margin-top:0.1rem;">Esta acción quitará el acceso de forma definitiva.</div>' +
+              '<h3 style="margin:0;font-size:0.95rem;font-weight:900;color:#ffffff;">¿Realmente deseás eliminar este usuario?</h3>' +
+              '<div style="font-size:0.73rem;color:rgba(255,255,255,0.85);margin-top:0.1rem;">Esta acción quitará el acceso de forma definitiva.</div>' +
             '</div>' +
           '</div>' +
           '<button type="button" id="ms-gu-del-close-x" title="Cerrar (Esc)" ' +
@@ -3695,7 +3911,14 @@
       batchSusp.addEventListener('click', async function () {
         var proj = batchSusp.getAttribute('data-proj') || '';
         var slug = batchSusp.getAttribute('data-slug') || '';
-        if (!window.confirm('¿Suspender transitoriamente por falta de pago a todos los usuarios de "' + proj + '"?')) return;
+        var okSusp = await openMiniSistemaDialog({
+          badge: 'SUSPENSIÓN TEMPORAL',
+          title: 'Suspender acceso por falta de pago',
+          message: '¿Suspender transitoriamente por falta de pago a todos los usuarios de "' + proj + '"?',
+          confirmLabel: '⏸️ Suspender Usuarios',
+          danger: true
+        });
+        if (!okSusp) return;
         var res = await apiSuperAdmin('POST', {
           action: 'toggle_project_nonpayment',
           project: proj,
@@ -3841,10 +4064,14 @@
     bodyEl.querySelectorAll('[data-extend-trial]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var slug = btn.getAttribute('data-extend-trial');
-        var rawHs = window.prompt(
-          '¿Cuántas horas adicionales querés extender el período de prueba para "' + slug + '"?',
-          '72'
-        );
+        var rawHs = await openMiniSistemaDialog({
+          mode: 'hours',
+          badge: 'EXTENDER PRUEBA',
+          title: 'Extender Período de Prueba',
+          message: '¿Cuántas horas adicionales querés extender el período de prueba para "' + slug + '"?',
+          defaultValue: '72',
+          confirmLabel: '⏱️ Extender Horas'
+        });
         if (rawHs === null) return;
         var hs = Math.round(Number(rawHs));
         if (!hs || hs < 1) {
@@ -3870,13 +4097,16 @@
     bodyEl.querySelectorAll('[data-confirm-trial-plan]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var slug = btn.getAttribute('data-confirm-trial-plan');
-        if (
-          !window.confirm(
+        var okPlan = await openMiniSistemaDialog({
+          badge: 'ALTA DEFINITIVA',
+          title: 'Confirmar Plan Definitivo',
+          message:
             '¿Confirmar la habilitación del Plan Definitivo para "' +
-              slug +
-              '"? Se conservarán todos sus datos y usuarios y se generará el enlace de suscripción en Mercado Pago.'
-          )
-        ) {
+            slug +
+            '"? Se conservarán todos sus datos y usuarios y se generará el enlace de suscripción en Mercado Pago.',
+          confirmLabel: '✅ Confirmar Plan'
+        });
+        if (!okPlan) {
           return;
         }
         btn.disabled = true;
@@ -3897,13 +4127,17 @@
     bodyEl.querySelectorAll('[data-cancel-trial]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var slug = btn.getAttribute('data-cancel-trial');
-        if (
-          !window.confirm(
+        var okCancel = await openMiniSistemaDialog({
+          badge: 'BAJA DE DEMO',
+          title: 'Dar de baja sistema en prueba',
+          message:
             '¿Dar de baja ahora el sistema demo "' +
-              slug +
-              '"? Se deshabilitará el acceso de prueba.'
-          )
-        ) {
+            slug +
+            '"? Se deshabilitará el acceso de prueba.',
+          confirmLabel: '🛑 Dar de Baja Demo',
+          danger: true
+        });
+        if (!okCancel) {
           return;
         }
         btn.disabled = true;
@@ -4024,10 +4258,14 @@
           var id = btn.getAttribute('data-q-start-demo');
           var found = (d.quotes || []).find(function (x) { return x.id === id; });
           if (!found) return;
-          var askHs = window.prompt(
-            'Confirmá la cantidad de horas del período de prueba para "' + found.fantasyName + '":',
-            String(found.trialHours || 72)
-          );
+          var askHs = await openMiniSistemaDialog({
+            mode: 'hours',
+            badge: 'PERÍODO DE PRUEBA',
+            title: 'Habilitar Período de Prueba',
+            message: 'Confirmá la cantidad de horas del período de prueba para "' + found.fantasyName + '":',
+            defaultValue: String(found.trialHours || 72),
+            confirmLabel: '🧪 Habilitar Prueba'
+          });
           if (askHs === null) return;
           var hs = Math.max(1, Math.round(Number(askHs) || 72));
           loadQuoteIntoConfigurator(found);
@@ -4041,7 +4279,14 @@
           var id = btn.getAttribute('data-q-del');
           var found = (d.quotes || []).find(function (x) { return x.id === id; });
           if (!found) return;
-          if (!window.confirm('¿Eliminar el presupuesto ' + found.numero + ' (' + found.fantasyName + ')?')) return;
+          var okDelQ = await openMiniSistemaDialog({
+            badge: 'ELIMINAR PRESUPUESTO',
+            title: '¿Eliminar presupuesto guardado?',
+            message: '¿Eliminar el presupuesto ' + found.numero + ' (' + found.fantasyName + ')?',
+            confirmLabel: '🗑️ Eliminar Presupuesto',
+            danger: true
+          });
+          if (!okDelQ) return;
           var res = await apiSuperAdmin('POST', { action: 'delete_quote', id: id });
           if (res && res.ok) {
             if (STATE_SA.editingQuoteId === id) resetNewConfiguratorBlank();
