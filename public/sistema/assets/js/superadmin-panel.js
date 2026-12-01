@@ -3709,8 +3709,9 @@
       var dlg = document.createElement('dialog');
       dlg.id = 'ms-sa-branded-dialog';
       dlg.setAttribute('aria-label', opts.title || 'MiniSistema');
+      var dlgMaxW = opts.maxWidth || '480px';
       dlg.style.cssText =
-        'padding:0;border:none;border-radius:18px;max-width:480px;width:calc(100vw - 2rem);' +
+        'padding:0;border:none;border-radius:18px;max-width:' + dlgMaxW + ';width:calc(100vw - 2rem);' +
         'background:#ffffff;color:#0f172a;box-shadow:0 28px 70px rgba(15,23,42,0.45);overflow:hidden;';
 
       if (!document.getElementById('ms-sa-branded-dialog-style')) {
@@ -3810,10 +3811,12 @@
               : '') +
           '</div>' +
           '<div style="display:flex;justify-content:flex-end;align-items:center;gap:0.55rem;padding:0.85rem 1.25rem;background:#f8fafc;border-top:1px solid #e2e8f0;">' +
-            '<button type="button" id="ms-sa-dlg-cancel" class="ms-sa-btn ms-sa-btn--outline" ' +
-              'style="padding:0.5rem 1.05rem;font-size:0.83rem;border-radius:999px;">' +
-              esc(opts.cancelLabel || 'Cancelar') +
-            '</button>' +
+            (opts.hideCancel
+              ? ''
+              : '<button type="button" id="ms-sa-dlg-cancel" class="ms-sa-btn ms-sa-btn--outline" ' +
+                  'style="padding:0.5rem 1.05rem;font-size:0.83rem;border-radius:999px;">' +
+                  esc(opts.cancelLabel || 'Cancelar') +
+                '</button>') +
             '<button type="submit" id="ms-sa-dlg-ok" class="ms-sa-btn" ' +
               'style="padding:0.5rem 1.2rem;font-size:0.83rem;font-weight:800;border-radius:999px;border:none;background:' +
               confirmBg +
@@ -3839,6 +3842,38 @@
       } else {
         dlg.setAttribute('open', 'open');
       }
+
+      dlg.querySelectorAll('[data-copy-url]').forEach(function (btnCopy) {
+        btnCopy.addEventListener('click', async function () {
+          var txt = btnCopy.getAttribute('data-copy-url') || '';
+          if (!txt) return;
+          var copied = false;
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(txt);
+              copied = true;
+            }
+          } catch (_e) {}
+          if (!copied) {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = txt;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              copied = true;
+            } catch (_e2) {}
+          }
+          var prevTxt = btnCopy.textContent;
+          btnCopy.textContent = copied ? '✓ Copiado' : 'Error';
+          setTimeout(function () {
+            btnCopy.textContent = prevTxt;
+          }, 1500);
+        });
+      });
 
       var inp = dlg.querySelector('#ms-sa-dlg-input');
       var eqEl = dlg.querySelector('#ms-sa-dlg-eq');
@@ -3873,12 +3908,18 @@
         if (okBtn) setTimeout(function () { okBtn.focus(); }, 20);
       }
 
-      dlg.querySelector('#ms-sa-dlg-close').addEventListener('click', function () {
-        finish(isHoursPrompt ? null : false);
-      });
-      dlg.querySelector('#ms-sa-dlg-cancel').addEventListener('click', function () {
-        finish(isHoursPrompt ? null : false);
-      });
+      var closeBtnDlg = dlg.querySelector('#ms-sa-dlg-close');
+      if (closeBtnDlg) {
+        closeBtnDlg.addEventListener('click', function () {
+          finish(isHoursPrompt ? null : false);
+        });
+      }
+      var cancelBtnDlg = dlg.querySelector('#ms-sa-dlg-cancel');
+      if (cancelBtnDlg) {
+        cancelBtnDlg.addEventListener('click', function () {
+          finish(isHoursPrompt ? null : false);
+        });
+      }
       dlg.addEventListener('cancel', function (ev) {
         ev.preventDefault();
         finish(isHoursPrompt ? null : false);
@@ -5069,33 +5110,176 @@
     }
   }
 
+  function buildTenantAccessModalHtml(info) {
+    var erpUrl = info.erpUrl || '';
+    var carritoUrl = info.carritoUrl || '';
+    var verifUrl = info.verificadorUrl || '';
+    var waLines = info.isTrialMode
+      ? [
+          '¡Hola! Te habilitamos el Período de Prueba sin cargo de *' + info.fantasyName + '* por *' + (info.trialHours || 72) + ' horas*:',
+          '🖥️ Acceso al Sistema: ' + erpUrl,
+          '🛒 Carrito Web: ' + carritoUrl,
+          '🏷️ Verificador de Precios: ' + verifUrl,
+          '👤 Usuario: ' + (info.username || 'demo'),
+          '🔑 Contraseña: ' + (info.password || ''),
+          info.endsAt ? '⏱️ Vigencia de la prueba: hasta el ' + formatDateTimeAr(info.endsAt) : ''
+        ].filter(Boolean)
+      : [
+          '¡Hola! Ya quedó habilitado el sistema de *' + info.fantasyName + '*:',
+          '🖥️ Acceso al Sistema: ' + erpUrl,
+          '🛒 Carrito Web: ' + carritoUrl,
+          '🏷️ Verificador de Precios: ' + verifUrl
+        ].concat(
+          info.username
+            ? ['👤 Usuario Admin: ' + info.username, '🔑 Contraseña: ' + (info.password || '')]
+            : []
+        );
+    var waHref =
+      'https://wa.me/' +
+      String(info.whatsappDigits || '').replace(/\D/g, '') +
+      '?text=' +
+      encodeURIComponent(waLines.join('\n'));
+
+    return (
+      '<div style="display:grid;gap:0.7rem;">' +
+        (info.introText
+          ? '<div style="font-size:0.86rem;color:#334155;">' + info.introText + '</div>'
+          : '') +
+        '<div style="display:grid;gap:0.35rem;padding:0.7rem 0.85rem;background:#f0fdf4;border:1.5px solid #56D7A1;border-radius:11px;font-size:0.82rem;color:#064e3b;">' +
+          renderCopyableUrlRow('🖥️ Sistema (ERP):', erpUrl) +
+          renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) +
+          renderCopyableUrlRow('🏷️ Verificador:', verifUrl) +
+        '</div>' +
+        (info.username || info.dbSchema || info.endsAt
+          ? '<div style="display:grid;gap:0.25rem;padding:0.65rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:0.81rem;color:#1e293b;">' +
+              (info.dbSchema ? '<div><strong>🗄️ Base de Datos limpia:</strong> <code>' + esc(info.dbSchema) + '</code></div>' : '') +
+              (info.username
+                ? '<div><strong>👤 ' + (info.isTrialMode ? 'Usuario Demo' : 'Usuario Admin') + ':</strong> <code>' +
+                    esc(info.username) +
+                    '</code> · <strong>🔑 Clave:</strong> <code>' +
+                    esc(info.password || '—') +
+                    '</code></div>'
+                : '') +
+              (info.endsAt
+                ? '<div><strong>⏱️ Vigencia:</strong> ' +
+                    esc(info.trialHours || 72) +
+                    ' hs (vence <strong>' +
+                    esc(formatDateTimeAr(info.endsAt)) +
+                    '</strong>' +
+                    (info.autoCancelAt ? ' · baja auto +10d: ' + esc(formatDateAr(info.autoCancelAt)) : '') +
+                    ')</div>'
+                : '') +
+            '</div>'
+          : '') +
+        '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;padding-top:0.15rem;">' +
+          '<a class="ms-sa-btn" style="padding:0.42rem 0.8rem;font-size:0.79rem;text-decoration:none;" href="' + esc(erpUrl) + '" target="_blank">🖥️ Abrir Sistema</a>' +
+          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.8rem;font-size:0.79rem;border-color:#0f766e;color:#0f766e;text-decoration:none;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>' +
+          '<a class="ms-sa-btn ms-sa-btn--dark" style="padding:0.42rem 0.8rem;font-size:0.79rem;text-decoration:none;" href="' + esc(waHref) + '" target="_blank">📲 Enviar por WhatsApp</a>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   async function executeProvisionFromConfigurator(bodyEl, isTrialMode) {
     var qCalc = computeTreeQuote();
     var df = STATE_SA.draftForm;
     var fantasy = String(df.fantasyName || '').trim();
     if (!fantasy) {
       showFeedback('Ingresá el Nombre Comercial / Fantasía del cliente.', true);
+      await openMiniSistemaDialog({
+        badge: 'DATO REQUERIDO',
+        title: 'Falta el Nombre Comercial',
+        message: 'Ingresá el Nombre Comercial / Fantasía del cliente antes de habilitar el sistema.',
+        confirmLabel: 'Entendido',
+        hideCancel: true,
+        danger: true
+      });
       return;
     }
     if (qCalc.selectedSubmoduleKeys.length === 0) {
       showFeedback('Seleccioná al menos un módulo o submódulo en el árbol.', true);
+      await openMiniSistemaDialog({
+        badge: 'MÓDULOS REQUERIDOS',
+        title: 'Sin módulos seleccionados',
+        message: 'Seleccioná al menos un módulo o submódulo en el árbol antes de habilitar el sistema.',
+        confirmLabel: 'Entendido',
+        hideCancel: true,
+        danger: true
+      });
       return;
     }
     var slugClean = sanitizeSlugLocal(df.slug || fantasy);
     if (!slugClean || slugClean.length < 2) {
       showFeedback('Ingresá un identificador corto (slug) válido (ej: superelsol).', true);
+      await openMiniSistemaDialog({
+        badge: 'IDENTIFICADOR INVÁLIDO',
+        title: 'Identificador Ruta (slug) inválido',
+        message: 'Ingresá un identificador corto (slug) válido de al menos 2 caracteres (ej: papa-pulga).',
+        confirmLabel: 'Entendido',
+        hideCancel: true,
+        danger: true
+      });
       return;
     }
     if (STATE_SA.newOptionType === 1 && !String(df.customDomain || '').trim()) {
-      showFeedback('Para la Opción 1 (Dominio y Marca Propia) indicá el dominio del cliente (o elegí Opción 2 Subruta MiniSistema para la prueba).', true);
+      var opt1Err = 'Para la Opción 1 (Dominio y Marca Propia) indicá el dominio del cliente (o elegí Opción 2 Subruta MiniSistema para la prueba).';
+      showFeedback(opt1Err, true);
+      await openMiniSistemaDialog({
+        badge: 'DOMINIO REQUERIDO',
+        title: 'Falta el dominio propio (Opción 1)',
+        message: opt1Err,
+        confirmLabel: 'Entendido',
+        hideCancel: true,
+        danger: true
+      });
       return;
     }
 
-    // Primero guardar/actualizar el Presupuesto en Seguimiento para trazabilidad completa
-    var qPayload = buildQuotePayloadFromState(
-      isTrialMode ? 'EN_PRUEBA' : 'CONFIRMADO',
-      isTrialMode ? 'ALTA DE PERÍODO DE PRUEBA' : 'ALTA DE PLAN DEFINITIVO'
-    );
+    // Verificar si el comercio / prueba YA fue creado previamente para avisar en ventana emergente
+    var existingTenants = (STATE_SA.data && Array.isArray(STATE_SA.data.tenants)) ? STATE_SA.data.tenants : [];
+    var alreadyCreatedT = existingTenants.find(function (t) {
+      return (
+        String(t.slug || '').toLowerCase() === slugClean ||
+        (df.linkedTenantSlug && String(t.slug || '').toLowerCase() === String(df.linkedTenantSlug).toLowerCase())
+      );
+    });
+    if (alreadyCreatedT) {
+      var exUrls = resolveTenantPublicUrls(alreadyCreatedT);
+      var exTrial = alreadyCreatedT.deployment && alreadyCreatedT.deployment.trial ? alreadyCreatedT.deployment.trial : null;
+      var exIsTrial = Boolean(exTrial && exTrial.isTrial);
+      showFeedback('El sistema "' + alreadyCreatedT.fantasy_name + '" (/' + alreadyCreatedT.slug + ') ya se encuentra creado.', false);
+      await openMiniSistemaDialog({
+        badge: exIsTrial ? 'PRUEBA YA CREADA' : 'SISTEMA YA CREADO',
+        title: '⚠️ "' + alreadyCreatedT.fantasy_name + '" (/' + alreadyCreatedT.slug + ') ya fue creado',
+        maxWidth: '580px',
+        hideCancel: true,
+        confirmLabel: 'Entendido',
+        messageHtml: buildTenantAccessModalHtml({
+          isTrialMode: exIsTrial,
+          fantasyName: alreadyCreatedT.fantasy_name,
+          erpUrl: exUrls.erpUrl,
+          carritoUrl: exUrls.carritoUrl,
+          verificadorUrl: exUrls.verificadorUrl,
+          dbSchema: alreadyCreatedT.db_schema,
+          username: exTrial ? exTrial.demoUsername : '',
+          password: exTrial ? exTrial.demoPassword : '',
+          trialHours: exTrial ? exTrial.trialHours : 0,
+          endsAt: exTrial ? exTrial.endsAt : '',
+          autoCancelAt: exTrial ? exTrial.autoCancelAt : '',
+          whatsappDigits: (alreadyCreatedT.branding && alreadyCreatedT.branding.whatsappDigits) || '',
+          introText:
+            'Este comercio ya tiene su base de datos y accesos habilitados. Podés abrirlos o copiarlos directamente desde acá (o administrarlo desde <strong>Comercios Habilitados</strong>):'
+        })
+      });
+      return;
+    }
+
+    // Primero guardar/actualizar el Presupuesto en Seguimiento sin marcarlo aún como EN_PRUEBA hasta confirmar creación exitosa
+    var preQuoteStatus =
+      STATE_SA.editingQuoteId && STATE_SA.editingQuoteEstado && STATE_SA.editingQuoteEstado !== 'EN_PRUEBA' && STATE_SA.editingQuoteEstado !== 'CONFIRMADO'
+        ? STATE_SA.editingQuoteEstado
+        : 'ENVIADO';
+    var qPayload = buildQuotePayloadFromState(preQuoteStatus);
     var savedQuoteRes = await apiSuperAdmin('POST', { action: 'save_quote', quote: qPayload });
     var quoteId =
       savedQuoteRes && savedQuoteRes.ok && savedQuoteRes.quote
@@ -5134,9 +5318,10 @@
     var btnTarget = bodyEl
       ? bodyEl.querySelector(isTrialMode ? '#ms-btn-start-trial' : '#ms-btn-confirm-direct-plan')
       : null;
+    var prevBtnHtml = btnTarget ? btnTarget.innerHTML : '';
     if (btnTarget) {
       btnTarget.disabled = true;
-      btnTarget.textContent = 'Aprovisionando base de datos limpia en Supabase...';
+      btnTarget.textContent = '⏳ Aprovisionando base de datos limpia en Supabase...';
     }
 
     var provRes = await apiSuperAdmin('POST', {
@@ -5187,7 +5372,10 @@
           : null
     });
 
-    if (btnTarget) btnTarget.disabled = false;
+    if (btnTarget) {
+      btnTarget.disabled = false;
+      if (prevBtnHtml) btnTarget.innerHTML = prevBtnHtml;
+    }
 
     if (provRes && provRes.ok && provRes.tenant) {
       var createdT = provRes.tenant;
@@ -5212,6 +5400,30 @@
         STATE_SA.newSubTab = 'quotes';
         showFeedback(provRes.message, false);
         await reloadSuperAdminData(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        await openMiniSistemaDialog({
+          badge: 'PERÍODO DE PRUEBA CREADO',
+          title: '🎉 ¡Período de Prueba Habilitado para "' + createdT.fantasy_name + '"!',
+          maxWidth: '580px',
+          hideCancel: true,
+          confirmLabel: 'Entendido',
+          messageHtml: buildTenantAccessModalHtml({
+            isTrialMode: true,
+            fantasyName: createdT.fantasy_name,
+            erpUrl: createdUrls.erpUrl,
+            carritoUrl: createdUrls.carritoUrl,
+            verificadorUrl: createdUrls.verificadorUrl,
+            dbSchema: createdT.db_schema,
+            username: trInfo.demoUsername,
+            password: trInfo.demoPassword,
+            trialHours: trInfo.trialHours,
+            endsAt: trInfo.endsAt,
+            autoCancelAt: trInfo.autoCancelAt,
+            whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || '',
+            introText:
+              'La base de datos independiente y todas las rutas ya quedaron activas y listas para usar:'
+          })
+        });
       } else {
         STATE_SA.lastCreatedDemoBanner = {
           isTrialMode: false,
@@ -5227,9 +5439,39 @@
         STATE_SA.activeView = 'tenants';
         showFeedback(provRes.message, false);
         await reloadSuperAdminData(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        await openMiniSistemaDialog({
+          badge: 'PLAN DEFINITIVO CREADO',
+          title: '🚀 ¡Sistema "' + createdT.fantasy_name + '" Habilitado!',
+          maxWidth: '580px',
+          hideCancel: true,
+          confirmLabel: 'Entendido',
+          messageHtml: buildTenantAccessModalHtml({
+            isTrialMode: false,
+            fantasyName: createdT.fantasy_name,
+            erpUrl: createdUrls.erpUrl,
+            carritoUrl: createdUrls.carritoUrl,
+            verificadorUrl: createdUrls.verificadorUrl,
+            dbSchema: createdT.db_schema,
+            username: adminUser || '',
+            password: adminPass || '',
+            whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || '',
+            introText:
+              'El comercio y su base de datos independiente ya quedaron activos con las siguientes rutas:'
+          })
+        });
       }
     } else {
-      showFeedback((provRes && provRes.message) || 'No se pudo habilitar el sistema.', true);
+      var errMsg = (provRes && provRes.message) || 'No se pudo habilitar el sistema.';
+      showFeedback(errMsg, true);
+      await openMiniSistemaDialog({
+        badge: 'ERROR AL HABILITAR',
+        title: 'No se pudo habilitar el sistema',
+        message: errMsg,
+        confirmLabel: 'Entendido',
+        hideCancel: true,
+        danger: true
+      });
       renderBody();
     }
   }
