@@ -1454,7 +1454,145 @@
     }
   };
 
+  const DEFAULT_SHIPPING_CONFIG = {
+    habilitado: true,
+    costoBase: 0,
+    bonifMontoActiva: false,
+    montoMinimoBonif: 0,
+    bonifMontoPct: 100,
+    bonifDiasActiva: false,
+    diasBonificados: [],
+    bonifDiasPct: 100,
+    bonifDiasMontoMinimo: 0,
+    bonifVigenciaActiva: false,
+    vigenciaDesde: '',
+    vigenciaHasta: '',
+    vigenciaDuracionDias: 0,
+    bonifVigenciaPct: 100,
+    vigenciaEtiqueta: '',
+    notaEnvio: ''
+  };
+
+  let shippingConfigLoaded = false;
+  const loadShippingConfigFromApi = async (force = false) => {
+    if (shippingConfigLoaded && !force) return state.shippingConfig || DEFAULT_SHIPPING_CONFIG;
+    try {
+      const res = await fetch(`${CLIENTES_API_URL}?action=shipping_config&t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && data.enviosConfig) {
+        state.shippingConfig = { ...DEFAULT_SHIPPING_CONFIG, ...data.enviosConfig };
+        shippingConfigLoaded = true;
+        renderCartModal();
+      }
+    } catch (_e) {
+      if (!state.shippingConfig) state.shippingConfig = { ...DEFAULT_SHIPPING_CONFIG };
+    }
+    return state.shippingConfig || DEFAULT_SHIPPING_CONFIG;
+  };
+
+  const getCartProductsSubtotal = () =>
+    state.cart.reduce((acc, item) => {
+      const art = findAnyArticleById(item.id);
+      const unitPrice = art ? getArticleUnitPrice(art) : 0;
+      return acc + unitPrice * (Number(item.qty) || 1);
+    }, 0);
+
+  const computeShippingQuoteForCart = (subtotalProductos) => {
+    const cfg = state.shippingConfig || DEFAULT_SHIPPING_CONFIG;
+    const costoBase = Math.max(0, Number(cfg.costoBase || 0));
+    const sub = Math.max(0, Number(subtotalProductos || 0));
+    if (costoBase <= 0) {
+      return {
+        habilitado: cfg.habilitado !== false,
+        costoBase: 0,
+        costoFinal: 0,
+        bonificacionPct: 100,
+        bonificado100: true,
+        motivo: 'Envío sin cargo',
+        faltanteParaGratis: 0,
+        montoMinimoMeta: 0,
+        notaEnvio: cfg.notaEnvio || ''
+      };
+    }
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dow = now.getDay();
+    const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const fmtIsoAr = (isoStr) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoStr || ''));
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : isoStr;
+    };
+
+    let bestPct = 0;
+    let bestMotivo = '';
+
+    if (cfg.bonifMontoActiva && Number(cfg.montoMinimoBonif || 0) > 0 && sub >= Number(cfg.montoMinimoBonif)) {
+      const p = Number(cfg.bonifMontoPct || 100);
+      if (p > bestPct) {
+        bestPct = p;
+        bestMotivo = `Superaste ${formatArs(cfg.montoMinimoBonif)}`;
+      }
+    }
+    if (
+      cfg.bonifDiasActiva &&
+      Array.isArray(cfg.diasBonificados) &&
+      cfg.diasBonificados.map(Number).includes(dow) &&
+      sub >= Number(cfg.bonifDiasMontoMinimo || 0)
+    ) {
+      const p = Number(cfg.bonifDiasPct || 100);
+      if (p > bestPct) {
+        bestPct = p;
+        bestMotivo = `Beneficio de hoy (${dayNames[dow]})`;
+      }
+    }
+    if (cfg.bonifVigenciaActiva) {
+      const okD = !cfg.vigenciaDesde || todayIso >= cfg.vigenciaDesde;
+      const okH = !cfg.vigenciaHasta || todayIso <= cfg.vigenciaHasta;
+      if (okD && okH) {
+        const p = Number(cfg.bonifVigenciaPct || 100);
+        if (p > bestPct) {
+          bestPct = p;
+          const lbl = cfg.vigenciaEtiqueta || 'Promoción vigente';
+          bestMotivo = cfg.vigenciaHasta ? `${lbl} (hasta ${fmtIsoAr(cfg.vigenciaHasta)})` : lbl;
+        }
+      }
+    }
+
+    bestPct = Math.min(100, Math.max(0, Math.round(bestPct)));
+    const costoFinal = bestPct >= 100 ? 0 : Math.round(costoBase * (1 - bestPct / 100) * 100) / 100;
+    const bonificado100 = bestPct >= 100 || costoFinal <= 0;
+    const montoMinimoMeta =
+      cfg.bonifMontoActiva && Number(cfg.bonifMontoPct || 100) >= 100 && Number(cfg.montoMinimoBonif || 0) > 0
+        ? Number(cfg.montoMinimoBonif)
+        : 0;
+    const faltanteParaGratis = !bonificado100 && montoMinimoMeta > sub ? Math.round((montoMinimoMeta - sub) * 100) / 100 : 0;
+
+    return {
+      habilitado: cfg.habilitado !== false,
+      costoBase,
+      costoFinal,
+      bonificacionPct: bestPct,
+      bonificado100,
+      motivo: bestMotivo,
+      faltanteParaGratis,
+      montoMinimoMeta,
+      notaEnvio: cfg.notaEnvio || ''
+    };
+  };
+
   const syncCartCheckoutFieldsUi = () => {
+    const subtotal = getCartProductsSubtotal();
+    const quote = computeShippingQuoteForCart(subtotal);
+
+    const optEnvio = document.getElementById('cart-opt-envio');
+    const radRetiro = document.querySelector('input[name="cart_delivery_mode"][value="RETIRO_TIENDA"]');
+    if (optEnvio) {
+      optEnvio.hidden = !quote.habilitado;
+      if (!quote.habilitado && radRetiro) {
+        radRetiro.checked = true;
+      }
+    }
+
     const selectedMode =
       document.querySelector('input[name="cart_delivery_mode"]:checked')?.value || 'RETIRO_TIENDA';
     const addrWrap = document.getElementById('cart-delivery-address-wrap');
@@ -1462,9 +1600,75 @@
     document.querySelectorAll('#cart-delivery-options label').forEach((lbl) => {
       const rad = lbl.querySelector('input[name="cart_delivery_mode"]');
       const active = Boolean(rad && rad.checked);
-      lbl.style.borderColor = active ? 'var(--gold-main, #c9971a)' : 'var(--surface-border, #e2e8f0)';
-      lbl.style.background = active ? '#fffbeb' : '#ffffff';
+      lbl.style.borderColor = active ? (rad?.value === 'ENVIO_DOMICILIO' && quote.bonificado100 ? '#00a650' : 'var(--gold-main, #c9971a)') : 'var(--surface-border, #e2e8f0)';
+      lbl.style.background = active ? (rad?.value === 'ENVIO_DOMICILIO' && quote.bonificado100 ? '#f0fdf4' : '#fffbeb') : '#ffffff';
     });
+
+    // Badge automático de costo en la tarjeta de Envío a Domicilio
+    const costBadge = document.getElementById('cart-delivery-cost-badge');
+    if (costBadge) {
+      if (quote.bonificado100) {
+        const strikeHtml = quote.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; font-size:0.74rem; margin-right:5px;">${formatArs(quote.costoBase)}</s>` : '';
+        costBadge.innerHTML = `${strikeHtml}<span style="color:#00a650; font-weight:900;">Gratis</span>`;
+      } else if (quote.bonificacionPct > 0) {
+        costBadge.innerHTML = `<s style="color:#94a3b8; font-weight:600; font-size:0.74rem; margin-right:4px;">${formatArs(quote.costoBase)}</s><span style="color:#00a650; font-weight:900;">${formatArs(quote.costoFinal)}</span>`;
+      } else {
+        costBadge.textContent = formatArs(quote.costoFinal);
+        costBadge.style.color = '#0f172a';
+      }
+    }
+
+    // Banner estilo Mercado Libre (Bonificado 100% o cuánto falta para Envío Gratis)
+    const mlBanner = document.getElementById('cart-free-shipping-banner');
+    if (mlBanner) {
+      if (selectedMode === 'ENVIO_DOMICILIO' && quote.habilitado) {
+        if (quote.bonificado100) {
+          mlBanner.style.background = '#ecfdf5';
+          mlBanner.style.border = '1px solid #86efac';
+          mlBanner.style.color = '#065f46';
+          const origTxt = quote.costoBase > 0 ? ` <s style="color:#64748b; font-weight:600;">${formatArs(quote.costoBase)}</s>` : '';
+          mlBanner.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+            <span><strong style="color:#00a650;">⚡ Envío gratis · Bonificado 100%</strong>${origTxt}</span>
+            ${quote.motivo ? `<span style="font-size:0.76rem; font-weight:700; color:#047857;">✓ ${escapeHtml(quote.motivo)}</span>` : ''}
+          </div>`;
+          mlBanner.hidden = false;
+        } else if (quote.bonificacionPct > 0) {
+          mlBanner.style.background = '#ecfdf5';
+          mlBanner.style.border = '1px solid #86efac';
+          mlBanner.style.color = '#065f46';
+          mlBanner.innerHTML = `<strong>⚡ Envío bonificado al ${quote.bonificacionPct}%</strong> (${escapeHtml(quote.motivo)}) · Pagás solo <strong>${formatArs(quote.costoFinal)}</strong> en vez de <s>${formatArs(quote.costoBase)}</s>.`;
+          mlBanner.hidden = false;
+        } else if (quote.faltanteParaGratis > 0 && quote.montoMinimoMeta > 0) {
+          const pctProg = Math.min(99, Math.max(4, Math.round((subtotal / quote.montoMinimoMeta) * 100)));
+          mlBanner.style.background = '#f0fdf4';
+          mlBanner.style.border = '1px solid #bbf7d0';
+          mlBanner.style.color = '#14532d';
+          mlBanner.innerHTML = `
+            <div style="margin-bottom:0.35rem;">
+              🚚 Agregá <strong>${formatArs(quote.faltanteParaGratis)}</strong> más para tener <strong style="color:#00a650;">Envío Gratis (bonificado 100%)</strong>
+            </div>
+            <div style="height:6px; background:#dcfce7; border-radius:999px; overflow:hidden;">
+              <div style="height:100%; width:${pctProg}%; background:#00a650; border-radius:999px; transition:width 0.25s ease;"></div>
+            </div>`;
+          mlBanner.hidden = false;
+        } else {
+          mlBanner.hidden = true;
+        }
+      } else {
+        mlBanner.hidden = true;
+      }
+    }
+
+    const noteEl = document.getElementById('cart-shipping-note');
+    if (noteEl) {
+      if (selectedMode === 'ENVIO_DOMICILIO' && quote.notaEnvio) {
+        noteEl.textContent = `ℹ️ ${quote.notaEnvio}`;
+        noteEl.hidden = false;
+      } else {
+        noteEl.hidden = true;
+      }
+    }
+
     if (addrWrap) {
       addrWrap.hidden = selectedMode !== 'ENVIO_DOMICILIO';
     }
@@ -1478,11 +1682,41 @@
         .join(', ');
       if (defaultAddr) addrInput.value = defaultAddr.toUpperCase();
     }
+
     const paySel = document.getElementById('cart-payment-method');
     const payHint = document.getElementById('cart-payment-hint');
     if (paySel && payHint) {
       const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
       payHint.textContent = meta.hint;
+    }
+
+    // Actualizar desglose de totales (Subtotal + Envío = Total)
+    const subRow = document.getElementById('cart-subtotal-row');
+    const subEl = document.getElementById('cart-modal-subtotal');
+    const shipRow = document.getElementById('cart-shipping-row');
+    const shipEl = document.getElementById('cart-modal-shipping');
+    const modalTotal = document.getElementById('cart-modal-total');
+
+    const isDelivery = selectedMode === 'ENVIO_DOMICILIO' && quote.habilitado;
+    const shippingCostApplied = isDelivery && state.cart.length > 0 ? quote.costoFinal : 0;
+    const grandTotal = subtotal + shippingCostApplied;
+
+    if (subRow && subEl) {
+      subRow.hidden = !isDelivery || state.cart.length === 0;
+      subEl.textContent = formatArs(subtotal);
+    }
+    if (shipRow && shipEl) {
+      shipRow.hidden = !isDelivery || state.cart.length === 0;
+      if (quote.bonificado100) {
+        const strikeS = quote.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; margin-right:6px;">${formatArs(quote.costoBase)}</s>` : '';
+        shipEl.innerHTML = `${strikeS}<span style="color:#00a650; font-weight:900;">GRATIS (Bonificado 100%)</span>`;
+      } else {
+        shipEl.textContent = formatArs(shippingCostApplied);
+        shipEl.style.color = '#0f172a';
+      }
+    }
+    if (modalTotal) {
+      modalTotal.textContent = formatArs(grandTotal);
     }
   };
 
@@ -1490,11 +1724,14 @@
     const container = document.getElementById('cart-items-container');
     const modalTotal = document.getElementById('cart-modal-total');
     if (!container || !modalTotal) return;
-    syncCartCheckoutFieldsUi();
+    if (!shippingConfigLoaded) {
+      loadShippingConfigFromApi(false);
+    }
 
     if (state.cart.length === 0) {
       container.innerHTML = `<div style="text-align:center; padding: 1.5rem; color: var(--text-secondary);">Tu carrito de compras está vacío.</div>`;
       modalTotal.textContent = '$ 0,00';
+      syncCartCheckoutFieldsUi();
       return;
     }
 
@@ -1521,6 +1758,7 @@
       .join('');
 
     modalTotal.textContent = formatArs(total);
+    syncCartCheckoutFieldsUi();
   };
 
   // ==========================================
@@ -3949,10 +4187,12 @@
     const cartDialog = document.getElementById('cart-dialog');
     document.getElementById('btn-open-cart')?.addEventListener('click', () => {
       renderCartModal();
+      loadShippingConfigFromApi(true);
       cartDialog?.showModal();
     });
     document.getElementById('btn-open-cart-inline')?.addEventListener('click', () => {
       renderCartModal();
+      loadShippingConfigFromApi(true);
       cartDialog?.showModal();
     });
 
@@ -4048,7 +4288,10 @@
         };
       });
 
-      const totalOrder = itemsPayload.reduce((acc, it) => acc + it.sub, 0);
+      const subtotalProductos = itemsPayload.reduce((acc, it) => acc + it.sub, 0);
+      const shipQuote = computeShippingQuoteForCart(subtotalProductos);
+      const costoEnvioCalc = modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoFinal : 0;
+      const totalOrder = subtotalProductos + costoEnvioCalc;
       const notas = (document.getElementById('cart-order-notes')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-submit-order');
       if (submitBtn) submitBtn.disabled = true;
@@ -4069,6 +4312,12 @@
               lp: getClientListaLabel(),
               modalidadEntrega,
               direccionEntrega: modalidadEntrega === 'ENVIO_DOMICILIO' ? direccionEntrega : '',
+              subtotalProductos,
+              costoEnvioBase: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoBase : 0,
+              costoEnvio: costoEnvioCalc,
+              envioBonificacionPct: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.bonificacionPct : 0,
+              envioBonificado100: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.bonificado100 : false,
+              envioMotivoBonificacion: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.motivo : '',
               formaPago,
               formaPagoLabel: payMeta.label,
               plataformaPago,
@@ -4084,6 +4333,10 @@
         if (!data || !data.ok || !savedOrder) {
           throw new Error(data?.message || data?.error || 'No se pudo enviar el pedido');
         }
+        const finalOrderTotal = Number(savedOrder.total ?? totalOrder);
+        const finalShipCost = Number(savedOrder.costoEnvio ?? costoEnvioCalc);
+        const finalShipBonif100 = Boolean(savedOrder.envioBonificado100 ?? (modalidadEntrega === 'ENVIO_DOMICILIO' && finalShipCost <= 0));
+        const finalShipMotivo = String(savedOrder.envioMotivoBonificacion || shipQuote.motivo || '');
         state.cart = [];
         saveCart();
         renderCartModal();
@@ -4099,6 +4352,12 @@
           modalidadEntrega === 'ENVIO_DOMICILIO'
             ? `Envio a Domicilio (${direccionEntrega})`
             : 'Retiro en Tienda';
+        const envioWaLine =
+          modalidadEntrega === 'ENVIO_DOMICILIO'
+            ? finalShipBonif100
+              ? `*Envio:* GRATIS (Bonificado 100%${finalShipMotivo ? ` - ${finalShipMotivo}` : ''})`
+              : `*Costo de Envio:* ${formatArs(finalShipCost)}`
+            : '';
         const lines = itemsPayload.map((it) => `- ${it.qty}x ${it.no} (#${it.co}) — ${formatArs(it.sub)}`);
 
         let waHref = '';
@@ -4112,10 +4371,11 @@
             `*Cliente:* ${savedOrder.clNo || 'CLIENTE MAYORISTA'}`,
             `*Lista:* MAYORISTA`,
             `*Entrega:* ${entregaLine}`,
+            envioWaLine,
             `*Forma de Pago:* ${payMeta.label}`,
             `*Articulos:*`,
             ...lines,
-            `*Total Estimado:* ${formatArs(totalOrder)}`,
+            `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
             notas ? `*Notas:* ${notas}` : ''
           ]
             .filter(Boolean)
@@ -4141,10 +4401,11 @@
               `*Lista:* ${savedOrder.lp || 'MINORISTA'}`,
               `*Caja Abierta:* ${(primaryCashier.cajaAbierta || 'CAJA').toUpperCase()} (${primaryCashier.name})`,
               `*Entrega:* ${entregaLine}`,
+              envioWaLine,
               `*Forma de Pago:* ${payMeta.label}`,
               `*Articulos:*`,
               ...lines,
-              `*Total Estimado:* ${formatArs(totalOrder)}`,
+              `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
               notas ? `*Notas:* ${notas}` : ''
             ]
               .filter(Boolean)
@@ -4164,10 +4425,11 @@
               `*NUEVA COMPRA WEB ${orderCodeLabel}*`,
               `*Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
               `*Entrega:* ${entregaLine}`,
+              envioWaLine,
               `*Forma de Pago:* ${payMeta.label}`,
               `*Articulos:*`,
               ...lines,
-              `*Total Estimado:* ${formatArs(totalOrder)}`,
+              `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
               notas ? `*Notas:* ${notas}` : ''
             ]
               .filter(Boolean)
@@ -4182,6 +4444,13 @@
         const confBody = document.getElementById('web-order-confirmed-body');
         const confWaBtn = document.getElementById('btn-confirmed-open-wa');
         if (confDialog && confBody) {
+          const confShipRow =
+            modalidadEntrega === 'ENVIO_DOMICILIO'
+              ? `<div style="display:flex; justify-content:space-between; gap:0.5rem;">
+                  <span style="color:#64748b;">Costo de Envío:</span>
+                  <strong style="color:${finalShipBonif100 ? '#00a650' : '#0f172a'}; text-align:right;">${finalShipBonif100 ? '✓ GRATIS (Bonificado 100%)' : formatArs(finalShipCost)}</strong>
+                </div>`
+              : '';
           confBody.innerHTML = `
             <div style="padding:0.8rem 0.9rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; display:grid; gap:0.35rem; font-size:0.88rem;">
               <div style="display:flex; justify-content:space-between; gap:0.5rem;">
@@ -4193,13 +4462,14 @@
                 <strong style="color:#0f172a; text-align:right;">${escapeHtml(modalidadEntrega === 'ENVIO_DOMICILIO' ? `🚚 Envío a Domicilio` : `🏪 Retiro en Tienda`)}</strong>
               </div>
               ${modalidadEntrega === 'ENVIO_DOMICILIO' && direccionEntrega ? `<div style="font-size:0.8rem; color:#475569; text-align:right;">📍 ${escapeHtml(direccionEntrega)}</div>` : ''}
+              ${confShipRow}
               <div style="display:flex; justify-content:space-between; gap:0.5rem;">
                 <span style="color:#64748b;">Forma de Pago:</span>
                 <strong style="color:#0f172a; text-align:right;">${escapeHtml(payMeta.label)}</strong>
               </div>
               <div style="display:flex; justify-content:space-between; gap:0.5rem; padding-top:0.4rem; margin-top:0.2rem; border-top:1px dashed #cbd5e1;">
                 <span style="color:#475569; font-weight:700;">Total Estimado:</span>
-                <strong style="color:#15803d; font-size:1.05rem;">${formatArs(totalOrder)}</strong>
+                <strong style="color:#15803d; font-size:1.05rem;">${formatArs(finalOrderTotal)}</strong>
               </div>
             </div>
             ${waNoticeHtml}
@@ -6597,10 +6867,15 @@
       .map((pw) => {
         const st = getWebOrderStatusMeta(pw.estado || pw.estadoDespacho);
         const codeLabel = pw.numero || `WEB-${String(pw.nroPedido || pw.id || 1).padStart(5, '0')}`;
-        const entregaBadge =
-          String(pw.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
-            ? `🚚 Envío a Domicilio${pw.direccionEntrega ? ` · ${pw.direccionEntrega}` : ''}`
-            : '🏪 Retiro en Tienda';
+        const isEnvioOrder = String(pw.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO';
+        const entregaBadge = isEnvioOrder
+          ? `🚚 Envío a Domicilio${pw.direccionEntrega ? ` · ${pw.direccionEntrega}` : ''}`
+          : '🏪 Retiro en Tienda';
+        const envioCostBadge = isEnvioOrder
+          ? pw.envioBonificado100 || Number(pw.costoEnvio || 0) <= 0
+            ? `<span style="color:#00a650; font-weight:800;">⚡ Envío Gratis (Bonificado 100%)</span>`
+            : `<span>📦 Envío: ${formatArs(pw.costoEnvio || 0)}</span>`
+          : '';
         const pagoLabel = pw.formaPagoLabel || pw.medioPago || 'A coordinar';
         const items = Array.isArray(pw.items) ? pw.items : [];
         const itemsHtml = items
@@ -6630,6 +6905,7 @@
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:0.45rem 0.9rem; font-size:0.8rem; color:#334155;">
               <span>${escapeHtml(entregaBadge)}</span>
+              ${envioCostBadge}
               <span>💳 ${escapeHtml(pagoLabel)}</span>
               ${pw.facturaNumero ? `<span style="color:#15803d; font-weight:700;">🧾 Comprobante: ${escapeHtml(pw.facturaNumero)}</span>` : ''}
             </div>

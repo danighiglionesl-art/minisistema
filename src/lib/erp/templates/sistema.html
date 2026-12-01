@@ -8224,6 +8224,18 @@
             <h3>Gestión de Compras Web</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" id="card-carrito-parametros-envios" data-open-section="sec-carrito-parametros-envios">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="1" y="3" width="15" height="13"></rect>
+                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+              </svg>
+            </div>
+            <h3>Parámetros de Envíos</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-carrito-usuarios">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -8444,6 +8456,160 @@
           </div>
         </div>
       </div>
+
+      <!-- ================================================================
+           SUBMÓDULO CARRITO WEB 0B: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
+           ================================================================ -->
+      <section id="sec-carrito-parametros-envios" class="erp-section" hidden>
+        <div class="module-back-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
+          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
+              ← Volver a Carrito Web
+            </button>
+            <span class="module-breadcrumb">
+              Carrito Web · <strong>Parámetros de Envíos</strong>
+            </span>
+          </div>
+          <button type="button" id="btn-pe-save-top" class="btn-primary btn-sm">
+            💾 Guardar Parámetros
+          </button>
+        </div>
+
+        <div id="pe-feedback-alert" class="alert-box" style="margin-bottom:0.85rem;" hidden></div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:1rem; align-items:start;">
+          <!-- TARJETA 1: COSTO BASE DE ENVÍO -->
+          <div class="card" style="padding:1.1rem;">
+            <h3 style="margin:0 0 0.75rem; font-size:1rem;">🚚 Costo Base de Envío a Domicilio</h3>
+            <div style="display:grid; gap:0.8rem;">
+              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
+                <input type="checkbox" id="pe-habilitado" checked style="width:18px; height:18px;" />
+                <span>Habilitar Envío a Domicilio en Carrito Web</span>
+              </label>
+              <div>
+                <label for="pe-costo-base" class="form-label">Costo estándar de envío ($)</label>
+                <input type="number" id="pe-costo-base" class="form-input" min="0" step="0.01" value="0" placeholder="EJ: 2500" />
+                <small style="color:#64748b; display:block; margin-top:0.25rem;">
+                  Si colocás $ 0,00, el envío a domicilio será sin cargo en todos los pedidos.
+                </small>
+              </div>
+              <div>
+                <label for="pe-nota" class="form-label">Nota / Aclaración opcional (visible en Carrito)</label>
+                <input type="text" id="pe-nota" class="form-input" maxlength="200" placeholder="EJ: ENVÍOS DENTRO DE LA LOCALIDAD DE LUNES A SÁBADO" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TARJETA 2: BONIFICACIÓN POR MONTO MÍNIMO -->
+          <div class="card" style="padding:1.1rem;">
+            <h3 style="margin:0 0 0.75rem; font-size:1rem;">💰 Bonificación a partir de un Monto</h3>
+            <div style="display:grid; gap:0.8rem;">
+              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
+                <input type="checkbox" id="pe-bonif-monto-activa" style="width:18px; height:18px;" />
+                <span>Activar bonificación por monto mínimo de compra</span>
+              </label>
+              <div style="display:grid; grid-template-columns:1fr 130px; gap:0.65rem;">
+                <div>
+                  <label for="pe-monto-minimo" class="form-label">Bonificar a partir de ($)</label>
+                  <input type="number" id="pe-monto-minimo" class="form-input" min="0" step="0.01" value="0" placeholder="EJ: 30000" />
+                </div>
+                <div>
+                  <label for="pe-bonif-monto-pct" class="form-label">% Bonificación</label>
+                  <input type="number" id="pe-bonif-monto-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                </div>
+              </div>
+              <small style="color:#64748b;">
+                Con <strong>100%</strong>, el cliente verá el aviso <strong>"Envío gratis · Bonificado 100%"</strong> y cuánto le falta para alcanzarlo, al estilo Mercado Libre.
+              </small>
+            </div>
+          </div>
+
+          <!-- TARJETA 3: BONIFICACIÓN EN DETERMINADOS DÍAS -->
+          <div class="card" style="padding:1.1rem;">
+            <h3 style="margin:0 0 0.75rem; font-size:1rem;">📅 Bonificación en Determinados Días</h3>
+            <div style="display:grid; gap:0.8rem;">
+              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
+                <input type="checkbox" id="pe-bonif-dias-activa" style="width:18px; height:18px;" />
+                <span>Activar bonificación en días seleccionados de la semana</span>
+              </label>
+              <div>
+                <span class="form-label" style="display:block; margin-bottom:0.4rem;">Días con envío bonificado</span>
+                <div id="pe-dias-container" style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="1" style="width:15px; height:15px;" /> Lun</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="2" style="width:15px; height:15px;" /> Mar</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="3" style="width:15px; height:15px;" /> Mié</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="4" style="width:15px; height:15px;" /> Jue</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="5" style="width:15px; height:15px;" /> Vie</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="6" style="width:15px; height:15px;" /> Sáb</label>
+                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="0" style="width:15px; height:15px;" /> Dom</label>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:130px 1fr; gap:0.65rem;">
+                <div>
+                  <label for="pe-bonif-dias-pct" class="form-label">% Bonificación</label>
+                  <input type="number" id="pe-bonif-dias-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                </div>
+                <div>
+                  <label for="pe-bonif-dias-min" class="form-label">Monto mínimo opcional ($)</label>
+                  <input type="number" id="pe-bonif-dias-min" class="form-input" min="0" step="0.01" value="0" placeholder="0 = sin mínimo" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TARJETA 4: BONIFICACIÓN CON DURACIÓN X / VIGENCIA -->
+          <div class="card" style="padding:1.1rem;">
+            <h3 style="margin:0 0 0.75rem; font-size:1rem;">⏱️ Bonificación por Duración / Vigencia</h3>
+            <div style="display:grid; gap:0.8rem;">
+              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
+                <input type="checkbox" id="pe-bonif-vigencia-activa" style="width:18px; height:18px;" />
+                <span>Activar campaña temporal de envío bonificado</span>
+              </label>
+              <div style="display:grid; grid-template-columns:1fr 110px 1fr; gap:0.55rem;">
+                <div>
+                  <label for="pe-vigencia-desde" class="form-label">Fecha Desde</label>
+                  <input type="date" id="pe-vigencia-desde" class="form-input" />
+                </div>
+                <div>
+                  <label for="pe-vigencia-duracion" class="form-label">Duración (días)</label>
+                  <input type="number" id="pe-vigencia-duracion" class="form-input" min="0" max="365" step="1" value="0" placeholder="Ej: 7" />
+                </div>
+                <div>
+                  <label for="pe-vigencia-hasta" class="form-label">Fecha Hasta</label>
+                  <input type="date" id="pe-vigencia-hasta" class="form-input" />
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:130px 1fr; gap:0.65rem;">
+                <div>
+                  <label for="pe-bonif-vigencia-pct" class="form-label">% Bonificación</label>
+                  <input type="number" id="pe-bonif-vigencia-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                </div>
+                <div>
+                  <label for="pe-vigencia-etiqueta" class="form-label">Etiqueta promocional (opcional)</label>
+                  <input type="text" id="pe-vigencia-etiqueta" class="form-input" maxlength="80" placeholder="EJ: SEMANA DEL ENVÍO GRATIS" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIMULADOR EN VIVO -->
+        <div class="card" style="padding:1.1rem; margin-top:1rem;">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.8rem;">
+            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+              <strong>🧪 Simulador en vivo (hoy):</strong>
+              <label for="pe-sim-subtotal" style="font-size:0.84rem; color:#475569;">Subtotal compra ($):</label>
+              <input type="number" id="pe-sim-subtotal" class="form-input" style="width:140px;" min="0" step="100" value="15000" />
+            </div>
+            <div id="pe-sim-result" style="font-size:0.9rem; font-weight:700;"></div>
+          </div>
+          <div style="margin-top:0.9rem; display:flex; justify-content:flex-end;">
+            <button type="button" id="btn-pe-save-bottom" class="btn-primary">
+              💾 Guardar Parámetros de Envíos
+            </button>
+          </div>
+        </div>
+      </section>
 
       <!-- ================================================================
            SUBMÓDULO CARRITO WEB 1: USUARIOS REGISTRADOS

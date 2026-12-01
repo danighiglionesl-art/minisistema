@@ -61,6 +61,7 @@ function buildPublicUserProfile(
   ]);
   if (tenantAllowed.has("carrito")) {
     tenantAllowed.add("carrito:gestion_compras");
+    tenantAllowed.add("carrito:parametros_envios");
   }
 
   let effectiveModules: string[];
@@ -75,12 +76,13 @@ function buildPublicUserProfile(
       Array.isArray(record.modules) && record.modules.length > 0
         ? [...record.modules]
         : Array.from(tenantAllowed);
-    if (
-      tenantAllowed.has("carrito:gestion_compras") &&
-      rawMods.includes("carrito") &&
-      !rawMods.includes("carrito:gestion_compras")
-    ) {
-      rawMods.push("carrito:gestion_compras");
+    if (rawMods.includes("carrito")) {
+      if (tenantAllowed.has("carrito:gestion_compras") && !rawMods.includes("carrito:gestion_compras")) {
+        rawMods.push("carrito:gestion_compras");
+      }
+      if (tenantAllowed.has("carrito:parametros_envios") && !rawMods.includes("carrito:parametros_envios")) {
+        rawMods.push("carrito:parametros_envios");
+      }
     }
     effectiveModules = rawMods.filter((m) => tenantAllowed.has(m));
     if (!effectiveModules.includes("perfil")) effectiveModules.push("perfil");

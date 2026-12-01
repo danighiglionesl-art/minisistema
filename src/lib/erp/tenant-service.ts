@@ -110,6 +110,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "fondos:stock_valorizado",
   "carrito",
   "carrito:gestion_compras",
+  "carrito:parametros_envios",
   "carrito:usuarios",
   "carrito:articulos",
   "carrito:banners",
@@ -354,10 +355,12 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
   if (tenant) {
     if (
       Array.isArray(tenant.enabled_modules) &&
-      tenant.enabled_modules.includes("carrito") &&
-      !tenant.enabled_modules.includes("carrito:gestion_compras")
+      tenant.enabled_modules.includes("carrito")
     ) {
-      tenant.enabled_modules = [...tenant.enabled_modules, "carrito:gestion_compras"];
+      const nextMods = [...tenant.enabled_modules];
+      if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
+      if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
+      tenant.enabled_modules = nextMods;
     }
     tenantBySlugCache.set(tenant.slug.toLowerCase(), { value: tenant, expiresAt });
     if (tenant.custom_domain) {

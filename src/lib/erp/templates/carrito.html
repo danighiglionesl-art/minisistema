@@ -2485,22 +2485,25 @@
           <!-- Modalidad de Entrega -->
           <div class="form-field" style="margin-bottom:0.85rem;">
             <label style="display:block; margin-bottom:0.45rem; font-weight:800;">Modalidad de Entrega</label>
-            <div id="cart-delivery-options" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0.55rem;">
-              <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.65rem 0.75rem; border:1.5px solid var(--gold-main, #c9971a); border-radius:10px; background:#fffbeb; cursor:pointer;">
-                <input type="radio" name="cart_delivery_mode" value="RETIRO_TIENDA" checked style="margin-top:0.2rem;" />
-                <span>
-                  <strong style="display:block; font-size:0.88rem; color:#1e293b;">🏪 Retiro en Tienda</strong>
-                  <small style="display:block; font-size:0.76rem; color:#64748b;">Retirás tu pedido por sucursal sin costo de envío.</small>
+            <div id="cart-delivery-options" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.6rem;">
+              <label id="cart-opt-retiro" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.7rem 0.85rem; border:1.5px solid var(--gold-main, #c9971a); border-radius:10px; background:#fffbeb; cursor:pointer;">
+                <span style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
+                  <input type="radio" name="cart_delivery_mode" value="RETIRO_TIENDA" checked style="width:18px; min-width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:#c9971a;" />
+                  <strong style="font-size:0.9rem; color:#1e293b;">🏪 Retiro en Tienda</strong>
                 </span>
+                <span style="font-size:0.78rem; font-weight:800; color:#00a650; white-space:nowrap;">Gratis</span>
               </label>
-              <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.65rem 0.75rem; border:1.5px solid var(--surface-border, #e2e8f0); border-radius:10px; background:#ffffff; cursor:pointer;">
-                <input type="radio" name="cart_delivery_mode" value="ENVIO_DOMICILIO" style="margin-top:0.2rem;" />
-                <span>
-                  <strong style="display:block; font-size:0.88rem; color:#1e293b;">🚚 Envío a Domicilio</strong>
-                  <small style="display:block; font-size:0.76rem; color:#64748b;">Entregamos en la dirección que nos indiques.</small>
+              <label id="cart-opt-envio" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.7rem 0.85rem; border:1.5px solid var(--surface-border, #e2e8f0); border-radius:10px; background:#ffffff; cursor:pointer;">
+                <span style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
+                  <input type="radio" name="cart_delivery_mode" value="ENVIO_DOMICILIO" style="width:18px; min-width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:#00a650;" />
+                  <strong style="font-size:0.9rem; color:#1e293b;">🚚 Envío a Domicilio</strong>
                 </span>
+                <span id="cart-delivery-cost-badge" style="font-size:0.82rem; font-weight:800; color:#0f172a; text-align:right; white-space:nowrap;">$ 0,00</span>
               </label>
             </div>
+            <!-- Aviso estilo Mercado Libre sobre bonificación de envío -->
+            <div id="cart-free-shipping-banner" style="margin-top:0.55rem; padding:0.55rem 0.8rem; border-radius:9px; font-size:0.82rem;" hidden></div>
+            <small id="cart-shipping-note" style="display:block; margin-top:0.35rem; font-size:0.76rem; color:#64748b;" hidden></small>
           </div>
 
           <div class="form-field" id="cart-delivery-address-wrap" style="margin-bottom:0.85rem;" hidden>
@@ -2527,9 +2530,19 @@
             <label for="cart-order-notes">Observaciones para la entrega o preparación del pedido</label>
             <input type="text" id="cart-order-notes" class="uppercase-input" placeholder="EJ: ENTREGAR POR LA MAÑANA / AVISAR AL LLEGAR" />
           </div>
-          <div class="cart-totals-panel">
-            <span>Total Estimado del Pedido:</span>
-            <strong id="cart-modal-total">$ 0,00</strong>
+          <div class="cart-totals-panel" style="flex-direction:column; align-items:stretch; gap:0.35rem;">
+            <div id="cart-subtotal-row" style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:#475569;" hidden>
+              <span>Subtotal de productos:</span>
+              <strong id="cart-modal-subtotal">$ 0,00</strong>
+            </div>
+            <div id="cart-shipping-row" style="display:flex; justify-content:space-between; align-items:center; font-size:0.86rem; color:#475569;" hidden>
+              <span>Envío a domicilio:</span>
+              <span id="cart-modal-shipping" style="font-weight:800;">$ 0,00</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:0.2rem;">
+              <span>Total Estimado del Pedido:</span>
+              <strong id="cart-modal-total">$ 0,00</strong>
+            </div>
           </div>
         </div>
 

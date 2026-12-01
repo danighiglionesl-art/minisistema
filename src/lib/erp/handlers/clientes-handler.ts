@@ -79,6 +79,192 @@ function getArDateParts(dateInput?: Date | string | number): {
   };
 }
 
+function getDefaultShippingConfig(): AnyObj {
+  return {
+    habilitado: true,
+    costoBase: 0,
+    bonifMontoActiva: false,
+    montoMinimoBonif: 0,
+    bonifMontoPct: 100,
+    bonifDiasActiva: false,
+    diasBonificados: [],
+    bonifDiasPct: 100,
+    bonifDiasMontoMinimo: 0,
+    bonifVigenciaActiva: false,
+    vigenciaDesde: "",
+    vigenciaHasta: "",
+    vigenciaDuracionDias: 0,
+    bonifVigenciaPct: 100,
+    vigenciaEtiqueta: "",
+    notaEnvio: "",
+    updatedAt: "",
+  };
+}
+
+function normalizeShippingConfig(raw: AnyObj | null | undefined): AnyObj {
+  const def = getDefaultShippingConfig();
+  const src = raw && typeof raw === "object" ? raw : {};
+  const clampPct = (v: unknown, fallbackVal: number) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallbackVal;
+    return Math.min(100, Math.max(0, Math.round(n)));
+  };
+  const cleanDays = Array.isArray(src.diasBonificados)
+    ? Array.from(
+        new Set(
+          src.diasBonificados
+            .map((d: unknown) => Number(d))
+            .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+        )
+      ).sort((a, b) => a - b)
+    : [];
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(src.vigenciaDesde || "").trim())
+    ? String(src.vigenciaDesde).trim()
+    : "";
+  let hasta = /^\d{4}-\d{2}-\d{2}$/.test(String(src.vigenciaHasta || "").trim())
+    ? String(src.vigenciaHasta).trim()
+    : "";
+  const durDias = Math.max(0, Math.round(Number(src.vigenciaDuracionDias || 0) || 0));
+  if (desde && !hasta && durDias > 0) {
+    hasta = addDaysToIso(desde, Math.max(1, durDias) - 1).iso;
+  }
+  return {
+    ...def,
+    habilitado: src.habilitado !== false,
+    costoBase: Math.max(0, round2(src.costoBase ?? 0)),
+    bonifMontoActiva: Boolean(src.bonifMontoActiva),
+    montoMinimoBonif: Math.max(0, round2(src.montoMinimoBonif ?? 0)),
+    bonifMontoPct: clampPct(src.bonifMontoPct ?? 100, 100),
+    bonifDiasActiva: Boolean(src.bonifDiasActiva),
+    diasBonificados: cleanDays,
+    bonifDiasPct: clampPct(src.bonifDiasPct ?? 100, 100),
+    bonifDiasMontoMinimo: Math.max(0, round2(src.bonifDiasMontoMinimo ?? 0)),
+    bonifVigenciaActiva: Boolean(src.bonifVigenciaActiva),
+    vigenciaDesde: desde,
+    vigenciaHasta: hasta,
+    vigenciaDuracionDias: durDias,
+    bonifVigenciaPct: clampPct(src.bonifVigenciaPct ?? 100, 100),
+    vigenciaEtiqueta: String(src.vigenciaEtiqueta || "").trim().slice(0, 80),
+    notaEnvio: String(src.notaEnvio || "").trim().slice(0, 200),
+    updatedAt: String(src.updatedAt || ""),
+  };
+}
+
+function calculateShippingQuoteServer(
+  rawCfg: AnyObj | null | undefined,
+  subtotalProductos: number,
+  modalidadEntrega: string,
+  fechaIso?: string
+): {
+  costoBase: number;
+  costoFinal: number;
+  bonificacionPct: number;
+  bonificado100: boolean;
+  motivo: string;
+  faltanteParaGratis: number;
+} {
+  if (toUpperUtf8(modalidadEntrega) !== "ENVIO_DOMICILIO") {
+    return {
+      costoBase: 0,
+      costoFinal: 0,
+      bonificacionPct: 0,
+      bonificado100: false,
+      motivo: "",
+      faltanteParaGratis: 0,
+    };
+  }
+  const cfg = normalizeShippingConfig(rawCfg);
+  const costoBase = Math.max(0, round2(cfg.costoBase));
+  const sub = Math.max(0, round2(subtotalProductos));
+  if (costoBase <= 0) {
+    return {
+      costoBase: 0,
+      costoFinal: 0,
+      bonificacionPct: 100,
+      bonificado100: true,
+      motivo: "Envío sin cargo",
+      faltanteParaGratis: 0,
+    };
+  }
+
+  const fIso = /^\d{4}-\d{2}-\d{2}$/.test(String(fechaIso || ""))
+    ? String(fechaIso)
+    : getArDateParts().iso;
+  const dt = new Date(`${fIso}T12:00:00-03:00`);
+  const dow = Number.isNaN(dt.getTime()) ? new Date().getDay() : dt.getDay();
+  const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const fmtIsoAr = (isoStr: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : isoStr;
+  };
+
+  let bestPct = 0;
+  let bestMotivo = "";
+
+  // 1) Bonificación por monto mínimo
+  if (cfg.bonifMontoActiva && cfg.montoMinimoBonif > 0 && sub >= cfg.montoMinimoBonif) {
+    const pct = Number(cfg.bonifMontoPct || 100);
+    if (pct > bestPct) {
+      bestPct = pct;
+      const minFmt = cfg.montoMinimoBonif.toLocaleString("es-AR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      bestMotivo = `Compra desde $ ${minFmt}`;
+    }
+  }
+
+  // 2) Bonificación en días determinados
+  if (
+    cfg.bonifDiasActiva &&
+    Array.isArray(cfg.diasBonificados) &&
+    cfg.diasBonificados.includes(dow) &&
+    sub >= Number(cfg.bonifDiasMontoMinimo || 0)
+  ) {
+    const pct = Number(cfg.bonifDiasPct || 100);
+    if (pct > bestPct) {
+      bestPct = pct;
+      bestMotivo = `Beneficio día ${dayNames[dow] || ""}`.trim();
+    }
+  }
+
+  // 3) Bonificación por vigencia / duración X
+  if (cfg.bonifVigenciaActiva) {
+    const okDesde = !cfg.vigenciaDesde || fIso >= cfg.vigenciaDesde;
+    const okHasta = !cfg.vigenciaHasta || fIso <= cfg.vigenciaHasta;
+    if (okDesde && okHasta) {
+      const pct = Number(cfg.bonifVigenciaPct || 100);
+      if (pct > bestPct) {
+        bestPct = pct;
+        const baseLbl = cfg.vigenciaEtiqueta || "Promoción de envío vigente";
+        bestMotivo = cfg.vigenciaHasta
+          ? `${baseLbl} (hasta ${fmtIsoAr(cfg.vigenciaHasta)})`
+          : baseLbl;
+      }
+    }
+  }
+
+  bestPct = Math.min(100, Math.max(0, Math.round(bestPct)));
+  const costoFinal = bestPct >= 100 ? 0 : round2(costoBase * (1 - bestPct / 100));
+  const bonificado100 = bestPct >= 100 || costoFinal <= 0;
+  const faltanteParaGratis =
+    !bonificado100 &&
+    cfg.bonifMontoActiva &&
+    Number(cfg.bonifMontoPct || 100) >= 100 &&
+    cfg.montoMinimoBonif > sub
+      ? round2(cfg.montoMinimoBonif - sub)
+      : 0;
+
+  return {
+    costoBase,
+    costoFinal,
+    bonificacionPct: bestPct,
+    bonificado100,
+    motivo: bestMotivo,
+    faltanteParaGratis,
+  };
+}
+
 function addDaysToIso(baseIso: string, days: number): { iso: string; fmt: string } {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(baseIso || "").trim());
   const baseMs = m
@@ -963,6 +1149,15 @@ export async function handleErpClientes(
         ok: true,
         pedidosWeb: orders,
         total: orders.length,
+        enviosConfig: normalizeShippingConfig(db.enviosConfig),
+      });
+    }
+
+    if (action === "shipping_config") {
+      return NextResponse.json({
+        ok: true,
+        enviosConfig: normalizeShippingConfig(db.enviosConfig),
+        todayIso: getArDateParts().iso,
       });
     }
 
@@ -2300,6 +2495,30 @@ export async function handleErpClientes(
         String(orderIn.formaPagoLabel || orderIn.medioPago || FORMA_PAGO_LABELS[formaPago] || "A coordinar").trim();
       const estadoPago = toUpperUtf8(orderIn.estadoPago || "PENDIENTE") || "PENDIENTE";
       const orderNumFormatted = `WEB-${String(nextNum).padStart(5, "0")}`;
+      const itemsRawArr = Array.isArray(orderIn.items) ? orderIn.items : [];
+      const subtotalProductos = round2(
+        orderIn.subtotalProductos ??
+          (itemsRawArr.length > 0
+            ? itemsRawArr.reduce(
+                (acc: number, it: AnyObj) =>
+                  acc +
+                  Number(
+                    it?.sub ??
+                      it?.subtotal ??
+                      Number(it?.qty ?? it?.q ?? it?.cantidad ?? 1) *
+                        Number(it?.pu ?? it?.p ?? it?.precioFinal ?? 0)
+                  ),
+                0
+              )
+            : Number(orderIn.total || 0))
+      );
+      const shippingQuote = calculateShippingQuoteServer(
+        db.enviosConfig,
+        subtotalProductos,
+        modalidadEntrega,
+        todayIso
+      );
+      const totalFinalConEnvio = round2(subtotalProductos + shippingQuote.costoFinal);
 
       const savedOrder: AnyObj = {
         ...orderIn,
@@ -2316,6 +2535,13 @@ export async function handleErpClientes(
         clienteDomicilio: cliDefaultAddr,
         modalidadEntrega,
         direccionEntrega,
+        subtotalProductos,
+        costoEnvioBase: shippingQuote.costoBase,
+        costoEnvio: shippingQuote.costoFinal,
+        envioBonificacionPct: shippingQuote.bonificacionPct,
+        envioBonificado100: shippingQuote.bonificado100,
+        envioMotivoBonificacion: shippingQuote.motivo,
+        total: totalFinalConEnvio,
         formaPago,
         formaPagoLabel,
         plataformaPago,
@@ -2399,6 +2625,12 @@ export async function handleErpClientes(
         modalidadEntrega === "ENVIO_DOMICILIO"
           ? `Envio a Domicilio${direccionEntrega ? ` (${direccionEntrega})` : ""}`
           : "Retiro en Tienda";
+      const envioCostLine =
+        modalidadEntrega === "ENVIO_DOMICILIO"
+          ? shippingQuote.bonificado100
+            ? `*Costo de Envio:* GRATIS (100% bonificado${shippingQuote.motivo ? ` - ${shippingQuote.motivo}` : ""})`
+            : `*Costo de Envio:* $ ${shippingQuote.costoFinal.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${shippingQuote.bonificacionPct > 0 ? ` (${shippingQuote.bonificacionPct}% bonificado)` : ""}`
+          : "";
       const totalFmt = Number(savedOrder.total || 0).toLocaleString("es-AR", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -2410,6 +2642,7 @@ export async function handleErpClientes(
         resolvedCliTel ? `*Tel. Cliente:* ${resolvedCliTel}` : "",
         `*Lista:* ${savedOrder.lp || "MINORISTA"}`,
         `*Entrega:* ${entregaTxt}`,
+        envioCostLine,
         `*Forma de Pago:* ${formaPagoLabel}`,
         `*Total Estimado:* $ ${totalFmt}`,
         savedOrder.ob ? `*Obs:* ${savedOrder.ob}` : "",
@@ -2611,6 +2844,18 @@ export async function handleErpClientes(
       return commit(postAction, {
         order: found || null,
         pedidosWeb: db.pedidosWeb,
+      });
+    }
+
+    if (postAction === "save_shipping_config") {
+      const cfgIn = (payload.enviosConfig || payload.config || payload) as AnyObj;
+      db.enviosConfig = normalizeShippingConfig({
+        ...(db.enviosConfig || {}),
+        ...cfgIn,
+        updatedAt: new Date().toISOString(),
+      });
+      return commit("save_shipping_config", {
+        enviosConfig: db.enviosConfig,
       });
     }
 
@@ -4097,6 +4342,12 @@ export async function handleErpClientes(
             numero: pw.numero || `WEB-${String(pwNro).padStart(5, "0")}`,
             modalidadEntrega: pw.modalidadEntrega || "RETIRO_TIENDA",
             direccionEntrega: pw.direccionEntrega || "",
+            subtotalProductos: round2(pw.subtotalProductos ?? pw.total ?? 0),
+            costoEnvioBase: round2(pw.costoEnvioBase ?? 0),
+            costoEnvio: round2(pw.costoEnvio ?? 0),
+            envioBonificacionPct: Number(pw.envioBonificacionPct ?? 0),
+            envioBonificado100: Boolean(pw.envioBonificado100),
+            envioMotivoBonificacion: String(pw.envioMotivoBonificacion || ""),
             formaPago: pw.formaPago || "EFECTIVO",
             formaPagoLabel: pw.formaPagoLabel || pw.medioPago || "A coordinar",
             plataformaPago: pw.plataformaPago || "",

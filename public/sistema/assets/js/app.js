@@ -115,9 +115,10 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'carrito',
     label: 'Carrito Web',
-    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
+    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-parametros-envios', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
     submodules: [
       { key: 'carrito:gestion_compras', label: 'Gestión de Compras Web', selector: '#card-carrito-gestion-compras', sections: ['sec-carrito-gestion-compras'] },
+      { key: 'carrito:parametros_envios', label: 'Parámetros de Envíos', selector: '#card-carrito-parametros-envios', sections: ['sec-carrito-parametros-envios'] },
       { key: 'carrito:usuarios', label: 'Usuarios Registrados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-usuarios"]', sections: ['sec-carrito-usuarios'] },
       { key: 'carrito:articulos', label: 'Selección de Artículos Publicados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-articulos"]', sections: ['sec-carrito-articulos'] },
       { key: 'carrito:banners', label: 'Elección de Banner Homepage', selector: '#sec-menu-carrito [data-open-section="sec-carrito-banners"]', sections: ['sec-carrito-banners'] },
@@ -1700,10 +1701,12 @@ function applyUserAllowedModules(user) {
   ]);
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
+    tenantModSet.add('carrito:parametros_envios');
   }
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
+    allowed.add('carrito:parametros_envios');
   }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
@@ -1795,6 +1798,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   ]);
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
+    tenantModSet.add('carrito:parametros_envios');
   }
 
   if (hasTenantRestriction) {
@@ -1821,6 +1825,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
+    allowed.add('carrito:parametros_envios');
   }
   for (const mod of ALL_SYSTEM_MODULES) {
     if (Array.isArray(mod.submodules)) {
@@ -13190,6 +13195,7 @@ const SECTION_TOPBAR_META = {
   'sec-pedidos-proveedores': { title: 'Pedidos a Proveedores', back: 'sec-menu-proveedores' },
   'sec-menu-carrito': { title: 'Carrito Web', back: 'sec-inicio' },
   'sec-carrito-gestion-compras': { title: 'Gestión de Compras Web', back: 'sec-menu-carrito' },
+  'sec-carrito-parametros-envios': { title: 'Parámetros de Envíos', back: 'sec-menu-carrito' },
   'sec-carrito-usuarios': { title: 'Usuarios Registrados', back: 'sec-menu-carrito' },
   'sec-carrito-articulos': { title: 'Artículos Publicados', back: 'sec-menu-carrito' },
   'sec-carrito-banners': { title: 'Elección de Banner Homepage', back: 'sec-menu-carrito' },
@@ -14037,12 +14043,16 @@ function initApp() {
     if (
       targetId === 'sec-menu-carrito' ||
       targetId === 'sec-carrito-gestion-compras' ||
+      targetId === 'sec-carrito-parametros-envios' ||
       targetId === 'sec-carrito-usuarios' ||
       targetId === 'sec-carrito-articulos'
     ) {
       Promise.all([loadCatalogDatabase(), loadClientesDatabase()]).then(() => {
         if (targetId === 'sec-carrito-gestion-compras' && typeof window.initOrRefreshCarritoGestionComprasSection === 'function') {
           window.initOrRefreshCarritoGestionComprasSection();
+        }
+        if (targetId === 'sec-carrito-parametros-envios' && typeof window.initOrRefreshCarritoParametrosEnviosSection === 'function') {
+          window.initOrRefreshCarritoParametrosEnviosSection();
         }
         if (targetId === 'sec-carrito-usuarios') {
           renderCarritoUsuariosSection();
@@ -37050,6 +37060,12 @@ function initApp() {
           return `- ${qty}x ${name}${code ? ` (#${code})` : ''} - $ ${formatArs(sub)}`;
         })
       : [];
+    const envioLineWa =
+      String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
+        ? order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0
+          ? `*Costo de Envio:* GRATIS (100% bonificado${order.envioMotivoBonificacion ? ` - ${order.envioMotivoBonificacion}` : ''})`
+          : `*Costo de Envio:* $ ${formatArs(order.costoEnvio || 0)}`
+        : '';
     const text = [
       `*AVISO DE VENTA WEB ${formatWebOrderCode(order)} - DESPACHAR DESDE ${(cajaCfg?.nombre || 'CAJA').toUpperCase()}*`,
       `*Cajero:* ${userProfile.name || userProfile.username} (@${userProfile.username || ''})`,
@@ -37057,6 +37073,7 @@ function initApp() {
       order.clienteTel ? `*Tel. Cliente:* ${order.clienteTel}` : '',
       `*Fecha/Hora:* ${order.fechaHora || todayFormatted()}`,
       `*Entrega:* ${formatWebOrderDeliveryLabel(order)}`,
+      envioLineWa,
       `*Forma de Pago:* ${formatWebOrderPaymentLabel(order)}`,
       '*Articulos para preparar y despachar:*',
       ...itemsLines,
@@ -37267,6 +37284,28 @@ function initApp() {
           stock: 100
         });
       }
+    }
+
+    // Si el pedido web tiene costo de envío a domicilio > 0, agregar el renglón automáticamente al Facturador POS
+    const orderShippingCost = Number(order.costoEnvio || 0);
+    if (
+      String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' &&
+      orderShippingCost > 0
+    ) {
+      STATE.factItems.push({
+        uid: Date.now() + Math.random(),
+        artId: 0,
+        codigo: '00020',
+        nombre: 'ENVÍO A DOMICILIO (COMPRA WEB)',
+        isGeneric: true,
+        isScaleTicket: false,
+        scaleBarcode: null,
+        cantidad: 1,
+        precioFinal: orderShippingCost,
+        descPct: 0,
+        ivaPct: 21,
+        stock: 999
+      });
     }
 
     // Pre-cargar observación con datos de entrega y pago
@@ -37597,8 +37636,14 @@ function initApp() {
         const itemsArr = Array.isArray(o.items) ? o.items : [];
         const units = itemsArr.reduce((acc, it) => acc + (Number(it.qty ?? it.q ?? it.cantidad) || 1), 0);
         const isEnvio = String(o.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO';
+        const envioCostNum = Number(o.costoEnvio || 0);
+        const envioBadgeHtml = isEnvio
+          ? o.envioBonificado100 || envioCostNum <= 0
+            ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#00a650; background:#ecfdf5; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✓ Envío Gratis · Bonificado 100%</span>`
+            : `<br><small style="color:#0f766e; font-weight:700;">Costo envío: $ ${formatArs(envioCostNum)}</small>`
+          : '';
         const entregaHtml = isEnvio
-          ? `<strong>🚚 Envío a Domicilio</strong><br><small style="color:#64748b;">${escapeHtml(o.direccionEntrega || 'Sin dirección')}</small>`
+          ? `<strong>🚚 Envío a Domicilio</strong><br><small style="color:#64748b;">${escapeHtml(o.direccionEntrega || 'Sin dirección')}</small>${envioBadgeHtml}`
           : `<strong>🏪 Retiro en Tienda</strong>`;
         const waClientUrl = buildWhatsappClientUrlForOrder(o);
 
@@ -37737,6 +37782,14 @@ function initApp() {
         </thead>
         <tbody>${itemsRows || '<tr><td colspan="5" style="text-align:center; color:#64748b;">Sin artículos detallados.</td></tr>'}</tbody>
         <tfoot>
+          ${
+            String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
+              ? `<tr>
+                  <td colspan="4" style="text-align:right; font-weight:700; color:#475569;">ENVÍO A DOMICILIO ${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? '<span style="color:#00a650;">(BONIFICADO 100%)</span>' : ''}</td>
+                  <td style="text-align:right; font-family:var(--font-mono); font-weight:800; color:${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? '#00a650' : '#0f172a'};">${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? 'GRATIS' : `$ ${formatArs(order.costoEnvio || 0)}`}</td>
+                </tr>`
+              : ''
+          }
           <tr>
             <td colspan="4" style="text-align:right; font-weight:800;">TOTAL ESTIMADO</td>
             <td style="text-align:right; font-family:var(--font-mono); font-weight:900; color:#15803d; font-size:1rem;">$ ${formatArs(order.total || 0)}</td>
@@ -37830,6 +37883,235 @@ function initApp() {
     renderCarritoGestionComprasTable();
   }
   window.initOrRefreshCarritoGestionComprasSection = initOrRefreshCarritoGestionComprasSection;
+
+  // =========================================================================
+  // SUBMÓDULO CARRITO WEB: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
+  // =========================================================================
+  const PE_STATE = {
+    bound: false,
+    config: null
+  };
+
+  function readParametrosEnviosForm() {
+    const dias = Array.from(document.querySelectorAll('input[name="pe_dia"]:checked'))
+      .map((cb) => Number(cb.value))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    return {
+      habilitado: Boolean(document.getElementById('pe-habilitado')?.checked ?? true),
+      costoBase: Math.max(0, Number(document.getElementById('pe-costo-base')?.value || 0) || 0),
+      notaEnvio: String(document.getElementById('pe-nota')?.value || '').trim(),
+      bonifMontoActiva: Boolean(document.getElementById('pe-bonif-monto-activa')?.checked),
+      montoMinimoBonif: Math.max(0, Number(document.getElementById('pe-monto-minimo')?.value || 0) || 0),
+      bonifMontoPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-monto-pct')?.value || 100) || 100))),
+      bonifDiasActiva: Boolean(document.getElementById('pe-bonif-dias-activa')?.checked),
+      diasBonificados: dias,
+      bonifDiasPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-dias-pct')?.value || 100) || 100))),
+      bonifDiasMontoMinimo: Math.max(0, Number(document.getElementById('pe-bonif-dias-min')?.value || 0) || 0),
+      bonifVigenciaActiva: Boolean(document.getElementById('pe-bonif-vigencia-activa')?.checked),
+      vigenciaDesde: String(document.getElementById('pe-vigencia-desde')?.value || '').trim(),
+      vigenciaDuracionDias: Math.max(0, Math.round(Number(document.getElementById('pe-vigencia-duracion')?.value || 0) || 0)),
+      vigenciaHasta: String(document.getElementById('pe-vigencia-hasta')?.value || '').trim(),
+      bonifVigenciaPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-vigencia-pct')?.value || 100) || 100))),
+      vigenciaEtiqueta: String(document.getElementById('pe-vigencia-etiqueta')?.value || '').trim()
+    };
+  }
+
+  function evaluateShippingQuoteClientPreview(cfg, subtotal) {
+    const base = Math.max(0, Number(cfg.costoBase || 0));
+    const sub = Math.max(0, Number(subtotal || 0));
+    if (base <= 0) {
+      return { costoBase: 0, costoFinal: 0, bonifPct: 100, bonificado100: true, motivo: 'Envío sin cargo', faltante: 0 };
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const todayIso = `${y}-${m}-${d}`;
+    const dow = now.getDay();
+    const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    let bestPct = 0;
+    let bestMotivo = '';
+
+    if (cfg.bonifMontoActiva && cfg.montoMinimoBonif > 0 && sub >= cfg.montoMinimoBonif) {
+      const p = Number(cfg.bonifMontoPct || 100);
+      if (p > bestPct) {
+        bestPct = p;
+        bestMotivo = `Superaste $ ${formatArs(cfg.montoMinimoBonif)}`;
+      }
+    }
+    if (
+      cfg.bonifDiasActiva &&
+      Array.isArray(cfg.diasBonificados) &&
+      cfg.diasBonificados.includes(dow) &&
+      sub >= Number(cfg.bonifDiasMontoMinimo || 0)
+    ) {
+      const p = Number(cfg.bonifDiasPct || 100);
+      if (p > bestPct) {
+        bestPct = p;
+        bestMotivo = `Beneficio día ${dayNames[dow]}`;
+      }
+    }
+    if (cfg.bonifVigenciaActiva) {
+      const okD = !cfg.vigenciaDesde || todayIso >= cfg.vigenciaDesde;
+      const okH = !cfg.vigenciaHasta || todayIso <= cfg.vigenciaHasta;
+      if (okD && okH) {
+        const p = Number(cfg.bonifVigenciaPct || 100);
+        if (p > bestPct) {
+          bestPct = p;
+          bestMotivo = cfg.vigenciaEtiqueta || 'Promoción vigente';
+        }
+      }
+    }
+    const costoFinal = bestPct >= 100 ? 0 : Math.round(base * (1 - bestPct / 100) * 100) / 100;
+    const bonificado100 = bestPct >= 100 || costoFinal <= 0;
+    const faltante =
+      !bonificado100 && cfg.bonifMontoActiva && Number(cfg.bonifMontoPct || 100) >= 100 && cfg.montoMinimoBonif > sub
+        ? Math.round((cfg.montoMinimoBonif - sub) * 100) / 100
+        : 0;
+    return { costoBase: base, costoFinal, bonifPct: bestPct, bonificado100, motivo: bestMotivo, faltante };
+  }
+
+  function updateParametrosEnviosSimulator() {
+    const outEl = document.getElementById('pe-sim-result');
+    if (!outEl) return;
+    const cfg = readParametrosEnviosForm();
+    const sub = Number(document.getElementById('pe-sim-subtotal')?.value || 0) || 0;
+    if (!cfg.habilitado) {
+      outEl.innerHTML = '<span style="color:#b91c1c;">Envío a domicilio deshabilitado</span>';
+      return;
+    }
+    const q = evaluateShippingQuoteClientPreview(cfg, sub);
+    if (q.bonificado100) {
+      const strike = q.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; margin-right:6px;">$ ${formatArs(q.costoBase)}</s>` : '';
+      outEl.innerHTML = `${strike}<span style="color:#00a650; background:#ecfdf5; border:1px solid #86efac; padding:3px 10px; border-radius:999px;">✓ Envío Gratis · Bonificado 100%</span>${q.motivo ? ` <small style="color:#475569; font-weight:600;">(${escapeHtml(q.motivo)})</small>` : ''}`;
+    } else if (q.bonifPct > 0) {
+      outEl.innerHTML = `<s style="color:#94a3b8; margin-right:6px;">$ ${formatArs(q.costoBase)}</s><span style="color:#0f766e;">$ ${formatArs(q.costoFinal)}</span> <span style="color:#00a650; font-size:0.8rem;">(${q.bonifPct}% bonificado · ${escapeHtml(q.motivo)})</span>`;
+    } else {
+      const faltTxt = q.faltante > 0 ? ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para Envío Gratis</small>` : '';
+      outEl.innerHTML = `<span style="color:#0f172a;">Costo envío: <strong>$ ${formatArs(q.costoFinal)}</strong></span>${faltTxt}`;
+    }
+  }
+
+  function fillParametrosEnviosForm(cfg) {
+    const c = cfg || {};
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val ?? '';
+    };
+    const setChk = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(val);
+    };
+    setChk('pe-habilitado', c.habilitado !== false);
+    setVal('pe-costo-base', Number(c.costoBase || 0));
+    setVal('pe-nota', c.notaEnvio || '');
+    setChk('pe-bonif-monto-activa', Boolean(c.bonifMontoActiva));
+    setVal('pe-monto-minimo', Number(c.montoMinimoBonif || 0));
+    setVal('pe-bonif-monto-pct', Number(c.bonifMontoPct || 100));
+    setChk('pe-bonif-dias-activa', Boolean(c.bonifDiasActiva));
+    const diasSet = new Set((Array.isArray(c.diasBonificados) ? c.diasBonificados : []).map(Number));
+    document.querySelectorAll('input[name="pe_dia"]').forEach((cb) => {
+      cb.checked = diasSet.has(Number(cb.value));
+    });
+    setVal('pe-bonif-dias-pct', Number(c.bonifDiasPct || 100));
+    setVal('pe-bonif-dias-min', Number(c.bonifDiasMontoMinimo || 0));
+    setChk('pe-bonif-vigencia-activa', Boolean(c.bonifVigenciaActiva));
+    setVal('pe-vigencia-desde', c.vigenciaDesde || '');
+    setVal('pe-vigencia-duracion', Number(c.vigenciaDuracionDias || 0));
+    setVal('pe-vigencia-hasta', c.vigenciaHasta || '');
+    setVal('pe-bonif-vigencia-pct', Number(c.bonifVigenciaPct || 100));
+    setVal('pe-vigencia-etiqueta', c.vigenciaEtiqueta || '');
+    updateParametrosEnviosSimulator();
+  }
+
+  async function saveParametrosEnviosConfig() {
+    const alertEl = document.getElementById('pe-feedback-alert');
+    const btns = [document.getElementById('btn-pe-save-top'), document.getElementById('btn-pe-save-bottom')].filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      const cfg = readParametrosEnviosForm();
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_shipping_config',
+          enviosConfig: cfg
+        })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error(data?.message || 'No se pudieron guardar los parámetros.');
+      PE_STATE.config = data.enviosConfig || cfg;
+      fillParametrosEnviosForm(PE_STATE.config);
+      if (alertEl) {
+        alertEl.textContent = '✅ Parámetros de Envíos guardados y aplicados automáticamente en el Carrito Web.';
+        alertEl.style.background = '#ecfdf5';
+        alertEl.style.color = '#166534';
+        alertEl.style.border = '1px solid #86efac';
+        alertEl.hidden = false;
+      }
+    } catch (err) {
+      if (alertEl) {
+        alertEl.textContent = err.message || 'Error al guardar Parámetros de Envíos.';
+        alertEl.style.background = '#fef2f2';
+        alertEl.style.color = '#b91c1c';
+        alertEl.style.border = '1px solid #fecaca';
+        alertEl.hidden = false;
+      }
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  async function initOrRefreshCarritoParametrosEnviosSection() {
+    const alertEl = document.getElementById('pe-feedback-alert');
+    if (alertEl) alertEl.hidden = true;
+
+    if (!PE_STATE.bound) {
+      PE_STATE.bound = true;
+      document.getElementById('btn-pe-save-top')?.addEventListener('click', saveParametrosEnviosConfig);
+      document.getElementById('btn-pe-save-bottom')?.addEventListener('click', saveParametrosEnviosConfig);
+
+      // Auto-calcular Fecha Hasta cuando cambia Fecha Desde o Duración en días
+      const recalcVigenciaHasta = () => {
+        const desdeInp = document.getElementById('pe-vigencia-desde');
+        const durInp = document.getElementById('pe-vigencia-duracion');
+        const hastaInp = document.getElementById('pe-vigencia-hasta');
+        const dur = Math.max(0, Math.round(Number(durInp?.value || 0) || 0));
+        if (dur > 0 && hastaInp) {
+          let baseStr = (desdeInp?.value || '').trim();
+          if (!baseStr) {
+            const now = new Date();
+            baseStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            if (desdeInp) desdeInp.value = baseStr;
+          }
+          const parts = baseStr.split('-').map(Number);
+          if (parts.length === 3) {
+            const target = new Date(parts[0], parts[1] - 1, parts[2] + (dur - 1));
+            hastaInp.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+          }
+        }
+        updateParametrosEnviosSimulator();
+      };
+      document.getElementById('pe-vigencia-duracion')?.addEventListener('input', recalcVigenciaHasta);
+      document.getElementById('pe-vigencia-desde')?.addEventListener('change', recalcVigenciaHasta);
+
+      const sec = document.getElementById('sec-carrito-parametros-envios');
+      sec?.addEventListener('input', updateParametrosEnviosSimulator);
+      sec?.addEventListener('change', updateParametrosEnviosSimulator);
+    }
+
+    try {
+      const res = await fetch(`api/clientes.php?action=shipping_config&t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && data.enviosConfig) {
+        PE_STATE.config = data.enviosConfig;
+        fillParametrosEnviosForm(PE_STATE.config);
+      }
+    } catch {
+      updateParametrosEnviosSimulator();
+    }
+  }
+  window.initOrRefreshCarritoParametrosEnviosSection = initOrRefreshCarritoParametrosEnviosSection;
 
   // =========================================================================
   // MÓDULO: ATAJOS DE TECLADO (TODOS EN FORMATO CTRL + TECLA X)

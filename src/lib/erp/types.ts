@@ -279,6 +279,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "fondos:stock_valorizado",
   "carrito",
   "carrito:gestion_compras",
+  "carrito:parametros_envios",
   "carrito:usuarios",
   "carrito:articulos",
   "carrito:banners",
@@ -550,6 +551,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     erpModuleKeys: [
       "carrito",
       "carrito:gestion_compras",
+      "carrito:parametros_envios",
       "carrito:usuarios",
       "carrito:articulos",
       "carrito:banners",
@@ -559,6 +561,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     ],
     submodules: [
       { key: "carrito:gestion_compras", name: "Gestión de Compras Web (Recibidos y Despachados)", defaultMonthlyArs: 4000 },
+      { key: "carrito:parametros_envios", name: "Parámetros de Envíos (Costos y Bonificaciones)", defaultMonthlyArs: 3000 },
       { key: "carrito:abrir_tienda", name: "Tienda Online y Pedidos Web (/carrito)", defaultMonthlyArs: 5000 },
       { key: "carrito:usuarios", name: "App de Clientes y Usuarios Registrados", defaultMonthlyArs: 4000 },
       { key: "carrito:articulos", name: "Catálogo Web y Visibilidad", defaultMonthlyArs: 3500 },
