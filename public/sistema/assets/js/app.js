@@ -16231,18 +16231,35 @@ function initApp() {
     let totalTurno = 0;
     let totalFiscal = 0;
     let totalInterno = 0;
+    let salesTurnoCount = 0;
+    let recibosTurnoCount = 0;
 
     turnoItems.forEach((item) => {
-      const imp = Number(item.importe) || 0;
-      totalTurno += imp;
-      if (item.pv === cfg.pvFiscal) totalFiscal += imp;
-      else totalInterno += imp;
+      if (isComprobanteReciboRecord(item)) {
+        recibosTurnoCount++;
+        return;
+      }
+      const entryType = String(item.entryType || '').toLowerCase();
+      if (entryType === 'retiro' || entryType === 'movimiento') return;
+      const tipoStr = String(item.tipo || item.tipoBase || '');
+      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return;
+
+      salesTurnoCount++;
+      const isNc = /cr[eé]dito|\bnc\b/i.test(tipoStr) || Number(item.tc) === 6;
+      const signedImp = (isNc ? -1 : 1) * Math.abs(Number(item.importe) || 0);
+      totalTurno += signedImp;
+      if (item.pv === cfg.pvFiscal) totalFiscal += signedImp;
+      else totalInterno += signedImp;
     });
 
     const kpiTotEl = document.getElementById('pos-kpi-total');
     if (kpiTotEl) kpiTotEl.textContent = `$ ${formatArs(totalTurno)}`;
     const kpiCntEl = document.getElementById('pos-kpi-count');
-    if (kpiCntEl) kpiCntEl.textContent = `${turnoItems.length} comprobante(s) en el turno actual`;
+    if (kpiCntEl) {
+      kpiCntEl.textContent = recibosTurnoCount > 0
+        ? `${salesTurnoCount} comprobante(s) de venta (+ ${recibosTurnoCount} recibo(s) de pago excluidos)`
+        : `${salesTurnoCount} comprobante(s) en el turno actual`;
+    }
     const kpiFiscEl = document.getElementById('pos-kpi-fiscal');
     if (kpiFiscEl) kpiFiscEl.textContent = `$ ${formatArs(totalFiscal)}`;
     const kpiIntEl = document.getElementById('pos-kpi-interno');
@@ -16302,7 +16319,19 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
-      impSpan.textContent = `$ ${formatArs(v.importe)}`;
+      const rowIsRecibo = isComprobanteReciboRecord(v);
+      const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
+      const rowAbsImp = Math.abs(Number(v.importe) || 0);
+      if (rowIsRecibo) {
+        impSpan.style.color = 'var(--silver-muted, #64748b)';
+        impSpan.title = 'Recibo de Pago: no suma al total de ventas (pago sobre comprobantes ya contabilizados)';
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      } else if (rowIsNc) {
+        impSpan.style.color = '#dc2626';
+        impSpan.textContent = `- $ ${formatArs(rowAbsImp)}`;
+      } else {
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      }
       impWrap.appendChild(impSpan);
       const btnActionsWrap = document.createElement('div');
       btnActionsWrap.style.display = 'flex';
@@ -16560,10 +16589,28 @@ function initApp() {
       return (Number(b.nro) || 0) - (Number(a.nro) || 0);
     });
 
+    const isNonSaleCashMovement = (v) => {
+      if (isComprobanteReciboRecord(v)) return true;
+      const entryType = String(v.entryType || '').toLowerCase();
+      if (entryType === 'retiro' || entryType === 'movimiento') return true;
+      const tipoStr = String(v.tipo || v.tipoBase || '');
+      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return true;
+      return false;
+    };
+
     let totalImporte = 0;
+    let salesCompCount = 0;
+    let recibosCount = 0;
     filtered.forEach((v) => {
-      const dh = /cr[eé]dito/i.test(v.tipo || '') ? -1 : 1;
-      totalImporte += (Number(v.importe) || 0) * dh;
+      if (isComprobanteReciboRecord(v)) {
+        recibosCount++;
+        return;
+      }
+      if (isNonSaleCashMovement(v)) return;
+      salesCompCount++;
+      const isNc = /cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6;
+      const absImp = Math.abs(Number(v.importe) || 0);
+      totalImporte += isNc ? -absImp : absImp;
     });
 
     const fmtIso = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
@@ -16583,7 +16630,10 @@ function initApp() {
         : '';
 
     if (statusEl) {
-      statusEl.textContent = `${filtered.length} comprobante(s) emitido(s) · Período: ${periodoLabel} · ${pvOptionText}${medioOptionText}`;
+      const countText = recibosCount > 0
+        ? `${salesCompCount} comprobante(s) de venta (+ ${recibosCount} recibo(s) de pago excluidos del total)`
+        : `${salesCompCount} comprobante(s) emitido(s)`;
+      statusEl.textContent = `${countText} · Período: ${periodoLabel} · ${pvOptionText}${medioOptionText}`;
     }
     if (totalBadgeEl) {
       totalBadgeEl.textContent = `Total: $ ${formatArs(totalImporte)}`;
@@ -16649,7 +16699,19 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
-      impSpan.textContent = `$ ${formatArs(v.importe)}`;
+      const rowIsRecibo = isComprobanteReciboRecord(v);
+      const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
+      const rowAbsImp = Math.abs(Number(v.importe) || 0);
+      if (rowIsRecibo) {
+        impSpan.style.color = 'var(--silver-muted, #64748b)';
+        impSpan.title = 'Recibo de Pago: no suma al total de ventas (pago sobre comprobantes ya contabilizados)';
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      } else if (rowIsNc) {
+        impSpan.style.color = '#dc2626';
+        impSpan.textContent = `- $ ${formatArs(rowAbsImp)}`;
+      } else {
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      }
       impWrap.appendChild(impSpan);
 
       const btnActionsWrap = document.createElement('div');
