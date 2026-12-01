@@ -4302,6 +4302,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'create_web_order',
+            returnUrl: window.location.href,
             order: {
               cId: state.client.id,
               clienteId: state.client.id,
@@ -4309,6 +4310,7 @@
               clienteCodigo: state.client.codigo || state.client.co || '',
               clNo: state.client.nombre || state.client.no,
               clienteTel: state.client.celular || state.client.telefono || '',
+              clienteEmail: state.client.email || state.client.em || '',
               lp: getClientListaLabel(),
               modalidadEntrega,
               direccionEntrega: modalidadEntrega === 'ENVIO_DOMICILIO' ? direccionEntrega : '',
@@ -4346,103 +4348,27 @@
         loadClientPortalData().catch(() => {});
 
         const openCashiers = Array.isArray(data.openCajaCashiers) ? data.openCajaCashiers : [];
-        const isMayoristaOrder = !STORE_BRAND.isPaseoAlberdi && (savedOrder.lp || getClientListaLabel()) === 'MAYORISTA';
         const orderCodeLabel = savedOrder.numero || `WEB-${String(savedOrder.id || 1).padStart(5, '0')}`;
-        const entregaLine =
-          modalidadEntrega === 'ENVIO_DOMICILIO'
-            ? `Envio a Domicilio (${direccionEntrega})`
-            : 'Retiro en Tienda';
-        const envioWaLine =
-          modalidadEntrega === 'ENVIO_DOMICILIO'
-            ? finalShipBonif100
-              ? `*Envio:* GRATIS (Bonificado 100%${finalShipMotivo ? ` - ${finalShipMotivo}` : ''})`
-              : `*Costo de Envio:* ${formatArs(finalShipCost)}`
-            : '';
-        const lines = itemsPayload.map((it) => `- ${it.qty}x ${it.no} (#${it.co}) — ${formatArs(it.sub)}`);
+        const mpCheckoutUrl = String(data.mpCheckoutUrl || savedOrder.mpCheckoutUrl || '').trim();
 
-        let waHref = '';
-        let waBtnText = '📲 Enviar por WhatsApp a Caja';
-        let waNoticeHtml = '';
-
-        if (isMayoristaOrder) {
-          const waMay = getActiveStoreWhatsapp();
-          const waMsg = [
-            `*NUEVO PEDIDO WEB MAYORISTA ${orderCodeLabel}*`,
-            `*Cliente:* ${savedOrder.clNo || 'CLIENTE MAYORISTA'}`,
-            `*Lista:* MAYORISTA`,
-            `*Entrega:* ${entregaLine}`,
-            envioWaLine,
-            `*Forma de Pago:* ${payMeta.label}`,
-            `*Articulos:*`,
-            ...lines,
-            `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
-            notas ? `*Notas:* ${notas}` : ''
-          ]
-            .filter(Boolean)
-            .join('\n');
-          waHref = `https://api.whatsapp.com/send?phone=${waMay.digits}&text=${encodeURIComponent(waMsg)}`;
-          waBtnText = `📲 Enviar por WhatsApp (${waMay.channelLabel})`;
+        let statusNoticeHtml = '';
+        if (formaPago === 'MERCADO_PAGO') {
+          if (mpCheckoutUrl) {
+            statusNoticeHtml = `<div style="padding:0.65rem 0.85rem; border-radius:8px; background:#e0f2fe; border:1px solid #38bdf8; color:#0369a1; font-size:0.84rem; font-weight:700;">💳 Redirigiendo a <strong>Mercado Pago</strong> para completar el pago de forma segura...</div>`;
+          } else {
+            const reasonTxt = data.mpError ? ` (${escapeHtml(data.mpError)})` : '';
+            statusNoticeHtml = `<div style="padding:0.6rem 0.8rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido ingresó correctamente en Caja. El pago online con Mercado Pago aún no está habilitado en este comercio${reasonTxt}; podés abonarlo al confirmar en caja o desde <strong>Mis Pedidos Web</strong>.</div>`;
+          }
         } else if (openCashiers.length > 0) {
           const primaryCashier = openCashiers[0];
-          const rawDigits = String(
-            primaryCashier.whatsappIntl || primaryCashier.waDigits || primaryCashier.whatsapp || ''
-          ).replace(/\D/g, '');
-          const intlPhone = rawDigits
-            ? rawDigits.startsWith('549')
-              ? rawDigits
-              : rawDigits.startsWith('54')
-                ? `549${rawDigits.slice(2)}`
-                : `549${rawDigits.replace(/^0+/, '')}`
-            : '';
-          if (intlPhone) {
-            const waMsg = [
-              `*NUEVA VENTA WEB ${orderCodeLabel} - LISTA PARA DESPACHAR*`,
-              `*Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
-              `*Lista:* ${savedOrder.lp || 'MINORISTA'}`,
-              `*Caja Abierta:* ${(primaryCashier.cajaAbierta || 'CAJA').toUpperCase()} (${primaryCashier.name})`,
-              `*Entrega:* ${entregaLine}`,
-              envioWaLine,
-              `*Forma de Pago:* ${payMeta.label}`,
-              `*Articulos:*`,
-              ...lines,
-              `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
-              notas ? `*Notas:* ${notas}` : ''
-            ]
-              .filter(Boolean)
-              .join('\n');
-            waHref = `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(waMsg)}`;
-            waBtnText = `📲 Avisar por WhatsApp a ${primaryCashier.name}`;
-          }
-          if (data.whatsappAutoSent) {
-            waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem; font-weight:600;">✅ Notificación automática enviada al WhatsApp de Caja (${escapeHtml(primaryCashier.name)}).</div>`;
-          } else {
-            waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; font-size:0.82rem;">🔔 Tu pedido ya ingresó en pantalla de <strong>${escapeHtml((primaryCashier.cajaAbierta || 'Caja 1').toUpperCase())}</strong> (${escapeHtml(primaryCashier.name)}). Si deseás, también podés avisar por WhatsApp con el botón de abajo.</div>`;
-          }
+          statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; font-size:0.82rem;">🔔 Tu pedido ya ingresó en pantalla de <strong>${escapeHtml((primaryCashier.cajaAbierta || 'Caja 1').toUpperCase())}</strong> (${escapeHtml(primaryCashier.name)}) y podés seguir su estado en <strong>Mis Pedidos Web</strong>.</div>`;
         } else {
-          const waStore = getActiveStoreWhatsapp();
-          if (waStore && waStore.digits) {
-            const waMsg = [
-              `*NUEVA COMPRA WEB ${orderCodeLabel}*`,
-              `*Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
-              `*Entrega:* ${entregaLine}`,
-              envioWaLine,
-              `*Forma de Pago:* ${payMeta.label}`,
-              `*Articulos:*`,
-              ...lines,
-              `*Total Estimado:* ${formatArs(finalOrderTotal)}`,
-              notas ? `*Notas:* ${notas}` : ''
-            ]
-              .filter(Boolean)
-              .join('\n');
-            waHref = `https://api.whatsapp.com/send?phone=${waStore.digits}&text=${encodeURIComponent(waMsg)}`;
-            waBtnText = '📲 Compartir Pedido por WhatsApp';
-          }
-          waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido quedó registrado en el panel de <strong>Gestión de Compras Web</strong> y podés seguir su estado en <strong>Mis Compras</strong>.</div>`;
+          statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem;">📥 Tu pedido quedó registrado en <strong>Gestión de Compras Web</strong> y podés controlar su estado en <strong>Mis Compras</strong>.</div>`;
         }
 
         const confDialog = document.getElementById('web-order-confirmed-dialog');
         const confBody = document.getElementById('web-order-confirmed-body');
-        const confWaBtn = document.getElementById('btn-confirmed-open-wa');
+        const confMpBtn = document.getElementById('btn-confirmed-pay-mp');
         if (confDialog && confBody) {
           const confShipRow =
             modalidadEntrega === 'ENVIO_DOMICILIO'
@@ -4472,20 +4398,28 @@
                 <strong style="color:#15803d; font-size:1.05rem;">${formatArs(finalOrderTotal)}</strong>
               </div>
             </div>
-            ${waNoticeHtml}
+            ${statusNoticeHtml}
           `;
-          if (confWaBtn) {
-            if (waHref) {
-              confWaBtn.href = waHref;
-              confWaBtn.textContent = waBtnText;
-              confWaBtn.hidden = false;
+          if (confMpBtn) {
+            if (mpCheckoutUrl) {
+              confMpBtn.href = mpCheckoutUrl;
+              confMpBtn.hidden = false;
             } else {
-              confWaBtn.hidden = true;
+              confMpBtn.hidden = true;
             }
           }
           confDialog.showModal();
         }
-        showToast(`✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`);
+        showToast(
+          mpCheckoutUrl
+            ? `💳 Pedido ${orderCodeLabel} creado. Abriendo Mercado Pago...`
+            : `✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`
+        );
+        if (formaPago === 'MERCADO_PAGO' && mpCheckoutUrl) {
+          setTimeout(() => {
+            window.location.href = mpCheckoutUrl;
+          }, 650);
+        }
       } catch (err) {
         if (feedback) {
           feedback.textContent = err.message || 'Error al enviar el pedido.';
@@ -4498,6 +4432,49 @@
     });
 
     const urlParams = new URLSearchParams(window.location.search || '');
+
+    // Retorno automático desde Mercado Pago Checkout Pro
+    const mpWebOrderReturnId = urlParams.get('mp_web_order');
+    if (mpWebOrderReturnId) {
+      const mpPayId = urlParams.get('payment_id') || urlParams.get('collection_id') || '';
+      const mpRetStatus =
+        urlParams.get('mp_status') ||
+        urlParams.get('collection_status') ||
+        urlParams.get('status') ||
+        'pending';
+      (async () => {
+        try {
+          const resConfirm = await fetch(CLIENTES_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'confirm_web_order_mp_payment',
+              orderId: mpWebOrderReturnId,
+              paymentId: mpPayId,
+              status: mpRetStatus
+            })
+          });
+          const cData = await resConfirm.json();
+          const estPago = String(cData?.estadoPago || '').toUpperCase();
+          if (estPago === 'PAGADO') {
+            showToast('✅ ¡Pago acreditado en Mercado Pago! Tu pedido ya figura PAGADO en Caja.');
+          } else if (estPago === 'RECHAZADO') {
+            showToast('⚠️ El pago en Mercado Pago no se completó. Podés reintentarlo desde Mis Pedidos Web.');
+          } else {
+            showToast('⏳ Tu pago en Mercado Pago está en proceso de acreditación.');
+          }
+        } catch (_e) {}
+        try {
+          const cleanUrl = new URL(window.location.href);
+          ['mp_web_order', 'mp_status', 'payment_id', 'collection_id', 'collection_status', 'status', 'preference_id', 'external_reference', 'merchant_order_id', 'payment_type', 'site_id', 'processing_mode', 'merchant_account_id'].forEach((k) =>
+            cleanUrl.searchParams.delete(k)
+          );
+          window.history.replaceState({}, '', cleanUrl.toString());
+        } catch (_e) {}
+        await loadClientPortalData();
+        if (state.client) openClientPortalSection('compras');
+      })();
+    }
     const isStandaloneApp =
       window.matchMedia?.('(display-mode: standalone)')?.matches ||
       window.navigator?.standalone === true;
@@ -6877,6 +6854,27 @@
             : `<span>📦 Envío: ${formatArs(pw.costoEnvio || 0)}</span>`
           : '';
         const pagoLabel = pw.formaPagoLabel || pw.medioPago || 'A coordinar';
+        const estPagoUp = String(pw.estadoPago || 'PENDIENTE').toUpperCase();
+        const payStatusPill =
+          estPagoUp === 'PAGADO'
+            ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#dcfce7; color:#166534;">✅ Pagado${pw.mpPaymentId ? ` (MP #${escapeHtml(pw.mpPaymentId)})` : ''}</span>`
+            : estPagoUp === 'EN_PROCESO'
+              ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#e0f2fe; color:#0369a1;">⏳ Pago en proceso</span>`
+              : estPagoUp === 'RECHAZADO'
+                ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#b91c1c;">❌ Pago rechazado</span>`
+                : '';
+        const canPayWithMp =
+          String(pw.formaPago || '').toUpperCase() === 'MERCADO_PAGO' &&
+          estPagoUp !== 'PAGADO' &&
+          String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
+          Number(pw.total || 0) > 0;
+        const payMpActionHtml = canPayWithMp
+          ? `<div style="margin-top:0.2rem;">
+              <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800;">
+                💳 Pagar ahora con Mercado Pago
+              </button>
+            </div>`
+          : '';
         const items = Array.isArray(pw.items) ? pw.items : [];
         const itemsHtml = items
           .map((it) => {
@@ -6903,12 +6901,14 @@
                 <strong style="font-family:var(--font-mono); font-size:0.98rem; color:#15803d;">${formatArs(pw.total || 0)}</strong>
               </div>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:0.45rem 0.9rem; font-size:0.8rem; color:#334155;">
+            <div style="display:flex; flex-wrap:wrap; gap:0.45rem 0.9rem; font-size:0.8rem; color:#334155; align-items:center;">
               <span>${escapeHtml(entregaBadge)}</span>
               ${envioCostBadge}
               <span>💳 ${escapeHtml(pagoLabel)}</span>
+              ${payStatusPill}
               ${pw.facturaNumero ? `<span style="color:#15803d; font-weight:700;">🧾 Comprobante: ${escapeHtml(pw.facturaNumero)}</span>` : ''}
             </div>
+            ${payMpActionHtml}
             ${pw.ob ? `<div style="font-size:0.78rem; color:#475569; background:#f8fafc; padding:0.35rem 0.55rem; border-radius:6px;">📝 ${escapeHtml(pw.ob)}</div>` : ''}
             <details style="font-size:0.8rem;">
               <summary style="cursor:pointer; font-weight:700; color:#92400e;">Ver detalle de artículos (${items.length})</summary>
@@ -6918,6 +6918,35 @@
         `;
       })
       .join('');
+    listEl.querySelectorAll('button[data-pay-mp-order-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const orderId = btn.getAttribute('data-pay-mp-order-id');
+        if (!orderId) return;
+        const origTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳ Abriendo Mercado Pago...';
+        try {
+          const res = await fetch(CLIENTES_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'create_web_order_mp_preference',
+              orderId,
+              returnUrl: window.location.href
+            })
+          });
+          const data = await res.json();
+          if (!data || !data.ok || !data.mpCheckoutUrl) {
+            throw new Error(data?.message || 'No se pudo iniciar el pago en Mercado Pago.');
+          }
+          window.location.href = data.mpCheckoutUrl;
+        } catch (err) {
+          showToast(`⚠️ ${err.message || 'No se pudo abrir Mercado Pago.'}`);
+          btn.disabled = false;
+          btn.textContent = origTxt;
+        }
+      });
+    });
   };
 
   const renderPortalComprasSection = () => {

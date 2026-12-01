@@ -37193,7 +37193,11 @@ function initApp() {
     }
     if (metaEl) {
       const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
-      metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}`;
+      const paidTag =
+        String(order.estadoPago || '').toUpperCase() === 'PAGADO'
+          ? `  |  ✅ PAGADO${order.mpPaymentId ? ` (MP #${order.mpPaymentId})` : ''}`
+          : '';
+      metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}${paidTag}`;
     }
     banner.hidden = false;
   }
@@ -37661,6 +37665,13 @@ function initApp() {
             <td>${entregaHtml}</td>
             <td>
               <strong>${escapeHtml(formatWebOrderPaymentLabel(o))}</strong>
+              ${
+                String(o.estadoPago || '').toUpperCase() === 'PAGADO'
+                  ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✅ PAGADO${o.mpPaymentId ? ` · MP #${escapeHtml(o.mpPaymentId)}` : ''}</span>`
+                  : String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
+                    ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:700; color:#92400e; background:#fef3c7; padding:1px 6px; border-radius:999px;">⏳ Pago online pendiente</span>`
+                    : ''
+              }
               ${o.ob ? `<br><small style="color:#475569;">📝 ${escapeHtml(String(o.ob).slice(0, 60))}</small>` : ''}
             </td>
             <td style="text-align:right; font-family:var(--font-mono);">
@@ -37765,7 +37776,7 @@ function initApp() {
         <div><span style="color:#64748b;">Cliente:</span><br><strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong>${order.clienteCodigo ? ` (Cód. #${escapeHtml(order.clienteCodigo)})` : ''}</div>
         <div><span style="color:#64748b;">Fecha / Hora:</span><br><strong>${escapeHtml(order.fechaHora || order.fecha || '')}</strong> · ${escapeHtml(order.lp || 'MINORISTA')}</div>
         <div><span style="color:#64748b;">Modalidad de Entrega:</span><br><strong>${escapeHtml(formatWebOrderDeliveryLabel(order))}</strong></div>
-        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong></div>
+        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong>${String(order.estadoPago || '').toUpperCase() === 'PAGADO' ? ` <span style="color:#166534; font-weight:800;">(✅ PAGADO${order.mpPaymentId ? ` · MP #${escapeHtml(order.mpPaymentId)}` : ''})</span>` : ''}</div>
         ${order.facturaNumero ? `<div><span style="color:#64748b;">Comprobante Asociado:</span><br><strong style="color:#15803d;">🧾 ${escapeHtml(order.facturaNumero)}</strong></div>` : ''}
         <div><span style="color:#64748b;">Estado Actual:</span><br>${getCwStatusBadgeHtml(order.estado || order.estadoDespacho)}</div>
       </div>

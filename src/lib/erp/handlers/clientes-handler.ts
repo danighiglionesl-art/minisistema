@@ -79,6 +79,199 @@ function getArDateParts(dateInput?: Date | string | number): {
   };
 }
 
+async function resolveTenantMpAccessToken(tenant: ErpTenantRecord): Promise<string> {
+  try {
+    const { payload: mpDb } = await getTenantDoc<AnyObj>(tenant, "mp_point_db", {
+      access_token: "",
+    });
+    return String(mpDb?.access_token || mpDb?.accessToken || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function createMpCheckoutPreferenceForWebOrder(
+  tenant: ErpTenantRecord,
+  order: AnyObj,
+  returnUrlRaw: string,
+  originRaw: string
+): Promise<{
+  ok: boolean;
+  mpConfigured: boolean;
+  preferenceId?: string;
+  checkoutUrl?: string;
+  error?: string;
+}> {
+  const accessToken = await resolveTenantMpAccessToken(tenant);
+  if (!accessToken) {
+    return {
+      ok: false,
+      mpConfigured: false,
+      error: "Mercado Pago aún no tiene Access Token configurado en el comercio.",
+    };
+  }
+
+  const totalNum = round2(order?.total || 0);
+  if (totalNum <= 0) {
+    return {
+      ok: false,
+      mpConfigured: true,
+      error: "El importe del pedido debe ser mayor a $0.",
+    };
+  }
+
+  const orderNum = String(order?.numero || `WEB-${String(order?.id || 1).padStart(5, "0")}`);
+  const brandName = tenant.fantasy_name || tenant.business_name || "Tienda Online";
+  const rawItems = Array.isArray(order?.items) ? order.items : [];
+  const mpItems: AnyObj[] = [];
+
+  for (const it of rawItems) {
+    const qtyRaw = Number(it?.qty ?? it?.q ?? it?.cantidad ?? 1);
+    const puRaw = Number(it?.pu ?? it?.p ?? it?.precioFinal ?? 0);
+    const subRaw = round2(it?.sub ?? it?.subtotal ?? qtyRaw * puRaw);
+    if (subRaw <= 0) continue;
+    const isIntQty = Number.isInteger(qtyRaw) && qtyRaw >= 1;
+    const titleBase = String(it?.no || it?.n || it?.nombre || "Producto").trim().slice(0, 120);
+    if (isIntQty && puRaw > 0) {
+      mpItems.push({
+        id: String(it?.co || it?.c || it?.id || "ART"),
+        title: titleBase,
+        quantity: qtyRaw,
+        currency_id: "ARS",
+        unit_price: round2(subRaw / qtyRaw),
+      });
+    } else {
+      mpItems.push({
+        id: String(it?.co || it?.c || it?.id || "ART"),
+        title: `${titleBase} (${qtyRaw})`.slice(0, 120),
+        quantity: 1,
+        currency_id: "ARS",
+        unit_price: subRaw,
+      });
+    }
+  }
+
+  const shipCost = round2(order?.costoEnvio || 0);
+  if (toUpperUtf8(order?.modalidadEntrega) === "ENVIO_DOMICILIO" && shipCost > 0) {
+    mpItems.push({
+      id: "ENVIO_DOMICILIO",
+      title: "Envío a Domicilio",
+      quantity: 1,
+      currency_id: "ARS",
+      unit_price: shipCost,
+    });
+  }
+
+  // Verificar que la suma de ítems coincida exactamente con totalNum (si difiere por redondeo, usar ítem consolidado)
+  const itemsSum = round2(
+    mpItems.reduce((acc, it) => acc + Number(it.quantity || 1) * Number(it.unit_price || 0), 0)
+  );
+  const finalMpItems =
+    mpItems.length > 0 && Math.abs(itemsSum - totalNum) <= 0.05
+      ? mpItems
+      : [
+          {
+            id: orderNum,
+            title: `Pedido Web ${orderNum} - ${brandName}`.slice(0, 120),
+            quantity: 1,
+            currency_id: "ARS",
+            unit_price: totalNum,
+          },
+        ];
+
+  const cleanOrigin = String(originRaw || "").replace(/\/+$/, "");
+  let baseReturnUrl = String(returnUrlRaw || "").trim();
+  if (baseReturnUrl) {
+    try {
+      const u = new URL(baseReturnUrl);
+      ["mp_web_order", "mp_status", "payment_id", "collection_id", "collection_status", "status", "preference_id", "external_reference", "merchant_order_id", "payment_type", "site_id", "processing_mode", "merchant_account_id"].forEach((k) =>
+        u.searchParams.delete(k)
+      );
+      baseReturnUrl = u.toString();
+    } catch {
+      baseReturnUrl = "";
+    }
+  }
+  if (!baseReturnUrl) {
+    baseReturnUrl =
+      String(
+        (tenant.branding as AnyObj)?.publicCarritoUrl ||
+          (tenant.deployment as AnyObj)?.publicCarritoUrl ||
+          ""
+      ).trim() ||
+      (cleanOrigin ? `${cleanOrigin}/carrito` : "https://www.cn.com.ar/carrito");
+  }
+
+  const sep = baseReturnUrl.includes("?") ? "&" : "?";
+  const successUrl = `${baseReturnUrl}${sep}mp_web_order=${encodeURIComponent(String(order.id))}&mp_status=approved`;
+  const pendingUrl = `${baseReturnUrl}${sep}mp_web_order=${encodeURIComponent(String(order.id))}&mp_status=pending`;
+  const failureUrl = `${baseReturnUrl}${sep}mp_web_order=${encodeURIComponent(String(order.id))}&mp_status=failure`;
+
+  const isHttpsOrigin = cleanOrigin.startsWith("https://");
+  const isHttpsReturn = successUrl.startsWith("https://");
+
+  const prefBody: AnyObj = {
+    items: finalMpItems,
+    external_reference: `web_order|${tenant.slug}|${order.id}|${orderNum}`,
+    statement_descriptor: brandName.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 22) || "COMPRA WEB",
+    back_urls: {
+      success: successUrl,
+      pending: pendingUrl,
+      failure: failureUrl,
+    },
+    metadata: {
+      tenant_slug: tenant.slug,
+      web_order_id: String(order.id),
+      web_order_numero: orderNum,
+    },
+  };
+  if (isHttpsReturn) {
+    prefBody.auto_return = "approved";
+  }
+  if (isHttpsOrigin) {
+    prefBody.notification_url = `${cleanOrigin}/api/mercadopago/webhook?tenant=${encodeURIComponent(tenant.slug)}&source=web_order&orderId=${encodeURIComponent(String(order.id))}`;
+  }
+  if (order?.clienteEmail && String(order.clienteEmail).includes("@")) {
+    prefBody.payer = {
+      name: String(order.clNo || order.clienteNombre || "").trim(),
+      email: String(order.clienteEmail).trim(),
+    };
+  }
+
+  try {
+    const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        "X-Idempotency-Key": `web_order_${tenant.slug}_${order.id}_${Date.now()}`,
+      },
+      body: JSON.stringify(prefBody),
+      signal: AbortSignal.timeout(8000),
+    });
+    const mpData = (await mpRes.json().catch(() => ({}))) as AnyObj;
+    if (!mpRes.ok || (!mpData.init_point && !mpData.sandbox_init_point)) {
+      return {
+        ok: false,
+        mpConfigured: true,
+        error: String(mpData?.message || mpData?.error || `Mercado Pago HTTP ${mpRes.status}`),
+      };
+    }
+    return {
+      ok: true,
+      mpConfigured: true,
+      preferenceId: String(mpData.id || ""),
+      checkoutUrl: String(mpData.init_point || mpData.sandbox_init_point || ""),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      mpConfigured: true,
+      error: err instanceof Error ? err.message : "No se pudo conectar con Mercado Pago.",
+    };
+  }
+}
+
 function getDefaultShippingConfig(): AnyObj {
   return {
     habilitado: true,
@@ -2762,6 +2955,7 @@ export async function handleErpClientes(
         }
       }
 
+      savedOrder.clienteEmail = String(orderIn.clienteEmail || matchedCli?.email || "").trim();
       savedOrder.whatsappAutoSent = whatsappAutoSent;
       savedOrder.whatsappProvider = whatsappProvider;
       savedOrder.openCajaCashiers = openCajaCashiers.map((c) => ({
@@ -2771,6 +2965,31 @@ export async function handleErpClientes(
         whatsapp: c.whatsapp,
       }));
 
+      // Si eligió Mercado Pago / Plataforma Online, generar preferencia real de Checkout Pro
+      let mpCheckoutUrl = "";
+      let mpPreferenceId = "";
+      let mpConfigured = false;
+      let mpError = "";
+      if (formaPago === "MERCADO_PAGO" && totalFinalConEnvio > 0) {
+        const originUrl = req.nextUrl?.origin || "";
+        const returnUrl = String(orderIn.returnUrl || payload.returnUrl || "").trim();
+        const mpRes = await createMpCheckoutPreferenceForWebOrder(
+          tenant,
+          savedOrder,
+          returnUrl,
+          originUrl
+        );
+        mpConfigured = mpRes.mpConfigured;
+        if (mpRes.ok && mpRes.checkoutUrl) {
+          mpCheckoutUrl = mpRes.checkoutUrl;
+          mpPreferenceId = mpRes.preferenceId || "";
+          savedOrder.mpPreferenceId = mpPreferenceId;
+          savedOrder.mpCheckoutUrl = mpCheckoutUrl;
+        } else if (mpRes.error) {
+          mpError = mpRes.error;
+        }
+      }
+
       db.pedidosWeb.unshift(savedOrder);
       return commit("create_web_order", {
         order: savedOrder,
@@ -2778,6 +2997,138 @@ export async function handleErpClientes(
         openCajaCashiers,
         whatsappAutoSent,
         whatsappProvider,
+        mpCheckoutUrl,
+        mpPreferenceId,
+        mpConfigured,
+        mpError,
+      });
+    }
+
+    if (postAction === "create_web_order_mp_preference") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+      const originUrl = req.nextUrl?.origin || "";
+      const returnUrl = String(payload.returnUrl || "").trim();
+      const mpRes = await createMpCheckoutPreferenceForWebOrder(tenant, found, returnUrl, originUrl);
+      if (!mpRes.ok || !mpRes.checkoutUrl) {
+        return NextResponse.json(
+          {
+            ok: false,
+            mpConfigured: mpRes.mpConfigured,
+            message: mpRes.error || "No se pudo generar el enlace de Mercado Pago.",
+          },
+          { status: 400 }
+        );
+      }
+      found.mpPreferenceId = mpRes.preferenceId || "";
+      found.mpCheckoutUrl = mpRes.checkoutUrl;
+      found.updatedAt = new Date().toISOString();
+      return commit("create_web_order_mp_preference", {
+        order: found,
+        mpCheckoutUrl: mpRes.checkoutUrl,
+        mpPreferenceId: mpRes.preferenceId || "",
+        mpConfigured: true,
+      });
+    }
+
+    if (postAction === "confirm_web_order_mp_payment") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const paymentId = String(payload.paymentId || payload.collectionId || "").trim();
+      const rawReturnStatus = String(payload.status || payload.collectionStatus || "").trim().toLowerCase();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+
+      let verifiedStatus = rawReturnStatus || "pending";
+      let verifiedDetail = "";
+      let verifiedAmount = Number(found.total || 0);
+      const accessToken = await resolveTenantMpAccessToken(tenant);
+
+      if (paymentId && accessToken) {
+        try {
+          const mpPayRes = await fetch(
+            `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
+            {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              signal: AbortSignal.timeout(7000),
+            }
+          );
+          if (mpPayRes.ok) {
+            const mpPay = (await mpPayRes.json()) as AnyObj;
+            verifiedStatus = String(mpPay.status || verifiedStatus).toLowerCase();
+            verifiedDetail = String(mpPay.status_detail || "");
+            if (Number(mpPay.transaction_amount || 0) > 0) {
+              verifiedAmount = round2(mpPay.transaction_amount);
+            }
+          }
+        } catch {
+          // continuar con el estado informado en back_url si la consulta puntual falla
+        }
+      }
+
+      const { fmt: todayFmt, hora } = getArDateParts();
+      if (verifiedStatus === "approved" || verifiedStatus === "accredited") {
+        found.estadoPago = "PAGADO";
+        found.mpPaymentStatus = "approved";
+        if (paymentId) found.mpPaymentId = paymentId;
+        found.mpPaidAmount = verifiedAmount;
+        found.mpPaidAt = found.mpPaidAt || new Date().toISOString();
+      } else if (verifiedStatus === "pending" || verifiedStatus === "in_process") {
+        if (found.estadoPago !== "PAGADO") {
+          found.estadoPago = "EN_PROCESO";
+        }
+        found.mpPaymentStatus = verifiedStatus;
+        if (paymentId) found.mpPaymentId = paymentId;
+      } else if (verifiedStatus === "rejected" || verifiedStatus === "cancelled" || verifiedStatus === "failure") {
+        if (found.estadoPago !== "PAGADO") {
+          found.estadoPago = "RECHAZADO";
+        }
+        found.mpPaymentStatus = verifiedStatus;
+        if (paymentId) found.mpPaymentId = paymentId;
+      }
+      found.updatedAt = new Date().toISOString();
+      if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+      const alreadyLogged = found.historialEstados.some(
+        (h: AnyObj) =>
+          paymentId && String(h.nota || "").includes(paymentId) && String(h.nota || "").includes(found.estadoPago)
+      );
+      if (!alreadyLogged) {
+        found.historialEstados.push({
+          estado: found.estado || "PENDIENTE",
+          fechaHora: `${todayFmt} ${hora}`,
+          at: new Date().toISOString(),
+          por: "Mercado Pago",
+          nota:
+            found.estadoPago === "PAGADO"
+              ? `Pago aprobado en Mercado Pago${paymentId ? ` (#${paymentId})` : ""}`
+              : `Estado Mercado Pago: ${verifiedStatus}${verifiedDetail ? ` (${verifiedDetail})` : ""}`,
+        });
+      }
+
+      return commit("confirm_web_order_mp_payment", {
+        order: found,
+        estadoPago: found.estadoPago,
+        verifiedStatus,
       });
     }
 
