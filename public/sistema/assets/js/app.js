@@ -1652,7 +1652,24 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
       ? window.__ERP_TENANT_BOOT__.enabledModules
       : [];
   const tenantMods = tenantModsRaw.map((k) => String(k || '').trim().toLowerCase());
-  const tenantSet = new Set(tenantMods);
+  const tenantSet = new Set([
+    ...tenantMods,
+    'perfil',
+    'tema',
+    'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:antigravity',
+    'crm:eliminar'
+  ]);
+  if (tenantSet.has('carrito')) {
+    tenantSet.add('carrito:gestion_compras');
+    tenantSet.add('carrito:parametros_envios');
+  }
 
   if (!isBaseTenant) {
     if (tenantMods.length === 0) return false;
@@ -1697,7 +1714,12 @@ function applyUserAllowedModules(user) {
     'ayuda:manual_usuario',
     'ayuda:reporte_mejoras',
     'atajos',
-    'manual_usuario'
+    'manual_usuario',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:antigravity',
+    'crm:eliminar'
   ]);
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
@@ -1794,7 +1816,12 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'ayuda:manual_usuario',
     'ayuda:reporte_mejoras',
     'atajos',
-    'manual_usuario'
+    'manual_usuario',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:antigravity',
+    'crm:eliminar'
   ]);
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
@@ -36390,7 +36417,7 @@ function initApp() {
       tenantEnabledRaw.map((k) => String(k || '').trim().toLowerCase())
     );
     const hasTenantFilter = !isBaseTenantNow && tenantEnabledSet.size > 0;
-    const alwaysAllowedModKeys = new Set(['perfil', 'tema', 'ayuda']);
+    const alwaysAllowedModKeys = new Set(['perfil', 'tema', 'ayuda', 'crm']);
 
     const visibleSystemModules = ALL_SYSTEM_MODULES.filter((mod) => {
       if (isBaseTenantNow) return true;

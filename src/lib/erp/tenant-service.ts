@@ -142,6 +142,11 @@ const CORE_RETAIL_MODULES: string[] = [
   "mi_contador:finanzas_stock",
   "mi_contador:config",
   "verificador",
+  "crm",
+  "crm:bandeja",
+  "crm:gestion",
+  "crm:antigravity",
+  "crm:eliminar",
   "personal",
   "personal:cv",
   "personal:asistencia",
@@ -353,13 +358,15 @@ export function invalidateTenantCache(slug?: string): void {
 function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hostKey?: string): void {
   const expiresAt = Date.now() + TENANT_CACHE_TTL_MS;
   if (tenant) {
-    if (
-      Array.isArray(tenant.enabled_modules) &&
-      tenant.enabled_modules.includes("carrito")
-    ) {
+    if (Array.isArray(tenant.enabled_modules) && tenant.enabled_modules.length > 0) {
       const nextMods = [...tenant.enabled_modules];
-      if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
-      if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
+      if (nextMods.includes("carrito")) {
+        if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
+        if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
+      }
+      for (const crmKey of ["crm", "crm:bandeja", "crm:gestion", "crm:antigravity", "crm:eliminar"]) {
+        if (!nextMods.includes(crmKey)) nextMods.push(crmKey);
+      }
       tenant.enabled_modules = nextMods;
     }
     tenantBySlugCache.set(tenant.slug.toLowerCase(), { value: tenant, expiresAt });

@@ -57,7 +57,16 @@ function buildPublicUserProfile(
     "perfil",
     "tema",
     "atajos",
+    "ayuda",
+    "ayuda:atajos",
+    "ayuda:manual_usuario",
+    "ayuda:reporte_mejoras",
     "manual_usuario",
+    "crm",
+    "crm:bandeja",
+    "crm:gestion",
+    "crm:antigravity",
+    "crm:eliminar",
   ]);
   if (tenantAllowed.has("carrito")) {
     tenantAllowed.add("carrito:gestion_compras");

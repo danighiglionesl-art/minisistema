@@ -1070,7 +1070,22 @@ export function canSessionAccessTenantModule(
     ? tenant.enabled_modules.map((k) => String(k || "").trim().toLowerCase())
     : [];
   if (enabled.length === 0) return false;
-  const enabledSet = new Set(enabled);
+  const enabledSet = new Set([
+    ...enabled,
+    "perfil",
+    "tema",
+    "atajos",
+    "ayuda",
+    "ayuda:atajos",
+    "ayuda:manual_usuario",
+    "ayuda:reporte_mejoras",
+    "manual_usuario",
+    "crm",
+    "crm:bandeja",
+    "crm:gestion",
+    "crm:antigravity",
+    "crm:eliminar",
+  ]);
   for (const rawKey of requiredKeys) {
     const clean = String(rawKey || "").trim().toLowerCase();
     if (!clean) continue;
@@ -1126,6 +1141,11 @@ export function expandCommercialToErpModules(
     "ayuda:manual_usuario",
     "ayuda:reporte_mejoras",
     "manual_usuario",
+    "crm",
+    "crm:bandeja",
+    "crm:gestion",
+    "crm:antigravity",
+    "crm:eliminar",
   ]);
 
   const effectiveCajasCount = Math.max(
