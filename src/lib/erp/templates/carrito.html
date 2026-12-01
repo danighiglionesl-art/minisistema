@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Rubik:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/carrito.css?v=v49-20261124" />
+  <link rel="stylesheet" href="assets/css/carrito.css?v=v50-20261201" />
   <script src="../sistema/assets/js/brand.js?v=7"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -41,7 +41,7 @@
     html[data-has-client="1"] #logged-actions { width: 100%; display: flex !important; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: nowrap; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v49-20261124';
+    window.CARRITO_APP_VERSION = 'v50-20261201';
     (function () {
       try {
         var _pfx = (window.ERP_BRAND && window.ERP_BRAND.storagePrefix) || 'cn_';
@@ -2556,18 +2556,18 @@
   <!-- =========================================================
        MODAL VISOR Y DESCARGA DE COMPROBANTE PDF EN FORMATO A4
        ========================================================= -->
-  <dialog id="nx-comprobante-a4-dialog" class="store-dialog nx-a4-dialog" aria-label="Vista previa de comprobante">
+  <dialog id="nx-comprobante-a4-dialog" class="store-dialog nx-a4-dialog" closedby="any" aria-label="Vista previa de comprobante">
     <div class="dialog-card nx-a4-dialog-surface">
       <header class="dialog-header nx-a4-dialog-header">
         <div class="nx-a4-dialog-actions">
           <button type="button" class="btn-primary-theme" id="btn-nx-download-a4-pdf">
-            📥 Bajar PDF (Formato A4)
+            📥 Bajar PDF A4
           </button>
           <button type="button" class="btn-outline-theme" id="btn-nx-print-a4">
             🖨️ Imprimir A4
           </button>
-          <button type="button" class="dialog-close-btn" id="btn-nx-close-a4-dialog" data-close-dialog="nx-comprobante-a4-dialog" aria-label="Cerrar">✕</button>
         </div>
+        <button type="button" class="dialog-close-btn" id="btn-nx-close-a4-dialog" data-close-dialog="nx-comprobante-a4-dialog" aria-label="Cerrar">✕</button>
       </header>
       <div class="dialog-body nx-a4-dialog-body">
         <div id="nx-a4-preview-stage" class="nx-a4-preview-stage"></div>
@@ -2663,7 +2663,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
-  <script src="assets/js/zxing.min.js?v=v49-20261124"></script>
-  <script src="assets/js/carrito.js?v=v49-20261124"></script>
+  <script src="assets/js/zxing.min.js?v=v50-20261201"></script>
+  <script src="assets/js/carrito.js?v=v50-20261201"></script>
 </body>
 </html>

@@ -23,6 +23,19 @@
     defaultLocalidad: 'ALCIRA GIGENA',
     defaultCp: '5813'
   };
+  const getStoreTicketLogoUrl = () => {
+    const raw =
+      (STORE_BRAND.isPaseoAlberdi &&
+        (STORE_BRAND.assets?.logoHorizontal || '/sistema/assets/img/paseo-alberdi/logo-horizontal.png')) ||
+      STORE_BRAND.assets?.logo1x1 ||
+      STORE_BRAND.assets?.logoHorizontal ||
+      '/sistema/assets/img/casanueva/logo-full.png';
+    if (!STORE_BRAND.isBase && /\/sistema\/assets\/img\/logo-full\.png/i.test(String(raw))) {
+      return '/sistema/assets/img/casanueva/logo-full.png';
+    }
+    return raw;
+  };
+
   const SESSION_STORAGE_KEY = STORE_BRAND.storagePrefix + 'carrito_client_session_v2';
   const CART_STORAGE_KEY = STORE_BRAND.storagePrefix + 'carrito_items_v2';
 
@@ -5712,7 +5725,7 @@
           <div class="a4-header-grid">
             <div class="a4-header-left">
               <div class="a4-logo-wrap">
-                <img src="${STORE_BRAND.isPaseoAlberdi ? '../sistema/assets/img/paseo-alberdi/logo-horizontal.png' : '../sistema/assets/img/logo-full.png?v=75'}" alt="${STORE_BRAND.fullName}" class="a4-logo-img" crossorigin="anonymous">
+                <img src="${escapeHtml(getStoreTicketLogoUrl())}" alt="${escapeHtml(STORE_BRAND.fullName)}" class="a4-logo-img" crossorigin="anonymous">
               </div>
               <div class="a4-emisor-info">
                 ${STORE_BRAND.isPaseoAlberdi ? '' : '<div style="font-weight:400;">BIANCHI MARIA ESTHER</div>'}
@@ -5999,7 +6012,7 @@
     return `
       <div class="ticket-78mm-sheet" id="nx-active-ticket-78mm-sheet">
         <div class="t78-center">
-          <img src="${STORE_BRAND.isPaseoAlberdi ? '../sistema/assets/img/paseo-alberdi/logo-horizontal.png' : '../sistema/assets/img/logo-full.png?v=75'}" alt="${STORE_BRAND.fullName}" class="t78-logo" crossorigin="anonymous">
+          <img src="${escapeHtml(getStoreTicketLogoUrl())}" alt="${escapeHtml(STORE_BRAND.fullName)}" class="t78-logo" crossorigin="anonymous">
           ${STORE_BRAND.isPaseoAlberdi ? '' : '<div style="font-size:12px; font-weight:400;">BIANCHI MARIA ESTHER</div>'}
           <div class="t78-bold" style="font-size:13px;">${STORE_BRAND.isPaseoAlberdi ? 'PASEO ALBERDI SUPERMERCADO' : 'CASA NUEVA SUPER'}</div>
           ${STORE_BRAND.isPaseoAlberdi ? '' : '<div style="font-size:10.5px;">CUIT: 27-05457050-9 · IIBB: 288462551</div>'}
