@@ -330,7 +330,6 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'crm',
     label: 'CRM · Reporte de Mejoras',
-    adminOnlyBase: true,
     sections: ['sec-crm'],
     submodules: [
       { key: 'crm:bandeja', label: 'Bandeja Global de Tickets', selector: '', sections: [] },
@@ -1703,14 +1702,17 @@ function applyUserAllowedModules(user) {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
     if (modKey === 'crm') {
-      // En clientes, todos los usuarios acceden al CRM en modo equipo.
-      // En MiniSistema Base, solo el Administrador General (@danielg) o usuarios con permiso explícito 'crm' / 'crm:*'.
+      const hasTenantCrm =
+        isBaseTenant ||
+        !hasTenantRestriction ||
+        tenantModSet.has('crm') ||
+        tenantMods.some((k) => String(k || '').toLowerCase().startsWith('crm:'));
       const hasDelegatedCrm = Boolean(
         allowed.has('crm') ||
           Array.from(allowed).some((k) => String(k || '').toLowerCase().startsWith('crm:')) ||
           (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function' && window.__MS_HAS_MODULE_ACCESS__('crm'))
       );
-      const hideCrm = isBaseTenant && !isGenAdmin && !hasDelegatedCrm;
+      const hideCrm = !hasTenantCrm || (!isGenAdmin && !hasDelegatedCrm);
       card.hidden = hideCrm;
       card.style.display = hideCrm ? 'none' : '';
       return;

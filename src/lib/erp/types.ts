@@ -871,6 +871,26 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     ],
   },
   {
+    key: "crm",
+    name: "CRM · Reporte de Mejoras",
+    description:
+      "Bandeja centralizada de tickets y soporte CRM: visualización de tickets y adjuntos, gestión de estados, respuestas a usuarios, cola de Antigravity y eliminación.",
+    defaultMonthlyArs: 0,
+    erpModuleKeys: [
+      "crm",
+      "crm:bandeja",
+      "crm:gestion",
+      "crm:antigravity",
+      "crm:eliminar",
+    ],
+    submodules: [
+      { key: "crm:bandeja", name: "Bandeja Global de Tickets", defaultMonthlyArs: 0 },
+      { key: "crm:gestion", name: "Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
+      { key: "crm:antigravity", name: "Enviar a Antigravity", defaultMonthlyArs: 0 },
+      { key: "crm:eliminar", name: "Eliminar Tickets", defaultMonthlyArs: 0 },
+    ],
+  },
+  {
     key: "manual_usuario",
     name: "Ayuda",
     description: "Guía interactiva paso a paso por rol, asistente con Inteligencia Artificial, registro de actualizaciones y exportación PDF.",
@@ -933,26 +953,6 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       { key: "mega_sistemas:bibliotecaroncedo", name: "Biblioteca Roncedo", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:appcadi", name: "AppCadi", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:campodirecto", name: "Campo Directo", defaultMonthlyArs: 0 },
-    ],
-  },
-  {
-    key: "crm",
-    name: "CRM · Reporte de Mejoras",
-    description:
-      "Bandeja centralizada del CRM de MiniSistema: visualización global de tickets y adjuntos de todos los sistemas, gestión de estados, respuestas a usuarios, cola de Antigravity y eliminación.",
-    defaultMonthlyArs: 0,
-    erpModuleKeys: [
-      "crm",
-      "crm:bandeja",
-      "crm:gestion",
-      "crm:antigravity",
-      "crm:eliminar",
-    ],
-    submodules: [
-      { key: "crm:bandeja", name: "Bandeja Global de Tickets", defaultMonthlyArs: 0 },
-      { key: "crm:gestion", name: "Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
-      { key: "crm:antigravity", name: "Enviar a Antigravity", defaultMonthlyArs: 0 },
-      { key: "crm:eliminar", name: "Eliminar Tickets", defaultMonthlyArs: 0 },
     ],
   },
 ];
