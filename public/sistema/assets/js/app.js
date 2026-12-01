@@ -16633,7 +16633,7 @@ function initApp() {
       const countText = recibosCount > 0
         ? `${salesCompCount} comprobante(s) de venta (+ ${recibosCount} recibo(s) de pago excluidos del total)`
         : `${salesCompCount} comprobante(s) emitido(s)`;
-      statusEl.textContent = `${countText} · Período: ${periodoLabel} · ${pvOptionText}${medioOptionText}`;
+      statusEl.textContent = countText;
     }
     if (totalBadgeEl) {
       totalBadgeEl.textContent = `Total: $ ${formatArs(totalImporte)}`;
