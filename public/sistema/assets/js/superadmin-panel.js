@@ -1690,14 +1690,17 @@
             ? 'Opción 1 · Dominio + Marca Propia'
             : 'Opción 2 · minisistema.com.ar/' + t.slug;
 
+        var urls = resolveTenantPublicUrls(t);
         var waMsg = sub.mpInitPoint
           ? 'https://wa.me/?text=' +
             encodeURIComponent(
               '¡Hola! Ya habilitamos el sistema ERP de ' +
                 t.fantasy_name +
-                ' (' +
-                dep.publicErpUrl +
-                '). Te compartimos el enlace de adhesión al abono mensual por débito automático de Mercado Pago (' +
+                '\n🖥️ Sistema: ' +
+                urls.erpUrl +
+                '\n🛒 Carrito Web: ' +
+                urls.carritoUrl +
+                '\nTe compartimos el enlace de adhesión al abono mensual por débito automático de Mercado Pago (' +
                 fmtArs.format(sub.activeMonthlyAmount || 0) +
                 '/mes): ' +
                 sub.mpInitPoint
@@ -1715,8 +1718,12 @@
                 t.fantasy_name +
                 '* (' +
                 (trial.trialHours || 72) +
-                ' hs):\n🔗 Ingreso: ' +
-                (dep.publicErpUrl || '') +
+                ' hs):\n🖥️ Acceso Sistema: ' +
+                urls.erpUrl +
+                '\n🛒 Carrito Web: ' +
+                urls.carritoUrl +
+                '\n🏷️ Verificador de Precios: ' +
+                urls.verificadorUrl +
                 '\n👤 Usuario: ' +
                 (trial.demoUsername || 'demo') +
                 '\n🔑 Contraseña: ' +
@@ -1802,11 +1809,11 @@
                   '</div>'
                 );
               })()) +
-          '<div><strong>URL Sistema:</strong> <a href="' +
-          esc(dep.publicErpUrl || '/sistema') +
-          '" target="_blank" style="color:#56D7A1;font-weight:800;">' +
-          esc(dep.publicErpUrl || '/sistema') +
-          '</a></div>' +
+          '<div style="display:grid;gap:0.22rem;margin-top:0.15rem;padding-top:0.35rem;border-top:1px dashed rgba(17,45,58,0.14);">' +
+            renderCopyableUrlRow('🖥️ URL Sistema:', urls.erpUrl) +
+            renderCopyableUrlRow('🛒 URL Carrito:', urls.carritoUrl) +
+            renderCopyableUrlRow('🏷️ URL Verificador:', urls.verificadorUrl) +
+          '</div>' +
           (t.is_base
             ? ''
             : '<div><strong>Abono Mensual:</strong> ' +
@@ -1824,8 +1831,14 @@
           '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;">' +
           '<a class="ms-sa-btn" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
-          esc(dep.publicErpUrl || '/sistema') +
-          '" target="_blank">Abrir ERP</a>' +
+          esc(urls.erpUrl) +
+          '" target="_blank">🖥️ Abrir ERP</a>' +
+          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" href="' +
+          esc(urls.carritoUrl) +
+          '" target="_blank">🛒 Abrir Carrito</a>' +
+          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
+          esc(urls.verificadorUrl) +
+          '" target="_blank">🏷️ Verificador</a>' +
           '<button type="button" class="ms-sa-btn ms-sa-btn--dark" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-manage-users="' +
           esc(t.slug) +
           '">👥 Admin / Usuarios</button>' +
@@ -1870,8 +1883,9 @@
       })
       .join('');
 
-    return (
+      return (
       '<div>' +
+      renderProvisionedAccessBannerHtml() +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.6rem;">' +
       '<h3 style="margin:0;">Sistemas y Comercios Habilitados (' +
       tenants.length +
@@ -1881,6 +1895,116 @@
       '<div class="ms-sa-grid">' +
       cards +
       '</div>' +
+      '</div>'
+    );
+  }
+
+  function resolveTenantPublicUrls(t) {
+    var dep = (t && t.deployment) || {};
+    var origin = (window.location && window.location.origin) || 'https://www.minisistema.com.ar';
+    var slug = String((t && t.slug) || '').trim().toLowerCase();
+    var erpUrl = String(dep.publicErpUrl || '').trim();
+    if (!erpUrl) {
+      erpUrl = t && t.is_base ? origin + '/sistema' : slug ? origin + '/' + slug : origin + '/sistema';
+    }
+    var carritoUrl = String(dep.publicCarritoUrl || '').trim();
+    if (!carritoUrl) {
+      carritoUrl = /\/sistema\/?$/i.test(erpUrl)
+        ? erpUrl.replace(/\/sistema\/?$/i, '/carrito')
+        : erpUrl.replace(/\/+$/, '') + '/carrito';
+    }
+    var verificadorUrl = String(dep.publicVerificadorUrl || '').trim();
+    if (!verificadorUrl) {
+      verificadorUrl = /\/sistema\/?$/i.test(erpUrl)
+        ? erpUrl.replace(/\/sistema\/?$/i, '/verificador')
+        : erpUrl.replace(/\/+$/, '') + '/verificador';
+    }
+    return {
+      erpUrl: erpUrl,
+      carritoUrl: carritoUrl,
+      verificadorUrl: verificadorUrl
+    };
+  }
+
+  function renderCopyableUrlRow(label, url) {
+    return (
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">' +
+        '<div style="min-width:0;word-break:break-all;"><strong>' + label + '</strong> ' +
+          '<a href="' + esc(url) + '" target="_blank" style="color:#0f766e;font-weight:800;text-decoration:underline;">' +
+            esc(url) +
+          '</a>' +
+        '</div>' +
+        '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-copy-url="' + esc(url) + '" ' +
+          'style="padding:0.14rem 0.45rem;font-size:0.7rem;flex-shrink:0;" title="Copiar enlace">📋 Copiar</button>' +
+      '</div>'
+    );
+  }
+
+  function renderProvisionedAccessBannerHtml() {
+    if (!STATE_SA.lastCreatedDemoBanner) return '';
+    var dbn = STATE_SA.lastCreatedDemoBanner;
+    var erpUrl = dbn.url || '';
+    var carritoUrl = dbn.carritoUrl || (erpUrl ? erpUrl.replace(/\/+$/, '') + '/carrito' : '');
+    var verifUrl = dbn.verificadorUrl || (erpUrl ? erpUrl.replace(/\/+$/, '') + '/verificador' : '');
+    var isTrialBnr = dbn.isTrialMode !== false;
+    var waLines = isTrialBnr
+      ? [
+          '¡Hola! Te habilitamos el Período de Prueba sin cargo de *' + dbn.fantasyName + '* por *' + dbn.trialHours + ' horas*:',
+          '🖥️ Acceso al Sistema: ' + erpUrl,
+          '🛒 Carrito Web: ' + carritoUrl,
+          '🏷️ Verificador de Precios: ' + verifUrl,
+          '👤 Usuario: ' + dbn.demoUsername,
+          '🔑 Contraseña: ' + dbn.demoPassword,
+          '⏱️ Vigencia de la prueba: hasta el ' + formatDateTimeAr(dbn.endsAt)
+        ]
+      : [
+          '¡Hola! Ya quedó habilitado el sistema de *' + dbn.fantasyName + '*:',
+          '🖥️ Acceso al Sistema: ' + erpUrl,
+          '🛒 Carrito Web: ' + carritoUrl,
+          '🏷️ Verificador de Precios: ' + verifUrl
+        ].concat(
+          dbn.demoUsername
+            ? ['👤 Usuario Admin: ' + dbn.demoUsername, '🔑 Contraseña: ' + (dbn.demoPassword || '')]
+            : []
+        );
+    var waCreatedHref =
+      'https://wa.me/' +
+      String(dbn.whatsappDigits || '').replace(/\D/g, '') +
+      '?text=' +
+      encodeURIComponent(waLines.join('\n'));
+    return (
+      '<div class="ms-sa-card" style="margin-bottom:1rem;border:2px solid #56D7A1;background:#ecfdf5;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div style="flex:1;min-width:260px;display:grid;gap:0.35rem;">' +
+            '<div style="font-weight:900;color:#065f46;font-size:0.98rem;">' +
+              (isTrialBnr
+                ? '🎉 ¡Período de Prueba Habilitado con Base de Datos Limpia! (' + esc(dbn.fantasyName) + ')'
+                : '🚀 ¡Sistema Definitivo Habilitado con Base de Datos Limpia! (' + esc(dbn.fantasyName) + ')') +
+            '</div>' +
+            '<div style="font-size:0.82rem;color:#064e3b;display:grid;gap:0.25rem;padding:0.55rem 0.7rem;background:rgba(255,255,255,0.75);border-radius:8px;border:1px solid rgba(16,185,129,0.35);">' +
+              renderCopyableUrlRow('🖥️ Sistema (ERP):', erpUrl) +
+              renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) +
+              renderCopyableUrlRow('🏷️ Verificador:', verifUrl) +
+            '</div>' +
+            (dbn.demoUsername || isTrialBnr
+              ? '<div style="font-size:0.82rem;color:#064e3b;">' +
+                  (dbn.demoUsername
+                    ? (isTrialBnr ? 'Usuario Demo: ' : 'Usuario Admin: ') +
+                      '<code>' + esc(dbn.demoUsername) + '</code> · Clave: <code>' + esc(dbn.demoPassword || '—') + '</code>'
+                    : '') +
+                  (isTrialBnr
+                    ? ' · Duración: <strong>' + esc(dbn.trialHours) + ' horas</strong> (vence ' + esc(formatDateTimeAr(dbn.endsAt)) + ' · baja auto +10d: ' + esc(formatDateAr(dbn.autoCancelAt)) + ')'
+                    : '') +
+                '</div>'
+              : '') +
+          '</div>' +
+          '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
+            '<a class="ms-sa-btn" style="padding:0.38rem 0.75rem;font-size:0.78rem;" href="' + esc(erpUrl) + '" target="_blank">🖥️ Abrir Sistema</a>' +
+            '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.38rem 0.75rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>' +
+            '<a class="ms-sa-btn ms-sa-btn--dark" style="padding:0.38rem 0.75rem;font-size:0.78rem;" href="' + esc(waCreatedHref) + '" target="_blank">📲 Enviar Accesos por WA</a>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-close-demo-banner" style="padding:0.38rem 0.65rem;font-size:0.78rem;">✕</button>' +
+          '</div>' +
+        '</div>' +
       '</div>'
     );
   }
@@ -1957,19 +2081,33 @@
           : null;
         var trial = linkedT && linkedT.deployment ? linkedT.deployment.trial : null;
         var trialNote = '';
-        if (linkedT && trial && trial.isTrial) {
-          var remHs = Math.max(0, Math.ceil((Date.parse(trial.endsAt || '') - Date.now()) / 3600000));
-          trialNote =
-            '<div style="font-size:0.72rem;color:#92400e;margin-top:0.2rem;">' +
-            '🧪 <code>/' + esc(linkedT.slug) + '</code> · ' +
-            (remHs > 0 ? 'Restan <strong>' + remHs + ' hs</strong>' : '<strong>Vencida</strong>') +
-            ' (vence ' + esc(formatDateTimeAr(trial.endsAt)) + ')' +
+        if (linkedT) {
+          var qUrls = resolveTenantPublicUrls(linkedT);
+          var qLinksInline =
+            '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.2rem;font-size:0.72rem;">' +
+              '<a href="' + esc(qUrls.erpUrl) + '" target="_blank" style="color:#0f766e;font-weight:800;text-decoration:underline;">🖥️ Sistema ↗</a>' +
+              '<a href="' + esc(qUrls.carritoUrl) + '" target="_blank" style="color:#0369a1;font-weight:800;text-decoration:underline;">🛒 Carrito ↗</a>' +
+              '<a href="' + esc(qUrls.verificadorUrl) + '" target="_blank" style="color:#475569;font-weight:700;text-decoration:underline;">🏷️ Verificador ↗</a>' +
             '</div>';
-        } else if (linkedT) {
+          if (trial && trial.isTrial) {
+            var remHs = Math.max(0, Math.ceil((Date.parse(trial.endsAt || '') - Date.now()) / 3600000));
+            trialNote =
+              '<div style="font-size:0.72rem;color:#92400e;margin-top:0.2rem;">' +
+              '🧪 <code>/' + esc(linkedT.slug) + '</code> · ' +
+              (remHs > 0 ? 'Restan <strong>' + remHs + ' hs</strong>' : '<strong>Vencida</strong>') +
+              ' (vence ' + esc(formatDateTimeAr(trial.endsAt)) + ') · Usuario: <code>' + esc(trial.demoUsername || 'demo') + '</code>' +
+              '</div>' +
+              qLinksInline;
+          } else {
+            trialNote =
+              '<div style="font-size:0.72rem;color:#0f766e;margin-top:0.2rem;">🔗 Sistema activo: <code>/' +
+              esc(linkedT.slug) +
+              '</code></div>' +
+              qLinksInline;
+          }
+        } else {
           trialNote =
-            '<div style="font-size:0.72rem;color:#0f766e;margin-top:0.2rem;">🔗 Sistema: <code>' +
-            esc(linkedT.slug) +
-            '</code></div>';
+            '<div style="font-size:0.71rem;color:#b45309;margin-top:0.2rem;">⏳ Sin accesos generados aún — presioná <strong>🧪 Activar Demo</strong> para crear Sistema y Carrito.</div>';
         }
 
         return (
@@ -2111,46 +2249,7 @@
           : '') +
       '</div>';
 
-    var demoBannerHtml = '';
-    if (STATE_SA.lastCreatedDemoBanner) {
-      var dbn = STATE_SA.lastCreatedDemoBanner;
-      var waCreatedHref =
-        'https://wa.me/' +
-        String(dbn.whatsappDigits || '').replace(/\D/g, '') +
-        '?text=' +
-        encodeURIComponent(
-          '¡Hola! Te habilitamos el Período de Prueba sin cargo de *' +
-            dbn.fantasyName +
-            '* por *' +
-            dbn.trialHours +
-            ' horas*:\n🔗 Acceso al Sistema: ' +
-            dbn.url +
-            '\n👤 Usuario: ' +
-            dbn.demoUsername +
-            '\n🔑 Contraseña: ' +
-            dbn.demoPassword +
-            '\n⏱️ Vigencia de la prueba: hasta el ' +
-            formatDateTimeAr(dbn.endsAt)
-        );
-      demoBannerHtml =
-        '<div class="ms-sa-card" style="margin-bottom:1rem;border:2px solid #56D7A1;background:#ecfdf5;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">' +
-            '<div>' +
-              '<div style="font-weight:900;color:#065f46;font-size:0.98rem;">🎉 ¡Período de Prueba Habilitado con Base de Datos Limpia! (' + esc(dbn.fantasyName) + ')</div>' +
-              '<div style="font-size:0.83rem;color:#064e3b;margin-top:0.3rem;">' +
-                'URL: <a href="' + esc(dbn.url) + '" target="_blank" style="font-weight:800;color:#0f766e;">' + esc(dbn.url) + ' ↗</a> · ' +
-                'Usuario Demo: <code>' + esc(dbn.demoUsername) + '</code> · ' +
-                'Clave: <code>' + esc(dbn.demoPassword) + '</code> · ' +
-                'Duración: <strong>' + esc(dbn.trialHours) + ' horas</strong> (vence ' + esc(formatDateTimeAr(dbn.endsAt)) + ' · baja auto +10d: ' + esc(formatDateAr(dbn.autoCancelAt)) + ')' +
-              '</div>' +
-            '</div>' +
-            '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-              '<a class="ms-sa-btn" style="padding:0.38rem 0.75rem;font-size:0.78rem;" href="' + esc(waCreatedHref) + '" target="_blank">📲 Enviar Accesos por WhatsApp</a>' +
-              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-close-demo-banner" style="padding:0.38rem 0.65rem;font-size:0.78rem;">✕</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>';
-    }
+    var demoBannerHtml = renderProvisionedAccessBannerHtml();
 
     if (STATE_SA.newSubTab === 'quotes') {
       return subTabsHeader + demoBannerHtml + renderQuotesTrackingSubTab();
@@ -2445,7 +2544,12 @@
                     '<div><label class="ms-sa-label">Logo 1x1 (URL o archivo)</label><input class="ms-sa-input" name="logo1x1Url" value="' + esc(df.logo1x1Url) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logo1x1" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
                     '<div><label class="ms-sa-label">Logo Horizontal (URL o archivo)</label><input class="ms-sa-input" name="logoHorizontalUrl" value="' + esc(df.logoHorizontalUrl) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logohoriz" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
                   '</div>'
-                : '<div style="padding:0.6rem 0.75rem;border-radius:9px;background:rgba(86,215,161,0.14);border:1px solid #56D7A1;font-size:0.79rem;">✓ <strong>Opción 2 (Subruta MiniSistema):</strong> el sistema operará en <code>minisistema.com.ar/' + esc(df.slug || 'comercio') + '</code> con los colores e isologotipo oficiales de MiniSistema.</div>') +
+                : '<div id="ms-opt2-url-preview" style="padding:0.65rem 0.75rem;border-radius:9px;background:rgba(86,215,161,0.14);border:1px solid #56D7A1;font-size:0.78rem;display:grid;gap:0.2rem;">' +
+                    '<div>✓ <strong>Opción 2 (Subruta MiniSistema):</strong> accesos que se activarán al ejecutar el <strong>Paso 2 (Prueba)</strong> o <strong>Paso 3 (Plan Definitivo)</strong>:</div>' +
+                    '<div>🖥️ Sistema: <code data-opt2-url="erp">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '</code></div>' +
+                    '<div>🛒 Carrito Web: <code data-opt2-url="carrito">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '/carrito</code></div>' +
+                    '<div>🏷️ Verificador: <code data-opt2-url="verificador">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '/verificador</code></div>' +
+                  '</div>') +
               '<div style="display:grid;grid-template-columns:0.45fr 1.55fr;gap:0.6rem;">' +
                 '<div><label class="ms-sa-label">Validez PDF (días)</label><input type="number" min="1" max="90" class="ms-sa-input" name="validDays" value="' + esc(df.validDays || 15) + '"></div>' +
                 '<div><label class="ms-sa-label">Notas / Observaciones del Presupuesto</label><input class="ms-sa-input" name="notas" value="' + esc(df.notas) + '" placeholder="Ej: Incluye capacitación inicial online y soporte WhatsApp."></div>' +
@@ -4168,14 +4272,6 @@
       });
     });
 
-    var closeBannerBtn = bodyEl.querySelector('#ms-close-demo-banner');
-    if (closeBannerBtn) {
-      closeBannerBtn.addEventListener('click', function () {
-        STATE_SA.lastCreatedDemoBanner = null;
-        renderBody();
-      });
-    }
-
     var resetBlankBtn = bodyEl.querySelector('#ms-q-reset-blank');
     if (resetBlankBtn) {
       resetBlankBtn.addEventListener('click', function () {
@@ -4776,12 +4872,22 @@
     var fantasyInp = bodyEl.querySelector('#ms-inp-fantasy');
     var slugInp = bodyEl.querySelector('#ms-inp-slug');
     var demoUserInp = bodyEl.querySelector('#ms-inp-demo-user');
+    function syncOpt2UrlPreview(slugVal) {
+      var previewSlug = sanitizeSlugLocal(slugVal || '') || 'comercio';
+      var elErp = bodyEl.querySelector('[data-opt2-url="erp"]');
+      var elCar = bodyEl.querySelector('[data-opt2-url="carrito"]');
+      var elVer = bodyEl.querySelector('[data-opt2-url="verificador"]');
+      if (elErp) elErp.textContent = 'www.minisistema.com.ar/' + previewSlug;
+      if (elCar) elCar.textContent = 'www.minisistema.com.ar/' + previewSlug + '/carrito';
+      if (elVer) elVer.textContent = 'www.minisistema.com.ar/' + previewSlug + '/verificador';
+    }
     if (fantasyInp) {
       fantasyInp.addEventListener('input', function () {
         var autoS = sanitizeSlugLocal(fantasyInp.value);
         if (slugInp && (!STATE_SA.draftForm.slug || slugInp.dataset.autoFilled === '1')) {
           slugInp.value = autoS;
           slugInp.dataset.autoFilled = '1';
+          syncOpt2UrlPreview(autoS);
         }
         if (demoUserInp && (!STATE_SA.draftForm.demoUsername || demoUserInp.dataset.autoFilled === '1')) {
           demoUserInp.value = autoS ? 'demo_' + autoS.slice(0, 12) : 'demo';
@@ -4792,6 +4898,7 @@
     if (slugInp) {
       slugInp.addEventListener('input', function () {
         slugInp.dataset.autoFilled = '0';
+        syncOpt2UrlPreview(slugInp.value);
       });
     }
     if (demoUserInp) {
@@ -5085,12 +5192,16 @@
     if (provRes && provRes.ok && provRes.tenant) {
       var createdT = provRes.tenant;
       var trInfo = (createdT.deployment && createdT.deployment.trial) || null;
+      var createdUrls = resolveTenantPublicUrls(createdT);
       resetNewConfiguratorBlank();
       if (isTrialMode && trInfo) {
         STATE_SA.lastCreatedDemoBanner = {
+          isTrialMode: true,
           fantasyName: createdT.fantasy_name,
           slug: createdT.slug,
-          url: (createdT.deployment && createdT.deployment.publicErpUrl) || '/' + createdT.slug,
+          url: createdUrls.erpUrl,
+          carritoUrl: createdUrls.carritoUrl,
+          verificadorUrl: createdUrls.verificadorUrl,
           demoUsername: trInfo.demoUsername,
           demoPassword: trInfo.demoPassword,
           trialHours: trInfo.trialHours,
@@ -5102,6 +5213,17 @@
         showFeedback(provRes.message, false);
         await reloadSuperAdminData(true);
       } else {
+        STATE_SA.lastCreatedDemoBanner = {
+          isTrialMode: false,
+          fantasyName: createdT.fantasy_name,
+          slug: createdT.slug,
+          url: createdUrls.erpUrl,
+          carritoUrl: createdUrls.carritoUrl,
+          verificadorUrl: createdUrls.verificadorUrl,
+          demoUsername: adminUser || '',
+          demoPassword: adminPass || '',
+          whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || ''
+        };
         STATE_SA.activeView = 'tenants';
         showFeedback(provRes.message, false);
         await reloadSuperAdminData(true);
@@ -5140,6 +5262,47 @@
         openSuperAdminView('new');
       });
     }
+
+    var closeBannerGlobal = bodyEl.querySelector('#ms-close-demo-banner');
+    if (closeBannerGlobal) {
+      closeBannerGlobal.addEventListener('click', function () {
+        STATE_SA.lastCreatedDemoBanner = null;
+        renderBody();
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-copy-url]').forEach(function (btnCopy) {
+      btnCopy.addEventListener('click', async function () {
+        var txt = btnCopy.getAttribute('data-copy-url') || '';
+        if (!txt) return;
+        var copied = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(txt);
+            copied = true;
+          }
+        } catch (_e) {}
+        if (!copied) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = txt;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            copied = true;
+          } catch (_e2) {}
+        }
+        var prevTxt = btnCopy.textContent;
+        btnCopy.textContent = copied ? '✓ Copiado' : 'Error';
+        showFeedback(copied ? '📋 Enlace copiado: ' + txt : 'No se pudo copiar el enlace.', !copied);
+        setTimeout(function () {
+          btnCopy.textContent = prevTxt;
+        }, 1600);
+      });
+    });
 
     if (STATE_SA.activeView === 'tenants') {
       bindSharedTrialActionButtons(bodyEl);
