@@ -587,9 +587,11 @@ export async function handleErpCatalog(
           p1f: round2(a.p1f ?? 0),
           p2f: round2(a.p2f ?? 0),
           im: String(a.im ?? ""),
-          cfid: Number(a.cfid ?? 0),
-          pfidManual: Number(a.pfidManual ?? 0),
+          cfid: Number(a.cfid ?? 0) === 1 ? 1 : 0,
+          pfid: Number(a.pfid ?? a.ptsCanje ?? 0),
+          pfidManual: Number(a.pfidManual ?? 0) === 1 ? 1 : 0,
           ptsCanje: Number(a.ptsCanje ?? a.pfid ?? 0),
+          ...(a.ffid !== undefined && a.ffid !== null ? { ffid: Number(a.ffid) } : {}),
         };
       });
 
@@ -876,6 +878,10 @@ export async function handleErpCatalog(
           sf: round3(artIn.sf ?? 0),
           sm: round2(artIn.sm ?? 6),
           cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : 1,
+          cfid: artIn.cfid !== undefined ? (Number(artIn.cfid) === 1 || artIn.cfid === true ? 1 : 0) : 0,
+          pfid: Math.max(0, Math.round(Number(artIn.pfid ?? artIn.ptsCanje ?? 0))),
+          ptsCanje: Math.max(0, Math.round(Number(artIn.pfid ?? artIn.ptsCanje ?? 0))),
+          pfidManual: Number(artIn.pfidManual) === 1 || artIn.pfidManual === true ? 1 : 0,
           im: resolvedImg.im,
           ims: resolvedImg.ims,
         };
@@ -940,6 +946,51 @@ export async function handleErpCatalog(
         });
         return NextResponse.json({ ok: true, rev: saved.rev, article: { id, env } });
       }
+    }
+
+    if (postAction === "update_article_canje") {
+      const id = Number(payload.id || payload.artId || payload.articleId || 0);
+      if (id > 0) {
+        const cfid = payload.cfid ? 1 : 0;
+        const patch: AnyObj = { id, cfid };
+        const rawPts = payload.pfid ?? payload.ptsCanje;
+        if (rawPts !== undefined && rawPts !== null && Number(rawPts) > 0) {
+          const pts = Math.max(1, Math.round(Number(rawPts)));
+          patch.pfid = pts;
+          patch.ptsCanje = pts;
+        }
+        if (payload.pfidManual !== undefined) {
+          patch.pfidManual = Number(payload.pfidManual) === 1 || payload.pfidManual === true ? 1 : 0;
+        }
+        if (payload.ffid !== undefined) {
+          patch.ffid = payload.ffid === null ? null : round2(payload.ffid);
+        }
+        const saved = await upsertCatalogDeltas(tenant, {
+          upserts: [patch],
+          actor,
+          action: "update_article_canje",
+        });
+        return NextResponse.json({ ok: true, rev: saved.rev, article: patch });
+      }
+    }
+
+    if (postAction === "set_fidelizacion_catalog_config") {
+      const nextCfg = payload.config ?? payload.fidelizacionCatalogConfig ?? {
+        factorCanje: Number(payload.factorCanje || 1.12),
+        mostrarEnCatalogo: payload.mostrarEnCatalogo === "todos" ? "todos" : "solo_stock",
+        ...(Array.isArray(payload.reglasRubros) ? { reglasRubros: payload.reglasRubros } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = await upsertCatalogDeltas(tenant, {
+        upserts: [{ id: CATALOG_META_DELTA_ID, fidelizacionCatalogConfig: nextCfg }],
+        actor,
+        action: "set_fidelizacion_catalog_config",
+      });
+      return NextResponse.json({
+        ok: true,
+        rev: saved.rev,
+        fidelizacionCatalogConfig: nextCfg,
+      });
     }
 
     // Fast-paths O(1) de metadatos: cero lectura y cero escritura del blob catalog_db (11.6 MB)
@@ -1688,9 +1739,18 @@ export async function handleErpCatalog(
         );
         if (art) {
           art.cfid = payload.cfid ? 1 : 0;
-          if (payload.ptsCanje !== undefined) {
-            art.pfid = Number(payload.ptsCanje);
-            art.ptsCanje = Number(payload.ptsCanje);
+          const rawPts = payload.pfid ?? payload.ptsCanje;
+          if (rawPts !== undefined && rawPts !== null && Number(rawPts) > 0) {
+            const pts = Math.max(1, Math.round(Number(rawPts)));
+            art.pfid = pts;
+            art.ptsCanje = pts;
+          }
+          if (payload.pfidManual !== undefined) {
+            art.pfidManual =
+              Number(payload.pfidManual) === 1 || payload.pfidManual === true ? 1 : 0;
+          }
+          if (payload.ffid !== undefined) {
+            art.ffid = payload.ffid === null ? null : round2(payload.ffid);
           }
           return saveArticlesAndReply(
             "update_article_canje",

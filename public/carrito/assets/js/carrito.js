@@ -670,10 +670,41 @@
     throw lastErr || new Error('Error al cargar el catálogo');
   };
 
-  const loadStoreCatalog = async () => {
+  let lastCatalogSyncCheckAt = 0;
+  let knownServerCatalogStamp = '';
+
+  const syncStoreCatalogIfChanged = async (forceCheck = false) => {
+    const now = Date.now();
+    if (!forceCheck && now - lastCatalogSyncCheckAt < 5000) return;
+    if (state.catalogLoading) return;
+    lastCatalogSyncCheckAt = now;
+    try {
+      const statusUrl = CATALOG_API_URL.replace(/catalog\.php$/i, 'db_status.php') + `?_t=${now}`;
+      const res = await fetch(statusUrl, { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      const catMeta = json?.databases?.catalog_db;
+      if (!catMeta) return;
+      const srvUpdatedAt = String(catMeta.updatedAt || '');
+      const stamp = `${catMeta.rev || ''}:${catMeta.mtime || ''}:${srvUpdatedAt}`;
+      const outOfDateByUpdatedAt =
+        Boolean(srvUpdatedAt && state.lastLoadedCatalogUpdatedAt) &&
+        srvUpdatedAt !== state.lastLoadedCatalogUpdatedAt;
+      if ((knownServerCatalogStamp && knownServerCatalogStamp !== stamp) || outOfDateByUpdatedAt) {
+        knownServerCatalogStamp = stamp;
+        await loadStoreCatalog({ silent: true });
+      } else {
+        knownServerCatalogStamp = stamp;
+      }
+    } catch {}
+  };
+
+  const loadStoreCatalog = async (opts = {}) => {
+    const silent = Boolean(opts && opts.silent && state.catalogLoaded);
+    state.catalogLoading = true;
     try {
       const labelLoading = document.getElementById('catalog-results-label');
-      if (labelLoading) labelLoading.textContent = 'Cargando productos...';
+      if (labelLoading && !silent) labelLoading.textContent = 'Cargando productos...';
       const data = await fetchCatalogPayloadWithFallback();
 
       state.rubrosMap.clear();
@@ -745,11 +776,17 @@
         if (mSel) mSel.value = state._initialMarca;
       }
 
+      state.catalogLoaded = true;
+      state.catalogLoading = false;
       updateCatalogStats();
       applyCatalogFilters(false);
       renderPortalPremiosSection();
       updateCartBadge();
+      if (!document.getElementById('nx-subview-consultador')?.hidden && (document.getElementById('nx-cons-input')?.value || '').trim()) {
+        renderConsultadorSection();
+      }
     } catch (err) {
+      state.catalogLoading = false;
       const label = document.getElementById('catalog-results-label');
       if (label) {
         label.innerHTML = 'No se pudo cargar el catálogo en este momento. <button type="button" id="btn-retry-catalog" style="margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;cursor:pointer;font-weight:700;font-size:0.8rem;">🔄 Reintentar</button>';
@@ -4397,6 +4434,7 @@
       renderPortalComprasSection();
     } else if (state.activePortalSec === 'premios') {
       renderPortalPremiosSection();
+      syncStoreCatalogIfChanged(true);
     }
   };
 
@@ -4709,7 +4747,30 @@
     return { exact: exact || matches[0] || null, scaleMeta, list: matches };
   };
 
-  const renderConsultadorSection = (queryOverride = null) => {
+  let _consRemoteLookupTimer = null;
+  let _consRemoteLookupSeq = 0;
+
+  const normalizeMappedArticle = (a) => ({
+    id: Number(a.id),
+    c: String(a.c || a.co || String(a.id).padStart(5, '0')),
+    n: String(a.n || a.no || ''),
+    r: Number(a.r ?? a.ru ?? 0),
+    mk: Number(a.mk ?? a.ma ?? 0),
+    bc: Array.isArray(a.bc) ? a.bc : [],
+    fr: Number(a.fr) === 1 ? 1 : 0,
+    bl: Number(a.bl) || 0,
+    cw: a.cw === 0 || a.cw === false || a.cw === '0' ? 0 : 1,
+    sf: Number(a.sf) || 0,
+    al: Number(a.al) || 21,
+    p1f: Number(a.p1f) || 0,
+    p2f: Number(a.p2f) || 0,
+    im: a.im || '',
+    cfid: Number(a.cfid) || 0,
+    pfidManual: Number(a.pfidManual) || 0,
+    ptsCanje: Number(a.ptsCanje || a.pfid) || 0
+  });
+
+  const renderConsultadorSection = (queryOverride = null, options = {}) => {
     const inp = document.getElementById('nx-cons-input');
     const featuredEl = document.getElementById('nx-cons-featured-result');
     const listEl = document.getElementById('nx-cons-results-list');
@@ -4717,6 +4778,7 @@
 
     const q = queryOverride !== null ? queryOverride : (inp?.value || '').trim();
     if (!q) {
+      clearTimeout(_consRemoteLookupTimer);
       featuredEl.hidden = true;
       listEl.innerHTML = `
         <div style="text-align:center; padding:1.75rem 1rem; color:var(--text-secondary);">
@@ -4728,6 +4790,50 @@
     const { exact, scaleMeta, list } = findArticlesByBarcodeOrQuery(q);
     if (!exact) {
       featuredEl.hidden = true;
+      if (state.allArticulos.length === 0 && state.catalogLoading) {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:1.5rem; color:var(--text-secondary); font-weight:600;">
+            ⏳ Cargando catálogo de precios...
+          </div>`;
+        return;
+      }
+
+      if (!options.skipRemoteLookup && q.length >= 4) {
+        clearTimeout(_consRemoteLookupTimer);
+        const mySeq = ++_consRemoteLookupSeq;
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:1.5rem; color:var(--text-secondary); font-weight:600;">
+            🔎 Buscando precio de "${escapeHtml(q)}"...
+          </div>`;
+        const delayMs = options.immediate ? 0 : 280;
+        _consRemoteLookupTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(
+              `${CATALOG_API_URL}?action=lookup&q=${encodeURIComponent(q)}&t=${Date.now()}`,
+              { cache: 'no-store' }
+            );
+            const data = res.ok ? await res.json().catch(() => null) : null;
+            if (mySeq !== _consRemoteLookupSeq) return;
+            const foundList = Array.isArray(data?.articulos) ? data.articulos : [];
+            if (foundList.length > 0) {
+              const existingIds = new Set(state.allArticulos.map((x) => Number(x.id)));
+              foundList.forEach((rawArt) => {
+                const norm = normalizeMappedArticle(rawArt);
+                if (!existingIds.has(norm.id)) {
+                  state.allArticulos.push(norm);
+                  existingIds.add(norm.id);
+                }
+              });
+              renderConsultadorSection(q, { skipRemoteLookup: true });
+              return;
+            }
+          } catch {}
+          if (mySeq !== _consRemoteLookupSeq) return;
+          renderConsultadorSection(q, { skipRemoteLookup: true });
+        }, delayMs);
+        return;
+      }
+
       listEl.innerHTML = `
         <div style="text-align:center; padding:1.5rem; color:var(--status-danger); font-weight:600;">
           No se encontró ningún producto para "${escapeHtml(q)}".
@@ -6425,11 +6531,16 @@
 
     if (!gridEl) return;
 
-    // Si hay artículos marcados explícitamente con cfid === 1 los mostramos respetando la configuración con tilde "Mostrar en catálogo" (Solo con Stock vs Todos)
+    // Si hay artículos marcados explícitamente con cfid === 1 los mostramos desde el padrón activo completo (state.allArticulos),
+    // respetando la configuración propia de Fidelización ("Mostrar en catálogo": Solo con Stock vs Todos), sin verse afectados por el filtro de stock de Compra Web.
     const mostrarSoloStock = state.portalData?.fidelizacionConfig?.mostrarEnCatalogo !== 'todos';
-    const hasExplicitCanje = state.articulos.some((a) => Number(a.cfid) === 1);
+    const premiosSource =
+      Array.isArray(state.allArticulos) && state.allArticulos.length > 0
+        ? state.allArticulos
+        : state.articulos;
+    const hasExplicitCanje = premiosSource.some((a) => Number(a.cfid) === 1);
     let pool = hasExplicitCanje
-      ? state.articulos.filter((a) => Number(a.cfid) === 1 && (!mostrarSoloStock || Number(a.sf) > 0))
+      ? premiosSource.filter((a) => Number(a.cfid) === 1 && (!mostrarSoloStock || Number(a.sf) > 0))
       : state.articulos.filter((a) => (!mostrarSoloStock || Number(a.sf) > 0) && Number(a.p1f) > 0);
     if (searchQ) {
       pool = pool.filter(
@@ -7074,7 +7185,9 @@
         const serverVer = String(data?.version || '').trim();
         if (serverVer && serverVer !== CURRENT_PWA_VERSION) {
           performSeamlessPwaReload(serverVer);
+          return;
         }
+        await syncStoreCatalogIfChanged();
       } catch (_e) {}
     };
 
@@ -7506,9 +7619,15 @@
       showToast('Sesión cerrada correctamente.');
     });
 
-    // Consultador de Precios: input, cámara y botones de sumar
+    // Consultador de Precios: input, Enter, cámara y botones de sumar
     const consInput = document.getElementById('nx-cons-input');
     consInput?.addEventListener('input', () => renderConsultadorSection());
+    consInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        renderConsultadorSection(null, { immediate: true });
+      }
+    });
     document.getElementById('nx-cons-btn-camera')?.addEventListener('click', () => {
       startPortalBarcodeScanner('consultador');
     });
