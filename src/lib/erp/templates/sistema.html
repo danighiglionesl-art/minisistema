@@ -1467,14 +1467,47 @@
               <p id="pos-web-dispatch-detail" style="margin:0.15rem 0 0; font-size:0.86rem;">
                 Cliente y artículos listos para preparar desde tu Caja abierta.
               </p>
+              <p id="pos-web-dispatch-meta" style="margin:0.2rem 0 0; font-size:0.8rem; color:#475569; font-weight:600;"></p>
             </div>
           </div>
-          <div class="pos-web-dispatch-actions">
-            <button type="button" id="btn-pos-web-open-wa" class="btn-primary btn-sm">
-              📲 Recibir / Abrir en mi WhatsApp para Despachar
+          <div class="pos-web-dispatch-actions" style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+            <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
+              🧾 Cargar en Facturador
+            </button>
+            <button type="button" id="btn-pos-web-defer" class="btn-secondary btn-sm" title="Pausar aviso para seguir atendiendo clientes presenciales">
+              ⏸️ Seguir luego (Presencial)
+            </button>
+            <button type="button" id="btn-pos-web-open-wa" class="btn-secondary btn-sm" style="border-color:#16a34a; color:#15803d;">
+              📲 Abrir WhatsApp
             </button>
             <button type="button" id="btn-pos-web-mark-dispatched" class="btn-secondary btn-sm">
               ✅ Marcar Despachado
+            </button>
+          </div>
+        </div>
+
+        <!-- PÍLDORA COMPACTA CUANDO HAY PEDIDOS WEB PAUSADOS PARA ATENDER PRESENCIAL -->
+        <div id="pos-web-order-paused-pill" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.45rem 0.85rem; margin-bottom:0.6rem; border-radius:10px; background:#fffbeb; border:1px solid #f59e0b; color:#92400e; font-size:0.83rem; font-weight:700;" hidden>
+          <span id="pos-web-paused-pill-text">📦 Tenés 1 pedido web en espera para retomar cuando liberes la caja.</span>
+          <div style="display:flex; gap:0.45rem; align-items:center;">
+            <button type="button" id="btn-pos-web-resume-paused" class="btn-primary btn-sm" style="padding:0.28rem 0.65rem; font-size:0.78rem;">
+              ▶ Retomar Pedido Web
+            </button>
+            <button type="button" id="btn-pos-web-open-gestion" class="btn-secondary btn-sm" style="padding:0.28rem 0.65rem; font-size:0.78rem;">
+              📋 Ver Todos
+            </button>
+          </div>
+        </div>
+
+        <!-- BARRA ACTIVA CUANDO SE ESTÁ FACTURANDO UN PEDIDO WEB EN EL POS -->
+        <div id="pos-web-order-active-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem; padding:0.55rem 0.9rem; margin-bottom:0.65rem; border-radius:10px; background:#ecfdf5; border:1.5px solid #10b981; color:#065f46; font-size:0.84rem;" hidden>
+          <div>
+            <strong id="pos-web-active-title">🧾 Facturando Pedido Web #WEB-00001</strong>
+            <span id="pos-web-active-meta" style="display:block; font-size:0.78rem; color:#047857;"></span>
+          </div>
+          <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btn-pos-web-pause-active" class="btn-secondary btn-sm" style="border-color:#d97706; color:#92400e; font-weight:700;" title="Guarda este pedido en espera y limpia la caja para atender a un cliente presencial">
+              ⏸️ Pausar y Atender Presencial
             </button>
           </div>
         </div>
@@ -8180,6 +8213,17 @@
         </div>
 
         <div class="modules-grid" aria-label="Submódulos de Carrito Web">
+          <article class="module-card" role="button" tabindex="0" id="card-carrito-gestion-compras" data-open-section="sec-carrito-gestion-compras">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+            </div>
+            <h3>Gestión de Compras Web</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-carrito-usuarios">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -8259,6 +8303,147 @@
           </article>
         </div>
       </section>
+
+      <!-- ================================================================
+           SUBMÓDULO CARRITO WEB 0: GESTIÓN DE COMPRAS WEB (RECIBIDOS Y DESPACHADOS)
+           ================================================================ -->
+      <section id="sec-carrito-gestion-compras" class="erp-section" hidden>
+        <div class="module-back-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
+          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
+              ← Volver a Carrito Web
+            </button>
+            <span class="module-breadcrumb">
+              Carrito Web · <strong>Gestión de Compras Web (Recibidos y Despachados)</strong>
+            </span>
+          </div>
+          <div style="display:flex; gap:0.5rem; align-items:center;">
+            <button type="button" id="btn-cw-refresh" class="btn-secondary btn-sm">
+              🔄 Actualizar Pedidos
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-grid" style="margin-bottom:1rem; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">
+          <article class="stat-card">
+            <span class="stat-label">TOTAL PEDIDOS WEB</span>
+            <strong id="cw-kpi-total" class="stat-value">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">RECIBIDOS / PENDIENTES</span>
+            <strong id="cw-kpi-pendientes" class="stat-value" style="color:#d97706;">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">EN PREPARACIÓN / LISTOS</span>
+            <strong id="cw-kpi-preparacion" class="stat-value" style="color:#2563eb;">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">DESPACHADOS / FACTURADOS</span>
+            <strong id="cw-kpi-despachados" class="stat-value" style="color:#16a34a;">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">MONTO TOTAL WEB</span>
+            <strong id="cw-kpi-monto" class="stat-value">$ 0,00</strong>
+          </article>
+        </div>
+
+        <div class="card" style="padding:1rem; margin-bottom:1rem;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:0.65rem; align-items:end;">
+            <div>
+              <label for="cw-filter-search" class="form-label">Buscar pedido, cliente o dirección</label>
+              <input type="search" id="cw-filter-search" class="form-input uppercase-input" placeholder="EJ: WEB-00001, GHIGLIONE, MERCADO PAGO..." autocomplete="off" />
+            </div>
+            <div>
+              <label for="cw-filter-estado" class="form-label">Estado del Pedido</label>
+              <select id="cw-filter-estado" class="form-select">
+                <option value="TODOS">Todos los estados</option>
+                <option value="RECIBIDOS">Recibidos / Activos (Sin despachar)</option>
+                <option value="PENDIENTE">Solo Pendientes</option>
+                <option value="EN_PREPARACION">En Preparación / Listos</option>
+                <option value="DESPACHADOS">Despachados / Facturados</option>
+                <option value="CANCELADO">Cancelados</option>
+              </select>
+            </div>
+            <div>
+              <label for="cw-filter-entrega" class="form-label">Modalidad de Entrega</label>
+              <select id="cw-filter-entrega" class="form-select">
+                <option value="TODOS">Todas las modalidades</option>
+                <option value="RETIRO_TIENDA">Retiro en Tienda</option>
+                <option value="ENVIO_DOMICILIO">Envío a Domicilio</option>
+              </select>
+            </div>
+            <div>
+              <label for="cw-filter-pago" class="form-label">Forma de Pago</label>
+              <select id="cw-filter-pago" class="form-select">
+                <option value="TODOS">Todas las formas de pago</option>
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="TARJETA">Tarjeta (Débito / Crédito)</option>
+                <option value="MERCADO_PAGO">Mercado Pago / QR / Plataforma</option>
+                <option value="TRANSFERENCIA">Transferencia Bancaria</option>
+                <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:0.75rem; overflow-x:auto;">
+          <table class="data-table" style="width:100%; min-width:960px;">
+            <thead>
+              <tr>
+                <th>Pedido / Fecha</th>
+                <th>Cliente / Lista</th>
+                <th>Entrega</th>
+                <th>Forma de Pago</th>
+                <th style="text-align:right;">Ítems / Total</th>
+                <th>Estado</th>
+                <th style="text-align:right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cw-orders-tbody">
+              <tr>
+                <td colspan="7" style="text-align:center; padding:1.5rem; color:#64748b;">
+                  Cargando compras web...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MODAL: DETALLE DE COMPRA WEB -->
+      <div id="modal-cw-detail" class="modal-overlay" hidden>
+        <div class="modal-card" style="max-width:740px; width:95%;">
+          <div class="modal-header">
+            <h3 id="cw-detail-title" style="margin:0;">📦 Detalle de Compra Web</h3>
+            <button type="button" class="btn-icon" id="btn-cw-detail-close" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="modal-body" id="cw-detail-body" style="max-height:70vh; overflow-y:auto;"></div>
+          <div class="modal-footer" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <a id="btn-cw-detail-wa-client" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="text-decoration:none; border-color:#16a34a; color:#15803d;" hidden>
+                📲 WhatsApp al Cliente
+              </a>
+              <button type="button" id="btn-cw-detail-load-pos" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;">
+                🧾 Cargar en Caja para Facturar
+              </button>
+            </div>
+            <div style="display:flex; gap:0.45rem; align-items:center;">
+              <select id="cw-detail-status-select" class="form-select" style="width:auto; min-width:170px;">
+                <option value="PENDIENTE">🟠 Recibido / Pendiente</option>
+                <option value="EN_PREPARACION">🔵 En Preparación</option>
+                <option value="LISTO_RETIRO">🟣 Listo para Retirar</option>
+                <option value="EN_CAMINO">🚚 En Camino</option>
+                <option value="DESPACHADO">🟢 Despachado</option>
+                <option value="FACTURADO">🟢 Facturado y Despachado</option>
+                <option value="CANCELADO">🔴 Cancelado</option>
+              </select>
+              <button type="button" id="btn-cw-detail-save-status" class="btn-primary btn-sm">
+                💾 Guardar Estado
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- ================================================================
            SUBMÓDULO CARRITO WEB 1: USUARIOS REGISTRADOS

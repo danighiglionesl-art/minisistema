@@ -115,8 +115,9 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'carrito',
     label: 'Carrito Web',
-    sections: ['sec-menu-carrito', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
+    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
     submodules: [
+      { key: 'carrito:gestion_compras', label: 'Gestión de Compras Web', selector: '#card-carrito-gestion-compras', sections: ['sec-carrito-gestion-compras'] },
       { key: 'carrito:usuarios', label: 'Usuarios Registrados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-usuarios"]', sections: ['sec-carrito-usuarios'] },
       { key: 'carrito:articulos', label: 'Selección de Artículos Publicados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-articulos"]', sections: ['sec-carrito-articulos'] },
       { key: 'carrito:banners', label: 'Elección de Banner Homepage', selector: '#sec-menu-carrito [data-open-section="sec-carrito-banners"]', sections: ['sec-carrito-banners'] },
@@ -13169,6 +13170,7 @@ const SECTION_TOPBAR_META = {
   'sec-factura-carga-rapida': { title: 'Factura carga rápida', back: 'sec-menu-proveedores' },
   'sec-pedidos-proveedores': { title: 'Pedidos a Proveedores', back: 'sec-menu-proveedores' },
   'sec-menu-carrito': { title: 'Carrito Web', back: 'sec-inicio' },
+  'sec-carrito-gestion-compras': { title: 'Gestión de Compras Web', back: 'sec-menu-carrito' },
   'sec-carrito-usuarios': { title: 'Usuarios Registrados', back: 'sec-menu-carrito' },
   'sec-carrito-articulos': { title: 'Artículos Publicados', back: 'sec-menu-carrito' },
   'sec-carrito-banners': { title: 'Elección de Banner Homepage', back: 'sec-menu-carrito' },
@@ -13885,6 +13887,9 @@ function initApp() {
     if (targetId === 'sec-caja-facturador-movil' && typeof initOrRefreshCajaFacturadorMovilSection === 'function') {
       initOrRefreshCajaFacturadorMovilSection(STATE.activeCajaId || 'caja1');
     }
+    if (targetId === 'sec-caja-pos' && typeof pollOpenCajaWebOrdersOnce === 'function') {
+      pollOpenCajaWebOrdersOnce();
+    }
     if (targetId === 'sec-caja-central') {
       renderCajaCentralView();
       if (typeof syncCierresCajaFromServer === 'function') {
@@ -14012,10 +14017,14 @@ function initApp() {
     }
     if (
       targetId === 'sec-menu-carrito' ||
+      targetId === 'sec-carrito-gestion-compras' ||
       targetId === 'sec-carrito-usuarios' ||
       targetId === 'sec-carrito-articulos'
     ) {
       Promise.all([loadCatalogDatabase(), loadClientesDatabase()]).then(() => {
+        if (targetId === 'sec-carrito-gestion-compras' && typeof window.initOrRefreshCarritoGestionComprasSection === 'function') {
+          window.initOrRefreshCarritoGestionComprasSection();
+        }
         if (targetId === 'sec-carrito-usuarios') {
           renderCarritoUsuariosSection();
         }
@@ -26074,6 +26083,40 @@ function initApp() {
         }
         STATE.pendingServiceBillingContext = null;
 
+        // Si esta venta corresponde a un Pedido Web cargado en el Facturador POS, marcarlo automáticamente como FACTURADO / DESPACHADO
+        if (STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id) {
+          const billedWebOrder = STATE.activeWebOrderForPos;
+          STATE.activeWebOrderForPos = null;
+          const activeBarEl = document.getElementById('pos-web-order-active-bar');
+          if (activeBarEl) activeBarEl.hidden = true;
+          const facturaRefLabel = `${tipoBase} ${letra} ${saleRecord.numeroCompleto || `${pv}-${String(nro).padStart(8, '0')}`}`.trim();
+          const activeUserForWeb = getActiveUserClosureInfo();
+          fetch('api/clientes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update_web_order_status',
+              orderId: billedWebOrder.id,
+              estado: 'FACTURADO',
+              estadoPago: 'PAGADO',
+              facturaNumero: facturaRefLabel,
+              facturaUid: saleRecord.uid || '',
+              dispatchedBy: activeUserForWeb?.displayName || STATE.currentUser?.name || STATE.currentUser?.username || 'Caja',
+              nota: `Facturado desde ${cfg?.nombre || 'Caja POS'} (${facturaRefLabel})`
+            })
+          })
+            .then((r) => r.json())
+            .then((resp) => {
+              if (resp && Array.isArray(resp.pedidosWeb)) {
+                STATE.pedidosWeb = resp.pedidosWeb;
+              }
+              if (typeof window.refreshPosWebOrderUiState === 'function') {
+                window.refreshPosWebOrderUiState();
+              }
+            })
+            .catch(() => {});
+        }
+
         if (
           selectedCliObj &&
           String(selectedCliObj.codigo) !== '1' &&
@@ -36899,54 +36942,382 @@ function initApp() {
   });
 
   // =========================================================================
-  // NOTIFICACIONES DE VENTAS WEB AL WHATSAPP DEL USUARIO CON CAJA ABIERTA
+  // CIRCUITO DE VENTAS WEB: CAJA POS + WHATSAPP + GESTIÓN DE COMPRAS WEB
   // =========================================================================
   let openCajaWebWatcherTimer = null;
   let lastSeenWebOrderId = null;
   let activePendingDispatchOrder = null;
+  const pausedWebOrderIds = new Set();
+
+  function normalizeWaPhoneAr(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('0')) d = d.slice(1);
+    if (d.startsWith('549') && d.length >= 12) return d;
+    if (d.startsWith('54') && d.length >= 11) return `549${d.slice(2)}`;
+    if (d.length >= 10) return `549${d}`;
+    return d;
+  }
+
+  function formatWebOrderCode(order) {
+    if (!order) return 'WEB-00000';
+    if (order.numero) return String(order.numero);
+    const n = Number(order.nroPedido || order.id || 0);
+    return `WEB-${String(n).padStart(5, '0')}`;
+  }
+
+  function formatWebOrderDeliveryLabel(order) {
+    const mod = String(order?.modalidadEntrega || 'RETIRO_TIENDA').toUpperCase();
+    if (mod === 'ENVIO_DOMICILIO') {
+      const addr = String(order?.direccionEntrega || '').trim();
+      return addr ? `Envío a Domicilio (${addr})` : 'Envío a Domicilio';
+    }
+    return 'Retiro en Tienda';
+  }
+
+  function formatWebOrderPaymentLabel(order) {
+    return String(order?.formaPagoLabel || order?.medioPago || 'Efectivo / A coordinar').trim();
+  }
+
+  function isWebOrderPendingDispatch(order) {
+    if (!order) return false;
+    const est = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
+    return est !== 'DESPACHADO' && est !== 'FACTURADO' && est !== 'CANCELADO';
+  }
+
+  function getSortedWebOrders(list) {
+    return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+      const na = Math.max(Number(a?.nroPedido || 0), Number(a?.id || 0));
+      const nb = Math.max(Number(b?.nroPedido || 0), Number(b?.id || 0));
+      return nb - na;
+    });
+  }
 
   function buildWhatsappDispatchUrlForOrder(order, userProfile) {
-    const rawWa = String(userProfile?.whatsapp || '').replace(/\D/g, '');
-    if (!rawWa) return null;
-    const intlPhone = rawWa.startsWith('54') ? rawWa : `549${rawWa.replace(/^0+/, '')}`;
+    const intlPhone = normalizeWaPhoneAr(userProfile?.whatsapp || '');
+    if (!intlPhone) return null;
     const cajaCfg = CAJAS_CONFIG[STATE.activeCajaId || 'caja1'];
     const itemsLines = Array.isArray(order.items)
-      ? order.items.map((it) => `• ${it.qty}x ${it.no} (#${it.co}) — $ ${formatArs(it.sub)}`)
+      ? order.items.map((it) => {
+          const qty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+          const name = String(it.no || it.n || it.nombre || 'ARTICULO').trim();
+          const code = String(it.co || it.c || '').trim();
+          const sub = Number(it.sub ?? it.subtotal ?? qty * Number(it.pu ?? it.p ?? 0));
+          return `- ${qty}x ${name}${code ? ` (#${code})` : ''} - $ ${formatArs(sub)}`;
+        })
       : [];
     const text = [
-      `📦 *AVISO DE VENTA WEB #${order.id} — DESPACHAR DESDE ${(cajaCfg?.nombre || 'CAJA').toUpperCase()}*`,
-      `👤 *Cajero con Caja Abierta:* ${userProfile.name} (@${userProfile.username})`,
-      `🧑 *Cliente Web:* ${order.clNo || 'CLIENTE WEB'} (${order.lp || 'MINORISTA'})`,
-      `🕒 *Fecha/Hora:* ${order.fechaHora || todayFormatted()}`,
-      `🛒 *Artículos para preparar y despachar:*`,
+      `*AVISO DE VENTA WEB ${formatWebOrderCode(order)} - DESPACHAR DESDE ${(cajaCfg?.nombre || 'CAJA').toUpperCase()}*`,
+      `*Cajero:* ${userProfile.name || userProfile.username} (@${userProfile.username || ''})`,
+      `*Cliente Web:* ${order.clNo || order.clienteNombre || 'CLIENTE WEB'} (${order.lp || 'MINORISTA'})`,
+      order.clienteTel ? `*Tel. Cliente:* ${order.clienteTel}` : '',
+      `*Fecha/Hora:* ${order.fechaHora || todayFormatted()}`,
+      `*Entrega:* ${formatWebOrderDeliveryLabel(order)}`,
+      `*Forma de Pago:* ${formatWebOrderPaymentLabel(order)}`,
+      '*Articulos para preparar y despachar:*',
       ...itemsLines,
-      `💰 *Total del Pedido:* *$ ${formatArs(order.total || 0)}*`,
-      order.ob ? `📝 *Observaciones:* ${order.ob}` : ''
+      `*Total Estimado:* $ ${formatArs(order.total || 0)}`,
+      order.ob ? `*Observaciones:* ${order.ob}` : ''
     ]
       .filter(Boolean)
       .join('\n');
-    return `https://wa.me/${intlPhone}?text=${encodeURIComponent(text)}`;
+    return `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(text)}`;
   }
 
-  function showPosWebDispatchBanner(order) {
+  function buildWhatsappClientUrlForOrder(order) {
+    const cli =
+      (Number(order?.cId || order?.clId || 0) > 0
+        ? (STATE.clientes || []).find((c) => Number(c.id) === Number(order.cId || order.clId))
+        : null) || null;
+    const intlPhone = normalizeWaPhoneAr(order?.clienteTel || cli?.celular || cli?.telefono || '');
+    if (!intlPhone) return null;
+    const est = String(order?.estado || 'PENDIENTE').toUpperCase();
+    const statusText =
+      est === 'FACTURADO' || est === 'DESPACHADO'
+        ? 'fue FACTURADO y DESPACHADO'
+        : est === 'LISTO_RETIRO'
+          ? 'esta LISTO PARA RETIRAR en sucursal'
+          : est === 'EN_CAMINO'
+            ? 'ya salio EN CAMINO a tu domicilio'
+            : est === 'EN_PREPARACION'
+              ? 'esta EN PREPARACION en caja'
+              : 'fue RECIBIDO correctamente';
+    const text = [
+      `Hola ${order.clNo || order.clienteNombre || ''}!`,
+      `Te avisamos desde *${ACTIVE_BRAND?.fullName || 'Casa Nueva Supermercado'}* que tu pedido web *${formatWebOrderCode(order)}* ${statusText}.`,
+      `*Entrega:* ${formatWebOrderDeliveryLabel(order)}`,
+      `*Forma de Pago:* ${formatWebOrderPaymentLabel(order)}`,
+      `*Total:* $ ${formatArs(order.total || 0)}`,
+      order.facturaNumero ? `*Comprobante:* ${order.facturaNumero}` : '',
+      'Muchas gracias por tu compra!'
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(text)}`;
+  }
+
+  function refreshPosWebOrderUiState() {
+    const banner = document.getElementById('pos-web-order-dispatch-banner');
+    const pausedPill = document.getElementById('pos-web-order-paused-pill');
+    const pausedText = document.getElementById('pos-web-paused-pill-text');
+    const activeBar = document.getElementById('pos-web-order-active-bar');
+    const activeTitle = document.getElementById('pos-web-active-title');
+    const activeMeta = document.getElementById('pos-web-active-meta');
+
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(isWebOrderPendingDispatch);
+    const activeId = STATE.activeWebOrderForPos?.id ? String(STATE.activeWebOrderForPos.id) : '';
+
+    if (activeBar) {
+      if (STATE.activeWebOrderForPos) {
+        const ord = STATE.activeWebOrderForPos;
+        if (activeTitle) {
+          activeTitle.textContent = `🧾 Facturando Pedido Web ${formatWebOrderCode(ord)} · ${ord.clNo || ord.clienteNombre || 'CLIENTE WEB'}`;
+        }
+        if (activeMeta) {
+          activeMeta.textContent = `${formatWebOrderDeliveryLabel(ord)} · Pago: ${formatWebOrderPaymentLabel(ord)} · Total estimado: $ ${formatArs(ord.total || 0)} (Al emitir el comprobante se marcará automáticamente como Despachado)`;
+        }
+        activeBar.hidden = false;
+      } else {
+        activeBar.hidden = true;
+      }
+    }
+
+    const otherPending = pendingOrders.filter((o) => String(o.id) !== activeId);
+    const unpausedPending = otherPending.filter((o) => !pausedWebOrderIds.has(String(o.id)));
+    const pausedPending = otherPending.filter((o) => pausedWebOrderIds.has(String(o.id)));
+
+    if (unpausedPending.length > 0 && !STATE.activeWebOrderForPos) {
+      showPosWebDispatchBanner(unpausedPending[0], otherPending.length);
+    } else if (banner) {
+      banner.hidden = true;
+      activePendingDispatchOrder = unpausedPending[0] || pausedPending[0] || null;
+    }
+
+    if (pausedPill) {
+      const waitingCount = STATE.activeWebOrderForPos ? otherPending.length : pausedPending.length;
+      if (waitingCount > 0) {
+        if (pausedText) {
+          const nextOrd = pausedPending[0] || otherPending[0];
+          pausedText.textContent =
+            waitingCount === 1
+              ? `📦 Pedido Web ${formatWebOrderCode(nextOrd)} (${nextOrd.clNo || 'Cliente'}) en espera · Prioridad presencial activa.`
+              : `📦 Tenés ${waitingCount} pedidos web en espera para retomar cuando liberes la caja.`;
+        }
+        pausedPill.hidden = false;
+      } else {
+        pausedPill.hidden = true;
+      }
+    }
+  }
+  window.refreshPosWebOrderUiState = refreshPosWebOrderUiState;
+
+  function showPosWebDispatchBanner(order, totalPendingCount = 1) {
     const banner = document.getElementById('pos-web-order-dispatch-banner');
     const titleEl = document.getElementById('pos-web-dispatch-title');
     const detailEl = document.getElementById('pos-web-dispatch-detail');
+    const metaEl = document.getElementById('pos-web-dispatch-meta');
     if (!banner || !order) return;
 
     activePendingDispatchOrder = order;
-    const profile = getActiveUserProfile();
-    const waText = profile?.whatsapp ? ` · Enviado a tu WhatsApp (${profile.whatsapp})` : '';
-    const itemCount = Array.isArray(order.items) ? order.items.reduce((acc, i) => acc + (Number(i.qty) || 1), 0) : 0;
+    const itemCount = Array.isArray(order.items)
+      ? order.items.reduce((acc, i) => acc + (Number(i.qty ?? i.q ?? i.cantidad) || 1), 0)
+      : 0;
+    const extraCountTxt = totalPendingCount > 1 ? ` · (+${totalPendingCount - 1} pendiente/s más)` : '';
 
     if (titleEl) {
-      titleEl.textContent = `📦 ¡Nueva Venta Web #${order.id} para Despachar! (${order.clNo || 'CLIENTE WEB'})${waText}`;
+      titleEl.textContent = `📦 Nueva Compra Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE WEB'}${extraCountTxt}`;
     }
     if (detailEl) {
-      detailEl.textContent = `${itemCount} unidad(es) · Total: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}. Prepará el pedido desde tu Caja abierta.`;
+      detailEl.textContent = `${itemCount} unidad(es) · Total estimado: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}${order.ob ? ` · Obs: ${order.ob}` : ''}`;
+    }
+    if (metaEl) {
+      const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
+      metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}`;
     }
     banner.hidden = false;
   }
+
+  async function takeWebOrderIntoPosBilling(order) {
+    if (!order) return;
+    await Promise.all([loadCatalogDatabase(), loadClientesDatabase()]);
+
+    // Proteger venta presencial en curso antes de reemplazar el carrito del POS
+    const posHasItems = Array.isArray(STATE.factItems) && STATE.factItems.length > 0;
+    const sameActiveOrder =
+      STATE.activeWebOrderForPos && String(STATE.activeWebOrderForPos.id) === String(order.id);
+    if (posHasItems && !sameActiveOrder) {
+      const okReplace = window.confirm(
+        `Tenés ${STATE.factItems.length} ítem(s) cargados en el Facturador (posible cliente presencial).\n\n¿Querés reemplazarlos para cargar el Pedido Web ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'})?\n\nSi preferís terminar primero con el cliente presencial, tocá Cancelar y usá "Seguir luego".`
+      );
+      if (!okReplace) return;
+    }
+
+    const cajaId = STATE.activeCajaId || 'caja1';
+    const activeUserInfo = getActiveUserClosureInfo();
+
+    // Abrir Facturador POS saltando Club Previo y limpiar renglones anteriores
+    openCajaPos(cajaId, true);
+    resetInvoiceToDefaults();
+
+    // Seleccionar Cliente del Pedido Web
+    const orderCid = Number(order.cId ?? order.clienteId ?? order.clId ?? 0);
+    const orderCod = String(order.clienteCodigo ?? order.clCod ?? '').trim();
+    const orderNameUpper = String(order.clNo || order.clienteNombre || '').trim().toUpperCase();
+    const targetCli =
+      (orderCid > 0 ? STATE.clientes.find((c) => Number(c.id) === orderCid) : null) ||
+      (orderCod ? STATE.clientes.find((c) => String(c.codigo) === orderCod) : null) ||
+      (orderNameUpper
+        ? STATE.clientes.find((c) => String(c.nombre || '').trim().toUpperCase() === orderNameUpper)
+        : null);
+
+    const chkFid = document.getElementById('pos-fid-acreditar-chk');
+    if (targetCli && String(targetCli.codigo) !== '1') {
+      if (chkFid) chkFid.checked = true;
+      selectClientForInvoice(targetCli);
+    } else if (chkFid) {
+      chkFid.checked = false;
+    }
+
+    // Respetar lista de precios del pedido web (Mayorista vs Minorista)
+    const lpSel = document.getElementById('fact-lista-precio');
+    if (lpSel && order.lp) {
+      const wantsMay = String(order.lp).toUpperCase().includes('MAYOR');
+      const targetLpVal = wantsMay ? '2' : '1';
+      if (Array.from(lpSel.options).some((opt) => opt.value === targetLpVal)) {
+        lpSel.value = targetLpVal;
+      }
+    }
+
+    // Cargar todos los artículos del Pedido Web en el Facturador POS (idéntico a Facturador Móvil)
+    STATE.factItems = [];
+    const items = Array.isArray(order.items) ? order.items : [];
+    for (const it of items) {
+      const rawCode = String(it.co || it.c || it.codigo || '').trim();
+      const paddedCode = rawCode ? rawCode.padStart(5, '0') : '';
+      const art =
+        STATE.articulos.find((a) => Number(a.id) > 0 && Number(a.id) === Number(it.artId || it.id)) ||
+        (paddedCode
+          ? STATE.articulos.find(
+              (a) =>
+                String(a.c || '').trim().padStart(5, '0') === paddedCode ||
+                String(a.c || '').trim() === rawCode
+            )
+          : null);
+      const rawQty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+      const qty = Math.round((rawQty > 0 ? rawQty : 1) * 1000) / 1000;
+      if (art) {
+        addArticleToInvoice(art, qty, { skipEnvasePrompt: true });
+      } else {
+        STATE.factItems.push({
+          uid: Date.now() + Math.random(),
+          artId: Number(it.artId || it.id) || 0,
+          codigo: paddedCode || '00020',
+          nombre: it.no || it.n || it.nombre || 'ARTÍCULO COMPRA WEB',
+          isGeneric: false,
+          isScaleTicket: false,
+          scaleBarcode: null,
+          cantidad: qty,
+          precioFinal: Number(it.pu ?? it.p ?? it.precioFinal ?? 0) || 0,
+          descPct: 0,
+          ivaPct: 21,
+          stock: 100
+        });
+      }
+    }
+
+    // Pre-cargar observación con datos de entrega y pago
+    const obsTxt = document.getElementById('fact-observacion-txt');
+    if (obsTxt) {
+      obsTxt.value = `COMPRA WEB ${formatWebOrderCode(order)} · ${formatWebOrderDeliveryLabel(order).toUpperCase()} · PAGO: ${formatWebOrderPaymentLabel(order).toUpperCase()}${order.ob ? ` · ${order.ob}` : ''}`;
+    }
+
+    // Preseleccionar medio de pago sugerido por el cliente en POS
+    const paySelPos = document.getElementById('pos-medio-pago');
+    if (paySelPos && order.formaPago) {
+      const fp = String(order.formaPago).toUpperCase();
+      const mapPay = {
+        EFECTIVO: 'efectivo',
+        TARJETA: 'debito',
+        MERCADO_PAGO: 'mercadopago',
+        TRANSFERENCIA: 'transferencia',
+        CUENTA_CORRIENTE: 'ctacte'
+      };
+      const desired = mapPay[fp];
+      if (desired && Array.from(paySelPos.options).some((o) => o.value === desired)) {
+        paySelPos.value = desired;
+        paySelPos.dispatchEvent(new Event('change'));
+      }
+    }
+
+    STATE.activeWebOrderForPos = order;
+    pausedWebOrderIds.delete(String(order.id));
+    renderFactItemsAndTotals();
+    updatePosFidelizacionStrip();
+    refreshPosWebOrderUiState();
+
+    // Marcar como EN_PREPARACION en el servidor para que el cliente lo vea en tiempo real
+    if (String(order.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE') {
+      fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_web_order_status',
+          orderId: order.id,
+          estado: 'EN_PREPARACION',
+          dispatchedBy: activeUserInfo?.displayName || STATE.currentUser?.name || 'Caja',
+          nota: `Tomado en ${(CAJAS_CONFIG[cajaId]?.nombre || 'Caja POS')} para facturar`
+        })
+      })
+        .then((r) => r.json())
+        .then((resp) => {
+          if (resp && Array.isArray(resp.pedidosWeb)) {
+            STATE.pedidosWeb = resp.pedidosWeb;
+          }
+        })
+        .catch(() => {});
+    }
+
+    focusFirstCodeInput();
+  }
+  window.takeWebOrderIntoPosBilling = takeWebOrderIntoPosBilling;
+
+  document.getElementById('btn-pos-web-load-facturador')?.addEventListener('click', () => {
+    if (activePendingDispatchOrder) {
+      takeWebOrderIntoPosBilling(activePendingDispatchOrder);
+    }
+  });
+
+  document.getElementById('btn-pos-web-defer')?.addEventListener('click', () => {
+    if (activePendingDispatchOrder?.id) {
+      pausedWebOrderIds.add(String(activePendingDispatchOrder.id));
+    }
+    refreshPosWebOrderUiState();
+  });
+
+  document.getElementById('btn-pos-web-pause-active')?.addEventListener('click', () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (activeOrd?.id) {
+      pausedWebOrderIds.add(String(activeOrd.id));
+    }
+    STATE.activeWebOrderForPos = null;
+    resetInvoiceToDefaults();
+    refreshPosWebOrderUiState();
+    focusFirstCodeInput();
+  });
+
+  document.getElementById('btn-pos-web-resume-paused')?.addEventListener('click', () => {
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(isWebOrderPendingDispatch);
+    const nextOrd =
+      pendingOrders.find((o) => pausedWebOrderIds.has(String(o.id))) || pendingOrders[0];
+    if (nextOrd) {
+      takeWebOrderIntoPosBilling(nextOrd);
+    }
+  });
+
+  document.getElementById('btn-pos-web-open-gestion')?.addEventListener('click', () => {
+    switchSection('sec-carrito-gestion-compras');
+  });
 
   document.getElementById('btn-pos-web-open-wa')?.addEventListener('click', () => {
     const profile = getActiveUserProfile();
@@ -36960,6 +37331,8 @@ function initApp() {
       id: (STATE.pedidosWeb?.length || 1),
       clNo: 'CLIENTE CARRITO WEB',
       lp: 'MINORISTA',
+      modalidadEntrega: 'RETIRO_TIENDA',
+      formaPagoLabel: 'Efectivo',
       fechaHora: todayFormatted(),
       total: 15400,
       items: [{ qty: 2, co: '00001', no: 'PRODUCTO PEDIDO WEB', sub: 15400 }]
@@ -36973,20 +37346,28 @@ function initApp() {
   document.getElementById('btn-pos-web-mark-dispatched')?.addEventListener('click', async () => {
     const banner = document.getElementById('pos-web-order-dispatch-banner');
     if (banner) banner.hidden = true;
-    if (activePendingDispatchOrder?.id) {
+    const targetOrder = activePendingDispatchOrder;
+    activePendingDispatchOrder = null;
+    if (targetOrder?.id) {
+      pausedWebOrderIds.delete(String(targetOrder.id));
       try {
-        await fetch('api/clientes.php', {
+        const res = await fetch('api/clientes.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: 'mark_web_order_dispatched',
-            orderId: activePendingDispatchOrder.id,
-            username: STATE.currentUser?.username || ''
+            action: 'update_web_order_status',
+            orderId: targetOrder.id,
+            estado: 'DESPACHADO',
+            dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
           })
         });
+        const data = await res.json();
+        if (data && Array.isArray(data.pedidosWeb)) {
+          STATE.pedidosWeb = data.pedidosWeb;
+        }
       } catch {}
     }
-    activePendingDispatchOrder = null;
+    refreshPosWebOrderUiState();
   });
 
   document.getElementById('btn-perfil-test-wa-dispatch')?.addEventListener('click', () => {
@@ -37006,12 +37387,15 @@ function initApp() {
       id: (STATE.pedidosWeb?.length || 0) + 1,
       clNo: 'CLIENTE DEMO CARRITO WEB',
       lp: 'MINORISTA',
+      modalidadEntrega: 'ENVIO_DOMICILIO',
+      direccionEntrega: 'SAN MARTIN 450, CENTRO',
+      formaPagoLabel: 'Mercado Pago / QR / Plataforma Online',
       fechaHora: `${todayFormatted()} ${new Date().toTimeString().slice(0, 5)}`,
       total: 18500,
       items: [
-        { qty: 2, co: '00105', no: 'ARTÍCULO DE PRUEBA VENTA WEB', sub: 18500 }
+        { qty: 2, co: '00105', no: 'ARTICULO DE PRUEBA VENTA WEB', sub: 18500 }
       ],
-      ob: 'PRUEBA DE NOTIFICACIÓN CON CAJA ABIERTA PARA DESPACHO'
+      ob: 'PRUEBA DE NOTIFICACION CON CAJA ABIERTA PARA DESPACHO'
     };
     const waUrl = buildWhatsappDispatchUrlForOrder(sampleOrder, profile);
     if (waUrl) {
@@ -37019,43 +37403,390 @@ function initApp() {
     }
   });
 
+  async function pollOpenCajaWebOrdersOnce() {
+    const posOpen =
+      !document.getElementById('sec-caja-pos')?.hidden ||
+      !document.getElementById('sec-club-previo')?.hidden;
+    const gestionOpen = !document.getElementById('sec-carrito-gestion-compras')?.hidden;
+    if ((!posOpen && !gestionOpen) || !STATE.currentUser) return;
+    try {
+      const res = await fetch(`api/clientes.php?action=web_orders&t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const orders = getSortedWebOrders(data?.pedidosWeb || []);
+      STATE.pedidosWeb = orders;
+
+      if (gestionOpen && typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (!posOpen) return;
+
+      const newestOrder = orders[0] || null;
+      const newestId = newestOrder ? Math.max(Number(newestOrder.nroPedido || 0), Number(newestOrder.id || 0)) : 0;
+      if (lastSeenWebOrderId === null) {
+        lastSeenWebOrderId = newestId;
+      } else if (newestId > lastSeenWebOrderId) {
+        lastSeenWebOrderId = newestId;
+        // Nuevo pedido recibido: asegurarnos de mostrarlo sin estar pausado
+        if (newestOrder?.id) pausedWebOrderIds.delete(String(newestOrder.id));
+      }
+      refreshPosWebOrderUiState();
+    } catch {}
+  }
+
   function startOpenCajaWebOrderWatcher() {
     if (openCajaWebWatcherTimer) clearInterval(openCajaWebWatcherTimer);
-    openCajaWebWatcherTimer = setInterval(async () => {
-      const posOpen = !document.getElementById('sec-caja-pos')?.hidden || !document.getElementById('sec-club-previo')?.hidden;
-      if (!posOpen || !STATE.currentUser) return;
-      try {
-        const res = await fetch(`api/clientes.php?action=all&t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        const orders = Array.isArray(data?.pedidosWeb) ? data.pedidosWeb : [];
-        if (orders.length === 0) return;
-        const latest = orders[orders.length - 1];
-        const latestId = Number(latest.id) || orders.length;
-        if (lastSeenWebOrderId === null) {
-          lastSeenWebOrderId = latestId;
-          if (latest.estadoDespacho !== 'DESPACHADO') {
-            showPosWebDispatchBanner(latest);
-          }
-          return;
-        }
-        if (latestId > lastSeenWebOrderId) {
-          lastSeenWebOrderId = latestId;
-          STATE.pedidosWeb = orders;
-          showPosWebDispatchBanner(latest);
-          const profile = getActiveUserProfile();
-          if (profile?.whatsapp) {
-            const waUrl = buildWhatsappDispatchUrlForOrder(latest, profile);
-            if (waUrl) {
-              try {
-                window.open(waUrl, '_blank', 'noopener,noreferrer');
-              } catch {}
-            }
-          }
-        }
-      } catch {}
-    }, 10000);
+    pollOpenCajaWebOrdersOnce();
+    openCajaWebWatcherTimer = setInterval(pollOpenCajaWebOrdersOnce, 10000);
   }
+
+  // =========================================================================
+  // SUBMÓDULO CARRITO WEB: GESTIÓN DE COMPRAS WEB (RECIBIDOS Y DESPACHADOS)
+  // =========================================================================
+  const CW_STATE = {
+    bound: false,
+    activeDetailOrderId: null
+  };
+
+  function getCwStatusBadgeHtml(rawEstado) {
+    const est = String(rawEstado || 'PENDIENTE').toUpperCase();
+    if (est === 'FACTURADO') {
+      return '<span class="badge" style="background:#dcfce7; color:#166534; font-weight:800;">🟢 Facturado y Despachado</span>';
+    }
+    if (est === 'DESPACHADO') {
+      return '<span class="badge" style="background:#dcfce7; color:#166534; font-weight:800;">🟢 Despachado</span>';
+    }
+    if (est === 'EN_PREPARACION') {
+      return '<span class="badge" style="background:#dbeafe; color:#1d4ed8; font-weight:800;">🔵 En Preparación</span>';
+    }
+    if (est === 'LISTO_RETIRO') {
+      return '<span class="badge" style="background:#f3e8ff; color:#7e22ce; font-weight:800;">🟣 Listo p/ Retirar</span>';
+    }
+    if (est === 'EN_CAMINO') {
+      return '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:800;">🚚 En Camino</span>';
+    }
+    if (est === 'CANCELADO') {
+      return '<span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:800;">🔴 Cancelado</span>';
+    }
+    return '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:800;">🟠 Recibido / Pendiente</span>';
+  }
+
+  function renderCarritoGestionComprasTable() {
+    const tbody = document.getElementById('cw-orders-tbody');
+    if (!tbody) return;
+
+    const allOrders = getSortedWebOrders(STATE.pedidosWeb || []);
+    const q = (document.getElementById('cw-filter-search')?.value || '').trim().toUpperCase();
+    const fEstado = (document.getElementById('cw-filter-estado')?.value || 'TODOS').toUpperCase();
+    const fEntrega = (document.getElementById('cw-filter-entrega')?.value || 'TODOS').toUpperCase();
+    const fPago = (document.getElementById('cw-filter-pago')?.value || 'TODOS').toUpperCase();
+
+    // KPIs globales
+    let cntPend = 0;
+    let cntPrep = 0;
+    let cntDesp = 0;
+    let sumMonto = 0;
+    allOrders.forEach((o) => {
+      const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+      if (est === 'PENDIENTE') cntPend++;
+      else if (est === 'EN_PREPARACION' || est === 'LISTO_RETIRO' || est === 'EN_CAMINO') cntPrep++;
+      else if (est === 'DESPACHADO' || est === 'FACTURADO') cntDesp++;
+      if (est !== 'CANCELADO') sumMonto += Number(o.total || 0);
+    });
+
+    const elTot = document.getElementById('cw-kpi-total');
+    const elPend = document.getElementById('cw-kpi-pendientes');
+    const elPrep = document.getElementById('cw-kpi-preparacion');
+    const elDesp = document.getElementById('cw-kpi-despachados');
+    const elMonto = document.getElementById('cw-kpi-monto');
+    if (elTot) elTot.textContent = String(allOrders.length);
+    if (elPend) elPend.textContent = String(cntPend);
+    if (elPrep) elPrep.textContent = String(cntPrep);
+    if (elDesp) elDesp.textContent = String(cntDesp);
+    if (elMonto) elMonto.textContent = `$ ${formatArs(sumMonto)}`;
+
+    const filtered = allOrders.filter((o) => {
+      const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+      const mod = String(o.modalidadEntrega || 'RETIRO_TIENDA').toUpperCase();
+      const fp = String(o.formaPago || 'EFECTIVO').toUpperCase();
+      if (fEstado === 'RECIBIDOS' && !isWebOrderPendingDispatch(o)) return false;
+      if (fEstado === 'PENDIENTE' && est !== 'PENDIENTE') return false;
+      if (fEstado === 'EN_PREPARACION' && !['EN_PREPARACION', 'LISTO_RETIRO', 'EN_CAMINO'].includes(est)) return false;
+      if (fEstado === 'DESPACHADOS' && !['DESPACHADO', 'FACTURADO'].includes(est)) return false;
+      if (fEstado === 'CANCELADO' && est !== 'CANCELADO') return false;
+      if (fEntrega !== 'TODOS' && mod !== fEntrega) return false;
+      if (fPago !== 'TODOS' && fp !== fPago) return false;
+      if (q) {
+        const hay = [
+          formatWebOrderCode(o),
+          o.clNo,
+          o.clienteNombre,
+          o.clienteCodigo,
+          o.direccionEntrega,
+          o.formaPagoLabel,
+          o.medioPago,
+          o.facturaNumero,
+          o.ob
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toUpperCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align:center; padding:1.75rem; color:#64748b;">
+            No se encontraron pedidos web con los filtros actuales.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((o) => {
+        const code = formatWebOrderCode(o);
+        const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+        const isPending = isWebOrderPendingDispatch(o);
+        const itemsArr = Array.isArray(o.items) ? o.items : [];
+        const units = itemsArr.reduce((acc, it) => acc + (Number(it.qty ?? it.q ?? it.cantidad) || 1), 0);
+        const isEnvio = String(o.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO';
+        const entregaHtml = isEnvio
+          ? `<strong>🚚 Envío a Domicilio</strong><br><small style="color:#64748b;">${escapeHtml(o.direccionEntrega || 'Sin dirección')}</small>`
+          : `<strong>🏪 Retiro en Tienda</strong>`;
+        const waClientUrl = buildWhatsappClientUrlForOrder(o);
+
+        return `
+          <tr>
+            <td>
+              <strong style="color:#0f172a;">${escapeHtml(code)}</strong>
+              <br><small style="color:#64748b;">${escapeHtml(o.fechaHora || o.fecha || '')}</small>
+              ${o.facturaNumero ? `<br><small style="color:#15803d; font-weight:700;">🧾 ${escapeHtml(o.facturaNumero)}</small>` : ''}
+            </td>
+            <td>
+              <strong>${escapeHtml(o.clNo || o.clienteNombre || 'CLIENTE WEB')}</strong>
+              <br><small style="color:#64748b;">${o.clienteCodigo ? `Cód. #${escapeHtml(o.clienteCodigo)} · ` : ''}${escapeHtml(o.lp || 'MINORISTA')}</small>
+            </td>
+            <td>${entregaHtml}</td>
+            <td>
+              <strong>${escapeHtml(formatWebOrderPaymentLabel(o))}</strong>
+              ${o.ob ? `<br><small style="color:#475569;">📝 ${escapeHtml(String(o.ob).slice(0, 60))}</small>` : ''}
+            </td>
+            <td style="text-align:right; font-family:var(--font-mono);">
+              <strong style="color:#15803d;">$ ${formatArs(o.total || 0)}</strong>
+              <br><small style="color:#64748b;">${itemsArr.length} art. (${units} u.)</small>
+            </td>
+            <td>${getCwStatusBadgeHtml(est)}</td>
+            <td style="text-align:right;">
+              <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:flex-end;">
+                <button type="button" class="btn-secondary btn-sm" data-cw-action="detail" data-cw-id="${escapeHtml(String(o.id))}" title="Ver detalle y cambiar estado">
+                  👁️ Ver
+                </button>
+                ${
+                  isPending
+                    ? `<button type="button" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;" data-cw-action="load_pos" data-cw-id="${escapeHtml(String(o.id))}" title="Cargar cliente y productos en el Facturador POS">
+                        🧾 Facturar en Caja
+                      </button>`
+                    : ''
+                }
+                ${
+                  isPending
+                    ? `<button type="button" class="btn-secondary btn-sm" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
+                        ✅ Despachar
+                      </button>`
+                    : ''
+                }
+                ${
+                  waClientUrl
+                    ? `<a href="${waClientUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="text-decoration:none; border-color:#16a34a; color:#15803d;" title="Notificar por WhatsApp al cliente">📲</a>`
+                    : ''
+                }
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join('');
+  }
+
+  function openCwOrderDetailModal(orderId) {
+    const modal = document.getElementById('modal-cw-detail');
+    const titleEl = document.getElementById('cw-detail-title');
+    const bodyEl = document.getElementById('cw-detail-body');
+    const statusSel = document.getElementById('cw-detail-status-select');
+    const waBtn = document.getElementById('btn-cw-detail-wa-client');
+    const loadPosBtn = document.getElementById('btn-cw-detail-load-pos');
+    if (!modal || !bodyEl) return;
+
+    const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
+    if (!order) return;
+
+    CW_STATE.activeDetailOrderId = String(order.id);
+    if (titleEl) {
+      titleEl.textContent = `📦 Pedido Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE'}`;
+    }
+    if (statusSel) {
+      statusSel.value = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
+    }
+    if (waBtn) {
+      const waUrl = buildWhatsappClientUrlForOrder(order);
+      if (waUrl) {
+        waBtn.href = waUrl;
+        waBtn.hidden = false;
+      } else {
+        waBtn.hidden = true;
+      }
+    }
+    if (loadPosBtn) {
+      loadPosBtn.hidden = !isWebOrderPendingDispatch(order);
+    }
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemsRows = items
+      .map((it) => {
+        const qty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+        const name = it.no || it.n || it.nombre || 'ARTÍCULO';
+        const code = it.co || it.c || '';
+        const pu = Number(it.pu ?? it.p ?? 0);
+        const sub = Number(it.sub ?? it.subtotal ?? qty * pu);
+        return `
+          <tr>
+            <td>${escapeHtml(code || '—')}</td>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td style="text-align:center;">${qty}</td>
+            <td style="text-align:right; font-family:var(--font-mono);">$ ${formatArs(pu)}</td>
+            <td style="text-align:right; font-family:var(--font-mono);"><strong>$ ${formatArs(sub)}</strong></td>
+          </tr>`;
+      })
+      .join('');
+
+    const hist = Array.isArray(order.historialEstados) ? order.historialEstados : [];
+    const histHtml = hist.length
+      ? `<div style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #e2e8f0;">
+          <strong style="font-size:0.82rem; color:#475569;">Historial de Estados:</strong>
+          <ul style="margin:0.35rem 0 0; padding-left:1.1rem; font-size:0.8rem; color:#334155;">
+            ${hist.map((h) => `<li><strong>${escapeHtml(h.estado || '')}</strong> · ${escapeHtml(h.fechaHora || '')} ${h.por ? `(${escapeHtml(h.por)})` : ''} ${h.nota ? `— ${escapeHtml(h.nota)}` : ''}</li>`).join('')}
+          </ul>
+        </div>`
+      : '';
+
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.65rem; padding:0.75rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:0.85rem; font-size:0.86rem;">
+        <div><span style="color:#64748b;">Cliente:</span><br><strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong>${order.clienteCodigo ? ` (Cód. #${escapeHtml(order.clienteCodigo)})` : ''}</div>
+        <div><span style="color:#64748b;">Fecha / Hora:</span><br><strong>${escapeHtml(order.fechaHora || order.fecha || '')}</strong> · ${escapeHtml(order.lp || 'MINORISTA')}</div>
+        <div><span style="color:#64748b;">Modalidad de Entrega:</span><br><strong>${escapeHtml(formatWebOrderDeliveryLabel(order))}</strong></div>
+        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong></div>
+        ${order.facturaNumero ? `<div><span style="color:#64748b;">Comprobante Asociado:</span><br><strong style="color:#15803d;">🧾 ${escapeHtml(order.facturaNumero)}</strong></div>` : ''}
+        <div><span style="color:#64748b;">Estado Actual:</span><br>${getCwStatusBadgeHtml(order.estado || order.estadoDespacho)}</div>
+      </div>
+      ${order.ob ? `<div style="margin-bottom:0.8rem; padding:0.55rem 0.75rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.84rem;"><strong>📝 Observaciones del cliente:</strong> ${escapeHtml(order.ob)}</div>` : ''}
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Cód.</th>
+            <th>Artículo</th>
+            <th style="text-align:center;">Cant.</th>
+            <th style="text-align:right;">Unit.</th>
+            <th style="text-align:right;">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>${itemsRows || '<tr><td colspan="5" style="text-align:center; color:#64748b;">Sin artículos detallados.</td></tr>'}</tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" style="text-align:right; font-weight:800;">TOTAL ESTIMADO</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:900; color:#15803d; font-size:1rem;">$ ${formatArs(order.total || 0)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      ${histHtml}
+    `;
+    modal.hidden = false;
+  }
+
+  async function updateWebOrderStatusFromGestion(orderId, nextEstado) {
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_web_order_status',
+          orderId,
+          estado: nextEstado,
+          dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Admin'
+        })
+      });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      renderCarritoGestionComprasTable();
+      refreshPosWebOrderUiState();
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  async function initOrRefreshCarritoGestionComprasSection() {
+    if (!CW_STATE.bound) {
+      CW_STATE.bound = true;
+      document.getElementById('btn-cw-refresh')?.addEventListener('click', () => {
+        initOrRefreshCarritoGestionComprasSection();
+      });
+      ['cw-filter-search', 'cw-filter-estado', 'cw-filter-entrega', 'cw-filter-pago'].forEach((id) => {
+        const el = document.getElementById(id);
+        el?.addEventListener(id === 'cw-filter-search' ? 'input' : 'change', () => {
+          renderCarritoGestionComprasTable();
+        });
+      });
+      document.getElementById('cw-orders-tbody')?.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('button[data-cw-action]');
+        if (!btn) return;
+        const action = btn.dataset.cwAction;
+        const id = btn.dataset.cwId;
+        const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(id));
+        if (!order) return;
+        if (action === 'detail') {
+          openCwOrderDetailModal(id);
+        } else if (action === 'load_pos') {
+          await takeWebOrderIntoPosBilling(order);
+        } else if (action === 'mark_dispatched') {
+          btn.disabled = true;
+          await updateWebOrderStatusFromGestion(id, 'DESPACHADO');
+        }
+      });
+      document.getElementById('btn-cw-detail-close')?.addEventListener('click', () => {
+        const modal = document.getElementById('modal-cw-detail');
+        if (modal) modal.hidden = true;
+      });
+      document.getElementById('btn-cw-detail-load-pos')?.addEventListener('click', async () => {
+        const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(CW_STATE.activeDetailOrderId));
+        const modal = document.getElementById('modal-cw-detail');
+        if (modal) modal.hidden = true;
+        if (order) await takeWebOrderIntoPosBilling(order);
+      });
+      document.getElementById('btn-cw-detail-save-status')?.addEventListener('click', async () => {
+        const st = document.getElementById('cw-detail-status-select')?.value || 'PENDIENTE';
+        const btn = document.getElementById('btn-cw-detail-save-status');
+        if (btn) btn.disabled = true;
+        await updateWebOrderStatusFromGestion(CW_STATE.activeDetailOrderId, st);
+        if (btn) btn.disabled = false;
+        openCwOrderDetailModal(CW_STATE.activeDetailOrderId);
+      });
+    }
+
+    try {
+      const res = await fetch(`api/clientes.php?action=web_orders&t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+    } catch {}
+    renderCarritoGestionComprasTable();
+  }
+  window.initOrRefreshCarritoGestionComprasSection = initOrRefreshCarritoGestionComprasSection;
 
   // =========================================================================
   // MÓDULO: ATAJOS DE TECLADO (TODOS EN FORMATO CTRL + TECLA X)

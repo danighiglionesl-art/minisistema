@@ -5,6 +5,7 @@ import {
   getTenantDoc,
   listCatalogDeltas,
   listPendingPosEvents,
+  listTenantUsersFromDb,
   putTenantDoc,
   upsertCatalogDeltas,
 } from "../supabase-server";
@@ -954,6 +955,15 @@ export async function handleErpClientes(
             : [],
         }));
       return NextResponse.json({ ok: true, movimientos: movs });
+    }
+
+    if (action === "web_orders") {
+      const orders = Array.isArray(db.pedidosWeb) ? db.pedidosWeb : [];
+      return NextResponse.json({
+        ok: true,
+        pedidosWeb: orders,
+        total: orders.length,
+      });
     }
 
     if (action === "google_config") {
@@ -2231,35 +2241,377 @@ export async function handleErpClientes(
 
     if (postAction === "create_web_order") {
       const orderIn = (payload.order || payload.pedido || payload) as AnyObj;
-      const nextNum = db.pedidosWeb.length + 1;
+      let maxOrderNum = 0;
+      for (const existing of db.pedidosWeb) {
+        const n = Math.max(Number(existing?.nroPedido || 0), Number(existing?.id || 0));
+        if (n > maxOrderNum) maxOrderNum = n;
+      }
+      const nextNum = maxOrderNum + 1;
       const { iso: todayIso, fmt: todayFmt, hora } = getArDateParts();
+
+      const rawClientId = Number(orderIn.cId ?? orderIn.clienteId ?? orderIn.clId ?? 0);
+      const rawClientCode = String(orderIn.clienteCodigo ?? orderIn.clCod ?? "").trim();
+      const matchedCli =
+        (rawClientId > 0
+          ? db.clientes.find((c: AnyObj) => Number(c?.id || 0) === rawClientId)
+          : null) ||
+        (rawClientCode
+          ? db.clientes.find((c: AnyObj) => String(c?.codigo || "") === rawClientCode)
+          : null);
+
+      const resolvedCid = Number(matchedCli?.id ?? rawClientId ?? 0);
+      const resolvedCliCode = String(matchedCli?.codigo ?? rawClientCode ?? "");
+      const resolvedCliName =
+        String(orderIn.clNo || orderIn.clienteNombre || matchedCli?.nombre || "CLIENTE WEB").trim();
+      const resolvedCliTel = String(
+        orderIn.clienteTel || orderIn.clTel || matchedCli?.celular || matchedCli?.telefono || ""
+      ).trim();
+      const cliDefaultAddr = matchedCli
+        ? [
+            [matchedCli.calle, matchedCli.numero].filter(Boolean).join(" ").trim(),
+            matchedCli.barrio ? `B° ${matchedCli.barrio}` : "",
+            matchedCli.localidad || "",
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : "";
+
+      const rawModalidad = toUpperUtf8(orderIn.modalidadEntrega || orderIn.tipoEntrega || "RETIRO_TIENDA");
+      const modalidadEntrega =
+        rawModalidad === "ENVIO_DOMICILIO" || rawModalidad === "ENVIO" || rawModalidad === "DOMICILIO"
+          ? "ENVIO_DOMICILIO"
+          : "RETIRO_TIENDA";
+      const direccionEntrega =
+        modalidadEntrega === "ENVIO_DOMICILIO"
+          ? String(orderIn.direccionEntrega || orderIn.domicilioEntrega || cliDefaultAddr || "").trim()
+          : "";
+
+      const rawFormaPago = toUpperUtf8(orderIn.formaPago || orderIn.medioPagoCode || "EFECTIVO");
+      const FORMA_PAGO_LABELS: Record<string, string> = {
+        EFECTIVO: "Efectivo",
+        TARJETA: "Tarjeta (Débito / Crédito)",
+        MERCADO_PAGO: "Mercado Pago / QR / Plataforma Online",
+        TRANSFERENCIA: "Transferencia Bancaria",
+        CUENTA_CORRIENTE: "Cuenta Corriente",
+      };
+      const formaPago = FORMA_PAGO_LABELS[rawFormaPago] ? rawFormaPago : "EFECTIVO";
+      const plataformaPago = String(orderIn.plataformaPago || (formaPago === "MERCADO_PAGO" ? "Mercado Pago" : "")).trim();
+      const formaPagoLabel =
+        String(orderIn.formaPagoLabel || orderIn.medioPago || FORMA_PAGO_LABELS[formaPago] || "A coordinar").trim();
+      const estadoPago = toUpperUtf8(orderIn.estadoPago || "PENDIENTE") || "PENDIENTE";
+      const orderNumFormatted = `WEB-${String(nextNum).padStart(5, "0")}`;
+
       const savedOrder: AnyObj = {
         ...orderIn,
-        id: orderIn.id ?? nextNum,
+        id: nextNum,
         nroPedido: nextNum,
-        numero: `WEB-${String(nextNum).padStart(5, "0")}`,
+        numero: orderNumFormatted,
+        cId: resolvedCid,
+        clienteId: resolvedCid,
+        clId: resolvedCid,
+        clienteCodigo: resolvedCliCode,
+        clNo: resolvedCliName,
+        clienteNombre: resolvedCliName,
+        clienteTel: resolvedCliTel,
+        clienteDomicilio: cliDefaultAddr,
+        modalidadEntrega,
+        direccionEntrega,
+        formaPago,
+        formaPagoLabel,
+        plataformaPago,
+        medioPago: formaPagoLabel,
+        estadoPago,
         fecha: orderIn.fecha || todayFmt,
         fechaIso: orderIn.fechaIso || todayIso,
         hora: orderIn.hora || hora,
         fechaHora: `${todayFmt} ${hora}`,
         createdAt: new Date().toISOString(),
         createdAtIso: new Date().toISOString(),
-        estado: orderIn.estado || "PENDIENTE",
+        updatedAt: new Date().toISOString(),
+        estado: "PENDIENTE",
         estadoDespacho: "PENDIENTE",
+        facturaNumero: "",
+        facturaUid: "",
+        historialEstados: [
+          {
+            estado: "PENDIENTE",
+            fechaHora: `${todayFmt} ${hora}`,
+            at: new Date().toISOString(),
+            por: resolvedCliName,
+            nota: "Pedido recibido desde Tienda Web",
+          },
+        ],
       };
+
+      // Buscar cajeros con caja abierta y WhatsApp registrado para notificar
+      const normalizeWaAr = (raw: string): string => {
+        let d = String(raw || "").replace(/\D/g, "");
+        if (!d) return "";
+        if (d.startsWith("00")) d = d.slice(2);
+        if (d.startsWith("0")) d = d.slice(1);
+        if (d.startsWith("549") && d.length >= 12) return d;
+        if (d.startsWith("54") && d.length >= 11) return `549${d.slice(2)}`;
+        if (d.length >= 10) return `549${d}`;
+        return d;
+      };
+
+      const openCajaCashiers: Array<{
+        username: string;
+        name: string;
+        cajaAbierta: string;
+        whatsapp: string;
+        whatsappIntl: string;
+      }> = [];
+      try {
+        const tenantUsers = await listTenantUsersFromDb(tenant);
+        for (const u of tenantUsers) {
+          if (!u || u.active === false) continue;
+          const cajaOpen = String(u.cajaAbierta || "").trim();
+          const waRaw = String(u.whatsapp || "").trim();
+          const waIntl = normalizeWaAr(waRaw);
+          if (cajaOpen && waIntl) {
+            openCajaCashiers.push({
+              username: u.username,
+              name: u.name || u.username,
+              cajaAbierta: cajaOpen,
+              whatsapp: waRaw,
+              whatsappIntl: waIntl,
+              waDigits: waIntl,
+            } as any);
+          }
+        }
+      } catch {
+        // continuar sin bloquear creación del pedido
+      }
+
+      // Construir resumen limpio de WhatsApp para el cajero
+      const itemsArr = Array.isArray(savedOrder.items) ? savedOrder.items : [];
+      const itemsText = itemsArr
+        .slice(0, 25)
+        .map((it: AnyObj) => {
+          const qty = Number(it.q ?? it.qty ?? it.cantidad ?? 1);
+          const name = String(it.n ?? it.nombre ?? "ARTICULO").trim();
+          const sub = Number(it.sub ?? it.subtotal ?? qty * Number(it.p ?? it.precioFinal ?? 0));
+          return `- ${qty}x ${name} ($ ${sub.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+        })
+        .join("\n");
+      const entregaTxt =
+        modalidadEntrega === "ENVIO_DOMICILIO"
+          ? `Envio a Domicilio${direccionEntrega ? ` (${direccionEntrega})` : ""}`
+          : "Retiro en Tienda";
+      const totalFmt = Number(savedOrder.total || 0).toLocaleString("es-AR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const waMessage = [
+        `*NUEVA COMPRA WEB ${orderNumFormatted}*`,
+        `*Comercio:* ${tenant.fantasy_name || tenant.business_name || "Casa Nueva"}`,
+        `*Cliente:* ${resolvedCliName}${resolvedCliCode ? ` (Cod. #${resolvedCliCode})` : ""}`,
+        resolvedCliTel ? `*Tel. Cliente:* ${resolvedCliTel}` : "",
+        `*Lista:* ${savedOrder.lp || "MINORISTA"}`,
+        `*Entrega:* ${entregaTxt}`,
+        `*Forma de Pago:* ${formaPagoLabel}`,
+        `*Total Estimado:* $ ${totalFmt}`,
+        savedOrder.ob ? `*Obs:* ${savedOrder.ob}` : "",
+        "",
+        "*Detalle:*",
+        itemsText || "- Ver detalle en ERP",
+        "",
+        "Ingresar a Caja POS o Gestion de Compras Web para facturar y despachar.",
+      ]
+        .filter((l) => l !== "")
+        .join("\n");
+
+      // Intentar envío automático por API si el tenant tiene Meta Cloud API, Twilio o Webhook configurado
+      let whatsappAutoSent = false;
+      let whatsappProvider = "";
+      const recipients = openCajaCashiers.map((c) => c.whatsappIntl).filter(Boolean);
+      if (recipients.length > 0) {
+        try {
+          const waFallback = buildCleanTenantSeed({ businessName: tenant.business_name }).docs
+            .whatsapp_cloud_db as AnyObj;
+          const { payload: waCloudDb } = await getTenantDoc<AnyObj>(
+            tenant,
+            "whatsapp_cloud_db",
+            waFallback
+          );
+          const metaToken = String(waCloudDb?.accessToken || "").trim();
+          const metaPhoneId = String(waCloudDb?.phoneNumberId || "").trim();
+          const twSid = String(db.fidelizacionConfig?.twilioAccountSid || "").trim();
+          const twToken = String(db.fidelizacionConfig?.twilioAuthToken || "").trim();
+          const twFrom = String(db.fidelizacionConfig?.twilioFromNumber || "").trim();
+          const webhookUrl = String(db.fidelizacionConfig?.webhookWhatsappUrl || "").trim();
+
+          const sendOne = async (toIntl: string): Promise<{ ok: boolean; provider: string }> => {
+            if (metaToken && metaPhoneId) {
+              try {
+                const res = await fetch(
+                  `https://graph.facebook.com/v20.0/${encodeURIComponent(metaPhoneId)}/messages`,
+                  {
+                    method: "POST",
+                    headers: {
+                      Authorization: `Bearer ${metaToken}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                      messaging_product: "whatsapp",
+                      to: toIntl,
+                      type: "text",
+                      text: { body: waMessage },
+                    }),
+                    signal: AbortSignal.timeout(4500),
+                  }
+                );
+                if (res.ok) return { ok: true, provider: "meta_cloud" };
+              } catch {
+                // intentar siguiente proveedor
+              }
+            }
+            if (twSid && twToken && twFrom) {
+              try {
+                const fromFmt = twFrom.startsWith("whatsapp:") ? twFrom : `whatsapp:+${twFrom.replace(/\D/g, "")}`;
+                const toFmt = `whatsapp:+${toIntl}`;
+                const formBody = new URLSearchParams({
+                  From: fromFmt,
+                  To: toFmt,
+                  Body: waMessage,
+                });
+                const basic = Buffer.from(`${twSid}:${twToken}`).toString("base64");
+                const res = await fetch(
+                  `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(twSid)}/Messages.json`,
+                  {
+                    method: "POST",
+                    headers: {
+                      Authorization: `Basic ${basic}`,
+                      "Content-Type": "application/x-www-form-urlencoded",
+                    },
+                    body: formBody.toString(),
+                    signal: AbortSignal.timeout(4500),
+                  }
+                );
+                if (res.ok) return { ok: true, provider: "twilio" };
+              } catch {
+                // intentar webhook
+              }
+            }
+            if (webhookUrl) {
+              try {
+                const res = await fetch(webhookUrl, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    phone: toIntl,
+                    message: waMessage,
+                    orderId: savedOrder.id,
+                    numero: orderNumFormatted,
+                    order: savedOrder,
+                  }),
+                  signal: AbortSignal.timeout(4500),
+                });
+                if (res.ok) return { ok: true, provider: "webhook" };
+              } catch {
+                // ignorar error de webhook
+              }
+            }
+            return { ok: false, provider: "" };
+          };
+
+          const results = await Promise.allSettled(recipients.map((r) => sendOne(r)));
+          for (const r of results) {
+            if (r.status === "fulfilled" && r.value.ok) {
+              whatsappAutoSent = true;
+              whatsappProvider = r.value.provider;
+              break;
+            }
+          }
+        } catch {
+          // no bloquear creación del pedido
+        }
+      }
+
+      savedOrder.whatsappAutoSent = whatsappAutoSent;
+      savedOrder.whatsappProvider = whatsappProvider;
+      savedOrder.openCajaCashiers = openCajaCashiers.map((c) => ({
+        username: c.username,
+        name: c.name,
+        cajaAbierta: c.cajaAbierta,
+        whatsapp: c.whatsapp,
+      }));
+
       db.pedidosWeb.unshift(savedOrder);
-      return commit("create_web_order", { order: savedOrder, pedido: savedOrder });
+      return commit("create_web_order", {
+        order: savedOrder,
+        pedido: savedOrder,
+        openCajaCashiers,
+        whatsappAutoSent,
+        whatsappProvider,
+      });
     }
 
-    if (postAction === "mark_web_order_dispatched") {
-      const orderId = String(payload.id || payload.orderId || "");
-      const found = db.pedidosWeb.find((o: AnyObj) => String(o.id) === orderId);
+    if (
+      postAction === "mark_web_order_dispatched" ||
+      postAction === "update_web_order_status"
+    ) {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
       if (found) {
-        found.estado = String(payload.estado || "DESPACHADO");
-        found.estadoDespacho = String(payload.estado || "DESPACHADO");
-        found.dispatchedAt = new Date().toISOString();
+        const nextEstado = toUpperUtf8(
+          payload.estado ||
+            (postAction === "mark_web_order_dispatched" ? "DESPACHADO" : found.estado || "PENDIENTE")
+        );
+        const { fmt: todayFmt, hora } = getArDateParts();
+        found.estado = nextEstado;
+        found.estadoDespacho =
+          nextEstado === "FACTURADO" || nextEstado === "DESPACHADO"
+            ? "DESPACHADO"
+            : nextEstado === "CANCELADO"
+              ? "CANCELADO"
+              : nextEstado;
+        if (payload.estadoPago) {
+          found.estadoPago = toUpperUtf8(payload.estadoPago);
+        }
+        if (payload.facturaNumero) {
+          found.facturaNumero = String(payload.facturaNumero).trim();
+        }
+        if (payload.facturaUid) {
+          found.facturaUid = String(payload.facturaUid).trim();
+        }
+        if (payload.notaInterna !== undefined) {
+          found.notaInterna = String(payload.notaInterna || "").trim();
+        }
+        if (payload.pausadoPor !== undefined) {
+          found.pausadoPor = String(payload.pausadoPor || "").trim();
+        }
+        found.updatedAt = new Date().toISOString();
+        found.updatedBy = String(payload.dispatchedBy || payload.updatedBy || actor || "Caja").trim();
+        if (nextEstado === "DESPACHADO" || nextEstado === "FACTURADO") {
+          found.dispatchedAt = found.dispatchedAt || new Date().toISOString();
+          found.dispatchedBy = found.updatedBy;
+          if (!found.estadoPago || found.estadoPago === "PENDIENTE") {
+            found.estadoPago = "PAGADO";
+          }
+        }
+        if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+        found.historialEstados.push({
+          estado: nextEstado,
+          fechaHora: `${todayFmt} ${hora}`,
+          at: new Date().toISOString(),
+          por: found.updatedBy,
+          nota: String(
+            payload.nota ||
+              (payload.facturaNumero ? `Facturado (${payload.facturaNumero})` : "")
+          ).trim(),
+        });
       }
-      return commit("mark_web_order_dispatched", { order: found });
+      return commit(postAction, {
+        order: found || null,
+        pedidosWeb: db.pedidosWeb,
+      });
     }
 
     if (postAction === "save_fidelizacion_config") {
@@ -3727,16 +4079,38 @@ export async function handleErpClientes(
       const pedidosCliente: AnyObj[] = [];
       for (const pw of db.pedidosWeb) {
         if (!pw) continue;
-        const pwCid = Number(pw.cId ?? pw.clienteId ?? 0);
-        const pwCod = String(pw.clienteCodigo || "");
-        if (pwCid === targetId || (targetCodigo && pwCod === targetCodigo)) {
-          pedidosCliente.push(pw);
+        const pwCid = Number(pw.cId ?? pw.clienteId ?? pw.clId ?? 0);
+        const pwCod = String(pw.clienteCodigo ?? pw.clCod ?? "");
+        const pwName = toUpperUtf8(pw.clNo ?? pw.clienteNombre ?? "");
+        const targetName = toUpperUtf8(clientObj.nombre || "");
+        if (
+          (pwCid > 0 && pwCid === targetId) ||
+          (targetCodigo && pwCod && pwCod === targetCodigo) ||
+          (!pwCid && !pwCod && targetName && pwName && pwName === targetName)
+        ) {
           const pwImp = round2(pw.total || 0);
           const pwNro = Number(pw.nroPedido ?? pw.id ?? 1) || 1;
+          const normalizedPw: AnyObj = {
+            ...pw,
+            id: pw.id ?? pwNro,
+            nroPedido: pwNro,
+            numero: pw.numero || `WEB-${String(pwNro).padStart(5, "0")}`,
+            modalidadEntrega: pw.modalidadEntrega || "RETIRO_TIENDA",
+            direccionEntrega: pw.direccionEntrega || "",
+            formaPago: pw.formaPago || "EFECTIVO",
+            formaPagoLabel: pw.formaPagoLabel || pw.medioPago || "A coordinar",
+            plataformaPago: pw.plataformaPago || "",
+            estadoPago: pw.estadoPago || "PENDIENTE",
+            estado: pw.estado || pw.estadoDespacho || "PENDIENTE",
+            estadoDespacho: pw.estadoDespacho || pw.estado || "PENDIENTE",
+            facturaNumero: pw.facturaNumero || "",
+            fechaHora: `${pw.fecha || ""}${pw.hora ? ` ${pw.hora}` : ""}`.trim() || pw.fechaHora || "",
+          };
+          pedidosCliente.push(normalizedPw);
           misCompras.push({
             uid: `WEB-${pw.id ?? pwNro}`,
             origen: "COMPRA WEB",
-            fechaHora: `${pw.fecha || ""}${pw.hora ? ` ${pw.hora}` : ""}`.trim() || pw.fechaHora || "",
+            fechaHora: normalizedPw.fechaHora,
             fechaIso: pw.fechaIso || "",
             isFiscal: false,
             estadoArca: "interno",
@@ -3745,7 +4119,7 @@ export async function handleErpClientes(
             tipo: `PEDIDO WEB #${pwNro}`,
             pv: "0000",
             nro: pwNro,
-            numero: `#${pwNro}`,
+            numero: normalizedPw.numero,
             codArca: "99",
             cae: "",
             caeVto: "",
@@ -3754,11 +4128,15 @@ export async function handleErpClientes(
             clienteCodigo: targetCodigo,
             clienteDoc: clientObj.nroDoc || "00.000.000",
             clienteRespIva: clientObj.respIva || "Consumidor Final",
-            clienteDomicilio: `${clientObj.calle || ""} ${clientObj.numero || ""}`.trim(),
+            clienteDomicilio: normalizedPw.direccionEntrega || `${clientObj.calle || ""} ${clientObj.numero || ""}`.trim(),
             clienteLocalidad: clientObj.localidad || defaultLoc,
             clienteTel: clientObj.celular || clientObj.telefono || "",
             clienteIibb: "",
-            medioPago: pw.medioPago || "A coordinar",
+            medioPago: normalizedPw.formaPagoLabel,
+            formaPago: normalizedPw.formaPago,
+            modalidadEntrega: normalizedPw.modalidadEntrega,
+            direccionEntrega: normalizedPw.direccionEntrega,
+            facturaNumero: normalizedPw.facturaNumero,
             importe: pwImp,
             subTotalBruto: pwImp,
             dtoPje: 0,
@@ -3768,7 +4146,7 @@ export async function handleErpClientes(
             itemsCount: Array.isArray(pw.items) ? pw.items.length : 0,
             items: Array.isArray(pw.items) ? pw.items : [],
             payment: [],
-            estado: pw.estado || "RECIBIDO",
+            estado: normalizedPw.estado,
           });
         }
       }

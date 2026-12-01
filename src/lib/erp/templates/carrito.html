@@ -1727,10 +1727,37 @@
         </div>
 
         <!-- ==============================================================
-             SECCIÓN 6: MIS COMPRAS (Tickets y Comprobantes Emitidos)
+             SECCIÓN 6: MIS COMPRAS (Pedidos Web + Tickets y Comprobantes)
              ============================================================== -->
         <div id="nx-subview-compras" class="nx-subview" hidden>
+          <!-- Control y seguimiento de Pedidos Web realizados -->
+          <div id="nx-web-orders-panel" class="nx-panel-box" style="margin-bottom:0.9rem;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+              <div>
+                <h4 style="margin:0; font-size:1rem; font-weight:800; color:var(--text-primary);">
+                  📦 Mis Pedidos Web Realizados
+                </h4>
+                <p style="margin:0.15rem 0 0; font-size:0.8rem; color:var(--text-secondary);">
+                  Seguimiento en tiempo real de tus pedidos online (estado, entrega y forma de pago).
+                </p>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span id="nx-web-orders-count-badge" style="font-size:0.76rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:999px; background:#fef3c7; color:#92400e;">0 pedidos</span>
+                <button type="button" id="btn-nx-refresh-web-orders" class="btn-outline-theme" style="padding:0.35rem 0.7rem; font-size:0.8rem;">
+                  🔄 Actualizar
+                </button>
+              </div>
+            </div>
+            <div id="nx-web-orders-list" class="nx-compact-list"></div>
+          </div>
+
           <div class="nx-panel-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+              <h4 style="margin:0; font-size:0.96rem; font-weight:800; color:var(--text-primary);">
+                🧾 Comprobantes y Tickets Emitidos
+              </h4>
+              <span id="nx-compras-counter-badge" style="font-size:0.76rem; color:var(--text-secondary); font-weight:600;"></span>
+            </div>
             <!-- Barra de avance simple (10 comprobantes por página) -->
             <div id="nx-compras-pager-top" class="catalog-results-bar" style="margin-bottom:0.75rem;" hidden></div>
 
@@ -2455,6 +2482,47 @@
         <div id="cart-items-container" class="cart-items-container"></div>
 
         <div class="cart-summary-box">
+          <!-- Modalidad de Entrega -->
+          <div class="form-field" style="margin-bottom:0.85rem;">
+            <label style="display:block; margin-bottom:0.45rem; font-weight:800;">Modalidad de Entrega</label>
+            <div id="cart-delivery-options" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0.55rem;">
+              <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.65rem 0.75rem; border:1.5px solid var(--gold-main, #c9971a); border-radius:10px; background:#fffbeb; cursor:pointer;">
+                <input type="radio" name="cart_delivery_mode" value="RETIRO_TIENDA" checked style="margin-top:0.2rem;" />
+                <span>
+                  <strong style="display:block; font-size:0.88rem; color:#1e293b;">🏪 Retiro en Tienda</strong>
+                  <small style="display:block; font-size:0.76rem; color:#64748b;">Retirás tu pedido por sucursal sin costo de envío.</small>
+                </span>
+              </label>
+              <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.65rem 0.75rem; border:1.5px solid var(--surface-border, #e2e8f0); border-radius:10px; background:#ffffff; cursor:pointer;">
+                <input type="radio" name="cart_delivery_mode" value="ENVIO_DOMICILIO" style="margin-top:0.2rem;" />
+                <span>
+                  <strong style="display:block; font-size:0.88rem; color:#1e293b;">🚚 Envío a Domicilio</strong>
+                  <small style="display:block; font-size:0.76rem; color:#64748b;">Entregamos en la dirección que nos indiques.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-field" id="cart-delivery-address-wrap" style="margin-bottom:0.85rem;" hidden>
+            <label for="cart-delivery-address">Dirección de Entrega (Calle, N°, Barrio, Localidad)</label>
+            <input type="text" id="cart-delivery-address" class="uppercase-input" placeholder="EJ: SAN MARTÍN 450, B° CENTRO, ALCIRA GIGENA" />
+          </div>
+
+          <!-- Forma de Pago -->
+          <div class="form-field" style="margin-bottom:0.85rem;">
+            <label for="cart-payment-method">Forma de Pago</label>
+            <select id="cart-payment-method" style="width:100%; padding:0.62rem 0.75rem; border:1px solid var(--surface-border, #cbd5e1); border-radius:8px; font-size:0.9rem; font-weight:600; background:#fff; color:#0f172a;">
+              <option value="EFECTIVO">💵 Efectivo (al retirar o al recibir)</option>
+              <option value="TARJETA">💳 Tarjeta de Débito / Crédito</option>
+              <option value="MERCADO_PAGO">📲 Mercado Pago / QR / Plataforma Online</option>
+              <option value="TRANSFERENCIA">🏦 Transferencia Bancaria</option>
+              <option value="CUENTA_CORRIENTE">📒 Cuenta Corriente</option>
+            </select>
+            <small id="cart-payment-hint" style="display:block; margin-top:0.35rem; font-size:0.77rem; color:#475569;">
+              Abonás en efectivo en caja al retirar o al recibir tu compra.
+            </small>
+          </div>
+
           <div class="form-field">
             <label for="cart-order-notes">Observaciones para la entrega o preparación del pedido</label>
             <input type="text" id="cart-order-notes" class="uppercase-input" placeholder="EJ: ENTREGAR POR LA MAÑANA / AVISAR AL LLEGAR" />
@@ -2480,6 +2548,30 @@
             ✅ Confirmar y Enviar Pedido
           </button>
         </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ==========================================
+       MODAL: CONFIRMACIÓN DE PEDIDO WEB ENVIADO
+       ========================================== -->
+  <dialog id="web-order-confirmed-dialog" class="store-dialog" closedby="any" aria-labelledby="web-order-confirmed-title">
+    <div class="dialog-card">
+      <header class="dialog-header">
+        <div>
+          <span class="promo-eyebrow">PEDIDO RECIBIDO EN CAJA</span>
+          <h3 id="web-order-confirmed-title">✅ ¡Tu Pedido Web fue Enviado!</h3>
+        </div>
+        <button type="button" class="dialog-close-btn" data-close-dialog="web-order-confirmed-dialog" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="dialog-body" id="web-order-confirmed-body" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
+      <footer class="dialog-footer" style="justify-content:flex-end; gap:0.55rem; flex-wrap:wrap;">
+        <a id="btn-confirmed-open-wa" href="#" target="_blank" rel="noopener noreferrer" class="btn-outline-theme" style="text-decoration:none; border-color:#16a34a; color:#15803d; font-weight:700;" hidden>
+          📲 Enviar por WhatsApp a Caja
+        </a>
+        <button type="button" class="btn-primary-theme" id="btn-confirmed-go-orders">
+          📦 Ver Mis Pedidos Web
+        </button>
       </footer>
     </div>
   </dialog>

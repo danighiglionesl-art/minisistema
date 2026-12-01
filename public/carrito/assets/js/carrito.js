@@ -1431,10 +1431,66 @@
     if (inlineTotalBadge) inlineTotalBadge.textContent = formatArs(totalAmount);
   };
 
+  const CART_PAYMENT_META = {
+    EFECTIVO: {
+      label: 'Efectivo',
+      hint: 'Abonás en efectivo en caja al retirar o al recibir tu compra.'
+    },
+    TARJETA: {
+      label: 'Tarjeta (Débito / Crédito)',
+      hint: 'Pagás con tarjeta de débito o crédito en caja o mediante terminal al entregar.'
+    },
+    MERCADO_PAGO: {
+      label: 'Mercado Pago / QR / Plataforma Online',
+      hint: 'Podés abonar con QR / Link de Pago de Mercado Pago o plataforma online al confirmar en caja.'
+    },
+    TRANSFERENCIA: {
+      label: 'Transferencia Bancaria',
+      hint: 'Transferís a la cuenta del comercio y compartís el comprobante para agilizar el despacho.'
+    },
+    CUENTA_CORRIENTE: {
+      label: 'Cuenta Corriente',
+      hint: 'Se imputa a tu Cuenta Corriente habilitada al facturar el pedido en caja.'
+    }
+  };
+
+  const syncCartCheckoutFieldsUi = () => {
+    const selectedMode =
+      document.querySelector('input[name="cart_delivery_mode"]:checked')?.value || 'RETIRO_TIENDA';
+    const addrWrap = document.getElementById('cart-delivery-address-wrap');
+    const addrInput = document.getElementById('cart-delivery-address');
+    document.querySelectorAll('#cart-delivery-options label').forEach((lbl) => {
+      const rad = lbl.querySelector('input[name="cart_delivery_mode"]');
+      const active = Boolean(rad && rad.checked);
+      lbl.style.borderColor = active ? 'var(--gold-main, #c9971a)' : 'var(--surface-border, #e2e8f0)';
+      lbl.style.background = active ? '#fffbeb' : '#ffffff';
+    });
+    if (addrWrap) {
+      addrWrap.hidden = selectedMode !== 'ENVIO_DOMICILIO';
+    }
+    if (addrInput && !addrInput.value.trim() && state.client) {
+      const defaultAddr = [
+        [state.client.calle || state.client.domicilio, state.client.numero].filter(Boolean).join(' ').trim(),
+        state.client.barrio ? `B° ${state.client.barrio}` : '',
+        state.client.localidad || ''
+      ]
+        .filter(Boolean)
+        .join(', ');
+      if (defaultAddr) addrInput.value = defaultAddr.toUpperCase();
+    }
+    const paySel = document.getElementById('cart-payment-method');
+    const payHint = document.getElementById('cart-payment-hint');
+    if (paySel && payHint) {
+      const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
+      payHint.textContent = meta.hint;
+    }
+  };
+
   const renderCartModal = () => {
     const container = document.getElementById('cart-items-container');
     const modalTotal = document.getElementById('cart-modal-total');
     if (!container || !modalTotal) return;
+    syncCartCheckoutFieldsUi();
 
     if (state.cart.length === 0) {
       container.innerHTML = `<div style="text-align:center; padding: 1.5rem; color: var(--text-secondary);">Tu carrito de compras está vacío.</div>`;
@@ -3921,6 +3977,21 @@
       renderCartModal();
     });
 
+    document.querySelectorAll('input[name="cart_delivery_mode"]').forEach((rad) => {
+      rad.addEventListener('change', () => syncCartCheckoutFieldsUi());
+    });
+    document.getElementById('cart-payment-method')?.addEventListener('change', () => {
+      syncCartCheckoutFieldsUi();
+    });
+    document.getElementById('btn-nx-refresh-web-orders')?.addEventListener('click', async () => {
+      await loadClientPortalData();
+      showToast('✅ Estado de tus pedidos web actualizado.');
+    });
+    document.getElementById('btn-confirmed-go-orders')?.addEventListener('click', () => {
+      document.getElementById('web-order-confirmed-dialog')?.close();
+      openClientPortalSection('compras');
+    });
+
     document.getElementById('btn-clear-cart')?.addEventListener('click', () => {
       state.cart = [];
       saveCart();
@@ -3940,21 +4011,47 @@
         return;
       }
 
+      const modalidadEntrega =
+        document.querySelector('input[name="cart_delivery_mode"]:checked')?.value || 'RETIRO_TIENDA';
+      const direccionEntrega = (document.getElementById('cart-delivery-address')?.value || '')
+        .trim()
+        .toUpperCase();
+      if (modalidadEntrega === 'ENVIO_DOMICILIO' && !direccionEntrega) {
+        if (feedback) {
+          feedback.textContent = 'Ingresá la dirección de entrega para el envío a domicilio.';
+          feedback.className = 'form-feedback is-error';
+          feedback.hidden = false;
+        }
+        document.getElementById('cart-delivery-address')?.focus();
+        return;
+      }
+
+      const formaPago = document.getElementById('cart-payment-method')?.value || 'EFECTIVO';
+      const payMeta = CART_PAYMENT_META[formaPago] || CART_PAYMENT_META.EFECTIVO;
+      const plataformaPago = formaPago === 'MERCADO_PAGO' ? 'Mercado Pago' : '';
+
       const itemsPayload = state.cart.map((item) => {
         const art = findAnyArticleById(item.id);
         const unitPrice = art ? getArticleUnitPrice(art) : 0;
         return {
           id: item.id,
+          artId: item.id,
           co: item.co,
+          c: item.co,
           no: item.no,
+          n: item.no,
           qty: item.qty,
+          q: item.qty,
           pu: unitPrice,
+          p: unitPrice,
           sub: unitPrice * item.qty
         };
       });
 
       const totalOrder = itemsPayload.reduce((acc, it) => acc + it.sub, 0);
       const notas = (document.getElementById('cart-order-notes')?.value || '').trim().toUpperCase();
+      const submitBtn = document.getElementById('btn-submit-order');
+      if (submitBtn) submitBtn.disabled = true;
 
       try {
         const res = await fetch(CLIENTES_API_URL, {
@@ -3963,9 +4060,19 @@
           body: JSON.stringify({
             action: 'create_web_order',
             order: {
+              cId: state.client.id,
+              clienteId: state.client.id,
               clId: state.client.id,
+              clienteCodigo: state.client.codigo || state.client.co || '',
               clNo: state.client.nombre || state.client.no,
+              clienteTel: state.client.celular || state.client.telefono || '',
               lp: getClientListaLabel(),
+              modalidadEntrega,
+              direccionEntrega: modalidadEntrega === 'ENVIO_DOMICILIO' ? direccionEntrega : '',
+              formaPago,
+              formaPagoLabel: payMeta.label,
+              plataformaPago,
+              medioPago: payMeta.label,
               items: itemsPayload,
               total: totalOrder,
               ob: notas
@@ -3982,56 +4089,141 @@
         renderCartModal();
         cartDialog?.close();
 
+        // Actualizar Mis Compras / Pedidos Web en el portal del cliente inmediatamente
+        loadClientPortalData().catch(() => {});
+
         const openCashiers = Array.isArray(data.openCajaCashiers) ? data.openCajaCashiers : [];
         const isMayoristaOrder = !STORE_BRAND.isPaseoAlberdi && (savedOrder.lp || getClientListaLabel()) === 'MAYORISTA';
+        const orderCodeLabel = savedOrder.numero || `WEB-${String(savedOrder.id || 1).padStart(5, '0')}`;
+        const entregaLine =
+          modalidadEntrega === 'ENVIO_DOMICILIO'
+            ? `Envio a Domicilio (${direccionEntrega})`
+            : 'Retiro en Tienda';
+        const lines = itemsPayload.map((it) => `- ${it.qty}x ${it.no} (#${it.co}) — ${formatArs(it.sub)}`);
+
+        let waHref = '';
+        let waBtnText = '📲 Enviar por WhatsApp a Caja';
+        let waNoticeHtml = '';
+
         if (isMayoristaOrder) {
           const waMay = getActiveStoreWhatsapp();
-          const lines = itemsPayload.map((it) => `• ${it.qty}x ${it.no} (#${it.co}) — ${formatArs(it.sub)}`);
           const waMsg = [
-            `📦 *NUEVO PEDIDO WEB MAYORISTA #${savedOrder.id}*`,
-            `👤 *Cliente:* ${savedOrder.clNo || 'CLIENTE MAYORISTA'}`,
-            `🏷️ *Lista:* MAYORISTA`,
-            `🛒 *Artículos:*`,
+            `*NUEVO PEDIDO WEB MAYORISTA ${orderCodeLabel}*`,
+            `*Cliente:* ${savedOrder.clNo || 'CLIENTE MAYORISTA'}`,
+            `*Lista:* MAYORISTA`,
+            `*Entrega:* ${entregaLine}`,
+            `*Forma de Pago:* ${payMeta.label}`,
+            `*Articulos:*`,
             ...lines,
-            `💰 *Total Pedido:* *${formatArs(totalOrder)}*`,
-            notas ? `📝 *Notas:* ${notas}` : ''
+            `*Total Estimado:* ${formatArs(totalOrder)}`,
+            notas ? `*Notas:* ${notas}` : ''
           ]
             .filter(Boolean)
             .join('\n');
-          try {
-            window.open(`https://wa.me/${waMay.digits}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener,noreferrer');
-          } catch (_e) {}
-          showToast(`✅ ¡Pedido Mayorista #${savedOrder.id} enviado y notificado al ${waMay.channelLabel} (${waMay.display})!`);
-        } else if (openCashiers.length > 0 && openCashiers[0].waDigits) {
+          waHref = `https://api.whatsapp.com/send?phone=${waMay.digits}&text=${encodeURIComponent(waMsg)}`;
+          waBtnText = `📲 Enviar por WhatsApp (${waMay.channelLabel})`;
+        } else if (openCashiers.length > 0) {
           const primaryCashier = openCashiers[0];
-          const rawDigits = String(primaryCashier.waDigits).replace(/\D/g, '');
-          const intlPhone = rawDigits.startsWith('54') ? rawDigits : `549${rawDigits.replace(/^0+/, '')}`;
-          const lines = itemsPayload.map((it) => `• ${it.qty}x ${it.no} (#${it.co}) — ${formatArs(it.sub)}`);
-          const waMsg = [
-            `📦 *NUEVA VENTA WEB #${savedOrder.id} — LISTA PARA DESPACHAR*`,
-            `👤 *Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
-            `🏷️ *Lista:* ${savedOrder.lp || 'MINORISTA'}`,
-            `🖥️ *Caja Abierta:* ${(primaryCashier.cajaAbierta || 'CAJA').toUpperCase()} (${primaryCashier.name})`,
-            `🛒 *Artículos:*`,
-            ...lines,
-            `💰 *Total Pedido:* *${formatArs(totalOrder)}*`,
-            notas ? `📝 *Notas:* ${notas}` : ''
-          ]
-            .filter(Boolean)
-            .join('\n');
-          try {
-            window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener,noreferrer');
-          } catch (_e) {}
-          showToast(`✅ ¡Pedido #${savedOrder.id} enviado y notificado al WhatsApp de ${primaryCashier.name} para despachar!`);
+          const rawDigits = String(
+            primaryCashier.whatsappIntl || primaryCashier.waDigits || primaryCashier.whatsapp || ''
+          ).replace(/\D/g, '');
+          const intlPhone = rawDigits
+            ? rawDigits.startsWith('549')
+              ? rawDigits
+              : rawDigits.startsWith('54')
+                ? `549${rawDigits.slice(2)}`
+                : `549${rawDigits.replace(/^0+/, '')}`
+            : '';
+          if (intlPhone) {
+            const waMsg = [
+              `*NUEVA VENTA WEB ${orderCodeLabel} - LISTA PARA DESPACHAR*`,
+              `*Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
+              `*Lista:* ${savedOrder.lp || 'MINORISTA'}`,
+              `*Caja Abierta:* ${(primaryCashier.cajaAbierta || 'CAJA').toUpperCase()} (${primaryCashier.name})`,
+              `*Entrega:* ${entregaLine}`,
+              `*Forma de Pago:* ${payMeta.label}`,
+              `*Articulos:*`,
+              ...lines,
+              `*Total Estimado:* ${formatArs(totalOrder)}`,
+              notas ? `*Notas:* ${notas}` : ''
+            ]
+              .filter(Boolean)
+              .join('\n');
+            waHref = `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(waMsg)}`;
+            waBtnText = `📲 Avisar por WhatsApp a ${primaryCashier.name}`;
+          }
+          if (data.whatsappAutoSent) {
+            waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem; font-weight:600;">✅ Notificación automática enviada al WhatsApp de Caja (${escapeHtml(primaryCashier.name)}).</div>`;
+          } else {
+            waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; font-size:0.82rem;">🔔 Tu pedido ya ingresó en pantalla de <strong>${escapeHtml((primaryCashier.cajaAbierta || 'Caja 1').toUpperCase())}</strong> (${escapeHtml(primaryCashier.name)}). Si deseás, también podés avisar por WhatsApp con el botón de abajo.</div>`;
+          }
         } else {
-          showToast(`✅ ¡Pedido #${savedOrder.id} enviado con éxito a ${STORE_BRAND.fullName}!`);
+          const waStore = getActiveStoreWhatsapp();
+          if (waStore && waStore.digits) {
+            const waMsg = [
+              `*NUEVA COMPRA WEB ${orderCodeLabel}*`,
+              `*Cliente:* ${savedOrder.clNo || 'CLIENTE WEB'}`,
+              `*Entrega:* ${entregaLine}`,
+              `*Forma de Pago:* ${payMeta.label}`,
+              `*Articulos:*`,
+              ...lines,
+              `*Total Estimado:* ${formatArs(totalOrder)}`,
+              notas ? `*Notas:* ${notas}` : ''
+            ]
+              .filter(Boolean)
+              .join('\n');
+            waHref = `https://api.whatsapp.com/send?phone=${waStore.digits}&text=${encodeURIComponent(waMsg)}`;
+            waBtnText = '📲 Compartir Pedido por WhatsApp';
+          }
+          waNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido quedó registrado en el panel de <strong>Gestión de Compras Web</strong> y podés seguir su estado en <strong>Mis Compras</strong>.</div>`;
         }
+
+        const confDialog = document.getElementById('web-order-confirmed-dialog');
+        const confBody = document.getElementById('web-order-confirmed-body');
+        const confWaBtn = document.getElementById('btn-confirmed-open-wa');
+        if (confDialog && confBody) {
+          confBody.innerHTML = `
+            <div style="padding:0.8rem 0.9rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; display:grid; gap:0.35rem; font-size:0.88rem;">
+              <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+                <span style="color:#64748b;">N° de Pedido:</span>
+                <strong style="color:#0f172a;">${escapeHtml(orderCodeLabel)}</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+                <span style="color:#64748b;">Entrega:</span>
+                <strong style="color:#0f172a; text-align:right;">${escapeHtml(modalidadEntrega === 'ENVIO_DOMICILIO' ? `🚚 Envío a Domicilio` : `🏪 Retiro en Tienda`)}</strong>
+              </div>
+              ${modalidadEntrega === 'ENVIO_DOMICILIO' && direccionEntrega ? `<div style="font-size:0.8rem; color:#475569; text-align:right;">📍 ${escapeHtml(direccionEntrega)}</div>` : ''}
+              <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+                <span style="color:#64748b;">Forma de Pago:</span>
+                <strong style="color:#0f172a; text-align:right;">${escapeHtml(payMeta.label)}</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; gap:0.5rem; padding-top:0.4rem; margin-top:0.2rem; border-top:1px dashed #cbd5e1;">
+                <span style="color:#475569; font-weight:700;">Total Estimado:</span>
+                <strong style="color:#15803d; font-size:1.05rem;">${formatArs(totalOrder)}</strong>
+              </div>
+            </div>
+            ${waNoticeHtml}
+          `;
+          if (confWaBtn) {
+            if (waHref) {
+              confWaBtn.href = waHref;
+              confWaBtn.textContent = waBtnText;
+              confWaBtn.hidden = false;
+            } else {
+              confWaBtn.hidden = true;
+            }
+          }
+          confDialog.showModal();
+        }
+        showToast(`✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`);
       } catch (err) {
         if (feedback) {
           feedback.textContent = err.message || 'Error al enviar el pedido.';
           feedback.className = 'form-feedback is-error';
           feedback.hidden = false;
         }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
 
@@ -4335,6 +4527,7 @@
         state.portalData.movimientosFidelizacion = Array.isArray(data.movimientosFidelizacion)
           ? data.movimientosFidelizacion
           : [];
+        state.portalData.pedidosWeb = Array.isArray(data.pedidosWeb) ? data.pedidosWeb : [];
         state.portalData.misCompras = Array.isArray(data.misCompras) ? data.misCompras : [];
         state.portalData.ticketsSoyCajero = Array.isArray(data.ticketsSoyCajero) ? data.ticketsSoyCajero : [];
         if (data.nextSoyCajeroCode) {
@@ -6361,7 +6554,98 @@
     `;
   };
 
+  const getWebOrderStatusMeta = (rawEstado) => {
+    const est = String(rawEstado || 'PENDIENTE').toUpperCase();
+    if (est === 'FACTURADO' || est === 'DESPACHADO') {
+      return { label: est === 'FACTURADO' ? '🟢 Facturado y Despachado' : '🟢 Despachado', bg: '#dcfce7', color: '#166534' };
+    }
+    if (est === 'EN_PREPARACION') {
+      return { label: '🔵 En Preparación', bg: '#dbeafe', color: '#1d4ed8' };
+    }
+    if (est === 'LISTO_RETIRO') {
+      return { label: '🟣 Listo para Retirar', bg: '#f3e8ff', color: '#7e22ce' };
+    }
+    if (est === 'EN_CAMINO') {
+      return { label: '🚚 En Camino', bg: '#e0f2fe', color: '#0369a1' };
+    }
+    if (est === 'CANCELADO') {
+      return { label: '🔴 Cancelado', bg: '#fee2e2', color: '#b91c1c' };
+    }
+    return { label: '🟠 Recibido / En Caja', bg: '#fef3c7', color: '#92400e' };
+  };
+
+  const renderPortalWebOrdersSection = () => {
+    const listEl = document.getElementById('nx-web-orders-list');
+    const countBadge = document.getElementById('nx-web-orders-count-badge');
+    if (!listEl) return;
+
+    const webOrders = Array.isArray(state.portalData?.pedidosWeb) ? state.portalData.pedidosWeb : [];
+    if (countBadge) {
+      countBadge.textContent =
+        webOrders.length === 1 ? '1 pedido web' : `${webOrders.length} pedidos web`;
+    }
+
+    if (webOrders.length === 0) {
+      listEl.innerHTML = `
+        <div style="text-align:center; padding:1.1rem 0.75rem; color:#71717a; font-size:0.86rem;">
+          Todavía no realizaste compras desde el Carrito Web. Cuando envíes un pedido, podrás controlar aquí su estado, entrega y factura.
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = webOrders
+      .map((pw) => {
+        const st = getWebOrderStatusMeta(pw.estado || pw.estadoDespacho);
+        const codeLabel = pw.numero || `WEB-${String(pw.nroPedido || pw.id || 1).padStart(5, '0')}`;
+        const entregaBadge =
+          String(pw.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
+            ? `🚚 Envío a Domicilio${pw.direccionEntrega ? ` · ${pw.direccionEntrega}` : ''}`
+            : '🏪 Retiro en Tienda';
+        const pagoLabel = pw.formaPagoLabel || pw.medioPago || 'A coordinar';
+        const items = Array.isArray(pw.items) ? pw.items : [];
+        const itemsHtml = items
+          .map((it) => {
+            const qty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+            const name = it.no || it.n || it.nombre || 'ARTÍCULO';
+            const sub = Number(it.sub ?? it.subtotal ?? qty * Number(it.pu ?? it.p ?? 0));
+            return `<li style="display:flex; justify-content:space-between; gap:0.5rem; padding:0.25rem 0; border-bottom:1px dashed #e2e8f0; font-size:0.8rem;">
+              <span><strong>${qty}x</strong> ${escapeHtml(name)}</span>
+              <span style="font-family:var(--font-mono); white-space:nowrap;">${formatArs(sub)}</span>
+            </li>`;
+          })
+          .join('');
+        return `
+          <div class="nx-compact-card" style="display:flex; flex-direction:column; gap:0.5rem; padding:0.85rem; border:1px solid #e2e8f0; border-radius:12px; background:#fff;">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:0.95rem; color:#0f172a;">${escapeHtml(codeLabel)}</strong>
+                <span style="display:block; font-size:0.78rem; color:#64748b;">📅 ${escapeHtml(pw.fechaHora || pw.fecha || '')}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <span style="font-size:0.75rem; font-weight:800; padding:0.24rem 0.65rem; border-radius:999px; background:${st.bg}; color:${st.color};">
+                  ${st.label}
+                </span>
+                <strong style="font-family:var(--font-mono); font-size:0.98rem; color:#15803d;">${formatArs(pw.total || 0)}</strong>
+              </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.45rem 0.9rem; font-size:0.8rem; color:#334155;">
+              <span>${escapeHtml(entregaBadge)}</span>
+              <span>💳 ${escapeHtml(pagoLabel)}</span>
+              ${pw.facturaNumero ? `<span style="color:#15803d; font-weight:700;">🧾 Comprobante: ${escapeHtml(pw.facturaNumero)}</span>` : ''}
+            </div>
+            ${pw.ob ? `<div style="font-size:0.78rem; color:#475569; background:#f8fafc; padding:0.35rem 0.55rem; border-radius:6px;">📝 ${escapeHtml(pw.ob)}</div>` : ''}
+            <details style="font-size:0.8rem;">
+              <summary style="cursor:pointer; font-weight:700; color:#92400e;">Ver detalle de artículos (${items.length})</summary>
+              <ul style="list-style:none; margin:0.45rem 0 0; padding:0;">${itemsHtml || '<li style="color:#64748b;">Sin artículos detallados.</li>'}</ul>
+            </details>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
   const renderPortalComprasSection = () => {
+    renderPortalWebOrdersSection();
     const listEl = document.getElementById('nx-compras-list');
     const badgeEl = document.getElementById('nx-compras-counter-badge');
     const pagerTop = document.getElementById('nx-compras-pager-top');
