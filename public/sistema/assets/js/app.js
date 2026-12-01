@@ -13867,22 +13867,6 @@ function initApp() {
       }
     }
 
-    const posWaBadge = document.getElementById('pos-whatsapp-dispatch-badge');
-    if (posWaBadge) {
-      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-      const userWa = (ADMIN_DIRECTORY[uKey]?.whatsapp || STATE.currentUser?.whatsapp || '').trim();
-      const activeApForCurCaja = typeof getActiveTurnoAperturaForCaja === 'function'
-        ? getActiveTurnoAperturaForCaja(STATE.activeCajaId || 'caja1')
-        : null;
-      const isMyOpenCaja = isPosCajaOpen && activeApForCurCaja && isAperturaOwnedByUser(activeApForCurCaja);
-      if (isMyOpenCaja && userWa) {
-        posWaBadge.textContent = `📲 Avisos Ventas Web activos a tu WhatsApp (${userWa})`;
-        posWaBadge.hidden = false;
-      } else {
-        posWaBadge.hidden = true;
-      }
-    }
-
     updateTopbarModuleState(targetId);
     if (isPosCajaOpen || targetId === 'sec-atajos' || targetId === 'sec-menu-facturacion') {
       if (typeof syncGlobalAtajosFromServer === 'function') {
@@ -15797,6 +15781,9 @@ function initApp() {
     updateFactLetraAndNumber();
     renderCajaPosView();
     renderFactItemsAndTotals();
+    if (typeof window.refreshPosWebOrderUiState === 'function') {
+      window.refreshPosWebOrderUiState();
+    }
 
     if (!skipClubPrevio) {
       openClubPrevioScreen(cajaId);
@@ -36995,10 +36982,10 @@ function initApp() {
   });
 
   // =========================================================================
-  // CIRCUITO DE VENTAS WEB: CAJA POS + WHATSAPP + GESTIÓN DE COMPRAS WEB
+  // CIRCUITO DE VENTAS WEB: CAJA 1 / DERIVACIÓN A CAJA 2 Y 3 + GESTIÓN DE COMPRAS WEB
   // =========================================================================
   let openCajaWebWatcherTimer = null;
-  let lastSeenWebOrderId = null;
+  let lastSeenWebOrderSigByCaja = {};
   let activePendingDispatchOrder = null;
   const pausedWebOrderIds = new Set();
 
@@ -37033,10 +37020,29 @@ function initApp() {
     return String(order?.formaPagoLabel || order?.medioPago || 'Efectivo / A coordinar').trim();
   }
 
+  function getWebOrderAssignedCaja(order) {
+    const raw = String(order?.cajaAsignada || 'caja1').trim().toLowerCase();
+    if (raw === 'caja2' || raw === 'caja3') return raw;
+    return 'caja1';
+  }
+
+  function formatWebOrderCajaLabel(cajaId) {
+    const cid = String(cajaId || 'caja1').trim().toLowerCase();
+    if (cid === 'caja2') return 'Caja 2';
+    if (cid === 'caja3') return 'Caja 3';
+    return 'Caja 1';
+  }
+
   function isWebOrderPendingDispatch(order) {
     if (!order) return false;
     const est = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
     return est !== 'DESPACHADO' && est !== 'FACTURADO' && est !== 'CANCELADO';
+  }
+
+  function isWebOrderAssignedToCaja(order, cajaId) {
+    const targetCaja = String(cajaId || 'caja1').trim().toLowerCase();
+    if (targetCaja !== 'caja1' && targetCaja !== 'caja2' && targetCaja !== 'caja3') return false;
+    return getWebOrderAssignedCaja(order) === targetCaja;
   }
 
   function getSortedWebOrders(list) {
@@ -37045,44 +37051,6 @@ function initApp() {
       const nb = Math.max(Number(b?.nroPedido || 0), Number(b?.id || 0));
       return nb - na;
     });
-  }
-
-  function buildWhatsappDispatchUrlForOrder(order, userProfile) {
-    const intlPhone = normalizeWaPhoneAr(userProfile?.whatsapp || '');
-    if (!intlPhone) return null;
-    const cajaCfg = CAJAS_CONFIG[STATE.activeCajaId || 'caja1'];
-    const itemsLines = Array.isArray(order.items)
-      ? order.items.map((it) => {
-          const qty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
-          const name = String(it.no || it.n || it.nombre || 'ARTICULO').trim();
-          const code = String(it.co || it.c || '').trim();
-          const sub = Number(it.sub ?? it.subtotal ?? qty * Number(it.pu ?? it.p ?? 0));
-          return `- ${qty}x ${name}${code ? ` (#${code})` : ''} - $ ${formatArs(sub)}`;
-        })
-      : [];
-    const envioLineWa =
-      String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
-        ? order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0
-          ? `*Costo de Envio:* GRATIS (100% bonificado${order.envioMotivoBonificacion ? ` - ${order.envioMotivoBonificacion}` : ''})`
-          : `*Costo de Envio:* $ ${formatArs(order.costoEnvio || 0)}`
-        : '';
-    const text = [
-      `*AVISO DE VENTA WEB ${formatWebOrderCode(order)} - DESPACHAR DESDE ${(cajaCfg?.nombre || 'CAJA').toUpperCase()}*`,
-      `*Cajero:* ${userProfile.name || userProfile.username} (@${userProfile.username || ''})`,
-      `*Cliente Web:* ${order.clNo || order.clienteNombre || 'CLIENTE WEB'} (${order.lp || 'MINORISTA'})`,
-      order.clienteTel ? `*Tel. Cliente:* ${order.clienteTel}` : '',
-      `*Fecha/Hora:* ${order.fechaHora || todayFormatted()}`,
-      `*Entrega:* ${formatWebOrderDeliveryLabel(order)}`,
-      envioLineWa,
-      `*Forma de Pago:* ${formatWebOrderPaymentLabel(order)}`,
-      '*Articulos para preparar y despachar:*',
-      ...itemsLines,
-      `*Total Estimado:* $ ${formatArs(order.total || 0)}`,
-      order.ob ? `*Observaciones:* ${order.ob}` : ''
-    ]
-      .filter(Boolean)
-      .join('\n');
-    return `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(text)}`;
   }
 
   function buildWhatsappClientUrlForOrder(order) {
@@ -37124,8 +37092,14 @@ function initApp() {
     const activeBar = document.getElementById('pos-web-order-active-bar');
     const activeTitle = document.getElementById('pos-web-active-title');
     const activeMeta = document.getElementById('pos-web-active-meta');
+    const btnActiveCaja2 = document.getElementById('btn-pos-web-active-send-caja2');
+    const btnActiveCaja3 = document.getElementById('btn-pos-web-active-send-caja3');
 
-    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(isWebOrderPendingDispatch);
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const isCaja1 = curCajaId === 'caja1';
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(
+      (o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId)
+    );
     const activeId = STATE.activeWebOrderForPos?.id ? String(STATE.activeWebOrderForPos.id) : '';
 
     if (activeBar) {
@@ -37137,6 +37111,8 @@ function initApp() {
         if (activeMeta) {
           activeMeta.textContent = `${formatWebOrderDeliveryLabel(ord)} · Pago: ${formatWebOrderPaymentLabel(ord)} · Total estimado: $ ${formatArs(ord.total || 0)} (Al emitir el comprobante se marcará automáticamente como Despachado)`;
         }
+        if (btnActiveCaja2) btnActiveCaja2.hidden = !isCaja1;
+        if (btnActiveCaja3) btnActiveCaja3.hidden = !isCaja1;
         activeBar.hidden = false;
       } else {
         activeBar.hidden = true;
@@ -37161,8 +37137,8 @@ function initApp() {
           const nextOrd = pausedPending[0] || otherPending[0];
           pausedText.textContent =
             waitingCount === 1
-              ? `📦 Pedido Web ${formatWebOrderCode(nextOrd)} (${nextOrd.clNo || 'Cliente'}) en espera · Prioridad presencial activa.`
-              : `📦 Tenés ${waitingCount} pedidos web en espera para retomar cuando liberes la caja.`;
+              ? `📦 Pedido Web ${formatWebOrderCode(nextOrd)} (${nextOrd.clNo || 'Cliente'}) en espera en ${formatWebOrderCajaLabel(curCajaId)} · Prioridad presencial activa.`
+              : `📦 Tenés ${waitingCount} pedidos web en espera en ${formatWebOrderCajaLabel(curCajaId)} para retomar cuando liberes la caja.`;
         }
         pausedPill.hidden = false;
       } else {
@@ -37177,7 +37153,14 @@ function initApp() {
     const titleEl = document.getElementById('pos-web-dispatch-title');
     const detailEl = document.getElementById('pos-web-dispatch-detail');
     const metaEl = document.getElementById('pos-web-dispatch-meta');
+    const btnSendCaja2 = document.getElementById('btn-pos-web-send-caja2');
+    const btnSendCaja3 = document.getElementById('btn-pos-web-send-caja3');
+    const btnReturnCaja1 = document.getElementById('btn-pos-web-return-caja1');
     if (!banner || !order) return;
+
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const isCaja1 = curCajaId === 'caja1';
+    const isDerivada = !isCaja1 && String(order.derivadoDesdeCaja || '').trim();
 
     activePendingDispatchOrder = order;
     const itemCount = Array.isArray(order.items)
@@ -37186,10 +37169,14 @@ function initApp() {
     const extraCountTxt = totalPendingCount > 1 ? ` · (+${totalPendingCount - 1} pendiente/s más)` : '';
 
     if (titleEl) {
-      titleEl.textContent = `📦 Nueva Compra Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE WEB'}${extraCountTxt}`;
+      const prefix = isDerivada
+        ? `📥 Pedido Web Derivado desde ${formatWebOrderCajaLabel(order.derivadoDesdeCaja)} · `
+        : '📦 Nueva Compra Web ';
+      titleEl.textContent = `${prefix}${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE WEB'}${extraCountTxt}`;
     }
     if (detailEl) {
-      detailEl.textContent = `${itemCount} unidad(es) · Total estimado: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}${order.ob ? ` · Obs: ${order.ob}` : ''}`;
+      const derivedNote = isDerivada && order.derivadoPor ? ` · Enviado por ${order.derivadoPor}` : '';
+      detailEl.textContent = `${itemCount} unidad(es) · Total estimado: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}${derivedNote}${order.ob ? ` · Obs: ${order.ob}` : ''}`;
     }
     if (metaEl) {
       const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
@@ -37199,7 +37186,63 @@ function initApp() {
           : '';
       metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}${paidTag}`;
     }
+    if (btnSendCaja2) btnSendCaja2.hidden = !isCaja1;
+    if (btnSendCaja3) btnSendCaja3.hidden = !isCaja1;
+    if (btnReturnCaja1) btnReturnCaja1.hidden = isCaja1;
     banner.hidden = false;
+  }
+
+  async function assignWebOrderToCaja(order, targetCajaId, options = {}) {
+    if (!order || !order.id) return false;
+    const cleanTarget = String(targetCajaId || '').trim().toLowerCase();
+    if (cleanTarget !== 'caja1' && cleanTarget !== 'caja2' && cleanTarget !== 'caja3') return false;
+    const fromCajaId = String(options.fromCajaId || STATE.activeCajaId || getWebOrderAssignedCaja(order) || 'caja1').trim().toLowerCase();
+    const actorName = STATE.currentUser?.name || STATE.currentUser?.username || 'Caja';
+
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'assign_web_order_caja',
+          orderId: order.id,
+          cajaAsignada: cleanTarget,
+          derivadoDesdeCaja: fromCajaId,
+          derivadoPor: actorName,
+          dispatchedBy: actorName,
+          nota: `Derivado desde ${formatWebOrderCajaLabel(fromCajaId)} a ${formatWebOrderCajaLabel(cleanTarget)} para envío y facturación`
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.ok) {
+        alert((data && (data.message || data.error)) || `No se pudo enviar el pedido a ${formatWebOrderCajaLabel(cleanTarget)}.`);
+        return false;
+      }
+      if (Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      pausedWebOrderIds.delete(String(order.id));
+      if (options.clearActivePos && STATE.activeWebOrderForPos && String(STATE.activeWebOrderForPos.id) === String(order.id)) {
+        STATE.activeWebOrderForPos = null;
+        resetInvoiceToDefaults();
+      }
+      if (activePendingDispatchOrder && String(activePendingDispatchOrder.id) === String(order.id)) {
+        activePendingDispatchOrder = null;
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (!options.silent) {
+        alert(
+          `✅ Pedido Web ${formatWebOrderCode(order)} enviado a ${formatWebOrderCajaLabel(cleanTarget)} para envío y facturación.\n\nYa aparece automáticamente en la pantalla de ${formatWebOrderCajaLabel(cleanTarget)}.`
+        );
+      }
+      return true;
+    } catch {
+      alert(`Error de conexión al enviar el pedido a ${formatWebOrderCajaLabel(cleanTarget)}.`);
+      return false;
+    }
   }
 
   async function takeWebOrderIntoPosBilling(order) {
@@ -37374,6 +37417,37 @@ function initApp() {
     }
   });
 
+  document.getElementById('btn-pos-web-send-caja2')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja2', { fromCajaId: 'caja1' });
+  });
+
+  document.getElementById('btn-pos-web-send-caja3')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja3', { fromCajaId: 'caja1' });
+  });
+
+  document.getElementById('btn-pos-web-return-caja1')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja1', {
+      fromCajaId: STATE.activeCajaId || 'caja2'
+    });
+  });
+
+  document.getElementById('btn-pos-web-active-send-caja2')?.addEventListener('click', async () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (!activeOrd) return;
+    await assignWebOrderToCaja(activeOrd, 'caja2', { fromCajaId: 'caja1', clearActivePos: true });
+    focusFirstCodeInput();
+  });
+
+  document.getElementById('btn-pos-web-active-send-caja3')?.addEventListener('click', async () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (!activeOrd) return;
+    await assignWebOrderToCaja(activeOrd, 'caja3', { fromCajaId: 'caja1', clearActivePos: true });
+    focusFirstCodeInput();
+  });
+
   document.getElementById('btn-pos-web-defer')?.addEventListener('click', () => {
     if (activePendingDispatchOrder?.id) {
       pausedWebOrderIds.add(String(activePendingDispatchOrder.id));
@@ -37393,7 +37467,10 @@ function initApp() {
   });
 
   document.getElementById('btn-pos-web-resume-paused')?.addEventListener('click', () => {
-    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(isWebOrderPendingDispatch);
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(
+      (o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId)
+    );
     const nextOrd =
       pendingOrders.find((o) => pausedWebOrderIds.has(String(o.id))) || pendingOrders[0];
     if (nextOrd) {
@@ -37403,30 +37480,6 @@ function initApp() {
 
   document.getElementById('btn-pos-web-open-gestion')?.addEventListener('click', () => {
     switchSection('sec-carrito-gestion-compras');
-  });
-
-  document.getElementById('btn-pos-web-open-wa')?.addEventListener('click', () => {
-    const profile = getActiveUserProfile();
-    if (!profile) return;
-    if (!profile.whatsapp) {
-      switchSection('sec-perfil-usuario');
-      document.getElementById('perfil-whatsapp')?.focus();
-      return;
-    }
-    const order = activePendingDispatchOrder || {
-      id: (STATE.pedidosWeb?.length || 1),
-      clNo: 'CLIENTE CARRITO WEB',
-      lp: 'MINORISTA',
-      modalidadEntrega: 'RETIRO_TIENDA',
-      formaPagoLabel: 'Efectivo',
-      fechaHora: todayFormatted(),
-      total: 15400,
-      items: [{ qty: 2, co: '00001', no: 'PRODUCTO PEDIDO WEB', sub: 15400 }]
-    };
-    const waUrl = buildWhatsappDispatchUrlForOrder(order, profile);
-    if (waUrl) {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-    }
   });
 
   document.getElementById('btn-pos-web-mark-dispatched')?.addEventListener('click', async () => {
@@ -37456,39 +37509,6 @@ function initApp() {
     refreshPosWebOrderUiState();
   });
 
-  document.getElementById('btn-perfil-test-wa-dispatch')?.addEventListener('click', () => {
-    const alertEl = document.getElementById('perfil-datos-alert');
-    if (alertEl) alertEl.hidden = true;
-    const rawWa = (document.getElementById('perfil-whatsapp')?.value || '').trim();
-    if (!rawWa) {
-      if (alertEl) {
-        alertEl.textContent = 'Ingresá primero tu número de WhatsApp para probar el aviso de despacho de Venta Web.';
-        alertEl.hidden = false;
-      }
-      document.getElementById('perfil-whatsapp')?.focus();
-      return;
-    }
-    const profile = Object.assign({}, getActiveUserProfile() || {}, { whatsapp: rawWa });
-    const sampleOrder = {
-      id: (STATE.pedidosWeb?.length || 0) + 1,
-      clNo: 'CLIENTE DEMO CARRITO WEB',
-      lp: 'MINORISTA',
-      modalidadEntrega: 'ENVIO_DOMICILIO',
-      direccionEntrega: 'SAN MARTIN 450, CENTRO',
-      formaPagoLabel: 'Mercado Pago / QR / Plataforma Online',
-      fechaHora: `${todayFormatted()} ${new Date().toTimeString().slice(0, 5)}`,
-      total: 18500,
-      items: [
-        { qty: 2, co: '00105', no: 'ARTICULO DE PRUEBA VENTA WEB', sub: 18500 }
-      ],
-      ob: 'PRUEBA DE NOTIFICACION CON CAJA ABIERTA PARA DESPACHO'
-    };
-    const waUrl = buildWhatsappDispatchUrlForOrder(sampleOrder, profile);
-    if (waUrl) {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-    }
-  });
-
   async function pollOpenCajaWebOrdersOnce() {
     const posOpen =
       !document.getElementById('sec-caja-pos')?.hidden ||
@@ -37507,14 +37527,16 @@ function initApp() {
       }
       if (!posOpen) return;
 
-      const newestOrder = orders[0] || null;
-      const newestId = newestOrder ? Math.max(Number(newestOrder.nroPedido || 0), Number(newestOrder.id || 0)) : 0;
-      if (lastSeenWebOrderId === null) {
-        lastSeenWebOrderId = newestId;
-      } else if (newestId > lastSeenWebOrderId) {
-        lastSeenWebOrderId = newestId;
-        // Nuevo pedido recibido: asegurarnos de mostrarlo sin estar pausado
-        if (newestOrder?.id) pausedWebOrderIds.delete(String(newestOrder.id));
+      const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+      const myPending = orders.filter((o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId));
+      const sig = myPending.map((o) => `${o.id}:${o.derivadoAt || ''}`).join('|');
+      const prevSig = lastSeenWebOrderSigByCaja[curCajaId];
+      if (prevSig === undefined) {
+        lastSeenWebOrderSigByCaja[curCajaId] = sig;
+      } else if (sig !== prevSig) {
+        lastSeenWebOrderSigByCaja[curCajaId] = sig;
+        // Nuevo pedido recibido o derivado a esta caja: asegurarnos de mostrarlo sin estar pausado
+        if (myPending[0]?.id) pausedWebOrderIds.delete(String(myPending[0].id));
       }
       refreshPosWebOrderUiState();
     } catch {}
@@ -37678,7 +37700,10 @@ function initApp() {
               <strong style="color:#15803d;">$ ${formatArs(o.total || 0)}</strong>
               <br><small style="color:#64748b;">${itemsArr.length} art. (${units} u.)</small>
             </td>
-            <td>${getCwStatusBadgeHtml(est)}</td>
+            <td>
+              ${getCwStatusBadgeHtml(est)}
+              <br><span style="display:inline-block; margin-top:3px; font-size:0.71rem; font-weight:800; color:#0f172a; background:#e2e8f0; padding:1px 7px; border-radius:999px;">🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(o)))}</span>
+            </td>
             <td style="text-align:right;">
               <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:flex-end;">
                 <button type="button" class="btn-secondary btn-sm" data-cw-action="detail" data-cw-id="${escapeHtml(String(o.id))}" title="Ver detalle y cambiar estado">
@@ -37715,6 +37740,7 @@ function initApp() {
     const titleEl = document.getElementById('cw-detail-title');
     const bodyEl = document.getElementById('cw-detail-body');
     const statusSel = document.getElementById('cw-detail-status-select');
+    const cajaSel = document.getElementById('cw-detail-caja-select');
     const waBtn = document.getElementById('btn-cw-detail-wa-client');
     const loadPosBtn = document.getElementById('btn-cw-detail-load-pos');
     if (!modal || !bodyEl) return;
@@ -37728,6 +37754,9 @@ function initApp() {
     }
     if (statusSel) {
       statusSel.value = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
+    }
+    if (cajaSel) {
+      cajaSel.value = getWebOrderAssignedCaja(order);
     }
     if (waBtn) {
       const waUrl = buildWhatsappClientUrlForOrder(order);
@@ -37778,6 +37807,7 @@ function initApp() {
         <div><span style="color:#64748b;">Modalidad de Entrega:</span><br><strong>${escapeHtml(formatWebOrderDeliveryLabel(order))}</strong></div>
         <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong>${String(order.estadoPago || '').toUpperCase() === 'PAGADO' ? ` <span style="color:#166534; font-weight:800;">(✅ PAGADO${order.mpPaymentId ? ` · MP #${escapeHtml(order.mpPaymentId)}` : ''})</span>` : ''}</div>
         ${order.facturaNumero ? `<div><span style="color:#64748b;">Comprobante Asociado:</span><br><strong style="color:#15803d;">🧾 ${escapeHtml(order.facturaNumero)}</strong></div>` : ''}
+        <div><span style="color:#64748b;">Caja Asignada:</span><br><strong>🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(order)))}</strong>${order.derivadoDesdeCaja ? ` <small style="color:#475569;">(desde ${escapeHtml(formatWebOrderCajaLabel(order.derivadoDesdeCaja))})</small>` : ''}</div>
         <div><span style="color:#64748b;">Estado Actual:</span><br>${getCwStatusBadgeHtml(order.estado || order.estadoDespacho)}</div>
       </div>
       ${order.ob ? `<div style="margin-bottom:0.8rem; padding:0.55rem 0.75rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.84rem;"><strong>📝 Observaciones del cliente:</strong> ${escapeHtml(order.ob)}</div>` : ''}
@@ -37812,17 +37842,21 @@ function initApp() {
     modal.hidden = false;
   }
 
-  async function updateWebOrderStatusFromGestion(orderId, nextEstado) {
+  async function updateWebOrderStatusFromGestion(orderId, nextEstado, nextCajaId = '') {
     try {
+      const payloadBody = {
+        action: 'update_web_order_status',
+        orderId,
+        estado: nextEstado,
+        dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Admin'
+      };
+      if (nextCajaId === 'caja1' || nextCajaId === 'caja2' || nextCajaId === 'caja3') {
+        payloadBody.cajaAsignada = nextCajaId;
+      }
       const res = await fetch('api/clientes.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_web_order_status',
-          orderId,
-          estado: nextEstado,
-          dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Admin'
-        })
+        body: JSON.stringify(payloadBody)
       });
       const data = await res.json();
       if (data && Array.isArray(data.pedidosWeb)) {
@@ -37858,6 +37892,7 @@ function initApp() {
         if (action === 'detail') {
           openCwOrderDetailModal(id);
         } else if (action === 'load_pos') {
+          STATE.activeCajaId = getWebOrderAssignedCaja(order);
           await takeWebOrderIntoPosBilling(order);
         } else if (action === 'mark_dispatched') {
           btn.disabled = true;
@@ -37872,13 +37907,17 @@ function initApp() {
         const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(CW_STATE.activeDetailOrderId));
         const modal = document.getElementById('modal-cw-detail');
         if (modal) modal.hidden = true;
-        if (order) await takeWebOrderIntoPosBilling(order);
+        if (order) {
+          STATE.activeCajaId = getWebOrderAssignedCaja(order);
+          await takeWebOrderIntoPosBilling(order);
+        }
       });
       document.getElementById('btn-cw-detail-save-status')?.addEventListener('click', async () => {
         const st = document.getElementById('cw-detail-status-select')?.value || 'PENDIENTE';
+        const cj = document.getElementById('cw-detail-caja-select')?.value || '';
         const btn = document.getElementById('btn-cw-detail-save-status');
         if (btn) btn.disabled = true;
-        await updateWebOrderStatusFromGestion(CW_STATE.activeDetailOrderId, st);
+        await updateWebOrderStatusFromGestion(CW_STATE.activeDetailOrderId, st, cj);
         if (btn) btn.disabled = false;
         openCwOrderDetailModal(CW_STATE.activeDetailOrderId);
       });

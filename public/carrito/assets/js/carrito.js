@@ -4347,7 +4347,6 @@
         // Actualizar Mis Compras / Pedidos Web en el portal del cliente inmediatamente
         loadClientPortalData().catch(() => {});
 
-        const openCashiers = Array.isArray(data.openCajaCashiers) ? data.openCajaCashiers : [];
         const orderCodeLabel = savedOrder.numero || `WEB-${String(savedOrder.id || 1).padStart(5, '0')}`;
         const mpCheckoutUrl = String(data.mpCheckoutUrl || savedOrder.mpCheckoutUrl || '').trim();
 
@@ -4357,13 +4356,10 @@
             statusNoticeHtml = `<div style="padding:0.65rem 0.85rem; border-radius:8px; background:#e0f2fe; border:1px solid #38bdf8; color:#0369a1; font-size:0.84rem; font-weight:700;">💳 Redirigiendo a <strong>Mercado Pago</strong> para completar el pago de forma segura...</div>`;
           } else {
             const reasonTxt = data.mpError ? ` (${escapeHtml(data.mpError)})` : '';
-            statusNoticeHtml = `<div style="padding:0.6rem 0.8rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido ingresó correctamente en Caja. El pago online con Mercado Pago aún no está habilitado en este comercio${reasonTxt}; podés abonarlo al confirmar en caja o desde <strong>Mis Pedidos Web</strong>.</div>`;
+            statusNoticeHtml = `<div style="padding:0.6rem 0.8rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido ingresó correctamente en Caja 1. El pago online con Mercado Pago aún no está habilitado en este comercio${reasonTxt}; podés abonarlo al confirmar en caja o desde <strong>Mis Pedidos Web</strong>.</div>`;
           }
-        } else if (openCashiers.length > 0) {
-          const primaryCashier = openCashiers[0];
-          statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; font-size:0.82rem;">🔔 Tu pedido ya ingresó en pantalla de <strong>${escapeHtml((primaryCashier.cajaAbierta || 'Caja 1').toUpperCase())}</strong> (${escapeHtml(primaryCashier.name)}) y podés seguir su estado en <strong>Mis Pedidos Web</strong>.</div>`;
         } else {
-          statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem;">📥 Tu pedido quedó registrado en <strong>Gestión de Compras Web</strong> y podés controlar su estado en <strong>Mis Compras</strong>.</div>`;
+          statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem;">🔔 Tu pedido ya ingresó en <strong>Caja 1</strong> para preparación y facturación. Podés seguir su estado en tiempo real desde <strong>Mis Compras</strong>.</div>`;
         }
 
         const confDialog = document.getElementById('web-order-confirmed-dialog');

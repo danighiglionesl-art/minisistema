@@ -1444,9 +1444,6 @@
               ← Volver a Caja
             </button>
             <strong id="pos-breadcrumb-title" style="font-size:1.1rem; font-weight:800; color:var(--gold-dark); white-space:nowrap;">Caja 1</strong>
-            <span id="pos-whatsapp-dispatch-badge" class="badge badge--green" style="font-size:0.74rem;" hidden>
-              📲 Avisos Ventas Web activos en tu WhatsApp
-            </span>
           </div>
           <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:nowrap;">
             <button type="button" class="btn-secondary btn-sm" data-open-section="sec-comprobantes-emitidos" style="font-weight:700; white-space:nowrap;">
@@ -1474,11 +1471,17 @@
             <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
               🧾 Cargar en Facturador
             </button>
+            <button type="button" id="btn-pos-web-send-caja2" class="btn-secondary btn-sm" style="border-color:#0284c7; color:#0369a1; font-weight:800;" title="Derivar el envío y facturación de este Pedido Web a Caja 2" hidden>
+              ➡️ Enviar a Caja 2
+            </button>
+            <button type="button" id="btn-pos-web-send-caja3" class="btn-secondary btn-sm" style="border-color:#7c3aed; color:#6d28d9; font-weight:800;" title="Derivar el envío y facturación de este Pedido Web a Caja 3" hidden>
+              ➡️ Enviar a Caja 3
+            </button>
+            <button type="button" id="btn-pos-web-return-caja1" class="btn-secondary btn-sm" style="border-color:#64748b; color:#334155; font-weight:700;" title="Devolver este Pedido Web a Caja 1" hidden>
+              ↩️ Devolver a Caja 1
+            </button>
             <button type="button" id="btn-pos-web-defer" class="btn-secondary btn-sm" title="Pausar aviso para seguir atendiendo clientes presenciales">
               ⏸️ Seguir luego (Presencial)
-            </button>
-            <button type="button" id="btn-pos-web-open-wa" class="btn-secondary btn-sm" style="border-color:#16a34a; color:#15803d;">
-              📲 Abrir WhatsApp
             </button>
             <button type="button" id="btn-pos-web-mark-dispatched" class="btn-secondary btn-sm">
               ✅ Marcar Despachado
@@ -1506,6 +1509,12 @@
             <span id="pos-web-active-meta" style="display:block; font-size:0.78rem; color:#047857;"></span>
           </div>
           <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btn-pos-web-active-send-caja2" class="btn-secondary btn-sm" style="border-color:#0284c7; color:#0369a1; font-weight:800;" title="Derivar este Pedido Web a Caja 2 y liberar Caja 1" hidden>
+              ➡️ Enviar a Caja 2
+            </button>
+            <button type="button" id="btn-pos-web-active-send-caja3" class="btn-secondary btn-sm" style="border-color:#7c3aed; color:#6d28d9; font-weight:800;" title="Derivar este Pedido Web a Caja 3 y liberar Caja 1" hidden>
+              ➡️ Enviar a Caja 3
+            </button>
             <button type="button" id="btn-pos-web-pause-active" class="btn-secondary btn-sm" style="border-color:#d97706; color:#92400e; font-weight:700;" title="Guarda este pedido en espera y limpia la caja para atender a un cliente presencial">
               ⏸️ Pausar y Atender Presencial
             </button>
@@ -8320,100 +8329,110 @@
            SUBMÓDULO CARRITO WEB 0: GESTIÓN DE COMPRAS WEB (RECIBIDOS Y DESPACHADOS)
            ================================================================ -->
       <section id="sec-carrito-gestion-compras" class="erp-section" hidden>
-        <div class="module-back-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
-          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-            <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
-              ← Volver a Carrito Web
-            </button>
-            <span class="module-breadcrumb">
-              Carrito Web · <strong>Gestión de Compras Web (Recibidos y Despachados)</strong>
-            </span>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
+            ← Volver a Carrito Web
+          </button>
+          <span class="module-breadcrumb">
+            Carrito Web · <strong>Gestión de Compras Web</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <div>
+            <h2>Gestión de Compras Web (Recibidos y Despachados)</h2>
           </div>
-          <div style="display:flex; gap:0.5rem; align-items:center;">
-            <button type="button" id="btn-cw-refresh" class="btn-secondary btn-sm">
+          <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+            <button type="button" id="btn-cw-refresh" class="btn-secondary" style="width:auto;">
               🔄 Actualizar Pedidos
             </button>
           </div>
         </div>
 
-        <div class="stats-grid" style="margin-bottom:1rem; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">
-          <article class="stat-card">
-            <span class="stat-label">TOTAL PEDIDOS WEB</span>
-            <strong id="cw-kpi-total" class="stat-value">0</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">RECIBIDOS / PENDIENTES</span>
-            <strong id="cw-kpi-pendientes" class="stat-value" style="color:#d97706;">0</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">EN PREPARACIÓN / LISTOS</span>
-            <strong id="cw-kpi-preparacion" class="stat-value" style="color:#2563eb;">0</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">DESPACHADOS / FACTURADOS</span>
-            <strong id="cw-kpi-despachados" class="stat-value" style="color:#16a34a;">0</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">MONTO TOTAL WEB</span>
-            <strong id="cw-kpi-monto" class="stat-value">$ 0,00</strong>
-          </article>
-        </div>
-
-        <div class="card" style="padding:1rem; margin-bottom:1rem;">
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:0.65rem; align-items:end;">
-            <div>
-              <label for="cw-filter-search" class="form-label">Buscar pedido, cliente o dirección</label>
-              <input type="search" id="cw-filter-search" class="form-input uppercase-input" placeholder="EJ: WEB-00001, GHIGLIONE, MERCADO PAGO..." autocomplete="off" />
-            </div>
-            <div>
-              <label for="cw-filter-estado" class="form-label">Estado del Pedido</label>
-              <select id="cw-filter-estado" class="form-select">
-                <option value="TODOS">Todos los estados</option>
-                <option value="RECIBIDOS">Recibidos / Activos (Sin despachar)</option>
-                <option value="PENDIENTE">Solo Pendientes</option>
-                <option value="EN_PREPARACION">En Preparación / Listos</option>
-                <option value="DESPACHADOS">Despachados / Facturados</option>
-                <option value="CANCELADO">Cancelados</option>
-              </select>
-            </div>
-            <div>
-              <label for="cw-filter-entrega" class="form-label">Modalidad de Entrega</label>
-              <select id="cw-filter-entrega" class="form-select">
-                <option value="TODOS">Todas las modalidades</option>
-                <option value="RETIRO_TIENDA">Retiro en Tienda</option>
-                <option value="ENVIO_DOMICILIO">Envío a Domicilio</option>
-              </select>
-            </div>
-            <div>
-              <label for="cw-filter-pago" class="form-label">Forma de Pago</label>
-              <select id="cw-filter-pago" class="form-select">
-                <option value="TODOS">Todas las formas de pago</option>
-                <option value="EFECTIVO">Efectivo</option>
-                <option value="TARJETA">Tarjeta (Débito / Crédito)</option>
-                <option value="MERCADO_PAGO">Mercado Pago / QR / Plataforma</option>
-                <option value="TRANSFERENCIA">Transferencia Bancaria</option>
-                <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
-              </select>
-            </div>
+        <div class="kpi-strip">
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Total Pedidos Web</span>
+            <strong id="cw-kpi-total" class="kpi-value">0</strong>
+            <span class="kpi-sub">Histórico recibido desde Tienda Web</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Recibidos / Pendientes</span>
+            <strong id="cw-kpi-pendientes" class="kpi-value" style="color:#d97706;">0</strong>
+            <span class="kpi-sub">Esperando preparación o facturación</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">En Preparación / Listos</span>
+            <strong id="cw-kpi-preparacion" class="kpi-value" style="color:#2563eb;">0</strong>
+            <span class="kpi-sub">En curso de armado o retiro/envío</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Despachados / Facturados</span>
+            <strong id="cw-kpi-despachados" class="kpi-value" style="color:#16a34a;">0</strong>
+            <span class="kpi-sub">Completados y entregados</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Monto Total Web</span>
+            <strong id="cw-kpi-monto" class="kpi-value">$ 0,00</strong>
+            <span class="kpi-sub">Acumulado de pedidos activos</span>
           </div>
         </div>
 
-        <div class="card" style="padding:0.75rem; overflow-x:auto;">
-          <table class="data-table" style="width:100%; min-width:960px;">
+        <div class="catalog-toolbar" style="grid-template-columns: 1.8fr 1.1fr 1.1fr 1.1fr;">
+          <div class="toolbar-search">
+            <label for="cw-filter-search" class="toolbar-label">Buscar pedido, cliente o dirección</label>
+            <input type="search" id="cw-filter-search" class="form-input uppercase-input" placeholder="EJ: WEB-00001, GHIGLIONE, MERCADO PAGO..." autocomplete="off" />
+          </div>
+          <div class="toolbar-filter">
+            <label for="cw-filter-estado" class="toolbar-label">Estado del Pedido</label>
+            <select id="cw-filter-estado" class="form-select">
+              <option value="TODOS">Todos los estados</option>
+              <option value="RECIBIDOS">Recibidos / Activos (Sin despachar)</option>
+              <option value="PENDIENTE">Solo Pendientes</option>
+              <option value="EN_PREPARACION">En Preparación / Listos</option>
+              <option value="DESPACHADOS">Despachados / Facturados</option>
+              <option value="CANCELADO">Cancelados</option>
+            </select>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cw-filter-entrega" class="toolbar-label">Modalidad de Entrega</label>
+            <select id="cw-filter-entrega" class="form-select">
+              <option value="TODOS">Todas las modalidades</option>
+              <option value="RETIRO_TIENDA">Retiro en Tienda</option>
+              <option value="ENVIO_DOMICILIO">Envío a Domicilio</option>
+            </select>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cw-filter-pago" class="toolbar-label">Forma de Pago</label>
+            <select id="cw-filter-pago" class="form-select">
+              <option value="TODOS">Todas las formas de pago</option>
+              <option value="EFECTIVO">Efectivo</option>
+              <option value="TARJETA">Tarjeta (Débito / Crédito)</option>
+              <option value="MERCADO_PAGO">Mercado Pago / QR / Plataforma</option>
+              <option value="TRANSFERENCIA">Transferencia Bancaria</option>
+              <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
+            </select>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="cw-orders-caption" class="table-wrapper">
+          <table class="catalog-table">
+            <caption id="cw-orders-caption" class="visually-hidden">
+              Listado de compras web recibidas y despachadas
+            </caption>
             <thead>
               <tr>
-                <th>Pedido / Fecha</th>
-                <th>Cliente / Lista</th>
-                <th>Entrega</th>
-                <th>Forma de Pago</th>
-                <th style="text-align:right;">Ítems / Total</th>
-                <th>Estado</th>
-                <th style="text-align:right;">Acciones</th>
+                <th scope="col">Pedido / Fecha</th>
+                <th scope="col">Cliente / Lista</th>
+                <th scope="col">Entrega</th>
+                <th scope="col">Forma de Pago</th>
+                <th scope="col" style="text-align:right;">Ítems / Total</th>
+                <th scope="col">Estado</th>
+                <th scope="col" style="text-align:right;">Acciones</th>
               </tr>
             </thead>
             <tbody id="cw-orders-tbody">
               <tr>
-                <td colspan="7" style="text-align:center; padding:1.5rem; color:#64748b;">
+                <td colspan="7" class="table-loading-cell">
                   Cargando compras web...
                 </td>
               </tr>
@@ -8439,7 +8458,12 @@
                 🧾 Cargar en Caja para Facturar
               </button>
             </div>
-            <div style="display:flex; gap:0.45rem; align-items:center;">
+            <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+              <select id="cw-detail-caja-select" class="form-select" style="width:auto; min-width:120px;" title="Caja asignada para envío y facturación">
+                <option value="caja1">🖥️ Caja 1</option>
+                <option value="caja2">🖥️ Caja 2</option>
+                <option value="caja3">🖥️ Caja 3</option>
+              </select>
               <select id="cw-detail-status-select" class="form-select" style="width:auto; min-width:170px;">
                 <option value="PENDIENTE">🟠 Recibido / Pendiente</option>
                 <option value="EN_PREPARACION">🔵 En Preparación</option>
@@ -8450,7 +8474,7 @@
                 <option value="CANCELADO">🔴 Cancelado</option>
               </select>
               <button type="button" id="btn-cw-detail-save-status" class="btn-primary btn-sm">
-                💾 Guardar Estado
+                💾 Guardar Cambios
               </button>
             </div>
           </div>
@@ -8461,25 +8485,31 @@
            SUBMÓDULO CARRITO WEB 0B: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
            ================================================================ -->
       <section id="sec-carrito-parametros-envios" class="erp-section" hidden>
-        <div class="module-back-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
-          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-            <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
-              ← Volver a Carrito Web
-            </button>
-            <span class="module-breadcrumb">
-              Carrito Web · <strong>Parámetros de Envíos</strong>
-            </span>
-          </div>
-          <button type="button" id="btn-pe-save-top" class="btn-primary btn-sm">
-            💾 Guardar Parámetros
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
+            ← Volver a Carrito Web
           </button>
+          <span class="module-breadcrumb">
+            Carrito Web · <strong>Parámetros de Envíos</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <div>
+            <h2>Parámetros de Envíos (Costos y Bonificaciones)</h2>
+          </div>
+          <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+            <button type="button" id="btn-pe-save-top" class="btn-primary" style="width:auto;">
+              💾 Guardar Parámetros
+            </button>
+          </div>
         </div>
 
         <div id="pe-feedback-alert" class="alert-box" style="margin-bottom:0.85rem;" hidden></div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:1rem; align-items:start;">
-          <!-- TARJETA 1: COSTO BASE DE ENVÍO -->
-          <div class="card" style="padding:1.1rem;">
+          <!-- FICHA 1: COSTO BASE DE ENVÍO -->
+          <div class="panel-card" style="padding:1.15rem;">
             <h3 style="margin:0 0 0.75rem; font-size:1rem;">🚚 Costo Base de Envío a Domicilio</h3>
             <div style="display:grid; gap:0.8rem;">
               <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
@@ -8500,8 +8530,8 @@
             </div>
           </div>
 
-          <!-- TARJETA 2: BONIFICACIÓN POR MONTO MÍNIMO -->
-          <div class="card" style="padding:1.1rem;">
+          <!-- FICHA 2: BONIFICACIÓN POR MONTO MÍNIMO -->
+          <div class="panel-card" style="padding:1.15rem;">
             <h3 style="margin:0 0 0.75rem; font-size:1rem;">💰 Bonificación a partir de un Monto</h3>
             <div style="display:grid; gap:0.8rem;">
               <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
@@ -8524,8 +8554,8 @@
             </div>
           </div>
 
-          <!-- TARJETA 3: BONIFICACIÓN EN DETERMINADOS DÍAS -->
-          <div class="card" style="padding:1.1rem;">
+          <!-- FICHA 3: BONIFICACIÓN EN DETERMINADOS DÍAS -->
+          <div class="panel-card" style="padding:1.15rem;">
             <h3 style="margin:0 0 0.75rem; font-size:1rem;">📅 Bonificación en Determinados Días</h3>
             <div style="display:grid; gap:0.8rem;">
               <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
@@ -8557,8 +8587,8 @@
             </div>
           </div>
 
-          <!-- TARJETA 4: BONIFICACIÓN CON DURACIÓN X / VIGENCIA -->
-          <div class="card" style="padding:1.1rem;">
+          <!-- FICHA 4: BONIFICACIÓN CON DURACIÓN X / VIGENCIA -->
+          <div class="panel-card" style="padding:1.15rem;">
             <h3 style="margin:0 0 0.75rem; font-size:1rem;">⏱️ Bonificación por Duración / Vigencia</h3>
             <div style="display:grid; gap:0.8rem;">
               <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
@@ -8593,8 +8623,8 @@
           </div>
         </div>
 
-        <!-- SIMULADOR EN VIVO -->
-        <div class="card" style="padding:1.1rem; margin-top:1rem;">
+        <!-- FICHA SIMULADOR EN VIVO -->
+        <div class="panel-card" style="padding:1.15rem; margin-top:1rem;">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.8rem;">
             <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
               <strong>🧪 Simulador en vivo (hoy):</strong>
@@ -8604,7 +8634,7 @@
             <div id="pe-sim-result" style="font-size:0.9rem; font-weight:700;"></div>
           </div>
           <div style="margin-top:0.9rem; display:flex; justify-content:flex-end;">
-            <button type="button" id="btn-pe-save-bottom" class="btn-primary">
+            <button type="button" id="btn-pe-save-bottom" class="btn-primary" style="width:auto;">
               💾 Guardar Parámetros de Envíos
             </button>
           </div>
@@ -11062,29 +11092,18 @@
 
                 <div class="form-group">
                   <label for="perfil-whatsapp" class="form-label">
-                    📲 WhatsApp del Usuario (Despacho Ventas Web)
+                    📲 WhatsApp / Celular del Usuario
                   </label>
-                  <div style="display:flex; gap:0.4rem; align-items:center;">
-                    <input
-                      type="tel"
-                      id="perfil-whatsapp"
-                      name="whatsapp"
-                      class="form-input code-mono-input"
-                      autocomplete="tel"
-                      placeholder="Ej: +54 9 358 4198605"
-                    >
-                    <button
-                      type="button"
-                      id="btn-perfil-test-wa-dispatch"
-                      class="btn-secondary btn-sm"
-                      title="Probar notificación de Venta Web en tu WhatsApp"
-                      style="white-space:nowrap;"
-                    >
-                      🔔 Probar
-                    </button>
-                  </div>
+                  <input
+                    type="tel"
+                    id="perfil-whatsapp"
+                    name="whatsapp"
+                    class="form-input code-mono-input"
+                    autocomplete="tel"
+                    placeholder="Ej: +54 9 358 4198605"
+                  >
                   <span class="field-hint">
-                    Cuando tenés una <strong>Caja abierta</strong>, te llegan las notificaciones de cada <strong>Venta Web</strong> a este WhatsApp para que puedas despacharla.
+                    Teléfono de contacto del usuario en el sistema.
                   </span>
                 </div>
               </div>
