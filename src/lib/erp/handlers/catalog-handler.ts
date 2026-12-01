@@ -336,6 +336,102 @@ export async function handleErpCatalog(
       return NextResponse.json({ ok: true, candidates });
     }
 
+    if (action === "lookup") {
+      const rawQ = String(req.nextUrl.searchParams.get("q") || "").trim();
+      const cleanQ = rawQ.replace(/^\][A-Za-z]\d/, "").trim();
+      const qUpper = cleanQ.toUpperCase();
+      const digits = qUpper.replace(/\D/g, "");
+      if (!qUpper) {
+        return NextResponse.json({ ok: true, articulos: [] });
+      }
+      const [pendingStockEventsLookup, catalogDeltasLookup, { payload: rawDbLookup }] =
+        await Promise.all([
+          listPendingPosEvents(tenant, "catalog"),
+          listCatalogDeltas(tenant),
+          getTenantDoc<AnyObj>(tenant, "catalog_db", fallback),
+        ]);
+      const mergedLookup = applyPendingStockDeltas(
+        applyCatalogDeltas(rawDbLookup, catalogDeltasLookup),
+        pendingStockEventsLookup,
+        false,
+        catalogDeltasLookup
+      );
+      const allArts: AnyObj[] = Array.isArray(mergedLookup.articulos)
+        ? mergedLookup.articulos
+        : [];
+      const isPureNum = /^\d+$/.test(qUpper);
+      const strippedDigits = digits.replace(/^0+/, "");
+      const alt779 =
+        digits.length === 13 && digits.startsWith("779")
+          ? digits.slice(1)
+          : digits.length === 12 && digits.startsWith("79")
+            ? `7${digits}`
+            : "";
+      const padded5 = isPureNum && digits.length <= 5 ? digits.padStart(5, "0") : "";
+      const tokens = qUpper.split(/\s+/).filter(Boolean);
+
+      const matches: AnyObj[] = [];
+      for (const a of allArts) {
+        if (!a || typeof a !== "object") continue;
+        if (Number(a.bl ?? 0) === 1 || Number(a.id) === 4407) continue;
+        const codeStr = String(a.c ?? a.co ?? "").trim().toUpperCase();
+        const nameStr = String(a.n ?? a.no ?? "").trim().toUpperCase();
+        const bcList: AnyObj[] = Array.isArray(a.bc) ? a.bc : [];
+        let matched = false;
+
+        if (
+          codeStr === qUpper ||
+          (padded5 && codeStr === padded5) ||
+          (isPureNum && digits.length <= 5 && String(Number(codeStr)) === String(Number(digits)))
+        ) {
+          matched = true;
+        }
+        if (!matched && bcList.length > 0 && digits.length >= 6) {
+          matched = bcList.some((b) => {
+            const rawBc = String(b?.c ?? b ?? "").replace(/\D/g, "");
+            if (!rawBc) return false;
+            if (rawBc === digits) return true;
+            const bcStripped = rawBc.replace(/^0+/, "");
+            if (strippedDigits.length >= 7 && bcStripped === strippedDigits) return true;
+            if (alt779 && rawBc === alt779) return true;
+            return false;
+          });
+        }
+        if (!matched && tokens.length > 0) {
+          const hay = `${codeStr} ${nameStr} ${bcList.map((b) => String(b?.c ?? b ?? "")).join(" ").toUpperCase()}`;
+          if (tokens.every((tk) => hay.includes(tk))) {
+            matched = true;
+          }
+        }
+        if (matched) {
+          matches.push({
+            id: Number(a.id || 0),
+            c: String(a.c ?? a.co ?? ""),
+            n: String(a.n ?? a.no ?? ""),
+            r: Number(a.r ?? a.ru ?? 0),
+            mk: Number(a.mk ?? a.ma ?? 0),
+            bc: bcList,
+            fr: Number(a.fr) === 1 ? 1 : 0,
+            bl: 0,
+            cw: a.cw === 0 || a.cw === false || a.cw === "0" ? 0 : 1,
+            sf: round3(a.sf ?? 0),
+            al: Number.isFinite(Number(a.iva)) ? Number(a.iva) : 21,
+            p1f: round2(a.p1f ?? 0),
+            p2f: round2(a.p2f ?? 0),
+            im: String(a.im ?? ""),
+            cfid: Number(a.cfid ?? 0),
+            pfidManual: Number(a.pfidManual ?? 0),
+            ptsCanje: Number(a.ptsCanje ?? a.pfid ?? 0),
+          });
+          if (matches.length >= 15) break;
+        }
+      }
+      return NextResponse.json(
+        { ok: true, articulos: matches },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
     const [pendingStockEvents, catalogDeltas] = await Promise.all([
       listPendingPosEvents(tenant, "catalog"),
@@ -463,36 +559,39 @@ export async function handleErpCatalog(
       db.carritoWebStockMode === "todos_sin_stock"
         ? "todos_sin_stock"
         : "solo_con_stock";
-    const onlyInStock = carritoWebStockMode === "solo_con_stock";
 
     const arts = Array.isArray(db.articulos) ? db.articulos : [];
+    // Devolver TODOS los artículos activos (bl !== 1) para que el Consultador de Precios y Soy Cajero
+    // encuentren cualquier producto del salón sin importar stock o cw; la App filtra Compra Web por cw/sf.
     const storeArts = arts
       .filter((a: AnyObj) => {
         if (!a || typeof a !== "object") return false;
         const bl = Number(a.bl ?? 0);
-        const cw =
-          a.cw === 0 || a.cw === false || a.cw === "0" ? 0 : 1;
-        if (bl === 1 || cw !== 1 || Number(a.id) === 4407) return false;
-        if (onlyInStock && round3(a.sf ?? 0) <= 0) return false;
+        if (bl === 1 || Number(a.id) === 4407) return false;
         return true;
       })
-      .map((a: AnyObj) => ({
-        id: Number(a.id || 0),
-        c: String(a.c ?? a.co ?? ""),
-        n: String(a.n ?? a.no ?? ""),
-        r: Number(a.r ?? a.ru ?? 0),
-        mk: Number(a.mk ?? a.ma ?? 0),
-        bc: Array.isArray(a.bc) ? a.bc : [],
-        bl: 0,
-        cw: 1,
-        sf: round3(a.sf ?? 0),
-        al: Number.isFinite(Number(a.iva)) ? Number(a.iva) : 21,
-        p1f: round2(a.p1f ?? 0),
-        p2f: round2(a.p2f ?? 0),
-        im: String(a.im ?? ""),
-        cfid: Number(a.cfid ?? 0),
-        ptsCanje: Number(a.ptsCanje ?? a.pfid ?? 0),
-      }));
+      .map((a: AnyObj) => {
+        const cwVal = a.cw === 0 || a.cw === false || a.cw === "0" ? 0 : 1;
+        return {
+          id: Number(a.id || 0),
+          c: String(a.c ?? a.co ?? ""),
+          n: String(a.n ?? a.no ?? ""),
+          r: Number(a.r ?? a.ru ?? 0),
+          mk: Number(a.mk ?? a.ma ?? 0),
+          bc: Array.isArray(a.bc) ? a.bc : [],
+          fr: Number(a.fr) === 1 ? 1 : 0,
+          bl: 0,
+          cw: cwVal,
+          sf: round3(a.sf ?? 0),
+          al: Number.isFinite(Number(a.iva)) ? Number(a.iva) : 21,
+          p1f: round2(a.p1f ?? 0),
+          p2f: round2(a.p2f ?? 0),
+          im: String(a.im ?? ""),
+          cfid: Number(a.cfid ?? 0),
+          pfidManual: Number(a.pfidManual ?? 0),
+          ptsCanje: Number(a.ptsCanje ?? a.pfid ?? 0),
+        };
+      });
 
     const storePayload = {
       ok: true,
@@ -772,6 +871,8 @@ export async function handleErpCatalog(
           p1f: round2(artIn.p1f ?? 0),
           p2n: round2(artIn.p2n ?? 0),
           p2f: round2(artIn.p2f ?? 0),
+          si: round3(artIn.sf ?? artIn.si ?? 0),
+          sc: 0,
           sf: round3(artIn.sf ?? 0),
           sm: round2(artIn.sm ?? 6),
           cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : 1,
@@ -1107,6 +1208,8 @@ export async function handleErpCatalog(
         p1f: round2(artIn.p1f ?? prev.p1f ?? 0),
         p2n: round2(artIn.p2n ?? prev.p2n ?? 0),
         p2f: round2(artIn.p2f ?? prev.p2f ?? 0),
+        si: round3(artIn.sf ?? prev.sf ?? prev.si ?? 0),
+        sc: 0,
         sf: round3(artIn.sf ?? prev.sf ?? 0),
         sm: round2(artIn.sm ?? prev.sm ?? 6),
         cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : Number(prev.cw ?? 1),

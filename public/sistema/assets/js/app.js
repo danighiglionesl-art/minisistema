@@ -4411,10 +4411,14 @@ function openArticleModal(art = null, options = {}) {
   document.getElementById('art-may-neto').value = String(modalP2n);
   document.getElementById('art-may-final').value = String(modalP2f);
 
-  // Inventory
-  document.getElementById('art-stock-inicial').value = (isNew || isDuplicate) ? '0' : String(art.si ?? 0);
-  document.getElementById('art-stock-compras').value = (isNew || isDuplicate) ? '0' : String(art.sc ?? 0);
-  document.getElementById('art-stock-final').value = (isNew || isDuplicate) ? '0' : String(art.sf ?? 0);
+  // Inventory: "Compras (Ingresadas)" es un comando pasajero de ingreso; al abrir el artículo,
+  // el stock disponible vigente pasa a mostrarse en Stock Inicial y Compras arranca en 0.
+  const currentModalStock = (isNew || isDuplicate)
+    ? 0
+    : round2(Number(art.sf ?? ((Number(art.si) || 0) + (Number(art.sc) || 0))) || 0);
+  document.getElementById('art-stock-inicial').value = String(currentModalStock);
+  document.getElementById('art-stock-compras').value = '0';
+  document.getElementById('art-stock-final').value = String(currentModalStock);
   const inpStockMinModal = document.getElementById('art-stock-minimo');
   if (inpStockMinModal) {
     if (isNew) {
@@ -31286,11 +31290,18 @@ function initApp() {
       p1f: round2(inpMinFinal.value),
       p2n: round2(inpMayNeto.value),
       p2f: round2(inpMayFinal.value),
-      si: isSaveFrac ? round2(inpStockIni.value) : Math.round(Number(inpStockIni.value) || 0),
-      sc: isSaveFrac ? round2(inpStockComp.value) : Math.round(Number(inpStockComp.value) || 0),
-      sf: isSaveFrac
-        ? round2((Number(inpStockIni.value) || 0) + (Number(inpStockComp.value) || 0))
-        : Math.round((Math.round(Number(inpStockIni.value) || 0)) + (Math.round(Number(inpStockComp.value) || 0))),
+      ...(() => {
+        const stockIniVal = isSaveFrac ? round2(inpStockIni.value) : Math.round(Number(inpStockIni.value) || 0);
+        const stockCompVal = isSaveFrac ? round2(inpStockComp.value) : Math.round(Number(inpStockComp.value) || 0);
+        const consolidatedStock = isSaveFrac
+          ? round2(stockIniVal + stockCompVal)
+          : Math.round(stockIniVal + stockCompVal);
+        return {
+          si: consolidatedStock,
+          sc: 0,
+          sf: consolidatedStock
+        };
+      })(),
       sm: (() => {
         const inpSmEl = document.getElementById('art-stock-minimo');
         const rawSm = inpSmEl ? String(inpSmEl.value).trim() : '';
