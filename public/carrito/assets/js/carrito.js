@@ -776,6 +776,7 @@
         if (mSel) mSel.value = state._initialMarca;
       }
 
+      state.lastLoadedCatalogUpdatedAt = String(data.updatedAt || '');
       state.catalogLoaded = true;
       state.catalogLoading = false;
       updateCatalogStats();

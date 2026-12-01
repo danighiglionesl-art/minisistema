@@ -2537,6 +2537,9 @@ async function loadCatalogDatabase(forceReload = false) {
     if (data.fidelizacionCatalogConfig.mostrarEnCatalogo) {
       STATE.fidelizacionConfig.mostrarEnCatalogo =
         data.fidelizacionCatalogConfig.mostrarEnCatalogo === 'todos' ? 'todos' : 'solo_stock';
+      if (typeof syncFidCatGlobalStockCheckboxes === 'function') {
+        syncFidCatGlobalStockCheckboxes(STATE.fidelizacionConfig.mostrarEnCatalogo);
+      }
     }
     if (
       Array.isArray(data.fidelizacionCatalogConfig.reglasRubros) &&
@@ -11623,9 +11626,12 @@ function applyFidCatalogoFilters(page = 1) {
   const estadoSel = document.getElementById('fid-cat-filter-estado') || document.getElementById('fid-cat-estado');
   const estadoCanje = estadoSel?.value || 'incluidos';
   const globalStockSel = document.getElementById('fid-cat-global-stock-mode');
+  if (globalStockSel && STATE.fidelizacionConfig.mostrarEnCatalogo) {
+    syncFidCatGlobalStockCheckboxes(STATE.fidelizacionConfig.mostrarEnCatalogo);
+  }
   const stockMode =
-    globalStockSel?.value ||
     STATE.fidelizacionConfig.mostrarEnCatalogo ||
+    globalStockSel?.value ||
     document.getElementById('fid-cat-stock')?.value ||
     'todos';
   const ordenMode = document.getElementById('fid-cat-orden')?.value || 'canje_primero';
