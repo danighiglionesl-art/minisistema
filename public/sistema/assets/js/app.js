@@ -336,7 +336,6 @@ const ALL_SYSTEM_MODULES = [
     submodules: [
       { key: 'crm:bandeja', label: 'Bandeja Global de Tickets', selector: '', sections: [] },
       { key: 'crm:gestion', label: 'Gestión de Estados y Respuestas', selector: '', sections: [] },
-      { key: 'crm:antigravity', label: 'Enviar a Antigravity', selector: '', sections: [] },
       { key: 'crm:eliminar', label: 'Eliminar Tickets', selector: '', sections: [] }
     ]
   },
@@ -1663,7 +1662,6 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     'crm',
     'crm:bandeja',
     'crm:gestion',
-    'crm:antigravity',
     'crm:eliminar'
   ]);
   if (tenantSet.has('carrito')) {
@@ -1718,7 +1716,6 @@ function applyUserAllowedModules(user) {
     'crm',
     'crm:bandeja',
     'crm:gestion',
-    'crm:antigravity',
     'crm:eliminar'
   ]);
   if (tenantModSet.has('carrito')) {
@@ -1820,7 +1817,6 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'crm',
     'crm:bandeja',
     'crm:gestion',
-    'crm:antigravity',
     'crm:eliminar'
   ]);
   if (tenantModSet.has('carrito')) {
@@ -80167,8 +80163,12 @@ function initApp() {
         }
       }
 
+      const isExclusiveDanielg = () => {
+        const uKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+        return uKey === PRIMARY_ADMIN_USER || uKey === 'danielg' || uKey === 'danielg@minisistema.com.ar';
+      };
       const canEditCrmStatus = isAdminManage && hasDelegatedCrmSubmodule('crm:gestion');
-      const canQueueCrmAntigravity = isAdminManage && hasDelegatedCrmSubmodule('crm:antigravity');
+      const canQueueCrmAntigravity = isAdminManage && isExclusiveDanielg();
       const canDeleteCrmTicket = isAdminManage && hasDelegatedCrmSubmodule('crm:eliminar');
       const showAdminMgmtPanel = isAdminManage && (canEditCrmStatus || canQueueCrmAntigravity || canDeleteCrmTicket);
 
@@ -80199,7 +80199,7 @@ function initApp() {
         if (estadoSel) estadoSel.value = report.estado || 'PENDIENTE';
         if (respInp) respInp.value = report.respuestaAdmin || '';
         if (agStatus) {
-          const agSt = String(report.antigravityStatus || '').toUpperCase();
+          const agSt = canQueueCrmAntigravity ? String(report.antigravityStatus || '').toUpperCase() : '';
           if (agSt === 'QUEUED') {
             agStatus.hidden = false;
             agStatus.style.display = 'block';
@@ -80733,9 +80733,10 @@ function initApp() {
         if (cur) downloadCrmScreenshot(cur.dataUrl, activeCrmDialogReport?.codigo || 'captura-crm', cur.name);
       });
 
-      // Botón "Enviar a Antigravity" (encola ticket en Supabase + copia prompt estructurado)
+      // Botón "Enviar a Antigravity" (exclusivo del Administrador General @danielg)
       document.getElementById('btn-crm-dialog-antigravity')?.addEventListener('click', async () => {
-        if (!hasDelegatedCrmSubmodule('crm:antigravity')) return;
+        const uKeyAg = String(STATE.currentUser?.username || '').trim().toLowerCase();
+        if (uKeyAg !== PRIMARY_ADMIN_USER && uKeyAg !== 'danielg' && uKeyAg !== 'danielg@minisistema.com.ar') return;
         const rep = activeCrmDialogReport;
         const id = activeCrmDialogReportId || rep?.id;
         if (!id || !rep) return;

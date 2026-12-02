@@ -407,7 +407,6 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "crm",
   "crm:bandeja",
   "crm:gestion",
-  "crm:antigravity",
   "crm:eliminar",
 ];
 
@@ -880,19 +879,17 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     key: "crm",
     name: "CRM · Reporte de Mejoras",
     description:
-      "Bandeja centralizada de tickets y soporte CRM: visualización de tickets y adjuntos, gestión de estados, respuestas a usuarios, cola de Antigravity y eliminación.",
+      "Bandeja centralizada de tickets y soporte CRM: visualización de tickets y adjuntos, gestión de estados, respuestas a usuarios y eliminación.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
       "crm",
       "crm:bandeja",
       "crm:gestion",
-      "crm:antigravity",
       "crm:eliminar",
     ],
     submodules: [
       { key: "crm:bandeja", name: "Bandeja Global de Tickets", defaultMonthlyArs: 0 },
       { key: "crm:gestion", name: "Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
-      { key: "crm:antigravity", name: "Enviar a Antigravity", defaultMonthlyArs: 0 },
       { key: "crm:eliminar", name: "Eliminar Tickets", defaultMonthlyArs: 0 },
     ],
   },
@@ -1083,7 +1080,6 @@ export function canSessionAccessTenantModule(
     "crm",
     "crm:bandeja",
     "crm:gestion",
-    "crm:antigravity",
     "crm:eliminar",
   ]);
   for (const rawKey of requiredKeys) {
@@ -1144,7 +1140,6 @@ export function expandCommercialToErpModules(
     "crm",
     "crm:bandeja",
     "crm:gestion",
-    "crm:antigravity",
     "crm:eliminar",
   ]);
 

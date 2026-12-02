@@ -65,7 +65,6 @@ function buildPublicUserProfile(
     "crm",
     "crm:bandeja",
     "crm:gestion",
-    "crm:antigravity",
     "crm:eliminar",
   ]);
   if (tenantAllowed.has("carrito")) {
