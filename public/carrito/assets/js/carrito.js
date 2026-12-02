@@ -1616,6 +1616,17 @@
     };
   };
 
+  const isClientCtaCteEnabled = (cli) => {
+    if (!cli || typeof cli !== 'object') return false;
+    const cod = String(cli.codigo ?? cli.co ?? '').trim();
+    if (cod === '1' || cod === '2') return false;
+    return Boolean(
+      cli.habilitarCtaCte === true ||
+      Number(cli.habilitaCtaCte || 0) === 1 ||
+      cli.ctaCteHabilitada === true
+    );
+  };
+
   const syncCartCheckoutFieldsUi = () => {
     const subtotal = getCartProductsSubtotal();
     const quote = computeShippingQuoteForCart(subtotal);
@@ -1706,7 +1717,9 @@
     }
 
     if (addrWrap) {
-      addrWrap.hidden = selectedMode !== 'ENVIO_DOMICILIO';
+      const showAddr = selectedMode === 'ENVIO_DOMICILIO';
+      addrWrap.hidden = !showAddr;
+      addrWrap.style.display = showAddr ? '' : 'none';
     }
     if (addrInput && !addrInput.value.trim() && state.client) {
       const defaultAddr = [
@@ -1721,9 +1734,24 @@
 
     const paySel = document.getElementById('cart-payment-method');
     const payHint = document.getElementById('cart-payment-hint');
-    if (paySel && payHint) {
-      const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
-      payHint.textContent = meta.hint;
+    if (paySel) {
+      const allowCtaCte = isClientCtaCteEnabled(state.client);
+      let optCtaCte = paySel.querySelector('option[value="CUENTA_CORRIENTE"]');
+      if (!allowCtaCte) {
+        if (paySel.value === 'CUENTA_CORRIENTE') {
+          paySel.value = 'EFECTIVO';
+        }
+        if (optCtaCte) optCtaCte.remove();
+      } else if (!optCtaCte) {
+        optCtaCte = document.createElement('option');
+        optCtaCte.value = 'CUENTA_CORRIENTE';
+        optCtaCte.textContent = '📒 Cuenta Corriente';
+        paySel.appendChild(optCtaCte);
+      }
+      if (payHint) {
+        const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
+        payHint.textContent = meta.hint;
+      }
     }
 
     // Actualizar desglose de totales (Subtotal + Envío = Total)
@@ -1738,11 +1766,15 @@
     const grandTotal = subtotal + shippingCostApplied;
 
     if (subRow && subEl) {
-      subRow.hidden = !isDelivery || state.cart.length === 0;
+      const showSub = isDelivery && state.cart.length > 0;
+      subRow.hidden = !showSub;
+      subRow.style.display = showSub ? 'flex' : 'none';
       subEl.textContent = formatArs(subtotal);
     }
     if (shipRow && shipEl) {
-      shipRow.hidden = !isDelivery || state.cart.length === 0;
+      const showShip = isDelivery && state.cart.length > 0;
+      shipRow.hidden = !showShip;
+      shipRow.style.display = showShip ? 'flex' : 'none';
       if (quote.bonificado100) {
         const strikeS = quote.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; margin-right:6px;">${formatArs(quote.costoBase)}</s>` : '';
         shipEl.innerHTML = `${strikeS}<span style="color:#00a650; font-weight:900;">GRATIS (Bonificado 100%)</span>`;

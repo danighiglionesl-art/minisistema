@@ -2682,6 +2682,27 @@ export async function handleErpClientes(
         CUENTA_CORRIENTE: "Cuenta Corriente",
       };
       const formaPago = FORMA_PAGO_LABELS[rawFormaPago] ? rawFormaPago : "EFECTIVO";
+      if (formaPago === "CUENTA_CORRIENTE") {
+        const cliCod = String(matchedCli?.codigo ?? resolvedCliCode ?? "").trim();
+        const cliHasCtaCte = Boolean(
+          matchedCli &&
+            cliCod !== "1" &&
+            cliCod !== "2" &&
+            (matchedCli.habilitarCtaCte === true ||
+              Number(matchedCli.habilitaCtaCte || 0) === 1 ||
+              matchedCli.ctaCteHabilitada === true)
+        );
+        if (!cliHasCtaCte) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "Tu cuenta no tiene habilitada la modalidad de pago en Cuenta Corriente. Seleccioná otra forma de pago.",
+            },
+            { status: 400 }
+          );
+        }
+      }
       const plataformaPago = String(orderIn.plataformaPago || (formaPago === "MERCADO_PAGO" ? "Mercado Pago" : "")).trim();
       const formaPagoLabel =
         String(orderIn.formaPagoLabel || orderIn.medioPago || FORMA_PAGO_LABELS[formaPago] || "A coordinar").trim();
@@ -3149,6 +3170,28 @@ export async function handleErpClientes(
       };
       const newFp = toUpperUtf8(payload.formaPago || "EFECTIVO");
       const validFp = FORMA_PAGO_LABELS_CHANGE[newFp] ? newFp : "EFECTIVO";
+      if (validFp === "CUENTA_CORRIENTE") {
+        const cid = Number(found.cId ?? found.clienteId ?? found.clId ?? 0);
+        const cliObj = cid > 0 ? db.clientes.find((c: AnyObj) => Number(c?.id || 0) === cid) : null;
+        const cliCod = String(cliObj?.codigo ?? found.clienteCodigo ?? "").trim();
+        const hasCtaCte = Boolean(
+          cliObj &&
+            cliCod !== "1" &&
+            cliCod !== "2" &&
+            (cliObj.habilitarCtaCte === true ||
+              Number(cliObj.habilitaCtaCte || 0) === 1 ||
+              cliObj.ctaCteHabilitada === true)
+        );
+        if (!hasCtaCte) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: "Tu cuenta no tiene habilitada la modalidad Cuenta Corriente.",
+            },
+            { status: 400 }
+          );
+        }
+      }
       const { fmt: todayFmt, hora } = getArDateParts();
       found.formaPago = validFp;
       found.formaPagoLabel = FORMA_PAGO_LABELS_CHANGE[validFp];
