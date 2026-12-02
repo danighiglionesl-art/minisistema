@@ -219,10 +219,28 @@
     });
   }
 
+  function updateTopbar(visible, label, backSection) {
+    var backBtn = document.getElementById('btn-topbar-back-facturacion');
+    if (backBtn) {
+      backBtn.hidden = !visible;
+      if (visible) {
+        backBtn.textContent = '← Atrás';
+        backBtn.setAttribute('data-open-section', backSection || 'sec-inicio');
+      }
+    }
+    var ind = document.getElementById('topbar-caja-indicator');
+    if (ind) {
+      ind.hidden = !visible;
+      if (visible && label) ind.textContent = label;
+    }
+  }
+
   function closeToHome() {
     hideAllErpSections();
     var inicio = document.getElementById('sec-inicio');
     if (inicio) inicio.hidden = false;
+    STATE.activeView = 'menu';
+    updateTopbar(false);
   }
 
   async function reloadData(renderAfter) {
@@ -361,6 +379,7 @@
 
     if (STATE.activeView === 'menu') {
       refs.menuSec.hidden = false;
+      updateTopbar(true, 'Mi Contador', 'sec-inicio');
       var mp = document.getElementById('mc-menu-periodo');
       if (mp) mp.value = STATE.periodo;
       await reloadData(false);
@@ -376,8 +395,21 @@
         finanzas_stock: 'Inteligencia de Stock (Abastecimiento · ABC · Stock Muerto) y Finanzas',
         config: 'Configuración Fiscal ARCA, Delegación de Servicios, Escalas y Calendario'
       };
+      var shortTitles = {
+        ia: 'Asesor Empresarial IA (CFO Virtual)',
+        arca_ri: 'ARCA · Responsable Inscripto',
+        monotributo: 'ARCA · Monotributo',
+        gastos_retiros: 'Compras, Gastos y Retiros',
+        finanzas_stock: 'Stock, Ventas y Finanzas',
+        config: 'Configuración Fiscal'
+      };
       var tEl = document.getElementById('mc-sub-title');
       if (tEl) tEl.textContent = titles[STATE.activeView] || 'Mi Contador';
+      updateTopbar(
+        true,
+        'Mi Contador · ' + (shortTitles[STATE.activeView] || 'Panel'),
+        'sec-menu-micontador'
+      );
       await reloadData(true);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });

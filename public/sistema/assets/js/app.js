@@ -13237,6 +13237,8 @@ const SECTION_TOPBAR_META = {
   'sec-manual-usuario': { title: '📘 Manual del Usuario (Procesos, IA y PDF)', back: 'sec-menu-ayuda' },
   'sec-reporte-mejoras': { title: '📝 Reporte de Mejoras', back: 'sec-menu-ayuda' },
   'sec-crm': { title: (ACTIVE_BRAND?.isBase ? 'CRM · Reportes de Mejoras (Gestión General)' : 'CRM · Reportes del Equipo'), back: 'sec-inicio' },
+  'sec-menu-micontador': { title: 'Mi Contador', back: 'sec-inicio' },
+  'sec-micontador-workspace': { title: 'Mi Contador', back: 'sec-menu-micontador' },
   'sec-menu-estadisticas': { title: 'Estadísticas', back: 'sec-inicio' },
   'sec-est-dashboard': { title: 'Estadísticas · Dashboard Automático', back: 'sec-menu-estadisticas' },
   'sec-est-facturacion': { title: 'Estadísticas · Facturación', back: 'sec-menu-estadisticas' },
