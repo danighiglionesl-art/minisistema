@@ -4924,28 +4924,14 @@ function renderPriceConfigsSection() {
     grpIva.appendChild(lblIva);
     grpIva.appendChild(selIva);
 
-    let modeFormulaEl = null;
-    if (isSuggested) {
-      modeFormulaEl = document.createElement('div');
-      modeFormulaEl.style.fontSize = '0.75rem';
-      modeFormulaEl.style.fontWeight = '700';
-      modeFormulaEl.style.color = '#0369a1';
-      modeFormulaEl.style.background = 'rgba(14,165,233,0.08)';
-      modeFormulaEl.style.border = '1px solid rgba(14,165,233,0.3)';
-      modeFormulaEl.style.borderRadius = '8px';
-      modeFormulaEl.style.padding = '0.35rem 0.55rem';
-      const divLbl = (1 + Number(cfg.margenMinorista || 0) / 100).toFixed(2);
-      const multLbl = (1 + Number(cfg.margenMayorista || 0) / 100).toFixed(2);
-      modeFormulaEl.textContent = `🔄 Invertido: Costo = Público ÷ ${divLbl} · Mayorista = Costo × ${multLbl}`;
-    }
-
     const row = document.createElement('div');
     row.className = 'form-row form-row--2col';
+    row.style.alignItems = 'end';
 
     const grpMin = document.createElement('div');
     const lblMin = document.createElement('label');
     lblMin.className = 'form-label';
-    lblMin.textContent = isSuggested ? '% Margen Minorista (Divisor)' : '% Margen Minorista';
+    lblMin.textContent = '% Margen Minorista';
     const inpMin = document.createElement('input');
     inpMin.type = 'number';
     inpMin.step = '0.01';
@@ -4990,6 +4976,7 @@ function renderPriceConfigsSection() {
     footer.style.alignItems = 'center';
     footer.style.gap = '0.45rem';
     footer.style.flexWrap = 'wrap';
+    footer.style.marginTop = 'auto';
 
     const countSpan = document.createElement('span');
     countSpan.className = 'field-hint';
@@ -5017,7 +5004,6 @@ function renderPriceConfigsSection() {
 
     card.appendChild(headRow);
     card.appendChild(grpIva);
-    if (modeFormulaEl) card.appendChild(modeFormulaEl);
     card.appendChild(row);
     card.appendChild(footer);
     grid.appendChild(card);
@@ -58081,8 +58067,28 @@ function initApp() {
     Object.keys(OFERTA_TYPES_META).forEach((tipoKey) => {
       const count = nonDeleted.filter((o) => o.tipo === tipoKey).length;
       document.querySelectorAll(`[data-oferta-count="${tipoKey}"]`).forEach((badge) => {
-        badge.textContent = `${count} oferta${count === 1 ? '' : 's'}`;
+        if (count > 0) {
+          badge.textContent = `${count} oferta${count === 1 ? '' : 's'}`;
+          badge.hidden = false;
+          badge.style.display = '';
+        } else {
+          badge.textContent = '';
+          badge.hidden = true;
+          badge.style.display = 'none';
+        }
       });
+    });
+    const afinidadCount = (OF_STATE.gruposAfinidad || []).filter((g) => g && g.activa !== false).length;
+    document.querySelectorAll('[data-oferta-count="grupos_afinidad"]').forEach((badge) => {
+      if (afinidadCount > 0) {
+        badge.textContent = `${afinidadCount} grupo${afinidadCount === 1 ? '' : 's'}`;
+        badge.hidden = false;
+        badge.style.display = '';
+      } else {
+        badge.textContent = '';
+        badge.hidden = true;
+        badge.style.display = 'none';
+      }
     });
   }
 
