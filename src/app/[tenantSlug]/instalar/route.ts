@@ -26,5 +26,6 @@ export async function GET(
     tenant,
     siteOrigin: `${proto}://${host}`,
     useSubpathRouting: true,
+    userAgent: req.headers.get("user-agent") || "",
   });
 }

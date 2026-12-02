@@ -16,8 +16,9 @@ export function renderInstalarAppHtmlResponse(params: {
   tenant: ErpTenantRecord;
   siteOrigin: string;
   useSubpathRouting?: boolean;
+  userAgent?: string;
 }): NextResponse {
-  const { tenant, siteOrigin, useSubpathRouting = false } = params;
+  const { tenant, siteOrigin, useSubpathRouting = false, userAgent = "" } = params;
   const assetVer = getErpAssetVersion();
   const isCasaNueva = tenant.slug === "casanueva";
   const rawBrand = enforceOptionBranding(
@@ -33,9 +34,28 @@ export function renderInstalarAppHtmlResponse(params: {
 
   const subpathMode = !tenant.is_base && (tenant.option_type === 2 || useSubpathRouting);
   const carritoPath = subpathMode ? `/${tenant.slug}/carrito` : "/carrito";
+  const canonicalInstallPath = subpathMode ? `/${tenant.slug}/instalar` : "/instalar";
+  const canonicalInstallUrl = `${siteOrigin}${canonicalInstallPath}`;
   const manifestHref = `/carrito/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}`;
   const swUrl = "/carrito/sw.js";
   const swScope = subpathMode ? `/${tenant.slug}/` : "/";
+
+  const uaServer = String(userAgent || "");
+  const serverIsIos = /iPad|iPhone|iPod/i.test(uaServer);
+  const serverIsAndroid = !serverIsIos && /Android/i.test(uaServer);
+  const initialTarget: "android" | "ios" | "pc" = serverIsIos
+    ? "ios"
+    : serverIsAndroid
+      ? "android"
+      : "pc";
+  const initialBadgeIcon =
+    initialTarget === "ios" ? "🍎" : initialTarget === "android" ? "🤖" : "💻";
+  const initialBadgeText =
+    initialTarget === "ios"
+      ? "Estás en iPhone / iPad"
+      : initialTarget === "android"
+        ? "Estás en Android"
+        : "Estás en Computadora";
 
   const bgPrimary = isCasaNueva ? "#0e1015" : rawBrand.primaryHex || "#112D3A";
   const accentColor = isCasaNueva ? "#d4af37" : rawBrand.accentHex || "#56D7A1";
@@ -81,6 +101,13 @@ export function renderInstalarAppHtmlResponse(params: {
   <meta name="apple-mobile-web-app-title" content="${escHtml(fantasyName)}">
   <link rel="apple-touch-icon" sizes="180x180" href="${escHtml(appleTouchHref)}">
   <link rel="icon" type="image/png" sizes="64x64" href="${escHtml(faviconHref)}">
+  <script>
+    window.__earlyInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (ev) {
+      ev.preventDefault();
+      window.__earlyInstallPrompt = ev;
+    });
+  </script>
 
   <style>
     :root {
@@ -456,14 +483,14 @@ export function renderInstalarAppHtmlResponse(params: {
         }
       </div>
       <div id="deviceBadge" class="install-device-badge">
-        <span id="badgeIcon">📱</span>
-        <span id="badgeText">Detectando tu dispositivo...</span>
+        <span id="badgeIcon">${initialBadgeIcon}</span>
+        <span id="badgeText">${escHtml(initialBadgeText)}</span>
       </div>
       <h1 class="app-headline">Instalá ${escHtml(fantasyName)}</h1>
       <p class="app-sub">${escHtml(subtitleCopy)}</p>
       ${
         isCasaNueva
-          ? `<div class="bonus-pill">🎁 Registrate en ${escHtml(clubName)} y sumá +1.000 puntos al instalar la App</div>`
+          ? `<a href="${escHtml(`${carritoPath}?instalar=1#registro`)}" class="bonus-pill" style="text-decoration:none;">🎁 Registrate en ${escHtml(clubName)} y sumá +1.000 puntos al instalar la App</a>`
           : ""
       }
     </header>
@@ -473,13 +500,13 @@ export function renderInstalarAppHtmlResponse(params: {
     </div>
 
     <nav class="tabs-nav" aria-label="Elegí tu dispositivo">
-      <button id="tabAndroid" class="tab-btn" type="button">🤖 Android</button>
-      <button id="tabIos" class="tab-btn" type="button">🍎 iPhone / iOS</button>
-      <button id="tabPc" class="tab-btn" type="button">💻 PC / Mac</button>
+      <button id="tabAndroid" class="tab-btn${initialTarget === "android" ? " active" : ""}" type="button">🤖 Android</button>
+      <button id="tabIos" class="tab-btn${initialTarget === "ios" ? " active" : ""}" type="button">🍎 iPhone / iOS</button>
+      <button id="tabPc" class="tab-btn${initialTarget === "pc" ? " active" : ""}" type="button">💻 PC / Mac</button>
     </nav>
 
     <!-- 1. ANDROID -->
-    <section id="panelAndroid" class="device-guide-panel">
+    <section id="panelAndroid" class="device-guide-panel${initialTarget === "android" ? " active" : ""}">
       <h2 class="guide-title">🤖 Instalación en Android</h2>
       <p class="guide-subtitle">Se instala al instante como una aplicación en tu pantalla principal sin ocupar espacio de Play Store.</p>
 
@@ -506,7 +533,7 @@ export function renderInstalarAppHtmlResponse(params: {
     </section>
 
     <!-- 2. IPHONE / IOS -->
-    <section id="panelIos" class="device-guide-panel">
+    <section id="panelIos" class="device-guide-panel${initialTarget === "ios" ? " active" : ""}">
       <h2 class="guide-title">🍎 Instalación en iPhone</h2>
       <p class="guide-subtitle">En iPhone o iPad se instala en segundos desde el navegador <strong>Safari</strong>:</p>
 
@@ -544,7 +571,7 @@ export function renderInstalarAppHtmlResponse(params: {
     </section>
 
     <!-- 3. PC / MAC -->
-    <section id="panelPc" class="device-guide-panel">
+    <section id="panelPc" class="device-guide-panel${initialTarget === "pc" ? " active" : ""}">
       <h2 class="guide-title" style="justify-content:center;">📷 Escaneá desde tu Celular</h2>
       <div class="qr-box-container">
         <p class="guide-subtitle" style="margin-bottom:0;max-width:340px;">Apuntá la cámara de tu teléfono a este código QR para instalar la app al instante (compatible con Android y iPhone):</p>
@@ -580,8 +607,17 @@ export function renderInstalarAppHtmlResponse(params: {
 
       var FANTASY = ${JSON.stringify(fantasyName)};
       var CARRITO_URL = ${JSON.stringify(canonicalAppUrl)};
+      var CANONICAL_INSTALL_PATH = ${JSON.stringify(canonicalInstallPath)};
+      var CANONICAL_INSTALL_URL = ${JSON.stringify(canonicalInstallUrl)};
       var SW_URL = ${JSON.stringify(swUrl)};
       var SW_SCOPE = ${JSON.stringify(swScope)};
+
+      // Limpiar rutas heredadas del QR impreso (/instalar/instalar.html -> /instalar) sin recargar
+      try {
+        if (/\\/instalar\\/instalar(\\.html)?\\/?$/i.test(window.location.pathname || '')) {
+          window.history.replaceState(null, '', CANONICAL_INSTALL_PATH + (window.location.search || '') + (window.location.hash || ''));
+        }
+      } catch (_e) {}
 
       // 1. Registrar Service Worker con scope raíz para habilitar instalación PWA directa desde /instalar
       if ('serviceWorker' in navigator) {
@@ -593,7 +629,7 @@ export function renderInstalarAppHtmlResponse(params: {
       var isIos = (/iPad|iPhone|iPod/.test(ua) && !window.MSStream) ||
         (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
       var isAndroid = /Android/i.test(ua);
-      var isInAppBrowser = /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat/i.test(ua);
+      var isInAppBrowser = /FBAN|FBAV|Instagram|Line\\/|TikTok|Snapchat/i.test(ua);
       var isStandalone = Boolean(
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
         window.navigator.standalone === true
@@ -645,11 +681,16 @@ export function renderInstalarAppHtmlResponse(params: {
       }
 
       // 3. Manejo nativo de beforeinstallprompt (Android Chrome / Edge / Samsung Internet / Desktop)
-      var deferredPrompt = null;
+      var deferredPrompt = window.__earlyInstallPrompt || null;
       var btnAndroid = document.getElementById('btnAndroidPrompt');
       var btnAndroidLbl = document.getElementById('btnAndroidPromptLabel');
       var androidStatus = document.getElementById('androidStatusBox');
       var btnPcInstall = document.getElementById('btnPcInstall');
+
+      if (deferredPrompt) {
+        if (btnAndroidLbl) btnAndroidLbl.textContent = 'INSTALAR APP AHORA (1 CLIC)';
+        if (btnPcInstall) btnPcInstall.hidden = false;
+      }
 
       function showAndroidStatus(msg, isWarn) {
         if (!androidStatus) return;
@@ -715,15 +756,15 @@ export function renderInstalarAppHtmlResponse(params: {
       }
 
       // 4. WhatsApp Share y QR para PC
-      var currentUrl = window.location.href.split('#')[0];
+      var shareUrl = CANONICAL_INSTALL_URL || window.location.href.split('#')[0];
       var btnWa = document.getElementById('btnShareWhatsApp');
       if (btnWa) {
-        var waText = '¡Hola! Te comparto el enlace para instalar la App oficial de *' + FANTASY + '* en tu celular:\n' + currentUrl;
+        var waText = '¡Hola! Te comparto el enlace para instalar la App oficial de *' + FANTASY + '* en tu celular:\\n' + shareUrl;
         btnWa.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(waText);
       }
       var qrImg = document.getElementById('qrImg');
       if (qrImg) {
-        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=190x190&margin=0&data=' + encodeURIComponent(currentUrl);
+        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=190x190&margin=0&data=' + encodeURIComponent(shareUrl);
       }
     })();
   </script>

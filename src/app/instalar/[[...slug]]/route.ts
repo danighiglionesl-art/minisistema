@@ -15,5 +15,6 @@ export async function GET(req: NextRequest) {
   return renderInstalarAppHtmlResponse({
     tenant,
     siteOrigin: `${proto}://${host}`,
+    userAgent: req.headers.get("user-agent") || "",
   });
 }
