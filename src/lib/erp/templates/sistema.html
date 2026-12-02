@@ -1465,9 +1465,13 @@
                 Cliente y artículos listos para preparar desde tu Caja abierta.
               </p>
               <p id="pos-web-dispatch-meta" style="margin:0.2rem 0 0; font-size:0.8rem; color:#475569; font-weight:600;"></p>
+              <div id="pos-web-dispatch-payment-alert" style="margin-top:0.4rem; padding:0.4rem 0.65rem; border-radius:8px; font-size:0.8rem; font-weight:800;" hidden></div>
             </div>
           </div>
           <div class="pos-web-dispatch-actions" style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+            <button type="button" id="btn-pos-web-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" title="Consultar en vivo a Mercado Pago si ya ingresó el pago" hidden>
+              🔄 Verificar Pago en MP
+            </button>
             <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
               🧾 Cargar en Facturador
             </button>
@@ -8628,6 +8632,12 @@
               <a id="btn-cw-detail-wa-client" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="text-decoration:none; border-color:#16a34a; color:#15803d;" hidden>
                 📲 WhatsApp al Cliente
               </a>
+              <button type="button" id="btn-cw-detail-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" hidden>
+                🔄 Verificar Pago MP
+              </button>
+              <button type="button" id="btn-cw-detail-confirm-pay" class="btn-secondary btn-sm" style="border-color:#16a34a; color:#166534; background:#dcfce7; font-weight:800;" hidden>
+                ✅ Confirmar Cobro Recibido
+              </button>
               <button type="button" id="btn-cw-detail-load-pos" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;">
                 🧾 Cargar en Caja para Facturar
               </button>
@@ -14674,6 +14684,9 @@
                 </label>
                 <select id="art-config-precio" class="form-select" style="flex:1;"></select>
               </div>
+              <div id="art-precio-sugerido-banner" hidden style="margin:0.55rem 0 0.75rem; padding:0.6rem 0.85rem; border-radius:10px; background:rgba(14,165,233,0.1); border:1px solid rgba(14,165,233,0.45); color:#0c4a6e; font-size:0.82rem; font-weight:700; line-height:1.45;">
+                🔄 <strong>Modo Precios Sugeridos (Cálculo Invertido):</strong> ingresá el <strong>Precio Final Minorista (Público)</strong> y el sistema calculará automáticamente el <strong>Costo de Compra</strong> (Público ÷ (1 + % Minorista)) y el <strong>Precio Mayorista</strong> sobre ese costo.
+              </div>
 
               <!-- Dos Listas: Minorista y Mayorista -->
               <div class="price-lists-grid">
@@ -14846,13 +14859,24 @@
           </span>
         </div>
 
+        <div class="form-group" style="margin-bottom:0.9rem;">
+          <label for="new-cfg-modo-calculo" class="form-label">Modo de Cálculo de Precios *</label>
+          <select id="new-cfg-modo-calculo" class="form-select">
+            <option value="costo">Normal · Desde Costo de Compra (Costo → Minorista y Mayorista)</option>
+            <option value="precio_sugerido">🔄 Precios Sugeridos · Cálculo Invertido (Público Minorista → Costo y Mayorista)</option>
+          </select>
+          <span id="new-cfg-modo-hint" class="field-hint" style="display:block; margin-top:0.35rem;">
+            A partir del Precio de Costo calcula automáticamente Minorista y Mayorista sumando cada margen.
+          </span>
+        </div>
+
         <div class="form-row form-row--2col">
           <div class="form-group">
-            <label for="new-cfg-margen-min" class="form-label">% Margen Minorista *</label>
+            <label for="new-cfg-margen-min" id="lbl-new-cfg-margen-min" class="form-label">% Margen Minorista *</label>
             <input type="number" id="new-cfg-margen-min" class="form-input" step="0.01" value="49" required>
           </div>
           <div class="form-group">
-            <label for="new-cfg-margen-may" class="form-label">% Margen Mayorista *</label>
+            <label for="new-cfg-margen-may" id="lbl-new-cfg-margen-may" class="form-label">% Margen Mayorista *</label>
             <input type="number" id="new-cfg-margen-may" class="form-input" step="0.01" value="18" required>
           </div>
         </div>

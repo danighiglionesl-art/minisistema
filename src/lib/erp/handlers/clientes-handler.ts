@@ -2937,6 +2937,238 @@ export async function handleErpClientes(
       });
     }
 
+    if (postAction === "verify_web_order_mp_payment") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+      if (toUpperUtf8(found.estadoPago) === "PAGADO") {
+        return NextResponse.json({
+          ok: true,
+          paid: true,
+          status: "approved",
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: `✅ El pedido ${found.numero || `#${found.id}`} ya figura PAGADO.`,
+        });
+      }
+
+      const accessToken = await resolveTenantMpAccessToken(tenant);
+      if (!accessToken) {
+        return NextResponse.json({
+          ok: true,
+          paid: false,
+          mpConfigured: false,
+          status: "not_configured",
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: "⚠️ El comercio no tiene Access Token de Mercado Pago configurado para consultar pagos en línea.",
+        });
+      }
+
+      const orderNum = String(found.numero || `WEB-${String(found.id || 1).padStart(5, "0")}`);
+      const extRef = `web_order|${tenant.slug}|${found.id}|${orderNum}`;
+      let approvedPay: AnyObj | null = null;
+      let latestPay: AnyObj | null = null;
+
+      try {
+        if (found.mpPaymentId) {
+          const singleRes = await fetch(
+            `https://api.mercadopago.com/v1/payments/${encodeURIComponent(String(found.mpPaymentId))}`,
+            {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              signal: AbortSignal.timeout(7000),
+            }
+          );
+          if (singleRes.ok) {
+            const pObj = (await singleRes.json()) as AnyObj;
+            latestPay = pObj;
+            const st = String(pObj.status || "").toLowerCase();
+            if (st === "approved" || st === "accredited") approvedPay = pObj;
+          }
+        }
+        if (!approvedPay) {
+          const searchRes = await fetch(
+            `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(extRef)}&sort=date_created&criteria=desc&limit=10`,
+            {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              signal: AbortSignal.timeout(7000),
+            }
+          );
+          if (searchRes.ok) {
+            const sData = (await searchRes.json()) as AnyObj;
+            const results = Array.isArray(sData?.results) ? sData.results : [];
+            if (results.length > 0) {
+              latestPay = results[0];
+              approvedPay =
+                results.find((r: AnyObj) => {
+                  const st = String(r?.status || "").toLowerCase();
+                  return st === "approved" || st === "accredited";
+                }) || null;
+            }
+          }
+        }
+      } catch {
+        return NextResponse.json(
+          {
+            ok: false,
+            paid: false,
+            message: "No se pudo consultar la API de Mercado Pago en este momento. Reintentá en unos segundos.",
+          },
+          { status: 502 }
+        );
+      }
+
+      const { fmt: todayFmt, hora } = getArDateParts();
+      found.mpLastCheckAt = new Date().toISOString();
+
+      if (approvedPay) {
+        const payIdStr = String(approvedPay.id || "");
+        found.estadoPago = "PAGADO";
+        found.mpPaymentStatus = "approved";
+        if (payIdStr) found.mpPaymentId = payIdStr;
+        found.mpPaidAmount = round2(approvedPay.transaction_amount || found.total || 0);
+        found.mpPaidAt = String(approvedPay.date_approved || new Date().toISOString());
+        found.updatedAt = new Date().toISOString();
+        if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+        found.historialEstados.push({
+          estado: found.estado || "PENDIENTE",
+          fechaHora: `${todayFmt} ${hora}`,
+          at: new Date().toISOString(),
+          por: "Verificación Mercado Pago",
+          nota: `Pago acreditado verificado en Mercado Pago${payIdStr ? ` (#${payIdStr})` : ""}`,
+        });
+        return commit("verify_web_order_mp_payment", {
+          paid: true,
+          status: "approved",
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: `✅ ¡Pago acreditado en Mercado Pago${payIdStr ? ` (#${payIdStr})` : ""}! Ya podés facturar y despachar ${orderNum}.`,
+        });
+      }
+
+      const latestSt = String(latestPay?.status || "").toLowerCase();
+      if (latestSt === "rejected" || latestSt === "cancelled") {
+        found.estadoPago = "RECHAZADO";
+        found.mpPaymentStatus = latestSt;
+        if (latestPay?.id) found.mpPaymentId = String(latestPay.id);
+      } else if (latestSt === "pending" || latestSt === "in_process") {
+        found.estadoPago = "EN_PROCESO";
+        found.mpPaymentStatus = latestSt;
+        if (latestPay?.id) found.mpPaymentId = String(latestPay.id);
+      }
+      found.updatedAt = new Date().toISOString();
+
+      return commit("verify_web_order_mp_payment", {
+        paid: false,
+        status: latestSt || "no_payment",
+        order: found,
+        pedidosWeb: db.pedidosWeb,
+        message:
+          latestSt === "rejected" || latestSt === "cancelled"
+            ? `⛔ Mercado Pago informa que el pago de ${orderNum} fue RECHAZADO/CANCELADO (${String(latestPay?.status_detail || latestSt)}). NO despachar.`
+            : latestSt === "pending" || latestSt === "in_process"
+              ? `⏳ Mercado Pago informa que el pago de ${orderNum} aún está EN PROCESO / PENDIENTE de acreditación. NO despachar todavía.`
+              : `⛔ Mercado Pago NO registra ningún pago realizado para ${orderNum}. El cliente no completó el pago.`,
+      });
+    }
+
+    if (postAction === "confirm_web_order_manual_payment") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+      const { fmt: todayFmt, hora } = getArDateParts();
+      const confirmedBy = String(payload.confirmedBy || payload.dispatchedBy || actor || "Caja").trim();
+      const note = String(payload.nota || "Cobro verificado manualmente en caja/banco").trim();
+      found.estadoPago = "PAGADO";
+      found.pagoConfirmadoManual = true;
+      found.pagoConfirmadoPor = confirmedBy;
+      found.pagoConfirmadoAt = new Date().toISOString();
+      found.pagoConfirmadoNota = note;
+      found.updatedAt = new Date().toISOString();
+      if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+      found.historialEstados.push({
+        estado: found.estado || "PENDIENTE",
+        fechaHora: `${todayFmt} ${hora}`,
+        at: new Date().toISOString(),
+        por: confirmedBy,
+        nota: `Pago confirmado manualmente: ${note}`,
+      });
+      return commit("confirm_web_order_manual_payment", {
+        order: found,
+        pedidosWeb: db.pedidosWeb,
+        message: `✅ Cobro del pedido ${found.numero || `#${found.id}`} confirmado. Ya quedó habilitado para despachar.`,
+      });
+    }
+
+    if (postAction === "change_web_order_payment_method") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+      if (toUpperUtf8(found.estadoPago) === "PAGADO") {
+        return NextResponse.json(
+          { ok: false, message: "Este pedido ya figura pagado y no requiere cambio de forma de pago." },
+          { status: 400 }
+        );
+      }
+      const FORMA_PAGO_LABELS_CHANGE: Record<string, string> = {
+        EFECTIVO: "Efectivo",
+        TARJETA: "Tarjeta (Débito / Crédito)",
+        MERCADO_PAGO: "Mercado Pago / QR / Plataforma Online",
+        TRANSFERENCIA: "Transferencia Bancaria",
+        CUENTA_CORRIENTE: "Cuenta Corriente",
+      };
+      const newFp = toUpperUtf8(payload.formaPago || "EFECTIVO");
+      const validFp = FORMA_PAGO_LABELS_CHANGE[newFp] ? newFp : "EFECTIVO";
+      const { fmt: todayFmt, hora } = getArDateParts();
+      found.formaPago = validFp;
+      found.formaPagoLabel = FORMA_PAGO_LABELS_CHANGE[validFp];
+      found.medioPago = FORMA_PAGO_LABELS_CHANGE[validFp];
+      found.estadoPago = "PENDIENTE";
+      found.updatedAt = new Date().toISOString();
+      if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+      found.historialEstados.push({
+        estado: found.estado || "PENDIENTE",
+        fechaHora: `${todayFmt} ${hora}`,
+        at: new Date().toISOString(),
+        por: String(payload.changedBy || found.clNo || "Cliente").trim(),
+        nota: `Forma de pago cambiada a ${FORMA_PAGO_LABELS_CHANGE[validFp]}`,
+      });
+      return commit("change_web_order_payment_method", {
+        order: found,
+        pedidosWeb: db.pedidosWeb,
+      });
+    }
+
     if (
       postAction === "mark_web_order_dispatched" ||
       postAction === "update_web_order_status" ||
@@ -2954,6 +3186,32 @@ export async function handleErpClientes(
           payload.estado ||
             (postAction === "mark_web_order_dispatched" ? "DESPACHADO" : found.estado || "PENDIENTE")
         );
+
+        // Control obligatorio de pago acreditado antes de despachar pedidos con pago online (Mercado Pago / Transferencia)
+        const orderFp = toUpperUtf8(found.formaPago || "");
+        const requiresPrepaid = orderFp === "MERCADO_PAGO" || orderFp === "TRANSFERENCIA";
+        const isPaidAlready =
+          toUpperUtf8(found.estadoPago || "") === "PAGADO" ||
+          toUpperUtf8(payload.estadoPago || "") === "PAGADO" ||
+          Boolean(payload.pagoConfirmadoManual) ||
+          Boolean(payload.facturaNumero);
+        const isDispatchTransition =
+          nextEstado === "DESPACHADO" ||
+          nextEstado === "LISTO_RETIRO" ||
+          nextEstado === "EN_CAMINO";
+        if (requiresPrepaid && !isPaidAlready && isDispatchTransition && postAction !== "assign_web_order_caja") {
+          const payMethodDesc =
+            orderFp === "MERCADO_PAGO" ? "Mercado Pago" : "Transferencia Bancaria";
+          return NextResponse.json(
+            {
+              ok: false,
+              paymentRequired: true,
+              message: `⛔ No se puede despachar el pedido ${found.numero || `#${found.id}`}: el pago por ${payMethodDesc} todavía NO ingresó / no está acreditado. Verificá el pago o confirmá el cobro primero.`,
+            },
+            { status: 400 }
+          );
+        }
+
         const { fmt: todayFmt, hora } = getArDateParts();
         const rawTargetCaja = String(payload.cajaAsignada || "").trim().toLowerCase();
         const validTargetCaja =

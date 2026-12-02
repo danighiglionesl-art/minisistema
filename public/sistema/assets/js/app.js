@@ -2793,16 +2793,41 @@ function resolveArticleEffectiveIva(art) {
     : { id: 5, codigo: '5', descripcion: '21%', porcentaje: 21 };
 }
 
+function isPriceConfigSuggestedMode(cfg) {
+  if (!cfg || typeof cfg !== 'object') return false;
+  return Boolean(cfg.esPrecioSugerido || String(cfg.modoCalculo || '').toLowerCase() === 'precio_sugerido');
+}
+
+function calcPricesFromSuggestedPublic(publicFinal, mMin, mMay, ivaFrac) {
+  const p1f = round2(Math.max(0, Number(publicFinal) || 0));
+  const minMargin = round2(Number(mMin) || 0);
+  const mayMargin = round2(Number(mMay) || 0);
+  const divMin = 1 + minMargin / 100;
+  const ivaMult = 1 + (Number(ivaFrac) || 0);
+  if (p1f <= 0 || divMin <= 0.0001) {
+    return { cn: 0, cfn: 0, p1n: 0, p1f, p2n: 0, p2f: 0 };
+  }
+  const cfn = round2(p1f / divMin);
+  const cn = round2(cfn / ivaMult);
+  const p1n = round2(p1f / ivaMult);
+  const p2f = round2(cfn * (1 + mayMargin / 100));
+  const p2n = round2(p2f / ivaMult);
+  return { cn, cfn, p1n, p1f, p2n, p2f };
+}
+
 function normalizePriceConfigsAndReconcileArticlesInMemory() {
   STATE.configPreciosMap.clear();
   STATE.configuracionesPrecios = (STATE.configuracionesPrecios || []).map((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const isSuggested = isPriceConfigSuggestedMode(c);
     const norm = {
       ...c,
       id: Number(c.id),
       nombre: String(c.nombre || '').trim(),
       margenMinorista: round2(c.margenMinorista ?? 0),
       margenMayorista: round2(c.margenMayorista ?? 0),
+      modoCalculo: isSuggested ? 'precio_sugerido' : 'costo',
+      esPrecioSugerido: isSuggested,
       idAlicuotaIva: alic.id,
       iva: alic.porcentaje
     };
@@ -2820,17 +2845,27 @@ function normalizePriceConfigsAndReconcileArticlesInMemory() {
       const ivaDiverged = Math.abs(prevIva - alic.porcentaje) > 0.001;
       a.iv = alic.id;
       a.iva = alic.porcentaje;
-      if (ivaDiverged && Number(a.cn) > 0) {
+      if (ivaDiverged) {
         const ivaFrac = alic.porcentaje / 100;
         const m1 = round2(cfg.margenMinorista ?? a.m1 ?? 0);
         const m2 = round2(cfg.margenMayorista ?? a.m2 ?? 0);
         a.m1 = m1;
         a.m2 = m2;
-        a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
-        a.p1n = round2(Number(a.cn) * (1 + m1 / 100));
-        a.p1f = round2(a.p1n * (1 + ivaFrac));
-        a.p2n = round2(Number(a.cn) * (1 + m2 / 100));
-        a.p2f = round2(a.p2n * (1 + ivaFrac));
+        if (isPriceConfigSuggestedMode(cfg) && Number(a.p1f) > 0) {
+          const calc = calcPricesFromSuggestedPublic(a.p1f, m1, m2, ivaFrac);
+          a.cn = calc.cn;
+          a.cfn = calc.cfn;
+          a.p1n = calc.p1n;
+          a.p1f = calc.p1f;
+          a.p2n = calc.p2n;
+          a.p2f = calc.p2f;
+        } else if (Number(a.cn) > 0) {
+          a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
+          a.p1n = round2(Number(a.cn) * (1 + m1 / 100));
+          a.p1f = round2(a.p1n * (1 + ivaFrac));
+          a.p2n = round2(Number(a.cn) * (1 + m2 / 100));
+          a.p2f = round2(a.p2n * (1 + ivaFrac));
+        }
       }
     }
   }
@@ -2842,6 +2877,7 @@ function syncArticleModalIvaLockUI() {
   const selCfg = document.getElementById('art-config-precio');
   const lockBadge = document.getElementById('art-alicuota-lock-badge');
   const lockHint = document.getElementById('art-alicuota-lock-hint');
+  const sugBanner = document.getElementById('art-precio-sugerido-banner');
   if (!selAlic || !chkUsaCfg || !selCfg) return null;
 
   if (lockBadge) lockBadge.hidden = true;
@@ -2866,9 +2902,17 @@ function syncArticleModalIvaLockUI() {
     selAlic.value = String(alic.id);
     selAlic.disabled = true;
     selAlic.title = '';
+    if (sugBanner) {
+      const isSug = isPriceConfigSuggestedMode(cfg);
+      sugBanner.hidden = !isSug;
+      if (isSug) {
+        sugBanner.innerHTML = `🔄 <strong>Modo Precios Sugeridos (${escapeHtml(cfg.nombre)}):</strong> ingresá el <strong>Precio Final Minorista (Público)</strong> → calcula <strong>Costo Final = Público ÷ ${(1 + Number(cfg.margenMinorista || 0) / 100).toFixed(2)}</strong> (${cfg.margenMinorista}%) y <strong>Mayorista = Costo × ${(1 + Number(cfg.margenMayorista || 0) / 100).toFixed(2)}</strong> (${cfg.margenMayorista}%).`;
+      }
+    }
     return alic;
   }
 
+  if (sugBanner) sugBanner.hidden = true;
   selAlic.disabled = false;
   selAlic.title = '';
   return null;
@@ -2939,9 +2983,10 @@ function populateMasterSelects() {
   filterConfig.appendChild(optSinCfg);
   STATE.configuracionesPrecios.forEach((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const sugTag = isPriceConfigSuggestedMode(c) ? ' · 🔄 Sugerido' : '';
     const opt = document.createElement('option');
     opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)`;
+    opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)${sugTag}`;
     filterConfig.appendChild(opt);
   });
   if (prevFilterConfig) filterConfig.value = prevFilterConfig;
@@ -3024,9 +3069,10 @@ function populateMasterSelects() {
   artConfigPrecio.appendChild(optNoConfig);
   STATE.configuracionesPrecios.forEach((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const sugTag = isPriceConfigSuggestedMode(c) ? ' | 🔄 Precio Sugerido' : '';
     const opt = document.createElement('option');
     opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%`;
+    opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%${sugTag}`;
     artConfigPrecio.appendChild(opt);
   });
   if (prevArtCfg && Array.from(artConfigPrecio.options).some((o) => o.value === prevArtCfg)) {
@@ -4703,6 +4749,39 @@ async function persistPriceConfigsToServer() {
   }
 }
 
+function syncPriceConfigModalModoUI() {
+  const selModo = document.getElementById('new-cfg-modo-calculo');
+  const hintEl = document.getElementById('new-cfg-modo-hint');
+  const lblMin = document.getElementById('lbl-new-cfg-margen-min');
+  const lblMay = document.getElementById('lbl-new-cfg-margen-may');
+  const inpMin = document.getElementById('new-cfg-margen-min');
+  const inpMay = document.getElementById('new-cfg-margen-may');
+  if (!selModo) return;
+  const isSug = selModo.value === 'precio_sugerido';
+  const mMinVal = Math.max(0, round2(inpMin?.value || 25));
+  const mMayVal = Math.max(0, round2(inpMay?.value || 10));
+  const divStr = (1 + mMinVal / 100).toFixed(2);
+  const multMayStr = (1 + mMayVal / 100).toFixed(2);
+  if (lblMin) {
+    lblMin.textContent = isSug ? '% Margen Minorista (Divisor p/ Costo) *' : '% Margen Minorista *';
+  }
+  if (lblMay) {
+    lblMay.textContent = isSug ? '% Margen Mayorista (sobre Costo) *' : '% Margen Mayorista *';
+  }
+  if (hintEl) {
+    if (isSug) {
+      hintEl.innerHTML =
+        `🔄 <strong>Cálculo invertido desde Precio Público:</strong> al cargar el Precio Minorista (ej. $ 4.500), calcula <strong>Costo Final = Público ÷ ${divStr}</strong> (ej. $ ${formatArs(round2(4500 / (1 + mMinVal / 100)))}) y luego <strong>Mayorista = Costo × ${multMayStr}</strong> (ej. $ ${formatArs(round2((4500 / (1 + mMinVal / 100)) * (1 + mMayVal / 100)))}).`;
+      hintEl.style.color = '#0369a1';
+      hintEl.style.fontWeight = '700';
+    } else {
+      hintEl.textContent = 'A partir del Precio de Costo calcula automáticamente Minorista y Mayorista sumando cada margen.';
+      hintEl.style.color = '';
+      hintEl.style.fontWeight = '';
+    }
+  }
+}
+
 function openNewPriceConfigModal(existingCfg = null) {
   const dlg = document.getElementById('price-config-dialog');
   if (!dlg) return;
@@ -4714,6 +4793,7 @@ function openNewPriceConfigModal(existingCfg = null) {
   const linkedInfoEl = document.getElementById('price-config-linked-info');
   const inpNom = document.getElementById('new-cfg-nombre');
   const selAlic = document.getElementById('new-cfg-alicuota');
+  const selModo = document.getElementById('new-cfg-modo-calculo');
   const inpMin = document.getElementById('new-cfg-margen-min');
   const inpMay = document.getElementById('new-cfg-margen-may');
   const btnSub = document.getElementById('btn-submit-price-config');
@@ -4732,6 +4812,7 @@ function openNewPriceConfigModal(existingCfg = null) {
     }
     if (inpNom) inpNom.value = String(existingCfg.nombre || '').toUpperCase();
     if (selAlic) selAlic.value = String(alicInit.id);
+    if (selModo) selModo.value = isPriceConfigSuggestedMode(existingCfg) ? 'precio_sugerido' : 'costo';
     if (inpMin) inpMin.value = String(existingCfg.margenMinorista ?? 0);
     if (inpMay) inpMay.value = String(existingCfg.margenMayorista ?? 0);
     if (btnSub) {
@@ -4748,6 +4829,7 @@ function openNewPriceConfigModal(existingCfg = null) {
     }
     if (inpNom) inpNom.value = '';
     if (selAlic && STATE.alicuotasMap.has(5)) selAlic.value = '5';
+    if (selModo) selModo.value = 'costo';
     if (inpMin) inpMin.value = '49';
     if (inpMay) inpMay.value = '18';
     if (btnSub) {
@@ -4755,6 +4837,8 @@ function openNewPriceConfigModal(existingCfg = null) {
       btnSub.textContent = '💾 Crear Configuración';
     }
   }
+
+  syncPriceConfigModalModoUI();
 
   if (!dlg.open) dlg.showModal();
   requestAnimationFrame(() => {
@@ -4778,6 +4862,7 @@ function renderPriceConfigsSection() {
     const alicInit = resolveAlicuotaForConfig(cfg);
     cfg.idAlicuotaIva = alicInit.id;
     cfg.iva = alicInit.porcentaje;
+    const isSuggested = isPriceConfigSuggestedMode(cfg);
 
     const headRow = document.createElement('div');
     headRow.className = 'price-config-card-head';
@@ -4788,6 +4873,23 @@ function renderPriceConfigsSection() {
     title.title = 'Clic para editar el nombre y los datos de esta configuración en ventana emergente';
     title.addEventListener('click', () => openNewPriceConfigModal(cfg));
 
+    const pillsWrap = document.createElement('div');
+    pillsWrap.style.display = 'flex';
+    pillsWrap.style.alignItems = 'center';
+    pillsWrap.style.gap = '0.35rem';
+    pillsWrap.style.flexWrap = 'wrap';
+
+    if (isSuggested) {
+      const sugPill = document.createElement('span');
+      sugPill.className = 'price-config-iva-pill';
+      sugPill.style.background = '#e0f2fe';
+      sugPill.style.color = '#0369a1';
+      sugPill.style.borderColor = '#38bdf8';
+      sugPill.textContent = '🔄 Precio Sugerido';
+      sugPill.title = 'Cálculo invertido: parte del Precio Público Minorista para obtener Costo y Mayorista';
+      pillsWrap.appendChild(sugPill);
+    }
+
     const ivaPill = document.createElement('span');
     const updateIvaPillVisual = (alicObj) => {
       const isStd21 = Math.abs(Number(alicObj.porcentaje) - 21) < 0.001;
@@ -4795,9 +4897,10 @@ function renderPriceConfigsSection() {
       ivaPill.textContent = `IVA ${alicObj.descripcion}`;
     };
     updateIvaPillVisual(alicInit);
+    pillsWrap.appendChild(ivaPill);
 
     headRow.appendChild(title);
-    headRow.appendChild(ivaPill);
+    headRow.appendChild(pillsWrap);
 
     const grpIva = document.createElement('div');
     const lblIva = document.createElement('label');
@@ -4821,13 +4924,28 @@ function renderPriceConfigsSection() {
     grpIva.appendChild(lblIva);
     grpIva.appendChild(selIva);
 
+    let modeFormulaEl = null;
+    if (isSuggested) {
+      modeFormulaEl = document.createElement('div');
+      modeFormulaEl.style.fontSize = '0.75rem';
+      modeFormulaEl.style.fontWeight = '700';
+      modeFormulaEl.style.color = '#0369a1';
+      modeFormulaEl.style.background = 'rgba(14,165,233,0.08)';
+      modeFormulaEl.style.border = '1px solid rgba(14,165,233,0.3)';
+      modeFormulaEl.style.borderRadius = '8px';
+      modeFormulaEl.style.padding = '0.35rem 0.55rem';
+      const divLbl = (1 + Number(cfg.margenMinorista || 0) / 100).toFixed(2);
+      const multLbl = (1 + Number(cfg.margenMayorista || 0) / 100).toFixed(2);
+      modeFormulaEl.textContent = `🔄 Invertido: Costo = Público ÷ ${divLbl} · Mayorista = Costo × ${multLbl}`;
+    }
+
     const row = document.createElement('div');
     row.className = 'form-row form-row--2col';
 
     const grpMin = document.createElement('div');
     const lblMin = document.createElement('label');
     lblMin.className = 'form-label';
-    lblMin.textContent = '% Margen Minorista';
+    lblMin.textContent = isSuggested ? '% Margen Minorista (Divisor)' : '% Margen Minorista';
     const inpMin = document.createElement('input');
     inpMin.type = 'number';
     inpMin.step = '0.01';
@@ -4899,6 +5017,7 @@ function renderPriceConfigsSection() {
 
     card.appendChild(headRow);
     card.appendChild(grpIva);
+    if (modeFormulaEl) card.appendChild(modeFormulaEl);
     card.appendChild(row);
     card.appendChild(footer);
     grid.appendChild(card);
@@ -30999,6 +31118,39 @@ function initApp() {
     return firstValidOpt ? Number(firstValidOpt.value) : 0;
   }
 
+  function isArticleModalSuggestedMode() {
+    if (!chkUsaConfig || !chkUsaConfig.checked) return false;
+    const cfgId = Number(selConfigPrecio?.value) || 0;
+    if (cfgId <= 0) return false;
+    const cfg = STATE.configPreciosMap.get(cfgId);
+    return isPriceConfigSuggestedMode(cfg);
+  }
+
+  function recalcInvertedFromSuggestedRetail(sourceField = 'final') {
+    const ivaFrac = getSelectedIvaFraction();
+    const mMin = Number(inpMargenMin.value) || 0;
+    const mMay = Number(inpMargenMay.value) || 0;
+    const minFinal =
+      sourceField === 'neto'
+        ? round2((Number(inpMinNeto.value) || 0) * (1 + ivaFrac))
+        : round2(Number(inpMinFinal.value) || 0);
+
+    if (sourceField === 'neto') {
+      inpMinFinal.value = String(minFinal);
+    } else {
+      inpMinNeto.value = String(round2(minFinal / (1 + ivaFrac)));
+    }
+
+    if (minFinal > 0 && 1 + mMin / 100 > 0.0001) {
+      const calc = calcPricesFromSuggestedPublic(minFinal, mMin, mMay, ivaFrac);
+      inpCostoFinal.value = String(calc.cfn);
+      inpCostoNeto.value = String(calc.cn);
+      inpMayFinal.value = String(calc.p2f);
+      inpMayNeto.value = String(calc.p2n);
+      syncModalAutoCanjePoints();
+    }
+  }
+
   function applySelectedPriceConfig() {
     if (!chkUsaConfig.checked) {
       syncArticleModalIvaLockUI();
@@ -31016,13 +31168,26 @@ function initApp() {
     if (cfg) {
       syncArticleModalIvaLockUI();
       const ivaFrac = getSelectedIvaFraction();
-      const cNeto = Number(inpCostoNeto.value) || 0;
-      if (cNeto > 0) {
-        inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
-      }
       inpMargenMin.value = String(cfg.margenMinorista);
       inpMargenMay.value = String(cfg.margenMayorista);
-      recalcSalesListsFromCostAndMargins();
+      if (isPriceConfigSuggestedMode(cfg)) {
+        const curMinFinal = Number(inpMinFinal.value) || 0;
+        if (curMinFinal > 0) {
+          recalcInvertedFromSuggestedRetail('final');
+        } else {
+          const cNeto = Number(inpCostoNeto.value) || 0;
+          if (cNeto > 0) {
+            inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
+            recalcSalesListsFromCostAndMargins();
+          }
+        }
+      } else {
+        const cNeto = Number(inpCostoNeto.value) || 0;
+        if (cNeto > 0) {
+          inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
+        }
+        recalcSalesListsFromCostAndMargins();
+      }
     }
   }
 
@@ -31057,6 +31222,10 @@ function initApp() {
   document.getElementById('btn-cancel-price-config-dialog')?.addEventListener('click', () => {
     priceConfigDialog?.close();
   });
+  document.getElementById('new-cfg-modo-calculo')?.addEventListener('change', syncPriceConfigModalModoUI);
+  document.getElementById('new-cfg-margen-min')?.addEventListener('input', syncPriceConfigModalModoUI);
+  document.getElementById('new-cfg-margen-may')?.addEventListener('input', syncPriceConfigModalModoUI);
+
   document.getElementById('price-config-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const alertCfgEl = document.getElementById('price-config-form-alert');
@@ -31090,6 +31259,19 @@ function initApp() {
     const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
     const mMinNew = round2(document.getElementById('new-cfg-margen-min')?.value || 0);
     const mMayNew = round2(document.getElementById('new-cfg-margen-may')?.value || 0);
+    const modoCalculoNew =
+      document.getElementById('new-cfg-modo-calculo')?.value === 'precio_sugerido'
+        ? 'precio_sugerido'
+        : 'costo';
+    const isSuggestedNew = modoCalculoNew === 'precio_sugerido';
+
+    if (isSuggestedNew && 1 + mMinNew / 100 <= 0.0001) {
+      if (alertCfgEl) {
+        alertCfgEl.textContent = 'En modo Precios Sugeridos el % Margen Minorista debe ser mayor a -100%.';
+        alertCfgEl.hidden = false;
+      }
+      return;
+    }
 
     if (editId > 0) {
       const targetCfg = STATE.configuracionesPrecios.find((c) => Number(c.id) === editId);
@@ -31097,6 +31279,8 @@ function initApp() {
         targetCfg.nombre = rawName;
         targetCfg.margenMinorista = mMinNew;
         targetCfg.margenMayorista = mMayNew;
+        targetCfg.modoCalculo = modoCalculoNew;
+        targetCfg.esPrecioSugerido = isSuggestedNew;
         targetCfg.idAlicuotaIva = Number(chosenAlicObj.id);
         targetCfg.iva = newIvaPct;
         STATE.configPreciosMap.set(editId, targetCfg);
@@ -31108,7 +31292,26 @@ function initApp() {
             a.iva = targetCfg.iva;
             a.m1 = targetCfg.margenMinorista;
             a.m2 = targetCfg.margenMayorista;
-            if (Number(a.cn) > 0) {
+            if (isSuggestedNew) {
+              const anchorP1f =
+                Number(a.p1f) > 0
+                  ? Number(a.p1f)
+                  : Number(a.cn) > 0
+                    ? round2(Number(a.cn) * (1 + a.m1 / 100) * (1 + ivaFrac))
+                    : 0;
+              if (anchorP1f > 0) {
+                const calc = calcPricesFromSuggestedPublic(anchorP1f, a.m1, a.m2, ivaFrac);
+                a.cn = calc.cn;
+                a.cfn = calc.cfn;
+                a.p1n = calc.p1n;
+                a.p1f = calc.p1f;
+                a.p2n = calc.p2n;
+                a.p2f = calc.p2f;
+                if (Number(a.pfidManual) !== 1 && a.pfid !== undefined) {
+                  a.pfid = Math.max(1, Math.round(a.p1f * factorCanje));
+                }
+              }
+            } else if (Number(a.cn) > 0) {
               a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
               a.p1n = round2(Number(a.cn) * (1 + a.m1 / 100));
               a.p1f = round2(a.p1n * (1 + ivaFrac));
@@ -31130,6 +31333,8 @@ function initApp() {
         nombre: rawName,
         margenMinorista: mMinNew,
         margenMayorista: mMayNew,
+        modoCalculo: modoCalculoNew,
+        esPrecioSugerido: isSuggestedNew,
         idAlicuotaIva: Number(chosenAlicObj.id),
         iva: newIvaPct
       };
@@ -31157,8 +31362,12 @@ function initApp() {
     priceConfigDialog?.close();
   });
 
-  // Minorista Margin -> Minorista Neto & Final
+  // Minorista Margin -> En modo Precios Sugeridos recalcula Costo y Mayorista desde Público; en modo normal recalcula Minorista desde Costo
   inpMargenMin.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode() && (Number(inpMinFinal.value) || 0) > 0) {
+      recalcInvertedFromSuggestedRetail('final');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const costoNeto = Number(inpCostoNeto.value) || 0;
     const mMin = Number(inpMargenMin.value) || 0;
@@ -31170,8 +31379,12 @@ function initApp() {
     }
   });
 
-  // Minorista Neto -> Minorista Final (& update Margin)
+  // Minorista Neto -> En modo Precios Sugeridos calcula Público Final, Costo y Mayorista; en modo normal actualiza Final y Margen
   inpMinNeto.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode()) {
+      recalcInvertedFromSuggestedRetail('neto');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const minNeto = Number(inpMinNeto.value) || 0;
     inpMinFinal.value = String(round2(minNeto * (1 + ivaFrac)));
@@ -31182,8 +31395,12 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Minorista Final -> Minorista Neto (& update Margin)
+  // Minorista Final -> En modo Precios Sugeridos calcula Costo (Público / (1+mMin)) y Mayorista (Costo * (1+mMay)); en modo normal actualiza Neto y Margen
   inpMinFinal.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode()) {
+      recalcInvertedFromSuggestedRetail('final');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const minFinal = Number(inpMinFinal.value) || 0;
     const minNeto = round2(minFinal / (1 + ivaFrac));
@@ -31195,11 +31412,18 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Mayorista Margin -> Mayorista Neto & Final
+  // Mayorista Margin -> Mayorista Neto & Final (formato normal desde el Costo)
   inpMargenMay.addEventListener('input', () => {
     const ivaFrac = getSelectedIvaFraction();
-    const costoNeto = Number(inpCostoNeto.value) || 0;
     const mMay = Number(inpMargenMay.value) || 0;
+    if (isArticleModalSuggestedMode() && (Number(inpCostoFinal.value) || 0) > 0) {
+      const costoFinal = Number(inpCostoFinal.value) || 0;
+      const mayFinal = round2(costoFinal * (1 + mMay / 100));
+      inpMayFinal.value = String(mayFinal);
+      inpMayNeto.value = String(round2(mayFinal / (1 + ivaFrac)));
+      return;
+    }
+    const costoNeto = Number(inpCostoNeto.value) || 0;
     if (costoNeto > 0) {
       const mayNeto = round2(costoNeto * (1 + mMay / 100));
       inpMayNeto.value = String(mayNeto);
@@ -37205,6 +37429,97 @@ function initApp() {
     return est !== 'DESPACHADO' && est !== 'FACTURADO' && est !== 'CANCELADO';
   }
 
+  function doesWebOrderRequirePrepaidConfirmation(order) {
+    const fp = String(order?.formaPago || '').toUpperCase();
+    return fp === 'MERCADO_PAGO' || fp === 'TRANSFERENCIA';
+  }
+
+  function isWebOrderPaymentBlocked(order) {
+    if (!order) return false;
+    if (!doesWebOrderRequirePrepaidConfirmation(order)) return false;
+    return String(order.estadoPago || 'PENDIENTE').toUpperCase() !== 'PAGADO';
+  }
+
+  async function verifyWebOrderMpPaymentLive(orderId, triggerBtn = null) {
+    if (!orderId) return null;
+    const origText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '⏳ Consultando MP...';
+    }
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_web_order_mp_payment',
+          orderId
+        })
+      });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (CW_STATE.activeDetailOrderId && String(CW_STATE.activeDetailOrderId) === String(orderId) && !document.getElementById('modal-cw-detail')?.hidden) {
+        openCwOrderDetailModal(orderId);
+      }
+      alert(data?.message || (data?.paid ? '✅ Pago acreditado en Mercado Pago.' : '⛔ Mercado Pago aún no registra el pago aprobado.'));
+      return data;
+    } catch {
+      alert('No se pudo consultar Mercado Pago en este momento.');
+      return null;
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+    }
+  }
+
+  async function confirmWebOrderManualPayment(orderId) {
+    const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
+    if (!order) return null;
+    const note = window.prompt(
+      `Confirmar que ingresó el cobro del pedido ${formatWebOrderCode(order)} ($ ${formatArs(order.total || 0)}).\n\nIngresá una referencia (ej: "Transferencia verificada en banco" o "Cobrado en caja"):`,
+      String(order.formaPago || '').toUpperCase() === 'TRANSFERENCIA'
+        ? 'Transferencia bancaria verificada en cuenta'
+        : 'Cobro verificado en caja / plataforma'
+    );
+    if (note === null) return null;
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'confirm_web_order_manual_payment',
+          orderId,
+          nota: String(note || '').trim() || 'Cobro verificado manualmente',
+          confirmedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
+        })
+      });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (CW_STATE.activeDetailOrderId && String(CW_STATE.activeDetailOrderId) === String(orderId) && !document.getElementById('modal-cw-detail')?.hidden) {
+        openCwOrderDetailModal(orderId);
+      }
+      if (data?.message) alert(data.message);
+      return data;
+    } catch {
+      alert('Error al confirmar el cobro.');
+      return null;
+    }
+  }
+
   function isWebOrderAssignedToCaja(order, cajaId) {
     const targetCaja = String(cajaId || 'caja1').trim().toLowerCase();
     if (targetCaja !== 'caja1' && targetCaja !== 'caja2' && targetCaja !== 'caja3') return false;
@@ -37319,6 +37634,9 @@ function initApp() {
     const titleEl = document.getElementById('pos-web-dispatch-title');
     const detailEl = document.getElementById('pos-web-dispatch-detail');
     const metaEl = document.getElementById('pos-web-dispatch-meta');
+    const payAlertEl = document.getElementById('pos-web-dispatch-payment-alert');
+    const btnVerifyMp = document.getElementById('btn-pos-web-verify-mp');
+    const btnMarkDispatched = document.getElementById('btn-pos-web-mark-dispatched');
     const btnSendCaja2 = document.getElementById('btn-pos-web-send-caja2');
     const btnSendCaja3 = document.getElementById('btn-pos-web-send-caja3');
     const btnReturnCaja1 = document.getElementById('btn-pos-web-return-caja1');
@@ -37327,6 +37645,9 @@ function initApp() {
     const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
     const isCaja1 = curCajaId === 'caja1';
     const isDerivada = !isCaja1 && String(order.derivadoDesdeCaja || '').trim();
+    const payBlocked = isWebOrderPaymentBlocked(order);
+    const isMpOrder = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+    const isPaid = String(order.estadoPago || '').toUpperCase() === 'PAGADO';
 
     activePendingDispatchOrder = order;
     const itemCount = Array.isArray(order.items)
@@ -37346,11 +37667,53 @@ function initApp() {
     }
     if (metaEl) {
       const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
-      const paidTag =
-        String(order.estadoPago || '').toUpperCase() === 'PAGADO'
-          ? `  |  ✅ PAGADO${order.mpPaymentId ? ` (MP #${order.mpPaymentId})` : ''}`
+      const paidTag = isPaid
+        ? `  |  ✅ PAGADO${order.mpPaymentId ? ` (MP #${order.mpPaymentId})` : ''}`
+        : payBlocked
+          ? `  |  ⛔ PAGO NO ACREDITADO`
           : '';
       metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}${paidTag}`;
+    }
+    if (payAlertEl) {
+      if (payBlocked) {
+        const estPago = String(order.estadoPago || 'PENDIENTE').toUpperCase();
+        const reasonLbl =
+          estPago === 'RECHAZADO'
+            ? 'PAGO RECHAZADO / NO REALIZADO'
+            : estPago === 'EN_PROCESO'
+              ? 'PAGO EN PROCESO DE ACREDITACIÓN'
+              : 'PAGO ONLINE AÚN NO INGRESADO';
+        payAlertEl.textContent = `⛔ ${reasonLbl}: NO despachar mercadería hasta verificar que ingresó el pago en ${isMpOrder ? 'Mercado Pago' : 'la cuenta bancaria'}.`;
+        payAlertEl.style.background = '#fee2e2';
+        payAlertEl.style.color = '#991b1b';
+        payAlertEl.style.border = '1px solid #f87171';
+        payAlertEl.hidden = false;
+        banner.style.borderColor = '#ef4444';
+        banner.style.background = '#fef2f2';
+      } else if (isPaid && doesWebOrderRequirePrepaidConfirmation(order)) {
+        payAlertEl.textContent = `✅ PAGO ACREDITADO${order.mpPaymentId ? ` (Mercado Pago #${order.mpPaymentId})` : ''} — Habilitado para facturar y despachar.`;
+        payAlertEl.style.background = '#dcfce7';
+        payAlertEl.style.color = '#166534';
+        payAlertEl.style.border = '1px solid #86efac';
+        payAlertEl.hidden = false;
+        banner.style.borderColor = '';
+        banner.style.background = '';
+      } else {
+        payAlertEl.hidden = true;
+        banner.style.borderColor = '';
+        banner.style.background = '';
+      }
+    }
+    if (btnVerifyMp) {
+      btnVerifyMp.hidden = !(isMpOrder && !isPaid);
+    }
+    if (btnMarkDispatched) {
+      btnMarkDispatched.disabled = payBlocked;
+      btnMarkDispatched.title = payBlocked
+        ? 'Bloqueado: el pago online todavía no ingresó. Verificá el pago primero.'
+        : 'Marcar pedido como despachado';
+      btnMarkDispatched.textContent = payBlocked ? '🔒 Esperando Pago' : '✅ Marcar Despachado';
+      btnMarkDispatched.style.opacity = payBlocked ? '0.6' : '';
     }
     if (btnSendCaja2) btnSendCaja2.hidden = !isCaja1;
     if (btnSendCaja3) btnSendCaja3.hidden = !isCaja1;
@@ -37413,6 +37776,16 @@ function initApp() {
 
   async function takeWebOrderIntoPosBilling(order) {
     if (!order) return;
+
+    // Control de pago online antes de facturar / despachar
+    if (isWebOrderPaymentBlocked(order)) {
+      const fpLbl = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia Bancaria';
+      const allowManual = window.confirm(
+        `⛔ ATENCIÓN — PAGO NO ACREDITADO\n\nEl pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago TODAVÍA NO INGRESÓ.\n\n• Si el cliente aún no pagó, tocá CANCELAR y usá "Verificar Pago en MP" (NO despaches la mercadería).\n• Tocá ACEPTAR únicamente si el cliente va a abonar presencialmente ahora en Caja.`
+      );
+      if (!allowManual) return;
+    }
+
     await Promise.all([loadCatalogDatabase(), loadClientesDatabase()]);
 
     // Proteger venta presencial en curso antes de reemplazar el carrito del POS
@@ -37648,30 +38021,42 @@ function initApp() {
     switchSection('sec-carrito-gestion-compras');
   });
 
+  document.getElementById('btn-pos-web-verify-mp')?.addEventListener('click', (ev) => {
+    if (activePendingDispatchOrder?.id) {
+      verifyWebOrderMpPaymentLive(activePendingDispatchOrder.id, ev.currentTarget);
+    }
+  });
+
   document.getElementById('btn-pos-web-mark-dispatched')?.addEventListener('click', async () => {
+    const targetOrder = activePendingDispatchOrder;
+    if (!targetOrder?.id) return;
+    if (isWebOrderPaymentBlocked(targetOrder)) {
+      alert(`⛔ No se puede despachar el pedido ${formatWebOrderCode(targetOrder)}: el pago online todavía NO ingresó. Usá "Verificar Pago en MP" o confirmá el cobro primero.`);
+      return;
+    }
     const banner = document.getElementById('pos-web-order-dispatch-banner');
     if (banner) banner.hidden = true;
-    const targetOrder = activePendingDispatchOrder;
     activePendingDispatchOrder = null;
-    if (targetOrder?.id) {
-      pausedWebOrderIds.delete(String(targetOrder.id));
-      try {
-        const res = await fetch('api/clientes.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'update_web_order_status',
-            orderId: targetOrder.id,
-            estado: 'DESPACHADO',
-            dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
-          })
-        });
-        const data = await res.json();
-        if (data && Array.isArray(data.pedidosWeb)) {
-          STATE.pedidosWeb = data.pedidosWeb;
-        }
-      } catch {}
-    }
+    pausedWebOrderIds.delete(String(targetOrder.id));
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_web_order_status',
+          orderId: targetOrder.id,
+          estado: 'DESPACHADO',
+          dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        alert(data?.message || 'No se pudo marcar como despachado.');
+      }
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = data.pedidosWeb;
+      }
+    } catch {}
     refreshPosWebOrderUiState();
   });
 
@@ -37856,8 +38241,8 @@ function initApp() {
               ${
                 String(o.estadoPago || '').toUpperCase() === 'PAGADO'
                   ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✅ PAGADO${o.mpPaymentId ? ` · MP #${escapeHtml(o.mpPaymentId)}` : ''}</span>`
-                  : String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
-                    ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:700; color:#92400e; background:#fef3c7; padding:1px 6px; border-radius:999px;">⏳ Pago online pendiente</span>`
+                  : isWebOrderPaymentBlocked(o)
+                    ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#991b1b; background:#fee2e2; border:1px solid #f87171; padding:1px 6px; border-radius:999px;">⛔ ${String(o.estadoPago || '').toUpperCase() === 'RECHAZADO' ? 'PAGO RECHAZADO' : 'PAGO NO INGRESADO'}</span>`
                     : ''
               }
               ${o.ob ? `<br><small style="color:#475569;">📝 ${escapeHtml(String(o.ob).slice(0, 60))}</small>` : ''}
@@ -37876,6 +38261,13 @@ function initApp() {
                   👁️ Ver
                 </button>
                 ${
+                  isPending && isWebOrderPaymentBlocked(o) && String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
+                    ? `<button type="button" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo a Mercado Pago si el pago ya ingresó">
+                        🔄 Verificar MP
+                      </button>`
+                    : ''
+                }
+                ${
                   isPending
                     ? `<button type="button" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;" data-cw-action="load_pos" data-cw-id="${escapeHtml(String(o.id))}" title="Cargar cliente y productos en el Facturador POS">
                         🧾 Facturar en Caja
@@ -37884,9 +38276,13 @@ function initApp() {
                 }
                 ${
                   isPending
-                    ? `<button type="button" class="btn-secondary btn-sm" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
-                        ✅ Despachar
-                      </button>`
+                    ? isWebOrderPaymentBlocked(o)
+                      ? `<button type="button" class="btn-secondary btn-sm" disabled style="opacity:0.6; cursor:not-allowed;" title="Bloqueado: el pago online todavía no ingresó">
+                          🔒 Sin Pago
+                        </button>`
+                      : `<button type="button" class="btn-secondary btn-sm" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
+                          ✅ Despachar
+                        </button>`
                     : ''
                 }
                 ${
@@ -37908,6 +38304,8 @@ function initApp() {
     const statusSel = document.getElementById('cw-detail-status-select');
     const cajaSel = document.getElementById('cw-detail-caja-select');
     const waBtn = document.getElementById('btn-cw-detail-wa-client');
+    const verifyMpBtn = document.getElementById('btn-cw-detail-verify-mp');
+    const confirmPayBtn = document.getElementById('btn-cw-detail-confirm-pay');
     const loadPosBtn = document.getElementById('btn-cw-detail-load-pos');
     if (!modal || !bodyEl) return;
 
@@ -37915,6 +38313,8 @@ function initApp() {
     if (!order) return;
 
     CW_STATE.activeDetailOrderId = String(order.id);
+    const payBlocked = isWebOrderPaymentBlocked(order);
+    const isMp = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
     if (titleEl) {
       titleEl.textContent = `📦 Pedido Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE'}`;
     }
@@ -37932,6 +38332,12 @@ function initApp() {
       } else {
         waBtn.hidden = true;
       }
+    }
+    if (verifyMpBtn) {
+      verifyMpBtn.hidden = !(payBlocked && isMp);
+    }
+    if (confirmPayBtn) {
+      confirmPayBtn.hidden = !(payBlocked && isWebOrderPendingDispatch(order));
     }
     if (loadPosBtn) {
       loadPosBtn.hidden = !isWebOrderPendingDispatch(order);
@@ -37967,6 +38373,13 @@ function initApp() {
       : '';
 
     bodyEl.innerHTML = `
+      ${
+        payBlocked
+          ? `<div style="margin-bottom:0.8rem; padding:0.65rem 0.85rem; border-radius:9px; background:#fee2e2; border:1.5px solid #ef4444; color:#991b1b; font-size:0.84rem; font-weight:800;">
+              ⛔ PAGO NO ACREDITADO: Este pedido requiere confirmación de cobro (${escapeHtml(formatWebOrderPaymentLabel(order))}) antes de poder despacharse. Usá "Verificar Pago MP" o "Confirmar Cobro Recibido" cuando el dinero haya ingresado.
+            </div>`
+          : ''
+      }
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.65rem; padding:0.75rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:0.85rem; font-size:0.86rem;">
         <div><span style="color:#64748b;">Cliente:</span><br><strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong>${order.clienteCodigo ? ` (Cód. #${escapeHtml(order.clienteCodigo)})` : ''}</div>
         <div><span style="color:#64748b;">Fecha / Hora:</span><br><strong>${escapeHtml(order.fechaHora || order.fecha || '')}</strong> · ${escapeHtml(order.lp || 'MINORISTA')}</div>
@@ -38025,6 +38438,10 @@ function initApp() {
         body: JSON.stringify(payloadBody)
       });
       const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        alert(data?.message || 'No se pudo actualizar el estado del pedido web.');
+        return data;
+      }
       if (data && Array.isArray(data.pedidosWeb)) {
         STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
       }
@@ -38057,12 +38474,29 @@ function initApp() {
         if (!order) return;
         if (action === 'detail') {
           openCwOrderDetailModal(id);
+        } else if (action === 'verify_mp') {
+          await verifyWebOrderMpPaymentLive(id, btn);
         } else if (action === 'load_pos') {
           STATE.activeCajaId = getWebOrderAssignedCaja(order);
           await takeWebOrderIntoPosBilling(order);
         } else if (action === 'mark_dispatched') {
+          if (isWebOrderPaymentBlocked(order)) {
+            alert(`⛔ No se puede despachar el pedido ${formatWebOrderCode(order)}: el pago online todavía NO ingresó.`);
+            return;
+          }
           btn.disabled = true;
           await updateWebOrderStatusFromGestion(id, 'DESPACHADO');
+          btn.disabled = false;
+        }
+      });
+      document.getElementById('btn-cw-detail-verify-mp')?.addEventListener('click', (ev) => {
+        if (CW_STATE.activeDetailOrderId) {
+          verifyWebOrderMpPaymentLive(CW_STATE.activeDetailOrderId, ev.currentTarget);
+        }
+      });
+      document.getElementById('btn-cw-detail-confirm-pay')?.addEventListener('click', () => {
+        if (CW_STATE.activeDetailOrderId) {
+          confirmWebOrderManualPayment(CW_STATE.activeDetailOrderId);
         }
       });
       document.getElementById('btn-cw-detail-close')?.addEventListener('click', () => {

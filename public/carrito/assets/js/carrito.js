@@ -6900,23 +6900,29 @@
           : '';
         const pagoLabel = pw.formaPagoLabel || pw.medioPago || 'A coordinar';
         const estPagoUp = String(pw.estadoPago || 'PENDIENTE').toUpperCase();
+        const isMpOrder = String(pw.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
         const payStatusPill =
           estPagoUp === 'PAGADO'
             ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#dcfce7; color:#166534;">✅ Pagado${pw.mpPaymentId ? ` (MP #${escapeHtml(pw.mpPaymentId)})` : ''}</span>`
             : estPagoUp === 'EN_PROCESO'
               ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#e0f2fe; color:#0369a1;">⏳ Pago en proceso</span>`
               : estPagoUp === 'RECHAZADO'
-                ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#b91c1c;">❌ Pago rechazado</span>`
-                : '';
+                ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#b91c1c;">❌ Pago no realizado / rechazado</span>`
+                : isMpOrder
+                  ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#991b1b;">⛔ Pago pendiente (necesario para despachar)</span>`
+                  : '';
         const canPayWithMp =
-          String(pw.formaPago || '').toUpperCase() === 'MERCADO_PAGO' &&
+          isMpOrder &&
           estPagoUp !== 'PAGADO' &&
           String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
           Number(pw.total || 0) > 0;
         const payMpActionHtml = canPayWithMp
-          ? `<div style="margin-top:0.2rem;">
+          ? `<div style="margin-top:0.25rem; display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
               <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800;">
                 💳 Pagar ahora con Mercado Pago
+              </button>
+              <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="padding:0.36rem 0.75rem; font-size:0.78rem; font-weight:700;">
+                💵 Cambiar a Pago en Efectivo / Caja
               </button>
             </div>`
           : '';
@@ -6989,6 +6995,35 @@
           showToast(`⚠️ ${err.message || 'No se pudo abrir Mercado Pago.'}`);
           btn.disabled = false;
           btn.textContent = origTxt;
+        }
+      });
+    });
+
+    listEl.querySelectorAll('button[data-change-pay-order-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const orderId = btn.getAttribute('data-change-pay-order-id');
+        if (!orderId) return;
+        const ok = window.confirm('¿Querés cambiar la forma de pago de este pedido a Efectivo (para abonar al retirar o recibir)?');
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch(CLIENTES_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'change_web_order_payment_method',
+              orderId,
+              formaPago: 'EFECTIVO',
+              changedBy: state.client?.nombre || 'Cliente'
+            })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) throw new Error(data?.message || 'No se pudo cambiar la forma de pago.');
+          showToast('✅ Forma de pago actualizada a Efectivo. Tu pedido ya quedó habilitado para preparar en Caja.');
+          await loadClientPortalData();
+        } catch (err) {
+          showToast(`⚠️ ${err.message || 'Error al actualizar forma de pago.'}`);
+          btn.disabled = false;
         }
       });
     });
