@@ -8665,22 +8665,24 @@
         </div>
       </div>
 
-      <!-- MODAL: SELECCIONAR CAJA PARA TOMAR Y FACTURAR PEDIDO WEB -->
-      <div id="modal-cw-pick-caja" class="modal-overlay" hidden>
-        <div class="modal-card" style="max-width:520px; width:94%;">
-          <div class="modal-header">
-            <h3 id="cw-pick-caja-title" style="margin:0;">🧾 Facturar Pedido Web en Caja</h3>
-            <button type="button" class="btn-icon" id="btn-cw-pick-caja-close" aria-label="Cerrar">✕</button>
-          </div>
-          <div class="modal-body">
-            <p id="cw-pick-caja-subtitle" style="margin:0; font-size:0.88rem; color:#334155;"></p>
+      <!-- MODAL NATIVO (<dialog>): SELECCIONAR CAJA PARA TOMAR Y FACTURAR PEDIDO WEB -->
+      <dialog id="modal-cw-pick-caja" class="erp-dialog" closedby="any" aria-labelledby="cw-pick-caja-title" style="max-inline-size:560px; width:94vw;">
+        <div class="dialog-form">
+          <header class="dialog-header">
+            <div class="dialog-title-wrap">
+              <h2 id="cw-pick-caja-title">🧾 Facturar Pedido Web en Caja</h2>
+            </div>
+            <button type="button" class="btn-icon-close" id="btn-cw-pick-caja-close" aria-label="Cerrar">✕</button>
+          </header>
+          <div class="dialog-body">
+            <p id="cw-pick-caja-subtitle" style="margin:0; font-size:0.9rem; color:#334155; line-height:1.45;"></p>
             <div id="cw-pick-caja-grid" class="cw-pick-caja-grid"></div>
           </div>
-          <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem;">
+          <footer class="dialog-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; padding:0.75rem 1.25rem; border-top:1px solid #e2e8f0;">
             <button type="button" id="btn-cw-pick-caja-cancel" class="btn-secondary btn-sm" style="width:auto;">Cancelar</button>
-          </div>
+          </footer>
         </div>
-      </div>
+      </dialog>
 
       <!-- ================================================================
            SUBMÓDULO CARRITO WEB 0B: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
@@ -8731,7 +8733,7 @@
             </div>
           </div>
 
-          <!-- FICHA 2: BONIFICACIÓN POR MONTO MÍNIMO -->
+          <!-- FICHA 2: BONIFICACIÓN POR MONTO MÍNIMO (MÚLTIPLES REGLAS ESCALONADAS) -->
           <div class="pe-card">
             <h3>💰 Bonificación a partir de un Monto</h3>
             <div class="pe-card-body">
@@ -8739,19 +8741,19 @@
                 <input type="checkbox" id="pe-bonif-monto-activa" />
                 <span>Activar bonificación por monto mínimo de compra</span>
               </label>
-              <div class="pe-row-2">
-                <div class="pe-field">
-                  <label for="pe-monto-minimo" class="form-label">Bonificar a partir de ($)</label>
-                  <input type="text" inputmode="decimal" autocomplete="off" id="pe-monto-minimo" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="EJ: 30.000" />
+              <div>
+                <div class="pe-tier-head">
+                  <span class="form-label">Bonificar a partir de ($)</span>
+                  <span class="form-label">% Bonificación</span>
+                  <span></span>
                 </div>
-                <div class="pe-field">
-                  <label for="pe-bonif-monto-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-monto-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
+                <div id="pe-monto-reglas-list" class="pe-tier-list"></div>
+                <div class="pe-tier-actions">
+                  <button type="button" id="btn-pe-add-monto-regla" class="btn-secondary pe-add-tier-btn">
+                    + Agregar regla
+                  </button>
                 </div>
               </div>
-              <small style="color:#64748b; line-height:1.45;">
-                Con <strong>100%</strong>, el cliente verá el aviso <strong>"Envío gratis · Bonificado 100%"</strong> y cuánto le falta para alcanzarlo, al estilo Mercado Libre.
-              </small>
             </div>
           </div>
 
