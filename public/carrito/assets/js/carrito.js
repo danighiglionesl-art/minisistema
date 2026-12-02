@@ -394,20 +394,45 @@
   };
 
   // ==========================================
-  // URL QUERY PARAMS (?searchComp=N&searchCat=N&page=1)
+  // URL QUERY PARAMS (Solo lectura inicial si NO es F5/reload)
   // ==========================================
   const readUrlQueryParams = () => {
     try {
+      const sInp = document.getElementById('store-search-input');
+      const hInp = document.getElementById('header-search-input');
+      const iInp = document.getElementById('catalog-inline-search-input');
+
+      // Evitar que el autocompletado/restauración del navegador deje filtros ocultos tras F5
+      const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+      const isReload = navEntry && navEntry.type === 'reload';
+
       const params = new URLSearchParams(window.location.search);
+      if (isReload && (params.has('search') || params.has('q') || params.has('familia') || params.has('rubro') || params.has('marca') || params.has('page'))) {
+        ['search', 'q', 'familia', 'rubro', 'marca', 'page', 'searchComp', 'searchCat'].forEach((k) => params.delete(k));
+        const qs = params.toString();
+        const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+
+      if (sInp) sInp.value = '';
+      if (hInp) hInp.value = '';
+      if (iInp) iInp.value = '';
+
+      if (isReload) {
+        state.currentPage = 1;
+        state._initialRubro = null;
+        state._initialMarca = null;
+        return;
+      }
+
       const pageParam = Number(params.get('page'));
       if (pageParam > 0) state.currentPage = pageParam;
 
       const searchParam = params.get('search') || params.get('q') || '';
       if (searchParam) {
-        const sInp = document.getElementById('store-search-input');
-        const hInp = document.getElementById('header-search-input');
         if (sInp) sInp.value = searchParam;
         if (hInp) hInp.value = searchParam;
+        if (iInp) iInp.value = searchParam;
       }
 
       const famParam = params.get('familia') || params.get('rubro');
@@ -422,26 +447,24 @@
   };
 
   const syncUrlQueryParams = () => {
+    // No ensuciar la URL con ?search=... en cada tecla para que F5 siempre recargue el catálogo limpio.
+    // Si existían parámetros viejos de búsqueda en la URL y ya no hay filtros activos, limpiarlos.
     try {
-      const params = new URLSearchParams(window.location.search);
-      if (!params.has('searchComp')) params.set('searchComp', 'N');
-      if (!params.has('searchCat')) params.set('searchCat', 'N');
-      params.set('page', String(state.currentPage));
-
       const q = (document.getElementById('store-search-input')?.value || '').trim();
-      if (q) params.set('search', q);
-      else params.delete('search');
-
       const rVal = document.getElementById('store-filter-rubro')?.value || 'ALL';
-      if (rVal !== 'ALL') params.set('familia', rVal);
-      else params.delete('familia');
-
       const mVal = document.getElementById('store-filter-marca')?.value || 'ALL';
-      if (mVal !== 'ALL') params.set('marca', mVal);
-      else params.delete('marca');
-
-      const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
-      window.history.replaceState({}, '', newUrl);
+      const params = new URLSearchParams(window.location.search);
+      if (
+        !q &&
+        rVal === 'ALL' &&
+        mVal === 'ALL' &&
+        (params.has('search') || params.has('q') || params.has('familia') || params.has('rubro') || params.has('marca') || params.has('page') || params.has('searchComp') || params.has('searchCat'))
+      ) {
+        ['search', 'q', 'familia', 'rubro', 'marca', 'page', 'searchComp', 'searchCat'].forEach((k) => params.delete(k));
+        const qs = params.toString();
+        const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
     } catch (_e) {}
   };
 
@@ -931,6 +954,15 @@
       barBadge.textContent = String(chips.length);
       barBadge.hidden = chips.length === 0;
     }
+    const barClearBtn = document.getElementById('btn-bar-clear-filters');
+    if (barClearBtn) {
+      barClearBtn.hidden = chips.length === 0;
+      if (chips.length === 1) {
+        barClearBtn.textContent = `✕ Quitar ${chips[0].label}`;
+      } else if (chips.length > 1) {
+        barClearBtn.textContent = `✕ Limpiar filtros (${chips.length})`;
+      }
+    }
 
     if (chips.length === 0) {
       container.hidden = true;
@@ -957,11 +989,15 @@
     const stockVal = document.getElementById('store-filter-stock')?.value || 'ALL';
     const sortVal = document.getElementById('store-sort-select')?.value || 'NAME_ASC';
 
-    // Sync header search input and stock quick pills
+    // Sync header + inline search inputs and stock quick pills
     const headerInput = document.getElementById('header-search-input');
+    const inlineInput = document.getElementById('catalog-inline-search-input');
     const headerClear = document.getElementById('btn-header-search-clear');
     if (headerInput && headerInput.value.trim().toUpperCase() !== q) {
       headerInput.value = q;
+    }
+    if (inlineInput && inlineInput.value.trim().toUpperCase() !== q) {
+      inlineInput.value = q;
     }
     if (headerClear) {
       headerClear.hidden = q.length === 0;
@@ -2583,6 +2619,19 @@
       if (headerSearch) headerSearch.value = '';
       if (sidebarSearch) sidebarSearch.value = '';
       if (inlineCatalogSearch) inlineCatalogSearch.value = '';
+      applyCatalogFilters(true);
+    });
+    document.getElementById('btn-bar-clear-filters')?.addEventListener('click', () => {
+      if (headerSearch) headerSearch.value = '';
+      if (sidebarSearch) sidebarSearch.value = '';
+      if (inlineCatalogSearch) inlineCatalogSearch.value = '';
+      const rSel = document.getElementById('store-filter-rubro');
+      const mSel = document.getElementById('store-filter-marca');
+      const sSel = document.getElementById('store-filter-stock');
+      if (rSel) rSel.value = 'ALL';
+      if (mSel) mSel.value = 'ALL';
+      if (sSel) sSel.value = 'ALL';
+      renderSidebarListboxes();
       applyCatalogFilters(true);
     });
 
