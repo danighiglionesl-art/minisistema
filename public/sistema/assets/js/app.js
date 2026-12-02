@@ -38484,7 +38484,13 @@ function initApp() {
 
   function closeCwPickCajaModal() {
     const modal = document.getElementById('modal-cw-pick-caja');
-    if (modal) modal.hidden = true;
+    if (modal) {
+      if (typeof modal.close === 'function' && modal.open) {
+        modal.close();
+      } else {
+        modal.hidden = true;
+      }
+    }
     CW_STATE.pendingPickCajaOrder = null;
   }
 
@@ -38510,7 +38516,7 @@ function initApp() {
       titleEl.textContent = `🧾 Facturar ${formatWebOrderCode(order)} en Caja`;
     }
     if (subEl) {
-      subEl.innerHTML = `Cliente: <strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong> · Asignado actualmente a <strong>${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}</strong>.<br>Elegí en qué Caja querés tomarlo para facturar: si elegís otra caja, se quita automáticamente de ${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}.`;
+      subEl.innerHTML = `Cliente: <strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong> · Asignado a <strong>${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}</strong>`;
     }
 
     gridEl.textContent = '';
@@ -38521,8 +38527,8 @@ function initApp() {
       btn.className = `cw-pick-caja-btn${isCurrent ? ' is-current-assigned' : ''}`;
       const cajaName = CAJAS_CONFIG?.[cid]?.nombre || formatWebOrderCajaLabel(cid);
       const subText = isCurrent
-        ? 'Caja asignada actualmente'
-        : `Tomar y quitar de ${formatWebOrderCajaLabel(assignedCaja)}`;
+        ? 'Asignada'
+        : `Quitar de ${formatWebOrderCajaLabel(assignedCaja)}`;
       btn.innerHTML = `<span>🖥️ ${escapeHtml(cajaName)}</span><small>${escapeHtml(subText)}</small>`;
       btn.addEventListener('click', async () => {
         const ordRef = CW_STATE.pendingPickCajaOrder || order;
@@ -38532,7 +38538,11 @@ function initApp() {
       gridEl.appendChild(btn);
     });
 
-    modal.hidden = false;
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.hidden = false;
+    }
   }
 
   async function updateWebOrderStatusFromGestion(orderId, nextEstado, nextCajaId = '') {
@@ -38717,17 +38727,117 @@ function initApp() {
     }
   }
 
+  function attachPeMoneyListeners(inp) {
+    if (!inp || inp.dataset.peMoneyBound === '1') return;
+    inp.dataset.peMoneyBound = '1';
+    inp.value = formatPeMoneyValue(inp.value);
+    inp.addEventListener('input', () => formatPeMoneyLiveInput(inp));
+    inp.addEventListener('blur', () => {
+      inp.value = formatPeMoneyValue(inp.value);
+      updateParametrosEnviosSimulator();
+    });
+  }
+
+  function syncPeMontoReglasDeleteButtons() {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return;
+    const rows = Array.from(list.querySelectorAll('.pe-tier-row'));
+    rows.forEach((row) => {
+      const delBtn = row.querySelector('.pe-tier-del');
+      if (delBtn) delBtn.disabled = rows.length <= 1;
+    });
+  }
+
+  function createPeMontoReglaRow(montoMinimo = 0, bonifPct = 100) {
+    const row = document.createElement('div');
+    row.className = 'pe-tier-row';
+
+    const montoInp = document.createElement('input');
+    montoInp.type = 'text';
+    montoInp.inputMode = 'decimal';
+    montoInp.autocomplete = 'off';
+    montoInp.className = 'form-input pe-money-input pe-tier-monto';
+    montoInp.dataset.peMoney = '1';
+    montoInp.placeholder = 'EJ: 25.000';
+    montoInp.value = formatPeMoneyValue(montoMinimo);
+    attachPeMoneyListeners(montoInp);
+
+    const pctInp = document.createElement('input');
+    pctInp.type = 'number';
+    pctInp.className = 'form-input pe-tier-pct';
+    pctInp.style.textAlign = 'right';
+    pctInp.style.fontVariantNumeric = 'tabular-nums';
+    pctInp.min = '1';
+    pctInp.max = '100';
+    pctInp.step = '1';
+    pctInp.value = String(Math.min(100, Math.max(1, Math.round(Number(bonifPct || 100) || 100))));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-secondary pe-tier-del';
+    delBtn.title = 'Quitar regla';
+    delBtn.setAttribute('aria-label', 'Quitar regla');
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', () => {
+      const list = document.getElementById('pe-monto-reglas-list');
+      if (!list || list.querySelectorAll('.pe-tier-row').length <= 1) return;
+      row.remove();
+      syncPeMontoReglasDeleteButtons();
+      updateParametrosEnviosSimulator();
+    });
+
+    row.appendChild(montoInp);
+    row.appendChild(pctInp);
+    row.appendChild(delBtn);
+    return row;
+  }
+
+  function renderPeMontoReglasList(reglas) {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const items = Array.isArray(reglas) && reglas.length > 0
+      ? reglas
+      : [{ montoMinimo: 0, bonifPct: 100 }];
+    items.forEach((r) => {
+      list.appendChild(createPeMontoReglaRow(r.montoMinimo ?? 0, r.bonifPct ?? 100));
+    });
+    syncPeMontoReglasDeleteButtons();
+  }
+
+  function readPeMontoReglasFromForm() {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return [];
+    const byMonto = new Map();
+    list.querySelectorAll('.pe-tier-row').forEach((row) => {
+      const m = parsePeMoney(row.querySelector('.pe-tier-monto')?.value);
+      const p = Math.min(100, Math.max(1, Math.round(Number(row.querySelector('.pe-tier-pct')?.value || 100) || 100)));
+      if (m > 0 && p > 0) {
+        const prev = byMonto.get(m) || 0;
+        if (p > prev) byMonto.set(m, p);
+      }
+    });
+    return Array.from(byMonto.entries())
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 12)
+      .map(([montoMinimo, bonifPct]) => ({ montoMinimo, bonifPct }));
+  }
+
   function readParametrosEnviosForm() {
     const dias = Array.from(document.querySelectorAll('input[name="pe_dia"]:checked'))
       .map((cb) => Number(cb.value))
       .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    const bonifMontoReglas = readPeMontoReglasFromForm();
+    const freeTier = bonifMontoReglas.find((r) => r.bonifPct >= 100);
+    const primaryTier = freeTier || bonifMontoReglas[bonifMontoReglas.length - 1] || null;
     return {
       habilitado: Boolean(document.getElementById('pe-habilitado')?.checked ?? true),
       costoBase: parsePeMoney(document.getElementById('pe-costo-base')?.value),
       notaEnvio: String(document.getElementById('pe-nota')?.value || '').trim(),
       bonifMontoActiva: Boolean(document.getElementById('pe-bonif-monto-activa')?.checked),
-      montoMinimoBonif: parsePeMoney(document.getElementById('pe-monto-minimo')?.value),
-      bonifMontoPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-monto-pct')?.value || 100) || 100))),
+      bonifMontoReglas,
+      montoMinimoBonif: primaryTier ? primaryTier.montoMinimo : 0,
+      bonifMontoPct: primaryTier ? primaryTier.bonifPct : 100,
       bonifDiasActiva: Boolean(document.getElementById('pe-bonif-dias-activa')?.checked),
       diasBonificados: dias,
       bonifDiasPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-dias-pct')?.value || 100) || 100))),
@@ -38745,7 +38855,7 @@ function initApp() {
     const base = Math.max(0, Number(cfg.costoBase || 0));
     const sub = Math.max(0, Number(subtotal || 0));
     if (base <= 0) {
-      return { costoBase: 0, costoFinal: 0, bonifPct: 100, bonificado100: true, motivo: 'Envío sin cargo', faltante: 0 };
+      return { costoBase: 0, costoFinal: 0, bonifPct: 100, bonificado100: true, motivo: 'Envío sin cargo', faltante: 0, nextPct: 0 };
     }
     const now = new Date();
     const y = now.getFullYear();
@@ -38757,11 +38867,20 @@ function initApp() {
     let bestPct = 0;
     let bestMotivo = '';
 
-    if (cfg.bonifMontoActiva && cfg.montoMinimoBonif > 0 && sub >= cfg.montoMinimoBonif) {
-      const p = Number(cfg.bonifMontoPct || 100);
-      if (p > bestPct) {
-        bestPct = p;
-        bestMotivo = `Superaste $ ${formatArs(cfg.montoMinimoBonif)}`;
+    const montoReglas = Array.isArray(cfg.bonifMontoReglas) && cfg.bonifMontoReglas.length > 0
+      ? cfg.bonifMontoReglas
+      : (Number(cfg.montoMinimoBonif || 0) > 0
+          ? [{ montoMinimo: Number(cfg.montoMinimoBonif), bonifPct: Number(cfg.bonifMontoPct || 100) }]
+          : []);
+
+    if (cfg.bonifMontoActiva && montoReglas.length > 0) {
+      for (const rule of montoReglas) {
+        const rMin = Number(rule.montoMinimo || 0);
+        const rPct = Number(rule.bonifPct || 0);
+        if (rMin > 0 && rPct > 0 && sub >= rMin && rPct >= bestPct) {
+          bestPct = rPct;
+          bestMotivo = `Superaste $ ${formatPeMoneyValue(rMin)}`;
+        }
       }
     }
     if (
@@ -38789,11 +38908,12 @@ function initApp() {
     }
     const costoFinal = bestPct >= 100 ? 0 : Math.round(base * (1 - bestPct / 100) * 100) / 100;
     const bonificado100 = bestPct >= 100 || costoFinal <= 0;
-    const faltante =
-      !bonificado100 && cfg.bonifMontoActiva && Number(cfg.bonifMontoPct || 100) >= 100 && cfg.montoMinimoBonif > sub
-        ? Math.round((cfg.montoMinimoBonif - sub) * 100) / 100
-        : 0;
-    return { costoBase: base, costoFinal, bonifPct: bestPct, bonificado100, motivo: bestMotivo, faltante };
+    const nextRule = !bonificado100 && cfg.bonifMontoActiva
+      ? montoReglas.find((r) => Number(r.montoMinimo || 0) > sub && Number(r.bonifPct || 0) > bestPct)
+      : null;
+    const faltante = nextRule ? Math.round((Number(nextRule.montoMinimo) - sub) * 100) / 100 : 0;
+    const nextPct = nextRule ? Number(nextRule.bonifPct || 0) : 0;
+    return { costoBase: base, costoFinal, bonifPct: bestPct, bonificado100, motivo: bestMotivo, faltante, nextPct };
   }
 
   function updateParametrosEnviosSimulator() {
@@ -38806,14 +38926,18 @@ function initApp() {
       return;
     }
     const q = evaluateShippingQuoteClientPreview(cfg, sub);
+    const nextHint = q.faltante > 0
+      ? (q.nextPct >= 100
+          ? ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para Envío Gratis</small>`
+          : ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para ${q.nextPct}% OFF en envío</small>`)
+      : '';
     if (q.bonificado100) {
       const strike = q.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; margin-right:6px;">$ ${formatArs(q.costoBase)}</s>` : '';
       outEl.innerHTML = `${strike}<span style="color:#00a650; background:#ecfdf5; border:1px solid #86efac; padding:3px 10px; border-radius:999px;">✓ Envío Gratis · Bonificado 100%</span>${q.motivo ? ` <small style="color:#475569; font-weight:600;">(${escapeHtml(q.motivo)})</small>` : ''}`;
     } else if (q.bonifPct > 0) {
-      outEl.innerHTML = `<s style="color:#94a3b8; margin-right:6px;">$ ${formatArs(q.costoBase)}</s><span style="color:#0f766e;">$ ${formatArs(q.costoFinal)}</span> <span style="color:#00a650; font-size:0.8rem;">(${q.bonifPct}% bonificado · ${escapeHtml(q.motivo)})</span>`;
+      outEl.innerHTML = `<s style="color:#94a3b8; margin-right:6px;">$ ${formatArs(q.costoBase)}</s><span style="color:#0f766e;">$ ${formatArs(q.costoFinal)}</span> <span style="color:#00a650; font-size:0.8rem;">(${q.bonifPct}% bonificado · ${escapeHtml(q.motivo)})</span>${nextHint}`;
     } else {
-      const faltTxt = q.faltante > 0 ? ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para Envío Gratis</small>` : '';
-      outEl.innerHTML = `<span style="color:#0f172a;">Costo envío: <strong>$ ${formatArs(q.costoFinal)}</strong></span>${faltTxt}`;
+      outEl.innerHTML = `<span style="color:#0f172a;">Costo envío: <strong>$ ${formatArs(q.costoFinal)}</strong></span>${nextHint}`;
     }
   }
 
@@ -38831,8 +38955,12 @@ function initApp() {
     setVal('pe-costo-base', formatPeMoneyValue(c.costoBase || 0));
     setVal('pe-nota', c.notaEnvio || '');
     setChk('pe-bonif-monto-activa', Boolean(c.bonifMontoActiva));
-    setVal('pe-monto-minimo', formatPeMoneyValue(c.montoMinimoBonif || 0));
-    setVal('pe-bonif-monto-pct', Number(c.bonifMontoPct || 100));
+    const reglas = Array.isArray(c.bonifMontoReglas) && c.bonifMontoReglas.length > 0
+      ? c.bonifMontoReglas
+      : (Number(c.montoMinimoBonif || 0) > 0
+          ? [{ montoMinimo: Number(c.montoMinimoBonif), bonifPct: Number(c.bonifMontoPct || 100) }]
+          : [{ montoMinimo: 0, bonifPct: 100 }]);
+    renderPeMontoReglasList(reglas);
     setChk('pe-bonif-dias-activa', Boolean(c.bonifDiasActiva));
     const diasSet = new Set((Array.isArray(c.diasBonificados) ? c.diasBonificados : []).map(Number));
     document.querySelectorAll('input[name="pe_dia"]').forEach((cb) => {
@@ -38869,21 +38997,24 @@ function initApp() {
       if (!data || !data.ok) throw new Error(data?.message || 'No se pudieron guardar los parámetros.');
       PE_STATE.config = data.enviosConfig || cfg;
       fillParametrosEnviosForm(PE_STATE.config);
-      if (alertEl) {
-        alertEl.textContent = '✅ Parámetros de Envíos guardados y aplicados automáticamente en el Carrito Web.';
-        alertEl.style.background = '#ecfdf5';
-        alertEl.style.color = '#166534';
-        alertEl.style.border = '1px solid #86efac';
-        alertEl.hidden = false;
-      }
+      if (alertEl) alertEl.hidden = true;
+      await showBrandAlertDialog(
+        'Parámetros de Envíos guardados y aplicados automáticamente en el Carrito Web.',
+        {
+          title: 'Parámetros de Envíos',
+          acceptLabel: 'Aceptar'
+        }
+      );
     } catch (err) {
-      if (alertEl) {
-        alertEl.textContent = err.message || 'Error al guardar Parámetros de Envíos.';
-        alertEl.style.background = '#fef2f2';
-        alertEl.style.color = '#b91c1c';
-        alertEl.style.border = '1px solid #fecaca';
-        alertEl.hidden = false;
-      }
+      if (alertEl) alertEl.hidden = true;
+      await showBrandAlertDialog(
+        err.message || 'Error al guardar Parámetros de Envíos.',
+        {
+          title: 'Error al Guardar',
+          acceptLabel: 'Aceptar',
+          danger: true
+        }
+      );
     } finally {
       btns.forEach((b) => { b.disabled = false; });
     }
