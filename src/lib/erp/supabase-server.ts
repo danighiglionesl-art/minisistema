@@ -1213,9 +1213,9 @@ export async function listPendingPosEvents(
   scope: "ventas" | "catalog" = "ventas"
 ): Promise<ErpPosEventRecord[]> {
   let lastErrMsg = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0) {
-      await new Promise((r) => setTimeout(r, 200 * attempt));
+      await new Promise((r) => setTimeout(r, 250));
     }
     const sb = await getTenantDataSupabase(tenant);
     const { data, error } = await sb.rpc("erp_list_pos_events", {
@@ -1226,6 +1226,13 @@ export async function listPendingPosEvents(
       return data as ErpPosEventRecord[];
     }
     lastErrMsg = error?.message || "Respuesta inválida en erp_list_pos_events";
+    // Nunca reintentar un statement timeout (57014): multiplicaría la carga sobre Postgres
+    if (
+      error?.code === "57014" ||
+      /statement timeout|canceling statement|522|504/i.test(lastErrMsg)
+    ) {
+      break;
+    }
   }
   throw new Error(
     `Error leyendo eventos POS pendientes (${tenant.db_schema}/${scope}): ${lastErrMsg}`
@@ -1297,9 +1304,9 @@ export async function listCatalogDeltas(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">
 ): Promise<ErpCatalogDeltaRecord[]> {
   let lastErrMsg = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0) {
-      await new Promise((r) => setTimeout(r, 200 * attempt));
+      await new Promise((r) => setTimeout(r, 250));
     }
     const sb = await getTenantDataSupabase(tenant);
     const { data, error } = await sb.rpc("erp_catalog_list_deltas", {
@@ -1309,6 +1316,12 @@ export async function listCatalogDeltas(
       return data as ErpCatalogDeltaRecord[];
     }
     lastErrMsg = error?.message || "Respuesta inválida en erp_catalog_list_deltas";
+    if (
+      error?.code === "57014" ||
+      /statement timeout|canceling statement|522|504/i.test(lastErrMsg)
+    ) {
+      break;
+    }
   }
   throw new Error(
     `Error leyendo deltas de catálogo (${tenant.db_schema}): ${lastErrMsg}`

@@ -7,6 +7,7 @@ import {
   listCatalogDeltas,
   listPendingPosEvents,
   listTenantUsersFromDb,
+  markPosEventsCompacted,
   patchTenantDocKeys,
   putTenantDoc,
   upsertTenantUserInDb,
@@ -16,6 +17,56 @@ import type { ErpTenantRecord } from "../types";
 import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 
 type AnyObj = Record<string, any>;
+
+const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 40;
+const inFlightVentasCompactions = new Map<
+  string,
+  Promise<{ rev: number; compactedPosEvents: number }>
+>();
+
+async function compactMergedVentasSnapshot(
+  tenant: ErpTenantRecord,
+  mergedDb: AnyObj,
+  maxPendingEvId: number,
+  actor = "system",
+  action = "auto_compact_pos_events"
+): Promise<{ rev: number; compactedPosEvents: number }> {
+  if (!maxPendingEvId || maxPendingEvId <= 0) {
+    return { rev: 0, compactedPosEvents: 0 };
+  }
+  const key = tenant.db_schema;
+  const existing = inFlightVentasCompactions.get(key);
+  if (existing) return existing;
+
+  const work = (async () => {
+    const nowIso = new Date().toISOString();
+    const consolidatedDoc: AnyObj = {
+      ...mergedDb,
+      updatedAt: mergedDb.updatedAt || nowIso,
+      todayIso: mergedDb.todayIso || nowIso.slice(0, 10),
+    };
+    const saved = await putTenantDoc(
+      tenant,
+      "ventas_db",
+      consolidatedDoc,
+      actor,
+      action
+    );
+    const compactedPosEvents = await markPosEventsCompacted(
+      tenant,
+      maxPendingEvId,
+      "ventas"
+    );
+    return { rev: saved.rev, compactedPosEvents };
+  })();
+
+  inFlightVentasCompactions.set(key, work);
+  try {
+    return await work;
+  } finally {
+    inFlightVentasCompactions.delete(key);
+  }
+}
 
 function round2(v: unknown): number {
   const n = Number(v);
@@ -137,42 +188,42 @@ function applyPendingVentasEvents(
         } else if (p.dailyRecord && typeof p.dailyRecord === "object") {
           db.dailyRecords.push(p.dailyRecord);
         }
-      }
 
-      // Estadísticas por artículo: aplicar solo si no fue compactado aún en artMonthly/artRecentDaily
-      if (Array.isArray(p.artDeltas)) {
-        for (const ad of p.artDeltas) {
-          if (!ad || !ad.a) continue;
-          const artId = Number(ad.a);
-          const ym = String(ad.ym || "");
-          const adPv = String(ad.pv || saleRecord.pv || "0002").replace(/\D/g, "").padStart(4, "0");
-          const mRow = db.artMonthly.find(
-            (m: AnyObj) => m && m.ym === ym && String(m.pv || "") === adPv && Number(m.a) === artId
-          );
-          if (mRow) {
-            mRow.q = round3(Number(mRow.q || 0) + Number(ad.q || 0));
-            mRow.v = round2(Number(mRow.v || 0) + Number(ad.v || 0));
-            mRow.c = round2(Number(mRow.c || 0) + Number(ad.c || 0));
-          } else if (ym) {
-            db.artMonthly.push({
-              ym,
-              pv: adPv,
-              a: artId,
-              q: round3(Number(ad.q || 0)),
-              v: round2(Number(ad.v || 0)),
-              c: round2(Number(ad.c || 0)),
-            });
-          }
-          const adFecha = String(ad.f || ad.d || "");
-          if (adFecha) {
-            db.artRecentDaily.push({
-              f: adFecha,
-              pv: adPv,
-              a: artId,
-              q: round3(Number(ad.q || 0)),
-              v: round2(Number(ad.v || 0)),
-              c: round2(Number(ad.c || 0)),
-            });
+        // Estadísticas por artículo: aplicar solo si el comprobante aún no fue compactado en ventas_db
+        if (Array.isArray(p.artDeltas)) {
+          for (const ad of p.artDeltas) {
+            if (!ad || !ad.a) continue;
+            const artId = Number(ad.a);
+            const ym = String(ad.ym || "");
+            const adPv = String(ad.pv || saleRecord.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+            const mRow = db.artMonthly.find(
+              (m: AnyObj) => m && m.ym === ym && String(m.pv || "") === adPv && Number(m.a) === artId
+            );
+            if (mRow) {
+              mRow.q = round3(Number(mRow.q || 0) + Number(ad.q || 0));
+              mRow.v = round2(Number(mRow.v || 0) + Number(ad.v || 0));
+              mRow.c = round2(Number(mRow.c || 0) + Number(ad.c || 0));
+            } else if (ym) {
+              db.artMonthly.push({
+                ym,
+                pv: adPv,
+                a: artId,
+                q: round3(Number(ad.q || 0)),
+                v: round2(Number(ad.v || 0)),
+                c: round2(Number(ad.c || 0)),
+              });
+            }
+            const adFecha = String(ad.f || ad.d || "");
+            if (adFecha) {
+              db.artRecentDaily.push({
+                f: adFecha,
+                pv: adPv,
+                a: artId,
+                q: round3(Number(ad.q || 0)),
+                v: round2(Number(ad.v || 0)),
+                c: round2(Number(ad.c || 0)),
+              });
+            }
           }
         }
       }
@@ -368,6 +419,22 @@ export async function handleErpVentas(
       listPendingPosEvents(tenant, "ventas"),
     ]);
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
+    const maxPendingEvId = pendingEvents.reduce(
+      (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+      0
+    );
+    if (
+      maxPendingEvId > 0 &&
+      pendingEvents.length >= AUTO_COMPACT_VENTAS_POS_THRESHOLD
+    ) {
+      await compactMergedVentasSnapshot(
+        tenant,
+        db,
+        maxPendingEvId,
+        "system",
+        "auto_compact_pos_events"
+      ).catch(() => null);
+    }
 
     if (getAction === "cierres" || getAction === "fondos") {
       const rawCierresList = Array.isArray(db.cierresCajaCentral)
@@ -480,6 +547,10 @@ export async function handleErpVentas(
       listPendingPosEvents(tenant, "ventas"),
     ]);
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
+    const maxPendingEvId = pendingEvents.reduce(
+      (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+      0
+    );
     if (!db.comprobantesPorCaja || typeof db.comprobantesPorCaja !== "object") {
       db.comprobantesPorCaja = { caja1: [], caja2: [], caja3: [], caja_central: [] };
     }
@@ -518,6 +589,11 @@ export async function handleErpVentas(
         );
       } else {
         saved = await putTenantDoc(tenant, "ventas_db", db, actor, tag);
+        if (maxPendingEvId > 0) {
+          await markPosEventsCompacted(tenant, maxPendingEvId, "ventas").catch(
+            () => 0
+          );
+        }
       }
       return NextResponse.json({ ok: true, rev: saved.rev, ...extra });
     };
