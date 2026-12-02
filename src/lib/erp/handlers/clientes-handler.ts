@@ -3257,14 +3257,15 @@ export async function handleErpClientes(
 
         const { fmt: todayFmt, hora } = getArDateParts();
         const rawTargetCaja = String(payload.cajaAsignada || "").trim().toLowerCase();
-        const validTargetCaja =
-          rawTargetCaja === "caja1" || rawTargetCaja === "caja2" || rawTargetCaja === "caja3"
-            ? rawTargetCaja
-            : "";
+        const validTargetCaja = /^caja\d+$/.test(rawTargetCaja)
+          ? rawTargetCaja
+          : "";
         const prevCaja = String(found.cajaAsignada || "caja1").trim().toLowerCase() || "caja1";
         const cajaChanged = Boolean(validTargetCaja && validTargetCaja !== prevCaja);
-        const cajaLabel = (cid: string) =>
-          cid === "caja2" ? "Caja 2" : cid === "caja3" ? "Caja 3" : "Caja 1";
+        const cajaLabel = (cid: string) => {
+          const m = /^caja(\d+)$/i.exec(String(cid || "").trim());
+          return m ? `Caja ${m[1]}` : "Caja 1";
+        };
 
         found.estado = nextEstado;
         found.estadoDespacho =
@@ -4840,48 +4841,73 @@ export async function handleErpClientes(
             facturaNumero: pw.facturaNumero || "",
             fechaHora: `${pw.fecha || ""}${pw.hora ? ` ${pw.hora}` : ""}`.trim() || pw.fechaHora || "",
           };
-          pedidosCliente.push(normalizedPw);
-          misCompras.push({
-            uid: `WEB-${pw.id ?? pwNro}`,
-            origen: "COMPRA WEB",
-            fechaHora: normalizedPw.fechaHora,
-            fechaIso: pw.fechaIso || "",
-            isFiscal: false,
-            estadoArca: "interno",
-            tipoBase: "Pedido Web",
-            letra: "X",
-            tipo: `PEDIDO WEB #${pwNro}`,
-            pv: "0000",
-            nro: pwNro,
-            numero: normalizedPw.numero,
-            codArca: "99",
-            cae: "",
-            caeVto: "",
-            qrImgSrc: "",
-            cliente: clientObj.nombre || "CONSUMIDOR FINAL",
-            clienteCodigo: targetCodigo,
-            clienteDoc: clientObj.nroDoc || "00.000.000",
-            clienteRespIva: clientObj.respIva || "Consumidor Final",
-            clienteDomicilio: normalizedPw.direccionEntrega || `${clientObj.calle || ""} ${clientObj.numero || ""}`.trim(),
-            clienteLocalidad: clientObj.localidad || defaultLoc,
-            clienteTel: clientObj.celular || clientObj.telefono || "",
-            clienteIibb: "",
-            medioPago: normalizedPw.formaPagoLabel,
-            formaPago: normalizedPw.formaPago,
-            modalidadEntrega: normalizedPw.modalidadEntrega,
-            direccionEntrega: normalizedPw.direccionEntrega,
-            facturaNumero: normalizedPw.facturaNumero,
-            importe: pwImp,
-            subTotalBruto: pwImp,
-            dtoPje: 0,
-            dtoImp: 0,
-            totalGravado: round2(pwImp / 1.21),
-            totalIva: round2(pwImp - pwImp / 1.21),
-            itemsCount: Array.isArray(pw.items) ? pw.items.length : 0,
-            items: Array.isArray(pw.items) ? pw.items : [],
-            payment: [],
-            estado: normalizedPw.estado,
-          });
+          const estUp = toUpperUtf8(normalizedPw.estado || "");
+          const estDespUp = toUpperUtf8(normalizedPw.estadoDespacho || "");
+          const isFinalized =
+            estUp === "FACTURADO" ||
+            estUp === "DESPACHADO" ||
+            estUp === "ENTREGADO" ||
+            estDespUp === "FACTURADO" ||
+            estDespUp === "DESPACHADO" ||
+            estDespUp === "ENTREGADO";
+
+          if (!isFinalized) {
+            pedidosCliente.push(normalizedPw);
+          }
+
+          if (isFinalized) {
+            const factNumMatch = String(normalizedPw.facturaNumero || "").match(/\d{4}-\d{6,8}/);
+            const factNumClean = factNumMatch ? factNumMatch[0] : "";
+            const factUidClean = String(pw.facturaUid || "").trim();
+            const alreadyHasReceipt = misCompras.some((c: AnyObj) => {
+              if (factUidClean && String(c.uid || "").trim() === factUidClean) return true;
+              if (factNumClean && String(c.numero || "").includes(factNumClean)) return true;
+              return false;
+            });
+            if (!alreadyHasReceipt) {
+              misCompras.push({
+                uid: `WEB-${pw.id ?? pwNro}`,
+                origen: "COMPRA WEB",
+                fechaHora: normalizedPw.fechaHora,
+                fechaIso: pw.fechaIso || "",
+                isFiscal: false,
+                estadoArca: "interno",
+                tipoBase: "Pedido Web",
+                letra: "X",
+                tipo: `PEDIDO WEB #${pwNro}`,
+                pv: "0000",
+                nro: pwNro,
+                numero: normalizedPw.numero,
+                codArca: "99",
+                cae: "",
+                caeVto: "",
+                qrImgSrc: "",
+                cliente: clientObj.nombre || "CONSUMIDOR FINAL",
+                clienteCodigo: targetCodigo,
+                clienteDoc: clientObj.nroDoc || "00.000.000",
+                clienteRespIva: clientObj.respIva || "Consumidor Final",
+                clienteDomicilio: normalizedPw.direccionEntrega || `${clientObj.calle || ""} ${clientObj.numero || ""}`.trim(),
+                clienteLocalidad: clientObj.localidad || defaultLoc,
+                clienteTel: clientObj.celular || clientObj.telefono || "",
+                clienteIibb: "",
+                medioPago: normalizedPw.formaPagoLabel,
+                formaPago: normalizedPw.formaPago,
+                modalidadEntrega: normalizedPw.modalidadEntrega,
+                direccionEntrega: normalizedPw.direccionEntrega,
+                facturaNumero: normalizedPw.facturaNumero,
+                importe: pwImp,
+                subTotalBruto: pwImp,
+                dtoPje: 0,
+                dtoImp: 0,
+                totalGravado: round2(pwImp / 1.21),
+                totalIva: round2(pwImp - pwImp / 1.21),
+                itemsCount: Array.isArray(pw.items) ? pw.items.length : 0,
+                items: Array.isArray(pw.items) ? pw.items : [],
+                payment: [],
+                estado: normalizedPw.estado,
+              });
+            }
+          }
         }
       }
 

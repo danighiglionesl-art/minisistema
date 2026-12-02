@@ -6903,16 +6903,28 @@
     const countBadge = document.getElementById('nx-web-orders-count-badge');
     if (!listEl) return;
 
-    const webOrders = Array.isArray(state.portalData?.pedidosWeb) ? state.portalData.pedidosWeb : [];
+    const rawWebOrders = Array.isArray(state.portalData?.pedidosWeb) ? state.portalData.pedidosWeb : [];
+    const webOrders = rawWebOrders.filter((pw) => {
+      const est = String(pw?.estado || '').trim().toUpperCase();
+      const estDesp = String(pw?.estadoDespacho || '').trim().toUpperCase();
+      return (
+        est !== 'FACTURADO' &&
+        est !== 'DESPACHADO' &&
+        est !== 'ENTREGADO' &&
+        estDesp !== 'FACTURADO' &&
+        estDesp !== 'DESPACHADO' &&
+        estDesp !== 'ENTREGADO'
+      );
+    });
     if (countBadge) {
       countBadge.textContent =
-        webOrders.length === 1 ? '1 pedido web' : `${webOrders.length} pedidos web`;
+        webOrders.length === 1 ? '1 pedido en curso' : `${webOrders.length} pedidos en curso`;
     }
 
     if (webOrders.length === 0) {
       listEl.innerHTML = `
         <div style="text-align:center; padding:1.1rem 0.75rem; color:#71717a; font-size:0.86rem;">
-          Todavía no realizaste compras desde el Carrito Web. Cuando envíes un pedido, podrás controlar aquí su estado, entrega y factura.
+          No tenés pedidos web pendientes en curso. Tus compras confirmadas y despachadas figuran abajo en <strong>Comprobantes y Tickets Emitidos</strong>.
         </div>`;
       return;
     }
