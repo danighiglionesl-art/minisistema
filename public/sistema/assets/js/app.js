@@ -4016,13 +4016,11 @@ function renderCatalogTable() {
     tdStock.appendChild(stStack);
     tr.appendChild(tdStock);
 
-    // 7. Botones Editar y Duplicar
+    // 7. Botones Editar y Duplicar (tamaño idéntico tanto en fila como apilados)
     const tdAct = document.createElement('td');
     tdAct.dataset.label = 'Acciones';
     const actWrap = document.createElement('div');
-    actWrap.style.display = 'flex';
-    actWrap.style.gap = '0.4rem';
-    actWrap.style.flexWrap = 'wrap';
+    actWrap.className = 'art-row-actions';
 
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
@@ -46537,7 +46535,7 @@ function initApp() {
 
       const btnEditArt = document.createElement('button');
       btnEditArt.type = 'button';
-      btnEditArt.className = 'btn-secondary btn-sm';
+      btnEditArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnEditArt.style.width = 'auto';
       btnEditArt.textContent = '✏️ Editar';
       btnEditArt.title = 'Editar nombre, gramaje, rubro, código de proveedor o márgenes de este producto';
@@ -46547,7 +46545,7 @@ function initApp() {
 
       const btnDupArt = document.createElement('button');
       btnDupArt.type = 'button';
-      btnDupArt.className = 'btn-secondary btn-sm';
+      btnDupArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnDupArt.style.width = 'auto';
       btnDupArt.textContent = '📋 Duplicar';
       btnDupArt.title = 'Duplicar este producto para crear una nueva variedad o gramaje';
@@ -50942,7 +50940,7 @@ function initApp() {
 
       const btnEditArt = document.createElement('button');
       btnEditArt.type = 'button';
-      btnEditArt.className = 'btn-secondary btn-sm';
+      btnEditArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnEditArt.style.width = 'auto';
       btnEditArt.textContent = '✏️ Editar';
       btnEditArt.title = 'Editar nombre, gramaje, rubro o ficha de este producto';
@@ -50952,7 +50950,7 @@ function initApp() {
 
       const btnDupArt = document.createElement('button');
       btnDupArt.type = 'button';
-      btnDupArt.className = 'btn-secondary btn-sm';
+      btnDupArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnDupArt.style.width = 'auto';
       btnDupArt.textContent = '📋 Duplicar';
       btnDupArt.title = 'Duplicar este producto para crear una nueva variedad o gramaje';
@@ -72170,7 +72168,7 @@ function initApp() {
 
         const btnEditArt = document.createElement('button');
         btnEditArt.type = 'button';
-        btnEditArt.className = 'btn-edit-row';
+        btnEditArt.className = 'btn-edit-row art-action-equal-btn--sm';
         btnEditArt.style.width = 'auto';
         btnEditArt.style.padding = '0.2rem 0.45rem';
         btnEditArt.style.fontSize = '0.73rem';
@@ -72183,7 +72181,7 @@ function initApp() {
 
         const btnDupArt = document.createElement('button');
         btnDupArt.type = 'button';
-        btnDupArt.className = 'btn-edit-row';
+        btnDupArt.className = 'btn-edit-row art-action-equal-btn--sm';
         btnDupArt.style.width = 'auto';
         btnDupArt.style.padding = '0.2rem 0.45rem';
         btnDupArt.style.fontSize = '0.73rem';

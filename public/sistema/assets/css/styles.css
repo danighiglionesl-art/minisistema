@@ -11749,6 +11749,47 @@ html[data-theme="dark"] .fact-code-entry-input:focus::placeholder {
   justify-content: center;
 }
 
+/* Botones Editar y Duplicar de idéntico tamaño tanto en fila como apilados */
+.art-row-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 220px;
+}
+
+.art-row-actions > button {
+  width: 100% !important;
+  min-width: 104px;
+  min-height: 33px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.art-action-equal-btn {
+  min-width: 102px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.art-action-equal-btn--sm {
+  min-width: 78px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
 
 
 
