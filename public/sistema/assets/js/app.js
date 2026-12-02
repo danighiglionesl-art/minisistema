@@ -59,7 +59,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'articulos',
     label: 'Artículos, Stock y Precios',
-    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-control-stock', 'sec-stock-negativo', 'sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm'],
+    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-control-stock', 'sec-stock-negativo', 'sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'],
     submodules: [
       { key: 'articulos:listado', label: 'Artículos, Precios y Stock', selector: '#sec-menu-articulos [data-open-section="sec-articulos"]', sections: ['sec-articulos'] },
       { key: 'articulos:nuevo', label: 'Nuevo Artículo', selector: '#card-new-article', sections: [] },
@@ -71,7 +71,7 @@ const ALL_SYSTEM_MODULES = [
       { key: 'articulos:stock_negativo', label: 'Stock Negativo', selector: '#sec-menu-articulos [data-open-section="sec-stock-negativo"]', sections: ['sec-stock-negativo'] },
       { key: 'articulos:actualizacion_masiva', label: 'Actualización Masiva', selector: '#sec-menu-articulos [data-open-section="sec-menu-actualizacion-masiva"]', sections: ['sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos'] },
       { key: 'articulos:precios_gondola', label: 'Precios en Góndola', selector: '#sec-menu-articulos [data-open-section="sec-precios-gondola"]', sections: ['sec-precios-gondola'] },
-      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm'] }
+      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'] }
     ]
   },
   {
@@ -13205,6 +13205,7 @@ const SECTION_TOPBAR_META = {
   'sec-precios-gondola': { title: 'Precios en Góndola', back: 'sec-menu-articulos' },
   'sec-menu-ofertas': { title: 'Administración de Ofertas', back: 'sec-menu-articulos' },
   'sec-ofertas-abm': { title: 'Administración de Ofertas', back: 'sec-menu-ofertas' },
+  'sec-ofertas-afinidad': { title: 'Grupos Afinidad', back: 'sec-menu-ofertas' },
   'sec-menu-clientes': { title: 'Clientes y Cuentas Corrientes', back: 'sec-inicio' },
   'sec-clientes': { title: 'Padrón de Clientes', back: 'sec-menu-clientes' },
   'sec-cuentas-corrientes': { title: 'Cuentas Corrientes', back: 'sec-menu-clientes' },
@@ -13972,7 +13973,8 @@ function initApp() {
       targetId === 'sec-act-masiva-productos' ||
       targetId === 'sec-precios-gondola' ||
       targetId === 'sec-menu-ofertas' ||
-      targetId === 'sec-ofertas-abm'
+      targetId === 'sec-ofertas-abm' ||
+      targetId === 'sec-ofertas-afinidad'
     ) {
       loadCatalogDatabase().then(() => {
         if (targetId === 'sec-abm-marcas') {
@@ -14002,7 +14004,7 @@ function initApp() {
         } else if (targetId === 'sec-precios-gondola' && typeof window.initOrRefreshPreciosGondolaSection === 'function') {
           window.initOrRefreshPreciosGondolaSection();
         } else if (
-          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm') &&
+          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm' || targetId === 'sec-ofertas-afinidad') &&
           typeof window.initOrRefreshOfertasModule === 'function'
         ) {
           window.initOrRefreshOfertasModule(targetId);
@@ -14637,47 +14639,63 @@ function initApp() {
     }
   }
 
-  function updateInvoiceTotalsDOM() {
+  function updateInvoiceTotalsDOM(payMethodOverride = null, combElecOverride = null) {
+    const calc =
+      typeof window.computePosTotalsWithAffinity === 'function'
+        ? window.computePosTotalsWithAffinity(payMethodOverride, combElecOverride)
+        : null;
+
     let subTotal = 0;
-    STATE.factItems.forEach((item) => {
-      const lineGross = calcFactItemGross(item);
-      const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
-      subTotal = round2(subTotal + lineTotal);
-    });
-
-    const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
-    const factorGlobal = 1 + dtoPje / 100;
-    const dtoImp = round2(subTotal * (dtoPje / 100));
-    const totalComprobante = round2(subTotal + dtoImp);
-
+    let dtoImp = 0;
     let totalGravado = 0;
     let totalIva = 0;
     let totalExento = 0;
+    let totalComprobante = 0;
 
-    STATE.factItems.forEach((item) => {
-      const lineGross = calcFactItemGross(item);
-      const lineAfterItemDesc = lineGross * (1 - (Number(item.descPct) || 0) / 100);
-      const lineAdjusted = lineAfterItemDesc * factorGlobal;
-      const ivaRate = Number(item.ivaPct ?? 21);
+    if (calc) {
+      subTotal = calc.subTotal;
+      dtoImp = round2(calc.dtoImpGlobal - calc.afinidadDescuentoImp);
+      totalGravado = calc.totalGravado;
+      totalIva = calc.totalIva;
+      totalExento = calc.totalExento;
+      totalComprobante = calc.totalComprobante;
+    } else {
+      STATE.factItems.forEach((item) => {
+        const lineGross = calcFactItemGross(item);
+        const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+        subTotal = round2(subTotal + lineTotal);
+      });
 
-      if (ivaRate > 0) {
-        const neto = lineAdjusted / (1 + ivaRate / 100);
-        const iva = lineAdjusted - neto;
-        totalGravado += neto;
-        totalIva += iva;
-      } else {
-        totalExento += lineAdjusted;
-      }
-    });
+      const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
+      const factorGlobal = 1 + dtoPje / 100;
+      dtoImp = round2(subTotal * (dtoPje / 100));
+      totalComprobante = round2(subTotal + dtoImp);
 
-    totalGravado = round2(totalGravado);
-    totalIva = round2(totalIva);
-    totalExento = round2(totalExento);
+      STATE.factItems.forEach((item) => {
+        const lineGross = calcFactItemGross(item);
+        const lineAfterItemDesc = lineGross * (1 - (Number(item.descPct) || 0) / 100);
+        const lineAdjusted = lineAfterItemDesc * factorGlobal;
+        const ivaRate = Number(item.ivaPct ?? 21);
 
-    if (STATE.factItems.length > 0 && totalGravado > 0) {
-      const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
-      if (Math.abs(diff) <= 0.05) {
-        totalIva = round2(totalIva + diff);
+        if (ivaRate > 0) {
+          const neto = lineAdjusted / (1 + ivaRate / 100);
+          const iva = lineAdjusted - neto;
+          totalGravado += neto;
+          totalIva += iva;
+        } else {
+          totalExento += lineAdjusted;
+        }
+      });
+
+      totalGravado = round2(totalGravado);
+      totalIva = round2(totalIva);
+      totalExento = round2(totalExento);
+
+      if (STATE.factItems.length > 0 && totalGravado > 0) {
+        const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
+        if (Math.abs(diff) <= 0.05) {
+          totalIva = round2(totalIva + diff);
+        }
       }
     }
 
@@ -14694,7 +14712,17 @@ function initApp() {
     const statusItems = document.getElementById('fact-status-items');
     const statusLista = document.getElementById('fact-status-lista');
     const statusVendedor = document.getElementById('fact-status-vendedor');
-    if (statusItems) statusItems.textContent = `Items: ${STATE.factItems.length}`;
+    if (statusItems) {
+      let itemsTxt = `Items: ${STATE.factItems.length}`;
+      if (calc && calc.afinidadGroup) {
+        if (calc.afinidadApplied && calc.afinidadDescuentoImp > 0) {
+          itemsTxt += ` · 👥 ${calc.afinidadGroup.nombre} (-${calc.afinidadPct}%: -$ ${formatArs(calc.afinidadDescuentoImp)}${calc.afinidadExcluidosOferta > 0 ? `, ${calc.afinidadExcluidosOferta} oferta excl.` : ''})`;
+        } else if (calc.afinidadReason) {
+          itemsTxt += ` · 👥 ${calc.afinidadGroup.nombre}: ${calc.afinidadReason}`;
+        }
+      }
+      statusItems.textContent = itemsTxt;
+    }
     if (statusLista) {
       const l = document.getElementById('fact-lista-precio')?.value || 'MINORISTA';
       statusLista.textContent = `VENTA ${l}`;
@@ -14703,6 +14731,7 @@ function initApp() {
       statusVendedor.textContent = document.getElementById('fact-vendedor')?.value || 'ADMINISTRADOR';
     }
     updatePosFidelizacionStrip();
+    return calc;
   }
 
   function renderFactItemsAndTotals() {
@@ -15598,6 +15627,11 @@ function initApp() {
     }
     const dtoPjeEl = document.getElementById('fact-dto-pje');
     if (dtoPjeEl) dtoPjeEl.value = '0.00';
+    const afSelEl = document.getElementById('fact-grupo-afinidad');
+    if (afSelEl) afSelEl.value = '';
+    const payAfSelEl = document.getElementById('pos-pay-grupo-afinidad');
+    if (payAfSelEl) payAfSelEl.value = '';
+    STATE.factAfinidadGrupoId = '';
     const obsEl = document.getElementById('fact-observacion-txt');
     if (obsEl) obsEl.value = '';
     const alertEl = document.getElementById('fact-alert-msg');
@@ -23887,7 +23921,6 @@ function initApp() {
   }
 
   function refreshPosPaymentModalUI(reRenderBills = false) {
-    const total = round2(document.getElementById('pos-importe-input')?.value || 0);
     let method = getSelectedPosPayMethod();
     if (method === 'ctacte' && !doesClientAllowCtaCte(getActiveFactClientObj())) {
       const radEf = document.getElementById('pos-pay-method-efectivo');
@@ -23896,6 +23929,22 @@ function initApp() {
     }
     const posnet = getSelectedPosPayPosnet();
     const combElec = getSelectedPosPayCombElec();
+
+    const prevTotal = round2(document.getElementById('pos-importe-input')?.value || 0);
+    const affCalc = updateInvoiceTotalsDOM(method, combElec);
+    const total = round2(document.getElementById('pos-importe-input')?.value || 0);
+    const totalEl = document.getElementById('pos-pay-total-amount');
+    if (totalEl) totalEl.textContent = `$ ${formatArs(total)}`;
+    if (typeof window.renderPosPayAfinidadStatus === 'function') {
+      window.renderPosPayAfinidadStatus(affCalc);
+    }
+    const entregaInpPre = document.getElementById('pos-pay-entrega-input');
+    if (Math.abs(total - prevTotal) >= 0.01) {
+      reRenderBills = true;
+      if (method === 'efectivo' && entregaInpPre) {
+        entregaInpPre.value = formatArs(total);
+      }
+    }
 
     const cashPanel = document.getElementById('pos-pay-cash-panel');
     const cashLegend = document.getElementById('pos-pay-cash-legend');
@@ -24182,10 +24231,30 @@ function initApp() {
     const posBancoSel = document.getElementById('pos-pay-banco-select');
     if (posBancoSel) populateTransferenciaBankSelect(posBancoSel);
 
+    // Sincronizar selector de Grupo de Afinidad en el modal de cobro
+    if (typeof window.populatePosAfinidadSelects === 'function') {
+      window.populatePosAfinidadSelects();
+    }
+    const factAfSel = document.getElementById('fact-grupo-afinidad');
+    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
+    const payAfBox = document.getElementById('pos-pay-afinidad-box');
+    const selectedAfId = String(factAfSel?.value || STATE.factAfinidadGrupoId || '');
+    if (payAfSel) payAfSel.value = selectedAfId;
+    if (payAfBox) {
+      const hasAnyActiveAf =
+        typeof window.hasActiveGruposAfinidad === 'function' ? window.hasActiveGruposAfinidad() : false;
+      payAfBox.hidden = !hasAnyActiveAf && !selectedAfId;
+    }
+
+    // Recalcular importe exacto con el método preseleccionado antes de precargar efectivo recibido
+    updateInvoiceTotalsDOM(getSelectedPosPayMethod(), getSelectedPosPayCombElec());
+    const importeFinalModal = round2(document.getElementById('pos-importe-input')?.value || importe);
+    if (totalEl) totalEl.textContent = `$ ${formatArs(importeFinalModal)}`;
+
     // Precargar importe exacto en Efectivo recibido
     const entregaInp = document.getElementById('pos-pay-entrega-input');
     if (entregaInp) {
-      entregaInp.value = formatArs(importe);
+      entregaInp.value = formatArs(importeFinalModal);
     }
     const obsInp = document.getElementById('pos-pay-obs');
     if (obsInp) obsInp.value = '';
@@ -24509,6 +24578,7 @@ function initApp() {
         <div style="font-size:10.5px;">
           <div><strong>${isRetiro ? 'DESTINATARIO' : isCompra ? 'PROVEEDOR' : 'CLIENTE'}:</strong> ${escapeHtml(sale.cliente)}</div>
           <div><strong>DOC/CUIT:</strong> ${escapeHtml(sale.clienteDoc || '00.000.000')} · <strong>IVA:</strong> ${escapeHtml(sale.clienteRespIva || 'Consumidor Final')}</div>
+          ${sale.afinidadGrupoNombre ? `<div><strong>GRUPO AFINIDAD:</strong> ${escapeHtml(sale.afinidadGrupoNombre)}${Number(sale.afinidadPct || 0) > 0 ? ` (${Number(sale.afinidadPct).toLocaleString('es-AR')}%)` : ''}</div>` : ''}
         </div>
 
         <div class="t78-divider"></div>
@@ -24516,6 +24586,8 @@ function initApp() {
         ${itemsHtml}
 
         ${Number(sale.dtoImp) !== 0 ? `<div class="t78-row"><span>Dto./Rec. (${Number(sale.dtoPje || 0).toFixed(2)}%):</span><span>$ ${formatArs(sale.dtoImp)}</span></div>` : ''}
+        ${Number(sale.afinidadDescuentoImp || 0) > 0 ? `<div class="t78-row"><span>Dto. Afinidad ${escapeHtml(sale.afinidadGrupoNombre || '')} (${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%):</span><span>-$ ${formatArs(sale.afinidadDescuentoImp)}</span></div>` : ''}
+        ${sale.afinidadGrupoNombre && Number(sale.afinidadExcluidosOferta || 0) > 0 ? `<div style="font-size:9px; opacity:0.85;">(* ${Number(sale.afinidadExcluidosOferta)} art. en oferta no acumulan desc. afinidad)</div>` : ''}
         ${fiscalTotalsHtml}
 
         <div class="t78-row t78-total-box">
@@ -24588,9 +24660,15 @@ function initApp() {
       })
       .join('');
 
+    const afinidadDescAmt = round2(Number(sale.afinidadDescuentoImp) || 0);
+    const totalDescA4 = round2(Math.abs(Number(sale.dtoImp) || 0) + afinidadDescAmt);
     const subtotalCol1 = isFacturaA ? formatArs(sale.totalGravado || 0) : formatArs(sale.subTotalBruto || sale.importe);
-    const descPctStr = (Number(sale.dtoPje) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const descValStr = formatArs(Math.abs(Number(sale.dtoImp) || 0));
+    const descPctNum = Number(sale.dtoPje) || 0;
+    const descHeaderLbl =
+      afinidadDescAmt > 0 && descPctNum === 0
+        ? `AFINIDAD %${(Number(sale.afinidadPct) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `DESC. %${descPctNum.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const descValStr = formatArs(totalDescA4);
     const subtotalCol3 = isFacturaA ? formatArs(sale.totalGravado || 0) : formatArs(sale.importe);
     const ivaCellStr = isFacturaA
       ? `%21,00: $ ${formatArs(sale.totalIva || 0)}`
@@ -24713,6 +24791,7 @@ function initApp() {
             <div class="a4-client-row a4-client-row--full">
               <div><span class="a4-lbl">CONDICION DE VENTA</span> ${escapeHtml(condVenta)}</div>
             </div>
+            ${sale.afinidadGrupoNombre ? `<div class="a4-client-row a4-client-row--full"><div><span class="a4-lbl">GRUPO AFINIDAD</span> ${escapeHtml(sale.afinidadGrupoNombre)}${Number(sale.afinidadPct || 0) > 0 ? ` (${Number(sale.afinidadPct).toLocaleString('es-AR')}% dto.)` : ''}${Number(sale.afinidadExcluidosOferta || 0) > 0 ? ` · ${Number(sale.afinidadExcluidosOferta)} art. en oferta excluidos` : ''}</div></div>` : ''}
           </div>
 
           <!-- TABLA DE ARTÍCULOS -->
@@ -24734,13 +24813,13 @@ function initApp() {
 
         <!-- PIE DE PÁGINA A4: SUBTOTALES, IVA, ARCA QR + CAE Y DETALLE DE VALORES DE CAJA -->
         <div class="a4-bottom-block">
-          <div class="a4-total-qty-line">Cantidad total de artículos: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.</div>
+          <div class="a4-total-qty-line">Cantidad total de artículos: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.${sale.afinidadGrupoNombre && afinidadDescAmt > 0 ? ` &nbsp;·&nbsp; <strong>Grupo Afinidad: ${escapeHtml(sale.afinidadGrupoNombre)} (-${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%: -$ ${formatArs(afinidadDescAmt)})</strong>` : ''}</div>
 
           <table class="a4-totals-table">
             <thead>
               <tr>
                 <th>SUBTOTAL</th>
-                <th>DESC. %${descPctStr}</th>
+                <th>${descHeaderLbl}</th>
                 <th>SUBTOTAL</th>
                 <th>I.V.A. INSC.</th>
                 <th>Imp. Interno</th>
@@ -25324,8 +25403,32 @@ function initApp() {
     refreshPosPaymentModalUI(false);
   });
 
+  document.getElementById('fact-grupo-afinidad')?.addEventListener('change', (e) => {
+    const val = String(e.target?.value || '');
+    STATE.factAfinidadGrupoId = val;
+    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
+    if (payAfSel) payAfSel.value = val;
+    updateInvoiceTotalsDOM();
+  });
+
+  document.getElementById('pos-pay-grupo-afinidad')?.addEventListener('change', (e) => {
+    const val = String(e.target?.value || '');
+    STATE.factAfinidadGrupoId = val;
+    const factAfSel = document.getElementById('fact-grupo-afinidad');
+    if (factAfSel) factAfSel.value = val;
+    refreshPosPaymentModalUI(true);
+    const entregaInp = document.getElementById('pos-pay-entrega-input');
+    const methodNow = getSelectedPosPayMethod();
+    const newTotal = round2(document.getElementById('pos-importe-input')?.value || 0);
+    if (methodNow === 'efectivo' && entregaInp) {
+      entregaInp.value = formatArs(newTotal);
+      refreshPosPaymentModalUI(true);
+    }
+  });
+
   document.querySelectorAll('input[name="pos_pay_method"]').forEach((rad) => {
     rad.addEventListener('change', () => {
+      updateInvoiceTotalsDOM(rad.value, getSelectedPosPayCombElec());
       const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
       const entregaInp = document.getElementById('pos-pay-entrega-input');
       if (rad.value === 'efectivo' && entregaInp) {
@@ -25446,6 +25549,7 @@ function initApp() {
       cancelActiveMpPointOrderOnServer(true);
     }
     document.getElementById('pos-payment-dialog')?.close();
+    updateInvoiceTotalsDOM();
     focusFirstCodeInput();
   });
 
@@ -25454,6 +25558,7 @@ function initApp() {
       cancelActiveMpPointOrderOnServer(true);
     }
     document.getElementById('pos-payment-dialog')?.close();
+    updateInvoiceTotalsDOM();
     focusFirstCodeInput();
   });
 
@@ -25621,10 +25726,12 @@ function initApp() {
     const cfg = CAJAS_CONFIG[cajaId];
     if (!cfg) return;
 
+    const method = getSelectedPosPayMethod();
+    const combElecPre = getSelectedPosPayCombElec();
+    const affCalcSubmit = updateInvoiceTotalsDOM(method, combElecPre);
     const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
     if (STATE.factItems.length === 0 || importe <= 0) return;
 
-    const method = getSelectedPosPayMethod();
     if (method === 'ctacte' && !doesClientAllowCtaCte(getActiveFactClientObj())) {
       if (payAlert) {
         payAlert.textContent =
@@ -25773,9 +25880,15 @@ function initApp() {
 
         const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
         const factorGlobal = 1 + dtoPje / 100;
+        const affAppliedEmit = Boolean(affCalcSubmit && affCalcSubmit.afinidadApplied && affCalcSubmit.afinidadGroup);
+        const affGroupEmit = affAppliedEmit ? affCalcSubmit.afinidadGroup : null;
+        const affPctEmit = affAppliedEmit ? Number(affCalcSubmit.afinidadPct || 0) : 0;
         let subTotalBruto = 0;
         let totalGravado = 0;
         let totalIva = 0;
+        let afinidadDescuentoImpEmit = 0;
+        let afinidadBaseElegibleEmit = 0;
+        let afinidadExcluidosOfertaEmit = 0;
 
         // Descontar stock de los artículos vendidos (permitiendo stock negativo < 0) y guardar detalle fiscal completo para el Ticket / A4
         const dhStockSale = tipoBase === 'Nota de Crédito' ? -1 : 1;
@@ -25803,10 +25916,26 @@ function initApp() {
           const lineFinalBeforeGlobal = round2(qty * unitAfterItemDesc);
           subTotalBruto = round2(subTotalBruto + lineFinalBeforeGlobal);
 
+          const isItemOfferExcluded =
+            typeof window.isPosItemExcludedFromAfinidad === 'function'
+              ? window.isPosItemExcludedFromAfinidad(it)
+              : Boolean(it.ofertaAutoApplied || Number(it.ofertaId || 0) > 0 || it.precioBaseSinOferta !== undefined);
+          let lineAffDesc = 0;
+          const lineAfterGlobal = lineFinalBeforeGlobal * factorGlobal;
+          if (affAppliedEmit && affPctEmit > 0) {
+            if (isItemOfferExcluded) {
+              afinidadExcluidosOfertaEmit += 1;
+            } else {
+              afinidadBaseElegibleEmit = round2(afinidadBaseElegibleEmit + lineAfterGlobal);
+              lineAffDesc = round2(lineAfterGlobal * (affPctEmit / 100));
+              afinidadDescuentoImpEmit = round2(afinidadDescuentoImpEmit + lineAffDesc);
+            }
+          }
+
           const ivaPct = Number(it.ivaPct ?? art?.iva ?? 21) || 21;
-          const unitAdjusted = unitAfterItemDesc * factorGlobal;
+          const lineAdjusted = Math.max(0, round2(lineAfterGlobal - lineAffDesc));
+          const unitAdjusted = qty > 0 ? lineAdjusted / qty : 0;
           const unitNeto = unitAdjusted / (1 + ivaPct / 100);
-          const lineAdjusted = qty * unitAdjusted;
           const lineNeto = round2(lineAdjusted / (1 + ivaPct / 100));
           const lineIva = round2(lineAdjusted - lineNeto);
 
@@ -25819,6 +25948,8 @@ function initApp() {
             c: it.codigo || art?.c || '',
             n: it.nombre || art?.n || 'ARTÍCULO',
             isGeneric: Boolean(it.isGeneric || isGenericArticleCode(it.codigo || art?.c || '')),
+            enOferta: Boolean(isItemOfferExcluded),
+            afinidadDescImp: lineAffDesc,
             rId: Number(art?.r) || Number(art?.rId) || 0,
             mId: Number(art?.mk) || Number(art?.mId) || 0,
             pId: Number(art?.p) || Number(art?.pId) || 0,
@@ -25937,6 +26068,12 @@ function initApp() {
           subTotalBruto,
           dtoPje,
           dtoImp,
+          afinidadGrupoId: affGroupEmit ? String(affGroupEmit.id || '') : '',
+          afinidadGrupoNombre: affGroupEmit ? String(affGroupEmit.nombre || '') : '',
+          afinidadPct: affGroupEmit ? affPctEmit : 0,
+          afinidadDescuentoImp: affGroupEmit ? afinidadDescuentoImpEmit : 0,
+          afinidadBaseElegible: affGroupEmit ? afinidadBaseElegibleEmit : 0,
+          afinidadExcluidosOferta: affGroupEmit ? afinidadExcluidosOfertaEmit : 0,
           totalGravado,
           totalIva,
           itemsCount: itemsSnapshot.length,
@@ -30013,6 +30150,12 @@ function initApp() {
       category: 'Artículos, Stock y Precios',
       keywords: 'administracion de ofertas promociones descuentos combos categorias ofertas',
       action: () => switchSection('sec-menu-ofertas')
+    },
+    {
+      title: 'Grupos Afinidad (Descuentos por Persona · Jubilados · Días y Horarios)',
+      category: 'Artículos, Stock y Precios',
+      keywords: 'grupos afinidad jubilados descuentos personas dias horarios efectivo no acumulativo ofertas',
+      action: () => switchSection('sec-ofertas-afinidad')
     },
     {
       title: 'Pedidos a Proveedores (Órdenes de Compra y Stock Mínimo)',
@@ -57003,11 +57146,15 @@ function initApp() {
     }
   };
 
+  const AFINIDAD_STORAGE_KEY = `cn_erp_afinidad_store_v1_${window.location.host || 'default'}`;
+
   const OF_STATE = {
     loaded: false,
     ofertas: [],
+    gruposAfinidad: [],
     activeSubmoduleTipo: 'a_por_b',
     editingOfertaId: null,
+    editingAfinidadId: null,
     selectedArtIds: [],
     selectedArtBId: null,
     currentStep: 1
@@ -57031,11 +57178,23 @@ function initApp() {
         }
       }
     } catch {}
+    try {
+      const rawAf = localStorage.getItem(AFINIDAD_STORAGE_KEY);
+      if (rawAf) {
+        const parsedAf = JSON.parse(rawAf);
+        if (Array.isArray(parsedAf)) {
+          OF_STATE.gruposAfinidad = parsedAf;
+        }
+      }
+    } catch {}
   }
 
   function saveLocalOfertasCache() {
     try {
       localStorage.setItem(OFERTAS_STORAGE_KEY, JSON.stringify(OF_STATE.ofertas));
+    } catch {}
+    try {
+      localStorage.setItem(AFINIDAD_STORAGE_KEY, JSON.stringify(OF_STATE.gruposAfinidad || []));
     } catch {}
   }
 
@@ -57045,15 +57204,21 @@ function initApp() {
       const res = await fetch(`api/ofertas.php?_t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
-        if (json && json.ok && Array.isArray(json.ofertas)) {
-          if (json.ofertas.length > 0 || OF_STATE.ofertas.length === 0) {
+        if (json && json.ok) {
+          if (Array.isArray(json.ofertas) && (json.ofertas.length > 0 || OF_STATE.ofertas.length === 0)) {
             OF_STATE.ofertas = json.ofertas;
-            saveLocalOfertasCache();
           }
+          if (Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+          }
+          saveLocalOfertasCache();
         }
       }
     } catch {}
     OF_STATE.loaded = true;
+    if (typeof window.populatePosAfinidadSelects === 'function') {
+      window.populatePosAfinidadSelects();
+    }
     return OF_STATE.ofertas;
   }
 
@@ -58175,11 +58340,578 @@ function initApp() {
       });
   };
 
+  // =========================================================================
+  // GRUPOS DE AFINIDAD (Descuentos por Persona · No acumulativos)
+  // =========================================================================
+  const AF_DAY_LABELS = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 0: 'Dom' };
+  const AF_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  const AF_MEDIO_LABELS = {
+    efectivo: 'Efectivo',
+    qr: 'Pago QR',
+    debito: 'Débito',
+    credito: 'Crédito',
+    transferencia: 'Transferencia',
+    ctacte: 'Cuenta Corriente'
+  };
+
+  function formatAfinidadDiasLabel(diasArr) {
+    const set = new Set((Array.isArray(diasArr) ? diasArr : []).map(Number).filter((d) => d >= 0 && d <= 6));
+    if (set.size === 0 || set.size === 7) return 'Todos los días';
+    if (set.size === 4 && [1, 2, 3, 4].every((d) => set.has(d))) return 'Lun a Jue';
+    if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return 'Lun a Vie';
+    if (set.size === 6 && [1, 2, 3, 4, 5, 6].every((d) => set.has(d))) return 'Lun a Sáb';
+    return AF_DAY_ORDER.filter((d) => set.has(d)).map((d) => AF_DAY_LABELS[d]).join(', ');
+  }
+
+  function formatAfinidadHorarioLabel(g) {
+    if (!g || g.todoElDia || (!g.horaDesde && !g.horaHasta)) return 'Todo el día';
+    const d = String(g.horaDesde || '00:00').slice(0, 5);
+    const h = String(g.horaHasta || '23:59').slice(0, 5);
+    return `${d} a ${h} hs.`;
+  }
+
+  function formatAfinidadMediosLabel(mediosArr) {
+    const list = (Array.isArray(mediosArr) ? mediosArr : [])
+      .map((m) => String(m || '').toLowerCase())
+      .filter((m) => Boolean(AF_MEDIO_LABELS[m]));
+    if (list.length === 0 || list.length >= Object.keys(AF_MEDIO_LABELS).length) return 'Todos los medios';
+    if (list.length === 1 && list[0] === 'efectivo') return 'Solo Efectivo';
+    return list.map((m) => AF_MEDIO_LABELS[m]).join(', ');
+  }
+
+  function isTimeWithinAfinidadRange(horaDesde, horaHasta, refDate = new Date()) {
+    const dStr = String(horaDesde || '').trim().slice(0, 5);
+    const hStr = String(horaHasta || '').trim().slice(0, 5);
+    if (!dStr && !hStr) return true;
+    const toMin = (hhmm, fallback) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+      if (!m) return fallback;
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+    const nowMin = refDate.getHours() * 60 + refDate.getMinutes();
+    const startMin = toMin(dStr, 0);
+    const endMin = toMin(hStr, 23 * 60 + 59);
+    if (startMin <= endMin) {
+      return nowMin >= startMin && nowMin <= endMin;
+    }
+    return nowMin >= startMin || nowMin <= endMin;
+  }
+
+  function evaluateGrupoAfinidad(group, payMethod = null, combElec = null, refDate = new Date()) {
+    if (!group) return { valid: false, reason: '' };
+    if (group.activa === false) {
+      return { valid: false, reason: 'Grupo inactivo' };
+    }
+    const dias = Array.isArray(group.dias) ? group.dias.map(Number).filter((d) => d >= 0 && d <= 6) : [];
+    const dow = refDate.getDay();
+    if (dias.length > 0 && !dias.includes(dow)) {
+      return { valid: false, reason: `Solo aplica ${formatAfinidadDiasLabel(dias)}` };
+    }
+    if (!group.todoElDia && (group.horaDesde || group.horaHasta)) {
+      if (!isTimeWithinAfinidadRange(group.horaDesde, group.horaHasta, refDate)) {
+        return { valid: false, reason: `Fuera de horario (${formatAfinidadHorarioLabel(group)})` };
+      }
+    }
+    const medios = Array.isArray(group.mediosPago)
+      ? group.mediosPago.map((m) => String(m || '').toLowerCase()).filter(Boolean)
+      : [];
+    if (medios.length > 0) {
+      if (payMethod) {
+        const pm = String(payMethod).toLowerCase();
+        if (pm === 'combinado') {
+          const elec = String(combElec || 'qr').toLowerCase();
+          if (!medios.includes('efectivo') || !medios.includes(elec)) {
+            return {
+              valid: false,
+              reason:
+                medios.length === 1 && medios[0] === 'efectivo'
+                  ? 'Solo aplica pagando 100% en Efectivo'
+                  : `No habilitado para pago combinado (${formatAfinidadMediosLabel(medios)})`
+            };
+          }
+        } else if (!medios.includes(pm)) {
+          return {
+            valid: false,
+            reason: `Solo aplica con ${formatAfinidadMediosLabel(medios)}`
+          };
+        }
+      } else {
+        // Vista previa en pantalla de POS antes de abrir el modal de cobro
+        const formaPos = String(document.getElementById('pos-medio-pago')?.value || 'Contado');
+        if (formaPos === 'Cuenta Corriente' && !medios.includes('ctacte')) {
+          return { valid: false, reason: `Solo aplica con ${formatAfinidadMediosLabel(medios)}` };
+        }
+        if (formaPos !== 'Cuenta Corriente' && medios.length === 1 && medios[0] === 'ctacte') {
+          return { valid: false, reason: 'Solo aplica en Cuenta Corriente' };
+        }
+      }
+    }
+    return { valid: true, reason: '' };
+  }
+
+  window.isPosItemExcludedFromAfinidad = function isPosItemExcludedFromAfinidad(item) {
+    if (!item) return false;
+    if (item.ofertaAutoApplied || Number(item.ofertaId || 0) > 0 || item.precioBaseSinOferta !== undefined) {
+      return true;
+    }
+    const artId = Number(item.artId || 0);
+    if (artId > 0) {
+      const todayIso = getTodayIsoLocal();
+      const inAnyVigenteOffer = (OF_STATE.ofertas || []).some((o) => {
+        if (!isOfertaVigenteHoy(o, todayIso)) return false;
+        const ids = Array.isArray(o.artIds) ? o.artIds.map(Number) : [];
+        if (ids.includes(artId)) return true;
+        if (Number(o.config?.ambArtBId || 0) === artId) return true;
+        return false;
+      });
+      if (inAnyVigenteOffer) return true;
+      const art = (STATE.articulos || []).find((a) => Number(a.id) === artId);
+      if (art && (art.enOferta || art.esOferta || art.webOferta)) return true;
+    }
+    return false;
+  };
+
+  window.getSelectedGrupoAfinidad = function getSelectedGrupoAfinidad() {
+    const selVal = String(
+      document.getElementById('fact-grupo-afinidad')?.value || STATE.factAfinidadGrupoId || ''
+    ).trim();
+    if (!selVal) return null;
+    return (OF_STATE.gruposAfinidad || []).find((g) => String(g.id) === selVal) || null;
+  };
+
+  window.hasActiveGruposAfinidad = function hasActiveGruposAfinidad() {
+    return (OF_STATE.gruposAfinidad || []).some((g) => g && g.activa !== false);
+  };
+
+  window.computePosTotalsWithAffinity = function computePosTotalsWithAffinity(payMethodOverride = null, combElecOverride = null) {
+    let subTotal = 0;
+    STATE.factItems.forEach((item) => {
+      const lineGross = calcFactItemGross(item);
+      const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+      subTotal = round2(subTotal + lineTotal);
+    });
+
+    const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
+    const factorGlobal = 1 + dtoPje / 100;
+    const dtoImpGlobal = round2(subTotal * (dtoPje / 100));
+
+    const afinidadGroup = window.getSelectedGrupoAfinidad();
+    const evalRes = afinidadGroup
+      ? evaluateGrupoAfinidad(afinidadGroup, payMethodOverride, combElecOverride)
+      : { valid: false, reason: '' };
+    const afinidadApplied = Boolean(afinidadGroup && evalRes.valid);
+    const afinidadPct = afinidadApplied ? round2(Number(afinidadGroup.porcentaje) || 0) : 0;
+
+    let afinidadBaseElegible = 0;
+    let afinidadDescuentoImp = 0;
+    let afinidadExcluidosOferta = 0;
+    let totalGravado = 0;
+    let totalIva = 0;
+    let totalExento = 0;
+
+    STATE.factItems.forEach((item) => {
+      const lineGross = calcFactItemGross(item);
+      const lineAfterItemDesc = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+      const lineAfterGlobal = lineAfterItemDesc * factorGlobal;
+
+      let lineAffDesc = 0;
+      if (afinidadApplied && afinidadPct > 0) {
+        if (window.isPosItemExcludedFromAfinidad(item)) {
+          afinidadExcluidosOferta += 1;
+        } else {
+          afinidadBaseElegible = round2(afinidadBaseElegible + lineAfterGlobal);
+          lineAffDesc = round2(lineAfterGlobal * (afinidadPct / 100));
+          afinidadDescuentoImp = round2(afinidadDescuentoImp + lineAffDesc);
+        }
+      }
+
+      const lineFinal = Math.max(0, lineAfterGlobal - lineAffDesc);
+      const ivaRate = Number(item.ivaPct ?? 21);
+      if (ivaRate > 0) {
+        const neto = lineFinal / (1 + ivaRate / 100);
+        const iva = lineFinal - neto;
+        totalGravado += neto;
+        totalIva += iva;
+      } else {
+        totalExento += lineFinal;
+      }
+    });
+
+    const totalComprobante = Math.max(0, round2(subTotal + dtoImpGlobal - afinidadDescuentoImp));
+    totalGravado = round2(totalGravado);
+    totalIva = round2(totalIva);
+    totalExento = round2(totalExento);
+
+    if (STATE.factItems.length > 0 && totalGravado > 0) {
+      const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
+      if (Math.abs(diff) <= 0.08) {
+        totalIva = round2(totalIva + diff);
+      }
+    }
+
+    return {
+      subTotal,
+      dtoPje,
+      dtoImpGlobal,
+      afinidadGroup,
+      afinidadApplied,
+      afinidadReason: evalRes.reason || '',
+      afinidadPct,
+      afinidadBaseElegible,
+      afinidadDescuentoImp,
+      afinidadExcluidosOferta,
+      totalGravado,
+      totalIva,
+      totalExento,
+      totalComprobante
+    };
+  };
+
+  window.renderPosPayAfinidadStatus = function renderPosPayAfinidadStatus(calc) {
+    const statusEl = document.getElementById('pos-pay-afinidad-status');
+    if (!statusEl) return;
+    if (!calc || !calc.afinidadGroup) {
+      statusEl.textContent = 'Sin descuento por afinidad';
+      statusEl.style.color = '#64748b';
+      return;
+    }
+    const g = calc.afinidadGroup;
+    if (calc.afinidadApplied) {
+      if (calc.afinidadDescuentoImp > 0) {
+        statusEl.textContent = `✅ -${calc.afinidadPct}% aplicado (-$ ${formatArs(calc.afinidadDescuentoImp)})${calc.afinidadExcluidosOferta > 0 ? ` · ${calc.afinidadExcluidosOferta} art. en oferta excl.` : ''}`;
+        statusEl.style.color = '#059669';
+      } else if (calc.afinidadExcluidosOferta > 0) {
+        statusEl.textContent = `ℹ️ ${g.nombre}: todos los productos están en oferta (no acumulativo)`;
+        statusEl.style.color = '#b45309';
+      } else {
+        statusEl.textContent = `✅ ${g.nombre} (${calc.afinidadPct}%)`;
+        statusEl.style.color = '#059669';
+      }
+    } else {
+      statusEl.textContent = `⚠️ No aplica: ${calc.afinidadReason || 'Condición no cumplida'}`;
+      statusEl.style.color = '#b45309';
+    }
+  };
+
+  window.populatePosAfinidadSelects = function populatePosAfinidadSelects() {
+    const groups = (OF_STATE.gruposAfinidad || []).filter((g) => g && g.activa !== false);
+    const currentId = String(
+      STATE.factAfinidadGrupoId || document.getElementById('fact-grupo-afinidad')?.value || ''
+    );
+    ['fact-grupo-afinidad', 'pos-pay-grupo-afinidad'].forEach((selId) => {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      sel.textContent = '';
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = 'Sin Grupo de Afinidad';
+      sel.appendChild(emptyOpt);
+
+      groups.forEach((g) => {
+        const opt = document.createElement('option');
+        opt.value = String(g.id);
+        const nowEval = evaluateGrupoAfinidad(g, null, null);
+        const tag = nowEval.valid ? '✓' : '⏳';
+        const mpTxt = formatAfinidadMediosLabel(g.mediosPago);
+        opt.textContent = `${tag} ${g.nombre} (-${Number(g.porcentaje || 0)}% · ${mpTxt})`;
+        sel.appendChild(opt);
+      });
+
+      if (currentId && groups.some((g) => String(g.id) === currentId)) {
+        sel.value = currentId;
+      } else {
+        sel.value = '';
+      }
+    });
+  };
+
+  function setAfinidadFormAlert(msg, isError = true) {
+    const el = document.getElementById('afinidad-form-alert');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)';
+    el.style.color = isError ? '#b91c1c' : '#065f46';
+    el.style.borderColor = isError ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)';
+  }
+
+  function syncAfinidadTimeInputsDisabled() {
+    const allDay = Boolean(document.getElementById('afinidad-todo-el-dia')?.checked);
+    const hDesde = document.getElementById('afinidad-hora-desde');
+    const hHasta = document.getElementById('afinidad-hora-hasta');
+    if (hDesde) hDesde.disabled = allDay;
+    if (hHasta) hHasta.disabled = allDay;
+  }
+
+  function openAfinidadForm(group = null) {
+    const card = document.getElementById('afinidad-form-card');
+    if (!card) return;
+    setAfinidadFormAlert('');
+    OF_STATE.editingAfinidadId = group ? Number(group.id) : null;
+
+    const heading = document.getElementById('afinidad-form-heading');
+    if (heading) {
+      heading.textContent = group ? `✏️ Editar Grupo de Afinidad · ${group.nombre}` : '➕ Nuevo Grupo de Afinidad';
+    }
+    const idInp = document.getElementById('afinidad-edit-id');
+    const nomInp = document.getElementById('afinidad-nombre');
+    const pctInp = document.getElementById('afinidad-porcentaje');
+    const actInp = document.getElementById('afinidad-activa');
+    const hDesde = document.getElementById('afinidad-hora-desde');
+    const hHasta = document.getElementById('afinidad-hora-hasta');
+    const todoDia = document.getElementById('afinidad-todo-el-dia');
+
+    if (idInp) idInp.value = group ? String(group.id) : '';
+    if (nomInp) nomInp.value = group ? String(group.nombre || '') : '';
+    if (pctInp) pctInp.value = group ? String(group.porcentaje || 10) : '10';
+    if (actInp) actInp.checked = group ? group.activa !== false : true;
+
+    const diasSel = new Set(
+      group && Array.isArray(group.dias) ? group.dias.map(Number) : [1, 2, 3, 4]
+    );
+    document.querySelectorAll('input[name="af_dia"]').forEach((chk) => {
+      chk.checked = diasSel.has(Number(chk.value));
+    });
+
+    const isAllDay = group ? Boolean(group.todoElDia) : false;
+    if (todoDia) todoDia.checked = isAllDay;
+    if (hDesde) hDesde.value = group ? String(group.horaDesde || '09:00') : '09:00';
+    if (hHasta) hHasta.value = group ? String(group.horaHasta || '11:00') : '11:00';
+    syncAfinidadTimeInputsDisabled();
+
+    const mediosSel = new Set(
+      group && Array.isArray(group.mediosPago) && group.mediosPago.length > 0
+        ? group.mediosPago.map((m) => String(m).toLowerCase())
+        : ['efectivo']
+    );
+    document.querySelectorAll('input[name="af_medio"]').forEach((chk) => {
+      chk.checked = mediosSel.has(String(chk.value).toLowerCase());
+    });
+
+    card.hidden = false;
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    nomInp?.focus();
+  }
+
+  function closeAfinidadForm() {
+    const card = document.getElementById('afinidad-form-card');
+    if (card) card.hidden = true;
+    OF_STATE.editingAfinidadId = null;
+    setAfinidadFormAlert('');
+  }
+
+  function renderGruposAfinidadTable() {
+    const tbody = document.getElementById('afinidad-abm-tbody');
+    const statusEl = document.getElementById('afinidad-table-status');
+    if (!tbody) return;
+    const list = Array.isArray(OF_STATE.gruposAfinidad) ? OF_STATE.gruposAfinidad : [];
+    if (statusEl) {
+      statusEl.textContent = `${list.length} grupo${list.length === 1 ? '' : 's'} de afinidad registrado${list.length === 1 ? '' : 's'}`;
+    }
+    tbody.textContent = '';
+
+    if (list.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="7" style="text-align:center; padding:1.25rem; opacity:0.75;">Todavía no creaste Grupos de Afinidad. Hacé clic en "➕ Nuevo Grupo de Afinidad" para agregar el primero (ej: Jubilados, Lun a Jue de 09:00 a 11:00, Solo Efectivo, 10%).</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const nowDate = new Date();
+    list.forEach((g) => {
+      const tr = document.createElement('tr');
+      const evalNow = evaluateGrupoAfinidad(g, null, null, nowDate);
+      let badgeHtml = '';
+      if (g.activa === false) {
+        badgeHtml = '<span class="badge" style="background:rgba(100,116,139,0.16); color:#475569;">⛔ Pausado</span>';
+      } else if (evalNow.valid) {
+        badgeHtml = '<span class="badge" style="background:rgba(16,185,129,0.16); color:#047857;">🟢 Vigente ahora</span>';
+      } else {
+        badgeHtml = `<span class="badge badge--gold" title="${escapeHtml(evalNow.reason)}">🟡 Activo (${escapeHtml(evalNow.reason)})</span>`;
+      }
+
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(g.nombre || '')}</strong></td>
+        <td>${escapeHtml(formatAfinidadDiasLabel(g.dias))}</td>
+        <td>${escapeHtml(formatAfinidadHorarioLabel(g))}</td>
+        <td>${escapeHtml(formatAfinidadMediosLabel(g.mediosPago))}</td>
+        <td style="text-align:right; font-weight:800; color:#047857;">${Number(g.porcentaje || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%</td>
+        <td>${badgeHtml}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button type="button" class="btn-secondary btn-sm" data-af-edit="${g.id}" style="width:auto; margin-inline-end:0.3rem;">✏️ Editar</button>
+          <button type="button" class="btn-secondary btn-sm" data-af-toggle="${g.id}" style="width:auto; margin-inline-end:0.3rem;">${g.activa === false ? '▶️ Activar' : '⏸️ Pausar'}</button>
+          <button type="button" class="btn-secondary btn-sm" data-af-delete="${g.id}" style="width:auto; color:#b91c1c;">🗑️</button>
+        </td>
+      `;
+
+      tr.querySelector(`[data-af-edit="${g.id}"]`)?.addEventListener('click', () => openAfinidadForm(g));
+      tr.querySelector(`[data-af-toggle="${g.id}"]`)?.addEventListener('click', async () => {
+        try {
+          const res = await fetch('api/ofertas.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'toggle_grupo_afinidad',
+              id: g.id,
+              activa: g.activa === false,
+              usuario: STATE.currentUser?.username || 'sistema'
+            })
+          });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+            saveLocalOfertasCache();
+            renderGruposAfinidadTable();
+            window.populatePosAfinidadSelects();
+          }
+        } catch {}
+      });
+      tr.querySelector(`[data-af-delete="${g.id}"]`)?.addEventListener('click', async () => {
+        const ok = await showBrandConfirmDialog(`¿Eliminar el Grupo de Afinidad "${g.nombre}"?`);
+        if (!ok) return;
+        try {
+          const res = await fetch('api/ofertas.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'delete_grupo_afinidad',
+              id: g.id,
+              usuario: STATE.currentUser?.username || 'sistema'
+            })
+          });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+            saveLocalOfertasCache();
+            renderGruposAfinidadTable();
+            window.populatePosAfinidadSelects();
+          }
+        } catch {}
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById('btn-nuevo-grupo-afinidad')?.addEventListener('click', () => openAfinidadForm(null));
+  document.getElementById('btn-afinidad-close-form')?.addEventListener('click', closeAfinidadForm);
+  document.getElementById('btn-afinidad-cancel')?.addEventListener('click', closeAfinidadForm);
+  document.getElementById('afinidad-todo-el-dia')?.addEventListener('change', syncAfinidadTimeInputsDisabled);
+
+  document.getElementById('btn-af-dias-lun-jue')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = [1, 2, 3, 4].includes(Number(c.value));
+    });
+  });
+  document.getElementById('btn-af-dias-lun-vie')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = [1, 2, 3, 4, 5].includes(Number(c.value));
+    });
+  });
+  document.getElementById('btn-af-dias-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = true;
+    });
+  });
+  document.getElementById('btn-af-mp-efectivo')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_medio"]').forEach((c) => {
+      c.checked = c.value === 'efectivo';
+    });
+  });
+  document.getElementById('btn-af-mp-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_medio"]').forEach((c) => {
+      c.checked = true;
+    });
+  });
+
+  document.getElementById('afinidad-abm-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setAfinidadFormAlert('');
+    const nombre = String(document.getElementById('afinidad-nombre')?.value || '').trim();
+    const porcentaje = round2(Number(document.getElementById('afinidad-porcentaje')?.value || 0));
+    const activa = Boolean(document.getElementById('afinidad-activa')?.checked);
+    const todoElDia = Boolean(document.getElementById('afinidad-todo-el-dia')?.checked);
+    const horaDesde = todoElDia ? '' : String(document.getElementById('afinidad-hora-desde')?.value || '').trim();
+    const horaHasta = todoElDia ? '' : String(document.getElementById('afinidad-hora-hasta')?.value || '').trim();
+    const dias = Array.from(document.querySelectorAll('input[name="af_dia"]:checked')).map((c) => Number(c.value));
+    const mediosPago = Array.from(document.querySelectorAll('input[name="af_medio"]:checked')).map((c) => String(c.value));
+
+    if (!nombre) {
+      setAfinidadFormAlert('Ingresá el nombre del Grupo de Afinidad (ej: Jubilados).');
+      return;
+    }
+    if (!Number.isFinite(porcentaje) || porcentaje <= 0 || porcentaje > 100) {
+      setAfinidadFormAlert('Ingresá un porcentaje de descuento válido entre 0,01% y 100%.');
+      return;
+    }
+    if (dias.length === 0) {
+      setAfinidadFormAlert('Seleccioná al menos un día de vigencia.');
+      return;
+    }
+    if (!todoElDia && (!horaDesde || !horaHasta)) {
+      setAfinidadFormAlert('Ingresá Hora Desde y Hora Hasta, o marcá "Todo el día".');
+      return;
+    }
+    if (mediosPago.length === 0) {
+      setAfinidadFormAlert('Seleccioná al menos un medio de pago habilitado.');
+      return;
+    }
+
+    const saveBtn = document.getElementById('btn-afinidad-save');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const editId = Number(document.getElementById('afinidad-edit-id')?.value || 0);
+      const res = await fetch('api/ofertas.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_grupo_afinidad',
+          grupo: {
+            id: editId > 0 ? editId : undefined,
+            nombre,
+            porcentaje,
+            dias,
+            todoElDia,
+            horaDesde,
+            horaHasta,
+            mediosPago,
+            activa
+          },
+          usuario: STATE.currentUser?.username || 'sistema'
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json || !json.ok) {
+        setAfinidadFormAlert(json?.message || 'No se pudo guardar el Grupo de Afinidad.');
+        return;
+      }
+      if (Array.isArray(json.gruposAfinidad)) {
+        OF_STATE.gruposAfinidad = json.gruposAfinidad;
+        saveLocalOfertasCache();
+      }
+      renderGruposAfinidadTable();
+      window.populatePosAfinidadSelects();
+      closeAfinidadForm();
+    } catch {
+      setAfinidadFormAlert('Error de conexión al guardar el Grupo de Afinidad.');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
+
   window.initOrRefreshOfertasModule = async function initOrRefreshOfertasModule(targetId) {
     await loadOfertasFromServer();
     updateOfertasMenuKpis();
+    window.populatePosAfinidadSelects();
     if (targetId === 'sec-ofertas-abm') {
       renderOfertasAbmTable();
+    } else if (targetId === 'sec-ofertas-afinidad') {
+      renderGruposAfinidadTable();
     }
   };
 

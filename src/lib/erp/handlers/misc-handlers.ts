@@ -77,9 +77,16 @@ export async function handleErpOfertas(
   req: NextRequest,
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
-  const fallback = { updatedAt: new Date().toISOString(), ofertas: [] as AnyObj[] };
+  const fallback = {
+    updatedAt: new Date().toISOString(),
+    ofertas: [] as AnyObj[],
+    gruposAfinidad: [] as AnyObj[],
+  };
   const { payload: db } = await getTenantDoc<AnyObj>(tenant, "ofertas_db", fallback);
   const ofertas: AnyObj[] = Array.isArray(db.ofertas) ? db.ofertas : [];
+  const gruposAfinidad: AnyObj[] = Array.isArray(db.gruposAfinidad)
+    ? db.gruposAfinidad
+    : [];
 
   const computeNext = (list: AnyObj[]) => {
     const used = new Set(
@@ -94,6 +101,7 @@ export async function handleErpOfertas(
     return NextResponse.json({
       ok: true,
       ofertas,
+      gruposAfinidad,
       nextCodigo: computeNext(ofertas),
     });
   }
@@ -102,6 +110,110 @@ export async function handleErpOfertas(
     const body = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
     const action = String(body.action || "");
     const actor = String(body.usuario || req.headers.get("x-erp-user") || "sistema");
+
+    if (action === "save_grupo_afinidad") {
+      const incoming = (body.grupo || body.grupoAfinidad || {}) as AnyObj;
+      const nombre = String(incoming.nombre || "").trim();
+      if (!nombre) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá el nombre del Grupo de Afinidad." },
+          { status: 400 }
+        );
+      }
+      const porcentaje = Math.min(100, Math.max(0, Number(incoming.porcentaje || 0)));
+      if (!Number.isFinite(porcentaje) || porcentaje <= 0) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un porcentaje de descuento válido mayor a 0." },
+          { status: 400 }
+        );
+      }
+      let id = Number(incoming.id || 0);
+      if (id <= 0) {
+        id = gruposAfinidad.reduce((m, g) => Math.max(m, Number(g.id || 0)), 0) + 1;
+      }
+      const dias = Array.isArray(incoming.dias)
+        ? Array.from(
+            new Set(
+              incoming.dias
+                .map((d: unknown) => Number(d))
+                .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+            )
+          ).sort((a, b) => a - b)
+        : [];
+      const mediosPago = Array.isArray(incoming.mediosPago)
+        ? Array.from(
+            new Set(
+              incoming.mediosPago
+                .map((m: unknown) => String(m || "").trim().toLowerCase())
+                .filter(Boolean)
+            )
+          )
+        : [];
+      const todoElDia = Boolean(incoming.todoElDia);
+      const horaDesde = todoElDia ? "" : String(incoming.horaDesde || "").trim().slice(0, 5);
+      const horaHasta = todoElDia ? "" : String(incoming.horaHasta || "").trim().slice(0, 5);
+
+      const savedGrupo: AnyObj = {
+        id,
+        nombre,
+        dias,
+        todoElDia,
+        horaDesde,
+        horaHasta,
+        mediosPago,
+        porcentaje: Math.round(porcentaje * 100) / 100,
+        activa: incoming.activa !== false,
+        observaciones: String(incoming.observaciones || "").trim(),
+        updatedAt: new Date().toISOString(),
+        createdAt: incoming.createdAt || new Date().toISOString(),
+      };
+      const idx = gruposAfinidad.findIndex((g) => Number(g.id) === id);
+      if (idx >= 0) gruposAfinidad[idx] = savedGrupo;
+      else gruposAfinidad.push(savedGrupo);
+
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        actor,
+        "save_grupo_afinidad"
+      );
+      return NextResponse.json({
+        ok: true,
+        grupo: savedGrupo,
+        gruposAfinidad,
+      });
+    }
+
+    if (action === "toggle_grupo_afinidad") {
+      const id = Number(body.id || 0);
+      const found = gruposAfinidad.find((g) => Number(g.id) === id);
+      if (found) {
+        found.activa = Boolean(body.activa);
+        found.updatedAt = new Date().toISOString();
+      }
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        actor,
+        "toggle_grupo_afinidad"
+      );
+      return NextResponse.json({ ok: true, gruposAfinidad });
+    }
+
+    if (action === "delete_grupo_afinidad") {
+      const id = Number(body.id || 0);
+      const nextGrupos = gruposAfinidad.filter((g) => Number(g.id) !== id);
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad: nextGrupos },
+        actor,
+        "delete_grupo_afinidad"
+      );
+      return NextResponse.json({ ok: true, gruposAfinidad: nextGrupos });
+    }
 
     if (action === "save_oferta") {
       const incoming = (body.oferta || {}) as AnyObj;
@@ -121,7 +233,13 @@ export async function handleErpOfertas(
       const idx = ofertas.findIndex((o) => Number(o.id) === id);
       if (idx >= 0) ofertas[idx] = savedOferta;
       else ofertas.push(savedOferta);
-      await putTenantDoc(tenant, "ofertas_db", { updatedAt: new Date().toISOString(), ofertas }, actor, "save_oferta");
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        actor,
+        "save_oferta"
+      );
       return NextResponse.json({
         ok: true,
         oferta: savedOferta,
@@ -133,7 +251,13 @@ export async function handleErpOfertas(
       const id = Number(body.id || 0);
       const found = ofertas.find((o) => Number(o.id) === id);
       if (found) found.activa = Boolean(body.activa);
-      await putTenantDoc(tenant, "ofertas_db", { updatedAt: new Date().toISOString(), ofertas }, actor, "toggle_oferta");
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        actor,
+        "toggle_oferta"
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -144,7 +268,13 @@ export async function handleErpOfertas(
         : ofertas.map((o) =>
             Number(o.id) === id ? { ...o, bajaLogica: true, activa: false } : o
           );
-      await putTenantDoc(tenant, "ofertas_db", { updatedAt: new Date().toISOString(), ofertas: nextList }, actor, "delete_oferta");
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas: nextList, gruposAfinidad },
+        actor,
+        "delete_oferta"
+      );
       return NextResponse.json({ ok: true, nextCodigo: computeNext(nextList) });
     }
 
@@ -163,7 +293,13 @@ export async function handleErpOfertas(
           }
         }
       }
-      await putTenantDoc(tenant, "ofertas_db", { updatedAt: new Date().toISOString(), ofertas }, actor, "consume_oferta");
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        actor,
+        "consume_oferta"
+      );
       return NextResponse.json({ ok: true });
     }
 
