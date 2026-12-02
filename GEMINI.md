@@ -31,3 +31,27 @@
     <h3>Nombre del Módulo</h3>
   </article>
   ```
+
+## Principio Estético Innegociable: Prolijidad y "Menos es Más"
+
+Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabla, formulario, comprobante o aplicación nueva o existente:
+
+1. **"Menos es Más" (Cero Sobreabundancia de Información)**:
+   - Prohibido llenar pantallas, tarjetas, tablas, encabezados o modales con párrafos explicativos, subtítulos obvios, leyendas técnicas, badges decorativos, pills innecesarios o textos redundantes que nadie pidió.
+   - Si el título o el control ya comunica su función, **no agregar texto extra debajo ni al costado**. Las explicaciones extensas pertenecen exclusivamente a la sección *Ayuda*, nunca a la pantalla operativa.
+   - Ante la duda entre agregar un elemento informativo más o dejar la interfaz limpia y despejada, **elegir siempre la interfaz limpia**.
+
+2. **Uniformidad Milimétrica de Tamaños y Alineación**:
+   - Botones hermanos en tablas, barras de acciones o modales (ej. `Editar` y `Duplicar`, `Cancelar` y `Aceptar`) deben tener **exactamente el mismo alto, ancho, tipografía y bordes**, tanto cuando se ven en fila como cuando se apilan verticalmente.
+   - Inputs, selects y botones de una misma fila o barra de filtros deben compartir exactamente la misma altura y alineación vertical.
+   - Reutilizar siempre los componentes y clases canónicas ya aprobados del sistema antes de crear variantes nuevas o estilos inline dispares.
+
+3. **Respeto Estricto por la Paleta de Colores e Identidad Visual**:
+   - No inventar colores fuera del sistema de diseño ni combinar paletas disonantes:
+     - **MiniSistema (Base y Opción 2)**: paleta institucional (`#112D3A`, `#56D7A1`, neutros limpios) y logotipo oficial de MiniSistema.
+     - **Instancias Opción 1 (marca propia, ej. Casa Nueva)**: usar siempre las variables del tema activo (`var(--bg-card)`, `var(--text-primary)`, `var(--gold)`, etc.).
+   - **Prohibido usar `window.alert()`, `window.confirm()` o `window.prompt()` nativos del navegador**: toda ventana emergente debe respetar la estética, colores y logotipo del sistema correspondiente.
+
+4. **Revisión de Prolijidad e Integridad Antes de Entregar**:
+   - Antes de finalizar cualquier cambio visual: auditar tamaños, alineaciones, colores y podar todo texto/badge superfluo.
+   - Antes de finalizar cualquier cambio de base de datos, cajas o permisos: verificar impacto cruzado en `MiniSistema`, `Casa Nueva`, `Paseo Alberdi` y comercios hijos, prohibiendo fallbacks silenciosos que oculten errores o muestren datos desactualizados.
