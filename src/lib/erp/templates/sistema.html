@@ -6611,7 +6611,7 @@
             </div>
             <h3>A * B</h3>
             <p class="oferta-card-desc">Bonifica unidades del mismo artículo (Ej: Lleva 3, paga 2).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_por_b">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_por_b" hidden></span>
           </article>
 
           <!-- 2. A + B -->
@@ -6624,7 +6624,7 @@
             </div>
             <h3>A + B</h3>
             <p class="oferta-card-desc">Llevando cant. de artículo A, aplica % dto. sobre un artículo B.</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_mas_b">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_mas_b" hidden></span>
           </article>
 
           <!-- 3. Porcentaje Fijo por unidad -->
@@ -6638,7 +6638,7 @@
             </div>
             <h3>Porcentaje Fijo por unidad</h3>
             <p class="oferta-card-desc">% de descuento sobre un artículo superando X unidades (Ej: Lleva 5 o más, 20% dto).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_unidad">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_unidad" hidden></span>
           </article>
 
           <!-- 4. Porcentaje Fijo por grupo -->
@@ -6653,7 +6653,7 @@
             </div>
             <h3>Porcentaje Fijo por grupo</h3>
             <p class="oferta-card-desc">% dto. combinando conjunto de artículos A, B, C o D (Prioridad Máxima).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_grupo">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_grupo" hidden></span>
           </article>
 
           <!-- 5. Porcentaje variable en unidad -->
@@ -6666,7 +6666,7 @@
             </div>
             <h3>Porcentaje variable en unidad</h3>
             <p class="oferta-card-desc">% de descuento sobre la última unidad (Ej: Lleva 2, 50% dto en la 2da unidad).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_unidad">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_unidad" hidden></span>
           </article>
 
           <!-- 6. Porcentaje variable por cantidad -->
@@ -6680,7 +6680,7 @@
             </div>
             <h3>Porcentaje variable por cantidad</h3>
             <p class="oferta-card-desc">Hasta 2 escalas de % de descuento según cantidad (Ej: 5+ → 10%, 10+ → 15%).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_cantidad">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_cantidad" hidden></span>
           </article>
 
           <!-- 7. Precio temporal -->
@@ -6693,11 +6693,11 @@
             </div>
             <h3>Precio temporal</h3>
             <p class="oferta-card-desc">Asigna un precio especial en $ a un artículo durante un período definido.</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="precio_temporal">0 ofertas</span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="precio_temporal" hidden></span>
           </article>
 
-          <!-- 8. Grupos Afinidad (por persona: días, horarios, medios de pago y % descuento no acumulativo) -->
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-ofertas-afinidad">
+          <!-- 8. Grupos de Afinidad (por persona: días, horarios, medios de pago y % descuento no acumulativo) -->
+          <article class="module-card oferta-type-card" role="button" tabindex="0" data-open-section="sec-ofertas-afinidad">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -6706,7 +6706,9 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
               </svg>
             </div>
-            <h3>Grupos Afinidad</h3>
+            <h3>Grupos de Afinidad</h3>
+            <p class="oferta-card-desc">Descuento a Jubilados, Docentes, Gremios, etc</p>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="grupos_afinidad" hidden></span>
           </article>
         </div>
       </section>
@@ -6738,105 +6740,112 @@
           </div>
         </div>
 
-        <!-- Formulario ABM de Grupo de Afinidad -->
-        <div id="afinidad-form-card" class="section-card" hidden style="margin-bottom:1rem; border:2px solid var(--accent, #56D7A1);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.85rem; flex-wrap:wrap;">
-            <h3 id="afinidad-form-heading" style="margin:0;">➕ Nuevo Grupo de Afinidad</h3>
-            <button type="button" id="btn-afinidad-close-form" class="btn-secondary btn-sm" style="width:auto;">✕ Cerrar</button>
-          </div>
-
-          <div id="afinidad-form-alert" class="form-alert" role="alert" hidden style="margin-bottom:0.75rem;"></div>
-
-          <form id="afinidad-abm-form" style="display:grid; gap:0.9rem;">
+        <!-- Ventana Emergente (Modal) ABM de Grupo de Afinidad -->
+        <dialog
+          id="afinidad-form-card"
+          class="erp-dialog"
+          closedby="any"
+          aria-labelledby="afinidad-form-heading"
+          style="width:min(94vw, 760px); max-width:760px; padding:0;"
+        >
+          <form id="afinidad-abm-form" class="dialog-form" novalidate>
             <input type="hidden" id="afinidad-edit-id" value="">
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
-              <div class="form-group" style="margin:0;">
-                <label for="afinidad-nombre" class="form-label">Nombre del Grupo de Afinidad *</label>
-                <input type="text" id="afinidad-nombre" class="form-input" required placeholder="Ej: Jubilados, Empleados Municipales, Socios...">
+            <header class="dialog-header">
+              <div class="dialog-title-wrap">
+                <h2 id="afinidad-form-heading" style="margin:0; font-size:1.15rem;">➕ Nuevo Grupo de Afinidad</h2>
+              </div>
+              <button type="button" id="btn-afinidad-close-form" class="btn-icon-close" aria-label="Cerrar ventana">
+                ✕
+              </button>
+            </header>
+
+            <div class="dialog-body" style="padding:1.35rem 1.5rem; display:grid; gap:1rem;">
+              <div id="afinidad-form-alert" class="form-alert" role="alert" hidden style="margin:0;"></div>
+
+              <div style="display:grid; grid-template-columns:minmax(220px, 1.4fr) minmax(150px, 0.75fr); gap:0.9rem; align-items:end;">
+                <div class="form-group" style="margin:0;">
+                  <label for="afinidad-nombre" class="form-label">Nombre del Grupo *</label>
+                  <input type="text" id="afinidad-nombre" class="form-input" required placeholder="Ej: Jubilados, Socios, Empleados...">
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                  <label for="afinidad-porcentaje" class="form-label">Descuento (%) *</label>
+                  <input type="number" id="afinidad-porcentaje" class="form-input" required min="0.01" max="100" step="0.01" value="10" placeholder="Ej: 10">
+                </div>
               </div>
 
-              <div class="form-group" style="margin:0;">
-                <label for="afinidad-porcentaje" class="form-label">Porcentaje de Descuento (%) *</label>
-                <input type="number" id="afinidad-porcentaje" class="form-input" required min="0.01" max="100" step="0.01" value="10" placeholder="Ej: 10">
-              </div>
-
-              <div class="form-group" style="margin:0; display:flex; align-items:flex-end;">
-                <label class="checkbox-pill" for="afinidad-activa" style="margin:0; width:100%;">
+              <div>
+                <label class="checkbox-pill" for="afinidad-activa" style="margin:0; display:inline-flex; align-items:center; gap:0.5rem;">
                   <input type="checkbox" id="afinidad-activa" checked>
                   <span>Grupo Activo y habilitado en Cajas POS</span>
                 </label>
               </div>
+
+              <!-- Días de vigencia -->
+              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
+                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Días de vigencia</legend>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
+                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-jue" style="min-width:105px; height:34px;">Lun a Jue</button>
+                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-vie" style="min-width:105px; height:34px;">Lun a Vie</button>
+                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-todos" style="min-width:105px; height:34px;">Todos los días</button>
+                </div>
+                <div style="display:flex; gap:0.55rem 0.95rem; flex-wrap:wrap;">
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="1"><span>Lunes</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="2"><span>Martes</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="3"><span>Miércoles</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="4"><span>Jueves</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="5"><span>Viernes</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="6"><span>Sábado</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="0"><span>Domingo</span></label>
+                </div>
+              </fieldset>
+
+              <!-- Franja horaria -->
+              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
+                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Franja Horaria</legend>
+                <div style="display:flex; gap:0.9rem; flex-wrap:wrap; align-items:flex-end;">
+                  <div class="form-group" style="margin:0; width:150px;">
+                    <label for="afinidad-hora-desde" class="form-label">Hora Desde</label>
+                    <input type="time" id="afinidad-hora-desde" class="form-input" value="09:00">
+                  </div>
+                  <div class="form-group" style="margin:0; width:150px;">
+                    <label for="afinidad-hora-hasta" class="form-label">Hora Hasta</label>
+                    <input type="time" id="afinidad-hora-hasta" class="form-input" value="11:00">
+                  </div>
+                  <label class="checkbox-pill" for="afinidad-todo-el-dia" style="margin:0 0 0.45rem 0;">
+                    <input type="checkbox" id="afinidad-todo-el-dia">
+                    <span>Todo el día</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <!-- Medios de pago permitidos -->
+              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
+                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Medios de Pago Habilitados</legend>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
+                  <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-efectivo" style="min-width:130px; height:34px;">💵 Solo Efectivo</button>
+                  <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-todos" style="min-width:130px; height:34px;">Todos los Medios</button>
+                </div>
+                <div style="display:flex; gap:0.55rem 0.95rem; flex-wrap:wrap;">
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="efectivo" checked><span>💵 Efectivo</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="qr"><span>📱 Pago QR</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="debito"><span>💳 Tarjeta Débito</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="credito"><span>💳 Tarjeta Crédito</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="transferencia"><span>🏦 Transferencia</span></label>
+                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="ctacte"><span>📒 Cuenta Corriente</span></label>
+                </div>
+              </fieldset>
             </div>
 
-            <!-- Días de vigencia -->
-            <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.75rem;">
-              <legend style="font-weight:800; font-size:0.86rem; padding:0 0.4rem;">Días de vigencia</legend>
-              <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.55rem;">
-                <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-jue" style="width:auto;">Lun a Jue</button>
-                <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-vie" style="width:auto;">Lun a Vie</button>
-                <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-todos" style="width:auto;">Todos los días</button>
-              </div>
-              <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="1"><span>Lunes</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="2"><span>Martes</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="3"><span>Miércoles</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="4"><span>Jueves</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="5"><span>Viernes</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="6"><span>Sábado</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="0"><span>Domingo</span></label>
-              </div>
-            </fieldset>
-
-            <!-- Franja horaria -->
-            <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.75rem;">
-              <legend style="font-weight:800; font-size:0.86rem; padding:0 0.4rem;">Franja Horaria</legend>
-              <div style="display:flex; gap:0.85rem; flex-wrap:wrap; align-items:flex-end;">
-                <div class="form-group" style="margin:0; min-width:140px;">
-                  <label for="afinidad-hora-desde" class="form-label">Hora Desde</label>
-                  <input type="time" id="afinidad-hora-desde" class="form-input" value="09:00">
-                </div>
-                <div class="form-group" style="margin:0; min-width:140px;">
-                  <label for="afinidad-hora-hasta" class="form-label">Hora Hasta</label>
-                  <input type="time" id="afinidad-hora-hasta" class="form-input" value="11:00">
-                </div>
-                <label class="checkbox-pill" for="afinidad-todo-el-dia" style="margin:0;">
-                  <input type="checkbox" id="afinidad-todo-el-dia">
-                  <span>Todo el día (sin restricción horaria)</span>
-                </label>
-              </div>
-            </fieldset>
-
-            <!-- Medios de pago permitidos -->
-            <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.75rem;">
-              <legend style="font-weight:800; font-size:0.86rem; padding:0 0.4rem;">Medios de Pago Habilitados</legend>
-              <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.55rem;">
-                <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-efectivo" style="width:auto;">💵 Solo Efectivo</button>
-                <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-todos" style="width:auto;">Todos los Medios</button>
-              </div>
-              <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="efectivo" checked><span>💵 Efectivo</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="qr"><span>📱 Pago QR</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="debito"><span>💳 Tarjeta Débito</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="credito"><span>💳 Tarjeta Crédito</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="transferencia"><span>🏦 Transferencia</span></label>
-                <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="ctacte"><span>📒 Cuenta Corriente</span></label>
-              </div>
-            </fieldset>
-
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-              <small style="opacity:0.82;">
-                Regla automática: no acumulativo con otros Grupos de Afinidad ni con artículos que tengan una oferta activa.
-              </small>
-              <div style="display:flex; gap:0.55rem;">
-                <button type="button" id="btn-afinidad-cancel" class="btn-secondary" style="width:auto;">Cancelar</button>
-                <button type="submit" id="btn-afinidad-save" class="btn-primary" style="width:auto;">💾 Guardar Grupo de Afinidad</button>
-              </div>
-            </div>
+            <footer class="dialog-footer" style="padding:1rem 1.5rem; display:flex; justify-content:flex-end; gap:0.75rem; border-top:1px solid rgba(148,163,184,0.22);">
+              <button type="button" id="btn-afinidad-cancel" class="btn-secondary" style="min-width:140px; height:40px; width:auto;">Cancelar</button>
+              <button type="submit" id="btn-afinidad-save" class="btn-primary" style="min-width:140px; height:40px; width:auto;">💾 Guardar</button>
+            </footer>
           </form>
-        </div>
+        </dialog>
 
-        <div class="section-card">
+        <div class="panel-card" style="padding:1rem 1.25rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.75rem; flex-wrap:wrap;">
             <strong id="afinidad-table-status">0 grupos de afinidad registrados</strong>
           </div>

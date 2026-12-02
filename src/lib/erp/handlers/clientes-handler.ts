@@ -278,6 +278,7 @@ function getDefaultShippingConfig(): AnyObj {
     bonifMontoActiva: false,
     montoMinimoBonif: 0,
     bonifMontoPct: 100,
+    bonifMontoReglas: [],
     bonifDiasActiva: false,
     diasBonificados: [],
     bonifDiasPct: 100,
@@ -301,6 +302,28 @@ function normalizeShippingConfig(raw: AnyObj | null | undefined): AnyObj {
     if (!Number.isFinite(n)) return fallbackVal;
     return Math.min(100, Math.max(0, Math.round(n)));
   };
+  const legacyMin = Math.max(0, round2(src.montoMinimoBonif ?? 0));
+  const legacyPct = clampPct(src.bonifMontoPct ?? 100, 100);
+  const rawReglas = Array.isArray(src.bonifMontoReglas)
+    ? src.bonifMontoReglas
+    : legacyMin > 0
+      ? [{ montoMinimo: legacyMin, bonifPct: legacyPct }]
+      : [];
+  const tierMap = new Map<number, number>();
+  for (const item of rawReglas) {
+    if (!item || typeof item !== "object") continue;
+    const m = Math.max(0, round2((item as AnyObj).montoMinimo ?? (item as AnyObj).monto ?? 0));
+    const p = clampPct((item as AnyObj).bonifPct ?? (item as AnyObj).pct ?? 100, 100);
+    if (m <= 0 || p <= 0) continue;
+    const prev = tierMap.get(m) ?? 0;
+    if (p > prev) tierMap.set(m, p);
+  }
+  const bonifMontoReglas = Array.from(tierMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, 12)
+    .map(([montoMinimo, bonifPct]) => ({ montoMinimo, bonifPct }));
+  const freeTier = bonifMontoReglas.find((r) => r.bonifPct >= 100);
+  const primaryTier = freeTier || bonifMontoReglas[bonifMontoReglas.length - 1] || null;
   const cleanDays = Array.isArray(src.diasBonificados)
     ? Array.from(
         new Set(
@@ -325,8 +348,9 @@ function normalizeShippingConfig(raw: AnyObj | null | undefined): AnyObj {
     habilitado: src.habilitado !== false,
     costoBase: Math.max(0, round2(src.costoBase ?? 0)),
     bonifMontoActiva: Boolean(src.bonifMontoActiva),
-    montoMinimoBonif: Math.max(0, round2(src.montoMinimoBonif ?? 0)),
-    bonifMontoPct: clampPct(src.bonifMontoPct ?? 100, 100),
+    montoMinimoBonif: primaryTier ? primaryTier.montoMinimo : 0,
+    bonifMontoPct: primaryTier ? primaryTier.bonifPct : 100,
+    bonifMontoReglas,
     bonifDiasActiva: Boolean(src.bonifDiasActiva),
     diasBonificados: cleanDays,
     bonifDiasPct: clampPct(src.bonifDiasPct ?? 100, 100),
@@ -393,16 +417,25 @@ function calculateShippingQuoteServer(
   let bestPct = 0;
   let bestMotivo = "";
 
-  // 1) Bonificación por monto mínimo
-  if (cfg.bonifMontoActiva && cfg.montoMinimoBonif > 0 && sub >= cfg.montoMinimoBonif) {
-    const pct = Number(cfg.bonifMontoPct || 100);
-    if (pct > bestPct) {
-      bestPct = pct;
-      const minFmt = cfg.montoMinimoBonif.toLocaleString("es-AR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-      bestMotivo = `Compra desde $ ${minFmt}`;
+  // 1) Bonificación por monto mínimo (soporta múltiples reglas escalonadas)
+  const montoReglas: Array<{ montoMinimo: number; bonifPct: number }> =
+    Array.isArray(cfg.bonifMontoReglas) && cfg.bonifMontoReglas.length > 0
+      ? cfg.bonifMontoReglas
+      : cfg.montoMinimoBonif > 0
+        ? [{ montoMinimo: Number(cfg.montoMinimoBonif), bonifPct: Number(cfg.bonifMontoPct || 100) }]
+        : [];
+  if (cfg.bonifMontoActiva && montoReglas.length > 0) {
+    for (const rule of montoReglas) {
+      const rMin = Number(rule.montoMinimo || 0);
+      const rPct = Number(rule.bonifPct || 0);
+      if (rMin > 0 && rPct > 0 && sub >= rMin && rPct >= bestPct) {
+        bestPct = rPct;
+        const minFmt = rMin.toLocaleString("es-AR", {
+          minimumFractionDigits: Math.abs(rMin - Math.round(rMin)) > 1e-6 ? 2 : 0,
+          maximumFractionDigits: 2,
+        });
+        bestMotivo = `Compra desde $ ${minFmt}`;
+      }
     }
   }
 
@@ -439,12 +472,12 @@ function calculateShippingQuoteServer(
   bestPct = Math.min(100, Math.max(0, Math.round(bestPct)));
   const costoFinal = bestPct >= 100 ? 0 : round2(costoBase * (1 - bestPct / 100));
   const bonificado100 = bestPct >= 100 || costoFinal <= 0;
+  const freeRule = cfg.bonifMontoActiva
+    ? montoReglas.find((r) => Number(r.bonifPct || 0) >= 100 && Number(r.montoMinimo || 0) > sub)
+    : undefined;
   const faltanteParaGratis =
-    !bonificado100 &&
-    cfg.bonifMontoActiva &&
-    Number(cfg.bonifMontoPct || 100) >= 100 &&
-    cfg.montoMinimoBonif > sub
-      ? round2(cfg.montoMinimoBonif - sub)
+    !bonificado100 && freeRule
+      ? round2(Number(freeRule.montoMinimo) - sub)
       : 0;
 
   return {

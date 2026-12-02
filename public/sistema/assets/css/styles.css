@@ -11987,6 +11987,64 @@ html[data-theme="dark"] .fact-code-entry-input:focus::placeholder {
   font-weight: 700;
 }
 
+.pe-tier-head,
+.pe-tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 38px;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.pe-tier-head {
+  margin-bottom: 0.35rem;
+}
+
+.pe-tier-head .form-label {
+  margin-bottom: 0;
+}
+
+.pe-tier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pe-tier-row .form-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pe-tier-del {
+  width: 38px;
+  height: 40px;
+  min-width: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.pe-tier-del:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pe-tier-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 0.55rem;
+}
+
+.pe-add-tier-btn {
+  width: auto !important;
+  padding: 0.42rem 0.85rem;
+  font-size: 0.83rem;
+}
+
 .pe-sim-card {
   margin-top: 1rem;
 }

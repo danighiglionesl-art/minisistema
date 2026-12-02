@@ -39053,15 +39053,25 @@ function initApp() {
       document.getElementById('pe-vigencia-duracion')?.addEventListener('input', recalcVigenciaHasta);
       document.getElementById('pe-vigencia-desde')?.addEventListener('change', recalcVigenciaHasta);
 
+      document.getElementById('btn-pe-add-monto-regla')?.addEventListener('click', () => {
+        const list = document.getElementById('pe-monto-reglas-list');
+        if (!list) return;
+        const rows = list.querySelectorAll('.pe-tier-row');
+        if (rows.length >= 12) return;
+        const newRow = createPeMontoReglaRow(0, 100);
+        list.appendChild(newRow);
+        syncPeMontoReglasDeleteButtons();
+        newRow.querySelector('.pe-tier-monto')?.focus();
+        updateParametrosEnviosSimulator();
+      });
+
       const sec = document.getElementById('sec-carrito-parametros-envios');
       sec?.querySelectorAll('input[data-pe-money="1"]').forEach((inp) => {
-        inp.value = formatPeMoneyValue(inp.value);
-        inp.addEventListener('input', () => formatPeMoneyLiveInput(inp));
-        inp.addEventListener('blur', () => {
-          inp.value = formatPeMoneyValue(inp.value);
-          updateParametrosEnviosSimulator();
-        });
+        attachPeMoneyListeners(inp);
       });
+      if (!document.querySelector('#pe-monto-reglas-list .pe-tier-row')) {
+        renderPeMontoReglasList([{ montoMinimo: 0, bonifPct: 100 }]);
+      }
       sec?.addEventListener('input', updateParametrosEnviosSimulator);
       sec?.addEventListener('change', updateParametrosEnviosSimulator);
     }
@@ -59443,14 +59453,23 @@ function initApp() {
       chk.checked = mediosSel.has(String(chk.value).toLowerCase());
     });
 
-    card.hidden = false;
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    nomInp?.focus();
+    if (typeof card.showModal === 'function') {
+      if (!card.open) card.showModal();
+    } else {
+      card.hidden = false;
+    }
+    setTimeout(() => nomInp?.focus(), 40);
   }
 
   function closeAfinidadForm() {
     const card = document.getElementById('afinidad-form-card');
-    if (card) card.hidden = true;
+    if (card) {
+      if (typeof card.close === 'function') {
+        if (card.open) card.close();
+      } else {
+        card.hidden = true;
+      }
+    }
     OF_STATE.editingAfinidadId = null;
     setAfinidadFormAlert('');
   }

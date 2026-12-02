@@ -1496,6 +1496,7 @@
     bonifMontoActiva: false,
     montoMinimoBonif: 0,
     bonifMontoPct: 100,
+    bonifMontoReglas: [],
     bonifDiasActiva: false,
     diasBonificados: [],
     bonifDiasPct: 100,
@@ -1562,11 +1563,21 @@
     let bestPct = 0;
     let bestMotivo = '';
 
-    if (cfg.bonifMontoActiva && Number(cfg.montoMinimoBonif || 0) > 0 && sub >= Number(cfg.montoMinimoBonif)) {
-      const p = Number(cfg.bonifMontoPct || 100);
-      if (p > bestPct) {
-        bestPct = p;
-        bestMotivo = `Superaste ${formatArs(cfg.montoMinimoBonif)}`;
+    const montoReglas = Array.isArray(cfg.bonifMontoReglas) && cfg.bonifMontoReglas.length > 0
+      ? [...cfg.bonifMontoReglas]
+          .map((r) => ({ montoMinimo: Number(r?.montoMinimo || 0), bonifPct: Number(r?.bonifPct || 0) }))
+          .filter((r) => r.montoMinimo > 0 && r.bonifPct > 0)
+          .sort((a, b) => a.montoMinimo - b.montoMinimo)
+      : (Number(cfg.montoMinimoBonif || 0) > 0
+          ? [{ montoMinimo: Number(cfg.montoMinimoBonif), bonifPct: Number(cfg.bonifMontoPct || 100) }]
+          : []);
+
+    if (cfg.bonifMontoActiva && montoReglas.length > 0) {
+      for (const rule of montoReglas) {
+        if (sub >= rule.montoMinimo && rule.bonifPct >= bestPct) {
+          bestPct = rule.bonifPct;
+          bestMotivo = `Superaste ${formatArs(rule.montoMinimo)}`;
+        }
       }
     }
     if (
@@ -1597,11 +1608,18 @@
     bestPct = Math.min(100, Math.max(0, Math.round(bestPct)));
     const costoFinal = bestPct >= 100 ? 0 : Math.round(costoBase * (1 - bestPct / 100) * 100) / 100;
     const bonificado100 = bestPct >= 100 || costoFinal <= 0;
-    const montoMinimoMeta =
-      cfg.bonifMontoActiva && Number(cfg.bonifMontoPct || 100) >= 100 && Number(cfg.montoMinimoBonif || 0) > 0
-        ? Number(cfg.montoMinimoBonif)
-        : 0;
-    const faltanteParaGratis = !bonificado100 && montoMinimoMeta > sub ? Math.round((montoMinimoMeta - sub) * 100) / 100 : 0;
+    const nextRule =
+      !bonificado100 && cfg.bonifMontoActiva
+        ? montoReglas.find((r) => r.montoMinimo > sub && r.bonifPct > bestPct)
+        : null;
+    const freeRule =
+      !bonificado100 && cfg.bonifMontoActiva
+        ? montoReglas.find((r) => r.bonifPct >= 100 && r.montoMinimo > sub)
+        : null;
+    const montoMinimoMeta = nextRule ? nextRule.montoMinimo : (freeRule ? freeRule.montoMinimo : 0);
+    const nextRulePct = nextRule ? nextRule.bonifPct : (freeRule ? 100 : 0);
+    const faltanteSiguiente = nextRule ? Math.round((nextRule.montoMinimo - sub) * 100) / 100 : 0;
+    const faltanteParaGratis = freeRule ? Math.round((freeRule.montoMinimo - sub) * 100) / 100 : 0;
 
     return {
       habilitado: cfg.habilitado !== false,
@@ -1611,6 +1629,8 @@
       bonificado100,
       motivo: bestMotivo,
       faltanteParaGratis,
+      faltanteSiguiente,
+      nextRulePct,
       montoMinimoMeta,
       notaEnvio: cfg.notaEnvio || ''
     };
@@ -1683,16 +1703,33 @@
           mlBanner.style.background = '#ecfdf5';
           mlBanner.style.border = '1px solid #86efac';
           mlBanner.style.color = '#065f46';
-          mlBanner.innerHTML = `<strong>⚡ Envío bonificado al ${quote.bonificacionPct}%</strong> (${escapeHtml(quote.motivo)}) · Pagás solo <strong>${formatArs(quote.costoFinal)}</strong> en vez de <s>${formatArs(quote.costoBase)}</s>.`;
+          let nextHtml = '';
+          if (quote.faltanteSiguiente > 0 && quote.montoMinimoMeta > 0) {
+            const pctProg = Math.min(99, Math.max(8, Math.round((subtotal / quote.montoMinimoMeta) * 100)));
+            const nextLabel = quote.nextRulePct >= 100
+              ? '<strong style="color:#00a650;">Envío Gratis (100%)</strong>'
+              : `<strong style="color:#00a650;">${quote.nextRulePct}% bonificado</strong>`;
+            nextHtml = `
+              <div style="margin-top:0.45rem; font-size:0.82rem; color:#14532d;">
+                Agregá <strong>${formatArs(quote.faltanteSiguiente)}</strong> más para alcanzar ${nextLabel}
+              </div>
+              <div style="margin-top:0.25rem; height:6px; background:#dcfce7; border-radius:999px; overflow:hidden;">
+                <div style="height:100%; width:${pctProg}%; background:#00a650; border-radius:999px; transition:width 0.25s ease;"></div>
+              </div>`;
+          }
+          mlBanner.innerHTML = `<strong>⚡ Envío bonificado al ${quote.bonificacionPct}%</strong> (${escapeHtml(quote.motivo)}) · Pagás solo <strong>${formatArs(quote.costoFinal)}</strong> en vez de <s>${formatArs(quote.costoBase)}</s>.${nextHtml}`;
           mlBanner.hidden = false;
-        } else if (quote.faltanteParaGratis > 0 && quote.montoMinimoMeta > 0) {
+        } else if (quote.faltanteSiguiente > 0 && quote.montoMinimoMeta > 0) {
           const pctProg = Math.min(99, Math.max(4, Math.round((subtotal / quote.montoMinimoMeta) * 100)));
+          const nextLabel = quote.nextRulePct >= 100
+            ? '<strong style="color:#00a650;">Envío Gratis (bonificado 100%)</strong>'
+            : `<strong style="color:#00a650;">${quote.nextRulePct}% de bonificación en el envío</strong>`;
           mlBanner.style.background = '#f0fdf4';
           mlBanner.style.border = '1px solid #bbf7d0';
           mlBanner.style.color = '#14532d';
           mlBanner.innerHTML = `
             <div style="margin-bottom:0.35rem;">
-              🚚 Agregá <strong>${formatArs(quote.faltanteParaGratis)}</strong> más para tener <strong style="color:#00a650;">Envío Gratis (bonificado 100%)</strong>
+              🚚 Agregá <strong>${formatArs(quote.faltanteSiguiente)}</strong> más para tener ${nextLabel}
             </div>
             <div style="height:6px; background:#dcfce7; border-radius:999px; overflow:hidden;">
               <div style="height:100%; width:${pctProg}%; background:#00a650; border-radius:999px; transition:width 0.25s ease;"></div>
