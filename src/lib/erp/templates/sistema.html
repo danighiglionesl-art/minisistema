@@ -8638,8 +8638,8 @@
               <button type="button" id="btn-cw-detail-confirm-pay" class="btn-secondary btn-sm" style="border-color:#16a34a; color:#166534; background:#dcfce7; font-weight:800;" hidden>
                 ✅ Confirmar Cobro Recibido
               </button>
-              <button type="button" id="btn-cw-detail-load-pos" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;">
-                🧾 Cargar en Caja para Facturar
+              <button type="button" id="btn-cw-detail-load-pos" class="btn-primary btn-sm" style="width:auto; background:#0f766e; border-color:#0f766e; color:#fff;">
+                🧾 Facturar en Caja
               </button>
             </div>
             <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
@@ -8657,10 +8657,27 @@
                 <option value="FACTURADO">🟢 Facturado y Despachado</option>
                 <option value="CANCELADO">🔴 Cancelado</option>
               </select>
-              <button type="button" id="btn-cw-detail-save-status" class="btn-primary btn-sm">
+              <button type="button" id="btn-cw-detail-save-status" class="btn-primary btn-sm" style="width:auto;">
                 💾 Guardar Cambios
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: SELECCIONAR CAJA PARA TOMAR Y FACTURAR PEDIDO WEB -->
+      <div id="modal-cw-pick-caja" class="modal-overlay" hidden>
+        <div class="modal-card" style="max-width:520px; width:94%;">
+          <div class="modal-header">
+            <h3 id="cw-pick-caja-title" style="margin:0;">🧾 Facturar Pedido Web en Caja</h3>
+            <button type="button" class="btn-icon" id="btn-cw-pick-caja-close" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="modal-body">
+            <p id="cw-pick-caja-subtitle" style="margin:0; font-size:0.88rem; color:#334155;"></p>
+            <div id="cw-pick-caja-grid" class="cw-pick-caja-grid"></div>
+          </div>
+          <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem;">
+            <button type="button" id="btn-cw-pick-caja-cancel" class="btn-secondary btn-sm" style="width:auto;">Cancelar</button>
           </div>
         </div>
       </div>
@@ -8691,23 +8708,23 @@
 
         <div id="pe-feedback-alert" class="alert-box" style="margin-bottom:0.85rem;" hidden></div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:1rem; align-items:start;">
+        <div class="pe-cards-grid">
           <!-- FICHA 1: COSTO BASE DE ENVÍO -->
-          <div class="panel-card" style="padding:1.15rem;">
-            <h3 style="margin:0 0 0.75rem; font-size:1rem;">🚚 Costo Base de Envío a Domicilio</h3>
-            <div style="display:grid; gap:0.8rem;">
-              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
-                <input type="checkbox" id="pe-habilitado" checked style="width:18px; height:18px;" />
+          <div class="pe-card">
+            <h3>🚚 Costo Base de Envío a Domicilio</h3>
+            <div class="pe-card-body">
+              <label class="pe-check-row">
+                <input type="checkbox" id="pe-habilitado" checked />
                 <span>Habilitar Envío a Domicilio en Carrito Web</span>
               </label>
-              <div>
+              <div class="pe-field">
                 <label for="pe-costo-base" class="form-label">Costo estándar de envío ($)</label>
-                <input type="number" id="pe-costo-base" class="form-input" min="0" step="0.01" value="0" placeholder="EJ: 2500" />
+                <input type="text" inputmode="decimal" autocomplete="off" id="pe-costo-base" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="EJ: 2.500" />
                 <small style="color:#64748b; display:block; margin-top:0.25rem;">
                   Si colocás $ 0,00, el envío a domicilio será sin cargo en todos los pedidos.
                 </small>
               </div>
-              <div>
+              <div class="pe-field">
                 <label for="pe-nota" class="form-label">Nota / Aclaración opcional (visible en Carrito)</label>
                 <input type="text" id="pe-nota" class="form-input" maxlength="200" placeholder="EJ: ENVÍOS DENTRO DE LA LOCALIDAD DE LUNES A SÁBADO" />
               </div>
@@ -8715,90 +8732,90 @@
           </div>
 
           <!-- FICHA 2: BONIFICACIÓN POR MONTO MÍNIMO -->
-          <div class="panel-card" style="padding:1.15rem;">
-            <h3 style="margin:0 0 0.75rem; font-size:1rem;">💰 Bonificación a partir de un Monto</h3>
-            <div style="display:grid; gap:0.8rem;">
-              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
-                <input type="checkbox" id="pe-bonif-monto-activa" style="width:18px; height:18px;" />
+          <div class="pe-card">
+            <h3>💰 Bonificación a partir de un Monto</h3>
+            <div class="pe-card-body">
+              <label class="pe-check-row">
+                <input type="checkbox" id="pe-bonif-monto-activa" />
                 <span>Activar bonificación por monto mínimo de compra</span>
               </label>
-              <div style="display:grid; grid-template-columns:1fr 130px; gap:0.65rem;">
-                <div>
+              <div class="pe-row-2">
+                <div class="pe-field">
                   <label for="pe-monto-minimo" class="form-label">Bonificar a partir de ($)</label>
-                  <input type="number" id="pe-monto-minimo" class="form-input" min="0" step="0.01" value="0" placeholder="EJ: 30000" />
+                  <input type="text" inputmode="decimal" autocomplete="off" id="pe-monto-minimo" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="EJ: 30.000" />
                 </div>
-                <div>
+                <div class="pe-field">
                   <label for="pe-bonif-monto-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-monto-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                  <input type="number" id="pe-bonif-monto-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
                 </div>
               </div>
-              <small style="color:#64748b;">
+              <small style="color:#64748b; line-height:1.45;">
                 Con <strong>100%</strong>, el cliente verá el aviso <strong>"Envío gratis · Bonificado 100%"</strong> y cuánto le falta para alcanzarlo, al estilo Mercado Libre.
               </small>
             </div>
           </div>
 
           <!-- FICHA 3: BONIFICACIÓN EN DETERMINADOS DÍAS -->
-          <div class="panel-card" style="padding:1.15rem;">
-            <h3 style="margin:0 0 0.75rem; font-size:1rem;">📅 Bonificación en Determinados Días</h3>
-            <div style="display:grid; gap:0.8rem;">
-              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
-                <input type="checkbox" id="pe-bonif-dias-activa" style="width:18px; height:18px;" />
+          <div class="pe-card">
+            <h3>📅 Bonificación en Determinados Días</h3>
+            <div class="pe-card-body">
+              <label class="pe-check-row">
+                <input type="checkbox" id="pe-bonif-dias-activa" />
                 <span>Activar bonificación en días seleccionados de la semana</span>
               </label>
-              <div>
-                <span class="form-label" style="display:block; margin-bottom:0.4rem;">Días con envío bonificado</span>
-                <div id="pe-dias-container" style="display:flex; flex-wrap:wrap; gap:0.45rem;">
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="1" style="width:15px; height:15px;" /> Lun</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="2" style="width:15px; height:15px;" /> Mar</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="3" style="width:15px; height:15px;" /> Mié</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="4" style="width:15px; height:15px;" /> Jue</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="5" style="width:15px; height:15px;" /> Vie</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="6" style="width:15px; height:15px;" /> Sáb</label>
-                  <label style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;"><input type="checkbox" name="pe_dia" value="0" style="width:15px; height:15px;" /> Dom</label>
+              <div class="pe-field">
+                <span class="form-label">Días con envío bonificado</span>
+                <div id="pe-dias-container" class="pe-days-wrap">
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="1" /> Lun</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="2" /> Mar</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="3" /> Mié</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="4" /> Jue</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="5" /> Vie</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="6" /> Sáb</label>
+                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="0" /> Dom</label>
                 </div>
               </div>
-              <div style="display:grid; grid-template-columns:130px 1fr; gap:0.65rem;">
-                <div>
+              <div class="pe-row-2 pe-row-2--pct-left">
+                <div class="pe-field">
                   <label for="pe-bonif-dias-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-dias-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                  <input type="number" id="pe-bonif-dias-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
                 </div>
-                <div>
+                <div class="pe-field">
                   <label for="pe-bonif-dias-min" class="form-label">Monto mínimo opcional ($)</label>
-                  <input type="number" id="pe-bonif-dias-min" class="form-input" min="0" step="0.01" value="0" placeholder="0 = sin mínimo" />
+                  <input type="text" inputmode="decimal" autocomplete="off" id="pe-bonif-dias-min" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="0 = sin mínimo" />
                 </div>
               </div>
             </div>
           </div>
 
           <!-- FICHA 4: BONIFICACIÓN CON DURACIÓN X / VIGENCIA -->
-          <div class="panel-card" style="padding:1.15rem;">
-            <h3 style="margin:0 0 0.75rem; font-size:1rem;">⏱️ Bonificación por Duración / Vigencia</h3>
-            <div style="display:grid; gap:0.8rem;">
-              <label style="display:flex; align-items:center; gap:0.55rem; cursor:pointer; font-weight:700;">
-                <input type="checkbox" id="pe-bonif-vigencia-activa" style="width:18px; height:18px;" />
+          <div class="pe-card">
+            <h3>⏱️ Bonificación por Duración / Vigencia</h3>
+            <div class="pe-card-body">
+              <label class="pe-check-row">
+                <input type="checkbox" id="pe-bonif-vigencia-activa" />
                 <span>Activar campaña temporal de envío bonificado</span>
               </label>
-              <div style="display:grid; grid-template-columns:1fr 110px 1fr; gap:0.55rem;">
-                <div>
+              <div class="pe-row-3">
+                <div class="pe-field">
                   <label for="pe-vigencia-desde" class="form-label">Fecha Desde</label>
                   <input type="date" id="pe-vigencia-desde" class="form-input" />
                 </div>
-                <div>
+                <div class="pe-field">
                   <label for="pe-vigencia-duracion" class="form-label">Duración (días)</label>
-                  <input type="number" id="pe-vigencia-duracion" class="form-input" min="0" max="365" step="1" value="0" placeholder="Ej: 7" />
+                  <input type="number" id="pe-vigencia-duracion" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="0" max="365" step="1" value="0" placeholder="Ej: 7" />
                 </div>
-                <div>
+                <div class="pe-field">
                   <label for="pe-vigencia-hasta" class="form-label">Fecha Hasta</label>
                   <input type="date" id="pe-vigencia-hasta" class="form-input" />
                 </div>
               </div>
-              <div style="display:grid; grid-template-columns:130px 1fr; gap:0.65rem;">
-                <div>
+              <div class="pe-row-2 pe-row-2--pct-left">
+                <div class="pe-field">
                   <label for="pe-bonif-vigencia-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-vigencia-pct" class="form-input" min="1" max="100" step="1" value="100" />
+                  <input type="number" id="pe-bonif-vigencia-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
                 </div>
-                <div>
+                <div class="pe-field">
                   <label for="pe-vigencia-etiqueta" class="form-label">Etiqueta promocional (opcional)</label>
                   <input type="text" id="pe-vigencia-etiqueta" class="form-input" maxlength="80" placeholder="EJ: SEMANA DEL ENVÍO GRATIS" />
                 </div>
@@ -8808,19 +8825,19 @@
         </div>
 
         <!-- FICHA SIMULADOR EN VIVO -->
-        <div class="panel-card" style="padding:1.15rem; margin-top:1rem;">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.8rem;">
-            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+        <div class="pe-card pe-sim-card">
+          <div class="pe-sim-bar">
+            <div class="pe-sim-left">
               <strong>🧪 Simulador en vivo (hoy):</strong>
               <label for="pe-sim-subtotal" style="font-size:0.84rem; color:#475569;">Subtotal compra ($):</label>
-              <input type="number" id="pe-sim-subtotal" class="form-input" style="width:140px;" min="0" step="100" value="15000" />
+              <input type="text" inputmode="decimal" autocomplete="off" id="pe-sim-subtotal" class="form-input pe-money-input" data-pe-money="1" style="width:155px;" value="15.000" />
             </div>
-            <div id="pe-sim-result" style="font-size:0.9rem; font-weight:700;"></div>
-          </div>
-          <div style="margin-top:0.9rem; display:flex; justify-content:flex-end;">
-            <button type="button" id="btn-pe-save-bottom" class="btn-primary" style="width:auto;">
-              💾 Guardar Parámetros de Envíos
-            </button>
+            <div class="pe-sim-right">
+              <div id="pe-sim-result" style="font-size:0.95rem; font-weight:700;"></div>
+              <button type="button" id="btn-pe-save-bottom" class="btn-primary" style="width:auto;">
+                💾 Guardar Parámetros de Envíos
+              </button>
+            </div>
           </div>
         </div>
       </section>

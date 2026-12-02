@@ -26394,6 +26394,7 @@ function initApp() {
               orderId: billedWebOrder.id,
               estado: 'FACTURADO',
               estadoPago: 'PAGADO',
+              cajaAsignada: cajaId,
               facturaNumero: facturaRefLabel,
               facturaUid: saleRecord.uid || '',
               dispatchedBy: activeUserForWeb?.displayName || STATE.currentUser?.name || STATE.currentUser?.username || 'Caja',
@@ -37412,14 +37413,14 @@ function initApp() {
 
   function getWebOrderAssignedCaja(order) {
     const raw = String(order?.cajaAsignada || 'caja1').trim().toLowerCase();
-    if (raw === 'caja2' || raw === 'caja3') return raw;
+    if (/^caja\d+$/.test(raw)) return raw;
     return 'caja1';
   }
 
   function formatWebOrderCajaLabel(cajaId) {
     const cid = String(cajaId || 'caja1').trim().toLowerCase();
-    if (cid === 'caja2') return 'Caja 2';
-    if (cid === 'caja3') return 'Caja 3';
+    const m = /^caja(\d+)$/.exec(cid);
+    if (m) return `Caja ${m[1]}`;
     return 'Caja 1';
   }
 
@@ -37581,6 +37582,22 @@ function initApp() {
     const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(
       (o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId)
     );
+    // Si otra Caja tomó o ya facturó el pedido que estaba cargado en esta Caja, quitarlo automáticamente de aquí
+    if (STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id) {
+      const latestMatch = (STATE.pedidosWeb || []).find(
+        (o) => String(o.id) === String(STATE.activeWebOrderForPos.id)
+      );
+      if (
+        latestMatch &&
+        (!isWebOrderPendingDispatch(latestMatch) || !isWebOrderAssignedToCaja(latestMatch, curCajaId))
+      ) {
+        STATE.activeWebOrderForPos = null;
+        if (!document.getElementById('sec-caja-pos')?.hidden) {
+          resetInvoiceToDefaults();
+        }
+      }
+    }
+
     const activeId = STATE.activeWebOrderForPos?.id ? String(STATE.activeWebOrderForPos.id) : '';
 
     if (activeBar) {
@@ -37774,7 +37791,7 @@ function initApp() {
     }
   }
 
-  async function takeWebOrderIntoPosBilling(order) {
+  async function takeWebOrderIntoPosBilling(order, targetCajaId = null) {
     if (!order) return;
 
     // Control de pago online antes de facturar / despachar
@@ -37799,8 +37816,24 @@ function initApp() {
       if (!okReplace) return;
     }
 
-    const cajaId = STATE.activeCajaId || 'caja1';
+    const prevAssignedCaja = getWebOrderAssignedCaja(order);
+    const normalizedTarget = String(targetCajaId || '').trim().toLowerCase();
+    const cajaId = /^caja\d+$/.test(normalizedTarget)
+      ? normalizedTarget
+      : (STATE.activeCajaId || prevAssignedCaja || 'caja1');
+    const changedCaja = cajaId !== prevAssignedCaja;
+    STATE.activeCajaId = cajaId;
     const activeUserInfo = getActiveUserClosureInfo();
+
+    // Actualizar localmente la caja asignada para sacarlo de inmediato de la caja anterior
+    order.cajaAsignada = cajaId;
+    if (changedCaja) {
+      order.derivadoDesdeCaja = prevAssignedCaja;
+    }
+    const existingIdx = (STATE.pedidosWeb || []).findIndex((o) => String(o.id) === String(order.id));
+    if (existingIdx >= 0) {
+      STATE.pedidosWeb[existingIdx] = { ...STATE.pedidosWeb[existingIdx], cajaAsignada: cajaId };
+    }
 
     // Abrir Facturador POS saltando Club Previo y limpiar renglones anteriores
     openCajaPos(cajaId, true);
@@ -37924,24 +37957,38 @@ function initApp() {
     updatePosFidelizacionStrip();
     refreshPosWebOrderUiState();
 
-    // Marcar como EN_PREPARACION en el servidor para que el cliente lo vea en tiempo real
-    if (String(order.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE') {
+    // Marcar como EN_PREPARACION y persistir la caja que tomó el pedido (sacándolo automáticamente de la caja anteriormente asignada)
+    const curEstadoUpper = String(order.estado || 'PENDIENTE').toUpperCase();
+    const shouldSyncServer = curEstadoUpper === 'PENDIENTE' || changedCaja;
+    if (shouldSyncServer) {
+      const nextEstadoSync = curEstadoUpper === 'PENDIENTE' ? 'EN_PREPARACION' : curEstadoUpper;
+      const actorDisp = activeUserInfo?.displayName || STATE.currentUser?.name || 'Caja';
+      const notaSync = changedCaja
+        ? `Tomado en ${formatWebOrderCajaLabel(cajaId)} para facturar (quitado automáticamente de ${formatWebOrderCajaLabel(prevAssignedCaja)})`
+        : `Tomado en ${(CAJAS_CONFIG[cajaId]?.nombre || formatWebOrderCajaLabel(cajaId))} para facturar`;
       fetch('api/clientes.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update_web_order_status',
           orderId: order.id,
-          estado: 'EN_PREPARACION',
-          dispatchedBy: activeUserInfo?.displayName || STATE.currentUser?.name || 'Caja',
-          nota: `Tomado en ${(CAJAS_CONFIG[cajaId]?.nombre || 'Caja POS')} para facturar`
+          estado: nextEstadoSync,
+          cajaAsignada: cajaId,
+          derivadoDesdeCaja: changedCaja ? prevAssignedCaja : undefined,
+          derivadoPor: changedCaja ? actorDisp : undefined,
+          dispatchedBy: actorDisp,
+          nota: notaSync
         })
       })
         .then((r) => r.json())
         .then((resp) => {
           if (resp && Array.isArray(resp.pedidosWeb)) {
-            STATE.pedidosWeb = resp.pedidosWeb;
+            STATE.pedidosWeb = getSortedWebOrders(resp.pedidosWeb);
           }
+          if (typeof renderCarritoGestionComprasTable === 'function') {
+            renderCarritoGestionComprasTable();
+          }
+          refreshPosWebOrderUiState();
         })
         .catch(() => {});
     }
@@ -38255,21 +38302,21 @@ function initApp() {
               ${getCwStatusBadgeHtml(est)}
               <br><span style="display:inline-block; margin-top:3px; font-size:0.71rem; font-weight:800; color:#0f172a; background:#e2e8f0; padding:1px 7px; border-radius:999px;">🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(o)))}</span>
             </td>
-            <td style="text-align:right;">
-              <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:flex-end;">
-                <button type="button" class="btn-secondary btn-sm" data-cw-action="detail" data-cw-id="${escapeHtml(String(o.id))}" title="Ver detalle y cambiar estado">
+            <td style="text-align:right; white-space:nowrap;">
+              <div class="cw-actions-group">
+                <button type="button" class="btn-secondary btn-sm cw-action-btn" data-cw-action="detail" data-cw-id="${escapeHtml(String(o.id))}" title="Ver detalle y cambiar estado">
                   👁️ Ver
                 </button>
                 ${
                   isPending && isWebOrderPaymentBlocked(o) && String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
-                    ? `<button type="button" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo a Mercado Pago si el pago ya ingresó">
+                    ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe;" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo a Mercado Pago si el pago ya ingresó">
                         🔄 Verificar MP
                       </button>`
                     : ''
                 }
                 ${
                   isPending
-                    ? `<button type="button" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff;" data-cw-action="load_pos" data-cw-id="${escapeHtml(String(o.id))}" title="Cargar cliente y productos en el Facturador POS">
+                    ? `<button type="button" class="btn-primary btn-sm cw-action-btn" style="background:#0f766e; border-color:#0f766e; color:#fff;" data-cw-action="load_pos" data-cw-id="${escapeHtml(String(o.id))}" title="Elegir cualquier Caja para tomar y facturar este pedido (se quita automáticamente de la caja asignada)">
                         🧾 Facturar en Caja
                       </button>`
                     : ''
@@ -38277,17 +38324,17 @@ function initApp() {
                 ${
                   isPending
                     ? isWebOrderPaymentBlocked(o)
-                      ? `<button type="button" class="btn-secondary btn-sm" disabled style="opacity:0.6; cursor:not-allowed;" title="Bloqueado: el pago online todavía no ingresó">
+                      ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" disabled style="opacity:0.6; cursor:not-allowed;" title="Bloqueado: el pago online todavía no ingresó">
                           🔒 Sin Pago
                         </button>`
-                      : `<button type="button" class="btn-secondary btn-sm" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
+                      : `<button type="button" class="btn-secondary btn-sm cw-action-btn" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
                           ✅ Despachar
                         </button>`
                     : ''
                 }
                 ${
                   waClientUrl
-                    ? `<a href="${waClientUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="text-decoration:none; border-color:#16a34a; color:#15803d;" title="Notificar por WhatsApp al cliente">📲</a>`
+                    ? `<a href="${waClientUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm cw-action-btn cw-action-btn--icon" style="text-decoration:none; border-color:#16a34a; color:#15803d;" title="Notificar por WhatsApp al cliente">📲</a>`
                     : ''
                 }
               </div>
@@ -38421,6 +38468,73 @@ function initApp() {
     modal.hidden = false;
   }
 
+  function getAvailableCajasForWebBilling() {
+    const allKeys = Object.keys(CAJAS_CONFIG || {})
+      .filter((k) => /^caja\d+$/i.test(k))
+      .sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')));
+    const baseList = allKeys.length > 0 ? allKeys : ['caja1', 'caja2', 'caja3'];
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      const allowed = baseList.filter((cid) =>
+        window.__MS_HAS_MODULE_ACCESS__('facturacion', `facturacion:${cid}`)
+      );
+      if (allowed.length > 0) return allowed;
+    }
+    return baseList;
+  }
+
+  function closeCwPickCajaModal() {
+    const modal = document.getElementById('modal-cw-pick-caja');
+    if (modal) modal.hidden = true;
+    CW_STATE.pendingPickCajaOrder = null;
+  }
+
+  async function openCwPickCajaModal(order) {
+    if (!order) return;
+    const availableCajas = getAvailableCajasForWebBilling();
+    if (availableCajas.length === 1) {
+      await takeWebOrderIntoPosBilling(order, availableCajas[0]);
+      return;
+    }
+    const modal = document.getElementById('modal-cw-pick-caja');
+    const titleEl = document.getElementById('cw-pick-caja-title');
+    const subEl = document.getElementById('cw-pick-caja-subtitle');
+    const gridEl = document.getElementById('cw-pick-caja-grid');
+    if (!modal || !gridEl) {
+      await takeWebOrderIntoPosBilling(order, STATE.activeCajaId || getWebOrderAssignedCaja(order));
+      return;
+    }
+
+    const assignedCaja = getWebOrderAssignedCaja(order);
+    CW_STATE.pendingPickCajaOrder = order;
+    if (titleEl) {
+      titleEl.textContent = `🧾 Facturar ${formatWebOrderCode(order)} en Caja`;
+    }
+    if (subEl) {
+      subEl.innerHTML = `Cliente: <strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong> · Asignado actualmente a <strong>${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}</strong>.<br>Elegí en qué Caja querés tomarlo para facturar: si elegís otra caja, se quita automáticamente de ${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}.`;
+    }
+
+    gridEl.textContent = '';
+    availableCajas.forEach((cid) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isCurrent = cid === assignedCaja;
+      btn.className = `cw-pick-caja-btn${isCurrent ? ' is-current-assigned' : ''}`;
+      const cajaName = CAJAS_CONFIG?.[cid]?.nombre || formatWebOrderCajaLabel(cid);
+      const subText = isCurrent
+        ? 'Caja asignada actualmente'
+        : `Tomar y quitar de ${formatWebOrderCajaLabel(assignedCaja)}`;
+      btn.innerHTML = `<span>🖥️ ${escapeHtml(cajaName)}</span><small>${escapeHtml(subText)}</small>`;
+      btn.addEventListener('click', async () => {
+        const ordRef = CW_STATE.pendingPickCajaOrder || order;
+        closeCwPickCajaModal();
+        await takeWebOrderIntoPosBilling(ordRef, cid);
+      });
+      gridEl.appendChild(btn);
+    });
+
+    modal.hidden = false;
+  }
+
   async function updateWebOrderStatusFromGestion(orderId, nextEstado, nextCajaId = '') {
     try {
       const payloadBody = {
@@ -38429,8 +38543,8 @@ function initApp() {
         estado: nextEstado,
         dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Admin'
       };
-      if (nextCajaId === 'caja1' || nextCajaId === 'caja2' || nextCajaId === 'caja3') {
-        payloadBody.cajaAsignada = nextCajaId;
+      if (/^caja\d+$/i.test(String(nextCajaId || '').trim())) {
+        payloadBody.cajaAsignada = String(nextCajaId).trim().toLowerCase();
       }
       const res = await fetch('api/clientes.php', {
         method: 'POST',
@@ -38456,6 +38570,11 @@ function initApp() {
   async function initOrRefreshCarritoGestionComprasSection() {
     if (!CW_STATE.bound) {
       CW_STATE.bound = true;
+      document.getElementById('btn-cw-pick-caja-close')?.addEventListener('click', closeCwPickCajaModal);
+      document.getElementById('btn-cw-pick-caja-cancel')?.addEventListener('click', closeCwPickCajaModal);
+      document.getElementById('modal-cw-pick-caja')?.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.id === 'modal-cw-pick-caja') closeCwPickCajaModal();
+      });
       document.getElementById('btn-cw-refresh')?.addEventListener('click', () => {
         initOrRefreshCarritoGestionComprasSection();
       });
@@ -38477,8 +38596,7 @@ function initApp() {
         } else if (action === 'verify_mp') {
           await verifyWebOrderMpPaymentLive(id, btn);
         } else if (action === 'load_pos') {
-          STATE.activeCajaId = getWebOrderAssignedCaja(order);
-          await takeWebOrderIntoPosBilling(order);
+          await openCwPickCajaModal(order);
         } else if (action === 'mark_dispatched') {
           if (isWebOrderPaymentBlocked(order)) {
             alert(`⛔ No se puede despachar el pedido ${formatWebOrderCode(order)}: el pago online todavía NO ingresó.`);
@@ -38508,8 +38626,7 @@ function initApp() {
         const modal = document.getElementById('modal-cw-detail');
         if (modal) modal.hidden = true;
         if (order) {
-          STATE.activeCajaId = getWebOrderAssignedCaja(order);
-          await takeWebOrderIntoPosBilling(order);
+          await openCwPickCajaModal(order);
         }
       });
       document.getElementById('btn-cw-detail-save-status')?.addEventListener('click', async () => {
@@ -38542,21 +38659,79 @@ function initApp() {
     config: null
   };
 
+  function parsePeMoney(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    let s = String(raw ?? '').trim().replace(/\$/g, '').replace(/\s+/g, '');
+    if (!s) return 0;
+    if (s.includes(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+      s = s.replace(/\./g, '');
+    } else {
+      const dotCount = (s.match(/\./g) || []).length;
+      if (dotCount > 1) s = s.replace(/\./g, '');
+    }
+    const n = Number(s);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  }
+
+  function formatPeMoneyValue(val) {
+    const n = parsePeMoney(val);
+    const hasDecimals = Math.abs(n - Math.round(n)) > 1e-6;
+    return n.toLocaleString('es-AR', {
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function formatPeMoneyLiveInput(el) {
+    if (!el) return;
+    const raw = String(el.value || '');
+    const caret = el.selectionStart ?? raw.length;
+    const leftRaw = raw.slice(0, caret);
+    const digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
+
+    let cleaned = raw.replace(/[^0-9,]/g, '');
+    const commaIdx = cleaned.indexOf(',');
+    let intPart = commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned;
+    const decPart = commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
+
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    const formattedInt = intPart ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (commaIdx >= 0 ? '0' : '');
+    const nextVal = decPart !== null ? `${formattedInt},${decPart}` : formattedInt;
+
+    if (el.value !== nextVal) {
+      el.value = nextVal;
+      if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
+        let seen = 0;
+        let nextPos = nextVal.length;
+        for (let i = 0; i < nextVal.length; i++) {
+          if (seen >= digitsBeforeCaret) {
+            nextPos = i;
+            break;
+          }
+          if (/[0-9,]/.test(nextVal[i])) seen++;
+        }
+        try { el.setSelectionRange(nextPos, nextPos); } catch {}
+      }
+    }
+  }
+
   function readParametrosEnviosForm() {
     const dias = Array.from(document.querySelectorAll('input[name="pe_dia"]:checked'))
       .map((cb) => Number(cb.value))
       .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
     return {
       habilitado: Boolean(document.getElementById('pe-habilitado')?.checked ?? true),
-      costoBase: Math.max(0, Number(document.getElementById('pe-costo-base')?.value || 0) || 0),
+      costoBase: parsePeMoney(document.getElementById('pe-costo-base')?.value),
       notaEnvio: String(document.getElementById('pe-nota')?.value || '').trim(),
       bonifMontoActiva: Boolean(document.getElementById('pe-bonif-monto-activa')?.checked),
-      montoMinimoBonif: Math.max(0, Number(document.getElementById('pe-monto-minimo')?.value || 0) || 0),
+      montoMinimoBonif: parsePeMoney(document.getElementById('pe-monto-minimo')?.value),
       bonifMontoPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-monto-pct')?.value || 100) || 100))),
       bonifDiasActiva: Boolean(document.getElementById('pe-bonif-dias-activa')?.checked),
       diasBonificados: dias,
       bonifDiasPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-dias-pct')?.value || 100) || 100))),
-      bonifDiasMontoMinimo: Math.max(0, Number(document.getElementById('pe-bonif-dias-min')?.value || 0) || 0),
+      bonifDiasMontoMinimo: parsePeMoney(document.getElementById('pe-bonif-dias-min')?.value),
       bonifVigenciaActiva: Boolean(document.getElementById('pe-bonif-vigencia-activa')?.checked),
       vigenciaDesde: String(document.getElementById('pe-vigencia-desde')?.value || '').trim(),
       vigenciaDuracionDias: Math.max(0, Math.round(Number(document.getElementById('pe-vigencia-duracion')?.value || 0) || 0)),
@@ -38625,7 +38800,7 @@ function initApp() {
     const outEl = document.getElementById('pe-sim-result');
     if (!outEl) return;
     const cfg = readParametrosEnviosForm();
-    const sub = Number(document.getElementById('pe-sim-subtotal')?.value || 0) || 0;
+    const sub = parsePeMoney(document.getElementById('pe-sim-subtotal')?.value);
     if (!cfg.habilitado) {
       outEl.innerHTML = '<span style="color:#b91c1c;">Envío a domicilio deshabilitado</span>';
       return;
@@ -38653,10 +38828,10 @@ function initApp() {
       if (el) el.checked = Boolean(val);
     };
     setChk('pe-habilitado', c.habilitado !== false);
-    setVal('pe-costo-base', Number(c.costoBase || 0));
+    setVal('pe-costo-base', formatPeMoneyValue(c.costoBase || 0));
     setVal('pe-nota', c.notaEnvio || '');
     setChk('pe-bonif-monto-activa', Boolean(c.bonifMontoActiva));
-    setVal('pe-monto-minimo', Number(c.montoMinimoBonif || 0));
+    setVal('pe-monto-minimo', formatPeMoneyValue(c.montoMinimoBonif || 0));
     setVal('pe-bonif-monto-pct', Number(c.bonifMontoPct || 100));
     setChk('pe-bonif-dias-activa', Boolean(c.bonifDiasActiva));
     const diasSet = new Set((Array.isArray(c.diasBonificados) ? c.diasBonificados : []).map(Number));
@@ -38664,13 +38839,15 @@ function initApp() {
       cb.checked = diasSet.has(Number(cb.value));
     });
     setVal('pe-bonif-dias-pct', Number(c.bonifDiasPct || 100));
-    setVal('pe-bonif-dias-min', Number(c.bonifDiasMontoMinimo || 0));
+    setVal('pe-bonif-dias-min', formatPeMoneyValue(c.bonifDiasMontoMinimo || 0));
     setChk('pe-bonif-vigencia-activa', Boolean(c.bonifVigenciaActiva));
     setVal('pe-vigencia-desde', c.vigenciaDesde || '');
     setVal('pe-vigencia-duracion', Number(c.vigenciaDuracionDias || 0));
     setVal('pe-vigencia-hasta', c.vigenciaHasta || '');
     setVal('pe-bonif-vigencia-pct', Number(c.bonifVigenciaPct || 100));
     setVal('pe-vigencia-etiqueta', c.vigenciaEtiqueta || '');
+    const simSubEl = document.getElementById('pe-sim-subtotal');
+    if (simSubEl) simSubEl.value = formatPeMoneyValue(simSubEl.value || 15000);
     updateParametrosEnviosSimulator();
   }
 
@@ -38746,6 +38923,14 @@ function initApp() {
       document.getElementById('pe-vigencia-desde')?.addEventListener('change', recalcVigenciaHasta);
 
       const sec = document.getElementById('sec-carrito-parametros-envios');
+      sec?.querySelectorAll('input[data-pe-money="1"]').forEach((inp) => {
+        inp.value = formatPeMoneyValue(inp.value);
+        inp.addEventListener('input', () => formatPeMoneyLiveInput(inp));
+        inp.addEventListener('blur', () => {
+          inp.value = formatPeMoneyValue(inp.value);
+          updateParametrosEnviosSimulator();
+        });
+      });
       sec?.addEventListener('input', updateParametrosEnviosSimulator);
       sec?.addEventListener('change', updateParametrosEnviosSimulator);
     }
