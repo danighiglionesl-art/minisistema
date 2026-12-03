@@ -41919,11 +41919,11 @@ function initApp() {
           return `
             <tr>
               <td><span class="badge badge--gold">${escapeHtml(EST_PV_LABELS[p.pv] || `PV ${p.pv}`)}</span></td>
-              <td class="text-right">${p.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(p.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(avgPvDay)}</td>
-              <td class="text-right" style="color: var(--gold-light); font-weight: 700;">$ ${formatArs(proyPvMes)}</td>
-              <td class="text-right">${pct}%</td>
+              <td class="num-col text-right">${p.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(p.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(avgPvDay)}</td>
+              <td class="num-col text-right" style="color: var(--gold-light); font-weight: 700;">$ ${formatArs(proyPvMes)}</td>
+              <td class="num-col text-right">${pct}%</td>
             </tr>
           `;
         })
@@ -41942,10 +41942,10 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(g.label)}</strong></td>
-              <td class="text-right">${g.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(g.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(promDia)}</td>
-              <td class="text-right">$ ${formatArs(ticketProm)}</td>
+              <td class="num-col text-right">${g.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(g.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(promDia)}</td>
+              <td class="num-col text-right">$ ${formatArs(ticketProm)}</td>
             </tr>
           `;
         })
@@ -42094,12 +42094,12 @@ function initApp() {
               <td>${badgeHtml}</td>
               <td><strong>${escapeHtml(p.n)}</strong></td>
               <td><div class="price-cell-stack"><span>${escapeHtml(rubroName)}</span><span class="price-neto-val">${escapeHtml(marcaName)}</span></div></td>
-              <td class="text-right"><strong>${p.unidades.toLocaleString('es-AR')}</strong></td>
-              <td class="text-right">${promDiarioUnid.toLocaleString('es-AR')} / día</td>
-              <td class="text-right"><strong>$ ${formatArs(p.facturado)}</strong></td>
-              <td class="text-right">$ ${formatArs(p.costo)}</td>
-              <td class="text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(p.ganancia)}</td>
-              <td class="text-right">${partPct}</td>
+              <td class="num-col text-right"><strong>${p.unidades.toLocaleString('es-AR')}</strong></td>
+              <td class="num-col text-right">${promDiarioUnid.toLocaleString('es-AR')} / día</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(p.facturado)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(p.costo)}</td>
+              <td class="num-col text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(p.ganancia)}</td>
+              <td class="num-col text-right">${partPct}</td>
             </tr>
           `;
         })
@@ -42161,11 +42161,11 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(r.medio)}</strong></td>
-              <td class="text-right">${r.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(r.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(promDiario)}</td>
-              <td class="text-right">$ ${formatArs(ticketProm)}</td>
-              <td class="text-right"><span class="badge badge--gold">${pct}%</span></td>
+              <td class="num-col text-right">${r.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(r.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(promDiario)}</td>
+              <td class="num-col text-right">$ ${formatArs(ticketProm)}</td>
+              <td class="num-col text-right"><span class="badge badge--gold">${pct}%</span></td>
             </tr>
           `;
         })
@@ -42351,13 +42351,13 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(r.name)}</strong></td>
-              <td class="text-right">${r.artsCount.toLocaleString('es-AR')} art. (${r.unidades.toLocaleString('es-AR')} u.)</td>
-              <td class="text-right">$ ${formatArs(r.costoTotal)}</td>
-              <td class="text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
-              <td class="text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(r.ganancia)}</td>
-              <td class="text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
-              <td class="text-right"><span class="badge badge--green">${r.margenVentaPct.toFixed(1)}%</span></td>
-              <td class="text-right">${partGan}%</td>
+              <td class="num-col text-right">${r.artsCount.toLocaleString('es-AR')} art. (${r.unidades.toLocaleString('es-AR')} u.)</td>
+              <td class="num-col text-right">$ ${formatArs(r.costoTotal)}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
+              <td class="num-col text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(r.ganancia)}</td>
+              <td class="num-col text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
+              <td class="num-col text-right"><span class="badge badge--green">${r.margenVentaPct.toFixed(1)}%</span></td>
+              <td class="num-col text-right">${partGan}%</td>
             </tr>
           `;
         })
@@ -42662,13 +42662,13 @@ function initApp() {
             return `
               <tr>
                 <td><strong>${escapeHtml(r.label)}</strong></td>
-                <td class="text-right">${r.tickets.toLocaleString('es-AR')}</td>
-                <td class="text-right">$ ${formatArs(r.costoTotal)}</td>
-                <td class="text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
-                <td class="text-right" style="color:var(--success); font-weight:800;">$ ${formatArs(r.ganancia)}</td>
-                <td class="text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
-                <td class="text-right"><span class="badge badge--green">${r.margenPct.toFixed(1)}%</span></td>
-                <td class="text-right">${part}%</td>
+                <td class="num-col text-right">${r.tickets.toLocaleString('es-AR')}</td>
+                <td class="num-col text-right">$ ${formatArs(r.costoTotal)}</td>
+                <td class="num-col text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
+                <td class="num-col text-right" style="color:var(--success); font-weight:800;">$ ${formatArs(r.ganancia)}</td>
+                <td class="num-col text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
+                <td class="num-col text-right"><span class="badge badge--green">${r.margenPct.toFixed(1)}%</span></td>
+                <td class="num-col text-right">${part}%</td>
               </tr>
             `;
           })
@@ -42892,12 +42892,12 @@ function initApp() {
                 <strong>${escapeHtml(r.label)}</strong>
                 ${isSel ? '<span class="badge badge--gold" style="margin-left:0.4rem;">Seleccionado</span>' : ''}
               </td>
-              <td class="text-right">$ ${formatArs(r.venta)}</td>
-              <td class="text-right">$ ${formatArs(r.costo)}</td>
-              <td class="text-right" style="color:var(--green-ok); font-weight:700;">$ ${formatArs(r.bruta)}</td>
-              <td class="text-right" style="color:var(--red-danger); font-weight:700;">- $ ${formatArs(r.gastos)} <span class="art-sub-meta">(${r.gastosCount})</span></td>
-              <td class="text-right" style="color:${r.neta < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)'}; font-weight:800; font-size:0.96rem;">$ ${formatArs(r.neta)}</td>
-              <td class="text-right"><span class="badge ${r.neta < -0.009 ? 'badge--danger' : 'badge--green'}">${r.pctNeta.toFixed(2)}%</span></td>
+              <td class="num-col text-right">$ ${formatArs(r.venta)}</td>
+              <td class="num-col text-right">$ ${formatArs(r.costo)}</td>
+              <td class="num-col text-right" style="color:var(--green-ok); font-weight:700;">$ ${formatArs(r.bruta)}</td>
+              <td class="num-col text-right" style="color:var(--red-danger); font-weight:700;">- $ ${formatArs(r.gastos)} <span class="art-sub-meta">(${r.gastosCount})</span></td>
+              <td class="num-col text-right" style="color:${r.neta < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)'}; font-weight:800; font-size:0.96rem;">$ ${formatArs(r.neta)}</td>
+              <td class="num-col text-right"><span class="badge ${r.neta < -0.009 ? 'badge--danger' : 'badge--green'}">${r.pctNeta.toFixed(2)}%</span></td>
             </tr>
           `;
         })
@@ -42919,7 +42919,7 @@ function initApp() {
               <td><strong>${escapeHtml(formatPeriodoImputadoLabel(g.periodoImputado))}</strong></td>
               <td>${escapeHtml(g.beneficiario)}${g.comprobanteRef ? ` <span class="art-sub-meta">(${escapeHtml(g.comprobanteRef)})</span>` : ''}</td>
               <td>${escapeHtml(g.concepto || '—')}</td>
-              <td class="text-right"><strong style="color:var(--red-danger);">- $ ${formatArs(g.importe)}</strong></td>
+              <td class="num-col text-right"><strong style="color:var(--red-danger);">- $ ${formatArs(g.importe)}</strong></td>
             </tr>
           `)
           .join('');
