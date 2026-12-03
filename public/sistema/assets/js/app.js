@@ -318,7 +318,9 @@ const ALL_SYSTEM_MODULES = [
       'sec-menu-appcadi',
       'sec-appcadi-detail',
       'sec-menu-campo-directo',
-      'sec-campo-directo-workspace'
+      'sec-campo-directo-workspace',
+      'sec-menu-alertahater',
+      'sec-alertahater-detail'
     ],
     submodules: [
       { key: 'mega_sistemas:reikionline', label: 'ReikiOnLine', selector: '#ms-megasistemas-grid [data-mega-sub="reikionline"]', sections: ['sec-menu-reikionline', 'sec-reikionline-detail'] },
@@ -326,7 +328,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mega_sistemas:doncontador', label: 'Don Contador', selector: '#ms-megasistemas-grid [data-mega-sub="doncontador"]', sections: ['sec-menu-doncontador', 'sec-doncontador-detail'] },
       { key: 'mega_sistemas:bibliotecaroncedo', label: 'Biblioteca Roncedo', selector: '#ms-megasistemas-grid [data-mega-sub="bibliotecaroncedo"]', sections: ['sec-menu-bibliotecaroncedo', 'sec-bibliotecaroncedo-detail'] },
       { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] },
-      { key: 'mega_sistemas:campodirecto', label: 'Campo Directo', selector: '#ms-megasistemas-grid [data-mega-sub="campodirecto"]', sections: ['sec-menu-campo-directo', 'sec-campo-directo-workspace'] }
+      { key: 'mega_sistemas:campodirecto', label: 'Campo Directo', selector: '#ms-megasistemas-grid [data-mega-sub="campodirecto"]', sections: ['sec-menu-campo-directo', 'sec-campo-directo-workspace'] },
+      { key: 'mega_sistemas:alertahater', label: 'ALERTAhater', selector: '#ms-megasistemas-grid [data-mega-sub="alertahater"]', sections: ['sec-menu-alertahater', 'sec-alertahater-detail'] }
     ]
   },
   {
@@ -1412,7 +1415,7 @@ function loadCustomUsersIntoDirectory() {
       }
       if (!ADMIN_DIRECTORY[uKey]) {
         ADMIN_DIRECTORY[uKey] = {
-          username: uKey,
+          username: p.username || uKey,
           pass: p.pass || '',
           name: p.name || uKey,
           vendedor: p.vendedor || uKey.toUpperCase(),
@@ -1426,6 +1429,7 @@ function loadCustomUsersIntoDirectory() {
         };
         return;
       }
+      if (p.username) ADMIN_DIRECTORY[uKey].username = p.username;
       if (p.name) ADMIN_DIRECTORY[uKey].name = p.name;
       if (p.vendedor) ADMIN_DIRECTORY[uKey].vendedor = p.vendedor;
       if (p.branch) ADMIN_DIRECTORY[uKey].branch = p.branch;
@@ -1452,11 +1456,12 @@ function saveCustomUserOverride(username, patch) {
     const parsed = raw ? JSON.parse(raw) : {};
     const uKey = String(username || '').toLowerCase();
     if (!uKey) return;
+    const exactUName = String(patch.username || '').trim() || String(username || '').trim() || uKey;
     if (!ADMIN_DIRECTORY[uKey]) {
       ADMIN_DIRECTORY[uKey] = {
-        username: uKey,
+        username: exactUName,
         pass: patch.pass || '',
-        name: patch.name || uKey,
+        name: patch.name || exactUName,
         vendedor: patch.vendedor || uKey.toUpperCase(),
         role: normalizeErpUserRole(patch.role, uKey),
         branch: patch.branch || ACTIVE_BRAND.defaultBranch || 'Casa Central',
@@ -1525,11 +1530,12 @@ async function syncUsersFromServer() {
     });
     for (const [uKey, srv] of Object.entries(json.users)) {
       if (!srv) continue;
+      const exactSrvUsername = String(srv.username || '').trim() || uKey;
       if (!ADMIN_DIRECTORY[uKey]) {
         ADMIN_DIRECTORY[uKey] = {
-          username: uKey,
+          username: exactSrvUsername,
           pass: srv.pass || '',
-          name: srv.name || uKey,
+          name: srv.name || exactSrvUsername,
           vendedor: srv.vendedor || uKey.toUpperCase(),
           role: normalizeErpUserRole(srv.role, uKey),
           branch: srv.branch || ACTIVE_BRAND.defaultBranch,
@@ -1542,6 +1548,7 @@ async function syncUsersFromServer() {
       }
       const newHash = srv.pass ? await sha256Hex(`cn-erp-2026:${uKey}:${srv.pass}`) : ADMIN_DIRECTORY[uKey].hash;
       saveCustomUserOverride(uKey, {
+        username: exactSrvUsername,
         name: srv.name || ADMIN_DIRECTORY[uKey].name,
         vendedor: srv.vendedor || ADMIN_DIRECTORY[uKey].vendedor,
         role: normalizeErpUserRole(srv.role || ADMIN_DIRECTORY[uKey].role, uKey),
@@ -1562,6 +1569,7 @@ async function syncUsersFromServer() {
       if (ADMIN_DIRECTORY[currKey]) {
         const rec = ADMIN_DIRECTORY[currKey];
         STATE.currentUser = Object.assign({}, STATE.currentUser, {
+          username: rec.username || STATE.currentUser.username,
           name: rec.name,
           vendedor: rec.vendedor,
           role: normalizeErpUserRole(rec.role, currKey),
@@ -37198,9 +37206,10 @@ function initApp() {
     const subEl = document.getElementById('admin-edit-user-sub');
     const roleInp = document.getElementById('admin-edit-role');
 
+    const displayUsername = isCreatingNew ? '' : (rec.username || uKey);
     if (hiddenUserEl) hiddenUserEl.value = isCreatingNew ? '' : uKey;
     if (userInpEl) {
-      userInpEl.value = isCreatingNew ? '' : uKey;
+      userInpEl.value = displayUsername;
       userInpEl.readOnly = isTargetPrimary;
     }
 
@@ -37229,7 +37238,7 @@ function initApp() {
       setAdminEditorAvatarState('', 'U');
       renderAdminModulesCheckboxes(STANDARD_DEFAULT_MODULE_KEYS, false);
     } else {
-      if (headingEl) headingEl.textContent = `✏️ Editando a ${rec.name} (@${uKey})`;
+      if (headingEl) headingEl.textContent = `✏️ Editando a ${rec.name} (@${displayUsername})`;
       if (subEl) {
         subEl.textContent = isTargetPrimary
           ? 'Administrador Principal del Sistema (acceso total a todos los módulos y submódulos)'
@@ -37589,12 +37598,13 @@ function initApp() {
     }
     if (!serverSaveOk) return;
 
-    if (existingUsername && existingUsername !== targetUsername) {
-      removeOrRenameCustomUserKey(existingUsername, targetUsername);
+    const targetUsernameKey = targetUsername.toLowerCase();
+    if (existingUsername && existingUsername !== targetUsernameKey) {
+      removeOrRenameCustomUserKey(existingUsername, targetUsernameKey);
     }
 
-    const newHash = await sha256Hex(`cn-erp-2026:${targetUsername}:${pass}`);
-    saveCustomUserOverride(targetUsername, {
+    const newHash = await sha256Hex(`cn-erp-2026:${targetUsernameKey}:${pass}`);
+    saveCustomUserOverride(targetUsernameKey, {
       username: targetUsername,
       name,
       role,
@@ -37607,8 +37617,9 @@ function initApp() {
       modules: finalModules
     });
 
-    if (STATE.currentUser && String(STATE.currentUser.username).toLowerCase() === targetUsername) {
+    if (STATE.currentUser && String(STATE.currentUser.username).toLowerCase() === targetUsernameKey) {
       STATE.currentUser = Object.assign({}, STATE.currentUser, {
+        username: targetUsername,
         name,
         role,
         whatsapp,
