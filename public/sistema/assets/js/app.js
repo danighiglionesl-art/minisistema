@@ -61885,7 +61885,6 @@ function initApp() {
   function renderDetalleCtaCteView() {
     const tbody = document.getElementById('det-ctacte-tbody');
     const tfoot = document.getElementById('det-ctacte-tfoot');
-    const statusEl = document.getElementById('det-ctacte-status-msg');
     const btnImputarCreditos = document.getElementById('btn-det-ctacte-imputar-creditos');
     if (!tbody) return;
 
@@ -61924,7 +61923,6 @@ function initApp() {
         elPend.style.color = '';
       }
       if (elPendSub) elPendSub.textContent = 'Saldo total actual del cliente: $ 0,00';
-      if (statusEl) statusEl.textContent = 'Seleccioná un cliente para visualizar la composición de su cuenta corriente.';
       DET_CTACTE_STATE.lastRenderedRows = [];
       DET_CTACTE_STATE.lastSummary = null;
       return;
@@ -62076,10 +62074,6 @@ function initApp() {
       desdeIso || hastaIso
         ? `Período: ${desdeIso ? formatMovDateToAr(desdeIso) : 'Inicio'} al ${hastaIso ? formatMovDateToAr(hastaIso) : 'Hoy'}`
         : 'Período: Histórico completo';
-
-    if (statusEl) {
-      statusEl.textContent = `${isHist ? 'Detalle Cta. Cte. Histórico (Imputación de Pagos)' : 'Detalle Cta. Cte. Actual (Adeudados y por Imputar)'} · ${client.nombre} · ${rangeLabel} · Mostrando ${displayRows.length} de ${allComposition.length} comprobante(s)`;
-    }
 
     DET_CTACTE_STATE.lastRenderedRows = displayRows;
     DET_CTACTE_STATE.lastSummary = {
