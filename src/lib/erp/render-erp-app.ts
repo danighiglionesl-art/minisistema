@@ -460,6 +460,7 @@ export function renderErpHtmlResponse(params: {
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/appcadi-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
+      extraScripts.push(`/sistema/assets/js/alertahater-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/club-fidel-module.js?v=${assetVer}`);
     }
     if (hasMod("mega_sistemas")) {
@@ -497,6 +498,13 @@ export function renderErpHtmlResponse(params: {
       hasMod("campodirecto")
     ) {
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
+    }
+    if (
+      hasExactOrUnscoped("mega_sistemas", "alertahater") ||
+      hasMod("alertahater") ||
+      hasMod("alerta_hater")
+    ) {
+      extraScripts.push(`/sistema/assets/js/alertahater-module.js?v=${assetVer}`);
     }
     if (hasMod("minisistema_medida")) {
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
