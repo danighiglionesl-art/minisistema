@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
+  compactCatalogInDb,
   getTenantDoc,
   getTenantDocGzippedSnapshot,
   listCatalogDeltas,
@@ -128,8 +129,10 @@ export function applyCatalogDeltas(
   return out;
 }
 
-const AUTO_COMPACT_DELTA_THRESHOLD = 120;
-const AUTO_COMPACT_POS_THRESHOLD = 40;
+const AUTO_COMPACT_DELTA_THRESHOLD = 450;
+const AUTO_COMPACT_POS_THRESHOLD = 150;
+const CATALOG_COMPACT_COOLDOWN_MS = 3 * 60_000;
+const lastCatalogCompactAttemptAt = new Map<string, number>();
 const inFlightCatalogCompactions = new Map<
   string,
   Promise<{ rev: number; compactedDeltas: number; compactedPosEvents: number }>
@@ -141,12 +144,21 @@ async function compactMergedCatalogSnapshot(
   maxDeltaRev: number,
   maxStockEvId: number,
   actor = "system",
-  action = "compact_catalog_deltas"
+  action = "compact_catalog_deltas",
+  forceRun = false
 ): Promise<{ rev: number; compactedDeltas: number; compactedPosEvents: number }> {
   const key = tenant.db_schema;
+  const nowMs = Date.now();
+  if (!forceRun) {
+    const lastAttempt = lastCatalogCompactAttemptAt.get(key) || 0;
+    if (nowMs - lastAttempt < CATALOG_COMPACT_COOLDOWN_MS) {
+      return { rev: 0, compactedDeltas: 0, compactedPosEvents: 0 };
+    }
+  }
   const existing = inFlightCatalogCompactions.get(key);
   if (existing) return existing;
 
+  lastCatalogCompactAttemptAt.set(key, nowMs);
   const work = (async () => {
     const arts = Array.isArray(mergedDb.articulos) ? mergedDb.articulos : [];
     const consolidatedDoc: AnyObj = {
@@ -161,6 +173,27 @@ async function compactMergedCatalogSnapshot(
       lastModifiedBy: mergedDb.lastModifiedBy || actor,
       lastAction: mergedDb.lastAction || action,
     };
+
+    const inDbRes = await compactCatalogInDb(tenant, {
+      fullMergedPayload: consolidatedDoc,
+      expectedMaxDeltaRev: maxDeltaRev,
+      expectedMaxPosId: maxStockEvId,
+      actor,
+      action,
+    });
+
+    if (!inDbRes.unsupported) {
+      if (!inDbRes.skipped && inDbRes.rev > 0) {
+        fullCatalogGzipCache.delete(key);
+        storeGzipCache.delete(key);
+      }
+      return {
+        rev: inDbRes.rev,
+        compactedDeltas: inDbRes.compactedDeltas,
+        compactedPosEvents: inDbRes.compactedPosEvents,
+      };
+    }
+
     const saved = await putTenantDoc(
       tenant,
       "catalog_db",
@@ -503,7 +536,7 @@ export async function handleErpCatalog(
       }
       if (acceptEnc.includes("gzip")) {
         const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), { level: 4 });
-        if (!compactedResult) {
+        if (!compactedResult || !compactedResult.rev) {
           fullCatalogGzipCache.set(fullCacheKey, {
             rev,
             maxDeltaRev,
@@ -817,7 +850,8 @@ export async function handleErpCatalog(
         maxExistingDeltaRev,
         maxStockEvId,
         actor,
-        "compact_catalog_deltas"
+        "compact_catalog_deltas",
+        true
       );
       return NextResponse.json({
         ok: true,

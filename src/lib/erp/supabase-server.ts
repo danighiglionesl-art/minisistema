@@ -1342,6 +1342,142 @@ export async function markCatalogDeltasCompacted(
   return Number(data || 0);
 }
 
+export async function tryClaimCompactionLease(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  docKey: string,
+  ttlSeconds = 180
+): Promise<boolean> {
+  try {
+    const sb = await getTenantDataSupabase(tenant);
+    const { data, error } = await sb.rpc("erp_try_claim_compaction", {
+      p_schema: tenant.db_schema,
+      p_doc_key: docKey,
+      p_ttl_seconds: ttlSeconds,
+    });
+    if (error) {
+      // Si es un tenant con Supabase externo sin la función, permitir una sola ejecución local
+      if (/erp_try_claim_compaction/i.test(error.message || "")) return true;
+      return false;
+    }
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
+export async function compactCatalogInDb(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  params: {
+    fullMergedPayload?: unknown;
+    expectedMaxDeltaRev?: number;
+    expectedMaxPosId?: number;
+    actor?: string;
+    action?: string;
+  }
+): Promise<{
+  ok: boolean;
+  skipped: boolean;
+  unsupported?: boolean;
+  rev: number;
+  compactedDeltas: number;
+  compactedPosEvents: number;
+}> {
+  const actor = params.actor || "system";
+  const action = params.action || "auto_compact_deltas";
+  const sb = await getTenantDataSupabase(tenant);
+  const { data, error } = await sb.rpc("erp_compact_catalog_in_db", {
+    p_schema: tenant.db_schema,
+    p_actor: actor,
+    p_action: action,
+  });
+
+  if (error) {
+    if (/erp_compact_catalog_in_db/i.test(error.message || "")) {
+      return {
+        ok: false,
+        skipped: false,
+        unsupported: true,
+        rev: 0,
+        compactedDeltas: 0,
+        compactedPosEvents: 0,
+      };
+    }
+    throw new Error(
+      `Error compactando catalog_db (${tenant.db_schema}): ${error.message}`
+    );
+  }
+
+  const row = (data || {}) as {
+    ok?: boolean;
+    skipped?: boolean;
+    rev?: number;
+    updated_at?: string;
+    max_delta_rev?: number;
+    max_pos_id?: number;
+    compacted_deltas?: number;
+    compacted_pos?: number;
+  };
+
+  if (row.skipped) {
+    return {
+      ok: true,
+      skipped: true,
+      rev: Number(row.rev || 0),
+      compactedDeltas: 0,
+      compactedPosEvents: 0,
+    };
+  }
+
+  const rev = Number(row.rev || 0);
+  const updatedAt = String(row.updated_at || new Date().toISOString());
+  const compactedDeltas = Number(row.compacted_deltas || 0);
+  const compactedPosEvents = Number(row.compacted_pos || 0);
+
+  statusMemoryCache.delete(tenant.db_schema);
+  const cacheKey = `${tenant.db_schema}:catalog_db`;
+
+  if (
+    rev > 0 &&
+    params.fullMergedPayload !== undefined &&
+    Number(row.max_delta_rev || 0) === Number(params.expectedMaxDeltaRev || 0) &&
+    Number(row.max_pos_id || 0) === Number(params.expectedMaxPosId || 0)
+  ) {
+    const useL2 = isUsingPlatformStorage(tenant);
+    const gzBuf = useL2
+      ? zlib.gzipSync(Buffer.from(JSON.stringify(params.fullMergedPayload), "utf8"), {
+          level: 4,
+        })
+      : undefined;
+    docMemoryCache.set(cacheKey, {
+      payload: params.fullMergedPayload,
+      gzBuf,
+      rev,
+      updatedAt,
+      checkedAt: Date.now(),
+    });
+    if (useL2 && gzBuf) {
+      await uploadGzipToStorageBounded(
+        sb,
+        tenant.db_schema,
+        "catalog_db",
+        rev,
+        gzBuf,
+        3_500
+      );
+    }
+  } else {
+    docMemoryCache.delete(cacheKey);
+  }
+
+  return {
+    ok: Boolean(row.ok),
+    skipped: false,
+    rev,
+    compactedDeltas,
+    compactedPosEvents,
+  };
+}
+
 /**
  * Validación unificada Backend (tenant + permisos granulares del usuario en users_db):
  * - @danielg (Administrador General) siempre tiene acceso total.

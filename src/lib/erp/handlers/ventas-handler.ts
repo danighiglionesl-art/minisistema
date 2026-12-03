@@ -1,3 +1,4 @@
+import zlib from "node:zlib";
 import { NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
@@ -10,6 +11,7 @@ import {
   markPosEventsCompacted,
   patchTenantDocKeys,
   putTenantDoc,
+  tryClaimCompactionLease,
   upsertTenantUserInDb,
   type ErpPosEventRecord,
 } from "../supabase-server";
@@ -18,7 +20,13 @@ import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 
 type AnyObj = Record<string, any>;
 
-const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 40;
+const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 200;
+const VENTAS_COMPACT_COOLDOWN_MS = 3 * 60_000;
+const lastVentasCompactAttemptAt = new Map<string, number>();
+const fullVentasGzipCache = new Map<
+  string,
+  { rev: number; maxEvId: number; gzBuf: Buffer }
+>();
 const inFlightVentasCompactions = new Map<
   string,
   Promise<{ rev: number; compactedPosEvents: number }>
@@ -35,10 +43,20 @@ async function compactMergedVentasSnapshot(
     return { rev: 0, compactedPosEvents: 0 };
   }
   const key = tenant.db_schema;
+  const nowMs = Date.now();
+  const lastAttempt = lastVentasCompactAttemptAt.get(key) || 0;
+  if (nowMs - lastAttempt < VENTAS_COMPACT_COOLDOWN_MS) {
+    return { rev: 0, compactedPosEvents: 0 };
+  }
   const existing = inFlightVentasCompactions.get(key);
   if (existing) return existing;
 
+  lastVentasCompactAttemptAt.set(key, nowMs);
   const work = (async () => {
+    const claimed = await tryClaimCompactionLease(tenant, "ventas_db", 180);
+    if (!claimed) {
+      return { rev: 0, compactedPosEvents: 0 };
+    }
     const nowIso = new Date().toISOString();
     const consolidatedDoc: AnyObj = {
       ...mergedDb,
@@ -57,6 +75,7 @@ async function compactMergedVentasSnapshot(
       maxPendingEvId,
       "ventas"
     );
+    fullVentasGzipCache.delete(key);
     return { rev: saved.rev, compactedPosEvents };
   })();
 
@@ -414,26 +433,51 @@ export async function handleErpVentas(
 
   if (req.method === "GET") {
     const getAction = (req.nextUrl.searchParams.get("action") || "").trim();
+    const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
     const [docRes, pendingEvents] = await Promise.all([
       getTenantDoc<AnyObj>(tenant, "ventas_db", fallback),
       listPendingPosEvents(tenant, "ventas"),
     ]);
-    const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
     const maxPendingEvId = pendingEvents.reduce(
       (mx, ev) => Math.max(mx, Number(ev.id || 0)),
       0
     );
+
+    if (!getAction && acceptEnc.includes("gzip")) {
+      const cachedGz = fullVentasGzipCache.get(tenant.db_schema);
+      if (
+        cachedGz &&
+        cachedGz.rev === docRes.rev &&
+        cachedGz.maxEvId === maxPendingEvId &&
+        pendingEvents.length < AUTO_COMPACT_VENTAS_POS_THRESHOLD
+      ) {
+        return new NextResponse(new Uint8Array(cachedGz.gzBuf), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Encoding": "gzip",
+            "Content-Length": String(cachedGz.gzBuf.byteLength),
+            Vary: "Accept-Encoding",
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
+    }
+
+    const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
+    let compactedRev = 0;
     if (
       maxPendingEvId > 0 &&
       pendingEvents.length >= AUTO_COMPACT_VENTAS_POS_THRESHOLD
     ) {
-      await compactMergedVentasSnapshot(
+      const cRes = await compactMergedVentasSnapshot(
         tenant,
         db,
         maxPendingEvId,
         "system",
         "auto_compact_pos_events"
       ).catch(() => null);
+      compactedRev = Number(cRes?.rev || 0);
     }
 
     if (getAction === "cierres" || getAction === "fondos") {
@@ -525,10 +569,34 @@ export async function handleErpVentas(
       });
     }
 
+    if (!getAction && acceptEnc.includes("gzip")) {
+      const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), {
+        level: 4,
+      });
+      if (!compactedRev) {
+        fullVentasGzipCache.set(tenant.db_schema, {
+          rev: docRes.rev,
+          maxEvId: maxPendingEvId,
+          gzBuf,
+        });
+      }
+      return new NextResponse(new Uint8Array(gzBuf), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Encoding": "gzip",
+          "Content-Length": String(gzBuf.byteLength),
+          Vary: "Accept-Encoding",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      });
+    }
+
     return jsonResponseMaybeGzip(req, db);
   }
 
   if (req.method === "POST") {
+    fullVentasGzipCache.delete(tenant.db_schema);
     const payload = ((await req.json().catch(() => null)) || null) as AnyObj | null;
     if (!payload || typeof payload !== "object") {
       return NextResponse.json(
