@@ -808,8 +808,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-arsonex.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-2",
@@ -825,8 +825,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-atranex-90-wg.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-3",
@@ -842,8 +842,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "BARBECHO, SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-bender.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-4",
@@ -859,8 +859,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "CEREALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-bromotril.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-5",
@@ -876,8 +876,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "BARBECHO",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-burner-40.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-6",
@@ -893,8 +893,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, MANÍ, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-clin-33-ce.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-7",
@@ -910,8 +910,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "CEREALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-clopix.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-8",
@@ -927,8 +927,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "TRIGO",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-diflanil.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-9",
@@ -944,8 +944,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "FRUTALES, SOJA, FORESTALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-galigan.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-10",
@@ -961,8 +961,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "GIRASOL",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-legacy.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-11",
@@ -978,8 +978,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-mayoral.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-12",
@@ -995,8 +995,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-mesoflex.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-13",
@@ -1012,8 +1012,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "HORTALIZAS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-oxalis.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-14",
@@ -1029,8 +1029,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "TRIGO, CEBADA, SOJA, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-paramer.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-15",
@@ -1046,8 +1046,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "TRIGO",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-pinxit.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-16",
@@ -1063,8 +1063,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "BARBECHO, CONTROL TOTAL",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-polaris-acc.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-17",
@@ -1080,8 +1080,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-rainbow.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-18",
@@ -1097,8 +1097,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-saramax.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-19",
@@ -1114,8 +1114,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "DESECANTE",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-secafol.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-20",
@@ -1131,8 +1131,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "CULTIVOS EXTENSIVOS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-sullivan-50-sc.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-21",
@@ -1148,8 +1148,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-tailwind-max.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-22",
@@ -1165,8 +1165,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-terbutrex.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-23",
@@ -1182,8 +1182,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "BARBECHO, SOJA, MAÍZ, TRIGO",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-veltroma.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-24",
@@ -1199,8 +1199,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-acierto.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-25",
@@ -1216,8 +1216,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-metolagan.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-26",
@@ -1233,8 +1233,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "PASTURAS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-paso-24-sc.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-27",
@@ -1250,8 +1250,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-trifluralina-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-28",
@@ -1267,8 +1267,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "ALGODÓN, FRUTALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-diuron-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-29",
@@ -1284,8 +1284,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "CEREALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-fluroxipir-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-30",
@@ -1301,8 +1301,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-flurocloridona-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-31",
@@ -1318,8 +1318,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "CAÑA DE AZÚCAR",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-ametrina-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-32",
@@ -1335,8 +1335,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-cletodim-adama.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-33",
@@ -1352,8 +1352,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "TRIGO",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-diflufenican-50.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-34",
@@ -1369,8 +1369,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, FRUTALES, HORTALIZAS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-acaristop.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-35",
@@ -1386,8 +1386,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-boomer.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-36",
@@ -1403,8 +1403,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "ARROZ, HORTALIZAS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-cartado.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-37",
@@ -1420,8 +1420,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "FRUTALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-cormoran.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-38",
@@ -1437,8 +1437,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-eminent.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-39",
@@ -1454,8 +1454,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-galil.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-40",
@@ -1471,8 +1471,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-seizer.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-41",
@@ -1488,8 +1488,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "FRUTALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-suprathion.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-42",
@@ -1505,8 +1505,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA, MAÍZ",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-zariva.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-43",
@@ -1522,8 +1522,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "ALGODÓN, HORTALIZAS",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-polo.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-44",
@@ -1539,8 +1539,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "SOJA",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-avatar.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-45",
@@ -1556,8 +1556,8 @@
       "activo": true,
       "dosisRecomendada": "",
       "cultivosDestino": "HORTALIZAS, FRUTALES",
-      "imagenUrl": "",
-      "imagenSource": ""
+      "imagenUrl": "https://campodirecto.ar/images/products/adama-count.png",
+      "imagenSource": "oficial"
     },
     {
       "id": "ins-46",
