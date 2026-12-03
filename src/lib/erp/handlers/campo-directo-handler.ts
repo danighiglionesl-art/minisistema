@@ -579,6 +579,7 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
             usuario: prodUser || prev.usuario || "",
             passwordHash: prod.passwordHash || prev.passwordHash,
             authProvider: prod.authProvider || prev.authProvider || "local",
+            avatarUrl: String(prod.avatarUrl || prev.avatarUrl || "").trim(),
             email: prodEmail || prev.email || "",
             cuit: String(prod.cuit || prev.cuit || "").trim(),
             razonSocial: String(prod.razonSocial || prev.razonSocial || "").trim().toUpperCase(),

@@ -128,6 +128,7 @@ export interface CampoDirectoProductorRecord {
   validadoAfip: boolean;
   estado?: "ACTIVO" | "INACTIVO";
   observaciones?: string;
+  avatarUrl?: string;
   establecimientos: CampoDirectoEstablecimientoRecord[];
   createdAt: string;
   updatedAt?: string;
