@@ -1,7 +1,9 @@
+export type CampoDirectoRubro = "Insumos" | "Semillas";
+
 export interface CampoDirectoItemCotizacion {
   productoId: string;
   nombre: string;
-  categoria: "HERBICIDAS" | "FUNGICIDAS" | "INSECTICIDAS" | "COADYUVANTES" | "SEMILLAS" | "FERTILIZANTES";
+  categoria: string;
   dosis: string;
   cantidad: number;
   unidad: string;
@@ -40,8 +42,9 @@ export interface CampoDirectoCotizacionRecord {
 
 export interface CampoDirectoProductoRecord {
   id: string;
+  rubro: CampoDirectoRubro;
   nombre: string;
-  categoria: "HERBICIDAS" | "FUNGICIDAS" | "INSECTICIDAS" | "COADYUVANTES" | "SEMILLAS" | "FERTILIZANTES";
+  categoria: string;
   principioActivo: string;
   formulacion: string;
   empresaId: string;
@@ -51,15 +54,28 @@ export interface CampoDirectoProductoRecord {
   activo: boolean;
   dosisRecomendada?: string;
   cultivosDestino?: string;
+  cultivoSemilla?: string;
+  tecnologia?: string;
+  caracteristicas?: string;
+  imagenUrl?: string;
+  imagenSource?: "oficial" | "web" | "upload" | "";
 }
 
 export interface CampoDirectoEmpresaRecord {
   id: string;
   nombre: string;
+  razonSocial?: string;
+  rubroPrincipal: CampoDirectoRubro;
   cuit: string;
   contacto: string;
   telefono: string;
   email: string;
+  direccion?: string;
+  localidad?: string;
+  provincia?: string;
+  usuario: string;
+  claveActiva: string;
+  fechaAlta?: string;
   activo: boolean;
   productosCount?: number;
   logoUrl?: string;
