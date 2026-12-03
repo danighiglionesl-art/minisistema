@@ -4,8 +4,8 @@ import {
   handleCampoDirectoPost,
 } from "@/lib/erp/handlers/campo-directo-handler";
 import {
+  ensureBaseMiniSistemaTenant,
   getTenantBySlug,
-  resolveActiveTenantFromRequest,
 } from "@/lib/erp/tenant-service";
 
 export const dynamic = "force-dynamic";
@@ -21,20 +21,21 @@ export async function OPTIONS() {
   });
 }
 
+async function resolveCampoDirectoTenant(req: NextRequest) {
+  const forcedSlug = (req.nextUrl.searchParams.get("tenant") || "").trim().toLowerCase();
+  if (forcedSlug && forcedSlug !== "minisistema") {
+    const custom = await getTenantBySlug(forcedSlug);
+    if (custom) return custom;
+  }
+  return ensureBaseMiniSistemaTenant();
+}
+
 export async function GET(req: NextRequest) {
-  const forcedSlug = req.nextUrl.searchParams.get("tenant") || "";
-  const tenant = forcedSlug
-    ? (await getTenantBySlug(forcedSlug)) ||
-      (await resolveActiveTenantFromRequest(req))
-    : await resolveActiveTenantFromRequest(req);
+  const tenant = await resolveCampoDirectoTenant(req);
   return handleCampoDirectoGet(req, tenant);
 }
 
 export async function POST(req: NextRequest) {
-  const forcedSlug = req.nextUrl.searchParams.get("tenant") || "";
-  const tenant = forcedSlug
-    ? (await getTenantBySlug(forcedSlug)) ||
-      (await resolveActiveTenantFromRequest(req))
-    : await resolveActiveTenantFromRequest(req);
+  const tenant = await resolveCampoDirectoTenant(req);
   return handleCampoDirectoPost(req, tenant);
 }

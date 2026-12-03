@@ -283,7 +283,10 @@
      API CALLS
      -------------------------------------------------------------------------- */
   function fetchCampoDirectoData(callback) {
-    fetch('/api/campo-directo', { cache: 'no-store' })
+    fetch('/api/campo-directo?_t=' + Date.now(), {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    })
       .then(function (res) { return res.json(); })
       .then(function (res) {
         if (res && res.success && res.data) {
@@ -499,12 +502,13 @@
       topbarModInd.hidden = false;
     }
 
-    if (!STATE.loaded) {
-      renderWorkspace();
-      fetchCampoDirectoData(renderWorkspace);
-    } else {
-      renderWorkspace();
-    }
+    renderWorkspace();
+    fetchCampoDirectoData(function () {
+      var activeWs = document.getElementById('sec-campo-directo-workspace');
+      if (activeWs && !activeWs.hidden && STATE.activeSubmodule === (subKey || 'cotizaciones')) {
+        renderWorkspace();
+      }
+    });
   }
 
   function renderWorkspace() {
@@ -584,6 +588,7 @@
             '<option value="RECHAZADA"' + (STATE.filterStatus === 'RECHAZADA' ? ' selected' : '') + '>Rechazada</option>' +
             '<option value="FACTURADA"' + (STATE.filterStatus === 'FACTURADA' ? ' selected' : '') + '>Facturada</option>' +
           '</select>' +
+          '<button type="button" id="ms-cd-btn-refresh-quotes" class="cd-btn-secondary">↻ Actualizar</button>' +
         '</div>' +
 
         '<div class="cd-table-wrap">' +
@@ -989,7 +994,10 @@
       '<div>' +
         '<div class="cd-toolbar">' +
           '<div style="font-size:13px;color:#64748b;">Productores registrados: <strong>' + prods.length + '</strong></div>' +
-          '<button type="button" id="ms-cd-btn-new-productor" class="cd-btn-accent">+ Registrar Productor</button>' +
+          '<div style="display:inline-flex;gap:8px;align-items:center;">' +
+            '<button type="button" id="ms-cd-btn-refresh-productores" class="cd-btn-secondary">↻ Actualizar</button>' +
+            '<button type="button" id="ms-cd-btn-new-productor" class="cd-btn-accent">+ Registrar Productor</button>' +
+          '</div>' +
         '</div>' +
         '<div class="cd-table-wrap">' +
           '<table class="cd-table">' +
@@ -2004,6 +2012,17 @@
           renderWorkspace();
         });
       }
+      var btnRefQuotes = document.getElementById('ms-cd-btn-refresh-quotes');
+      if (btnRefQuotes) {
+        btnRefQuotes.addEventListener('click', function () {
+          btnRefQuotes.disabled = true;
+          btnRefQuotes.textContent = 'Actualizando...';
+          fetchCampoDirectoData(function () {
+            renderWorkspace();
+            showToast('Cotizaciones actualizadas.');
+          });
+        });
+      }
       bindQuoteRowButtons();
     }
 
@@ -2093,6 +2112,17 @@
     }
 
     if (subKey === 'productores') {
+      var btnRefPr = document.getElementById('ms-cd-btn-refresh-productores');
+      if (btnRefPr) {
+        btnRefPr.addEventListener('click', function () {
+          btnRefPr.disabled = true;
+          btnRefPr.textContent = 'Actualizando...';
+          fetchCampoDirectoData(function () {
+            renderWorkspace();
+            showToast('Padrón de productores actualizado.');
+          });
+        });
+      }
       var btnNewPr = document.getElementById('ms-cd-btn-new-productor');
       if (btnNewPr) {
         btnNewPr.addEventListener('click', function () { openProductorModal(null); });
@@ -2167,6 +2197,20 @@
   function bindGlobalNav() {
     if (window.__MS_CD_NAV_BOUND__) return;
     window.__MS_CD_NAV_BOUND__ = true;
+    var lastAutoRefreshAt = 0;
+    window.addEventListener('focus', function () {
+      var now = Date.now();
+      if (now - lastAutoRefreshAt < 4000) return;
+      var wsSec = document.getElementById('sec-campo-directo-workspace');
+      if (!wsSec || wsSec.hidden) return;
+      if (STATE.activeSubmodule === 'productores' || STATE.activeSubmodule === 'cotizaciones') {
+        lastAutoRefreshAt = now;
+        fetchCampoDirectoData(function () {
+          var activeWs = document.getElementById('sec-campo-directo-workspace');
+          if (activeWs && !activeWs.hidden) renderWorkspace();
+        });
+      }
+    });
     document.addEventListener(
       'click',
       function (ev) {
