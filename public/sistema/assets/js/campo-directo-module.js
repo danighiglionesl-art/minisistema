@@ -113,10 +113,6 @@
     var st = document.createElement('style');
     st.id = 'ms-cd-module-styles';
     st.textContent =
-      '.cd-tabs-bar{display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px;border-bottom:1px solid var(--border-color,#e2e8f0);margin-bottom:18px;}' +
-      '.cd-tab-btn{height:36px;padding:0 14px;font-size:12px;font-weight:700;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#112D3A;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease;}' +
-      '.cd-tab-btn:hover{border-color:#112D3A;}' +
-      '.cd-tab-btn.is-active{background:#112D3A;color:#ffffff;border-color:#112D3A;}' +
       '.cd-seg-bar{display:inline-flex;gap:6px;background:#f1f5f9;padding:4px;border-radius:10px;border:1px solid #e2e8f0;}' +
       '.cd-seg-btn{height:32px;padding:0 14px;font-size:12px;font-weight:700;border-radius:7px;border:none;background:transparent;color:#475569;cursor:pointer;white-space:nowrap;transition:all .15s ease;}' +
       '.cd-seg-btn.is-active{background:#112D3A;color:#56D7A1;}' +
@@ -495,6 +491,13 @@
     ensureWorkspaceMounted();
     var workSec = document.getElementById('sec-campo-directo-workspace');
     if (workSec) workSec.hidden = false;
+    var backBtn = document.getElementById('btn-topbar-back-facturacion');
+    if (backBtn) backBtn.hidden = false;
+    var topbarModInd = document.getElementById('topbar-caja-indicator');
+    if (topbarModInd) {
+      topbarModInd.textContent = 'Campo Directo · ' + getSubmoduleTitle(STATE.activeSubmodule);
+      topbarModInd.hidden = false;
+    }
 
     if (!STATE.loaded) {
       renderWorkspace();
@@ -510,22 +513,11 @@
 
     var subKey = STATE.activeSubmodule;
     var subTitle = getSubmoduleTitle(subKey);
-    var totalProds = (STATE.data.productos || []).length;
-    var totalEmps = (STATE.data.empresas || []).length;
 
     workSec.innerHTML =
       '<div class="module-back-bar">' +
         '<button type="button" class="btn-back-home" id="ms-cd-ws-back-btn">← Volver a Campo Directo</button>' +
         '<span class="module-breadcrumb">Campo Directo · <strong>' + esc(subTitle) + '</strong></span>' +
-      '</div>' +
-
-      '<div class="cd-tabs-bar">' +
-        renderSubTab('cotizaciones', 'Cotizaciones', subKey) +
-        renderSubTab('catalogo', 'Insumos y Semillas (' + fmtInt(totalProds) + ')', subKey) +
-        renderSubTab('fabricas', 'Fábricas y Criaderos (' + fmtInt(totalEmps) + ')', subKey) +
-        renderSubTab('productores', 'Productores', subKey) +
-        renderSubTab('pagos', 'Medios de Pago', subKey) +
-        renderSubTab('config', 'Configuración', subKey) +
       '</div>' +
 
       '<div id="ms-cd-content-area">' +
@@ -534,24 +526,7 @@
 
     document.getElementById('ms-cd-ws-back-btn').addEventListener('click', openModuleMenu);
 
-    var tabs = workSec.querySelectorAll('[data-cd-tab]');
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].addEventListener('click', function () {
-        var t = this.getAttribute('data-cd-tab');
-        openWorkspace(t);
-      });
-    }
-
     bindSubContentEvents(subKey);
-  }
-
-  function renderSubTab(key, label, activeKey) {
-    var isActive = key === activeKey;
-    return (
-      '<button type="button" data-cd-tab="' + key + '" class="cd-tab-btn' + (isActive ? ' is-active' : '') + '">' +
-        esc(label) +
-      '</button>'
-    );
   }
 
   function renderSubContent(subKey) {
