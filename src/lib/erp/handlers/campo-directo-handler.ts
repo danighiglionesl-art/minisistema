@@ -176,6 +176,13 @@ export async function saveCampoDirectoDb(
   }
 }
 
+const CAMPO_DIRECTO_API_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
 export async function handleCampoDirectoGet(req: NextRequest, tenant: ErpTenantRecord | null) {
   const action = (req.nextUrl.searchParams.get("action") || "").trim().toLowerCase();
 
@@ -187,19 +194,48 @@ export async function handleCampoDirectoGet(req: NextRequest, tenant: ErpTenantR
       rubro: req.nextUrl.searchParams.get("rubro") || "",
       categoria: req.nextUrl.searchParams.get("categoria") || "",
     });
-    return NextResponse.json({
-      success: true,
-      ok: true,
-      candidates,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        ok: true,
+        candidates,
+      },
+      { headers: CAMPO_DIRECTO_API_HEADERS }
+    );
   }
 
   const db = await getCampoDirectoDb(tenant);
-  return NextResponse.json({
-    success: true,
-    data: db,
-    tenantSlug: tenant?.slug || "general",
-  });
+
+  // Endpoint liviano para sincronizar el catálogo público (www.campodirecto.ar) en tiempo real
+  if (action === "catalog") {
+    return NextResponse.json(
+      {
+        success: true,
+        productos: db.productos || [],
+        empresas: (db.empresas || []).map((e) => ({
+          id: e.id,
+          nombre: e.nombre,
+          razonSocial: e.razonSocial,
+          rubroPrincipal: e.rubroPrincipal,
+          activo: e.activo,
+          productosCount: e.productosCount,
+          logoUrl: e.logoUrl,
+        })),
+        updatedAt: db.updatedAt || new Date().toISOString(),
+        tenantSlug: tenant?.slug || "minisistema",
+      },
+      { headers: CAMPO_DIRECTO_API_HEADERS }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      success: true,
+      data: db,
+      tenantSlug: tenant?.slug || "general",
+    },
+    { headers: CAMPO_DIRECTO_API_HEADERS }
+  );
 }
 
 export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenantRecord | null) {

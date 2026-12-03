@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   handleCampoDirectoGet,
   handleCampoDirectoPost,
@@ -9,6 +9,17 @@ import {
 } from "@/lib/erp/tenant-service";
 
 export const dynamic = "force-dynamic";
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    },
+  });
+}
 
 export async function GET(req: NextRequest) {
   const forcedSlug = req.nextUrl.searchParams.get("tenant") || "";

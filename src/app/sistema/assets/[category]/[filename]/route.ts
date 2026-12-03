@@ -22,6 +22,8 @@ export async function GET(
   const headers: Record<string, string> = {
     "Content-Type": media.mime_type || (isPdf ? "application/pdf" : "image/jpeg"),
     "Cache-Control": "public, max-age=86400",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
   };
   if (isPdf) {
     headers["Content-Disposition"] = `${download ? "attachment" : "inline"}; filename="${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}"`;
