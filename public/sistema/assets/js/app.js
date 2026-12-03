@@ -37923,9 +37923,7 @@ function initApp() {
   function showPosWebDispatchBanner(order, totalPendingCount = 1) {
     const banner = document.getElementById('pos-web-order-dispatch-banner');
     const titleEl = document.getElementById('pos-web-dispatch-title');
-    const detailEl = document.getElementById('pos-web-dispatch-detail');
     const metaEl = document.getElementById('pos-web-dispatch-meta');
-    const payAlertEl = document.getElementById('pos-web-dispatch-payment-alert');
     const btnVerifyMp = document.getElementById('btn-pos-web-verify-mp');
     const btnMarkDispatched = document.getElementById('btn-pos-web-mark-dispatched');
     const btnSendCaja2 = document.getElementById('btn-pos-web-send-caja2');
@@ -37941,9 +37939,6 @@ function initApp() {
     const isPaid = String(order.estadoPago || '').toUpperCase() === 'PAGADO';
 
     activePendingDispatchOrder = order;
-    const itemCount = Array.isArray(order.items)
-      ? order.items.reduce((acc, i) => acc + (Number(i.qty ?? i.q ?? i.cantidad) || 1), 0)
-      : 0;
     const extraCountTxt = totalPendingCount > 1 ? ` · (+${totalPendingCount - 1} pendiente/s más)` : '';
 
     if (titleEl) {
@@ -37951,10 +37946,6 @@ function initApp() {
         ? `📥 Pedido Web Derivado desde ${formatWebOrderCajaLabel(order.derivadoDesdeCaja)} · `
         : '📦 Nueva Compra Web ';
       titleEl.textContent = `${prefix}${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE WEB'}${extraCountTxt}`;
-    }
-    if (detailEl) {
-      const derivedNote = isDerivada && order.derivadoPor ? ` · Enviado por ${order.derivadoPor}` : '';
-      detailEl.textContent = `${itemCount} unidad(es) · Total estimado: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}${derivedNote}${order.ob ? ` · Obs: ${order.ob}` : ''}`;
     }
     if (metaEl) {
       const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
@@ -37965,35 +37956,12 @@ function initApp() {
           : '';
       metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}${paidTag}`;
     }
-    if (payAlertEl) {
-      if (payBlocked) {
-        const estPago = String(order.estadoPago || 'PENDIENTE').toUpperCase();
-        const reasonLbl =
-          estPago === 'RECHAZADO'
-            ? 'PAGO RECHAZADO / NO REALIZADO'
-            : estPago === 'EN_PROCESO'
-              ? 'PAGO EN PROCESO DE ACREDITACIÓN'
-              : 'PAGO ONLINE AÚN NO INGRESADO';
-        payAlertEl.textContent = `⛔ ${reasonLbl}: NO despachar mercadería hasta verificar que ingresó el pago en ${isMpOrder ? 'Mercado Pago' : 'la cuenta bancaria'}.`;
-        payAlertEl.style.background = '#fee2e2';
-        payAlertEl.style.color = '#991b1b';
-        payAlertEl.style.border = '1px solid #f87171';
-        payAlertEl.hidden = false;
-        banner.style.borderColor = '#ef4444';
-        banner.style.background = '#fef2f2';
-      } else if (isPaid && doesWebOrderRequirePrepaidConfirmation(order)) {
-        payAlertEl.textContent = `✅ PAGO ACREDITADO${order.mpPaymentId ? ` (Mercado Pago #${order.mpPaymentId})` : ''} — Habilitado para facturar y despachar.`;
-        payAlertEl.style.background = '#dcfce7';
-        payAlertEl.style.color = '#166534';
-        payAlertEl.style.border = '1px solid #86efac';
-        payAlertEl.hidden = false;
-        banner.style.borderColor = '';
-        banner.style.background = '';
-      } else {
-        payAlertEl.hidden = true;
-        banner.style.borderColor = '';
-        banner.style.background = '';
-      }
+    if (payBlocked) {
+      banner.style.borderColor = '#ef4444';
+      banner.style.background = '#fef2f2';
+    } else {
+      banner.style.borderColor = '';
+      banner.style.background = '';
     }
     if (btnVerifyMp) {
       btnVerifyMp.hidden = !(isMpOrder && !isPaid);

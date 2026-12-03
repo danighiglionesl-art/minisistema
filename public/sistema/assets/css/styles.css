@@ -5344,10 +5344,9 @@ html[data-theme="dark"] .est-canvas-wrap {
 
 .pos-web-dispatch-alert {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
   padding: 0.85rem 1.1rem;
   margin-block-end: 0.85rem;
   border-radius: var(--radius-md);
@@ -5370,8 +5369,29 @@ html[data-theme="dark"] .est-canvas-wrap {
 .pos-web-dispatch-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pos-web-dispatch-actions > button {
+  width: auto !important;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.pos-web-dispatch-actions > button[hidden] {
+  display: none !important;
 }
 
 html[data-theme="dark"] .perfil-avatar-picker-box,

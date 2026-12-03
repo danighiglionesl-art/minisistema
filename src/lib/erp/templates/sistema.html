@@ -1461,19 +1461,12 @@
             <span class="pos-web-dispatch-icon">📦</span>
             <div>
               <strong id="pos-web-dispatch-title">¡Nueva Venta Web recibida para despachar!</strong>
-              <p id="pos-web-dispatch-detail" style="margin:0.15rem 0 0; font-size:0.86rem;">
-                Cliente y artículos listos para preparar desde tu Caja abierta.
-              </p>
               <p id="pos-web-dispatch-meta" style="margin:0.2rem 0 0; font-size:0.8rem; color:#475569; font-weight:600;"></p>
-              <div id="pos-web-dispatch-payment-alert" style="margin-top:0.4rem; padding:0.4rem 0.65rem; border-radius:8px; font-size:0.8rem; font-weight:800;" hidden></div>
             </div>
           </div>
-          <div class="pos-web-dispatch-actions" style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
-            <button type="button" id="btn-pos-web-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" title="Consultar en vivo a Mercado Pago si ya ingresó el pago" hidden>
-              🔄 Verificar Pago en MP
-            </button>
-            <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
-              🧾 Cargar en Facturador
+          <div class="pos-web-dispatch-actions">
+            <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="width:auto; background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
+              🧾 Facturar
             </button>
             <button type="button" id="btn-pos-web-send-caja2" class="btn-secondary btn-sm" style="border-color:#0284c7; color:#0369a1; font-weight:800;" title="Derivar el envío y facturación de este Pedido Web a Caja 2" hidden>
               ➡️ Enviar a Caja 2
@@ -1485,10 +1478,13 @@
               ↩️ Devolver a Caja 1
             </button>
             <button type="button" id="btn-pos-web-defer" class="btn-secondary btn-sm" title="Pausar aviso para seguir atendiendo clientes presenciales">
-              ⏸️ Seguir luego (Presencial)
+              ⏸️ Seguir luego
             </button>
             <button type="button" id="btn-pos-web-mark-dispatched" class="btn-secondary btn-sm">
               ✅ Marcar Despachado
+            </button>
+            <button type="button" id="btn-pos-web-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" title="Consultar en vivo a Mercado Pago si ya ingresó el pago" hidden>
+              🔄 Verificar Pago en MP
             </button>
           </div>
         </div>
