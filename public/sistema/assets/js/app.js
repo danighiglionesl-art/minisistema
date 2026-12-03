@@ -1132,7 +1132,10 @@ function showBrandConfirmDialog(rawMessage, opts = {}) {
       dlg.setAttribute('open', 'open');
     }
     setTimeout(() => {
-      dlg.querySelector('[data-brand-confirm-action="accept"]')?.focus();
+      const targetSel = opts.focusCancel
+        ? '[data-brand-confirm-action="cancel"]'
+        : '[data-brand-confirm-action="accept"]';
+      (dlg.querySelector(targetSel) || dlg.querySelector('[data-brand-confirm-action="accept"]'))?.focus();
     }, 30);
   });
 }
@@ -6401,6 +6404,270 @@ async function loadClientesDatabase(forceReload = false) {
 
   return STATE.clientesLoadingPromise;
 }
+
+function normalizeSupplierInvoiceNumberKey(raw) {
+  let s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (/^(?:0+|S\/?N|SIN\s*N[ÚU]MERO|-+)$/.test(s)) return '';
+
+  // Quitar prefijos de tipo y letra de comprobante (ej: "FC A ", "FACTURA B ", "FA-", "NC C ", "N° ")
+  const prefixRe = /^(?:FACTURA|NOTA\s+DE\s+CR[ÉE]DITO|NOTA\s+DE\s+D[ÉE]BITO|REMITO|COMPROBANTE|PRESUPUESTO|TICKET|FC|FA|FB|FE|FX|NC|ND|RM|RC|RE|OP)\b[\s\-.:/#]*/i;
+  let guard = 0;
+  while (guard < 4 && prefixRe.test(s)) {
+    s = s.replace(prefixRe, '').trim();
+    guard++;
+  }
+  s = s.replace(/^(?:N[°º#]|#)\s*/i, '').trim();
+  s = s.replace(/^[ABCEIMRX][\s\-.:/#]+(?=\d)/i, '').trim();
+  if (!s || /^(?:0+|S\/?N|-+)$/.test(s)) return '';
+
+  const pvNroMatch = s.match(/^(\d{1,5})\s*[-/\s]\s*(\d{1,12})$/);
+  if (pvNroMatch) {
+    const pv = parseInt(pvNroMatch[1], 10);
+    const nro = parseInt(pvNroMatch[2], 10);
+    if (pv === 0 && nro === 0) return '';
+    return pv === 0 ? String(nro) : `${pv}-${nro}`;
+  }
+
+  if (/^\d+$/.test(s)) {
+    if (/^0+$/.test(s)) return '';
+    if (s.length >= 11 && s.length <= 13) {
+      const pv = parseInt(s.slice(0, s.length - 8), 10);
+      const nro = parseInt(s.slice(-8), 10);
+      if (pv === 0 && nro === 0) return '';
+      return pv === 0 ? String(nro) : `${pv}-${nro}`;
+    }
+    return s.replace(/^0+/, '');
+  }
+
+  const compact = s.replace(/[^A-Z0-9-]/g, '');
+  return compact.length >= 2 ? compact : '';
+}
+
+async function findDuplicateSupplierInvoices({
+  provObj = null,
+  clientId = 0,
+  provName = '',
+  nroComp = '',
+  excludeMovId = 0,
+  excludeFpHistoryId = '',
+  excludeFpsHistoryId = '',
+  refreshFromServer = true
+} = {}) {
+  const targetKey = normalizeSupplierInvoiceNumberKey(nroComp);
+  if (!targetKey) return [];
+
+  if (refreshFromServer && typeof loadClientesDatabase === 'function') {
+    try {
+      await loadClientesDatabase(true);
+    } catch {}
+  }
+
+  const matchedClientIds = new Set();
+  const matchedProvIds = new Set();
+  const matchedCuits = new Set();
+  const matchedNames = new Set();
+
+  const addDigits = (v) => {
+    const d = String(v || '').replace(/\D+/g, '');
+    if (d.length >= 7 && !/^0+$/.test(d)) matchedCuits.add(d);
+  };
+  const addName = (v) => {
+    const n = String(v || '').trim().toUpperCase();
+    if (n) matchedNames.add(n);
+  };
+
+  if (Number(clientId) > 0) matchedClientIds.add(Number(clientId));
+  addName(provName);
+
+  if (provObj) {
+    if (Number(provObj.clientId) > 0) matchedClientIds.add(Number(provObj.clientId));
+    if (Number(provObj.idProveedor) > 0) matchedProvIds.add(Number(provObj.idProveedor));
+    if (Number(provObj.codigoProveedor) > 0) matchedProvIds.add(Number(provObj.codigoProveedor));
+    if (Number(provObj.id) > 0) {
+      matchedProvIds.add(Number(provObj.id));
+      if (provObj.esProveedor || provObj.esCliente) matchedClientIds.add(Number(provObj.id));
+    }
+    if (Number(provObj.codigo) > 0) matchedProvIds.add(Number(provObj.codigo));
+    addDigits(provObj.cuit || provObj.nroDoc);
+    addName(provObj.nombre);
+    addName(provObj.razonSocial);
+  }
+
+  if (Array.isArray(STATE.clientes)) {
+    for (const c of STATE.clientes) {
+      if (!c) continue;
+      const cid = Number(c.id) || 0;
+      const pid = Number(c.idProveedor) || 0;
+      const pcod = Number(c.codigoProveedor) || 0;
+      const cDigits = String(c.nroDoc || c.cuit || '').replace(/\D+/g, '');
+      const n1 = String(c.nombre || '').trim().toUpperCase();
+      const n2 = String(c.razonSocial || '').trim().toUpperCase();
+
+      const isMatch =
+        (cid > 0 && matchedClientIds.has(cid)) ||
+        (pid > 0 && matchedProvIds.has(pid)) ||
+        (c.esProveedor && pcod > 0 && matchedProvIds.has(pcod)) ||
+        (cDigits.length >= 7 && matchedCuits.has(cDigits)) ||
+        (n1 && matchedNames.has(n1)) ||
+        (n2 && matchedNames.has(n2));
+
+      if (isMatch) {
+        if (cid > 0) matchedClientIds.add(cid);
+        if (pid > 0) matchedProvIds.add(pid);
+        if (pcod > 0) matchedProvIds.add(pcod);
+        addDigits(cDigits);
+        addName(n1);
+        addName(n2);
+      }
+    }
+  }
+
+  const matches = [];
+  const seenMovIds = new Set();
+  const seenSigs = new Set();
+  const exclMov = Number(excludeMovId) || 0;
+
+  for (const cid of matchedClientIds) {
+    const movs = STATE.movimientosPorCliente?.[String(cid)] || [];
+    for (const m of movs) {
+      if (!m) continue;
+      const mid = Number(m.id) || 0;
+      if (exclMov > 0 && mid === exclMov) continue;
+      if (m.esCompensacion) continue;
+
+      const tipoUpper = String(m.tipoComp || m.tcn || '').toUpperCase();
+      const tcaUpper = String(m.tca || '').toUpperCase();
+      const origenUpper = String(m.origen || '').toUpperCase();
+      if (
+        tcaUpper === 'OP' ||
+        tcaUpper === 'RE' ||
+        tcaUpper === 'RC' ||
+        /ORDEN\s+DE\s+PAGO|RECIBO|COMPENSACI[ÓO]N/.test(tipoUpper)
+      ) {
+        continue;
+      }
+      const isSupplierVoucher =
+        origenUpper === 'COMPRA' ||
+        Number(m.tc) === 20 ||
+        Number(m.tc) === 21 ||
+        tipoUpper.includes('COMPRA');
+      if (!isSupplierVoucher) continue;
+
+      const rawMovComp = String(m.comprobante || m.n || '').trim();
+      const movKey = normalizeSupplierInvoiceNumberKey(rawMovComp);
+      if (!movKey || movKey !== targetKey) continue;
+
+      if (mid > 0 && seenMovIds.has(mid)) continue;
+      if (mid > 0) seenMovIds.add(mid);
+
+      const impVal = round2(Math.max(Number(m.importe) || 0, Number(m.haber) || 0, Number(m.debe) || 0));
+      const sig = `${movKey}|${String(m.fecha || '').trim()}|${impVal.toFixed(2)}`;
+      if (seenSigs.has(sig)) continue;
+      seenSigs.add(sig);
+
+      matches.push({
+        source: 'Cuenta Corriente',
+        movId: mid,
+        fecha: String(m.fecha || '').trim(),
+        tipoComp: tipoUpper || 'COMPROBANTE',
+        comprobante: rawMovComp || String(nroComp).trim().toUpperCase(),
+        importe: impVal
+      });
+    }
+  }
+
+  const historySources = [
+    { key: 'cn_erp_facturas_prov_history_v1', label: 'Historial Stock y Precios', excludeId: String(excludeFpHistoryId || '') },
+    { key: 'cn_erp_facturas_prov_solo_stock_history_v1', label: 'Historial Solo Stock', excludeId: String(excludeFpsHistoryId || '') }
+  ];
+
+  for (const src of historySources) {
+    try {
+      const raw = localStorage.getItem(src.key);
+      if (!raw) continue;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) continue;
+
+      for (const h of list) {
+        if (!h || typeof h !== 'object') continue;
+        if (src.excludeId && String(h.id || '') === src.excludeId) continue;
+
+        const hMovId = Number(h.ctaCteMovId) || 0;
+        if (exclMov > 0 && hMovId === exclMov) continue;
+        if (hMovId > 0 && seenMovIds.has(hMovId)) continue;
+
+        const hCliId = Number(h.ctaCteClientId) || 0;
+        const hProvId = Number(h.proveedorId) || 0;
+        const hProvName = String(h.proveedor || '').trim().toUpperCase();
+        const sameSupplier =
+          (hCliId > 0 && matchedClientIds.has(hCliId)) ||
+          (hProvId > 0 && matchedProvIds.has(hProvId)) ||
+          (hProvName && matchedNames.has(hProvName));
+        if (!sameSupplier) continue;
+
+        const rawHistComp = String(h.nroComp || h.comprobante || '').trim();
+        const histKey = normalizeSupplierInvoiceNumberKey(rawHistComp);
+        if (!histKey || histKey !== targetKey) continue;
+
+        const impVal = round2(Number(h.importeCtaCte) || 0);
+        const fechaTxt = String(h.fechaHora || '').trim();
+        const sig = `${histKey}|${fechaTxt.slice(0, 10)}|${impVal.toFixed(2)}`;
+        if (seenSigs.has(sig)) continue;
+        seenSigs.add(sig);
+
+        matches.push({
+          source: src.label,
+          movId: hMovId,
+          fecha: fechaTxt,
+          tipoComp: String(h.tipoComp || 'COMPROBANTE').toUpperCase(),
+          comprobante: String(h.comprobante || rawHistComp).trim(),
+          importe: impVal
+        });
+      }
+    } catch {}
+  }
+
+  return matches;
+}
+
+async function confirmIfDuplicateSupplierInvoice(opts = {}) {
+  const matches = await findDuplicateSupplierInvoices(opts);
+  if (!matches.length) return true;
+
+  const provLabel = String(opts.provName || opts.provObj?.nombre || opts.provObj?.razonSocial || 'Proveedor')
+    .trim()
+    .toUpperCase();
+  const nroLabel = String(opts.nroComp || '').trim().toUpperCase();
+
+  const lines = [
+    `El proveedor "${provLabel}" ya tiene cargado un comprobante con el número ${nroLabel}.`,
+    ''
+  ];
+
+  matches.slice(0, 5).forEach((d, idx) => {
+    const fechaTxt = d.fecha ? ` · ${d.fecha}` : '';
+    const impTxt = d.importe > 0 ? ` · $ ${formatArs(d.importe)}` : '';
+    const rowLabel = matches.length === 1 ? 'Comprobante ya cargado' : `Coincidencia ${idx + 1}`;
+    lines.push(`• ${rowLabel}: ${d.comprobante}${fechaTxt}${impTxt} (${d.source})`);
+  });
+  if (matches.length > 5) {
+    lines.push(`• Otras coincidencias: +${matches.length - 5} más`);
+  }
+
+  lines.push('');
+  lines.push('¿Estás seguro de cargar un comprobante con un número ya cargado?');
+
+  return showBrandConfirmDialog(lines.join('\n'), {
+    title: '⚠️ Número de Comprobante Ya Cargado',
+    acceptLabel: 'Sí, cargar igualmente',
+    cancelLabel: 'Cancelar',
+    focusCancel: true
+  });
+}
+window.normalizeSupplierInvoiceNumberKey = normalizeSupplierInvoiceNumberKey;
+window.findDuplicateSupplierInvoices = findDuplicateSupplierInvoices;
+window.confirmIfDuplicateSupplierInvoice = confirmIfDuplicateSupplierInvoice;
 
 async function loadVentasDatabase(forceReload = false) {
   if (STATE.ventasLoaded && STATE.ventasDb && !forceReload) return STATE.ventasDb;
@@ -33696,9 +33963,19 @@ function initApp() {
       origen = 'COMPRA';
     }
 
-    const compStr =
-      document.getElementById('ctacte-new-comp').value.trim().toUpperCase() ||
-      `X 0099-${String(Date.now()).slice(-8)}`;
+    const rawCompStr = document.getElementById('ctacte-new-comp').value.trim().toUpperCase();
+    if (origen === 'COMPRA' && tipoCode !== 'ORDEN_PAGO' && rawCompStr) {
+      const okDupCtaCte = await confirmIfDuplicateSupplierInvoice({
+        provObj: client,
+        clientId: Number(client.id) || 0,
+        provName: client.razonSocial || client.nombre,
+        tipoComp,
+        nroComp: rawCompStr
+      });
+      if (!okDupCtaCte) return;
+    }
+
+    const compStr = rawCompStr || `X 0099-${String(Date.now()).slice(-8)}`;
 
     const btnSub = document.getElementById('btn-submit-ctacte-mov');
     btnSub.disabled = true;
@@ -49360,6 +49637,16 @@ function initApp() {
       document.getElementById('fp-edit-hist-archivo')?.value.trim() || entry.archivo || 'Asistente IA';
 
     const linkedMovInfo = findHistoryLinkedCtaCteMovement(entry);
+    const okDupFpHdr = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp,
+      nroComp,
+      excludeMovId: Number(linkedMovInfo?.movId || entry.ctaCteMovId || 0),
+      excludeFpHistoryId: entry.id || FP_STATE.editingHistoryId || ''
+    });
+    if (!okDupFpHdr) return;
+
     let ctaCteRes = null;
     if (importeFactura > 0 || (linkedMovInfo && linkedMovInfo.movId > 0)) {
       ctaCteRes = await registerSupplierInvoiceInCtaCte({
@@ -49861,6 +50148,20 @@ function initApp() {
 
     const tipoCompConfirm = document.getElementById('fp-tipo-comprobante')?.value || 'FACTURA A';
     const nroCompConfirm = document.getElementById('fp-nro-comprobante')?.value.trim() || 'S/N';
+    const editingEntryForDup = FP_STATE.editingHistoryId
+      ? FP_STATE.history.find((x) => String(x.id) === String(FP_STATE.editingHistoryId)) || null
+      : null;
+    const linkedMovForDup = editingEntryForDup ? findHistoryLinkedCtaCteMovement(editingEntryForDup) : null;
+    const okDupFp = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp: tipoCompConfirm,
+      nroComp: nroCompConfirm,
+      excludeMovId: Number(linkedMovForDup?.movId || editingEntryForDup?.ctaCteMovId || 0),
+      excludeFpHistoryId: FP_STATE.editingHistoryId || ''
+    });
+    if (!okDupFp) return;
+
     const totalUnitsConfirm = round2(readyRows.reduce((acc, r) => acc + (Number(r.cantidad) || 0), 0));
     const ctaCteConfirmLine =
       importeFactura > 0
@@ -52105,6 +52406,16 @@ function initApp() {
       document.getElementById('fps-edit-hist-archivo')?.value.trim() || entry.archivo || 'Carga IA Solo Stock';
 
     const linkedMovInfo = findHistoryLinkedCtaCteMovement(entry);
+    const okDupFpsHdr = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp,
+      nroComp,
+      excludeMovId: Number(linkedMovInfo?.movId || entry.ctaCteMovId || 0),
+      excludeFpsHistoryId: entry.id || FPS_STATE.editingHistoryId || ''
+    });
+    if (!okDupFpsHdr) return;
+
     let ctaCteRes = null;
     if (importeFactura > 0 || (linkedMovInfo && linkedMovInfo.movId > 0)) {
       ctaCteRes = await registerSupplierInvoiceInCtaCte({
@@ -52499,6 +52810,20 @@ function initApp() {
 
     const tipoCompConfirm = document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A';
     const nroCompConfirm = document.getElementById('fps-nro-comprobante')?.value.trim() || 'S/N';
+    const editingEntryForDup = FPS_STATE.editingHistoryId
+      ? FPS_STATE.history.find((x) => String(x.id) === String(FPS_STATE.editingHistoryId)) || null
+      : null;
+    const linkedMovForDup = editingEntryForDup ? findHistoryLinkedCtaCteMovement(editingEntryForDup) : null;
+    const okDupFps = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp: tipoCompConfirm,
+      nroComp: nroCompConfirm,
+      excludeMovId: Number(linkedMovForDup?.movId || editingEntryForDup?.ctaCteMovId || 0),
+      excludeFpsHistoryId: FPS_STATE.editingHistoryId || ''
+    });
+    if (!okDupFps) return;
+
     const totalUnitsConfirm = round2(includedRows.reduce((acc, r) => acc + (Number(r.cantidad) || 0), 0));
     const okConfirmFps = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Modo Solo Actualiza Stock)?\n\n` +
@@ -76003,28 +76328,19 @@ function initApp() {
         : 'X';
       const tca = /REMITO/i.test(upperTipo) ? 'RM' : isNotaCredito ? 'NC' : 'FC';
 
-      // Control preventivo de factura duplicada para el mismo proveedor cuando lleva número distinto de 0 y S/N
+      // Control preventivo de comprobante duplicado para el mismo proveedor (Cta. Cte. + Historiales, normalizado y sincronizado con servidor)
       const selProv = FCR_STATE.selectedProv;
       const editingInfo = FCR_STATE.editingMov;
-      if (nroFinal !== '0' && nroFinal !== 'S/N' && selProv.clientId > 0) {
-        const existingMovs = STATE.movimientosPorCliente[String(selProv.clientId)] || [];
-        const dup = existingMovs.find(
-          (m) =>
-            m &&
-            (!editingInfo || Number(m.id) !== Number(editingInfo.movId)) &&
-            m.origen === 'COMPRA' &&
-            String(m.comprobante || '')
-              .toUpperCase()
-              .includes(nroFinal)
-        );
-        if (dup) {
-          const proceedDup = await showBrandConfirmDialog(
-            `Atención: el proveedor "${selProv.nombre}" ya registra un comprobante con número ${nroFinal} (${dup.comprobante} del ${dup.fecha} por $ ${formatArs(
-              dup.importe
-            )}).\n\n¿Desea cargarla igualmente?`
-          );
-          if (!proceedDup) return;
-        }
+      if (nroFinal && nroFinal !== '0' && nroFinal !== 'S/N') {
+        const proceedDup = await confirmIfDuplicateSupplierInvoice({
+          provObj: selProv,
+          clientId: Number(selProv.clientId) || 0,
+          provName: selProv.nombre,
+          tipoComp: upperTipo,
+          nroComp: nroFinal,
+          excludeMovId: editingInfo ? Number(editingInfo.movId) : 0
+        });
+        if (!proceedDup) return;
       }
 
       const fcrAnomalies = [];
