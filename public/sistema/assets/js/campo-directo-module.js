@@ -783,8 +783,6 @@
           '</td>' +
           '<td style="font-weight:700;color:#1e293b;">' + esc(p.empresaNombre || '-') + '</td>' +
           '<td><span class="cd-pill" style="background:#f1f5f9;color:#334155;">' + esc(p.categoria || '-') + '</span></td>' +
-          '<td style="color:#475569;max-width:220px;">' + esc(p.rubro === 'Semillas' ? (p.tecnologia || p.principioActivo || '-') : (p.principioActivo || '-')) + '</td>' +
-          '<td style="color:#475569;max-width:190px;font-size:11.5px;">' + esc(p.rubro === 'Semillas' ? (p.caracteristicas || '-') : (p.cultivosDestino || '-')) + '</td>' +
           '<td style="font-weight:800;color:#059669;white-space:nowrap;">' + (Number(p.precioDolar) > 0 ? 'USD ' + fmtMoney(p.precioDolar) : '-') + '</td>' +
           '<td style="text-align:right;white-space:nowrap;">' +
             '<div class="cd-act-group">' +
@@ -804,14 +802,12 @@
             '<th>' + (isSem ? 'Variedad' : 'Producto Comercial') + '</th>' +
             '<th>' + (isSem ? 'Criadero' : 'Empresa / Fábrica') + '</th>' +
             '<th>' + (isSem ? 'Cultivo / Especie' : 'Categoría') + '</th>' +
-            '<th>' + (isSem ? 'Tecnología' : 'Principio Activo') + '</th>' +
-            '<th>' + (isSem ? 'Características' : 'Cultivos') + '</th>' +
             '<th>Precio USD</th>' +
             '<th style="text-align:right;">Acciones</th>' +
           '</tr>' +
         '</thead>' +
         '<tbody>' +
-          (rowsHtml || '<tr><td colspan="8" style="text-align:center;padding:30px;color:#94a3b8;">No se encontraron registros con los filtros actuales.</td></tr>') +
+          (rowsHtml || '<tr><td colspan="6" style="text-align:center;padding:30px;color:#94a3b8;">No se encontraron registros con los filtros actuales.</td></tr>') +
         '</tbody>' +
       '</table>' +
       '<div class="cd-pagination">' +
