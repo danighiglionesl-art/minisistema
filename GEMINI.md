@@ -55,3 +55,6 @@ Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabl
 4. **Revisión de Prolijidad e Integridad Antes de Entregar**:
    - Antes de finalizar cualquier cambio visual: auditar tamaños, alineaciones, colores y podar todo texto/badge superfluo.
    - Antes de finalizar cualquier cambio de base de datos, cajas o permisos: verificar impacto cruzado en `MiniSistema`, `Casa Nueva`, `Paseo Alberdi` y comercios hijos, prohibiendo fallbacks silenciosos que oculten errores o muestren datos desactualizados.
+
+5. **Correos Electrónicos Siempre en Minúsculas**:
+   - Todo campo de correo electrónico en formularios, tablas, comprobantes, APIs y base de datos debe normalizarse y mostrarse siempre en minúsculas (`trim().toLowerCase()`), nunca con `.toUpperCase()` ni `text-transform: uppercase`.
