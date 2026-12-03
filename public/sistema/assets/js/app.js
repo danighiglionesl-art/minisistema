@@ -6258,17 +6258,39 @@ function normalizeClientRecord(raw, catalogs = {}) {
   c.aliasIds = Array.isArray(raw.aliasIds)
     ? raw.aliasIds.map((x) => Number(x)).filter(Boolean)
     : [];
-  c.emailSecundario = String(raw.emailSecundario || '').trim().toUpperCase();
+  c.emailSecundario = String(raw.emailSecundario || '').trim().toLowerCase();
   if (
     (Number(c.id) === 108 || Number(c.codigo) === 106) &&
     String(c.nombre || '').toUpperCase().includes('GHIGLIONE')
   ) {
     if (!c.aliasCodigos.includes(209)) c.aliasCodigos.push(209);
     if (!c.aliasIds.includes(10076)) c.aliasIds.push(10076);
-    if (!c.emailSecundario) c.emailSecundario = 'DANIGHIGLIONESL@GMAIL.COM';
+    if (!c.emailSecundario) c.emailSecundario = 'danighiglionesl@gmail.com';
   }
 
   return c;
+}
+
+function inferCtaCteShortPrefix(m, letra) {
+  const rawTipo = String(m?.tipoComp || m?.tcn || '').trim().toUpperCase();
+  if (!rawTipo) return '';
+  if (rawTipo.includes('INTERNO')) return 'CI';
+  if (/CR[EÉ]DITO/.test(rawTipo)) return 'NC';
+  if (/D[EÉ]BITO/.test(rawTipo)) return 'ND';
+  if (rawTipo.includes('ORDEN DE PAGO')) return 'OP';
+  if (rawTipo.includes('RECIBO')) return 'RC';
+  if (rawTipo.includes('REMITO')) return 'RM';
+  if (rawTipo.includes('FACTURA')) {
+    if (letra === 'A') return 'FA';
+    if (letra === 'B') return 'FB';
+    if (letra === 'C') return 'FC';
+    const mLet = rawTipo.match(/\bFACTURA\s+([ABCX])\b/);
+    if (mLet) {
+      return mLet[1] === 'A' ? 'FA' : mLet[1] === 'C' ? 'FC' : 'FB';
+    }
+    return rawTipo.includes('COMPRA') ? 'FC' : 'FB';
+  }
+  return '';
 }
 
 function sanitizeCtaCteComprobanteParts(m) {
@@ -6276,7 +6298,7 @@ function sanitizeCtaCteComprobanteParts(m) {
   let letra = String(m.letra || m.l || '').trim().toUpperCase();
   let rawN = String(m.n || m.num || '').trim();
 
-  const prefixLoopRe = /^(FA|FC|FB|NC|ND|CI|TI|OP|RE|RC)\s+(?:([ABCX])\s+)?/i;
+  const prefixLoopRe = /^(FA|FC|FB|NC|ND|CI|TI|OP|RE|RC|RM)\s+(?:([ABCX])\s+)?/i;
   let guard = 0;
   while (guard < 5 && prefixLoopRe.test(rawN)) {
     const match = rawN.match(prefixLoopRe);
@@ -6307,13 +6329,21 @@ function sanitizeCtaCteComprobanteParts(m) {
       cleanComp = cleanComp.slice(match[0].length).trim();
       cGuard++;
     }
-    if (lastTca) {
-      tca = lastTca;
-      if (lastLetra) letra = lastLetra;
-      comp = [lastTca, lastLetra, cleanComp].filter(Boolean).join(' ');
+    const compBareMatch = !lastTca ? cleanComp.match(bareLetterRe) : null;
+    if (compBareMatch) {
+      lastLetra = compBareMatch[1].toUpperCase();
+      cleanComp = compBareMatch[2].trim();
+    }
+    const effLetra = lastLetra || letra;
+    const effTca = lastTca || tca || inferCtaCteShortPrefix(m, effLetra);
+    if (effTca && (lastTca || /^\d{4}-\d{6,8}\b/.test(cleanComp))) {
+      tca = effTca;
+      if (effLetra) letra = effLetra;
+      comp = [effTca, effLetra, cleanComp].filter(Boolean).join(' ');
     }
   } else {
-    comp = [tca, letra, rawN].filter(Boolean).join(' ') || '-';
+    const effTca = tca || inferCtaCteShortPrefix(m, letra);
+    comp = [effTca, letra, rawN].filter(Boolean).join(' ') || '-';
   }
 
   return { comprobante: comp || '-', letra };
@@ -9059,13 +9089,25 @@ function renderActiveCtaCteModalContent() {
   if (displayList.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.className = 'table-loading-cell';
     td.textContent = 'No hay movimientos para el filtro seleccionado.';
     tr.appendChild(td);
     tbody.appendChild(tr);
     return;
   }
+
+  const applyCtaCteInlineBtnStyle = (btn) => {
+    btn.style.padding = '0.16rem 0.5rem';
+    btn.style.fontSize = '0.7rem';
+    btn.style.minHeight = '24px';
+    btn.style.minWidth = '92px';
+    btn.style.width = 'auto';
+    btn.style.display = 'inline-flex';
+    btn.style.alignItems = 'center';
+    btn.style.justifyContent = 'center';
+    btn.style.whiteSpace = 'nowrap';
+  };
 
   const frag = document.createDocumentFragment();
   displayList.forEach((m) => {
@@ -9075,16 +9117,6 @@ function renderActiveCtaCteModalContent() {
     const tdFecha = document.createElement('td');
     tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${m.fecha || ''}</strong><span class="art-sub-meta">${m.hora || ''}</span></div>`;
     tr.appendChild(tdFecha);
-
-    const tdTipo = document.createElement('td');
-    const isHaber = Number(m.haber) > 0;
-    const origenTag = isCompensacionRow
-      ? '⚖️ COMPENSACIÓN CLIENTE ↔ PROV.'
-      : m.origen === 'COMPRA'
-        ? '🚚 COMPRA'
-        : '🛒 VENTA';
-    tdTipo.innerHTML = `<div class="price-cell-stack"><span class="badge ${isCompensacionRow || isHaber ? 'badge--green' : 'badge--gold'}" style="width:fit-content;">${m.tipoComp || 'COMPROBANTE'}</span><span class="art-sub-meta">${origenTag}</span></div>`;
-    tr.appendChild(tdTipo);
 
     const tdComp = document.createElement('td');
     const compStack = document.createElement('div');
@@ -9109,9 +9141,7 @@ function renderActiveCtaCteModalContent() {
     const btnViewComp = document.createElement('button');
     btnViewComp.type = 'button';
     btnViewComp.className = 'btn-edit-row';
-    btnViewComp.style.padding = '0.14rem 0.5rem';
-    btnViewComp.style.fontSize = '0.72rem';
-    btnViewComp.style.width = 'auto';
+    applyCtaCteInlineBtnStyle(btnViewComp);
     btnViewComp.title = isCompensacionRow
       ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
       : 'Visualizar e imprimir comprobante';
@@ -9129,9 +9159,7 @@ function renderActiveCtaCteModalContent() {
       const btnEditMp = document.createElement('button');
       btnEditMp.type = 'button';
       btnEditMp.className = 'btn-edit-row';
-      btnEditMp.style.padding = '0.14rem 0.45rem';
-      btnEditMp.style.fontSize = '0.7rem';
-      btnEditMp.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnEditMp);
       btnEditMp.title = 'Editar forma de pago de este comprobante';
       btnEditMp.textContent = '✏️ Editar Pago';
       btnEditMp.addEventListener('click', (ev) => {
@@ -9145,9 +9173,7 @@ function renderActiveCtaCteModalContent() {
       const btnEditComp = document.createElement('button');
       btnEditComp.type = 'button';
       btnEditComp.className = 'btn-edit-row';
-      btnEditComp.style.padding = '0.14rem 0.45rem';
-      btnEditComp.style.fontSize = '0.7rem';
-      btnEditComp.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnEditComp);
       btnEditComp.title = 'Editar importe de este comprobante de proveedor';
       btnEditComp.textContent = '✏️ Editar Importe';
       btnEditComp.addEventListener('click', (ev) => {
@@ -9162,9 +9188,7 @@ function renderActiveCtaCteModalContent() {
       const btnCompRow = document.createElement('button');
       btnCompRow.type = 'button';
       btnCompRow.className = 'btn-edit-row';
-      btnCompRow.style.padding = '0.14rem 0.5rem';
-      btnCompRow.style.fontSize = '0.7rem';
-      btnCompRow.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnCompRow);
       btnCompRow.style.color = 'var(--success, #16a34a)';
       btnCompRow.style.borderColor = 'rgba(22,163,74,0.45)';
       btnCompRow.title = 'Compensar este comprobante contra la deuda más antigua y emitir Recibo por Compensación';
@@ -9187,6 +9211,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdComp);
 
     const tdDebe = document.createElement('td');
+    tdDebe.className = 'num-col';
     tdDebe.innerHTML = isCompensacionRow
       ? `<span class="badge" style="font-size:0.7rem;">⚖️ $ ${formatArs(m.importe || m.cancelado || 0)}</span>`
       : m.debe > 0
@@ -9195,6 +9220,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdDebe);
 
     const tdHaber = document.createElement('td');
+    tdHaber.className = 'num-col';
     tdHaber.innerHTML = isCompensacionRow
       ? `<strong style="color:var(--success);">⚖️ $ ${formatArs(m.importe || m.cancelado || 0)}</strong>`
       : m.haber > 0
@@ -9203,6 +9229,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdHaber);
 
     const tdPend = document.createElement('td');
+    tdPend.className = 'num-col';
     const pend = Number(m.pendiente) || 0;
     tdPend.innerHTML = isCompensacionRow
       ? '<span class="badge badge--green" style="font-size:0.68rem;">COMPENSADO</span>'
@@ -9212,6 +9239,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdPend);
 
     const tdAcum = document.createElement('td');
+    tdAcum.className = 'num-col';
     tdAcum.innerHTML = `<strong style="color:var(--gold-light);">$ ${formatArs(m.saldoAcumulado)}</strong>`;
     tr.appendChild(tdAcum);
 
@@ -61986,7 +62014,7 @@ function initApp() {
       if (detCompBanner) detCompBanner.hidden = true;
       if (btnEditFichaKpi) btnEditFichaKpi.hidden = true;
       if (btnEditFichaToolbar) btnEditFichaToolbar.hidden = true;
-      tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Seleccioná un cliente del padrón para consultar su Detalle de Cuenta Corriente.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">Seleccioná un cliente del padrón para consultar su Detalle de Cuenta Corriente.</td></tr>';
       if (tfoot) tfoot.textContent = '';
       const elCliNom = document.getElementById('det-kpi-cli-nombre');
       const elCliMeta = document.getElementById('det-kpi-cli-meta');
@@ -62184,7 +62212,7 @@ function initApp() {
     if (displayRows.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 9;
+      td.colSpan = 8;
       td.className = 'table-loading-cell';
       td.textContent = isHist
         ? 'No se encontraron comprobantes (cancelados ni por cancelar) para este cliente en el rango de fechas seleccionado.'
@@ -62195,6 +62223,18 @@ function initApp() {
       return;
     }
 
+    const styleDetInlineBtn = (btn) => {
+      btn.style.padding = '0.16rem 0.5rem';
+      btn.style.fontSize = '0.7rem';
+      btn.style.minHeight = '24px';
+      btn.style.minWidth = '92px';
+      btn.style.width = 'auto';
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
+      btn.style.whiteSpace = 'nowrap';
+    };
+
     const frag = document.createDocumentFragment();
     displayRows.forEach((r) => {
       const tr = document.createElement('tr');
@@ -62204,14 +62244,7 @@ function initApp() {
       tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(r.fechaAr)}</strong>${r.hora ? `<span class="art-sub-meta">${escapeHtml(r.hora)}</span>` : ''}</div>`;
       tr.appendChild(tdFecha);
 
-      // 2. Tipo de Comprobante
-      const tdTipo = document.createElement('td');
-      const isHaber = r.haber > 0;
-      const origBadge = r.esCompensacion ? '⚖️ COMPENSACIÓN' : r.origen === 'COMPRA' ? '🚚 COMPRA' : '🛒 VENTA';
-      tdTipo.innerHTML = `<div class="price-cell-stack"><span class="badge ${r.esCompensacion || isHaber ? 'badge--green' : 'badge--gold'}" style="width:fit-content;">${escapeHtml(r.tipoComp)}</span><span class="art-sub-meta">${origBadge}</span></div>`;
-      tr.appendChild(tdTipo);
-
-      // 3. N° Comprobante + Detalle de Imputación
+      // 2. N° Comprobante + Detalle de Imputación
       const tdComp = document.createElement('th');
       tdComp.scope = 'row';
       const compStack = document.createElement('div');
@@ -62236,9 +62269,7 @@ function initApp() {
       const btnViewComp = document.createElement('button');
       btnViewComp.type = 'button';
       btnViewComp.className = 'btn-edit-row';
-      btnViewComp.style.padding = '0.14rem 0.48rem';
-      btnViewComp.style.fontSize = '0.7rem';
-      btnViewComp.style.width = 'auto';
+      styleDetInlineBtn(btnViewComp);
       btnViewComp.title = r.esCompensacion
         ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
         : 'Visualizar e imprimir comprobante';
@@ -62256,9 +62287,7 @@ function initApp() {
         const btnEditMp = document.createElement('button');
         btnEditMp.type = 'button';
         btnEditMp.className = 'btn-edit-row';
-        btnEditMp.style.padding = '0.14rem 0.45rem';
-        btnEditMp.style.fontSize = '0.7rem';
-        btnEditMp.style.width = 'auto';
+        styleDetInlineBtn(btnEditMp);
         btnEditMp.title = 'Editar forma de pago de este comprobante';
         btnEditMp.textContent = '✏️ Editar Pago';
         btnEditMp.addEventListener('click', (ev) => {
@@ -62272,9 +62301,7 @@ function initApp() {
         const btnEditComp = document.createElement('button');
         btnEditComp.type = 'button';
         btnEditComp.className = 'btn-edit-row';
-        btnEditComp.style.padding = '0.14rem 0.45rem';
-        btnEditComp.style.fontSize = '0.7rem';
-        btnEditComp.style.width = 'auto';
+        styleDetInlineBtn(btnEditComp);
         btnEditComp.title = 'Editar importe de este comprobante de proveedor';
         btnEditComp.textContent = '✏️ Editar Importe';
         btnEditComp.addEventListener('click', (ev) => {
@@ -62289,9 +62316,7 @@ function initApp() {
         const btnImpRow = document.createElement('button');
         btnImpRow.type = 'button';
         btnImpRow.className = 'btn-edit-row';
-        btnImpRow.style.padding = '0.14rem 0.45rem';
-        btnImpRow.style.fontSize = '0.7rem';
-        btnImpRow.style.width = 'auto';
+        styleDetInlineBtn(btnImpRow);
         btnImpRow.style.color = 'var(--success, #16a34a)';
         btnImpRow.title = 'Compensar este comprobante a favor sobre la deuda más antigua';
         btnImpRow.textContent = '⚖️ Compensar';
@@ -62304,9 +62329,7 @@ function initApp() {
         const btnImpDebe = document.createElement('button');
         btnImpDebe.type = 'button';
         btnImpDebe.className = 'btn-edit-row';
-        btnImpDebe.style.padding = '0.14rem 0.45rem';
-        btnImpDebe.style.fontSize = '0.7rem';
-        btnImpDebe.style.width = 'auto';
+        styleDetInlineBtn(btnImpDebe);
         btnImpDebe.style.color = 'var(--success, #16a34a)';
         btnImpDebe.title = 'Compensar esta deuda con los comprobantes de proveedor / a favor más antiguos';
         btnImpDebe.textContent = '⚖️ Compensar';
@@ -62403,7 +62426,7 @@ function initApp() {
     if (tfoot) {
       tfoot.innerHTML = `
         <tr style="font-weight:800; background:rgba(183, 139, 30, 0.08);">
-          <td colspan="4">TOTALES DEL PERÍODO (${displayRows.length} COMPROBANTE/S)</td>
+          <td colspan="3">TOTALES DEL PERÍODO (${displayRows.length} COMPROBANTE/S)</td>
           <td class="num-col">$ ${formatArs(sumDebe)}</td>
           <td class="num-col" style="color:var(--success);">$ ${formatArs(sumHaber)}</td>
           <td class="num-col" style="color:var(--success);">$ ${formatArs(sumCancelado)}</td>
@@ -62772,7 +62795,6 @@ function initApp() {
           : '';
         return `<tr>
           <td>${escapeHtml(r.fechaAr)}</td>
-          <td>${escapeHtml(r.tipoComp)}</td>
           <td><strong>${escapeHtml(r.comprobante)}</strong>${obsDetailHtml}${impDetailHtml}</td>
           <td>${escapeHtml(estadoTxt)}</td>
           <td style="text-align:right;">${r.debe > 0 ? `$ ${formatArs(r.debe)}` : '—'}</td>
@@ -62789,6 +62811,12 @@ function initApp() {
       window.print();
       return;
     }
+
+    const brandHeader = String(
+      window.__ERP_BOOTSTRAP__?.fantasyName ||
+        window.__ERP_BOOTSTRAP__?.businessName ||
+        'CASA NUEVA SUPER'
+    ).toUpperCase();
 
     printWin.document.open();
     printWin.document.write(`<!DOCTYPE html>
@@ -62812,7 +62840,7 @@ function initApp() {
       <body>
         <div class="hdr">
           <div>
-            <h1>CASA NUEVA SUPER · ${escapeHtml(titleStr)}</h1>
+            <h1>${escapeHtml(brandHeader)} · ${escapeHtml(titleStr)}</h1>
             <div class="hdr-sub">${escapeHtml(subTitleDesc)}</div>
             <div>${escapeHtml(rangeLabel)}</div>
           </div>
@@ -62835,7 +62863,6 @@ function initApp() {
           <thead>
             <tr>
               <th>Fecha</th>
-              <th>Tipo</th>
               <th>N° Comprobante / Imputación</th>
               <th>Estado</th>
               <th style="text-align:right;">Debe ($)</th>
@@ -62845,10 +62872,10 @@ function initApp() {
               <th style="text-align:right;">Saldo Acum. ($)</th>
             </tr>
           </thead>
-          <tbody>${trsHtml || '<tr><td colspan="9" style="text-align:center; padding:12px;">Sin comprobantes para mostrar en este período.</td></tr>'}</tbody>
+          <tbody>${trsHtml || '<tr><td colspan="8" style="text-align:center; padding:12px;">Sin comprobantes para mostrar en este período.</td></tr>'}</tbody>
           <tfoot>
             <tr>
-              <td colspan="4">TOTALES (${rows.length} COMPROBANTE/S)</td>
+              <td colspan="3">TOTALES (${rows.length} COMPROBANTE/S)</td>
               <td style="text-align:right;">$ ${formatArs(sumDebe)}</td>
               <td style="text-align:right;">$ ${formatArs(sumHaber)}</td>
               <td style="text-align:right;">$ ${formatArs(sumCancelado)}</td>
