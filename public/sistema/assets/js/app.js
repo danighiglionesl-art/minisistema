@@ -1157,6 +1157,113 @@ window.alert = function (msg) {
   showBrandAlertDialog(msg);
 };
 
+function showBrandPromptDialog(rawMessage, defaultValue = '', opts = {}) {
+  return new Promise((resolve) => {
+    let dlg = document.getElementById('erp-brand-prompt-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'erp-brand-prompt-dialog';
+      dlg.className = 'erp-dialog brand-confirm-dialog';
+      document.body.appendChild(dlg);
+    }
+
+    const esc = (str) =>
+      String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+      ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? '/sistema/assets/img/minisistema/icon-192.png'
+      : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
+    const brandEyebrow = `${ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'} · SISTEMA ERP`;
+    const titleText = opts.title || 'Ingresar Dato';
+    const acceptLabel = opts.acceptLabel || '✅ Aceptar';
+    const cancelLabel = opts.cancelLabel || 'Cancelar';
+
+    const linesHtml = String(rawMessage || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p class="brand-confirm-question" style="margin-bottom:0.45rem;">${esc(l)}</p>`)
+      .join('');
+
+    dlg.innerHTML = `
+      <header class="brand-confirm-header">
+        <div class="brand-confirm-identity">
+          <div class="brand-confirm-logo-box">
+            <img src="${esc(logoSrc)}" alt="${esc(ACTIVE_BRAND?.fullName || 'Sistema ERP')}" onerror="this.src='${esc(fallbackLogoSrc)}'" />
+          </div>
+          <div class="brand-confirm-titles">
+            <span class="brand-confirm-eyebrow">${esc(brandEyebrow)}</span>
+            <h3 class="brand-confirm-title">${esc(titleText)}</h3>
+          </div>
+        </div>
+        <button type="button" class="brand-confirm-close-x" data-brand-prompt-action="cancel" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="brand-confirm-body">
+        ${linesHtml}
+        <input type="text" id="erp-brand-prompt-input" class="form-input" value="${esc(defaultValue)}" style="margin-top:0.5rem; width:100%;" autocomplete="off" />
+      </div>
+      <footer class="brand-confirm-footer">
+        <button type="button" class="btn-secondary brand-confirm-btn-cancel" data-brand-prompt-action="cancel">${esc(cancelLabel)}</button>
+        <button type="button" class="btn-primary brand-confirm-btn-accept" data-brand-prompt-action="accept">${esc(acceptLabel)}</button>
+      </footer>
+    `;
+
+    let settled = false;
+    const inp = dlg.querySelector('#erp-brand-prompt-input');
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      dlg.removeEventListener('cancel', onNativeCancel);
+      dlg.removeEventListener('keydown', onKeyDown);
+      try {
+        if (dlg.open) dlg.close();
+      } catch {}
+      resolve(val);
+    };
+    const onNativeCancel = (ev) => {
+      ev.preventDefault();
+      finish(null);
+    };
+    const onKeyDown = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        finish(null);
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        finish(inp ? inp.value : '');
+      }
+    };
+    dlg.addEventListener('cancel', onNativeCancel);
+    dlg.addEventListener('keydown', onKeyDown);
+    dlg.querySelectorAll('[data-brand-prompt-action="cancel"]').forEach((btn) => {
+      btn.addEventListener('click', () => finish(null));
+    });
+    dlg.querySelector('[data-brand-prompt-action="accept"]')?.addEventListener('click', () => {
+      finish(inp ? inp.value : '');
+    });
+
+    try {
+      if (!dlg.open) dlg.showModal();
+    } catch {
+      dlg.setAttribute('open', 'open');
+    }
+    setTimeout(() => {
+      inp?.focus();
+      inp?.select();
+    }, 30);
+  });
+}
+window.showBrandPromptDialog = showBrandPromptDialog;
+
 const CAJAS_CONFIG = {
   caja1: {
     id: 'caja1',
@@ -37758,11 +37865,12 @@ function initApp() {
   async function confirmWebOrderManualPayment(orderId) {
     const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
     if (!order) return null;
-    const note = window.prompt(
-      `Confirmar que ingresó el cobro del pedido ${formatWebOrderCode(order)} ($ ${formatArs(order.total || 0)}).\n\nIngresá una referencia (ej: "Transferencia verificada en banco" o "Cobrado en caja"):`,
+    const note = await showBrandPromptDialog(
+      `Confirmar que ingresó el cobro del pedido ${formatWebOrderCode(order)} ($ ${formatArs(order.total || 0)}).\nIngresá una referencia (ej: "Transferencia verificada en banco" o "Cobrado en caja"):`,
       String(order.formaPago || '').toUpperCase() === 'TRANSFERENCIA'
         ? 'Transferencia bancaria verificada en cuenta'
-        : 'Cobro verificado en caja / plataforma'
+        : 'Cobro verificado en caja / plataforma',
+      { title: 'Confirmar Cobro Recibido', acceptLabel: '✅ Confirmar Cobro' }
     );
     if (note === null) return null;
     try {
@@ -38039,8 +38147,14 @@ function initApp() {
     // Control de pago online antes de facturar / despachar
     if (isWebOrderPaymentBlocked(order)) {
       const fpLbl = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia Bancaria';
-      const allowManual = window.confirm(
-        `⛔ ATENCIÓN — PAGO NO ACREDITADO\n\nEl pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago TODAVÍA NO INGRESÓ.\n\n• Si el cliente aún no pagó, tocá CANCELAR y usá "Verificar Pago en MP" (NO despaches la mercadería).\n• Tocá ACEPTAR únicamente si el cliente va a abonar presencialmente ahora en Caja.`
+      const allowManual = await showBrandConfirmDialog(
+        `El pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago todavía no ingresó.\n• Si el cliente aún no pagó: tocá Cancelar y usá "Verificar Pago en MP" (no despaches la mercadería).\n• Si abona presencialmente ahora en Caja: tocá Aceptar para facturar.`,
+        {
+          title: '⛔ Atención — Pago No Acreditado',
+          acceptLabel: '✅ Aceptar',
+          cancelLabel: 'Cancelar',
+          focusCancel: true
+        }
       );
       if (!allowManual) return;
     }
@@ -38052,8 +38166,14 @@ function initApp() {
     const sameActiveOrder =
       STATE.activeWebOrderForPos && String(STATE.activeWebOrderForPos.id) === String(order.id);
     if (posHasItems && !sameActiveOrder) {
-      const okReplace = window.confirm(
-        `Tenés ${STATE.factItems.length} ítem(s) cargados en el Facturador (posible cliente presencial).\n\n¿Querés reemplazarlos para cargar el Pedido Web ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'})?\n\nSi preferís terminar primero con el cliente presencial, tocá Cancelar y usá "Seguir luego".`
+      const okReplace = await showBrandConfirmDialog(
+        `Tenés ${STATE.factItems.length} ítem(s) cargados en el Facturador (posible cliente presencial).\n¿Querés reemplazarlos para cargar el Pedido Web ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'})?\nSi preferís terminar primero con el cliente presencial, tocá Cancelar y usá "Seguir luego".`,
+        {
+          title: 'Reemplazar Facturador en Curso',
+          acceptLabel: '✅ Reemplazar y Cargar',
+          cancelLabel: 'Cancelar',
+          focusCancel: true
+        }
       );
       if (!okReplace) return;
     }
