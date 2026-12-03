@@ -4,11 +4,14 @@ export interface CampoDirectoItemCotizacion {
   productoId: string;
   nombre: string;
   categoria: string;
+  empresa?: string;
+  tipo?: "insumo" | "semilla" | "grano";
   dosis: string;
   cantidad: number;
   unidad: string;
   precioUnitarioUsd: number;
   subtotalUsd: number;
+  detalle?: string;
 }
 
 export type CampoDirectoEstadoCotizacion =
@@ -23,6 +26,7 @@ export interface CampoDirectoCotizacionRecord {
   numero: string;
   fecha: string;
   tipo: "RECIBIDA" | "ENVIADA";
+  operacion?: "COMPRA" | "VENTA";
   cuit: string;
   razonSocial: string;
   productorNombre: string;
@@ -30,6 +34,10 @@ export interface CampoDirectoCotizacionRecord {
   productorWhatsapp: string;
   establecimientoNombre: string;
   establecimientoLocalidad: string;
+  coordenadasGps?: string;
+  linkMaps?: string;
+  referenciaAcceso?: string;
+  tipoDescarga?: string;
   items: CampoDirectoItemCotizacion[];
   totalUsd: number;
   formaPago: string;
@@ -88,25 +96,41 @@ export interface CampoDirectoEstablecimientoRecord {
   localidad: string;
   hectareas: number;
   cultivoPrincipal: string;
+  actividad?: string;
   coordenadas?: string;
+  linkMaps?: string;
+  referenciaAcceso?: string;
+  tipoDescarga?: string;
+  esPrincipal?: boolean;
 }
 
 export interface CampoDirectoProductorRecord {
   id: string;
+  usuario?: string;
+  passwordHash?: string;
+  authProvider?: "local" | "google";
   cuit: string;
   razonSocial: string;
   apellidos: string;
   nombres: string;
+  fechaNacimiento?: string;
   dni: string;
+  condicionIva?: string;
   email: string;
+  telefono?: string;
   whatsapp: string;
   provincia: string;
   localidad: string;
   codigoPostal: string;
+  direccion?: string;
+  actividadPrincipal?: string;
+  horariosPreferidos?: string[];
   validadoAfip: boolean;
+  estado?: "ACTIVO" | "INACTIVO";
   observaciones?: string;
   establecimientos: CampoDirectoEstablecimientoRecord[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CampoDirectoCondicionPagoRecord {

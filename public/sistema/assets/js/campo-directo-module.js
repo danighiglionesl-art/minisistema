@@ -956,14 +956,23 @@
     var prods = STATE.data.productores || [];
     var rows = prods.map(function (p) {
       var ests = (p.establecimientos || []).map(function (e) {
-        return esc(e.nombre) + ' (' + (e.hectareas || 0) + ' ha)';
+        return esc(e.nombre) + (e.hectareas ? ' (' + e.hectareas + ' ha)' : '');
       }).join(', ') || '-';
       var waClean = String(p.whatsapp || '').replace(/\D/g, '');
+      var authTag = p.authProvider === 'google'
+        ? '<span class="cd-pill" style="background:#eff6ff;color:#1d4ed8;margin-left:4px;">Google</span>'
+        : (p.usuario ? '<span class="cd-pill" style="background:#f1f5f9;color:#334155;margin-left:4px;">@' + esc(p.usuario) + '</span>' : '');
       return (
         '<tr>' +
-          '<td><div style="font-weight:800;color:#112D3A;">' + esc(p.razonSocial) + '</div><div style="font-size:11px;color:#64748b;">' + esc((p.apellidos || '') + ' ' + (p.nombres || '')) + '</div></td>' +
-          '<td><div style="font-weight:700;">' + esc(p.cuit) + '</div>' + (p.validadoAfip ? '<div style="font-size:10px;color:#059669;font-weight:800;">✓ AFIP</div>' : '') + '</td>' +
-          '<td>' + (waClean ? '<a href="https://wa.me/' + waClean + '" target="_blank" style="color:#059669;font-weight:700;text-decoration:none;">' + esc(p.whatsapp) + ' ↗</a>' : '-') + '</td>' +
+          '<td>' +
+            '<div style="font-weight:800;color:#112D3A;">' + esc(p.razonSocial) + authTag + '</div>' +
+            '<div style="font-size:11px;color:#64748b;">' + esc(((p.apellidos || '') + ' ' + (p.nombres || '')).trim() || p.email || '') + '</div>' +
+          '</td>' +
+          '<td><div style="font-weight:700;">' + esc(p.cuit || '-') + '</div>' + (p.validadoAfip ? '<div style="font-size:10px;color:#059669;font-weight:800;">✓ AFIP</div>' : '') + '</td>' +
+          '<td>' +
+            (waClean ? '<a href="https://wa.me/' + waClean + '" target="_blank" style="color:#059669;font-weight:700;text-decoration:none;">' + esc(p.whatsapp) + ' ↗</a>' : '-') +
+            (p.email ? '<div style="font-size:11px;color:#0284c7;">' + esc(p.email) + '</div>' : '') +
+          '</td>' +
           '<td>' + esc(p.localidad || '') + (p.provincia ? ', ' + esc(p.provincia) : '') + '</td>' +
           '<td style="font-size:11.5px;color:#475569;max-width:240px;">' + ests + '</td>' +
           '<td style="text-align:right;">' +
@@ -986,9 +995,9 @@
           '<table class="cd-table">' +
             '<thead>' +
               '<tr>' +
-                '<th>Razón Social</th>' +
+                '<th>Razón Social / Acceso</th>' +
                 '<th>CUIT</th>' +
-                '<th>WhatsApp</th>' +
+                '<th>WhatsApp / Email</th>' +
                 '<th>Ubicación</th>' +
                 '<th>Establecimientos</th>' +
                 '<th style="text-align:right;">Acciones</th>' +

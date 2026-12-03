@@ -6,6 +6,7 @@ import {
   CampoDirectoProductoRecord,
   CampoDirectoEmpresaRecord,
   CampoDirectoProductorRecord,
+  CampoDirectoEstablecimientoRecord,
   CampoDirectoCondicionPagoRecord,
   CampoDirectoConfigRecord,
 } from "../campo-directo-types";
@@ -17,6 +18,36 @@ import {
 import { ErpTenantRecord } from "../types";
 
 export const CAMPO_DIRECTO_DOC_KEY = "campo_directo_db";
+
+function cleanDigits(val: unknown): string {
+  return String(val || "").replace(/\D/g, "");
+}
+
+function mergeEstablecimientos(
+  existing: CampoDirectoEstablecimientoRecord[] | undefined,
+  incoming: CampoDirectoEstablecimientoRecord[] | undefined
+): CampoDirectoEstablecimientoRecord[] {
+  const base = Array.isArray(existing) ? [...existing] : [];
+  if (!Array.isArray(incoming) || incoming.length === 0) return base;
+  for (const est of incoming) {
+    if (!est || !String(est.nombre || "").trim()) continue;
+    const normName = String(est.nombre).trim().toUpperCase();
+    const idx = base.findIndex(
+      (b) =>
+        (est.id && b.id === est.id) ||
+        String(b.nombre || "").trim().toUpperCase() === normName
+    );
+    if (idx >= 0) {
+      base[idx] = { ...base[idx], ...est, id: base[idx].id };
+    } else {
+      base.push({
+        ...est,
+        id: est.id || `est-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      });
+    }
+  }
+  return base;
+}
 
 function recountEmpresaProductos(db: CampoDirectoDbDoc): void {
   const countsById = new Map<string, number>();
@@ -176,11 +207,8 @@ export async function saveCampoDirectoDb(
   }
 }
 
-const CAMPO_DIRECTO_API_HEADERS: Record<string, string> = {
+const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 export async function handleCampoDirectoGet(req: NextRequest, tenant: ErpTenantRecord | null) {
@@ -195,36 +223,54 @@ export async function handleCampoDirectoGet(req: NextRequest, tenant: ErpTenantR
       categoria: req.nextUrl.searchParams.get("categoria") || "",
     });
     return NextResponse.json(
-      {
-        success: true,
-        ok: true,
-        candidates,
-      },
-      { headers: CAMPO_DIRECTO_API_HEADERS }
+      { success: true, ok: true, candidates },
+      { headers: NO_STORE_HEADERS }
     );
   }
 
   const db = await getCampoDirectoDb(tenant);
 
-  // Endpoint liviano para sincronizar el catálogo público (www.campodirecto.ar) en tiempo real
   if (action === "catalog") {
     return NextResponse.json(
       {
         success: true,
         productos: db.productos || [],
-        empresas: (db.empresas || []).map((e) => ({
-          id: e.id,
-          nombre: e.nombre,
-          razonSocial: e.razonSocial,
-          rubroPrincipal: e.rubroPrincipal,
-          activo: e.activo,
-          productosCount: e.productosCount,
-          logoUrl: e.logoUrl,
-        })),
-        updatedAt: db.updatedAt || new Date().toISOString(),
-        tenantSlug: tenant?.slug || "minisistema",
+        updatedAt: db.updatedAt,
       },
-      { headers: CAMPO_DIRECTO_API_HEADERS }
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (action === "factories" || action === "empresas") {
+    return NextResponse.json(
+      {
+        success: true,
+        empresas: db.empresas || [],
+        updatedAt: db.updatedAt,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (action === "productores") {
+    return NextResponse.json(
+      {
+        success: true,
+        productores: db.productores || [],
+        updatedAt: db.updatedAt,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (action === "cotizaciones") {
+    return NextResponse.json(
+      {
+        success: true,
+        cotizaciones: db.cotizaciones || [],
+        updatedAt: db.updatedAt,
+      },
+      { headers: NO_STORE_HEADERS }
     );
   }
 
@@ -234,7 +280,7 @@ export async function handleCampoDirectoGet(req: NextRequest, tenant: ErpTenantR
       data: db,
       tenantSlug: tenant?.slug || "general",
     },
-    { headers: CAMPO_DIRECTO_API_HEADERS }
+    { headers: NO_STORE_HEADERS }
   );
 }
 
@@ -243,7 +289,7 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
     const body = await req.json();
     const action = body.action;
 
-    // Acción liviana de subida de imagen de producto (no requiere re-escribir todo el doc)
+    // Acción liviana de subida de imagen de producto
     if (action === "upload_product_image") {
       const dataUrl = String(body.dataUrl || "").trim();
       if (!dataUrl.startsWith("data:image/")) {
@@ -264,31 +310,58 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
     const db = await getCampoDirectoDb(tenant);
 
     switch (action) {
+      // 0. Buscar productor por usuario, email o CUIT (para login / Google SSO / recuperación en campodirecto.ar)
+      case "find_productor": {
+        const identifier = String(body.identifier || "").trim().toLowerCase();
+        const digits = cleanDigits(identifier);
+        if (!identifier) {
+          return NextResponse.json({ success: true, productor: null });
+        }
+        const found = (db.productores || []).find((p) => {
+          if (p.id && p.id.toLowerCase() === identifier) return true;
+          if (p.usuario && p.usuario.trim().toLowerCase() === identifier) return true;
+          if (p.email && p.email.trim().toLowerCase() === identifier) return true;
+          if (digits && digits.length >= 8 && cleanDigits(p.cuit) === digits) return true;
+          return false;
+        });
+        return NextResponse.json({ success: true, productor: found || null });
+      }
+
       // 1. Guardar o actualizar cotización
       case "save_cotizacion": {
         const item: CampoDirectoCotizacionRecord = body.cotizacion;
-        if (!item || !item.cuit) {
+        if (!item || (!item.cuit && !item.productorNombre && !item.razonSocial)) {
           return NextResponse.json(
             { success: false, error: "Datos de cotización inválidos." },
             { status: 400 }
           );
         }
-        const existingIdx = db.cotizaciones.findIndex((c) => c.id === item.id);
+        const nowIso = new Date().toISOString();
+        const existingIdx = db.cotizaciones.findIndex(
+          (c) => (item.id && c.id === item.id) || (item.numero && c.numero === item.numero)
+        );
+        let saved: CampoDirectoCotizacionRecord;
         if (existingIdx >= 0) {
-          db.cotizaciones[existingIdx] = { ...item, updatedAt: new Date().toISOString() };
+          saved = { ...db.cotizaciones[existingIdx], ...item, updatedAt: nowIso };
+          db.cotizaciones[existingIdx] = saved;
         } else {
-          db.cotizaciones.unshift({
+          saved = {
             ...item,
             id: item.id || `cd-cot-${Date.now()}`,
             numero:
               item.numero ||
               `COT-${new Date().getFullYear()}-${String(db.cotizaciones.length + 1).padStart(4, "0")}`,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          });
+            createdAt: item.createdAt || nowIso,
+            updatedAt: nowIso,
+          };
+          db.cotizaciones.unshift(saved);
         }
         await saveCampoDirectoDb(tenant, db);
-        return NextResponse.json({ success: true, cotizaciones: db.cotizaciones });
+        return NextResponse.json({
+          success: true,
+          cotizacion: saved,
+          cotizaciones: db.cotizaciones,
+        });
       }
 
       // 2. Cambiar estado de cotización
@@ -395,7 +468,6 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
         const cleanUsuario = String(rawEmp.usuario || "").trim().toLowerCase();
         const cleanClave = String(rawEmp.claveActiva || "").trim();
 
-        // Verificar que el usuario no esté duplicado en otra fábrica/criadero
         if (cleanUsuario) {
           const dupUser = db.empresas.find(
             (e) =>
@@ -442,7 +514,6 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
 
         if (existingIdx >= 0) {
           db.empresas[existingIdx] = cleanEmp;
-          // Si cambió el nombre comercial, actualizar empresaNombre en los productos vinculados
           if (prevEmp && prevEmp.nombre !== cleanEmp.nombre) {
             for (const p of db.productos) {
               if (p.empresaId === cleanEmp.id) {
@@ -470,29 +541,84 @@ export async function handleCampoDirectoPost(req: NextRequest, tenant: ErpTenant
         return NextResponse.json({ success: true, empresas: db.empresas });
       }
 
-      // 7. Guardar o actualizar productor / cliente
+      // 7. Guardar o actualizar productor / cliente (desde MiniSistema o desde campodirecto.ar)
       case "save_productor": {
         const prod: CampoDirectoProductorRecord = body.productor;
-        if (!prod || !prod.cuit || !prod.razonSocial) {
+        if (!prod || (!prod.cuit && !prod.email && !prod.razonSocial)) {
           return NextResponse.json(
-            { success: false, error: "CUIT y Razón Social obligatorios." },
+            { success: false, error: "CUIT, email o Razón Social obligatorios." },
             { status: 400 }
           );
         }
-        const existingIdx = db.productores.findIndex(
-          (p) => p.id === prod.id || p.cuit === prod.cuit
-        );
+        const nowIso = new Date().toISOString();
+        const prodCuitDigits = cleanDigits(prod.cuit);
+        const prodEmail = String(prod.email || "").trim().toLowerCase();
+        const prodUser = String(prod.usuario || "").trim().toLowerCase();
+
+        const existingIdx = db.productores.findIndex((p) => {
+          if (prod.id && p.id === prod.id) return true;
+          if (prodCuitDigits.length === 11 && cleanDigits(p.cuit) === prodCuitDigits) return true;
+          if (prodEmail && String(p.email || "").trim().toLowerCase() === prodEmail) return true;
+          if (prodUser && String(p.usuario || "").trim().toLowerCase() === prodUser) return true;
+          return false;
+        });
+
+        let saved: CampoDirectoProductorRecord;
         if (existingIdx >= 0) {
-          db.productores[existingIdx] = { ...prod, id: db.productores[existingIdx].id };
+          const prev = db.productores[existingIdx];
+          const mergedEsts = body.replaceEstablecimientos
+            ? Array.isArray(prod.establecimientos)
+              ? prod.establecimientos
+              : prev.establecimientos || []
+            : mergeEstablecimientos(prev.establecimientos, prod.establecimientos);
+
+          saved = {
+            ...prev,
+            ...prod,
+            id: prev.id,
+            usuario: prodUser || prev.usuario || "",
+            passwordHash: prod.passwordHash || prev.passwordHash,
+            authProvider: prod.authProvider || prev.authProvider || "local",
+            email: prodEmail || prev.email || "",
+            cuit: String(prod.cuit || prev.cuit || "").trim(),
+            razonSocial: String(prod.razonSocial || prev.razonSocial || "").trim().toUpperCase(),
+            establecimientos: mergedEsts,
+            createdAt: prev.createdAt || nowIso,
+            updatedAt: nowIso,
+          };
+          db.productores[existingIdx] = saved;
         } else {
-          db.productores.unshift({
+          saved = {
             ...prod,
             id: prod.id || `prod-cl-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-          });
+            usuario: prodUser || (prodEmail ? prodEmail.split("@")[0] : ""),
+            authProvider: prod.authProvider || "local",
+            cuit: String(prod.cuit || "").trim(),
+            razonSocial: String(prod.razonSocial || prod.email || "PRODUCTOR").trim().toUpperCase(),
+            apellidos: String(prod.apellidos || "").trim().toUpperCase(),
+            nombres: String(prod.nombres || "").trim().toUpperCase(),
+            dni: String(prod.dni || "").trim(),
+            email: prodEmail,
+            whatsapp: String(prod.whatsapp || prod.telefono || "").trim(),
+            telefono: String(prod.telefono || prod.whatsapp || "").trim(),
+            provincia: String(prod.provincia || "").trim(),
+            localidad: String(prod.localidad || "").trim(),
+            codigoPostal: String(prod.codigoPostal || "").trim(),
+            validadoAfip: Boolean(prod.validadoAfip ?? prodCuitDigits.length === 11),
+            estado: prod.estado || "ACTIVO",
+            establecimientos: Array.isArray(prod.establecimientos) ? prod.establecimientos : [],
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          db.productores.unshift(saved);
         }
+
         await saveCampoDirectoDb(tenant, db);
-        return NextResponse.json({ success: true, productores: db.productores });
+        return NextResponse.json({
+          success: true,
+          productor: saved,
+          productores: db.productores,
+        });
       }
 
       // 8. Eliminar productor
