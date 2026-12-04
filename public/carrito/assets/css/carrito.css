@@ -1977,6 +1977,16 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   text-transform: uppercase;
 }
 
+.lowercase-input,
+input[type="email"] {
+  text-transform: lowercase;
+}
+
+.lowercase-input::placeholder,
+input[type="email"]::placeholder {
+  text-transform: none;
+}
+
 .inline-select-Action {
   display: flex;
   align-items: stretch;

@@ -233,7 +233,7 @@ async function createMpCheckoutPreferenceForWebOrder(
   if (order?.clienteEmail && String(order.clienteEmail).includes("@")) {
     prefBody.payer = {
       name: String(order.clNo || order.clienteNombre || "").trim(),
-      email: String(order.clienteEmail).trim(),
+      email: String(order.clienteEmail).trim().toLowerCase(),
     };
   }
 
@@ -1564,7 +1564,6 @@ export async function handleErpClientes(
         "cp",
         "celular",
         "telefono",
-        "email",
         "observacion",
         "razonSocial",
         "calleFiscal",
@@ -1596,6 +1595,12 @@ export async function handleErpClientes(
               ? sanitizeStreetNumber(val)
               : val;
         }
+      }
+      if (Object.prototype.hasOwnProperty.call(data, "email")) {
+        cliRef.email = String(data.email ?? "").trim().toLowerCase();
+      }
+      if (Object.prototype.hasOwnProperty.call(data, "emailSecundario")) {
+        cliRef.emailSecundario = String(data.emailSecundario ?? "").trim().toLowerCase();
       }
       if (cliRef.apellido && cliRef.nombrePila) {
         cliRef.nombre = `${cliRef.apellido}, ${cliRef.nombrePila}`;
@@ -1721,6 +1726,16 @@ export async function handleErpClientes(
         provincia: toUpperUtf8(incoming.provincia || prev.provincia || defaultProv),
         localidad: toUpperUtf8(incoming.localidad || prev.localidad || defaultLoc),
         cp: String(incoming.cp || prev.cp || defaultCp),
+        email: String(incoming.email ?? prev.email ?? "").trim().toLowerCase(),
+        ...(incoming.emailSecundario !== undefined || prev.emailSecundario !== undefined
+          ? {
+              emailSecundario: String(
+                incoming.emailSecundario ?? prev.emailSecundario ?? ""
+              )
+                .trim()
+                .toLowerCase(),
+            }
+          : {}),
         listaPrecio: toUpperUtf8(incoming.listaPrecio || prev.listaPrecio || "MINORISTA"),
         esCliente:
           incoming.esCliente !== undefined
@@ -1895,6 +1910,7 @@ export async function handleErpClientes(
         if (jwtData.picture) picture = String(jwtData.picture).trim();
       }
 
+      const emailLower = emailRaw.trim().toLowerCase();
       const emailUpper = toUpperUtf8(emailRaw);
       let nombreUpper = toUpperUtf8(nombreRaw);
       const nroDocRaw = toUpperUtf8(googleProfile.nroDoc ?? payload.nroDoc ?? "");
@@ -1955,7 +1971,7 @@ export async function handleErpClientes(
         const cli = db.clientes[foundIndex];
         if (googleSub) cli.googleSub = googleSub;
         if (picture) cli.fotoUrl = picture;
-        if (!cli.email) cli.email = emailUpper;
+        if (!cli.email) cli.email = emailLower;
         if (celularRaw && !cli.celular) cli.celular = celularRaw;
         if (nroDocRaw && extractDocKeys(cli.nroDoc).length === 0) {
           cli.nroDoc = nroDocRaw;
@@ -1975,7 +1991,7 @@ export async function handleErpClientes(
           client: cli,
           existingClient: cli,
           googleProfile: {
-            email: emailUpper,
+            email: emailLower,
             nombre: nombreUpper || cli.nombre || "",
             googleSub,
             picture: picture || cli.fotoUrl || "",
@@ -1988,7 +2004,7 @@ export async function handleErpClientes(
           ok: true,
           needsRegistration: true,
           googleProfile: {
-            email: emailUpper,
+            email: emailLower,
             nombre: nombreUpper || emailUpper.split("@")[0],
             googleSub,
             picture,
@@ -2067,7 +2083,7 @@ export async function handleErpClientes(
         cpFiscal: cpRaw || defaultCp,
         celular: celularRaw,
         telefono: "",
-        email: emailUpper,
+        email: emailLower,
         respIva: "CONSUMIDOR FINAL",
         tipoDoc: tipoDocRaw || "DNI",
         nroDoc: nroDocRaw,
@@ -2080,7 +2096,7 @@ export async function handleErpClientes(
         googleSub,
         fotoUrl: picture,
         origenRegistro: "GOOGLE",
-        observacion: `ALTA ONLINE CON GOOGLE (${emailUpper})`,
+        observacion: `ALTA ONLINE CON GOOGLE (${emailLower})`,
         cantMovs: 0,
         totalDebe: 0,
         totalHaber: 0,
@@ -2819,7 +2835,7 @@ export async function handleErpClientes(
         ],
       };
 
-      savedOrder.clienteEmail = String(orderIn.clienteEmail || matchedCli?.email || "").trim();
+      savedOrder.clienteEmail = String(orderIn.clienteEmail || matchedCli?.email || "").trim().toLowerCase();
       savedOrder.whatsappAutoSent = false;
       savedOrder.whatsappProvider = "";
       savedOrder.openCajaCashiers = [];
@@ -3683,7 +3699,7 @@ export async function handleErpClientes(
       const cliRef = db.clientes[clientIdx];
       cId = Number(cliRef.id);
       if (payload.celular) cliRef.celular = toUpperUtf8(payload.celular);
-      if (payload.email) cliRef.email = toUpperUtf8(payload.email);
+      if (payload.email) cliRef.email = String(payload.email).trim().toLowerCase();
       if (payload.canalFidelizacion) {
         cliRef.canalFidelizacion = toUpperUtf8(payload.canalFidelizacion);
       }

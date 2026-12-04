@@ -2139,10 +2139,29 @@
   // EVENT LISTENERS & INITIALIZATION
   // ==========================================
   const initStoreEvents = () => {
-    // Uppercase enforcement for all .uppercase-input fields
+    // Uppercase enforcement for .uppercase-input (except emails) and lowercase enforcement for email fields
     document.addEventListener('input', (e) => {
       const target = e.target;
-      if (target && target.classList && target.classList.contains('uppercase-input')) {
+      if (!target || !target.classList) return;
+      const isEmailField =
+        (target.tagName === 'INPUT' && String(target.type || '').toLowerCase() === 'email') ||
+        target.classList.contains('lowercase-input');
+      if (isEmailField) {
+        target.classList.remove('uppercase-input');
+        const lower = String(target.value ?? '').toLowerCase();
+        if (target.value !== lower) {
+          const start = target.selectionStart;
+          const end = target.selectionEnd;
+          target.value = lower;
+          if (typeof start === 'number' && typeof end === 'number') {
+            try {
+              target.setSelectionRange(start, end);
+            } catch (_err) {}
+          }
+        }
+        return;
+      }
+      if (target.classList.contains('uppercase-input')) {
         const start = target.selectionStart;
         const end = target.selectionEnd;
         target.value = target.value.toUpperCase();
@@ -2269,8 +2288,8 @@
       if (currentLoginVal && currentLoginVal.includes('@')) {
         const regEm = document.getElementById('reg-email');
         if (regEm) {
-          regEm.value = currentLoginVal.toUpperCase();
-          lookupExistingErpClientAndPadron({ email: currentLoginVal.toUpperCase() });
+          regEm.value = currentLoginVal.toLowerCase();
+          lookupExistingErpClientAndPadron({ email: currentLoginVal.toLowerCase() });
         }
       }
     });
@@ -3130,7 +3149,7 @@
         setV('reg-fecha-nacimiento', cli.fechaNacimiento || cli.fn);
       }
       if (cli.email || cli.em) {
-        setV('reg-email', (cli.email || cli.em).toUpperCase());
+        setV('reg-email', String(cli.email || cli.em).trim().toLowerCase());
       }
       setV('reg-observacion', (cli.observacion || cli.ob || '').toUpperCase());
 
@@ -3217,7 +3236,7 @@
     const lookupExistingErpClientAndPadron = async ({ nroDoc = '', email = '', googleSub = '', force = false } = {}) => {
       const cleanDoc = String(nroDoc || '').trim().toUpperCase();
       const docDigits = cleanDoc.replace(/\D/g, '');
-      const cleanEmail = String(email || '').trim().toUpperCase();
+      const cleanEmail = String(email || '').trim().toLowerCase();
       const lookupKey = `${docDigits}|${cleanEmail}|${googleSub}`;
       if (!force && lookupKey === lastLookedUpDocKey) return null;
       if (docDigits.length < 7 && !cleanEmail && !googleSub) return null;
@@ -3380,7 +3399,7 @@
             phone: fullNumber,
             nombre: nombre.toUpperCase(),
             nroDoc: nroDoc.toUpperCase(),
-            email: email.toUpperCase(),
+            email: email.trim().toLowerCase(),
             listaPrecio: getClientListaLabel()
           })
         });
@@ -3442,7 +3461,7 @@
             phone: fullNumber,
             code,
             nroDoc: String(nroDoc || '').toUpperCase(),
-            email: String(email || '').toUpperCase()
+            email: String(email || '').trim().toLowerCase()
           })
         });
         const data = await res.json();
@@ -3648,14 +3667,15 @@
       if (regNom) regNom.value = nombreRaw.toUpperCase();
       if (regApe) regApe.value = apellidoRaw.toUpperCase();
       if (regRaz) regRaz.value = fullErpNom;
-      if (regEm) regEm.value = emailRaw.toUpperCase();
+      const emailLower = emailRaw.trim().toLowerCase();
+      if (regEm) regEm.value = emailLower;
       if (regPwd) regPwd.value = passwordRaw.toUpperCase();
-      if (regUsr) regUsr.value = emailRaw.toUpperCase();
+      if (regUsr) regUsr.value = emailLower;
       if (regRef && (quickRefVal || getPendingRefCode())) {
         regRef.value = normalizeReferralCodeInput(quickRefVal || getPendingRefCode());
       }
 
-      await lookupExistingErpClientAndPadron({ email: emailRaw.toUpperCase(), force: true });
+      await lookupExistingErpClientAndPadron({ email: emailLower, force: true });
       showToast('📝 Completá o verificá tu DNI/CUIT y datos personales para finalizar.');
     });
 
@@ -3740,7 +3760,7 @@
       switchStoreView('registro');
       setRegistrationActiveTab('reg-tab-generales');
 
-      const cleanEmail = String(email || '').trim().toUpperCase();
+      const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanGiven = String(givenName || '').trim().toUpperCase();
       const cleanFamily = String(familyName || '').trim().toUpperCase();
       const cleanNombre = composeErpFullName(cleanGiven, cleanFamily) || String(nombre || '').trim().toUpperCase();
@@ -3893,7 +3913,7 @@
                     reviewData: true,
                     requireDniStep: true,
                     googleProfile: {
-                      email: (profile.email || '').trim().toUpperCase(),
+                      email: (profile.email || '').trim().toLowerCase(),
                       nombre: (profile.name || '').trim().toUpperCase(),
                       googleSub: profile.sub || '',
                       picture: profile.picture || ''
@@ -3918,7 +3938,7 @@
                 }
 
                 await openRegistrationWithGoogleData({
-                  email: (profile.email || '').trim().toUpperCase(),
+                  email: (profile.email || '').trim().toLowerCase(),
                   nombre: (profile.name || '').trim().toUpperCase(),
                   givenName: (profile.given_name || '').trim().toUpperCase(),
                   familyName: (profile.family_name || '').trim().toUpperCase(),
@@ -3999,7 +4019,7 @@
 
     // Ir al formulario completo copiando los datos de Google
     document.getElementById('btn-google-fill-full-form')?.addEventListener('click', () => {
-      const emailVal = (googleEmailInp?.value || '').trim().toUpperCase();
+      const emailVal = (googleEmailInp?.value || '').trim().toLowerCase();
       const nombrePilaVal = (googleNombreInp?.value || '').trim().toUpperCase();
       const apellidoVal = (googleApellidoInp?.value || '').trim().toUpperCase();
       const fullNombreVal = composeErpFullName(nombrePilaVal, apellidoVal);
@@ -4024,7 +4044,7 @@
       if (regDoc && dniVal) regDoc.value = dniVal;
       if (regCel && celVal) regCel.value = celVal;
       if (regUsr && emailVal && !regUsr.value) {
-        regUsr.value = emailVal.split('@')[0].replace(/[^A-Z0-9]/g, '');
+        regUsr.value = emailVal.split('@')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
       }
     });
 
@@ -4033,7 +4053,7 @@
       e.preventDefault();
       if (googleFeedback) googleFeedback.hidden = true;
 
-      const email = (googleEmailInp?.value || '').trim().toUpperCase();
+      const email = (googleEmailInp?.value || '').trim().toLowerCase();
       const nombrePila = (googleNombreInp?.value || '').trim().toUpperCase();
       const apellido = (googleApellidoInp?.value || '').trim().toUpperCase();
       const nombre = composeErpFullName(nombrePila, apellido);
@@ -4183,7 +4203,7 @@
           : `${codPaisCel}${celDigits.replace(/^0+/, '')}`
         : celLocal;
 
-      const email = (document.getElementById('reg-email')?.value || '').trim().toUpperCase();
+      const email = (document.getElementById('reg-email')?.value || '').trim().toLowerCase();
       if (!nombrePila || !apellido || !calle || !email) {
         if (feedback) {
           feedback.textContent = 'Completá los campos obligatorios (* Nombre, * Apellido, * Calle y E-mail de registro).';
@@ -4201,7 +4221,7 @@
       const whatsappRegistrado = document.getElementById('reg-whatsapp-registrado')?.value === '1';
 
       // Utilizar el correo con que se registra como usuarioWeb
-      const usuarioWeb = email || (document.getElementById('reg-usuario-web')?.value || '').trim().toUpperCase();
+      const usuarioWeb = email || (document.getElementById('reg-usuario-web')?.value || '').trim().toLowerCase();
 
       const payload = {
         action: 'register_online_client',
@@ -5064,7 +5084,7 @@
     setVal('nx-prof-nombre', profNameParts.nombre);
     setVal('nx-prof-apellido', profNameParts.apellido);
     setVal('nx-prof-razon-social', cli.razonSocial || cli.rs || composeErpFullName(profNameParts.nombre, profNameParts.apellido) || cli.nombre || cli.no || '');
-    setVal('nx-prof-email', cli.email || cli.em || '');
+    setVal('nx-prof-email', String(cli.email || cli.em || '').trim().toLowerCase());
 
     const rawCel = String(cli.celular || cli.ce || cli.telefono || '').trim();
     const cleanCel = rawCel.replace(/^\+?549?/, '');
@@ -7631,7 +7651,7 @@
         ''
       ).trim().toUpperCase();
       const doc = (document.getElementById('nx-prof-nrodoc')?.value || document.getElementById('nx-prof-quick-doc')?.value || state.client?.nroDoc || '').trim().toUpperCase();
-      const em = (document.getElementById('nx-prof-email')?.value || state.client?.email || '').trim().toUpperCase();
+      const em = (document.getElementById('nx-prof-email')?.value || state.client?.email || '').trim().toLowerCase();
 
       const waBtn = document.getElementById('btn-prof-verify-whatsapp');
       const waSt = document.getElementById('nx-prof-whatsapp-status');
@@ -7708,7 +7728,7 @@
         return;
       }
       const doc = (document.getElementById('nx-prof-nrodoc')?.value || document.getElementById('nx-prof-quick-doc')?.value || state.client?.nroDoc || '').trim().toUpperCase();
-      const em = (document.getElementById('nx-prof-email')?.value || state.client?.email || '').trim().toUpperCase();
+      const em = (document.getElementById('nx-prof-email')?.value || state.client?.email || '').trim().toLowerCase();
       const waBtn = document.getElementById('btn-prof-verify-whatsapp');
       const waSt = document.getElementById('nx-prof-whatsapp-status');
       const waRegInp = document.getElementById('nx-prof-whatsapp-registrado');
@@ -8217,7 +8237,7 @@
       const fb = document.getElementById('nx-perfil-feedback');
       if (fb) fb.hidden = true;
 
-      const emailVal = (document.getElementById('nx-prof-email')?.value || '').trim().toUpperCase();
+      const emailVal = (document.getElementById('nx-prof-email')?.value || '').trim().toLowerCase();
       const rawCel = (document.getElementById('nx-prof-celular')?.value || '').trim();
       const codPais = (document.getElementById('nx-prof-celular-cod-pais')?.value || '+549').replace(/\D/g, '');
       const celDigits = rawCel.replace(/\D/g, '');

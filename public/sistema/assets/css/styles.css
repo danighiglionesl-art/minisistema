@@ -2276,8 +2276,15 @@ html[data-theme="dark"] #art-alicuota:disabled {
 }
 
 .auto-lower-field,
-.lowercase-input {
+.lowercase-input,
+input[type="email"] {
   text-transform: lowercase !important;
+}
+
+.auto-lower-field::placeholder,
+.lowercase-input::placeholder,
+input[type="email"]::placeholder {
+  text-transform: none !important;
 }
 
 .preserve-case-input,

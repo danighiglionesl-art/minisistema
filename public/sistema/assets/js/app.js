@@ -6258,6 +6258,7 @@ function normalizeClientRecord(raw, catalogs = {}) {
   c.aliasIds = Array.isArray(raw.aliasIds)
     ? raw.aliasIds.map((x) => Number(x)).filter(Boolean)
     : [];
+  c.email = String(c.email ?? raw.email ?? '').trim().toLowerCase();
   c.emailSecundario = String(raw.emailSecundario || '').trim().toLowerCase();
   if (
     (Number(c.id) === 108 || Number(c.codigo) === 106) &&
@@ -33370,7 +33371,7 @@ function initApp() {
       telefono: document.getElementById('cli-telefono')?.value.trim().toUpperCase() || '',
       celular: getPhoneIntlField('cli-celular', 'cli-celular-cod-pais'),
       fechaNacimiento,
-      email: document.getElementById('cli-email')?.value.trim().toUpperCase() || '',
+      email: document.getElementById('cli-email')?.value.trim().toLowerCase() || '',
       contacto: '',
       categoria: document.getElementById('cli-categoria')?.value.toUpperCase() || existing?.categoria || 'DESCONOCIDO',
       subCat1: document.getElementById('cli-subcat1')?.value.toUpperCase() || existing?.subCat1 || '',
@@ -33827,7 +33828,7 @@ function initApp() {
       telefono: existing?.telefono || '',
       celular: getPhoneIntlField('prov-celular', 'prov-celular-cod-pais'),
       fechaNacimiento,
-      email: document.getElementById('prov-email').value.trim().toUpperCase(),
+      email: document.getElementById('prov-email').value.trim().toLowerCase(),
       contactoViajante: contactoVal,
       contacto: contactoVal,
       observacion: document.getElementById('prov-observacion').value.trim().toUpperCase(),
@@ -34280,7 +34281,7 @@ function initApp() {
     const numero = sanitizeStreetNumberValue(document.getElementById('reg-numero').value) || 'S/N';
     const celular = getPhoneIntlField('reg-celular', 'reg-celular-cod-pais');
     const fechaNacimiento = document.getElementById('reg-fecha-nacimiento')?.value.trim() || '';
-    const email = document.getElementById('reg-email').value.trim().toUpperCase();
+    const email = document.getElementById('reg-email').value.trim().toLowerCase();
     const nroDoc = document.getElementById('reg-nro-doc').value.trim().toUpperCase();
     const uWeb = document.getElementById('reg-usuario-web').value.trim().toUpperCase().replace(/\s+/g, '');
     const pWeb1 = document.getElementById('reg-clave-web').value.trim().toUpperCase();
@@ -34804,7 +34805,7 @@ function initApp() {
     if (!client) return;
 
     const waVal = getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais');
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toUpperCase() || '';
+    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toLowerCase() || '';
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -34844,7 +34845,7 @@ function initApp() {
     const client = STATE.clientes.find((c) => Number(c.id) === Number(STATE.fidSelectedClientId));
     if (!client) return;
     const waVal = getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais') || client.celular || client.telefono || '';
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim() || client.email || '';
+    const emailVal = (document.getElementById('fid-cli-email')?.value.trim() || client.email || '').toLowerCase();
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -34882,7 +34883,7 @@ function initApp() {
     const waVal = document.getElementById('fid-cli-whatsapp')
       ? getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais')
       : undefined;
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toUpperCase();
+    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toLowerCase();
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -35490,7 +35491,7 @@ function initApp() {
     const checkedCanalDef = document.querySelector('input[name="cfg_fid_canal_def"]:checked');
     const canalDefault = checkedCanalDef ? checkedCanalDef.value : 'whatsapp';
     const autoOpenWhatsapp = document.getElementById('cfg-fid-auto-wa')?.checked !== false;
-    const emailRemitente = document.getElementById('cfg-fid-email-remitente')?.value.trim() || 'fidelizacion@cn.com.ar';
+    const emailRemitente = (document.getElementById('cfg-fid-email-remitente')?.value.trim() || 'fidelizacion@cn.com.ar').toLowerCase();
     const whatsappWebhookUrl = document.getElementById('cfg-fid-webhook-wa')?.value.trim() || '';
     const twilioAccountSid = document.getElementById('cfg-fid-twilio-sid')?.value.trim() || '';
     const twilioAuthToken = document.getElementById('cfg-fid-twilio-token')?.value.trim() || '';

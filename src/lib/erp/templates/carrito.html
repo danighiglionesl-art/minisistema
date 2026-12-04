@@ -770,10 +770,12 @@
                     id="reg-email"
                     name="email"
                     autocomplete="email"
+                    autocapitalize="off"
+                    autocorrect="off"
                     spellcheck="false"
-                    class="uppercase-input"
+                    class="lowercase-input"
                     required
-                    placeholder="CLIENTE@CORREO.COM.AR"
+                    placeholder="cliente@correo.com.ar"
                   />
                 </div>
               </div>
@@ -1447,7 +1449,7 @@
                   <div class="form-row-grid" style="grid-template-columns:1fr;">
                     <div class="form-field">
                       <label for="nx-prof-email"><span class="req-star">*</span> E-mail (Correo de acceso)</label>
-                      <input type="email" id="nx-prof-email" class="uppercase-input" required />
+                      <input type="email" id="nx-prof-email" class="lowercase-input" autocapitalize="off" autocorrect="off" spellcheck="false" required />
                     </div>
                   </div>
 
