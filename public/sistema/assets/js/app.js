@@ -24474,15 +24474,6 @@ function initApp() {
       modeBadge.style.background = isPdv ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.2)';
       modeBadge.style.color = isPdv ? '#4ade80' : '#fbbf24';
     }
-
-    const manualBypass = Boolean(document.getElementById('pos-mp-manual-bypass-chk')?.checked);
-    if (posnetSummary) {
-      if (manualBypass) {
-        posnetSummary.textContent = `📝 Cobro manual seleccionado: tipeá $ ${formatArs(amountToSend)} en el Posnet y confirmá.`;
-      } else {
-        posnetSummary.textContent = `📲 Integrado en vivo: se enviarán $ ${formatArs(amountToSend)} (${elecLabel}) directo a la pantalla del Posnet S/N ...${mpCaja.serial_short}.`;
-      }
-    }
   }
 
   function buildPredictiveCashSuggestions(total) {
