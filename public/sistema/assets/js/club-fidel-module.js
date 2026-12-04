@@ -89,9 +89,14 @@
       var pfx = (window.ERP_BRAND && window.ERP_BRAND.storagePrefix) || 'ms_minisistema_';
       var raw =
         sessionStorage.getItem(pfx + 'erp_active_admin_v1') ||
-        localStorage.getItem(pfx + 'erp_active_admin_v1');
+        localStorage.getItem(pfx + 'erp_active_admin_v1') ||
+        sessionStorage.getItem('erp_active_admin_v1') ||
+        localStorage.getItem('erp_active_admin_v1');
       if (raw) return JSON.parse(raw);
     } catch (_e) {}
+    if (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.initialUser) {
+      return window.__ERP_TENANT_BOOT__.initialUser;
+    }
     return null;
   }
 

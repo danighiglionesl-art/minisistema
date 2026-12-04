@@ -547,9 +547,14 @@
       var pfx = (window.ERP_BRAND && window.ERP_BRAND.storagePrefix) || 'ms_minisistema_';
       var raw =
         sessionStorage.getItem(pfx + 'erp_active_admin_v1') ||
-        localStorage.getItem(pfx + 'erp_active_admin_v1');
+        localStorage.getItem(pfx + 'erp_active_admin_v1') ||
+        sessionStorage.getItem('erp_active_admin_v1') ||
+        localStorage.getItem('erp_active_admin_v1');
       if (raw) return JSON.parse(raw);
     } catch (_e) {}
+    if (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.initialUser) {
+      return window.__ERP_TENANT_BOOT__.initialUser;
+    }
     return null;
   }
 
@@ -6136,6 +6141,20 @@
     );
   }
 
+  function bindSuperAdminCardEvents(card) {
+    if (!card || card.__msBound) return;
+    card.__msBound = true;
+    card.addEventListener('click', function () {
+      openSuperAdminView('menu');
+    });
+    card.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openSuperAdminView('menu');
+      }
+    });
+  }
+
   function syncSuperAdminEntrypointVisibility() {
     bindGlobalNavIntegration();
     var allowed = isDanielGeneralAdmin();
@@ -6163,19 +6182,21 @@
           '</svg>' +
         '</div>' +
         '<h3 style="margin:0;color:#FFFFFF;">Administrador General</h3>';
-      card.addEventListener('click', function () {
-        openSuperAdminView('menu');
-      });
-      card.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openSuperAdminView('menu');
-        }
-      });
+      bindSuperAdminCardEvents(card);
       inicioGrid.insertBefore(card, inicioGrid.firstChild);
+      existingCard = card;
     } else if (existingCard) {
+      bindSuperAdminCardEvents(existingCard);
       existingCard.hidden = !allowed;
       existingCard.style.display = allowed ? '' : 'none';
+      if (allowed && inicioGrid && inicioGrid.firstElementChild !== existingCard) {
+        inicioGrid.insertBefore(existingCard, inicioGrid.firstElementChild);
+      }
+    }
+
+    if (allowed && window.__MS_PENDING_HOME_CARD__ === 'ms-superadmin-home-card') {
+      window.__MS_PENDING_HOME_CARD__ = '';
+      openSuperAdminView('menu');
     }
   }
 
@@ -6183,6 +6204,8 @@
     // Mantenido por compatibilidad; las tarjetas .module-card no muestran pills según regla de diseño
   };
 
+  syncSuperAdminEntrypointVisibility();
   setInterval(syncSuperAdminEntrypointVisibility, 900);
   document.addEventListener('DOMContentLoaded', syncSuperAdminEntrypointVisibility);
+  window.addEventListener('pageshow', syncSuperAdminEntrypointVisibility);
 })();

@@ -168,9 +168,14 @@
         var pfx = (window.ERP_BRAND && window.ERP_BRAND.storagePrefix) || 'ms_minisistema_';
         var raw =
           sessionStorage.getItem(pfx + 'erp_active_admin_v1') ||
-          localStorage.getItem(pfx + 'erp_active_admin_v1');
+          localStorage.getItem(pfx + 'erp_active_admin_v1') ||
+          sessionStorage.getItem('erp_active_admin_v1') ||
+          localStorage.getItem('erp_active_admin_v1');
         if (raw) user = JSON.parse(raw);
       } catch (_e) {}
+    }
+    if (!user && window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.initialUser) {
+      user = window.__ERP_TENANT_BOOT__.initialUser;
     }
     if (!user) return false;
     var u = String(user.username || '').trim().toLowerCase();
@@ -2240,6 +2245,20 @@
     }
   }
 
+  function bindMmCardEvents(card) {
+    if (!card || card.__msBound) return;
+    card.__msBound = true;
+    card.addEventListener('click', function () {
+      openMmView('menu');
+    });
+    card.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openMmView('menu');
+      }
+    });
+  }
+
   function syncHomeCard() {
     bindGlobalNavIntegration();
     var allowed = isGeneralAdmin();
@@ -2261,15 +2280,7 @@
           '</svg>' +
         '</div>' +
         '<h3>MiniSistemas a Medida</h3>';
-      card.addEventListener('click', function () {
-        openMmView('menu');
-      });
-      card.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openMmView('menu');
-        }
-      });
+      bindMmCardEvents(card);
       var anchorCard =
         document.getElementById('ms-megasistemas-home-card') ||
         document.getElementById('ms-superadmin-home-card') ||
@@ -2283,6 +2294,7 @@
         grid.appendChild(card);
       }
     } else if (existing) {
+      bindMmCardEvents(existing);
       existing.hidden = !allowed;
       existing.style.display = allowed ? '' : 'none';
       if (allowed && grid) {
@@ -2294,10 +2306,17 @@
         }
       }
     }
+
+    if (allowed && window.__MS_PENDING_HOME_CARD__ === 'ms-minisistemas-medida-home-card') {
+      window.__MS_PENDING_HOME_CARD__ = '';
+      openMmView('menu');
+    }
   }
 
   window.__MS_MINISISTEMAS_MEDIDA_OPEN__ = openMmView;
 
+  syncHomeCard();
   setInterval(syncHomeCard, 1000);
   document.addEventListener('DOMContentLoaded', syncHomeCard);
+  window.addEventListener('pageshow', syncHomeCard);
 })();

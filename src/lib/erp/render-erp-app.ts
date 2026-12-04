@@ -258,6 +258,12 @@ export function renderErpHtmlResponse(params: {
     asistenciaUrl: `${siteOrigin}${asistenciaPath}`,
     enabledModules: tenant.enabled_modules,
     appVersion,
+    initialUser: serverSession
+      ? {
+          username: serverSession.username,
+          role: serverSession.role,
+        }
+      : null,
   };
 
   const headBootInjection = `
@@ -569,7 +575,56 @@ export function renderErpHtmlResponse(params: {
       extraScripts.push(`/sistema/assets/js/actualizacion-masiva-module.js?v=${assetVer}`);
     }
 
-    const scriptsBlock = extraScripts
+    if (tenant.is_base) {
+      const hiddenAttr = isServerDanielAdmin ? "" : " hidden";
+      const hiddenStyle = isServerDanielAdmin ? "" : "display:none;";
+      const baseAdminHomeCardsHtml = `
+          <article id="ms-superadmin-home-card" class="module-card" role="button" tabindex="0"${hiddenAttr} style="border:2px solid #56D7A1;background:linear-gradient(135deg, #112D3A 0%, #183f52 100%);color:#FFFFFF;cursor:pointer;${hiddenStyle}">
+            <div class="module-icon" aria-hidden="true" style="background:#56D7A1;color:#112D3A;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </div>
+            <h3 style="margin:0;color:#FFFFFF;">Administrador General</h3>
+          </article>
+
+          <article id="ms-megasistemas-home-card" class="module-card" role="button" tabindex="0"${hiddenAttr}${hiddenStyle ? ` style="${hiddenStyle}"` : ""}>
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+            </div>
+            <h3>Mega Sistemas</h3>
+          </article>
+
+          <article id="ms-minisistemas-medida-home-card" class="module-card" role="button" tabindex="0"${hiddenAttr}${hiddenStyle ? ` style="${hiddenStyle}"` : ""}>
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+                <path d="M9 10l2 2 4-4"></path>
+              </svg>
+            </div>
+            <h3>MiniSistemas a Medida</h3>
+          </article>`;
+
+      html = html.replace(
+        /(<section\s+id="sec-inicio"\s+class="erp-section">\s*<div\s+class="modules-grid"[^>]*>)/i,
+        `$1${baseAdminHomeCardsHtml}`
+      );
+
+      const inlineFastSyncScript = `<script>(function(){try{var b=window.__ERP_TENANT_BOOT__||{};var u=(b.initialUser&&b.initialUser.username)||"";if(!u){var keys=["ms_minisistema_erp_active_admin_v1","erp_active_admin_v1"];for(var i=0;i<keys.length&&!u;i++){var r=sessionStorage.getItem(keys[i])||localStorage.getItem(keys[i]);if(r){try{var p=JSON.parse(r);u=p&&p.username||"";}catch(_e){}}}}var isDan=String(u).trim().toLowerCase()==="danielg";var ids=["ms-superadmin-home-card","ms-megasistemas-home-card","ms-minisistemas-medida-home-card"];ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;el.hidden=!isDan;el.style.display=isDan?"":"none";el.addEventListener("click",function(){if(!el.__msBound){window.__MS_PENDING_HOME_CARD__=id;}});});}catch(_err){}})();</script>`;
+      html = html.replace(
+        /(<section\s+id="sec-inicio"[\s\S]*?<\/section>)/i,
+        `$1\n      ${inlineFastSyncScript}`
+      );
+    }
+
+    const uniqueExtraScripts = Array.from(new Set(extraScripts));
+    const scriptsBlock = uniqueExtraScripts
       .map((src) => `  <script src="${src}"></script>`)
       .join("\n");
     html = html.replace("</body>", `${scriptsBlock}\n</body>`);

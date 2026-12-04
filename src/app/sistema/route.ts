@@ -12,5 +12,6 @@ export async function GET(req: NextRequest) {
     kind: "sistema",
     tenant,
     siteOrigin: `${proto}://${host}`,
+    req,
   });
 }

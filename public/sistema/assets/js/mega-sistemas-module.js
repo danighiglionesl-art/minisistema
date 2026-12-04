@@ -137,9 +137,14 @@
           'ms_minisistema_';
         var raw =
           sessionStorage.getItem(pfx + 'erp_active_admin_v1') ||
-          localStorage.getItem(pfx + 'erp_active_admin_v1');
+          localStorage.getItem(pfx + 'erp_active_admin_v1') ||
+          sessionStorage.getItem('erp_active_admin_v1') ||
+          localStorage.getItem('erp_active_admin_v1');
         if (raw) user = JSON.parse(raw);
       } catch (_e) {}
+    }
+    if (!user && window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.initialUser) {
+      user = window.__ERP_TENANT_BOOT__.initialUser;
     }
     if (!user || !user.username) return false;
     var u = String(user.username).trim().toLowerCase();
@@ -324,6 +329,18 @@
     });
   }
 
+  function bindMegaCardEvents(card) {
+    if (!card || card.__msBound) return;
+    card.__msBound = true;
+    card.addEventListener('click', openMegaSistemasMenu);
+    card.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openMegaSistemasMenu();
+      }
+    });
+  }
+
   function syncHomeCard() {
     bindGlobalNavIntegration();
     var allowed = isGeneralAdmin();
@@ -349,28 +366,38 @@
           '</svg>' +
         '</div>' +
         '<h3>Mega Sistemas</h3>';
-      card.addEventListener('click', openMegaSistemasMenu);
-      card.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openMegaSistemasMenu();
-        }
-      });
+      bindMegaCardEvents(card);
 
-      var saCard = document.getElementById('ms-superadmin-home-card');
-      if (saCard && saCard.nextSibling) {
-        grid.insertBefore(card, saCard.nextSibling);
+      var anchor =
+        document.getElementById('ms-clubfidel-home-card') ||
+        document.getElementById('ms-superadmin-home-card');
+      if (anchor && anchor.nextSibling) {
+        grid.insertBefore(card, anchor.nextSibling);
       } else {
         grid.appendChild(card);
       }
     } else if (existing) {
+      bindMegaCardEvents(existing);
       existing.hidden = !allowed;
       existing.style.display = allowed ? '' : 'none';
+      var anchorExisting =
+        document.getElementById('ms-clubfidel-home-card') ||
+        document.getElementById('ms-superadmin-home-card');
+      if (allowed && grid && anchorExisting && existing.previousElementSibling !== anchorExisting) {
+        grid.insertBefore(existing, anchorExisting.nextSibling);
+      }
+    }
+
+    if (allowed && window.__MS_PENDING_HOME_CARD__ === 'ms-megasistemas-home-card') {
+      window.__MS_PENDING_HOME_CARD__ = '';
+      openMegaSistemasMenu();
     }
   }
 
   window.__MS_MEGASISTEMAS_OPEN__ = openMegaSistemasMenu;
 
+  syncHomeCard();
   setInterval(syncHomeCard, 1000);
   document.addEventListener('DOMContentLoaded', syncHomeCard);
+  window.addEventListener('pageshow', syncHomeCard);
 })();
