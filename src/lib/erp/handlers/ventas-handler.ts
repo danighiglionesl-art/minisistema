@@ -385,8 +385,13 @@ function applyPendingVentasEvents(
         if (!isHistoricalSync && !hasNewerApertura) {
           db.efectivoInicialPorCaja[cKey] = round2(cierre.efectivoCambio || 0);
         }
+        const cierrePlanNum = Number(cierre.numeroPlanilla || cierre.id || 0);
         for (const ap of db.aperturasCajaCentral) {
           if (ap && String(ap.cajaId || "") === cKey && ap.cerradaEnTurno !== true) {
+            // Si la apertura referencia explícitamente a esta planilla como cierre anterior, fue abierta DESPUÉS de este cierre
+            if (cierrePlanNum > 0 && Number(ap.cierreAnteriorPlanilla || 0) === cierrePlanNum) {
+              continue;
+            }
             if (closedMs > 0) {
               const apMs =
                 Date.parse(String(ap.createdAt || ap.openedAtIso || "")) || 0;
@@ -435,7 +440,9 @@ export async function handleErpVentas(
     const getAction = (req.nextUrl.searchParams.get("action") || "").trim();
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
     const [docRes, pendingEvents] = await Promise.all([
-      getTenantDoc<AnyObj>(tenant, "ventas_db", fallback),
+      getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
+        bypassTrustWindow: getAction === "cierres" || getAction === "fondos",
+      }),
       listPendingPosEvents(tenant, "ventas"),
     ]);
     const maxPendingEvId = pendingEvents.reduce(
@@ -611,7 +618,9 @@ export async function handleErpVentas(
     );
 
     const [docRes, pendingEvents] = await Promise.all([
-      getTenantDoc<AnyObj>(tenant, "ventas_db", fallback),
+      getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
+        bypassTrustWindow: true,
+      }),
       listPendingPosEvents(tenant, "ventas"),
     ]);
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
@@ -1285,10 +1294,16 @@ export async function handleErpVentas(
           String(c.tipoRendicion || "Cierre de caja").toLowerCase() !== "rendicion parcial"
       );
       const lastCloseMs = lastFullCierre
-        ? Date.parse(String(lastFullCierre.closedAtIso || lastFullCierre.createdAt || "")) || 0
+        ? Date.parse(String(lastFullCierre.createdAt || lastFullCierre.closedAtIso || "")) || 0
+        : 0;
+      const lastFullPlanNum = lastFullCierre
+        ? Number(lastFullCierre.numeroPlanilla || lastFullCierre.id || 0)
         : 0;
       for (const ap of db.aperturasCajaCentral) {
         if (ap && String(ap.cajaId || "") === cKey && ap.cerradaEnTurno !== true && lastCloseMs > 0) {
+          if (lastFullPlanNum > 0 && Number(ap.cierreAnteriorPlanilla || 0) === lastFullPlanNum) {
+            continue;
+          }
           const apMs = Date.parse(String(ap.createdAt || ap.openedAtIso || "")) || 0;
           if (apMs > 0 && apMs <= lastCloseMs) {
             ap.cerradaEnTurno = true;

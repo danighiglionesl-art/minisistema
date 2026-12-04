@@ -6863,13 +6863,6 @@ async function loadVentasDatabase(forceReload = false) {
       syncTurnosCajasFromServerMap(data.comprobantesPorCaja);
     }
 
-    if (Array.isArray(data.aperturasCajaCentral) && data.aperturasCajaCentral.length > 0) {
-      STATE.aperturasCajaCentral = data.aperturasCajaCentral;
-      if (typeof normalizeClientAperturasState === 'function') {
-        normalizeClientAperturasState();
-      }
-    }
-
     if (data.efectivoInicialPorCaja && typeof data.efectivoInicialPorCaja === 'object') {
       STATE.efectivoInicialPorCaja = {
         caja1: round2(Number(data.efectivoInicialPorCaja.caja1) || 0),
@@ -6942,6 +6935,17 @@ async function loadVentasDatabase(forceReload = false) {
         mergedCierres.push(mergedItem);
       }
       STATE.cierresCajaCentral = mergedCierres;
+    }
+
+    // Fusionar aperturas SIEMPRE después de actualizar cierres y preservando aperturas locales recién enviadas
+    if (Array.isArray(data.aperturasCajaCentral)) {
+      STATE.aperturasCajaCentral =
+        typeof mergeServerAperturasWithPendingLocal === 'function'
+          ? mergeServerAperturasWithPendingLocal(data.aperturasCajaCentral)
+          : data.aperturasCajaCentral;
+      if (typeof normalizeClientAperturasState === 'function') {
+        normalizeClientAperturasState();
+      }
     }
 
     // Nota: el rescate de cierres pendientes ya corre arriba (STATE.cierresCajaCentral) y el de ventas abiertas en syncTurnosCajasFromServerMap.
@@ -14199,6 +14203,53 @@ function initApp() {
     return false;
   }
 
+  function isAperturaClosedByShiftCierre(ap, lastCierre) {
+    if (!ap || typeof ap !== 'object') return true;
+    if (ap.cerradaEnTurno === true || Boolean(ap.cerradaPorPlanilla)) return true;
+    if (!lastCierre) return false;
+
+    const lastPlanNum = Number(lastCierre.numeroPlanilla || lastCierre.id || 0);
+    const apPrevPlanNum = Number(ap.cierreAnteriorPlanilla || 0);
+    // Prioridad 1: si la apertura referencia exactamente la última planilla de cierre, es INMUNE a desfasajes de reloj entre PCs
+    if (lastPlanNum > 0 && apPrevPlanNum === lastPlanNum) {
+      return false;
+    }
+
+    // Prioridad 2: comparar timestamps prefiriendo siempre createdAt (reloj UTC del servidor)
+    const apTs =
+      Date.parse(ap.createdAt || ap.openedAtIso || ap.createdAtIso || '') ||
+      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(ap, 'AP') : 0);
+    const ciTs =
+      Date.parse(lastCierre.createdAt || lastCierre.closedAtIso || '') ||
+      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastCierre, 'CC') : 0);
+    if (Number.isFinite(apTs) && Number.isFinite(ciTs) && apTs > 0 && ciTs > 0) {
+      return apTs <= ciTs;
+    }
+
+    if (lastPlanNum > 0 && apPrevPlanNum > 0 && apPrevPlanNum < lastPlanNum) {
+      return true;
+    }
+    return false;
+  }
+
+  function mergeServerAperturasWithPendingLocal(serverList) {
+    const srv = Array.isArray(serverList) ? serverList : [];
+    const localList = Array.isArray(STATE.aperturasCajaCentral) ? STATE.aperturasCajaCentral : [];
+    const srvUids = new Set(srv.map((a) => String(a?.uid || '')).filter(Boolean));
+    const nowMs = Date.now();
+    const pendingLocal = localList.filter((loc) => {
+      if (!loc || loc.cerradaEnTurno === true) return false;
+      const uid = String(loc.uid || '');
+      if (uid && srvUids.has(uid)) return false;
+      const ts =
+        Date.parse(loc.openedAtIso || loc.createdAt || '') ||
+        (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(loc, 'AP') : 0);
+      // Preservar aperturas creadas localmente en los últimos 3 minutos mientras termina el POST en segundo plano
+      return ts > 0 && nowMs - ts < 180_000;
+    });
+    return [...pendingLocal, ...srv];
+  }
+
   function normalizeClientAperturasState() {
     if (!Array.isArray(STATE.aperturasCajaCentral)) {
       STATE.aperturasCajaCentral = [];
@@ -14230,20 +14281,7 @@ function initApp() {
         return;
       }
       const lastCierre = typeof getLastCierreForCaja === 'function' ? getLastCierreForCaja(cId) : null;
-      let closedByShift = ap.cerradaEnTurno === true;
-      if (!closedByShift && lastCierre) {
-        const apTs = Date.parse(ap.openedAtIso || ap.createdAtIso || '') || (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(ap, 'AP') : 0);
-        const ciTs = Date.parse(lastCierre.closedAtIso || lastCierre.createdAt || '') || (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastCierre, 'CC') : 0);
-        if (apTs > 0 && ciTs > 0) {
-          if (apTs <= ciTs) closedByShift = true;
-        } else {
-          const lastPlan = Number(lastCierre.numeroPlanilla || lastCierre.id || 0);
-          const apPrevPlan = Number(ap.cierreAnteriorPlanilla || 0);
-          if (lastPlan > 0 && apPrevPlan !== lastPlan) {
-            closedByShift = true;
-          }
-        }
-      }
+      const closedByShift = isAperturaClosedByShiftCierre(ap, lastCierre);
       if (closedByShift) {
         ap.cerradaEnTurno = true;
         cleaned.push(ap);
@@ -16313,23 +16351,13 @@ function initApp() {
     }, 60);
   }
 
-  function requireCajaAperturaBeforeOperar(cajaIdParam) {
-    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
-    if (!getAllPosCajaIds().includes(cajaId)) return true;
+  function showCajaAperturaBlockedAlert(cajaId, anyOpenAp) {
     const cfg = CAJAS_CONFIG[cajaId];
-    const activeAp = typeof getActiveShiftAperturaForCaja === 'function'
-      ? getActiveShiftAperturaForCaja(cajaId, true)
-      : null;
-    if (activeAp) return true;
-
     const userInfo = getActiveUserClosureInfo();
-    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
-      ? getActiveShiftAperturaForCaja(cajaId, false)
-      : null;
     if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
 
     if (anyOpenAp && anyOpenAp.usuario) {
-      window.alert(
+      showBrandAlertDialog(
         `⛔ UN SOLO USUARIO POR CAJA (${cfg ? cfg.nombre.toUpperCase() : cajaId.toUpperCase()})\n\n` +
         `Por caja puede haber un solo usuario con "Apertura de Caja".\n` +
         `Actualmente ${cfg ? cfg.nombre : cajaId} ya tiene una Apertura de Caja activa a nombre de:\n` +
@@ -16339,7 +16367,7 @@ function initApp() {
       return false;
     }
 
-    window.alert(
+    showBrandAlertDialog(
       `🔒 APERTURA DE CAJA OBLIGATORIA (${cfg ? cfg.nombre.toUpperCase() : cajaId.toUpperCase()})\n\n` +
       `No existe una Apertura de Caja activa en ${cfg ? cfg.nombre : cajaId} luego del último Cierre de Caja.\n` +
       `El usuario (${userInfo.displayName}) debe confirmar primero la Apertura de Caja y el stock de dinero dejado en el cierre anterior antes de operar.`
@@ -16349,12 +16377,54 @@ function initApp() {
     return false;
   }
 
-  function openCajaPos(cajaId, skipClubPrevio = false) {
+  function requireCajaAperturaBeforeOperar(cajaIdParam) {
+    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
+    if (!getAllPosCajaIds().includes(cajaId)) return true;
+    const activeAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (activeAp) return true;
+
+    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, false)
+      : null;
+    return showCajaAperturaBlockedAlert(cajaId, anyOpenAp);
+  }
+
+  async function ensureCajaAperturaOrPrompt(cajaIdParam) {
+    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
+    if (!getAllPosCajaIds().includes(cajaId)) return true;
+    // Fast path: si localmente ya figura abierta a nombre del usuario actual, pasar al instante
+    const localActiveAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (localActiveAp) return true;
+
+    // Antes de mostrar cualquier cartel de apertura faltante, consultar SIEMPRE el estado vivo en Supabase
+    if (typeof syncCierresCajaFromServer === 'function') {
+      try {
+        await syncCierresCajaFromServer();
+      } catch {}
+    }
+
+    const freshActiveAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (freshActiveAp) return true;
+
+    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, false)
+      : null;
+    return showCajaAperturaBlockedAlert(cajaId, anyOpenAp);
+  }
+
+  async function openCajaPos(cajaId, skipClubPrevio = false) {
     const cfg = CAJAS_CONFIG[cajaId];
     if (!cfg) return;
     STATE.activeCajaId = cajaId;
 
-    if (!requireCajaAperturaBeforeOperar(cajaId)) {
+    const okApertura = await ensureCajaAperturaOrPrompt(cajaId);
+    if (!okApertura) {
       return;
     }
 
@@ -18062,11 +18132,11 @@ function initApp() {
 
   const cardSubCajaRecibo = document.getElementById('card-sub-caja-recibo');
   if (cardSubCajaRecibo) {
-    const goRecibo = () => {
+    const goRecibo = async () => {
       if (STATE.activeCajaId === 'caja_central') {
         STATE.activeCajaId = STATE.prevPosCajaIdBeforeFondosRecibo || 'caja1';
       }
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       STATE.reciboOriginSection = 'sec-submenu-caja';
@@ -18099,8 +18169,8 @@ function initApp() {
 
   const cardSubCajaRetiro = document.getElementById('card-sub-caja-retiro');
   if (cardSubCajaRetiro) {
-    const goRetiro = () => {
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+    const goRetiro = async () => {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       switchSection('sec-caja-retiro');
@@ -18111,8 +18181,8 @@ function initApp() {
 
   const cardSubCajaFactMovil = document.getElementById('card-sub-caja-facturador-movil');
   if (cardSubCajaFactMovil) {
-    const goFactMovil = () => {
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+    const goFactMovil = async () => {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       switchSection('sec-caja-facturador-movil');
@@ -18732,23 +18802,7 @@ function initApp() {
       return lastApertura;
     }
 
-    const apTs =
-      Date.parse(lastApertura.openedAtIso || lastApertura.createdAtIso || '') ||
-      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastApertura, 'AP') : 0);
-    const ciTs =
-      Date.parse(lastShiftCierre.closedAtIso || lastShiftCierre.createdAt || '') ||
-      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastShiftCierre, 'CC') : 0);
-    if (Number.isFinite(apTs) && Number.isFinite(ciTs) && apTs > 0 && ciTs > 0) {
-      return apTs > ciTs ? lastApertura : null;
-    }
-
-    const lastPlanNum = Number(lastShiftCierre.numeroPlanilla || lastShiftCierre.id || 0);
-    const apPrevPlanNum = Number(lastApertura.cierreAnteriorPlanilla || 0);
-    if (lastPlanNum > 0 && apPrevPlanNum === lastPlanNum) {
-      return lastApertura;
-    }
-
-    return null;
+    return isAperturaClosedByShiftCierre(lastApertura, lastShiftCierre) ? null : lastApertura;
   }
 
   function applyCajaAperturaTurnoLockState(cajaIdParam, { preserveAlert = false } = {}) {
@@ -25951,9 +26005,9 @@ function initApp() {
   // Emitir Comprobante: Al confirmar la compra en el POS, abrir primero el Detalle de Pago Predictivo
   const factForm = document.getElementById('facturacion-form');
   if (factForm) {
-    factForm.addEventListener('submit', (e) => {
+    factForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       openPosPaymentDialog();
@@ -27422,14 +27476,6 @@ function initApp() {
         };
       }
 
-      if (Array.isArray(data.aperturasCajaCentral)) {
-        STATE.aperturasCajaCentral = data.aperturasCajaCentral;
-        if (typeof normalizeClientAperturasState === 'function') {
-          normalizeClientAperturasState();
-        }
-        saveCajasState();
-      }
-
       const serverList = Array.isArray(data.cierres)
         ? data.cierres
         : Array.isArray(data.cierresCajaCentral)
@@ -27479,11 +27525,23 @@ function initApp() {
           }
         });
         STATE.cierresCajaCentral = merged;
-        saveCajasState();
-        const centralSec = document.getElementById('sec-caja-central');
-        if (centralSec && !centralSec.hidden) {
-          renderCajaCentralView();
+      }
+
+      // Fusionar aperturas SIEMPRE después de actualizar cierres, preservando aperturas locales recién enviadas
+      if (Array.isArray(data.aperturasCajaCentral)) {
+        STATE.aperturasCajaCentral =
+          typeof mergeServerAperturasWithPendingLocal === 'function'
+            ? mergeServerAperturasWithPendingLocal(data.aperturasCajaCentral)
+            : data.aperturasCajaCentral;
+        if (typeof normalizeClientAperturasState === 'function') {
+          normalizeClientAperturasState();
         }
+      }
+
+      saveCajasState();
+      const centralSec = document.getElementById('sec-caja-central');
+      if (centralSec && !centralSec.hidden) {
+        renderCajaCentralView();
       }
     } catch {}
   }
@@ -28022,9 +28080,10 @@ function initApp() {
       dlg.showModal();
     }
 
-    // Sincronizar con el servidor al abrir el diálogo para garantizar que todos los comprobantes del turno estén actualizados
+    // Sincronizar con el servidor al abrir el diálogo para verificar apertura activa y comprobantes reales antes de alertar
     syncCierresCajaFromServer().then(() => {
       if (!dlg.open || (CIERRE_STATE.cajaId || STATE.activeCajaId || 'caja1') !== cajaId) return;
+      const freshApertura = getActiveShiftAperturaForCaja(cajaId);
       const freshExpected = computeShiftExpectedBreakdown(cajaId);
       if (freshExpected.turnoCount !== expected.turnoCount || Math.abs(freshExpected.esperadoTarjetas - expected.esperadoTarjetas) > 0.009) {
         CIERRE_STATE.plataformas = clonePlataformasMap(freshExpected.plataformas);
@@ -28033,17 +28092,54 @@ function initApp() {
         const rtEl = document.getElementById('cierre-val-retiros');
         if (rtEl) rtEl.value = formatArs(freshExpected.totalRetirosEfectivo || 0);
       }
+      if (fechaApInp && freshApertura) {
+        fechaApInp.value = String(freshApertura.fechaHora || '').split(' ')[0] || freshExpected.firstDate;
+      }
+      if (estadoInp) {
+        if (freshApertura) {
+          estadoInp.value = 'Abierta';
+          estadoInp.style.color = '';
+          estadoInp.style.fontWeight = '';
+        } else {
+          estadoInp.value = '⚠️ SIN APERTURA';
+          estadoInp.style.color = '#dc2626';
+          estadoInp.style.fontWeight = '800';
+        }
+      }
+      if (alertBox) {
+        if (freshApertura) {
+          alertBox.hidden = true;
+          alertBox.textContent = '';
+        } else if (alertBox.hidden) {
+          alertBox.hidden = false;
+          alertBox.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+              <div>
+                <strong>⚠️ ATENCIÓN: NO SE HIZO LA APERTURA DE CAJA (${escapeHtml(cfg.nombre.toUpperCase())})</strong><br>
+                <span>No se registra ninguna Apertura de Caja para el turno actual luego del último cierre. Se recomienda registrar la Apertura antes de efectuar el Cierre.</span>
+              </div>
+              <button type="button" id="btn-cierre-goto-apertura" class="btn-secondary btn-sm" style="white-space:nowrap; font-weight:800; border-color:#dc2626; color:#b91c1c; background:#fff;">
+                🔓 Ir a Apertura de Caja
+              </button>
+            </div>
+          `;
+          document.getElementById('btn-cierre-goto-apertura')?.addEventListener('click', () => {
+            dlg.close();
+            STATE.activeCajaId = cajaId;
+            const apSel = document.getElementById('apertura-caja-select');
+            if (apSel) apSel.value = cajaId;
+            switchSection('sec-caja-apertura');
+          });
+        }
+      }
       recalcCierreCajaTotals();
-    }).catch(() => {});
-
-    if (!activeApertura) {
-      if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-      setTimeout(() => {
-        window.alert(
+      if (!freshApertura) {
+        if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
+        showBrandAlertDialog(
           `⚠️ ALERTA DE CAJA: No se hizo la Apertura de Caja en ${cfg.nombre} para este turno.\n\nNo existe una Apertura de Caja registrada después del último cierre.`
         );
-      }, 60);
-    }
+      }
+    }).catch(() => {});
   }
 
   // -------------------------------------------------------------------------
