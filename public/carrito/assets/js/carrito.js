@@ -8033,12 +8033,28 @@
         checkRemotePwaVersion();
       }
     }, 45000);
+    const markPwaInstalledFlag = () => {
+      try {
+        localStorage.setItem('ms_pwa_installed_v1', '1');
+        document.cookie = 'ms_pwa_installed=1; path=/; max-age=31536000; SameSite=Lax';
+      } catch (_e) {}
+    };
+
+    const isRunningStandalonePwa = Boolean(
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true
+    );
+    if (isRunningStandalonePwa) {
+      markPwaInstalledFlag();
+    }
+
     window.addEventListener('beforeinstallprompt', (ev) => {
       ev.preventDefault();
       deferredInstallPrompt = ev;
     });
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
+      markPwaInstalledFlag();
       const stEl = document.getElementById('nx-install-pwa-status');
       if (stEl) {
         stEl.textContent = '✅ ¡La App Oficial de Casa Nueva ya está instalada en tu dispositivo!';
@@ -8057,25 +8073,27 @@
           const choice = await deferredInstallPrompt.userChoice;
           if (choice && choice.outcome === 'accepted') {
             deferredInstallPrompt = null;
+            markPwaInstalledFlag();
           }
           return true;
         } catch (_e) {}
       }
+      const uaNow = String(navigator.userAgent || '');
       const isIOS =
-        /iPad|iPhone|iPod/i.test(String(navigator.userAgent || '')) ||
+        /iPad|iPhone|iPod/i.test(uaNow) ||
         (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
-      if (isIOS && typeof navigator.share === 'function') {
-        try {
-          await navigator.share({
-            title: STORE_BRAND.shortName || 'Casa Nueva',
-            url: window.location.origin + window.location.pathname
-          });
-        } catch (_e) {}
-      }
+      const isChromeIOS = isIOS && /CriOS/i.test(uaNow);
+      const isInAppIOS = isIOS && /FBAN|FBAV|Instagram|WhatsApp|GSA|Line\/|TikTok|Snapchat/i.test(uaNow);
       if (stEl) {
-        stEl.textContent = isIOS
-          ? '📲 En el menú que se abrió, elegí "Agregar a inicio" (+) para finalizar la instalación.'
-          : '📲 Si no apareció el cartel automático, abrí el menú (⋮) arriba a la derecha y tocá "Instalar aplicación".';
+        if (isInAppIOS) {
+          stEl.textContent = '🍎 Abrí esta página en Safari (tocá el ícono de brújula abajo a la derecha) y luego tocá Compartir (□↑) → "Agregar a pantalla de inicio" → Agregar.';
+        } else if (isChromeIOS) {
+          stEl.textContent = '🍎 En Chrome para iPhone: tocá Compartir (□↑) arriba a la derecha en la barra de direcciones → "Agregar a pantalla de inicio" → Agregar.';
+        } else if (isIOS) {
+          stEl.textContent = '🍎 En Safari: tocá el botón Compartir (□↑) en la barra inferior del navegador (o ··· → Compartir), bajá y elegí "Agregar a pantalla de inicio" (+) → Agregar.';
+        } else {
+          stEl.textContent = '📲 Si no apareció el cartel automático, abrí el menú (⋮) arriba a la derecha y tocá "Instalar aplicación".';
+        }
         stEl.className = 'form-feedback is-success';
         stEl.hidden = false;
       }

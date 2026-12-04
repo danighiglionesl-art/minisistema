@@ -80,6 +80,7 @@ export function renderInstalarAppHtmlResponse(params: {
       : `${rawBrand.logoSymbolUrl}?v=${assetVer}`;
 
   const canonicalAppUrl = `${siteOrigin}${carritoPath}`;
+  const canonicalAppPanelUrl = `${siteOrigin}${carritoPath}?panel=1`;
   const subtitleCopy = isCasaNueva
     ? `Te guiamos paso a paso para instalar la app oficial de ${fantasyName} en tu celular, comprar online y sumar puntos en ${clubName}.`
     : `Te guiamos paso a paso para tener la aplicación oficial de ${fantasyName} en la pantalla de tu celular.`;
@@ -107,6 +108,46 @@ export function renderInstalarAppHtmlResponse(params: {
       ev.preventDefault();
       window.__earlyInstallPrompt = ev;
     });
+    (function () {
+      try {
+        var qs = new URLSearchParams(window.location.search || '');
+        var forceGuide = qs.get('guia') === '1' || qs.get('forzar') === '1';
+        var ua0 = navigator.userAgent || '';
+        var isMob0 = /Android|iPhone|iPad|iPod/i.test(ua0) ||
+          (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+        var isStandalone0 = Boolean(
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true
+        );
+        var hasCookie0 = /(?:^|;\\s*)ms_pwa_installed=1(?:;|$)/.test(document.cookie || '');
+        var hasLs0 = localStorage.getItem('ms_pwa_installed_v1') === '1';
+        var refParam = qs.get('ref') || qs.get('codigo') || '';
+        var targetAppUrl = ${JSON.stringify(canonicalAppPanelUrl)} +
+          (refParam ? '&ref=' + encodeURIComponent(refParam) : '');
+
+        if (isStandalone0) {
+          localStorage.setItem('ms_pwa_installed_v1', '1');
+          document.cookie = 'ms_pwa_installed=1; path=/; max-age=31536000; SameSite=Lax';
+          window.location.replace(targetAppUrl);
+          return;
+        }
+        if (!forceGuide && isMob0 && (hasLs0 || hasCookie0)) {
+          window.location.replace(targetAppUrl);
+          return;
+        }
+        if (!forceGuide && typeof navigator.getInstalledRelatedApps === 'function') {
+          navigator.getInstalledRelatedApps().then(function (apps) {
+            if (Array.isArray(apps) && apps.length > 0) {
+              try {
+                localStorage.setItem('ms_pwa_installed_v1', '1');
+                document.cookie = 'ms_pwa_installed=1; path=/; max-age=31536000; SameSite=Lax';
+              } catch (_e2) {}
+              window.location.replace(targetAppUrl);
+            }
+          }).catch(function () {});
+        }
+      } catch (_e) {}
+    })();
   </script>
 
   <style>
@@ -391,13 +432,90 @@ export function renderInstalarAppHtmlResponse(params: {
 
     .inapp-warning {
       margin-bottom: 14px;
-      padding: 11px 13px;
+      padding: 12px 14px;
       border-radius: 12px;
       background: rgba(251, 191, 36, 0.16);
-      border: 1px solid rgba(251, 191, 36, 0.5);
+      border: 1px solid rgba(251, 191, 36, 0.55);
       color: #fef08a;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .btn-copy-safari {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1.5px solid var(--accent);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+      color: var(--accent-ink);
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .ios-safari-pointer {
+      position: fixed;
+      left: 50%;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 999;
+      width: min(360px, calc(100vw - 24px));
+      background: #0f172a;
+      border: 2px solid var(--accent);
+      border-radius: 16px;
+      padding: 11px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #ffffff;
       font-size: 0.84rem;
-      line-height: 1.42;
+      line-height: 1.35;
+    }
+
+    .ios-safari-pointer[hidden] { display: none !important; }
+
+    .ios-safari-pointer::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -9px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 15px;
+      height: 15px;
+      background: #0f172a;
+      border-right: 2px solid var(--accent);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .ios-pointer-close {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border: none;
+      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    @keyframes iosBounceDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(4px); }
+    }
+
+    .ios-bounce-arrow {
+      display: inline-block;
+      font-size: 1.15rem;
+      animation: iosBounceDown 1.15s infinite;
+      color: var(--accent-light);
     }
 
     .qr-box-container {
@@ -496,7 +614,12 @@ export function renderInstalarAppHtmlResponse(params: {
     </header>
 
     <div id="inAppWarning" class="inapp-warning" hidden>
-      ⚠️ Abriste este enlace dentro de una app (WhatsApp / Instagram / Facebook). Para poder instalarla, tocá los <strong>tres puntos (⋮)</strong> o el ícono de navegador y elegí <strong>"Abrir en Chrome"</strong> (Android) o <strong>"Abrir en Safari"</strong> (iPhone).
+      <div id="inAppWarningText">
+        ⚠️ Abriste este enlace dentro de una app (WhatsApp / Instagram / Facebook). Para poder instalarla, tocá los <strong>tres puntos (⋮)</strong> o el ícono de navegador y elegí <strong>"Abrir en Chrome"</strong> (Android) o <strong>"Abrir en Safari"</strong> (iPhone).
+      </div>
+      <button id="btnCopyUrlForSafari" class="btn-copy-safari" type="button" hidden>
+        📋 Copiar enlace para abrir en Safari
+      </button>
     </div>
 
     <nav class="tabs-nav" aria-label="Elegí tu dispositivo">
@@ -535,39 +658,36 @@ export function renderInstalarAppHtmlResponse(params: {
     <!-- 2. IPHONE / IOS -->
     <section id="panelIos" class="device-guide-panel${initialTarget === "ios" ? " active" : ""}">
       <h2 class="guide-title">🍎 Instalación en iPhone</h2>
-      <p class="guide-subtitle">En iPhone o iPad se instala en segundos desde el navegador <strong>Safari</strong>:</p>
+      <p id="iosGuideSubtitle" class="guide-subtitle">Seguí estos 3 pasos desde la barra de <strong>Safari</strong> (tarda 5 segundos):</p>
 
-      <button id="btnIosShare" class="btn-install-now" type="button" hidden>
-        <span>📤</span>
-        <span>ABRIR MENÚ COMPARTIR</span>
-      </button>
       <div id="iosStatusBox" class="install-status-box" hidden></div>
 
       <ol class="steps-list">
         <li class="step-card">
           <span class="step-index">1</span>
-          <p class="step-text">Asegurate de abrir esta página en <strong>Safari</strong>.</p>
+          <p id="iosStep1Text" class="step-text">Tocá el botón <strong>Compartir</strong>
+            <span class="inline-ico" aria-hidden="true" style="background:#007AFF; color:#fff;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </span>
+            en la barra inferior de <strong>Safari</strong> <em>(si no lo ves, tocá <strong>···</strong> abajo a la derecha y luego Compartir)</em>.
+          </p>
         </li>
         <li class="step-card">
           <span class="step-index">2</span>
-          <p class="step-text">Tocá el botón <strong>Compartir</strong>
-            <span class="inline-ico" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-            </span>
-            en la barra inferior de Safari.
+          <p class="step-text">Deslizá hacia abajo y tocá <strong>“Agregar a pantalla de inicio”</strong>
+            <span class="inline-ico" aria-hidden="true">＋</span>
+            <em>(o “Agregar a Inicio”)</em>.
           </p>
         </li>
         <li class="step-card">
           <span class="step-index">3</span>
-          <p class="step-text">Deslizá hacia abajo y tocá <strong>“Agregar a Inicio”</strong>
-            <span class="inline-ico" aria-hidden="true">＋</span>.
-          </p>
-        </li>
-        <li class="step-card">
-          <span class="step-index">4</span>
-          <p class="step-text">Confirmá en <em>Agregar</em> (arriba a la derecha). ¡Listo! Ya aparece el ícono oficial en tu pantalla.</p>
+          <p class="step-text">Tocá <em>Agregar</em> arriba a la derecha. ¡Listo! Ya tenés el ícono oficial de <strong>${escHtml(fantasyName)}</strong> en tu iPhone.</p>
         </li>
       </ol>
+
+      <button id="btnIosCopyLink" class="btn-copy-safari" type="button" style="margin-top:14px;" hidden>
+        📋 Copiar enlace para abrir en Safari
+      </button>
     </section>
 
     <!-- 3. PC / MAC -->
@@ -601,6 +721,14 @@ export function renderInstalarAppHtmlResponse(params: {
     </footer>
   </main>
 
+  <div id="iosBottomPointer" class="ios-safari-pointer" hidden>
+    <div style="display:flex; align-items:center; gap:9px;">
+      <span class="ios-bounce-arrow" aria-hidden="true">⬇️</span>
+      <span>Tocá <strong>Compartir (□↑)</strong> aquí abajo y elegí <strong>Agregar a Inicio (+)</strong></span>
+    </div>
+    <button type="button" id="btnCloseIosPointer" class="ios-pointer-close" aria-label="Cerrar aviso">✕</button>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -629,14 +757,27 @@ export function renderInstalarAppHtmlResponse(params: {
       var isIos = (/iPad|iPhone|iPod/.test(ua) && !window.MSStream) ||
         (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
       var isAndroid = /Android/i.test(ua);
-      var isInAppBrowser = /FBAN|FBAV|Instagram|Line\\/|TikTok|Snapchat/i.test(ua);
+      var isChromeIos = isIos && /CriOS/i.test(ua);
+      var isFirefoxIos = isIos && /FxiOS/i.test(ua);
+      var isEdgeIos = isIos && /EdgiOS/i.test(ua);
+      var isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|GSA|Line\\/|TikTok|Snapchat/i.test(ua);
       var isStandalone = Boolean(
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
         window.navigator.standalone === true
       );
 
       var inAppWarn = document.getElementById('inAppWarning');
-      if (inAppWarn && isInAppBrowser) inAppWarn.hidden = false;
+      var inAppWarnText = document.getElementById('inAppWarningText');
+      var btnCopySafariTop = document.getElementById('btnCopyUrlForSafari');
+      if (inAppWarn && isInAppBrowser) {
+        inAppWarn.hidden = false;
+        if (isIos) {
+          if (inAppWarnText) {
+            inAppWarnText.innerHTML = '⚠️ Abriste este enlace dentro de otra app en tu iPhone. Tocá el ícono de <strong>Safari (brújula)</strong> abajo a la derecha o copiá el enlace y abrilo en <strong>Safari</strong> para instalarla.';
+          }
+          if (btnCopySafariTop) btnCopySafariTop.hidden = false;
+        }
+      }
 
       var badgeIcon = document.getElementById('badgeIcon');
       var badgeText = document.getElementById('badgeText');
@@ -713,6 +854,10 @@ export function renderInstalarAppHtmlResponse(params: {
 
       window.addEventListener('appinstalled', function () {
         deferredPrompt = null;
+        try {
+          localStorage.setItem('ms_pwa_installed_v1', '1');
+          document.cookie = 'ms_pwa_installed=1; path=/; max-age=31536000; SameSite=Lax';
+        } catch (_e) {}
         if (btnAndroidLbl) btnAndroidLbl.textContent = '✅ APP INSTALADA CORRECTAMENTE';
         showAndroidStatus('🎉 ¡Listo! Ya quedó instalada la App Oficial de ' + FANTASY + ' en tu pantalla principal.', false);
         if (btnPcInstall) btnPcInstall.hidden = true;
@@ -739,20 +884,54 @@ export function renderInstalarAppHtmlResponse(params: {
       if (btnAndroid) btnAndroid.addEventListener('click', triggerInstallPrompt);
       if (btnPcInstall) btnPcInstall.addEventListener('click', triggerInstallPrompt);
 
-      // Botón auxiliar en iOS (si soporta Web Share)
-      var btnIosShare = document.getElementById('btnIosShare');
+      // Guía contextual y ayudas para iPhone (Safari vs Chrome iOS vs navegador interno)
+      var iosSubtitle = document.getElementById('iosGuideSubtitle');
+      var iosStep1Text = document.getElementById('iosStep1Text');
       var iosStatus = document.getElementById('iosStatusBox');
-      if (isIos && btnIosShare && typeof navigator.share === 'function') {
-        btnIosShare.hidden = false;
-        btnIosShare.addEventListener('click', async function () {
-          try {
-            await navigator.share({ title: FANTASY, url: CARRITO_URL });
-          } catch (_e) {}
-          if (iosStatus) {
-            iosStatus.textContent = '📲 En el menú Compartir de Safari, deslizá hacia abajo y elegí "Agregar a Inicio" (+).';
-            iosStatus.hidden = false;
+      var btnIosCopy = document.getElementById('btnIosCopyLink');
+      var iosPointer = document.getElementById('iosBottomPointer');
+      var btnCloseIosPointer = document.getElementById('btnCloseIosPointer');
+
+      function copyLinkForSafari(btnEl) {
+        var linkToCopy = CANONICAL_INSTALL_URL || window.location.href.split('#')[0];
+        var doneMsg = '✅ Enlace copiado. Abrí Safari en tu iPhone, pegalo en la barra y tocá Compartir (□↑) → Agregar a Inicio.';
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(linkToCopy).catch(function () {});
+        }
+        if (btnEl) btnEl.textContent = '✅ ¡Enlace copiado! Pegalo en Safari';
+        if (iosStatus) {
+          iosStatus.textContent = doneMsg;
+          iosStatus.hidden = false;
+        }
+      }
+
+      if (btnCopySafariTop) {
+        btnCopySafariTop.addEventListener('click', function () { copyLinkForSafari(btnCopySafariTop); });
+      }
+      if (btnIosCopy) {
+        btnIosCopy.addEventListener('click', function () { copyLinkForSafari(btnIosCopy); });
+      }
+      if (btnCloseIosPointer && iosPointer) {
+        btnCloseIosPointer.addEventListener('click', function () { iosPointer.hidden = true; });
+      }
+
+      if (isIos && !isStandalone) {
+        if (isChromeIos || isEdgeIos || isFirefoxIos) {
+          var brName = isChromeIos ? 'Chrome' : isEdgeIos ? 'Edge' : 'Firefox';
+          if (iosSubtitle) {
+            iosSubtitle.innerHTML = 'Estás usando <strong>' + brName + ' en iPhone</strong>. Seguí estos 3 pasos:';
           }
-        });
+          if (iosStep1Text) {
+            iosStep1Text.innerHTML = 'Tocá el ícono <strong>Compartir (□↑)</strong> <em>arriba a la derecha</em>, dentro de la barra de direcciones de <strong>' + brName + '</strong>.';
+          }
+          if (btnIosCopy) btnIosCopy.hidden = false;
+        } else if (isInAppBrowser) {
+          if (btnIosCopy) btnIosCopy.hidden = false;
+        } else if (iosPointer) {
+          // Safari en iPhone: mostrar señalador animado hacia la barra inferior
+          iosPointer.hidden = false;
+          document.body.style.paddingBottom = '92px';
+        }
       }
 
       // 4. WhatsApp Share y QR para PC
