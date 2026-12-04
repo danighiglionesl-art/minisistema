@@ -2082,12 +2082,12 @@
             </caption>
             <thead>
               <tr>
-                <th scope="col">N° Comprobante (PV)</th>
                 <th scope="col">Fecha y Hora</th>
                 <th scope="col">Tipo</th>
+                <th scope="col">N° Comprobante</th>
                 <th scope="col">Cliente</th>
                 <th scope="col">Medio de Pago</th>
-                <th scope="col" class="num-col">Importe</th>
+                <th scope="col" style="text-align:left;">Importe</th>
               </tr>
             </thead>
             <tbody id="pos-ventas-tbody">
@@ -2193,12 +2193,12 @@
             </caption>
             <thead>
               <tr>
-                <th scope="col" style="width:145px; min-width:135px;">N° Comprobante (PV)</th>
                 <th scope="col" style="width:140px;">Fecha y Hora</th>
                 <th scope="col" style="width:160px;">Tipo</th>
+                <th scope="col" style="width:145px; min-width:135px;">N° Comprobante</th>
                 <th scope="col">Cliente</th>
                 <th scope="col">Medio de Pago</th>
-                <th scope="col" class="num-col" style="width:300px;">Importe</th>
+                <th scope="col" style="width:320px; text-align:left;">Importe</th>
               </tr>
             </thead>
             <tbody id="ce-ventas-tbody">
@@ -8897,12 +8897,12 @@
 
         <div class="catalog-toolbar" style="grid-template-columns: 2fr 1.2fr 1.2fr auto;">
           <div class="toolbar-search">
-            <label for="cw-user-q" class="toolbar-label">Buscar por Usuario Web, Nombre, Razón Social, CUIT/DNI o Localidad</label>
+            <label for="cw-user-q" class="toolbar-label">Buscar por Usuario Web, Nombre, Razón Social o CUIT/DNI</label>
             <input
               type="search"
               id="cw-user-q"
-              class="form-input uppercase-input"
-              placeholder="EJ: OLIVER, DANIGHIGLIO, ALCIRA GIGENA..."
+              class="form-input"
+              placeholder="Ej: Montiel, usuario@correo.com, 33524927..."
               autocomplete="off"
             >
           </div>
@@ -8917,7 +8917,7 @@
           </div>
 
           <div class="toolbar-filter">
-            <label for="cw-user-filter-orden" class="toolbar-label">Orden del Listado</label>
+            <label for="cw-user-filter-orden" class="toolbar-label">Ordenar por</label>
             <select id="cw-user-filter-orden" class="form-select">
               <option value="fecha_reg_desc">Por Fecha de Registración (Más recientes)</option>
               <option value="fecha_reg_asc">Por Fecha de Registración (Más antiguos)</option>
@@ -8936,16 +8936,16 @@
         <div tabindex="0" role="region" aria-labelledby="cw-users-caption" class="table-wrapper">
           <table class="catalog-table">
             <caption id="cw-users-caption" class="visually-hidden">
-              Usuarios registrados para acceso al Carrito Web, credenciales, orden y fecha de registración y datos fiscales
+              Usuarios registrados para acceso al Carrito Web, credenciales, fecha de registración y datos de contacto
             </caption>
             <thead>
               <tr>
                 <th scope="col">Cliente</th>
                 <th scope="col">Usuario Web</th>
                 <th scope="col">Contraseña Web</th>
-                <th scope="col">Orden / Fecha de Registración</th>
+                <th scope="col">Fecha de Registración</th>
                 <th scope="col">CUIT / Resp. IVA</th>
-                <th scope="col">Localidad / Contacto</th>
+                <th scope="col">Contacto</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
@@ -8956,6 +8956,7 @@
             </tbody>
           </table>
         </div>
+        <div id="cw-users-pagination-bar"></div>
       </section>
 
       <!-- ================================================================

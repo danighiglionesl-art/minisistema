@@ -6259,6 +6259,10 @@ function normalizeClientRecord(raw, catalogs = {}) {
     ? raw.aliasIds.map((x) => Number(x)).filter(Boolean)
     : [];
   c.email = String(c.email ?? raw.email ?? '').trim().toLowerCase();
+  c.email = String(raw.email || c.email || '').trim().toLowerCase();
+  if (typeof c.usuarioWeb === 'string' && c.usuarioWeb.includes('@')) {
+    c.usuarioWeb = c.usuarioWeb.trim().toLowerCase();
+  }
   c.emailSecundario = String(raw.emailSecundario || '').trim().toLowerCase();
   if (
     (Number(c.id) === 108 || Number(c.codigo) === 106) &&
@@ -9674,9 +9678,16 @@ function renderCarritoArticulosTable(totalPages) {
   tbody.appendChild(frag);
 }
 
-function renderCarritoUsuariosSection() {
+let cwUsersPage = 1;
+const CW_USERS_PAGE_SIZE = 10;
+
+function renderCarritoUsuariosSection(page = null) {
   const tbody = document.getElementById('cw-users-tbody');
   if (!tbody) return;
+
+  if (typeof page === 'number' && Number.isFinite(page)) {
+    cwUsersPage = Math.max(1, Math.floor(page));
+  }
 
   let countWeb = 0;
   let countMin = 0;
@@ -9712,7 +9723,7 @@ function renderCarritoUsuariosSection() {
     if (accesoMode === 'sin_web' && c.usuarioWeb) return false;
 
     if (tokens.length === 0) return true;
-    const hay = normalizeStr(`${c.nombre} ${c.razonSocial} ${c.usuarioWeb} ${c.nroDoc} ${c.localidad} ${c.email}`);
+    const hay = normalizeStr(`${c.nombre} ${c.razonSocial} ${c.usuarioWeb} ${c.nroDoc} ${c.celular || ''} ${c.telefono || ''} ${c.email}`);
     return tokens.every((t) => hay.includes(t));
   });
 
@@ -9727,13 +9738,24 @@ function renderCarritoUsuariosSection() {
     td.textContent = 'No se encontraron usuarios para el filtro seleccionado.';
     tr.appendChild(td);
     tbody.appendChild(tr);
+    renderTenByTenPaginationBar({
+      containerId: 'cw-users-pagination-bar',
+      totalItems: 0,
+      pageSize: CW_USERS_PAGE_SIZE,
+      currentPage: 1,
+      itemLabel: 'usuarios web'
+    });
     return;
   }
 
+  const totalPages = Math.max(1, Math.ceil(list.length / CW_USERS_PAGE_SIZE));
+  if (cwUsersPage > totalPages) cwUsersPage = totalPages;
+  const startIdx = (cwUsersPage - 1) * CW_USERS_PAGE_SIZE;
+  const pageList = list.slice(startIdx, startIdx + CW_USERS_PAGE_SIZE);
+
   const frag = document.createDocumentFragment();
-  list.forEach((c, idx) => {
+  pageList.forEach((c) => {
     const tr = document.createElement('tr');
-    const rankNum = idx + 1;
     const regDateStr = getClientRegistrationFormatted(c);
 
     const th = document.createElement('th');
@@ -9743,34 +9765,47 @@ function renderCarritoUsuariosSection() {
     tr.appendChild(th);
 
     const tdUser = document.createElement('td');
-    tdUser.innerHTML = c.usuarioWeb
-      ? `<span class="badge badge--green">👤 ${c.usuarioWeb}</span>`
+    const rawWebUser = String(c.usuarioWeb || '').trim();
+    const displayWebUser = rawWebUser.includes('@') ? rawWebUser.toLowerCase() : rawWebUser;
+    tdUser.innerHTML = displayWebUser
+      ? `<span class="badge badge--green" style="text-transform:none;">👤 ${escapeHtml(displayWebUser)}</span>`
       : `<span class="art-sub-meta">SIN USUARIO WEB</span>`;
     tr.appendChild(tdUser);
 
     const tdPass = document.createElement('td');
     tdPass.innerHTML = c.claveWeb
-      ? `<code style="color:var(--gold-light); font-weight:700;">${c.claveWeb}</code>`
+      ? `<code style="color:var(--gold-light); font-weight:700;">${escapeHtml(String(c.claveWeb))}</code>`
       : `<span class="art-sub-meta">—</span>`;
     tr.appendChild(tdPass);
 
     const tdLista = document.createElement('td');
-    tdLista.innerHTML = `<div class="price-cell-stack"><span class="badge badge--gold">N° ${rankNum} del listado</span><span class="art-sub-meta">📅 Reg.: ${regDateStr}</span></div>`;
+    tdLista.innerHTML = `<strong>${escapeHtml(regDateStr || '—')}</strong>`;
     tr.appendChild(tdLista);
 
     const tdDoc = document.createElement('td');
-    tdDoc.innerHTML = `<div class="price-cell-stack"><strong>${c.tipoDoc}: ${c.nroDoc}</strong><span class="art-sub-meta">${c.respIva}</span></div>`;
+    tdDoc.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(c.tipoDoc)}: ${escapeHtml(c.nroDoc)}</strong><span class="art-sub-meta">${escapeHtml(c.respIva)}</span></div>`;
     tr.appendChild(tdDoc);
 
-    const tdLoc = document.createElement('td');
-    tdLoc.innerHTML = `<div class="price-cell-stack"><strong>${c.localidad} (${c.provincia})</strong><span class="art-sub-meta">${c.celular || c.telefono || c.email || ''}</span></div>`;
-    tr.appendChild(tdLoc);
+    const tdContacto = document.createElement('td');
+    const phoneVal = String(c.celular || c.telefono || '').trim();
+    const emailLower = String(c.email || '').trim().toLowerCase();
+    const contactoTxt = phoneVal || emailLower;
+    tdContacto.innerHTML = contactoTxt
+      ? `<strong style="text-transform:none;">${escapeHtml(contactoTxt)}</strong>`
+      : `<span class="art-sub-meta">—</span>`;
+    tr.appendChild(tdContacto);
 
     const tdAcc = document.createElement('td');
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
     btnEdit.className = 'btn-edit-row';
-    btnEdit.textContent = c.usuarioWeb ? '✏️ Editar Acceso / Ficha' : '🔑 Asignar Usuario Web';
+    btnEdit.style.whiteSpace = 'nowrap';
+    btnEdit.style.minWidth = '136px';
+    btnEdit.style.width = 'auto';
+    btnEdit.style.display = 'inline-flex';
+    btnEdit.style.alignItems = 'center';
+    btnEdit.style.justifyContent = 'center';
+    btnEdit.textContent = c.usuarioWeb ? '✏️ Editar Ficha' : '🔑 Asignar Acceso';
     btnEdit.addEventListener('click', () => openClientModal(c.id));
     tdAcc.appendChild(btnEdit);
     tr.appendChild(tdAcc);
@@ -9779,6 +9814,15 @@ function renderCarritoUsuariosSection() {
   });
 
   tbody.appendChild(frag);
+
+  renderTenByTenPaginationBar({
+    containerId: 'cw-users-pagination-bar',
+    totalItems: list.length,
+    pageSize: CW_USERS_PAGE_SIZE,
+    currentPage: cwUsersPage,
+    itemLabel: 'usuarios web',
+    onPageChange: (nextPage) => renderCarritoUsuariosSection(nextPage)
+  });
 }
 
 // ============================================================================
@@ -16899,14 +16943,6 @@ function initApp() {
     turnoItems.forEach((v) => {
       const tr = document.createElement('tr');
 
-      const th = document.createElement('th');
-      th.scope = 'row';
-      th.style.minWidth = '135px';
-      th.style.width = '145px';
-      th.style.whiteSpace = 'nowrap';
-      th.innerHTML = `<span class="art-code-pill">${v.pv}-${String(v.nro).padStart(8, '0')}</span>`;
-      tr.appendChild(th);
-
       const tdFecha = document.createElement('td');
       tdFecha.style.whiteSpace = 'nowrap';
       tdFecha.textContent = v.fechaHora;
@@ -16919,6 +16955,14 @@ function initApp() {
       tdTipo.textContent = shortTipoTurno;
       if (shortTipoTurno !== rawTipoTurno) tdTipo.title = rawTipoTurno;
       tr.appendChild(tdTipo);
+
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.style.minWidth = '135px';
+      th.style.width = '145px';
+      th.style.whiteSpace = 'nowrap';
+      th.innerHTML = `<span class="art-code-pill">${v.pv}-${String(v.nro).padStart(8, '0')}</span>`;
+      tr.appendChild(th);
 
       const tdCliente = document.createElement('td');
       tdCliente.textContent = v.cliente;
@@ -16939,6 +16983,10 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
+      impSpan.style.display = 'inline-block';
+      impSpan.style.minWidth = '118px';
+      impSpan.style.textAlign = 'right';
+      impSpan.style.fontVariantNumeric = 'tabular-nums';
       const rowIsRecibo = isComprobanteReciboRecord(v);
       const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
       const rowAbsImp = Math.abs(Number(v.importe) || 0);
@@ -17287,14 +17335,6 @@ function initApp() {
     pageItems.forEach((v) => {
       const tr = document.createElement('tr');
 
-      const th = document.createElement('th');
-      th.scope = 'row';
-      th.style.minWidth = '135px';
-      th.style.width = '145px';
-      th.style.whiteSpace = 'nowrap';
-      th.innerHTML = `<span class="art-code-pill">${escapeHtml(v.pv)}-${String(v.nro).padStart(8, '0')}</span>`;
-      tr.appendChild(th);
-
       const tdFecha = document.createElement('td');
       tdFecha.style.whiteSpace = 'nowrap';
       tdFecha.textContent = v.fechaHora || fmtIso(v.fechaIso);
@@ -17307,6 +17347,14 @@ function initApp() {
       tdTipo.textContent = shortTipoEmit;
       if (shortTipoEmit !== rawTipoEmit) tdTipo.title = rawTipoEmit;
       tr.appendChild(tdTipo);
+
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.style.minWidth = '135px';
+      th.style.width = '145px';
+      th.style.whiteSpace = 'nowrap';
+      th.innerHTML = `<span class="art-code-pill">${escapeHtml(v.pv)}-${String(v.nro).padStart(8, '0')}</span>`;
+      tr.appendChild(th);
 
       const tdCliente = document.createElement('td');
       tdCliente.textContent = v.cliente || 'CONSUMIDOR FINAL';
@@ -17327,6 +17375,10 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
+      impSpan.style.display = 'inline-block';
+      impSpan.style.minWidth = '118px';
+      impSpan.style.textAlign = 'right';
+      impSpan.style.fontVariantNumeric = 'tabular-nums';
       const rowIsRecibo = isComprobanteReciboRecord(v);
       const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
       const rowAbsImp = Math.abs(Number(v.importe) || 0);
@@ -34005,10 +34057,10 @@ function initApp() {
   let cwUserDebounce = null;
   document.getElementById('cw-user-q')?.addEventListener('input', () => {
     clearTimeout(cwUserDebounce);
-    cwUserDebounce = setTimeout(() => renderCarritoUsuariosSection(), 100);
+    cwUserDebounce = setTimeout(() => renderCarritoUsuariosSection(1), 100);
   });
   ['cw-user-filter-acceso', 'cw-user-filter-orden'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => renderCarritoUsuariosSection());
+    document.getElementById(id)?.addEventListener('change', () => renderCarritoUsuariosSection(1));
   });
 
   let cwArtDebounce = null;
