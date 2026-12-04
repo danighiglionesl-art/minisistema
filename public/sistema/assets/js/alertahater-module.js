@@ -928,19 +928,88 @@
       '</tbody></table>';
   }
 
+  function closeToHome() {
+    if (typeof window.__MS_MEGASISTEMAS_OPEN__ === 'function') {
+      window.__MS_MEGASISTEMAS_OPEN__();
+      return;
+    }
+    hideAllErpSections();
+    var home = document.getElementById('sec-inicio');
+    if (home) home.hidden = false;
+    var backBtn = document.getElementById('btn-topbar-back-facturacion');
+    if (backBtn) backBtn.hidden = true;
+    var topbarModInd = document.getElementById('topbar-caja-indicator');
+    if (topbarModInd) topbarModInd.hidden = true;
+  }
+
+  function bindGlobalNavIntegration() {
+    if (window.__MS_AH_NAV_BOUND__) return;
+    window.__MS_AH_NAV_BOUND__ = true;
+
+    document.addEventListener(
+      'click',
+      function (ev) {
+        var target = ev.target;
+        if (!target || typeof target.closest !== 'function') return;
+
+        var navEl = target.closest(
+          '#topbar-home-btn, #btn-topbar-back-facturacion, [data-open-section], #ms-superadmin-home-card, #ms-megasistemas-home-card, #ms-doncontador-home-card, #ms-reikionline-home-card, #ms-bibliotecaroncedo-home-card, #ms-feriarte-home-card, #ms-appcadi-home-card, #ms-campodirecto-home-card, #ms-cv-home-card, #ms-personal-home-card, #ms-turnos-home-card, #ms-inmo-home-card, #ms-micontador-home-card, #ms-gestion-consultorios-home-card, #ms-gestion-web-home-card'
+        );
+        if (!navEl) return;
+
+        var menuSec = document.getElementById('sec-menu-alertahater');
+        var detailSec = document.getElementById('sec-alertahater-detail');
+        var isAhActive = Boolean((menuSec && !menuSec.hidden) || (detailSec && !detailSec.hidden));
+
+        if (navEl.id === 'btn-topbar-back-facturacion' && isAhActive) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof ev.stopImmediatePropagation === 'function') {
+            ev.stopImmediatePropagation();
+          }
+          if (detailSec && !detailSec.hidden) {
+            openAlertaHater('menu');
+          } else {
+            closeToHome();
+          }
+          return;
+        }
+
+        if (menuSec) menuSec.hidden = true;
+        if (detailSec) detailSec.hidden = true;
+      },
+      true
+    );
+  }
+
   function openAlertaHater(viewKey) {
     if (!isAllowed()) return;
+    bindGlobalNavIntegration();
     ensureStyles();
     var secs = ensureSections();
     if (!secs.secMenu) return;
     hideAllErpSections();
     STATE.view = viewKey || 'menu';
 
+    var sub = SUBMODULES.find(function (m) { return m.key === STATE.view; });
+    var backTopBtn = document.getElementById('btn-topbar-back-facturacion');
+    if (backTopBtn) {
+      backTopBtn.hidden = false;
+      backTopBtn.textContent = '← Atrás';
+    }
+    var topbarModInd = document.getElementById('topbar-caja-indicator');
+    if (topbarModInd) {
+      topbarModInd.hidden = false;
+      topbarModInd.textContent =
+        STATE.view === 'menu'
+          ? 'ALERTAhater'
+          : 'ALERTAhater · ' + (sub ? sub.label : STATE.view);
+    }
+
     if (STATE.view === 'menu') {
       renderMenuGrid();
       secs.secMenu.hidden = false;
     } else {
-      var sub = SUBMODULES.find(function (m) { return m.key === STATE.view; });
       var bc = document.getElementById('ms-ah-detail-bc');
       if (bc) bc.innerHTML = 'ALERTAhater · <strong>' + esc(sub ? sub.label : STATE.view) + '</strong>';
       secs.secDetail.hidden = false;
@@ -950,4 +1019,6 @@
   }
 
   window.__MS_ALERTAHATER_OPEN__ = openAlertaHater;
+  document.addEventListener('DOMContentLoaded', bindGlobalNavIntegration);
+  bindGlobalNavIntegration();
 })();
