@@ -32138,8 +32138,9 @@ function initApp() {
       q: isSaveFrac ? round2(Math.max(0.01, Number(b.q) || 1)) : Math.max(1, Math.round(Number(b.q) || 1))
     }));
 
+    const isNewArticle = !STATE.editingArticleId;
     const newArtObj = {
-      id: STATE.editingArticleId || (STATE.articulos.reduce((m, x) => Math.max(m, x.id), 0) + 1),
+      id: isNewArticle ? 0 : STATE.editingArticleId,
       c: formattedCode,
       n: nombre,
       cf: suppliersList[0] ? suppliersList[0].cf : '',
@@ -32193,9 +32194,6 @@ function initApp() {
       fup: prevArt?.fup || ''
     };
 
-    registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
-    saveLocalGondolaQueue();
-
     const saveBtn = document.getElementById('btn-save-article');
     saveBtn.disabled = true;
     saveBtn.textContent = 'Guardando...';
@@ -32211,6 +32209,7 @@ function initApp() {
 
     const payloadBody = JSON.stringify({
       action: 'save_article',
+      isNew: isNewArticle,
       article: newArtObj
     });
 
@@ -32221,6 +32220,7 @@ function initApp() {
         body: payloadBody
       });
 
+    let codeReassignedFrom = '';
     try {
       let resSave;
       try {
@@ -32273,8 +32273,17 @@ function initApp() {
         return;
       }
       if (jsonSave && jsonSave.article && typeof jsonSave.article === 'object') {
+        if (Number(jsonSave.article.id) > 0) newArtObj.id = Number(jsonSave.article.id);
+        if (jsonSave.article.c) newArtObj.c = String(jsonSave.article.c);
         if (typeof jsonSave.article.im === 'string') newArtObj.im = jsonSave.article.im;
         if (typeof jsonSave.article.ims === 'string') newArtObj.ims = jsonSave.article.ims;
+      }
+      if (!(Number(newArtObj.id) > 0)) {
+        showArticleSaveError('El servidor no devolvió un ID válido para el nuevo artículo. Intentá nuevamente.');
+        return;
+      }
+      if (jsonSave && jsonSave.codeReassignedFrom) {
+        codeReassignedFrom = String(jsonSave.codeReassignedFrom);
       }
       if (jsonSave && jsonSave.gondolaQueue) {
         STATE.gondolaQueue = normalizeGondolaQueueMap(jsonSave.gondolaQueue);
@@ -32289,7 +32298,10 @@ function initApp() {
       return;
     }
 
-    const idx = STATE.articulos.findIndex((a) => a.id === newArtObj.id);
+    registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
+    saveLocalGondolaQueue();
+
+    const idx = STATE.articulos.findIndex((a) => Number(a.id) === Number(newArtObj.id));
     if (idx >= 0) {
       STATE.articulos[idx] = newArtObj;
     } else {
@@ -32307,7 +32319,10 @@ function initApp() {
     updateKpis();
     applyCatalogFilters(STATE.currentPage);
     if (typeof window.refreshFacturaProveedorViewsAfterArticleSave === 'function') {
-      window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj);
+      window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj, { isNew: isNewArticle });
+    }
+    if (codeReassignedFrom && typeof showToast === 'function') {
+      showToast(`Artículo creado con código #${newArtObj.c} (el #${codeReassignedFrom} ya había sido tomado por otro usuario).`, 'info');
     }
     if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
       window.refreshPedidosProveedoresAfterArticleSave(newArtObj);
@@ -45678,7 +45693,7 @@ function initApp() {
     } catch {}
   }
 
-  window.refreshFacturaProveedorViewsAfterArticleSave = function refreshFacturaProveedorViewsAfterArticleSave(savedArt) {
+  window.refreshFacturaProveedorViewsAfterArticleSave = function refreshFacturaProveedorViewsAfterArticleSave(savedArt, meta = {}) {
     if (savedArt && savedArt.id) {
       saveLocalFacturaProveedorArticleOverrides([savedArt]);
       FP_STATE.lastEditedArtId = savedArt.id;
@@ -45688,20 +45703,60 @@ function initApp() {
     }
     try {
       if (typeof populateFpProveedoresSelect === 'function') populateFpProveedoresSelect();
-      if (typeof recalculateAllFpRows === 'function') recalculateAllFpRows();
       const fpSearchDlg = document.getElementById('fp-sys-search-dialog');
-      if (fpSearchDlg && fpSearchDlg.open && typeof renderFpSystemCodeSearchResults === 'function') {
-        const currQ = document.getElementById('fp-sys-search-input')?.value || '';
-        renderFpSystemCodeSearchResults(currQ);
+      if (meta && meta.isNew && savedArt && savedArt.id && fpSearchDlg && fpSearchDlg.open && FP_STATE.activeSearchRowId) {
+        const targetFpRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
+        fpSearchDlg.close();
+        if (targetFpRow) {
+          targetFpRow.matchedArtId = savedArt.id;
+          targetFpRow.manualSysCode = savedArt.c;
+          targetFpRow.matchSource = 'manual_cod_sistema';
+          targetFpRow.included = true;
+          if (typeof recalculateFpRow === 'function') recalculateFpRow(targetFpRow);
+          if (typeof renderFpInvoiceTableAndAlerts === 'function') {
+            renderFpInvoiceTableAndAlerts({ anchorRowId: targetFpRow.rowId });
+          }
+        }
+      } else {
+        if (typeof recalculateAllFpRows === 'function') recalculateAllFpRows();
+        if (fpSearchDlg && fpSearchDlg.open && typeof renderFpSystemCodeSearchResults === 'function') {
+          const currQ = document.getElementById('fp-sys-search-input')?.value || '';
+          renderFpSystemCodeSearchResults(currQ);
+        }
       }
     } catch {}
     try {
       if (typeof populateFpsProveedoresSelect === 'function') populateFpsProveedoresSelect();
-      if (typeof recalculateAllFpsRows === 'function') recalculateAllFpsRows();
       const fpsModalDlg = document.getElementById('fps-assign-provcode-dialog');
-      if (fpsModalDlg && fpsModalDlg.open && typeof renderFpsAssignProvCodeResults === 'function') {
-        const currFpsQ = document.getElementById('fps-modal-art-search')?.value || '';
-        renderFpsAssignProvCodeResults(currFpsQ);
+      if (
+        meta &&
+        meta.isNew &&
+        savedArt &&
+        savedArt.id &&
+        fpsModalDlg &&
+        fpsModalDlg.open &&
+        typeof FPS_STATE !== 'undefined' &&
+        FPS_STATE &&
+        FPS_STATE.activeModalRowId
+      ) {
+        const targetFpsRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
+        const typedCod = String(document.getElementById('fps-modal-cod-prov-input')?.value || '').trim().toUpperCase();
+        fpsModalDlg.close();
+        if (targetFpsRow) {
+          if (typedCod && !targetFpsRow.codProveedor) targetFpsRow.codProveedor = typedCod;
+          targetFpsRow.assignedArtId = savedArt.id;
+          targetFpsRow.matchedArtId = savedArt.id;
+          targetFpsRow.matchedArt = savedArt;
+          targetFpsRow.included = true;
+          if (typeof recalculateFpsRow === 'function') recalculateFpsRow(targetFpsRow);
+          if (typeof renderFpsInvoiceTableAndAlerts === 'function') renderFpsInvoiceTableAndAlerts();
+        }
+      } else {
+        if (typeof recalculateAllFpsRows === 'function') recalculateAllFpsRows();
+        if (fpsModalDlg && fpsModalDlg.open && typeof renderFpsAssignProvCodeResults === 'function') {
+          const currFpsQ = document.getElementById('fps-modal-art-search')?.value || '';
+          renderFpsAssignProvCodeResults(currFpsQ);
+        }
       }
     } catch {}
   };
@@ -50426,29 +50481,64 @@ function initApp() {
     saveLocalFidelizacionStore();
     saveLocalGondolaQueue();
 
-    try {
-      const resFp = await fetch('api/catalog.php', {
+    const fpPayloadBody = JSON.stringify({
+      action: 'bulk_update_from_invoice',
+      articles: updatedArticlesPayload,
+      supplierConfig: {
+        proveedorId: Number(provObj.id),
+        modoIva: currentModoIva,
+        tipoComprobante: tipoComp
+      }
+    });
+    const postFpBulkOnce = () =>
+      fetch('api/catalog.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_update_from_invoice',
-          articles: updatedArticlesPayload,
-          supplierConfig: {
-            proveedorId: Number(provObj.id),
-            modoIva: currentModoIva,
-            tipoComprobante: tipoComp
-          }
-        })
+        body: fpPayloadBody
       });
-      if (resFp.ok) {
-        const jsonFp = await resFp.json();
-        if (jsonFp && jsonFp.gondolaQueue) {
+
+    let fpServerOk = false;
+    let fpServerErrMsg = '';
+    try {
+      let resFp;
+      try {
+        resFp = await postFpBulkOnce();
+        if (resFp.status === 502 || resFp.status === 503 || resFp.status === 504) {
+          await new Promise((r) => setTimeout(r, 700));
+          resFp = await postFpBulkOnce();
+        }
+      } catch (_netErr1) {
+        await new Promise((r) => setTimeout(r, 700));
+        resFp = await postFpBulkOnce();
+      }
+      const jsonFp = await resFp.json().catch(() => null);
+      if (resFp.ok && jsonFp && jsonFp.ok === true) {
+        fpServerOk = true;
+        if (jsonFp.gondolaQueue) {
           STATE.gondolaQueue = normalizeGondolaQueueMap(jsonFp.gondolaQueue);
           saveLocalGondolaQueue();
           updateGondolaMenuBadges();
         }
+      } else {
+        fpServerErrMsg =
+          (jsonFp && (jsonFp.message || jsonFp.error)) ||
+          `Error del servidor al guardar los artículos (HTTP ${resFp.status}).`;
       }
-    } catch {}
+    } catch (netErr) {
+      fpServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
+    }
+
+    if (!fpServerOk) {
+      if (applyBtn) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = 'Confirmar e Impactar Stock y Precios';
+      }
+      await showBrandAlertDialog(
+        `No se pudo guardar el impacto de la factura en el servidor:\n\n• ${fpServerErrMsg}\n\nVerificá la conexión y volvé a confirmar para no perder artículos ni stock.`,
+        { title: '⚠️ Error al Impactar Factura' }
+      );
+      return;
+    }
 
     const linkedMovInfo = editingEntry ? findHistoryLinkedCtaCteMovement(editingEntry) : null;
 
@@ -53049,6 +53139,7 @@ function initApp() {
       updatedArticlesFull.push(art);
       serverStockOnlyPatch.push({
         id: art.id,
+        c: art.c,
         si: art.si,
         sc: art.sc,
         sf: art.sf,
@@ -53060,17 +53151,55 @@ function initApp() {
 
     saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
 
-    try {
-      await fetch('api/catalog.php', {
+    const fpsPayloadBody = JSON.stringify({
+      action: 'bulk_update_from_invoice',
+      onlyStock: true,
+      articles: serverStockOnlyPatch
+    });
+    const postFpsBulkOnce = () =>
+      fetch('api/catalog.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_update_from_invoice',
-          onlyStock: true,
-          articles: serverStockOnlyPatch
-        })
+        body: fpsPayloadBody
       });
-    } catch {}
+
+    let fpsServerOk = false;
+    let fpsServerErrMsg = '';
+    try {
+      let resFps;
+      try {
+        resFps = await postFpsBulkOnce();
+        if (resFps.status === 502 || resFps.status === 503 || resFps.status === 504) {
+          await new Promise((r) => setTimeout(r, 700));
+          resFps = await postFpsBulkOnce();
+        }
+      } catch (_netErr1) {
+        await new Promise((r) => setTimeout(r, 700));
+        resFps = await postFpsBulkOnce();
+      }
+      const jsonFps = await resFps.json().catch(() => null);
+      if (resFps.ok && jsonFps && jsonFps.ok === true) {
+        fpsServerOk = true;
+      } else {
+        fpsServerErrMsg =
+          (jsonFps && (jsonFps.message || jsonFps.error)) ||
+          `Error del servidor al actualizar el stock (HTTP ${resFps.status}).`;
+      }
+    } catch (netErr) {
+      fpsServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
+    }
+
+    if (!fpsServerOk) {
+      if (applyBtn) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = 'Confirmar e Impactar Solo Stock';
+      }
+      await showBrandAlertDialog(
+        `No se pudo guardar la actualización de stock en el servidor:\n\n• ${fpsServerErrMsg}\n\nVerificá la conexión y volvé a confirmar.`,
+        { title: '⚠️ Error al Impactar Solo Stock' }
+      );
+      return;
+    }
 
     const tipoComp = document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A';
     const nroComp = document.getElementById('fps-nro-comprobante')?.value.trim() || 'S/N';

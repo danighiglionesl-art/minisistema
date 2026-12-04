@@ -863,8 +863,12 @@ export async function handleErpCatalog(
     }
 
     // Fast-path O(1) en tabla erp_catalog_deltas (~500 bytes, <50ms, cero RAM en Postgres)
+    // SOLO para edición de artículos existentes (isNew = false y id > 0).
+    // Las altas nuevas (isNew = true o id <= 0) pasan siempre por asignación autoritativa de ID/código
+    // en servidor para evitar colisiones/sobrescrituras entre operadores concurrentes (CRM-0014).
     if (postAction === "save_article" || postAction === "") {
       const artIn = (payload.article || payload.articulo || payload) as AnyObj;
+      const isNewReq = Boolean(payload.isNew || artIn.isNew);
       const rawCode = String(artIn.c ?? artIn.codigo ?? "").trim();
       const rawName = String(artIn.n ?? artIn.nombre ?? "")
         .trim()
@@ -875,8 +879,8 @@ export async function handleErpCatalog(
           { status: 400 }
         );
       }
-      const id = Number(artIn.id || 0);
-      if (id > 0) {
+      const id = isNewReq ? 0 : Number(artIn.id || 0);
+      if (!isNewReq && id > 0) {
         const code5 = /^\d+$/.test(rawCode) ? rawCode.padStart(5, "0") : rawCode;
         const resolvedImg = await offloadInlineArticleImage(
           tenant,
@@ -1228,6 +1232,7 @@ export async function handleErpCatalog(
 
     if (postAction === "save_article" || postAction === "") {
       const artIn = (payload.article || payload.articulo || payload) as AnyObj;
+      const isNewReq = Boolean(payload.isNew || artIn.isNew) || Number(artIn.id || 0) <= 0;
       const rawCode = String(artIn.c ?? artIn.codigo ?? "").trim();
       const rawName = String(artIn.n ?? artIn.nombre ?? "")
         .trim()
@@ -1239,25 +1244,57 @@ export async function handleErpCatalog(
         );
       }
 
-      let id = Number(artIn.id || 0);
-      const code5 = /^\d+$/.test(rawCode) ? rawCode.padStart(5, "0") : rawCode;
-      let idx = db.articulos.findIndex(
-        (a: AnyObj) =>
-          (id > 0 && Number(a.id) === id) ||
-          (id <= 0 && String(a.c) === code5)
-      );
+      let id = isNewReq ? 0 : Number(artIn.id || 0);
+      const requestedCode5 = /^\d+$/.test(rawCode) ? rawCode.padStart(5, "0") : rawCode;
+      let code5 = requestedCode5;
+      let codeReassignedFrom = "";
+      let idx = isNewReq
+        ? -1
+        : db.articulos.findIndex((a: AnyObj) => id > 0 && Number(a.id) === id);
 
-      if (id <= 0) {
-        if (idx >= 0) {
-          id = Number(db.articulos[idx].id);
-        } else {
-          const maxId = db.articulos.reduce(
-            (mx: number, a: AnyObj) =>
-              Number(a.id) !== 4407 && Number(a.id) > mx ? Number(a.id) : mx,
-            0
-          );
-          id = maxId + 1;
+      if (isNewReq || id <= 0) {
+        const maxIdInDb = db.articulos.reduce(
+          (mx: number, a: AnyObj) =>
+            Number(a.id) !== 4407 && Number(a.id) > mx ? Number(a.id) : mx,
+          0
+        );
+        const maxIdInDeltas = existingDeltas.reduce((mx: number, d) => {
+          const aid = Number(d?.art_id || 0);
+          return aid > 0 && aid !== 4407 && aid > mx ? aid : mx;
+        }, 0);
+        id = Math.max(maxIdInDb, maxIdInDeltas) + 1;
+
+        // Si otro operador tomó simultáneamente el mismo código libre, asignar automáticamente el siguiente código disponible
+        const usedCodes = new Set<string>(
+          db.articulos
+            .map((a: AnyObj) => String(a?.c || "").trim())
+            .filter(Boolean)
+        );
+        if (usedCodes.has(code5)) {
+          const startNum = /^\d+$/.test(code5) ? Math.max(1, parseInt(code5, 10)) : 1;
+          let candidate = "";
+          for (let n = startNum; n <= 99999; n++) {
+            const cStr = String(n).padStart(5, "0");
+            if (!usedCodes.has(cStr)) {
+              candidate = cStr;
+              break;
+            }
+          }
+          if (!candidate) {
+            for (let n = 1; n < startNum; n++) {
+              const cStr = String(n).padStart(5, "0");
+              if (!usedCodes.has(cStr)) {
+                candidate = cStr;
+                break;
+              }
+            }
+          }
+          if (candidate) {
+            codeReassignedFrom = code5;
+            code5 = candidate;
+          }
         }
+        idx = -1;
       }
 
       const prev = idx >= 0 ? db.articulos[idx] : {};
@@ -1298,16 +1335,41 @@ export async function handleErpCatalog(
         sf: round3(artIn.sf ?? prev.sf ?? 0),
         sm: round2(artIn.sm ?? prev.sm ?? 6),
         cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : Number(prev.cw ?? 1),
+        cfid:
+          artIn.cfid !== undefined
+            ? Number(artIn.cfid) === 1 || artIn.cfid === true
+              ? 1
+              : 0
+            : Number(prev.cfid ?? 0),
+        pfid: Math.max(0, Math.round(Number(artIn.pfid ?? artIn.ptsCanje ?? prev.pfid ?? 0))),
+        ptsCanje: Math.max(
+          0,
+          Math.round(Number(artIn.pfid ?? artIn.ptsCanje ?? prev.ptsCanje ?? prev.pfid ?? 0))
+        ),
+        pfidManual:
+          artIn.pfidManual !== undefined
+            ? Number(artIn.pfidManual) === 1 || artIn.pfidManual === true
+              ? 1
+              : 0
+            : Number(prev.pfidManual ?? 0),
         im: resolvedSlowImg.im,
         ims: resolvedSlowImg.ims,
       };
+      delete merged.isNew;
 
       if (idx >= 0) {
         db.articulos[idx] = merged;
       } else {
         db.articulos.push(merged);
       }
-      return saveArticlesAndReply("save_article", { article: merged }, { upserts: [merged] });
+      return saveArticlesAndReply(
+        "save_article",
+        {
+          article: merged,
+          ...(codeReassignedFrom ? { codeReassignedFrom } : {}),
+        },
+        { upserts: [merged] }
+      );
     }
 
     if (postAction === "delete") {
@@ -1382,12 +1444,72 @@ export async function handleErpCatalog(
           ? payload.items
           : [];
       let updatedCount = 0;
+      const skippedIds: number[] = [];
       const modifiedArts: AnyObj[] = [];
+      let nextAllocId =
+        Math.max(
+          db.articulos.reduce(
+            (mx: number, a: AnyObj) =>
+              Number(a.id) !== 4407 && Number(a.id) > mx ? Number(a.id) : mx,
+            0
+          ),
+          existingDeltas.reduce((mx: number, d) => {
+            const aid = Number(d?.art_id || 0);
+            return aid > 0 && aid !== 4407 && aid > mx ? aid : mx;
+          }, 0)
+        ) + 1;
+
       for (const it of items) {
         if (!it || typeof it !== "object") continue;
         const id = Number(it.id || it.artId || 0);
-        const art = db.articulos.find((a: AnyObj) => Number(a.id) === id);
-        if (!art) continue;
+        const itCode = String(it.c ?? it.codigo ?? "").trim();
+        const itCode5 = /^\d+$/.test(itCode) ? itCode.padStart(5, "0") : itCode;
+        let art =
+          (id > 0 ? db.articulos.find((a: AnyObj) => Number(a.id) === id) : null) ||
+          (itCode5 ? db.articulos.find((a: AnyObj) => String(a.c || "").trim() === itCode5) : null);
+
+        if (!art) {
+          const itName = String(it.n ?? it.nombre ?? "").trim().toUpperCase();
+          if (!onlyStock && itCode5 && itName) {
+            const assignedId = id > 0 ? id : nextAllocId++;
+            art = {
+              ...it,
+              id: assignedId,
+              c: itCode5,
+              n: itName,
+              r: Number(it.r ?? 3),
+              mk: Number(it.mk ?? 0),
+              p: Number(it.p ?? 0),
+              pr: Array.isArray(it.pr) ? it.pr : [],
+              bc: Array.isArray(it.bc) ? it.bc : [],
+              bl: Number(it.bl ?? 0),
+              fr: Number(it.fr ?? 0),
+              iv: Number(it.iv ?? 5),
+              iva: Number.isFinite(Number(it.iva)) ? Number(it.iva) : 21,
+              cn: round2(it.cn ?? 0),
+              cfn: round2(it.cfn ?? 0),
+              cp: Number(it.cp ?? 0),
+              ucp: Number(it.ucp ?? 0),
+              m1: round2(it.m1 ?? 0),
+              m2: round2(it.m2 ?? 0),
+              p1n: round2(it.p1n ?? 0),
+              p1f: round2(it.p1f ?? 0),
+              p2n: round2(it.p2n ?? 0),
+              p2f: round2(it.p2f ?? 0),
+              si: round3(it.si ?? it.sf ?? 0),
+              sc: round3(it.sc ?? 0),
+              sf: round3(it.sf ?? 0),
+              sm: round2(it.sm ?? 6),
+              cw: it.cw !== undefined ? Number(it.cw ? 1 : 0) : 1,
+            };
+            db.articulos.push(art);
+            modifiedArts.push(art);
+            updatedCount++;
+            continue;
+          }
+          if (id > 0) skippedIds.push(id);
+          continue;
+        }
         if (it.addStock !== undefined) {
           art.sc = round3(Number(art.sc || 0) + Number(it.addStock || 0));
           art.sf = round3(Number(art.sf || 0) + Number(it.addStock || 0));
@@ -1426,7 +1548,7 @@ export async function handleErpCatalog(
       }
       return saveArticlesAndReply(
         "bulk_update_from_invoice",
-        { updatedCount },
+        { updatedCount, ...(skippedIds.length > 0 ? { skippedIds } : {}) },
         { upserts: modifiedArts, extraMeta }
       );
     }
