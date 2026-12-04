@@ -16832,6 +16832,12 @@ function initApp() {
     return true;
   }
 
+  function formatTipoCompCorto(rawTipo) {
+    const s = String(rawTipo || '').trim();
+    if (!s) return '';
+    return s.replace(/Comprobante\s+Interno/gi, 'Comp. Int.');
+  }
+
   function renderCajaPosView() {
     const cajaId = STATE.activeCajaId;
     const cfg = CAJAS_CONFIG[cajaId];
@@ -16907,7 +16913,11 @@ function initApp() {
       tr.appendChild(tdFecha);
 
       const tdTipo = document.createElement('td');
-      tdTipo.textContent = v.tipo;
+      tdTipo.style.whiteSpace = 'nowrap';
+      const rawTipoTurno = String(v.tipo || '');
+      const shortTipoTurno = formatTipoCompCorto(rawTipoTurno);
+      tdTipo.textContent = shortTipoTurno;
+      if (shortTipoTurno !== rawTipoTurno) tdTipo.title = rawTipoTurno;
       tr.appendChild(tdTipo);
 
       const tdCliente = document.createElement('td');
@@ -16951,9 +16961,10 @@ function initApp() {
 
       const btnEditPago = document.createElement('button');
       btnEditPago.type = 'button';
-      btnEditPago.className = 'btn-edit-row';
-      btnEditPago.style.padding = '0.22rem 0.6rem';
+      btnEditPago.className = 'btn-secondary btn-sm';
+      btnEditPago.style.padding = '0.28rem 0.6rem';
       btnEditPago.style.fontSize = '0.75rem';
+      btnEditPago.style.minHeight = '30px';
       btnEditPago.style.width = 'auto';
       btnEditPago.style.whiteSpace = 'nowrap';
       btnEditPago.title = 'Editar forma de pago del comprobante';
@@ -16969,8 +16980,9 @@ function initApp() {
         const btnDelRec = document.createElement('button');
         btnDelRec.type = 'button';
         btnDelRec.className = 'btn-secondary btn-sm';
-        btnDelRec.style.padding = '0.22rem 0.55rem';
+        btnDelRec.style.padding = '0.28rem 0.6rem';
         btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.minHeight = '30px';
         btnDelRec.style.width = 'auto';
         btnDelRec.style.whiteSpace = 'nowrap';
         btnDelRec.style.borderColor = '#ef4444';
@@ -16985,8 +16997,9 @@ function initApp() {
         const btnNc = document.createElement('button');
         btnNc.type = 'button';
         btnNc.className = 'btn-secondary btn-sm';
-        btnNc.style.padding = '0.22rem 0.55rem';
+        btnNc.style.padding = '0.28rem 0.6rem';
         btnNc.style.fontSize = '0.75rem';
+        btnNc.style.minHeight = '30px';
         btnNc.style.width = 'auto';
         btnNc.style.whiteSpace = 'nowrap';
         btnNc.style.borderColor = '#d97706';
@@ -17002,8 +17015,9 @@ function initApp() {
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
       btnReprint.className = 'btn-secondary btn-sm';
-      btnReprint.style.padding = '0.22rem 0.55rem';
+      btnReprint.style.padding = '0.28rem 0.6rem';
       btnReprint.style.fontSize = '0.75rem';
+      btnReprint.style.minHeight = '30px';
       btnReprint.style.width = 'auto';
       btnReprint.style.whiteSpace = 'nowrap';
       btnReprint.title = 'Ver o reimprimir Ticket / Comprobante';
@@ -17287,7 +17301,11 @@ function initApp() {
       tr.appendChild(tdFecha);
 
       const tdTipo = document.createElement('td');
-      tdTipo.textContent = v.tipo || 'Factura B';
+      tdTipo.style.whiteSpace = 'nowrap';
+      const rawTipoEmit = String(v.tipo || 'Factura B');
+      const shortTipoEmit = formatTipoCompCorto(rawTipoEmit);
+      tdTipo.textContent = shortTipoEmit;
+      if (shortTipoEmit !== rawTipoEmit) tdTipo.title = rawTipoEmit;
       tr.appendChild(tdTipo);
 
       const tdCliente = document.createElement('td');
@@ -17332,9 +17350,10 @@ function initApp() {
 
       const btnEditPago = document.createElement('button');
       btnEditPago.type = 'button';
-      btnEditPago.className = 'btn-edit-row';
-      btnEditPago.style.padding = '0.22rem 0.6rem';
+      btnEditPago.className = 'btn-secondary btn-sm';
+      btnEditPago.style.padding = '0.28rem 0.6rem';
       btnEditPago.style.fontSize = '0.75rem';
+      btnEditPago.style.minHeight = '30px';
       btnEditPago.style.width = 'auto';
       btnEditPago.style.whiteSpace = 'nowrap';
       btnEditPago.title = 'Editar forma de pago del comprobante';
@@ -17350,8 +17369,9 @@ function initApp() {
         const btnDelRec = document.createElement('button');
         btnDelRec.type = 'button';
         btnDelRec.className = 'btn-secondary btn-sm';
-        btnDelRec.style.padding = '0.22rem 0.55rem';
+        btnDelRec.style.padding = '0.28rem 0.6rem';
         btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.minHeight = '30px';
         btnDelRec.style.width = 'auto';
         btnDelRec.style.whiteSpace = 'nowrap';
         btnDelRec.style.borderColor = '#ef4444';
@@ -17366,8 +17386,9 @@ function initApp() {
         const btnNc = document.createElement('button');
         btnNc.type = 'button';
         btnNc.className = 'btn-secondary btn-sm';
-        btnNc.style.padding = '0.22rem 0.55rem';
+        btnNc.style.padding = '0.28rem 0.6rem';
         btnNc.style.fontSize = '0.75rem';
+        btnNc.style.minHeight = '30px';
         btnNc.style.width = 'auto';
         btnNc.style.whiteSpace = 'nowrap';
         btnNc.style.borderColor = '#d97706';
@@ -17383,8 +17404,9 @@ function initApp() {
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
       btnReprint.className = 'btn-secondary btn-sm';
-      btnReprint.style.padding = '0.22rem 0.55rem';
+      btnReprint.style.padding = '0.28rem 0.6rem';
       btnReprint.style.fontSize = '0.75rem';
+      btnReprint.style.minHeight = '30px';
       btnReprint.style.width = 'auto';
       btnReprint.style.whiteSpace = 'nowrap';
       btnReprint.title = 'Ver o reimprimir Ticket / Comprobante';
@@ -57727,7 +57749,10 @@ function initApp() {
 
       // 3. Tipo de Comprobante
       const tdTipo = document.createElement('td');
-      tdTipo.innerHTML = `<strong>${escapeHtml(comp.tipo)}</strong> <span class="price-neto-val">(Cód. ${escapeHtml(comp.codArca)})</span>`;
+      tdTipo.style.whiteSpace = 'nowrap';
+      const shortTipoAce = formatTipoCompCorto(comp.tipo);
+      tdTipo.innerHTML = `<strong>${escapeHtml(shortTipoAce)}</strong> <span class="price-neto-val">(Cód. ${escapeHtml(comp.codArca)})</span>`;
+      if (shortTipoAce !== String(comp.tipo || '')) tdTipo.title = String(comp.tipo || '');
       tr.appendChild(tdTipo);
 
       // 4. Número
