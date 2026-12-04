@@ -99,6 +99,17 @@
           window.__MS_ALERTAHATER_OPEN__('menu');
         }
       }
+    },
+    {
+      key: 'clubfidel',
+      label: 'Club Fidel',
+      icon:
+        '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>',
+      open: function () {
+        if (typeof window.__MS_CLUBFIDEL_OPEN__ === 'function') {
+          window.__MS_CLUBFIDEL_OPEN__('menu');
+        }
+      }
     }
   ];
 
@@ -291,7 +302,11 @@
   }
 
   function removeLegacyChildHomeCards() {
-    [
+    var isBaseTenant = Boolean(
+      (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) ||
+        (window.ERP_BRAND && window.ERP_BRAND.isBase)
+    );
+    var ids = [
       'ms-reikionline-home-card',
       'ms-feriarte-home-card',
       'ms-doncontador-home-card',
@@ -299,7 +314,11 @@
       'ms-appcadi-home-card',
       'ms-campo-directo-home-card',
       'ms-campodirecto-home-card'
-    ].forEach(function (id) {
+    ];
+    if (isBaseTenant) {
+      ids.push('ms-clubfidel-home-card');
+    }
+    ids.forEach(function (id) {
       var el = document.getElementById(id);
       if (el && el.parentNode) el.parentNode.removeChild(el);
     });

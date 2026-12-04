@@ -320,7 +320,9 @@ const ALL_SYSTEM_MODULES = [
       'sec-menu-campo-directo',
       'sec-campo-directo-workspace',
       'sec-menu-alertahater',
-      'sec-alertahater-detail'
+      'sec-alertahater-detail',
+      'sec-menu-clubfidel',
+      'sec-clubfidel-detail'
     ],
     submodules: [
       { key: 'mega_sistemas:reikionline', label: 'ReikiOnLine', selector: '#ms-megasistemas-grid [data-mega-sub="reikionline"]', sections: ['sec-menu-reikionline', 'sec-reikionline-detail'] },
@@ -329,7 +331,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mega_sistemas:bibliotecaroncedo', label: 'Biblioteca Roncedo', selector: '#ms-megasistemas-grid [data-mega-sub="bibliotecaroncedo"]', sections: ['sec-menu-bibliotecaroncedo', 'sec-bibliotecaroncedo-detail'] },
       { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] },
       { key: 'mega_sistemas:campodirecto', label: 'Campo Directo', selector: '#ms-megasistemas-grid [data-mega-sub="campodirecto"]', sections: ['sec-menu-campo-directo', 'sec-campo-directo-workspace'] },
-      { key: 'mega_sistemas:alertahater', label: 'ALERTAhater', selector: '#ms-megasistemas-grid [data-mega-sub="alertahater"]', sections: ['sec-menu-alertahater', 'sec-alertahater-detail'] }
+      { key: 'mega_sistemas:alertahater', label: 'ALERTAhater', selector: '#ms-megasistemas-grid [data-mega-sub="alertahater"]', sections: ['sec-menu-alertahater', 'sec-alertahater-detail'] },
+      { key: 'mega_sistemas:clubfidel', label: 'Club Fidel', selector: '#ms-megasistemas-grid [data-mega-sub="clubfidel"]', sections: ['sec-menu-clubfidel', 'sec-clubfidel-detail'] }
     ]
   },
   {

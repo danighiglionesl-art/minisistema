@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getErpAppVersion, getErpAssetVersion } from "./erp-version";
+import { extractErpSessionFromRequest } from "./erp-session";
 import { enforceOptionBranding } from "./tenant-service";
 import {
   type ErpTenantRecord,
@@ -124,8 +125,15 @@ export function renderErpHtmlResponse(params: {
   tenant: ErpTenantRecord;
   siteOrigin: string;
   useSubpathRouting?: boolean;
+  req?: NextRequest;
 }): NextResponse {
-  const { kind, tenant, siteOrigin, useSubpathRouting = false } = params;
+  const { kind, tenant, siteOrigin, useSubpathRouting = false, req } = params;
+  const serverSession = req ? extractErpSessionFromRequest(req, tenant.slug) : null;
+  const isServerDanielAdmin = Boolean(
+    tenant.is_base &&
+      serverSession &&
+      String(serverSession.username || "").trim().toLowerCase() === "danielg"
+  );
 
   // Validar si el módulo carrito / verificador está contratado en este comercio
   if (
@@ -489,7 +497,11 @@ export function renderErpHtmlResponse(params: {
     ) {
       extraScripts.push(`/sistema/assets/js/appcadi-module.js?v=${assetVer}`);
     }
-    if (hasMod("club_fidel") || hasMod("clubfidel")) {
+    if (
+      hasExactOrUnscoped("mega_sistemas", "clubfidel") ||
+      hasMod("club_fidel") ||
+      hasMod("clubfidel")
+    ) {
       extraScripts.push(`/sistema/assets/js/club-fidel-module.js?v=${assetVer}`);
     }
     if (

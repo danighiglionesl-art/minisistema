@@ -398,6 +398,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "mega_sistemas:appcadi",
   "mega_sistemas:campodirecto",
   "mega_sistemas:alertahater",
+  "mega_sistemas:clubfidel",
   "campo_directo",
   "campo_directo:cotizaciones",
   "campo_directo:catalogo",
@@ -939,7 +940,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
     key: "mega_sistemas",
     name: "Mega Sistemas",
     description:
-      "Ecosistema de Mega Sistemas gestionados internamente desde MiniSistema (delegables por usuario desde @danielg): ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi, Campo Directo y ALERTAhater.",
+      "Ecosistema de Mega Sistemas gestionados internamente desde MiniSistema (delegables por usuario desde @danielg): ReikiOnLine, FeriARTE, Don Contador, Biblioteca Roncedo, AppCadi, Campo Directo, ALERTAhater y Club Fidel.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
       "mega_sistemas",
@@ -950,6 +951,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       "mega_sistemas:appcadi",
       "mega_sistemas:campodirecto",
       "mega_sistemas:alertahater",
+      "mega_sistemas:clubfidel",
     ],
     submodules: [
       { key: "mega_sistemas:reikionline", name: "ReikiOnLine", defaultMonthlyArs: 0 },
@@ -959,6 +961,7 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
       { key: "mega_sistemas:appcadi", name: "AppCadi", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:campodirecto", name: "Campo Directo", defaultMonthlyArs: 0 },
       { key: "mega_sistemas:alertahater", name: "ALERTAhater", defaultMonthlyArs: 0 },
+      { key: "mega_sistemas:clubfidel", name: "Club Fidel", defaultMonthlyArs: 0 },
     ],
   },
 ];

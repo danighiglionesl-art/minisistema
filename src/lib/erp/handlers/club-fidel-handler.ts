@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import {
+  canSessionAccessTenantModuleAsync,
   getPlatformSupabase,
   getTenantDoc,
   putTenantDoc,
@@ -133,7 +134,12 @@ export async function handleErpClubFidel(
     extractErpSessionFromRequest(req, tenant.slug) ||
     extractErpSessionFromRequest(req, "minisistema");
 
-  const isGlobalSuperAdmin = tenant.is_base && isGeneralAdmin(session);
+  const isGlobalSuperAdmin =
+    Boolean(tenant.is_base) &&
+    (isGeneralAdmin(session) ||
+      (await canSessionAccessTenantModuleAsync(session, tenant, [
+        "mega_sistemas:clubfidel",
+      ])));
 
   if (!isGlobalSuperAdmin && !hasTenantClubFidelPermission(tenant, session)) {
     return NextResponse.json(

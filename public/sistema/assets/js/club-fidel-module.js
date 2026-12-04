@@ -95,15 +95,23 @@
     return null;
   }
 
-  function isBaseSuperAdmin() {
-    var isBaseTenant = Boolean(
+  function isBaseTenantInstance() {
+    return Boolean(
       (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) ||
       (window.ERP_BRAND && window.ERP_BRAND.isBase)
     );
-    if (!isBaseTenant) return false;
+  }
+
+  function isBaseSuperAdmin() {
+    if (!isBaseTenantInstance()) return false;
     var user = getActiveUser();
     if (!user || !user.username) return false;
-    return String(user.username).trim().toLowerCase() === 'danielg';
+    var uname = String(user.username).trim().toLowerCase();
+    if (uname === 'danielg' || uname === 'danielg@minisistema.com.ar') return true;
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__('mega_sistemas', 'mega_sistemas:clubfidel'));
+    }
+    return false;
   }
 
   function isAllowedForCurrentUser() {
@@ -156,7 +164,11 @@
     });
   }
 
-  function closeToHome() {
+  function closeToParent() {
+    if (isBaseTenantInstance() && typeof window.__MS_MEGASISTEMAS_OPEN__ === 'function') {
+      window.__MS_MEGASISTEMAS_OPEN__();
+      return;
+    }
     hideAllErpSections();
     var home = document.getElementById('sec-inicio');
     if (home) home.hidden = false;
@@ -175,6 +187,8 @@
       erpMain.appendChild(secMenu);
     }
     if (!secMenu) {
+      var backLabel = isBaseTenantInstance() ? '← Volver a Mega Sistemas' : '← Volver a Pantalla Principal';
+      var breadPrefix = isBaseTenantInstance() ? 'Mega Sistemas' : 'MiniSistema';
       secMenu = document.createElement('section');
       secMenu.id = 'sec-menu-clubfidel';
       secMenu.className = 'erp-section';
@@ -182,8 +196,8 @@
       secMenu.innerHTML =
         '<div class="module-back-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">' +
           '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
-            '<button type="button" class="btn-back-home" id="cf-back-home">← Volver a Pantalla Principal</button>' +
-            '<span class="module-breadcrumb" id="cf-menu-breadcrumb">MiniSistema · <strong>Club Fidel</strong></span>' +
+            '<button type="button" class="btn-back-home" id="cf-back-home">' + backLabel + '</button>' +
+            '<span class="module-breadcrumb" id="cf-menu-breadcrumb">' + breadPrefix + ' · <strong>Club Fidel</strong></span>' +
           '</div>' +
           '<div style="display:inline-flex;align-items:center;gap:0.65rem;background:#112D3A;border-radius:12px;padding:0.35rem 0.85rem;">' +
             '<img src="/sistema/assets/img/club-fidel/club-fidel-logo-horiz.png" alt="clubfidel." style="height:26px;width:auto;object-fit:contain;background:transparent;border:none;display:block;">' +
@@ -192,7 +206,7 @@
         '</div>' +
         '<div class="modules-grid" id="cf-submodules-grid" aria-label="Submódulos de Club Fidel"></div>';
       erpMain.appendChild(secMenu);
-      secMenu.querySelector('#cf-back-home').addEventListener('click', closeToHome);
+      secMenu.querySelector('#cf-back-home').addEventListener('click', closeToParent);
     }
 
     var secDetail = document.getElementById('sec-clubfidel-detail');
@@ -253,7 +267,7 @@
         if (detailSec && !detailSec.hidden) {
           openClubFidelView('menu');
         } else {
-          closeToHome();
+          closeToParent();
         }
         return;
       }
@@ -1717,9 +1731,15 @@
 
   function syncClubFidelHomeCard() {
     bindGlobalNavIntegration();
+    var existing = document.getElementById('ms-clubfidel-home-card');
+    // En MiniSistema Base, Club Fidel se agrupa dentro de "Mega Sistemas" (no en el menú raíz)
+    if (isBaseTenantInstance()) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+
     var allowed = isAllowedForCurrentUser();
     var grid = document.querySelector('#sec-inicio .modules-grid');
-    var existing = document.getElementById('ms-clubfidel-home-card');
 
     if (allowed && grid && !existing) {
       var card = document.createElement('article');
@@ -1759,6 +1779,8 @@
       existing.style.display = allowed ? '' : 'none';
     }
   }
+
+  window.__MS_CLUBFIDEL_OPEN__ = openClubFidelView;
 
   setInterval(syncClubFidelHomeCard, 1000);
   document.addEventListener('DOMContentLoaded', syncClubFidelHomeCard);
