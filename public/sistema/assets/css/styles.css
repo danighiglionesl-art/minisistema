@@ -11839,21 +11839,23 @@ html[data-theme="dark"] .fact-code-entry-input:focus::placeholder {
   white-space: nowrap;
 }
 
-#sec-crm .crm-compact-table .crm-row-actions {
+#sec-crm .crm-compact-table .crm-row-actions,
+#sec-reporte-mejoras .crm-row-actions {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
   flex-wrap: nowrap;
 }
 
-#sec-crm .crm-compact-table .crm-row-actions button {
+#sec-crm .crm-compact-table .crm-row-actions button,
+#sec-reporte-mejoras .crm-row-actions button {
   width: auto !important;
   min-width: 0 !important;
-  min-height: 26px !important;
-  height: 26px !important;
-  padding: 0 0.52rem !important;
-  font-size: 0.71rem !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 0.62rem !important;
+  font-size: 0.74rem !important;
   line-height: 1 !important;
   border-radius: 7px !important;
   white-space: nowrap;

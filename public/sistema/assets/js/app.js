@@ -82419,7 +82419,7 @@ function initApp() {
       }
 
       if (teamReports.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Todavía no hay reportes registrados por tu equipo para tus módulos habilitados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Todavía no hay reportes registrados por tu equipo para tus módulos habilitados.</td></tr>`;
         renderCrmPaginationBar('crm-my-reports-pagination', 0, 1, () => {});
         return;
       }
@@ -82441,7 +82441,7 @@ function initApp() {
               <td style="white-space:nowrap;">
                 <strong style="color:var(--brand-gold); font-size:0.88rem;">${escapeHtml(r.codigo || r.id)}</strong>
                 <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.15rem;">🕒 ${escapeHtml(r.fechaHora || '—')}</div>
-                <div style="font-size:0.74rem; color:var(--text-secondary);">👤 ${escapeHtml(r.usuario || r.username || '—')}</div>
+                <div style="font-size:0.74rem; color:var(--text-secondary);">👤 ${escapeHtml(r.usuario || r.username || '—')}${atts.length > 0 ? ` · 📎 ${atts.length}` : ''}</div>
               </td>
               <td>
                 <span class="badge" style="background:${tipoInfo.bg}; color:${tipoInfo.color}; border:1px solid ${tipoInfo.border}; font-size:0.74rem; display:inline-block; margin-bottom:0.25rem;">
@@ -82455,19 +82455,7 @@ function initApp() {
               </td>
               <td style="font-weight:700; font-size:0.83rem;">${escapeHtml(r.moduloLabel || 'General')}</td>
               <td>
-                <div style="font-weight:800; color:var(--text-primary); margin-bottom:0.2rem;">${escapeHtml(r.titulo || '—')}</div>
-                <div style="font-size:0.82rem; color:var(--text-secondary); white-space:pre-wrap; line-height:1.38;">${escapeHtml(r.descripcion || '')}</div>
-              </td>
-              <td class="text-center" style="white-space:nowrap;">
-                ${
-                  atts.length > 0
-                    ? `<button type="button" class="btn-secondary btn-sm btn-crm-view-ticket" data-crm-id="${escapeHtml(r.id)}" style="width:auto; padding:0.25rem 0.55rem; font-weight:700;">
-                        📎 Ver (${atts.length})
-                      </button>`
-                    : `<button type="button" class="btn-secondary btn-sm btn-crm-view-ticket" data-crm-id="${escapeHtml(r.id)}" style="width:auto; padding:0.22rem 0.5rem; font-size:0.75rem;">
-                        Ver detalle
-                      </button>`
-                }
+                <div style="font-weight:800; color:var(--text-primary);">${escapeHtml(r.titulo || '—')}</div>
               </td>
               <td class="text-center" style="white-space:nowrap;">
                 <span class="badge" style="background:${estInfo.bg}; color:${estInfo.color}; border:1px solid ${estInfo.border}; font-weight:800; font-size:0.76rem;">
@@ -82488,28 +82476,19 @@ function initApp() {
                     : ''
                 }
               </td>
-              <td>
-                ${
-                  r.respuestaAdmin
-                    ? `<div style="padding:0.45rem 0.6rem; border-radius:6px; background:rgba(212,160,23,0.1); border:1px solid rgba(212,160,23,0.35); font-size:0.81rem; white-space:pre-wrap;">${escapeHtml(r.respuestaAdmin)}</div>`
-                    : `<span style="font-size:0.78rem; color:var(--text-secondary); font-style:italic;">Aguardando revisión del Administrador General</span>`
-                }
-                ${
-                  r.confirmadoPorUsuario
-                    ? `<div style="margin-top:0.35rem; font-size:0.72rem; font-weight:700; color:#15803d;">✅ Lectura confirmada (${escapeHtml(r.confirmadoFecha || '')})</div>`
-                    : r.notificacionPendiente
-                    ? `<div style="margin-top:0.35rem; font-size:0.72rem; font-weight:700; color:#b45309;">📩 Informe pendiente de confirmación</div>`
-                    : ''
-                }
-                ${
-                  ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
-                    ? `<div style="margin-top:0.45rem;">
-                        <button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="width:auto; padding:0.24rem 0.6rem; font-size:0.75rem; font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
-                          🔄 Reabrir Ticket
-                        </button>
-                      </div>`
-                    : ''
-                }
+              <td class="text-center" style="white-space:nowrap;">
+                <div class="crm-row-actions">
+                  <button type="button" class="btn-primary btn-sm btn-crm-view-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:800;">
+                    Ver Ficha
+                  </button>
+                  ${
+                    ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
+                      ? `<button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
+                          🔄 Reabrir
+                        </button>`
+                      : ''
+                  }
+                </div>
               </td>
             </tr>
           `;
