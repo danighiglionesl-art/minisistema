@@ -53,6 +53,8 @@ const tenantByHostCache = new Map<
   string,
   { value: ErpTenantRecord | null; expiresAt: number }
 >();
+const inFlightSlugReads = new Map<string, Promise<ErpTenantRecord | null>>();
+const inFlightHostReads = new Map<string, Promise<ErpTenantRecord | null>>();
 let baseTenantPromise: Promise<ErpTenantRecord> | null = null;
 let pricingChecked = false;
 
@@ -750,11 +752,18 @@ export async function ensureBaseMiniSistemaTenant(): Promise<ErpTenantRecord> {
   baseTenantPromise = (async () => {
     const sb = await getPlatformSupabase();
 
-    const { data: existing } = await sb
+    const { data: existing, error: selectErr } = await sb
       .from("erp_tenants")
       .select("*")
       .eq("slug", "minisistema")
+      .abortSignal(AbortSignal.timeout(4_000))
       .maybeSingle();
+
+    if (selectErr) {
+      throw new Error(
+        `Error consultando comercio base minisistema: ${selectErr.message}`
+      );
+    }
 
     if (existing) {
       const existingMods = Array.isArray(existing.enabled_modules)
@@ -771,7 +780,8 @@ export async function ensureBaseMiniSistemaTenant(): Promise<ErpTenantRecord> {
             enabled_modules: ALL_ERP_MODULE_KEYS,
             updated_at: new Date().toISOString(),
           })
-          .eq("slug", "minisistema");
+          .eq("slug", "minisistema")
+          .abortSignal(AbortSignal.timeout(4_000));
       }
       // IMPORTANTE: No ejecutar DDL (erp_provision_tenant_schema) cuando el tenant base ya existe;
       // ejecutar ALTER TABLE en cold starts bloquea tablas y dispara recargas masivas de PostgREST.
@@ -781,11 +791,17 @@ export async function ensureBaseMiniSistemaTenant(): Promise<ErpTenantRecord> {
     }
 
     if (!pricingChecked) {
-      const { data: existingPricing } = await sb
+      const { data: existingPricing, error: pricingErr } = await sb
         .from("erp_pricing_config")
         .select("id")
         .eq("id", "default")
+        .abortSignal(AbortSignal.timeout(4_000))
         .maybeSingle();
+      if (pricingErr) {
+        throw new Error(
+          `Error consultando configuración de precios: ${pricingErr.message}`
+        );
+      }
       if (!existingPricing) {
         await sb.from("erp_pricing_config").insert(buildDefaultPricingConfig());
       }
@@ -908,35 +924,50 @@ export async function getTenantBySlug(slug: string): Promise<ErpTenantRecord | n
     return cached.value;
   }
 
-  try {
-    const rec = await withTimeout(
-      (async () => {
-        const sb = await getPlatformSupabase();
-        const { data, error } = await sb
-          .from("erp_tenants")
-          .select("*")
-          .eq("slug", clean)
-          .maybeSingle();
+  const inFlight = inFlightSlugReads.get(clean);
+  if (inFlight) {
+    return inFlight;
+  }
 
-        if (error) {
-          throw new Error(`Error consultando comercio "${clean}": ${error.message}`);
-        }
-        return (data as ErpTenantRecord | null) || null;
-      })(),
-      3_500,
-      `getTenantBySlug(${clean})`
-    );
-    cacheTenantRecord(rec, clean);
-    return rec;
-  } catch (err) {
-    console.warn(`[TenantService] Fallback resiliente para slug=${clean}:`, err instanceof Error ? err.message : err);
-    if (cached?.value) return cached.value;
-    const fb = buildCoreFallbackTenant(clean);
-    if (fb) {
-      tenantBySlugCache.set(clean, { value: fb, expiresAt: Date.now() + 20_000 });
-      return fb;
+  const work = (async (): Promise<ErpTenantRecord | null> => {
+    try {
+      const rec = await withTimeout(
+        (async () => {
+          const sb = await getPlatformSupabase();
+          const { data, error } = await sb
+            .from("erp_tenants")
+            .select("*")
+            .eq("slug", clean)
+            .abortSignal(AbortSignal.timeout(4_000))
+            .maybeSingle();
+
+          if (error) {
+            throw new Error(`Error consultando comercio "${clean}": ${error.message}`);
+          }
+          return (data as ErpTenantRecord | null) || null;
+        })(),
+        4_200,
+        `getTenantBySlug(${clean})`
+      );
+      cacheTenantRecord(rec, clean);
+      return rec;
+    } catch (err) {
+      console.warn(`[TenantService] Fallback resiliente para slug=${clean}:`, err instanceof Error ? err.message : err);
+      if (cached?.value) return cached.value;
+      const fb = buildCoreFallbackTenant(clean);
+      if (fb) {
+        tenantBySlugCache.set(clean, { value: fb, expiresAt: Date.now() + 20_000 });
+        return fb;
+      }
+      throw err;
     }
-    throw err;
+  })();
+
+  inFlightSlugReads.set(clean, work);
+  try {
+    return await work;
+  } finally {
+    inFlightSlugReads.delete(clean);
   }
 }
 
@@ -970,33 +1001,48 @@ export async function getTenantByHost(rawHost: string): Promise<ErpTenantRecord 
     }
   }
 
-  try {
-    const rec = await withTimeout(
-      (async () => {
-        const sb = await getPlatformSupabase();
-        const bare = host.replace(/^www\./, "");
-        const candidates = [host, `www.${bare}`, bare];
-        const { data, error } = await sb
-          .from("erp_tenants")
-          .select("*")
-          .in("custom_domain", candidates)
-          .limit(1)
-          .maybeSingle();
+  const inFlight = inFlightHostReads.get(host);
+  if (inFlight) {
+    return inFlight;
+  }
 
-        if (error) {
-          throw new Error(`Error resolviendo dominio "${host}": ${error.message}`);
-        }
-        return (data as ErpTenantRecord | null) || null;
-      })(),
-      6_000,
-      `getTenantByHost(${host})`
-    );
-    cacheTenantRecord(rec, undefined, host);
-    return rec;
-  } catch (err) {
-    console.warn(`[TenantService] Fallback resiliente para host=${host}:`, err instanceof Error ? err.message : err);
-    if (cached?.value) return cached.value;
-    throw err;
+  const work = (async (): Promise<ErpTenantRecord | null> => {
+    try {
+      const rec = await withTimeout(
+        (async () => {
+          const sb = await getPlatformSupabase();
+          const bare = host.replace(/^www\./, "");
+          const candidates = [host, `www.${bare}`, bare];
+          const { data, error } = await sb
+            .from("erp_tenants")
+            .select("*")
+            .in("custom_domain", candidates)
+            .limit(1)
+            .abortSignal(AbortSignal.timeout(5_000))
+            .maybeSingle();
+
+          if (error) {
+            throw new Error(`Error resolviendo dominio "${host}": ${error.message}`);
+          }
+          return (data as ErpTenantRecord | null) || null;
+        })(),
+        5_500,
+        `getTenantByHost(${host})`
+      );
+      cacheTenantRecord(rec, undefined, host);
+      return rec;
+    } catch (err) {
+      console.warn(`[TenantService] Fallback resiliente para host=${host}:`, err instanceof Error ? err.message : err);
+      if (cached?.value) return cached.value;
+      throw err;
+    }
+  })();
+
+  inFlightHostReads.set(host, work);
+  try {
+    return await work;
+  } finally {
+    inFlightHostReads.delete(host);
   }
 }
 

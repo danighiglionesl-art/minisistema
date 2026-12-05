@@ -17,8 +17,37 @@ const HEAVY_DOC_KEYS = new Set([
 ]);
 const DOC_CACHE_BUCKET = "erp-doc-cache";
 const META_TRUST_MS = 15_000;
-const STATUS_CACHE_MS = 8_000;
+const STATUS_CACHE_MS = 10_000;
 const USERS_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_TTL_MS = 10_000;
+const STORAGE_CIRCUIT_COOLDOWN_MS = 30_000;
+
+let storageCircuitOpenUntil = 0;
+
+function isStorageCircuitOpen(): boolean {
+  return Date.now() < storageCircuitOpenUntil;
+}
+
+function tripStorageCircuitIfOverloaded(err: unknown): void {
+  const msg = String(
+    (err as { message?: string; statusCode?: string | number; status?: number })?.message ||
+      (err as { statusCode?: string | number })?.statusCode ||
+      ""
+  );
+  const status = Number(
+    (err as { status?: number; statusCode?: string | number })?.status ||
+      (err as { statusCode?: string | number })?.statusCode ||
+      0
+  );
+  if (
+    status === 429 ||
+    status === 544 ||
+    status >= 500 ||
+    /429|544|521|522|503|504|timeout|Too Many Requests/i.test(msg)
+  ) {
+    storageCircuitOpenUntil = Date.now() + STORAGE_CIRCUIT_COOLDOWN_MS;
+  }
+}
 
 interface DocCacheEntry {
   payload?: unknown;
@@ -43,6 +72,17 @@ const usersMemoryCache = new Map<
   { value: ErpUserRecord[]; expiresAt: number }
 >();
 const inFlightUsersReads = new Map<string, Promise<ErpUserRecord[]>>();
+const sessionMemoryCache = new Map<
+  string,
+  {
+    value: { sessionId: string | null; loginAt: string | null; userAgent: string };
+    expiresAt: number;
+  }
+>();
+const inFlightSessionReads = new Map<
+  string,
+  Promise<{ sessionId: string | null; loginAt: string | null; userAgent: string }>
+>();
 
 interface CachedAuthClient {
   client: SupabaseClient;
@@ -97,7 +137,7 @@ export async function getPlatformSupabase(): Promise<SupabaseClient> {
         fetch: (input, init) =>
           fetch(input, {
             ...init,
-            signal: init?.signal || AbortSignal.timeout(55_000),
+            signal: init?.signal || AbortSignal.timeout(22_000),
           }),
       },
     });
@@ -170,7 +210,7 @@ export async function getPlatformSupabase(): Promise<SupabaseClient> {
         fetch: (input, init) =>
           fetch(input, {
             ...init,
-            signal: init?.signal || AbortSignal.timeout(55_000),
+            signal: init?.signal || AbortSignal.timeout(22_000),
           }),
       },
     });
@@ -238,22 +278,29 @@ function storageDocPath(schema: string, docKey: string, rev: number): string {
   return `${schema}/${docKey}_r${rev}.json.gz`;
 }
 
-function storageLatestDocPath(schema: string, docKey: string): string {
-  return `${schema}/${docKey}_latest.json.gz`;
-}
-
 async function fetchDocMetaFromDb(
   sb: SupabaseClient,
   schema: string,
   docKey: string
-): Promise<{ ok: true; meta: { rev: number; updatedAt: string; sizeBytes: number } | null } | { ok: false }> {
+): Promise<
+  | { ok: true; meta: { rev: number; updatedAt: string; sizeBytes: number } | null }
+  | { ok: false; errorMessage: string }
+> {
   try {
-    const { data, error } = await sb.rpc("erp_get_doc_meta", {
-      p_schema: schema,
-      p_doc_key: docKey,
-    });
+    const { data, error } = await sb
+      .rpc("erp_get_doc_meta", {
+        p_schema: schema,
+        p_doc_key: docKey,
+      })
+      .abortSignal(AbortSignal.timeout(5_000));
     if (error) {
-      return { ok: false };
+      if (
+        error.code === "PGRST202" ||
+        (error.message && error.message.includes("erp_get_doc_meta"))
+      ) {
+        return { ok: true, meta: null };
+      }
+      return { ok: false, errorMessage: error.message || "Error en erp_get_doc_meta" };
     }
     if (!data || typeof data !== "object" || !("rev" in data)) {
       return { ok: true, meta: null };
@@ -267,8 +314,11 @@ async function fetchDocMetaFromDb(
         sizeBytes: Number(row.size_bytes || 0),
       },
     };
-  } catch {
-    return { ok: false };
+  } catch (err) {
+    return {
+      ok: false,
+      errorMessage: err instanceof Error ? err.message : "Timeout en erp_get_doc_meta",
+    };
   }
 }
 
@@ -276,13 +326,18 @@ async function downloadStoragePathBuffer(
   sb: SupabaseClient,
   path: string
 ): Promise<Buffer | null> {
+  if (isStorageCircuitOpen()) return null;
   try {
     const { data, error } = await sb.storage.from(DOC_CACHE_BUCKET).download(path);
-    if (error || !data) return null;
+    if (error || !data) {
+      if (error) tripStorageCircuitIfOverloaded(error);
+      return null;
+    }
     const ab = await data.arrayBuffer();
     if (!ab || ab.byteLength < 20) return null;
     return Buffer.from(ab);
-  } catch {
+  } catch (err) {
+    tripStorageCircuitIfOverloaded(err);
     return null;
   }
 }
@@ -296,44 +351,6 @@ async function downloadGzipFromStorage(
   return downloadStoragePathBuffer(sb, storageDocPath(schema, docKey, rev));
 }
 
-async function downloadLatestGzipFromStorage(
-  sb: SupabaseClient,
-  schema: string,
-  docKey: string
-): Promise<{ gzBuf: Buffer; rev: number } | null> {
-  const latestBuf = await downloadStoragePathBuffer(sb, storageLatestDocPath(schema, docKey));
-  if (latestBuf) {
-    return { gzBuf: latestBuf, rev: 0 };
-  }
-  try {
-    const { data: files, error } = await sb.storage
-      .from(DOC_CACHE_BUCKET)
-      .list(schema, {
-        search: `${docKey}_r`,
-        limit: 200,
-        sortBy: { column: "updated_at", order: "desc" },
-      });
-    if (error || !Array.isArray(files) || files.length === 0) return null;
-    const rx = new RegExp(`^${docKey}_r(\\d+)\\.json\\.gz$`);
-    let bestName = "";
-    let bestRev = -1;
-    for (const f of files) {
-      const m = rx.exec(String(f.name || ""));
-      if (!m) continue;
-      const r = Number(m[1]);
-      if (r > bestRev) {
-        bestRev = r;
-        bestName = f.name;
-      }
-    }
-    if (!bestName) return null;
-    const buf = await downloadStoragePathBuffer(sb, `${schema}/${bestName}`);
-    return buf ? { gzBuf: buf, rev: bestRev } : null;
-  } catch {
-    return null;
-  }
-}
-
 async function uploadGzipToStorage(
   sb: SupabaseClient,
   schema: string,
@@ -341,26 +358,33 @@ async function uploadGzipToStorage(
   rev: number,
   gzBuf: Buffer
 ): Promise<void> {
+  if (isStorageCircuitOpen()) return;
   try {
-    await Promise.all([
-      sb.storage.from(DOC_CACHE_BUCKET).upload(storageDocPath(schema, docKey, rev), gzBuf, {
+    const { error } = await sb.storage
+      .from(DOC_CACHE_BUCKET)
+      .upload(storageDocPath(schema, docKey, rev), gzBuf, {
         contentType: "application/gzip",
         upsert: true,
-      }),
-      sb.storage.from(DOC_CACHE_BUCKET).upload(storageLatestDocPath(schema, docKey), gzBuf, {
-        contentType: "application/gzip",
-        upsert: true,
-      }),
-    ]);
-    // Limpiar revisiones viejas (rev - 2) en segundo plano para no acumular cientos de snapshots
-    if (rev >= 3) {
+      });
+    if (error) {
+      tripStorageCircuitIfOverloaded(error);
+      return;
+    }
+    // Limpiar revisiones viejas por lotes cada 5 revisiones para reducir IOPS sobre storage.objects
+    if (rev >= 6 && rev % 5 === 0) {
+      const stalePaths = [
+        storageDocPath(schema, docKey, rev - 5),
+        storageDocPath(schema, docKey, rev - 4),
+        storageDocPath(schema, docKey, rev - 3),
+        storageDocPath(schema, docKey, rev - 2),
+      ];
       sb.storage
         .from(DOC_CACHE_BUCKET)
-        .remove([storageDocPath(schema, docKey, rev - 2)])
+        .remove(stalePaths)
         .catch(() => {});
     }
-  } catch {
-    // Non-fatal: L2 cache is best-effort
+  } catch (err) {
+    tripStorageCircuitIfOverloaded(err);
   }
 }
 
@@ -448,21 +472,10 @@ export async function getTenantDocGzippedSnapshot(
           return { gzBuf: l2Buf, rev: meta.rev, updatedAt: meta.updatedAt };
         }
       } else if (!metaRes.ok) {
-        // Postgres saturado/timeout: servir desde L1 RAM o último snapshot en Storage sin golpear Postgres con 12 MB
-        if (cached && cached.gzBuf) {
-          return { gzBuf: cached.gzBuf, rev: cached.rev, updatedAt: cached.updatedAt };
-        }
-        const fallbackL2 = await downloadLatestGzipFromStorage(sb, tenant.db_schema, docKey);
-        if (fallbackL2) {
-          const nowIso = new Date().toISOString();
-          docMemoryCache.set(cacheKey, {
-            gzBuf: fallbackL2.gzBuf,
-            rev: fallbackL2.rev || 1,
-            updatedAt: nowIso,
-            checkedAt: Date.now(),
-          });
-          return { gzBuf: fallbackL2.gzBuf, rev: fallbackL2.rev || 1, updatedAt: nowIso };
-        }
+        // Sin fallbacks silenciosos con datos viejos ni cascada de 10 MB sobre Postgres/Storage saturados
+        throw new Error(
+          `Error consultando revisión de ${docKey} (${tenant.db_schema}): ${metaRes.errorMessage}`
+        );
       }
     }
 
@@ -554,26 +567,9 @@ export async function getTenantDoc<T = Record<string, unknown>>(
             }
           }
         } else if (!metaRes.ok) {
-          if (cached && cached.payload !== undefined) {
-            return { payload: cached.payload, rev: cached.rev, updatedAt: cached.updatedAt };
-          }
-          const fallbackL2 = await downloadLatestGzipFromStorage(sb, tenant.db_schema, docKey);
-          if (fallbackL2) {
-            try {
-              const parsed = JSON.parse(zlib.gunzipSync(fallbackL2.gzBuf).toString("utf8")) as T;
-              const nowIso = new Date().toISOString();
-              docMemoryCache.set(cacheKey, {
-                payload: parsed,
-                gzBuf: fallbackL2.gzBuf,
-                rev: fallbackL2.rev || 1,
-                updatedAt: nowIso,
-                checkedAt: Date.now(),
-              });
-              return { payload: parsed, gzBuf: fallbackL2.gzBuf, rev: fallbackL2.rev || 1, updatedAt: nowIso };
-            } catch {
-              // Fall through to DB if corrupt snapshot
-            }
-          }
+          throw new Error(
+            `Error consultando revisión de ${docKey} (${tenant.db_schema}): ${metaRes.errorMessage}`
+          );
         }
       }
 
@@ -902,9 +898,11 @@ export async function getTenantDbStatusMap(
 
   const work = (async () => {
     const sb = await getTenantDataSupabase(tenant);
-    const { data, error } = await sb.rpc("erp_get_status", {
-      p_schema: tenant.db_schema,
-    });
+    const { data, error } = await sb
+      .rpc("erp_get_status", {
+        p_schema: tenant.db_schema,
+      })
+      .abortSignal(AbortSignal.timeout(5_000));
     if (error || !data || typeof data !== "object") {
       return {};
     }
@@ -934,10 +932,6 @@ export async function getTenantDbStatusMap(
   }
 }
 
-function storageUsersBackupPath(schema: string): string {
-  return `${schema}/users_cache_latest.json.gz`;
-}
-
 export async function listTenantUsersFromDb(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">
 ): Promise<ErpUserRecord[]> {
@@ -954,63 +948,22 @@ export async function listTenantUsersFromDb(
 
   const work = (async () => {
     const sb = await getTenantDataSupabase(tenant);
-    const useL2 = isUsingPlatformStorage(tenant);
-    try {
-      const { data, error } = await sb.rpc("erp_users_op", {
+    const { data, error } = await sb
+      .rpc("erp_users_op", {
         p_schema: schema,
         p_op: "list",
         p_payload: {},
-      });
-      if (error) {
-        throw new Error(error.message);
-      }
-      const list = Array.isArray(data) ? (data as ErpUserRecord[]) : [];
-      usersMemoryCache.set(schema, {
-        value: list,
-        expiresAt: Date.now() + USERS_CACHE_TTL_MS,
-      });
-      if (useL2 && list.length > 0) {
-        try {
-          const gz = zlib.gzipSync(Buffer.from(JSON.stringify(list), "utf8"), { level: 4 });
-          sb.storage
-            .from(DOC_CACHE_BUCKET)
-            .upload(storageUsersBackupPath(schema), gz, {
-              contentType: "application/gzip",
-              upsert: true,
-            })
-            .catch(() => {});
-        } catch {
-          // Best-effort backup
-        }
-      }
-      return list;
-    } catch (dbErr) {
-      // Blindaje anti-caída de login: si Postgres da timeout, servir desde caché RAM o respaldo privado en Storage
-      if (cached && cached.value.length > 0) {
-        return cached.value;
-      }
-      if (useL2) {
-        const l2Buf = await downloadStoragePathBuffer(sb, storageUsersBackupPath(schema));
-        if (l2Buf) {
-          try {
-            const parsed = JSON.parse(zlib.gunzipSync(l2Buf).toString("utf8"));
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              const list = parsed as ErpUserRecord[];
-              usersMemoryCache.set(schema, {
-                value: list,
-                expiresAt: Date.now() + 15_000,
-              });
-              return list;
-            }
-          } catch {
-            // ignore corrupt snapshot
-          }
-        }
-      }
-      throw new Error(
-        `Error listando usuarios (${schema}): ${dbErr instanceof Error ? dbErr.message : String(dbErr)}`
-      );
+      })
+      .abortSignal(AbortSignal.timeout(6_000));
+    if (error) {
+      throw new Error(`Error listando usuarios (${schema}): ${error.message}`);
     }
+    const list = Array.isArray(data) ? (data as ErpUserRecord[]) : [];
+    usersMemoryCache.set(schema, {
+      value: list,
+      expiresAt: Date.now() + USERS_CACHE_TTL_MS,
+    });
+    return list;
   })();
 
   inFlightUsersReads.set(schema, work);
@@ -1060,40 +1013,83 @@ export async function setActiveUserSession(
   sessionId: string,
   userAgent = ""
 ): Promise<void> {
+  const cleanUser = username.trim().toLowerCase();
+  const cacheKey = `${tenant.db_schema}:${cleanUser}`;
   const sb = await getPlatformSupabase();
-  const { error } = await sb.rpc("erp_session_set", {
-    p_schema: tenant.db_schema,
-    p_username: username.trim().toLowerCase(),
-    p_session_id: sessionId,
-    p_user_agent: userAgent.slice(0, 240),
-  });
+  const { error } = await sb
+    .rpc("erp_session_set", {
+      p_schema: tenant.db_schema,
+      p_username: cleanUser,
+      p_session_id: sessionId,
+      p_user_agent: userAgent.slice(0, 240),
+    })
+    .abortSignal(AbortSignal.timeout(6_000));
   if (error) {
     throw new Error(`Error registrando sesión activa (${tenant.db_schema}): ${error.message}`);
   }
+  sessionMemoryCache.set(cacheKey, {
+    value: {
+      sessionId,
+      loginAt: new Date().toISOString(),
+      userAgent: userAgent.slice(0, 240),
+    },
+    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+  });
 }
 
 export async function getActiveUserSession(
   tenant: Pick<ErpTenantRecord, "db_schema">,
   username: string
 ): Promise<{ sessionId: string | null; loginAt: string | null; userAgent: string }> {
-  try {
-    const sb = await getPlatformSupabase();
-    const { data, error } = await sb.rpc("erp_session_get", {
-      p_schema: tenant.db_schema,
-      p_username: username.trim().toLowerCase(),
-    });
-    if (error || !data || typeof data !== "object") {
+  const cleanUser = username.trim().toLowerCase();
+  const cacheKey = `${tenant.db_schema}:${cleanUser}`;
+  const cached = sessionMemoryCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const pending = inFlightSessionReads.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const work = (async () => {
+    try {
+      const sb = await getPlatformSupabase();
+      const { data, error } = await sb
+        .rpc("erp_session_get", {
+          p_schema: tenant.db_schema,
+          p_username: cleanUser,
+        })
+        .abortSignal(AbortSignal.timeout(4_500));
+      if (error || !data || typeof data !== "object") {
+        return { sessionId: null, loginAt: null, userAgent: "" };
+      }
+      const row = data as Record<string, unknown>;
+      const sid =
+        typeof row.session_id === "string" && row.session_id.trim() !== ""
+          ? row.session_id.trim()
+          : null;
+      const result = {
+        sessionId: sid,
+        loginAt: typeof row.login_at === "string" ? row.login_at : null,
+        userAgent: typeof row.user_agent === "string" ? row.user_agent : "",
+      };
+      sessionMemoryCache.set(cacheKey, {
+        value: result,
+        expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+      });
+      return result;
+    } catch {
       return { sessionId: null, loginAt: null, userAgent: "" };
     }
-    const row = data as Record<string, unknown>;
-    const sid = typeof row.session_id === "string" && row.session_id.trim() !== "" ? row.session_id.trim() : null;
-    return {
-      sessionId: sid,
-      loginAt: typeof row.login_at === "string" ? row.login_at : null,
-      userAgent: typeof row.user_agent === "string" ? row.user_agent : "",
-    };
-  } catch {
-    return { sessionId: null, loginAt: null, userAgent: "" };
+  })();
+
+  inFlightSessionReads.set(cacheKey, work);
+  try {
+    return await work;
+  } finally {
+    inFlightSessionReads.delete(cacheKey);
   }
 }
 
@@ -1102,13 +1098,17 @@ export async function clearActiveUserSession(
   username: string,
   expectedSessionId?: string | null
 ): Promise<void> {
+  const cleanUser = username.trim().toLowerCase();
+  sessionMemoryCache.delete(`${tenant.db_schema}:${cleanUser}`);
   try {
     const sb = await getPlatformSupabase();
-    await sb.rpc("erp_session_clear", {
-      p_schema: tenant.db_schema,
-      p_username: username.trim().toLowerCase(),
-      p_expected_session_id: expectedSessionId || null,
-    });
+    await sb
+      .rpc("erp_session_clear", {
+        p_schema: tenant.db_schema,
+        p_username: cleanUser,
+        p_expected_session_id: expectedSessionId || null,
+      })
+      .abortSignal(AbortSignal.timeout(5_000));
   } catch {
     // Non-blocking
   }

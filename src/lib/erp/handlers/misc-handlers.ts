@@ -25,28 +25,31 @@ export async function handleErpDbStatus(
   req: NextRequest,
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
-  const statusMap = { ...(await getTenantDbStatusMap(tenant)) };
+  const currentSess = extractErpSessionFromRequest(req, tenant.slug);
+
+  const [rawStatusMap, baseStatus, active] = await Promise.all([
+    getTenantDbStatusMap(tenant),
+    !tenant.is_base
+      ? ensureBaseMiniSistemaTenant()
+          .then((bt) => (bt ? getTenantDbStatusMap(bt) : null))
+          .catch(() => null)
+      : Promise.resolve(null),
+    currentSess?.username && currentSess.sid
+      ? getActiveUserSession(tenant, currentSess.username)
+      : Promise.resolve(null),
+  ]);
+
+  const statusMap = { ...rawStatusMap };
   // El CRM de reportes/tickets es centralizado en el tenant base (MiniSistema):
   // propagar su revisión real a comercios hijos (Casa Nueva, Paseo Alberdi, etc.)
   // para que reciban la ventana emergente de finalización de ticket en tiempo real.
-  if (!tenant.is_base) {
-    try {
-      const baseTenant = await ensureBaseMiniSistemaTenant();
-      if (baseTenant) {
-        const baseStatus = await getTenantDbStatusMap(baseTenant);
-        if (baseStatus && baseStatus.crm_reportes_db) {
-          statusMap.crm_reportes_db = baseStatus.crm_reportes_db;
-        }
-      }
-    } catch {
-      // Non-blocking fallback
-    }
+  if (baseStatus && baseStatus.crm_reportes_db) {
+    statusMap.crm_reportes_db = baseStatus.crm_reportes_db;
   }
+
   let sessionValid = true;
   let sessionReplaced = false;
-  const currentSess = extractErpSessionFromRequest(req, tenant.slug);
-  if (currentSess?.username && currentSess.sid) {
-    const active = await getActiveUserSession(tenant, currentSess.username);
+  if (currentSess?.username && currentSess.sid && active) {
     if (active.sessionId && active.sessionId !== currentSess.sid) {
       sessionValid = false;
       sessionReplaced = true;
