@@ -19951,9 +19951,9 @@ function initApp() {
       tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(item.fechaAr)}</strong><span class="art-sub-meta">Vto: ${escapeHtml(item.vencimientoAr)}</span></div>`;
       tr.appendChild(tdFecha);
 
-      // 4. Tipo y N° de Comprobante
+      // 4. N° de Comprobante
       const tdComp = document.createElement('td');
-      tdComp.innerHTML = `<div class="price-cell-stack"><div><span class="badge badge--gold" style="margin-right:0.35rem;">${escapeHtml(item.tipoComp)}</span><span class="art-code-pill">${escapeHtml(item.comprobante)}</span></div>${item.obs ? `<span class="art-sub-meta">${escapeHtml(item.obs)}</span>` : ''}</div>`;
+      tdComp.innerHTML = `<div class="price-cell-stack"><div><span class="art-code-pill">${escapeHtml(item.comprobante)}</span></div>${item.obs ? `<span class="art-sub-meta">${escapeHtml(item.obs)}</span>` : ''}</div>`;
       tr.appendChild(tdComp);
 
       // 5. Importe Original
