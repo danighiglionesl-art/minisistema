@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Casa Nueva ERP">
-  <meta name="description" content="Sistema ERP en Línea y Facturación Electrónica - Casa Nueva Supermercado">
+  <meta name="description" content="Sistema ERP en Línea y Facturación Electrónica ARCA - Casa Nueva Supermercado">
 
   <title>Casa Nueva Supermercado | Sistema ERP</title>
 
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=161">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=161">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="assets/css/styles.css?v=325">
+  <link rel="stylesheet" href="assets/css/styles.css?v=326">
   <script src="assets/js/brand.js?v=7"></script>
   <style>
     html[data-has-session="1"] #login-view { display: none !important; }
@@ -243,7 +243,7 @@
 
       <div class="topbar-actions">
         <span id="topbar-caja-indicator" class="topbar-caja-badge" hidden>
-          Facturación Electrónica
+          Facturación Electrónica ARCA
         </span>
         <button
           type="button"
@@ -296,7 +296,7 @@
                 <line x1="6" y1="16" x2="10" y2="16"></line>
               </svg>
             </div>
-            <h3>Facturación Electrónica</h3>
+            <h3>Facturación Electrónica ARCA</h3>
           </article>
 
           <article class="module-card" role="button" tabindex="0" data-module-key="articulos" data-open-section="sec-menu-articulos">
@@ -344,7 +344,7 @@
                 <line x1="18" y1="10" x2="18" y2="17"></line>
               </svg>
             </div>
-            <h3>Caja y Bancos</h3>
+            <h3>Fondos</h3>
           </article>
 
           <article class="module-card" role="button" tabindex="0" data-module-key="carrito" data-open-section="sec-menu-carrito">
@@ -360,9 +360,7 @@
 
           <article class="module-card" role="button" tabindex="0" data-module-key="fidelizacion" data-open-section="sec-menu-fidelizacion">
             <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-              </svg>
+              <svg class="cf-badge-svg" width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#092837" stroke="rgba(60,224,150,0.35)" stroke-width="1"/><path d="M7.5 22.2V13a5.5 5.5 0 0 1 5.5-5.5h6A5.5 5.5 0 0 1 24.5 13v6a5.5 5.5 0 0 1-5.5 5.5h-3.2" fill="none" stroke="#3ce096" stroke-width="2.8" stroke-linecap="round"/><path d="M11.8 23.5v-9.3a2.6 2.6 0 0 1 2.6-2.6h5.2M11.8 17.3h6.2" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round"/></svg>
             </div>
             <h3>Fidelización de Clientes</h3>
           </article>
@@ -448,6 +446,7 @@
               </svg>
             </div>
             <h3>CRM</h3>
+            <span id="badge-inicio-crm-pendientes" class="badge badge--gold" style="font-size:0.72rem;" hidden></span>
           </article>
         </div>
       </section>
@@ -514,11 +513,11 @@
             ← Volver a Pantalla Principal
           </button>
           <span class="module-breadcrumb">
-            ERP en Línea · <strong>Facturación Electrónica</strong>
+            ERP en Línea · <strong>Facturación Electrónica ARCA</strong>
           </span>
         </div>
 
-        <div class="modules-grid" aria-label="Submódulos de Facturación Electrónica">
+        <div class="modules-grid" aria-label="Submódulos de Facturación Electrónica ARCA">
           <article class="module-card" role="button" tabindex="0" data-open-caja="caja1">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -599,7 +598,7 @@
               ← Volver a Cajas
             </button>
             <span class="module-breadcrumb">
-              Facturación Electrónica · <strong id="submenu-caja-breadcrumb">Caja 1</strong>
+              Facturación Electrónica ARCA · <strong id="submenu-caja-breadcrumb">Caja 1</strong>
             </span>
           </div>
           <span id="submenu-caja-apertura-owner-badge" class="badge badge--gold" style="font-size:0.78rem;">⚪ Sin Apertura de Caja activa</span>
@@ -679,6 +678,17 @@
               </svg>
             </div>
             <h3>Facturador Móvil</h3>
+          </article>
+
+          <!-- 6. COMPROBANTES EMITIDOS / EDITAR PAGO -->
+          <article id="card-sub-caja-comprobantes-emitidos" class="module-card" role="button" tabindex="0" data-open-section="sec-comprobantes-emitidos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </div>
+            <h3>Comprobantes Emitidos / Editar Pago</h3>
           </article>
         </div>
       </section>
@@ -979,7 +989,7 @@
                 </th>
                 <th scope="col" style="width:95px;">Antigüedad</th>
                 <th scope="col" style="width:115px;">Fecha / Venc.</th>
-                <th scope="col">N° de Comprobante</th>
+                <th scope="col">Tipo y N° de Comprobante</th>
                 <th scope="col" class="num-col">Importe Original</th>
                 <th scope="col" class="num-col">Cancelado Ant.</th>
                 <th scope="col" class="num-col">Saldo a Cobrar</th>
@@ -1288,7 +1298,7 @@
                 <div class="club-invite-qr-frame">
                   <img
                     id="club-invite-qr-img"
-                    src="assets/img/qr-instalar-app.png?v=161"
+                    src="assets/img/qr-instalar-app.png?v=160"
                     alt="Código QR para instalar la App y acceder a Usuario Registrado"
                     width="190"
                     height="190"
@@ -1297,7 +1307,7 @@
               </div>
             </div>
 
-            <div class="club-card-actions" style="margin-top:auto; padding-top:0.85rem; display:flex; flex-direction:column; gap:0.5rem;">
+            <div class="club-card-actions" style="margin-top:auto; padding-top:0.85rem;">
               <button
                 type="button"
                 id="btn-club-continue-without"
@@ -1306,17 +1316,6 @@
               >
                 <span>Continuar sin Club Fidel</span>
                 <kbd class="club-skip-kbd">CTRL + C</kbd>
-                <span>→</span>
-              </button>
-              <button
-                type="button"
-                id="btn-club-continue-ocasional"
-                class="btn-secondary club-btn-skip"
-                style="border-color:var(--gold-main); font-weight:800;"
-                title="Cargar CUIT rápido para facturar sin crear el cliente en la base de datos (Cliente Ocasional #2)"
-              >
-                <span>⚡ Cliente Ocasional (Facturar con CUIT sin alta)</span>
-                <kbd class="club-skip-kbd">CÓD. 2</kbd>
                 <span>→</span>
               </button>
             </div>
@@ -1444,6 +1443,9 @@
               ← Volver a Caja
             </button>
             <strong id="pos-breadcrumb-title" style="font-size:1.1rem; font-weight:800; color:var(--gold-dark); white-space:nowrap;">Caja 1</strong>
+            <span id="pos-whatsapp-dispatch-badge" class="badge badge--green" style="font-size:0.74rem;" hidden>
+              📲 Avisos Ventas Web activos en tu WhatsApp
+            </span>
           </div>
           <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:nowrap;">
             <button type="button" class="btn-secondary btn-sm" data-open-section="sec-comprobantes-emitidos" style="font-weight:700; white-space:nowrap;">
@@ -1461,62 +1463,17 @@
             <span class="pos-web-dispatch-icon">📦</span>
             <div>
               <strong id="pos-web-dispatch-title">¡Nueva Venta Web recibida para despachar!</strong>
-              <p id="pos-web-dispatch-meta" style="margin:0.2rem 0 0; font-size:0.8rem; color:#475569; font-weight:600;"></p>
+              <p id="pos-web-dispatch-detail" style="margin:0.15rem 0 0; font-size:0.86rem;">
+                Cliente y artículos listos para preparar desde tu Caja abierta.
+              </p>
             </div>
           </div>
           <div class="pos-web-dispatch-actions">
-            <button type="button" id="btn-pos-web-load-facturador" class="btn-primary btn-sm" style="width:auto; background:#0f766e; border-color:#0f766e; color:#fff; font-weight:800;">
-              🧾 Facturar
-            </button>
-            <button type="button" id="btn-pos-web-send-caja2" class="btn-secondary btn-sm" style="border-color:#0284c7; color:#0369a1; font-weight:800;" title="Derivar el envío y facturación de este Pedido Web a Caja 2" hidden>
-              ➡️ Enviar a Caja 2
-            </button>
-            <button type="button" id="btn-pos-web-send-caja3" class="btn-secondary btn-sm" style="border-color:#7c3aed; color:#6d28d9; font-weight:800;" title="Derivar el envío y facturación de este Pedido Web a Caja 3" hidden>
-              ➡️ Enviar a Caja 3
-            </button>
-            <button type="button" id="btn-pos-web-return-caja1" class="btn-secondary btn-sm" style="border-color:#64748b; color:#334155; font-weight:700;" title="Devolver este Pedido Web a Caja 1" hidden>
-              ↩️ Devolver a Caja 1
-            </button>
-            <button type="button" id="btn-pos-web-defer" class="btn-secondary btn-sm" title="Pausar aviso para seguir atendiendo clientes presenciales">
-              ⏸️ Seguir luego
+            <button type="button" id="btn-pos-web-open-wa" class="btn-primary btn-sm">
+              📲 Recibir / Abrir en mi WhatsApp para Despachar
             </button>
             <button type="button" id="btn-pos-web-mark-dispatched" class="btn-secondary btn-sm">
               ✅ Marcar Despachado
-            </button>
-            <button type="button" id="btn-pos-web-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" title="Consultar en vivo a Mercado Pago si ya ingresó el pago" hidden>
-              🔄 Verificar Pago en MP
-            </button>
-          </div>
-        </div>
-
-        <!-- PÍLDORA COMPACTA CUANDO HAY PEDIDOS WEB PAUSADOS PARA ATENDER PRESENCIAL -->
-        <div id="pos-web-order-paused-pill" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.45rem 0.85rem; margin-bottom:0.6rem; border-radius:10px; background:#fffbeb; border:1px solid #f59e0b; color:#92400e; font-size:0.83rem; font-weight:700;" hidden>
-          <span id="pos-web-paused-pill-text">📦 Tenés 1 pedido web en espera para retomar cuando liberes la caja.</span>
-          <div style="display:flex; gap:0.45rem; align-items:center;">
-            <button type="button" id="btn-pos-web-resume-paused" class="btn-primary btn-sm" style="padding:0.28rem 0.65rem; font-size:0.78rem;">
-              ▶ Retomar Pedido Web
-            </button>
-            <button type="button" id="btn-pos-web-open-gestion" class="btn-secondary btn-sm" style="padding:0.28rem 0.65rem; font-size:0.78rem;">
-              📋 Ver Todos
-            </button>
-          </div>
-        </div>
-
-        <!-- BARRA ACTIVA CUANDO SE ESTÁ FACTURANDO UN PEDIDO WEB EN EL POS -->
-        <div id="pos-web-order-active-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem; padding:0.55rem 0.9rem; margin-bottom:0.65rem; border-radius:10px; background:#ecfdf5; border:1.5px solid #10b981; color:#065f46; font-size:0.84rem;" hidden>
-          <div>
-            <strong id="pos-web-active-title">🧾 Facturando Pedido Web #WEB-00001</strong>
-            <span id="pos-web-active-meta" style="display:block; font-size:0.78rem; color:#047857;"></span>
-          </div>
-          <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
-            <button type="button" id="btn-pos-web-active-send-caja2" class="btn-secondary btn-sm" style="border-color:#0284c7; color:#0369a1; font-weight:800;" title="Derivar este Pedido Web a Caja 2 y liberar Caja 1" hidden>
-              ➡️ Enviar a Caja 2
-            </button>
-            <button type="button" id="btn-pos-web-active-send-caja3" class="btn-secondary btn-sm" style="border-color:#7c3aed; color:#6d28d9; font-weight:800;" title="Derivar este Pedido Web a Caja 3 y liberar Caja 1" hidden>
-              ➡️ Enviar a Caja 3
-            </button>
-            <button type="button" id="btn-pos-web-pause-active" class="btn-secondary btn-sm" style="border-color:#d97706; color:#92400e; font-weight:700;" title="Guarda este pedido en espera y limpia la caja para atender a un cliente presencial">
-              ⏸️ Pausar y Atender Presencial
             </button>
           </div>
         </div>
@@ -1583,55 +1540,40 @@
                     readonly
                     aria-label="Tipo de documento"
                   >
-                  <div class="fact-doc-cuit-box">
-                    <input
-                      type="text"
-                      id="fact-cli-nrodoc"
-                      name="cliente_nrodoc"
-                      class="form-input fact-control"
-                      value="00.000.000"
-                      placeholder="CUIT XX-XXXXXXXX-X"
-                      autocomplete="off"
-                      autocorrect="off"
-                      autocapitalize="off"
-                      spellcheck="false"
-                      aria-label="Número de documento o CUIT"
-                      title="Ingresá el CUIT de 11 dígitos (o DNI) y presioná Enter o 🔍 para tomar los datos de ARCA como Cliente Ocasional sin darlo de alta"
-                    >
-                    <button
-                      type="button"
-                      id="btn-fact-lookup-cuit"
-                      class="fact-cuit-lupa-btn"
-                      title="Consultar CUIT / DNI en Padrón ARCA (Cliente Ocasional)"
-                      aria-label="Consultar CUIT en Padrón ARCA"
-                    >🔍</button>
-                  </div>
-                  <select
+                  <input
+                    type="text"
+                    id="fact-cli-nrodoc"
+                    name="cliente_nrodoc"
+                    class="form-input fact-control"
+                    value="00.000.000"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    aria-label="Número de documento o CUIT"
+                  >
+                  <input
+                    type="text"
                     id="fact-cli-respiva"
                     name="cliente_respiva"
-                    class="form-select fact-control fact-readonly-box"
-                    disabled
+                    class="form-input fact-control fact-readonly-box"
+                    value="Consumidor Final"
+                    readonly
                     aria-label="Condición frente al IVA"
-                    title="Condición frente al IVA (editable en Cliente Ocasional)"
                   >
-                    <option value="Consumidor Final">Consumidor Final</option>
-                    <option value="INSCRIPTO">INSCRIPTO (Fact. A)</option>
-                    <option value="MONOTRIBUTO">MONOTRIBUTO (Fact. A)</option>
-                    <option value="EXENTO">EXENTO (Fact. B)</option>
-                    <option value="NO CATEGORIZADO">NO CATEGORIZADO (Fact. B)</option>
-                  </select>
                 </div>
               </div>
 
-              <div class="fact-field-row fact-field-row--actions">
+              <div class="fact-field-row">
+                <span class="fact-lbl" aria-hidden="true"></span>
                 <div class="fact-cli-actions-strip">
                   <button
                     type="button"
-                    id="btn-fact-cliente-ocasional"
-                    class="btn-geo-plus btn-ocasional-pos"
-                    title="Cliente Ocasional (Cód. 2): cargar CUIT y tomar datos de ARCA para facturar rápido sin crearlo en Clientes"
-                    aria-label="Seleccionar Cliente Ocasional por CUIT"
-                  >⚡ Cliente Ocasional</button>
+                    id="btn-fact-new-client"
+                    class="btn-geo-plus"
+                    title="Crear Nuevo Cliente"
+                    aria-label="Crear Nuevo Cliente"
+                  >+ Agregar Cliente</button>
                   <button
                     type="button"
                     id="btn-fact-reset-cf"
@@ -1639,19 +1581,29 @@
                     title="Volver a Consumidor Final (1)"
                     aria-label="Seleccionar Consumidor Final"
                   >👤 Consumidor Final</button>
-                  <button
-                    type="button"
-                    id="btn-fact-new-client"
-                    class="btn-geo-plus"
-                    title="Crear Nuevo Cliente permanente en la base de datos"
-                    aria-label="Crear Nuevo Cliente"
-                  >+ Agregar Cliente</button>
                 </div>
               </div>
 
-              <input type="hidden" id="fact-cli-calle" name="cliente_calle" value="">
-              <input type="hidden" id="fact-cli-localidad-ocasional" value="">
-              <input type="hidden" id="fact-cli-nro" name="cliente_nro" value="">
+              <div class="fact-field-row" hidden style="display:none;">
+                <label for="fact-cli-calle" class="fact-lbl">Calle</label>
+                <div class="fact-calle-strip">
+                  <input
+                    type="text"
+                    id="fact-cli-calle"
+                    name="cliente_calle"
+                    class="form-input fact-control"
+                    value="..."
+                  >
+                  <label for="fact-cli-nro" class="fact-lbl-inline">Nro.</label>
+                  <input
+                    type="text"
+                    id="fact-cli-nro"
+                    name="cliente_nro"
+                    class="form-input fact-control fact-nro-inp"
+                    value="0"
+                  >
+                </div>
+              </div>
             </fieldset>
 
             <!-- Bloque Letra Fiscal (B / A / X) -->
@@ -1727,13 +1679,6 @@
                 <select id="pos-medio-pago" name="forma_pago" class="form-select fact-control" disabled aria-disabled="true" title="Este cliente no tiene Cuenta Corriente habilitada en el módulo de Clientes (solo Contado)">
                   <option value="Contado" selected>Contado</option>
                   <option value="Cuenta Corriente" disabled hidden>Cuenta Corriente</option>
-                </select>
-              </div>
-
-              <div class="fact-field-row">
-                <label for="fact-grupo-afinidad" class="fact-lbl">Afinidad</label>
-                <select id="fact-grupo-afinidad" name="grupo_afinidad" class="form-select fact-control" title="Grupo de Afinidad por persona (no acumulativo entre grupos ni con productos en oferta)">
-                  <option value="">Sin Grupo de Afinidad</option>
                 </select>
               </div>
             </fieldset>
@@ -2045,7 +1990,7 @@
 
             <!-- Banda Integrada de Fidelización en Punto de Venta -->
             <div class="pos-fid-strip" id="pos-fid-strip" aria-live="polite">
-              <span class="pos-fid-pts-preview"><span id="pos-fid-action-lbl">Esta compra suma:</span> <strong id="pos-fid-pts-preview">+0 pts</strong></span>
+              <span class="pos-fid-pts-preview">Esta compra suma: <strong id="pos-fid-pts-preview">+0 pts</strong></span>
               <span class="pos-fid-pts-preview">Puntos totales: <strong id="pos-fid-total-pts">0 pts</strong></span>
               <input type="checkbox" id="pos-fid-acreditar-chk" checked hidden style="display:none;">
               <span id="pos-fid-pct-lbl" hidden style="display:none;">0,80%</span>
@@ -2082,12 +2027,12 @@
             </caption>
             <thead>
               <tr>
+                <th scope="col">N° Comprobante (PV)</th>
                 <th scope="col">Fecha y Hora</th>
                 <th scope="col">Tipo</th>
-                <th scope="col">N° Comprobante</th>
                 <th scope="col">Cliente</th>
                 <th scope="col">Medio de Pago</th>
-                <th scope="col" style="text-align:left;">Importe</th>
+                <th scope="col" class="num-col">Importe</th>
               </tr>
             </thead>
             <tbody id="pos-ventas-tbody">
@@ -2108,7 +2053,7 @@
             ← Volver a Facturación
           </button>
           <span class="module-breadcrumb">
-            Facturación Electrónica · <strong>Comprobantes Emitidos</strong>
+            Facturación Electrónica ARCA · <strong>Comprobantes Emitidos</strong>
           </span>
         </div>
 
@@ -2193,12 +2138,12 @@
             </caption>
             <thead>
               <tr>
+                <th scope="col" style="width:145px; min-width:135px;">N° Comprobante (PV)</th>
                 <th scope="col" style="width:140px;">Fecha y Hora</th>
                 <th scope="col" style="width:160px;">Tipo</th>
-                <th scope="col" style="width:145px; min-width:135px;">N° Comprobante</th>
                 <th scope="col">Cliente</th>
                 <th scope="col">Medio de Pago</th>
-                <th scope="col" style="width:320px; text-align:left;">Importe</th>
+                <th scope="col" class="num-col" style="width:300px;">Importe</th>
               </tr>
             </thead>
             <tbody id="ce-ventas-tbody">
@@ -2221,11 +2166,11 @@
             ← Volver a Pantalla Principal
           </button>
           <span class="module-breadcrumb">
-            ERP en Línea · <strong>Caja y Bancos</strong>
+            ERP en Línea · <strong>Fondos</strong>
           </span>
         </div>
 
-        <div class="modules-grid" aria-label="Submódulos de Caja y Bancos">
+        <div class="modules-grid" aria-label="Submódulos de Fondos">
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-caja-central">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2305,16 +2250,14 @@
       <section id="sec-caja-central" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
-            ← Volver a Caja y Bancos
+            ← Volver a Fondos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Recepción de Cajas</strong>
+            Fondos · <strong>Recepción de Cajas</strong>
           </span>
         </div>
 
-        <div id="central-cierres-pagination-top" hidden></div>
-
-        <div tabindex="0" role="region" aria-labelledby="central-table-caption" class="table-wrapper" style="max-block-size:none;">
+        <div tabindex="0" role="region" aria-labelledby="central-table-caption" class="table-wrapper">
           <table class="catalog-table central-cierres-table">
             <caption id="central-table-caption" class="visually-hidden">
               Listado de cierres de caja y paso de fondos recibidos en Recepción de Cajas desde Caja 1, Caja 2 y Caja 3
@@ -2338,7 +2281,6 @@
             </tbody>
           </table>
         </div>
-        <div id="central-cierres-pagination-bottom" hidden></div>
 
         <!-- CONTROL DE APERTURAS DE CAJA E INFORME DE DIFERENCIAS RECIBIDOS EN CAJA CENTRAL -->
         <div class="section-header-card" style="margin-block-start:1.25rem; margin-block-end:0.65rem; padding:0.8rem 1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
@@ -2381,10 +2323,10 @@
       <section id="sec-caja-tesoreria" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
-            ← Volver a Caja y Bancos
+            ← Volver a Fondos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Movimientos de Caja</strong>
+            Fondos · <strong>Movimientos de Caja</strong>
           </span>
         </div>
 
@@ -2631,16 +2573,17 @@
       <section id="sec-fondos-orden-pago" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
-            ← Volver a Caja y Bancos
+            ← Volver a Fondos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Orden de Pago (Caja Central)</strong>
+            Fondos · <strong>Orden de Pago (Caja Central)</strong>
           </span>
         </div>
 
         <div class="section-header-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
           <div>
             <h2>📤 Orden de Pago · Pagos desde Caja Central</h2>
+            <p>Contabilizá los pagos efectuados desde <strong>Caja Central</strong> imputando <strong>Compra de Mercadería</strong> (Proveedores con selección de comprobantes pendientes) o <strong>Gastos Operativos</strong> (Energía Eléctrica, Teléfonos, Alquileres, Sueldos, etc.) con imputación de Mes de Pago.</p>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:0.55rem; align-items:center;">
             <button type="button" id="btn-open-abm-gastos" class="btn-primary btn-sm" style="width:auto; background:#0f172a; border-color:#0f172a; color:#fff;">
@@ -2766,7 +2709,7 @@
                   <label for="op-prov-medio-pago" class="form-label">Origen de Fondos (Caja Central)</label>
                   <select id="op-prov-medio-pago" class="form-select">
                     <option value="efectivo">💵 Efectivo (Caja Central)</option>
-                    <option value="transferencia">🏦 Transferencia Bancaria (Cuentas de Caja y Bancos)</option>
+                    <option value="transferencia">🏦 Transferencia Bancaria (Cuentas de Fondos)</option>
                     <option value="combinado">🔀 Pago Combinado (Efectivo + Transferencia)</option>
                   </select>
                 </div>
@@ -2921,17 +2864,9 @@
                 <input type="date" id="op-gasto-fecha-pago" class="form-input">
               </div>
 
-              <div class="form-group" style="position:relative;">
+              <div class="form-group">
                 <label for="op-gasto-beneficiario" class="form-label">Beneficiario / Entidad / Destinatario</label>
-                <input
-                  type="text"
-                  id="op-gasto-beneficiario"
-                  class="form-input"
-                  placeholder="Buscá proveedor, cliente, empleado o escribí entidad..."
-                  autocomplete="off"
-                >
-                <div id="op-gasto-beneficiario-suggestions" class="pos-suggestions" hidden></div>
-                <div id="op-gasto-ctacte-hint" style="margin-top:0.25rem; font-size:0.74rem; font-weight:700; color:var(--text-secondary);" hidden></div>
+                <input type="text" id="op-gasto-beneficiario" class="form-input" placeholder="Ej: EPEC, Telecom, Propietario, Empleado...">
               </div>
             </div>
 
@@ -2945,7 +2880,7 @@
                 <label for="op-gasto-medio-pago" class="form-label">Origen de Fondos (Caja Central)</label>
                 <select id="op-gasto-medio-pago" class="form-select">
                   <option value="efectivo">💵 Efectivo (Caja Central)</option>
-                  <option value="transferencia">🏦 Transferencia Bancaria (Cuentas de Caja y Bancos)</option>
+                  <option value="transferencia">🏦 Transferencia Bancaria (Cuentas de Fondos)</option>
                 </select>
               </div>
 
@@ -3088,10 +3023,10 @@
       <section id="sec-cuentas-bancarias" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
-            ← Volver a Caja y Bancos
+            ← Volver a Fondos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Cuentas Bancarias y Billeteras Virtuales</strong>
+            Fondos · <strong>Cuentas Bancarias y Billeteras Virtuales</strong>
           </span>
         </div>
 
@@ -3672,15 +3607,30 @@
       <section id="sec-stock-valorizado" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
-            ← Volver a Caja y Bancos
+            ← Volver a Fondos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Stock Valorizado</strong>
+            Fondos · <strong>Stock Valorizado</strong>
           </span>
         </div>
 
-        <!-- Acciones rápidas de Stock Valorizado -->
-        <div class="sv-top-bar" style="justify-content:flex-end;">
+        <!-- Selector rápido de las 3 Formas de Valoración + Vista Comparativa -->
+        <div class="sv-top-bar">
+          <div class="sv-mode-tabs" role="tablist" aria-label="Formas de valoración de stock positivo">
+            <button type="button" class="sv-mode-btn is-active" data-sv-mode="comparativa">
+              📊 Las 3 Valoraciones
+            </button>
+            <button type="button" class="sv-mode-btn" data-sv-mode="compra">
+              🏷️ Precio Final de Compra
+            </button>
+            <button type="button" class="sv-mode-btn" data-sv-mode="minorista">
+              🛒 Precio Final Minorista
+            </button>
+            <button type="button" class="sv-mode-btn" data-sv-mode="mayorista">
+              📦 Precio Final Mayorista
+            </button>
+          </div>
+
           <div class="sv-top-actions">
             <button type="button" id="btn-sv-toggle-rubros" class="btn-secondary btn-sm" style="width:auto;">
               📂 Resumen por Rubro
@@ -4135,6 +4085,30 @@
             <h3>ABM Rubro</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-menu-factura-proveedor">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <line x1="10" y1="9" x2="8" y2="9"></line>
+              </svg>
+            </div>
+            <h3>Factura Proveedor PDF/JPG</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-factura-carga-rapida">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <polygon points="12 11 9.5 15 12.5 15 11 19 15 14 12 14 13.5 11 12 11"></polygon>
+              </svg>
+            </div>
+            <h3>Factura carga rápida</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-control-stock">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -4167,6 +4141,18 @@
             <h3>Administración de Ofertas</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-pedidos-proveedores">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                <path d="M9 12h6"></path>
+                <path d="M9 16h6"></path>
+              </svg>
+            </div>
+            <h3>Pedidos a Proveedores</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-stock-negativo">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -4177,16 +4163,6 @@
               </svg>
             </div>
             <h3>Stock Negativo</h3>
-          </article>
-
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-menu-actualizacion-masiva">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-                <polyline points="17 6 23 6 23 12"></polyline>
-              </svg>
-            </div>
-            <h3>Actualización Masiva</h3>
           </article>
         </div>
       </section>
@@ -4388,15 +4364,6 @@
               📦 Ver Artículos
             </button>
           </div>
-        </div>
-
-        <div id="abm-marca-return-to-art-bar" class="config-precios-bar" style="justify-content:space-between; margin-block-end:1rem;" hidden>
-          <span id="abm-marca-return-to-art-text" style="font-size:0.88rem; color:var(--gold-dark); font-weight:700;">
-            🏷️ Abriste ABM de Marca desde la Ficha / Duplicación de Producto. Al finalizar, volvé sin perder los datos cargados.
-          </span>
-          <button type="button" id="btn-return-to-article-modal" class="btn-primary btn-sm" style="width:auto;">
-            ← Volver a la Ficha del Producto
-          </button>
         </div>
 
         <div class="kpi-strip">
@@ -4742,11 +4709,11 @@
            ================================================================ -->
       <section id="sec-menu-factura-proveedor" class="erp-section" hidden>
         <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-proveedores">
-            ← Volver a Proveedores y Ventas
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-articulos">
+            ← Volver a Artículos, Stock y Precios
           </button>
           <span class="module-breadcrumb">
-            Proveedores y Ventas · <strong>Factura Proveedor PDF/JPG</strong>
+            Artículos, Stock y Precios · <strong>Factura Proveedor PDF/JPG</strong>
           </span>
         </div>
 
@@ -5692,6 +5659,9 @@
         <div class="catalog-header">
           <div class="catalog-title-group">
             <h2>📉 Stock Negativo · Listado General y Corrección</h2>
+            <p class="catalog-subtitle">
+              Listado general de artículos con <strong>Stock Final negativo (&lt; 0)</strong>. Podés corregir el stock <strong>por artículo</strong> (en cada fila) o de forma <strong>general / masiva</strong> (llevando todos o los seleccionados a <strong>0</strong> o al stock deseado).
+            </p>
           </div>
           <div class="catalog-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button type="button" id="btn-sn-refresh" class="btn-secondary">
@@ -5759,7 +5729,7 @@
               </p>
             </div>
 
-            <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; width:100%;">
+            <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:0.4rem; background:var(--bg-surface, #fff); padding:0.35rem 0.65rem; border-radius:8px; border:1px solid var(--border-subtle, #d1d5db);">
                 <label for="sn-bulk-target-stock" style="font-size:0.82rem; font-weight:700; white-space:nowrap;">Stock General a fijar:</label>
                 <input
@@ -5770,17 +5740,17 @@
                   step="any"
                   value="0"
                 >
-                <button type="button" id="btn-sn-apply-target-all" class="btn-secondary btn-sm" style="width:auto; white-space:nowrap;" title="Completa este valor en la columna Nuevo Stock de las filas seleccionadas o visibles">
+                <button type="button" id="btn-sn-apply-target-all" class="btn-secondary btn-sm" title="Completa este valor en la columna Nuevo Stock de las filas seleccionadas o visibles">
                   ✍️ Pre-cargar en Filas
                 </button>
               </div>
 
-              <button type="button" id="btn-sn-fix-all-zero" class="btn-gold" style="width:auto; white-space:nowrap; font-weight:800;">
+              <button type="button" id="btn-sn-fix-all-zero" class="btn-gold" style="font-weight:800;">
                 ⚡ Corregir General a 0 (Todos / Seleccionados)
               </button>
 
-              <button type="button" id="btn-sn-save-all-rows" class="btn-primary" style="width:auto; white-space:nowrap; font-weight:800;">
-                💾 Guardar Todos los Stocks de la Lista
+              <button type="button" id="btn-sn-save-all-rows" class="btn-primary" style="font-weight:800;">
+                💾 Guardar Todos los Nuevos Stocks de la Lista
               </button>
             </div>
           </div>
@@ -5816,521 +5786,6 @@
               <tbody id="sn-tbody">
                 <tr>
                   <td colspan="8" class="table-loading-cell">Cargando listado de artículos con stock negativo...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           SECCIÓN A.6.3: SUBMENÚ ACTUALIZACIÓN MASIVA DE PRECIOS
-           ================================================================ -->
-      <section id="sec-menu-actualizacion-masiva" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-articulos">
-            ← Volver a Artículos, Stock y Precios
-          </button>
-          <span class="module-breadcrumb">
-            Artículos, Stock y Precios · <strong>Actualización Masiva</strong>
-          </span>
-        </div>
-
-        <div class="modules-grid" aria-label="Submódulos de Actualización Masiva de Precios">
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-act-masiva-lista">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <line x1="10" y1="9" x2="8" y2="9"></line>
-              </svg>
-            </div>
-            <h3>Por Lista de Precios (PDF / Excel)</h3>
-          </article>
-
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-act-masiva-porcentaje">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="19" y1="5" x2="5" y2="19"></line>
-                <circle cx="6.5" cy="6.5" r="2.5"></circle>
-                <circle cx="17.5" cy="17.5" r="2.5"></circle>
-              </svg>
-            </div>
-            <h3>Por Porcentaje y Secciones</h3>
-          </article>
-
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-act-masiva-productos">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="3" y1="9" x2="21" y2="9"></line>
-                <line x1="3" y1="15" x2="21" y2="15"></line>
-                <line x1="9" y1="3" x2="9" y2="21"></line>
-              </svg>
-            </div>
-            <h3>Producto por Producto</h3>
-          </article>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           SUBMÓDULO 1: ACTUALIZACIÓN MASIVA POR LISTA DE PRECIOS (PDF / EXCEL / CSV)
-           ================================================================ -->
-      <section id="sec-act-masiva-lista" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-actualizacion-masiva">
-            ← Volver a Actualización Masiva
-          </button>
-          <span class="module-breadcrumb">
-            Actualización Masiva · <strong>Por Lista de Precios (PDF / Excel / CSV)</strong>
-          </span>
-          <div style="margin-inline-start:auto; display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" id="btn-aml-undo-last" class="btn-secondary btn-sm" style="width:auto;" hidden>
-              ↩️ Deshacer Último Lote
-            </button>
-            <button type="button" class="btn-secondary btn-sm" style="width:auto;" data-open-section="sec-precios-gondola">
-              🏷️ Ver Precios en Góndola
-            </button>
-          </div>
-        </div>
-
-        <div class="erp-fieldset" style="margin-block-end:1rem;">
-          <legend class="erp-legend">1. Proveedor, Archivo de Lista de Precios y Condiciones</legend>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.85rem; align-items:end;">
-            <div>
-              <label for="aml-proveedor-select" class="form-label">Proveedor de la Lista</label>
-              <select id="aml-proveedor-select" class="form-select">
-                <option value="0">Todos los proveedores (cruce general)</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="aml-modo-iva" class="form-label">Los precios de la lista son</label>
-              <select id="aml-modo-iva" class="form-select">
-                <option value="neto" selected>Precios Netos (sin IVA)</option>
-                <option value="final">Precios Finales (con IVA incluido)</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="aml-bonif-pct" class="form-label">Descuento / Bonif. Proveedor (%)</label>
-              <input type="number" id="aml-bonif-pct" class="form-input code-mono-input" step="0.01" min="-50" max="90" value="0" placeholder="EJ: 0, 5, 10">
-            </div>
-
-            <div>
-              <label for="aml-redondeo" class="form-label">Redondeo Venta Minorista/May.</label>
-              <select id="aml-redondeo" class="form-select">
-                <option value="0" selected>Sin redondeo (centavos exactos)</option>
-                <option value="1">Redondear a $1 (entero)</option>
-                <option value="10">Redondear a múltiplo de $10</option>
-                <option value="50">Redondear a múltiplo de $50</option>
-                <option value="100">Redondear a múltiplo de $100</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:center; margin-block-start:0.85rem;">
-            <label class="checkbox-pill">
-              <input type="checkbox" id="aml-dividir-uxb">
-              <span>El precio de la lista es por Bulto (dividir por columna U × B)</span>
-            </label>
-            <label class="checkbox-pill">
-              <input type="checkbox" id="aml-no-bajar-precios">
-              <span>Mantener precio actual si la lista trae un costo menor</span>
-            </label>
-            <label class="checkbox-pill">
-              <input type="checkbox" id="aml-solo-con-cambios" checked>
-              <span>Seleccionar solo artículos con variación de precio</span>
-            </label>
-          </div>
-
-          <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:1rem; margin-block-start:1rem; align-items:stretch;">
-            <div id="aml-dropzone" class="fp-dropzone" style="min-height:118px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1rem; text-align:center; border:2px dashed rgba(212,160,23,0.55); border-radius:12px;">
-              <input type="file" id="aml-file-input" accept=".pdf,.xlsx,.xls,.csv,.txt,image/*" hidden>
-              <div style="font-size:1.45rem;">📄📊</div>
-              <strong id="aml-file-title" style="font-size:0.92rem; margin-top:0.25rem;">Subir Lista de Precios del Proveedor (PDF multipágina, Excel, CSV o TXT)</strong>
-              <span id="aml-file-sub" class="field-hint" style="margin-top:0.2rem;">Soporta listas completas de 10+ páginas (ej. Borselli / ARCOR: Rubro · Segmento · Código · Descripción · U×B · Precio)</span>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:0.45rem;">
-              <label for="aml-paste-input" class="form-label" style="margin:0;">O pegá las filas directo desde Excel / PDF / WhatsApp:</label>
-              <textarea id="aml-paste-input" class="form-input" rows="3" style="flex:1; font-size:0.8rem;" placeholder="EJ: DIV.HARINAS  GALLETITAS  13608  HOGAREÑA SESAMO x167gr  36  1348,77"></textarea>
-              <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
-                <button type="button" id="btn-aml-parse-paste" class="btn-secondary btn-sm" style="width:auto;">
-                  🔍 Analizar Texto Pegado
-                </button>
-                <button type="button" id="btn-aml-clear" class="btn-secondary btn-sm" style="width:auto;">
-                  🧹 Limpiar
-                </button>
-              </div>
-            </div>
-          </div>
-          <div id="aml-feedback" class="field-hint" style="margin-top:0.65rem; font-weight:700;" hidden></div>
-        </div>
-
-        <div class="kpi-strip" id="aml-kpi-strip" style="margin-block-end:1rem;">
-          <div class="kpi-box">
-            <span class="kpi-label">Renglones Leídos</span>
-            <strong id="aml-kpi-total" class="kpi-value">0</strong>
-            <span id="aml-kpi-pages" class="kpi-sub">Subí un archivo para analizar</span>
-          </div>
-          <div class="kpi-box kpi-box--gold">
-            <span class="kpi-label">Vinculados al Padrón</span>
-            <strong id="aml-kpi-matched" class="kpi-value">0</strong>
-            <span id="aml-kpi-unmatched" class="kpi-sub">0 sin vincular</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">Suben / Bajan</span>
-            <strong id="aml-kpi-up-down" class="kpi-value">0 / 0</strong>
-            <span id="aml-kpi-avg-var" class="kpi-sub">Variación prom.: 0,0%</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">Listos para Aplicar</span>
-            <strong id="aml-kpi-selected" class="kpi-value">0</strong>
-            <span class="kpi-sub">Recalcula Minorista, Mayorista y Góndola</span>
-          </div>
-        </div>
-
-        <div class="erp-fieldset">
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:0.75rem; flex-wrap:wrap; margin-block-end:0.85rem;">
-            <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:end; flex:1;">
-              <div style="min-width:190px; flex:1;">
-                <label for="aml-filter-q" class="form-label">Buscar en la Lista</label>
-                <input type="search" id="aml-filter-q" class="form-input uppercase-input" placeholder="EJ: 13608, HOGAREÑA, MOGUL...">
-              </div>
-              <div style="min-width:175px;">
-                <label for="aml-filter-rubro-lista" class="form-label">Rubro / Sección de la Lista</label>
-                <select id="aml-filter-rubro-lista" class="form-select">
-                  <option value="">Todas las secciones</option>
-                </select>
-              </div>
-              <div style="min-width:170px;">
-                <label for="aml-filter-estado" class="form-label">Mostrar</label>
-                <select id="aml-filter-estado" class="form-select">
-                  <option value="matched" selected>Solo vinculados al padrón</option>
-                  <option value="all">Todos (incl. sin vincular)</option>
-                  <option value="unmatched">Solo sin vincular</option>
-                  <option value="changed">Solo con cambio de precio</option>
-                  <option value="lowered">Solo los que bajan</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-              <button type="button" id="btn-aml-select-all" class="btn-secondary btn-sm" style="width:auto;">☑️ Todos</button>
-              <button type="button" id="btn-aml-select-none" class="btn-secondary btn-sm" style="width:auto;">⬜ Ninguno</button>
-              <button type="button" id="btn-aml-apply" class="btn-primary" style="width:auto; white-space:nowrap; font-weight:800;" disabled>
-                💾 Aplicar Actualización Masiva
-              </button>
-            </div>
-          </div>
-
-          <div tabindex="0" role="region" aria-label="Vista previa de actualización masiva por lista de precios" class="table-wrapper" style="max-block-size:62vh;">
-            <table class="catalog-table" id="aml-table">
-              <thead>
-                <tr>
-                  <th scope="col" style="width:38px; text-align:center;">
-                    <input type="checkbox" id="aml-check-header" title="Seleccionar visibles">
-                  </th>
-                  <th scope="col">Cód. Prov. / Sección Lista</th>
-                  <th scope="col">Producto en Lista → Artículo del Padrón</th>
-                  <th scope="col" class="num-col">Costo Actual</th>
-                  <th scope="col" class="num-col" style="min-width:130px;">Nuevo Costo</th>
-                  <th scope="col" class="num-col">Var. %</th>
-                  <th scope="col" class="num-col">Minorista Actual → Nuevo</th>
-                  <th scope="col" class="num-col">Mayorista Actual → Nuevo</th>
-                </tr>
-              </thead>
-              <tbody id="aml-tbody">
-                <tr>
-                  <td colspan="8" class="table-loading-cell">Subí una Lista de Precios en PDF, Excel, CSV o pegá el texto arriba para cruzar los artículos automáticamente.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           SUBMÓDULO 2: ACTUALIZACIÓN MASIVA POR PORCENTAJE Y SECCIONES
-           ================================================================ -->
-      <section id="sec-act-masiva-porcentaje" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-actualizacion-masiva">
-            ← Volver a Actualización Masiva
-          </button>
-          <span class="module-breadcrumb">
-            Actualización Masiva · <strong>Por Porcentaje y Secciones (Proveedor / Rubro / Marca)</strong>
-          </span>
-          <div style="margin-inline-start:auto; display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" id="btn-amp-undo-last" class="btn-secondary btn-sm" style="width:auto;" hidden>
-              ↩️ Deshacer Último Lote
-            </button>
-            <button type="button" class="btn-secondary btn-sm" style="width:auto;" data-open-section="sec-precios-gondola">
-              🏷️ Ver Precios en Góndola
-            </button>
-          </div>
-        </div>
-
-        <!-- MODO A: AUMENTO DIRECTO POR PORCENTAJE -->
-        <div class="erp-fieldset" style="margin-block-end:1rem;">
-          <legend class="erp-legend">A. Aumento / Descuento Directo por Proveedor, Rubro, Marca o Texto</legend>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.75rem; align-items:end;">
-            <div>
-              <label for="amp-proveedor-select" class="form-label">Proveedor</label>
-              <select id="amp-proveedor-select" class="form-select">
-                <option value="0">Todos los proveedores</option>
-              </select>
-            </div>
-            <div>
-              <label for="amp-rubro-select" class="form-label">Rubro</label>
-              <select id="amp-rubro-select" class="form-select">
-                <option value="0">Todos los rubros</option>
-              </select>
-            </div>
-            <div>
-              <label for="amp-marca-select" class="form-label">Marca</label>
-              <select id="amp-marca-select" class="form-select">
-                <option value="0">Todas las marcas</option>
-              </select>
-            </div>
-            <div>
-              <label for="amp-config-select" class="form-label">Configuración de Precios</label>
-              <select id="amp-config-select" class="form-select">
-                <option value="0">Todas las configuraciones</option>
-              </select>
-            </div>
-            <div>
-              <label for="amp-keyword-input" class="form-label">Palabra clave (opcional)</label>
-              <input type="text" id="amp-keyword-input" class="form-input uppercase-input" placeholder="EJ: ALFAJOR, TOSTADA, MOGUL">
-            </div>
-          </div>
-
-          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:end; margin-block-start:0.85rem;">
-            <div style="width:155px;">
-              <label for="amp-pct-input" class="form-label">Porcentaje (%)</label>
-              <input type="number" id="amp-pct-input" class="form-input code-mono-input" step="0.1" value="0" placeholder="EJ: 7 o -5" style="font-weight:800; text-align:center;">
-            </div>
-            <div style="min-width:220px;">
-              <label for="amp-base-select" class="form-label">Aplicar porcentaje sobre</label>
-              <select id="amp-base-select" class="form-select">
-                <option value="costo" selected>Costo (recalcula Minorista y Mayorista)</option>
-                <option value="venta_ambas">Solo Precios de Venta (Minorista y Mayorista)</option>
-                <option value="venta_min">Solo Lista Minorista</option>
-                <option value="venta_may">Solo Lista Mayorista</option>
-              </select>
-            </div>
-            <div style="min-width:195px;">
-              <label for="amp-redondeo" class="form-label">Redondeo Venta</label>
-              <select id="amp-redondeo" class="form-select">
-                <option value="0" selected>Sin redondeo (centavos exactos)</option>
-                <option value="1">Redondear a $1 (entero)</option>
-                <option value="10">Redondear a múltiplo de $10</option>
-                <option value="50">Redondear a múltiplo de $50</option>
-                <option value="100">Redondear a múltiplo de $100</option>
-              </select>
-            </div>
-            <button type="button" id="btn-amp-preview" class="btn-gold" style="width:auto; white-space:nowrap; font-weight:800;">
-              👁️ Simular Aumento
-            </button>
-            <button type="button" id="btn-amp-add-rule" class="btn-secondary" style="width:auto; white-space:nowrap;">
-              ➕ Agregar a Planilla Multi-Sección
-            </button>
-          </div>
-        </div>
-
-        <!-- MODO B: PLANILLA DE VARIACIONES POR SECCIÓN (PDF BORSELLI / ARCOR) -->
-        <div class="erp-fieldset" style="margin-block-end:1rem; border:1.5px solid rgba(212,160,23,0.45); background:rgba(212,160,23,0.04);">
-          <legend class="erp-legend">B. Importar Planilla de Variaciones por Sección (PDF / Excel / Texto — estilo Borselli / ARCOR)</legend>
-          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-block-end:0.75rem;">
-            <div style="display:flex; gap:0.55rem; flex-wrap:wrap; align-items:center;">
-              <input type="file" id="amp-var-file-input" accept=".pdf,.xlsx,.xls,.csv,.txt,image/*" hidden>
-              <button type="button" id="btn-amp-upload-var-pdf" class="btn-secondary" style="width:auto; white-space:nowrap;">
-                📄 Subir PDF / Excel de Variaciones (%)
-              </button>
-              <button type="button" id="btn-amp-toggle-paste" class="btn-secondary btn-sm" style="width:auto;">
-                📋 Pegar Texto de Variaciones
-              </button>
-              <button type="button" id="btn-amp-clear-rules" class="btn-secondary btn-sm" style="width:auto;">
-                🧹 Limpiar Reglas
-              </button>
-            </div>
-            <button type="button" id="btn-amp-simulate-rules" class="btn-gold" style="width:auto; white-space:nowrap; font-weight:800;" hidden>
-              ⚡ Simular Todas las Secciones Activas
-            </button>
-          </div>
-
-          <div id="amp-var-paste-box" style="margin-block-end:0.75rem;" hidden>
-            <textarea id="amp-var-paste-input" class="form-input" rows="4" placeholder="EJ:&#10;CHOCOLATES ARCOR J.V. 6% ALFAJORES 6%&#10;DIV.HARINAS 9% COOKIES 10%&#10;DIV.HARINAS BAGLEY 7% TOSTADAS 18%"></textarea>
-            <div style="margin-top:0.4rem; display:flex; justify-content:flex-end;">
-              <button type="button" id="btn-amp-parse-var-paste" class="btn-primary btn-sm" style="width:auto;">🔍 Leer Secciones y %</button>
-            </div>
-          </div>
-
-          <div id="amp-rules-wrap" hidden>
-            <div tabindex="0" role="region" aria-label="Reglas de variación por sección" class="table-wrapper" style="max-block-size:280px;">
-              <table class="catalog-table" id="amp-rules-table">
-                <thead>
-                  <tr>
-                    <th scope="col" style="width:36px; text-align:center;">✔</th>
-                    <th scope="col">Rubro / División (Proveedor)</th>
-                    <th scope="col">Segmento / Palabra Clave</th>
-                    <th scope="col">Rubro del Padrón (opcional)</th>
-                    <th scope="col" class="num-col" style="width:110px;">Var. %</th>
-                    <th scope="col" class="num-col" style="width:110px;">Artículos</th>
-                    <th scope="col" style="width:50px;"></th>
-                  </tr>
-                </thead>
-                <tbody id="amp-rules-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-          <div id="amp-feedback" class="field-hint" style="margin-top:0.55rem; font-weight:700;" hidden></div>
-        </div>
-
-        <!-- VISTA PREVIA DE ARTÍCULOS AFECTADOS -->
-        <div class="erp-fieldset">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-block-end:0.75rem;">
-            <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
-              <strong id="amp-preview-title" style="font-size:0.95rem;">Vista Previa de Artículos a Actualizar</strong>
-              <span id="amp-preview-counter" class="badge badge--gold">0 artículos</span>
-              <input type="search" id="amp-preview-filter-q" class="form-input uppercase-input" style="width:220px; padding:0.35rem 0.6rem;" placeholder="Filtrar vista previa...">
-            </div>
-            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-              <button type="button" id="btn-amp-select-all" class="btn-secondary btn-sm" style="width:auto;">☑️ Todos</button>
-              <button type="button" id="btn-amp-select-none" class="btn-secondary btn-sm" style="width:auto;">⬜ Ninguno</button>
-              <button type="button" id="btn-amp-apply" class="btn-primary" style="width:auto; white-space:nowrap; font-weight:800;" disabled>
-                💾 Aplicar Actualización por Porcentaje
-              </button>
-            </div>
-          </div>
-
-          <div tabindex="0" role="region" aria-label="Vista previa de actualización por porcentaje" class="table-wrapper" style="max-block-size:56vh;">
-            <table class="catalog-table" id="amp-preview-table">
-              <thead>
-                <tr>
-                  <th scope="col" style="width:38px; text-align:center;">
-                    <input type="checkbox" id="amp-check-header" title="Seleccionar visibles">
-                  </th>
-                  <th scope="col">Artículo</th>
-                  <th scope="col">Rubro / Marca / Regla</th>
-                  <th scope="col" class="num-col">Var. %</th>
-                  <th scope="col" class="num-col">Costo Actual → Nuevo</th>
-                  <th scope="col" class="num-col">Minorista Actual → Nuevo</th>
-                  <th scope="col" class="num-col">Mayorista Actual → Nuevo</th>
-                </tr>
-              </thead>
-              <tbody id="amp-preview-tbody">
-                <tr>
-                  <td colspan="7" class="table-loading-cell">Elegí los filtros y un porcentaje arriba (o subí un PDF de variaciones por sección) y presioná "Simular".</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           SUBMÓDULO 3: ACTUALIZACIÓN PRODUCTO POR PRODUCTO (GRILLA RÁPIDA)
-           ================================================================ -->
-      <section id="sec-act-masiva-productos" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-actualizacion-masiva">
-            ← Volver a Actualización Masiva
-          </button>
-          <span class="module-breadcrumb">
-            Actualización Masiva · <strong>Producto por Producto (Grilla Rápida)</strong>
-          </span>
-          <div style="margin-inline-start:auto; display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" id="btn-amg-undo-last" class="btn-secondary btn-sm" style="width:auto;" hidden>
-              ↩️ Deshacer Último Lote
-            </button>
-            <button type="button" class="btn-secondary btn-sm" style="width:auto;" data-open-section="sec-precios-gondola">
-              🏷️ Ver Precios en Góndola
-            </button>
-          </div>
-        </div>
-
-        <div class="erp-fieldset" style="margin-block-end:1rem;">
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.75rem; align-items:end;">
-            <div>
-              <label for="amg-search-input" class="form-label">Buscar Artículo (Cód. / EAN / Nombre / Cód. Prov.)</label>
-              <input type="search" id="amg-search-input" class="form-input uppercase-input" placeholder="EJ: 00192, 13608, HOGAREÑA...">
-            </div>
-            <div>
-              <label for="amg-proveedor-select" class="form-label">Proveedor</label>
-              <select id="amg-proveedor-select" class="form-select">
-                <option value="0">Todos los proveedores</option>
-              </select>
-            </div>
-            <div>
-              <label for="amg-rubro-select" class="form-label">Rubro</label>
-              <select id="amg-rubro-select" class="form-select">
-                <option value="0">Todos los rubros</option>
-              </select>
-            </div>
-            <div>
-              <label for="amg-marca-select" class="form-label">Marca</label>
-              <select id="amg-marca-select" class="form-select">
-                <option value="0">Todas las marcas</option>
-              </select>
-            </div>
-            <div>
-              <label for="amg-redondeo" class="form-label">Redondeo Venta</label>
-              <select id="amg-redondeo" class="form-select">
-                <option value="0" selected>Sin redondeo</option>
-                <option value="1">Entero ($1)</option>
-                <option value="10">Múltiplo de $10</option>
-                <option value="50">Múltiplo de $50</option>
-                <option value="100">Múltiplo de $100</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div class="erp-fieldset">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-block-end:0.75rem;">
-            <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
-              <span id="amg-status-badge" class="badge badge--gold">0 modificados</span>
-              <span id="amg-count-info" class="field-hint" style="margin:0;">Mostrando 0 artículos</span>
-              <label class="checkbox-pill" style="margin:0;">
-                <input type="checkbox" id="amg-solo-modificados">
-                <span>Ver solo modificados</span>
-              </label>
-            </div>
-            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-              <button type="button" id="btn-amg-prev" class="btn-page" disabled>← Anterior</button>
-              <span id="amg-page-ind" class="page-indicator">Página 1</span>
-              <button type="button" id="btn-amg-next" class="btn-page" disabled>Siguiente →</button>
-              <button type="button" id="btn-amg-discard" class="btn-secondary btn-sm" style="width:auto;" disabled>
-                🧹 Descartar Cambios
-              </button>
-              <button type="button" id="btn-amg-save-all" class="btn-primary" style="width:auto; white-space:nowrap; font-weight:800;" disabled>
-                💾 Guardar Cambios Modificados
-              </button>
-            </div>
-          </div>
-          <div id="amg-feedback" class="field-hint" style="margin-bottom:0.65rem; font-weight:700;" hidden></div>
-
-          <div tabindex="0" role="region" aria-label="Grilla rápida de actualización producto por producto" class="table-wrapper" style="max-block-size:62vh;">
-            <table class="catalog-table" id="amg-table">
-              <thead>
-                <tr>
-                  <th scope="col">Artículo (Cód. / Cód. Prov.)</th>
-                  <th scope="col">Rubro / Marca</th>
-                  <th scope="col" class="num-col" style="min-width:128px;">Costo Neto ($)</th>
-                  <th scope="col" class="num-col" style="min-width:128px;">Costo Final ($)</th>
-                  <th scope="col" class="num-col" style="min-width:96px;">% Rápido</th>
-                  <th scope="col" class="num-col">P. Minorista ($)</th>
-                  <th scope="col" class="num-col">P. Mayorista ($)</th>
-                  <th scope="col" style="width:52px;"></th>
-                </tr>
-              </thead>
-              <tbody id="amg-tbody">
-                <tr>
-                  <td colspan="8" class="table-loading-cell">Cargando padrón de artículos...</td>
                 </tr>
               </tbody>
             </table>
@@ -6607,7 +6062,7 @@
             </div>
             <h3>A * B</h3>
             <p class="oferta-card-desc">Bonifica unidades del mismo artículo (Ej: Lleva 3, paga 2).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_por_b" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_por_b">0 ofertas</span>
           </article>
 
           <!-- 2. A + B -->
@@ -6620,7 +6075,7 @@
             </div>
             <h3>A + B</h3>
             <p class="oferta-card-desc">Llevando cant. de artículo A, aplica % dto. sobre un artículo B.</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_mas_b" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="a_mas_b">0 ofertas</span>
           </article>
 
           <!-- 3. Porcentaje Fijo por unidad -->
@@ -6634,7 +6089,7 @@
             </div>
             <h3>Porcentaje Fijo por unidad</h3>
             <p class="oferta-card-desc">% de descuento sobre un artículo superando X unidades (Ej: Lleva 5 o más, 20% dto).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_unidad" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_unidad">0 ofertas</span>
           </article>
 
           <!-- 4. Porcentaje Fijo por grupo -->
@@ -6649,7 +6104,7 @@
             </div>
             <h3>Porcentaje Fijo por grupo</h3>
             <p class="oferta-card-desc">% dto. combinando conjunto de artículos A, B, C o D (Prioridad Máxima).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_grupo" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_fijo_grupo">0 ofertas</span>
           </article>
 
           <!-- 5. Porcentaje variable en unidad -->
@@ -6662,7 +6117,7 @@
             </div>
             <h3>Porcentaje variable en unidad</h3>
             <p class="oferta-card-desc">% de descuento sobre la última unidad (Ej: Lleva 2, 50% dto en la 2da unidad).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_unidad" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_unidad">0 ofertas</span>
           </article>
 
           <!-- 6. Porcentaje variable por cantidad -->
@@ -6676,7 +6131,7 @@
             </div>
             <h3>Porcentaje variable por cantidad</h3>
             <p class="oferta-card-desc">Hasta 2 escalas de % de descuento según cantidad (Ej: 5+ → 10%, 10+ → 15%).</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_cantidad" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="pct_var_cantidad">0 ofertas</span>
           </article>
 
           <!-- 7. Precio temporal -->
@@ -6689,184 +6144,8 @@
             </div>
             <h3>Precio temporal</h3>
             <p class="oferta-card-desc">Asigna un precio especial en $ a un artículo durante un período definido.</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="precio_temporal" hidden></span>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="precio_temporal">0 ofertas</span>
           </article>
-
-          <!-- 8. Grupos de Afinidad (por persona: días, horarios, medios de pago y % descuento no acumulativo) -->
-          <article class="module-card oferta-type-card" role="button" tabindex="0" data-open-section="sec-ofertas-afinidad">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-              </svg>
-            </div>
-            <h3>Grupos de Afinidad</h3>
-            <p class="oferta-card-desc">Descuento a Jubilados, Docentes, Gremios, etc</p>
-            <span class="badge badge--gold oferta-card-count" data-oferta-count="grupos_afinidad" hidden></span>
-          </article>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           SECCIÓN A.7b: GRUPOS DE AFINIDAD (DESCUENTOS POR PERSONA)
-           ================================================================ -->
-      <section id="sec-ofertas-afinidad" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-ofertas">
-            ← Volver a Administración de Ofertas
-          </button>
-          <span class="module-breadcrumb">
-            Administración de Ofertas · <strong>Grupos Afinidad</strong>
-          </span>
-        </div>
-
-        <div class="section-header-card">
-          <div>
-            <h2>👥 Grupos de Afinidad</h2>
-            <p>
-              Descuentos por persona según días, franja horaria y medios de pago (ej: Jubilados, lunes a jueves de 9 a 11 hs., solo efectivo, 10%). No acumulativos entre grupos ni con productos en oferta.
-            </p>
-          </div>
-          <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
-            <button type="button" id="btn-nuevo-grupo-afinidad" class="btn-primary" style="width:auto;">
-              ➕ Nuevo Grupo de Afinidad
-            </button>
-          </div>
-        </div>
-
-        <!-- Ventana Emergente (Modal) ABM de Grupo de Afinidad -->
-        <dialog
-          id="afinidad-form-card"
-          class="erp-dialog"
-          closedby="any"
-          aria-labelledby="afinidad-form-heading"
-          style="width:min(94vw, 760px); max-width:760px; padding:0;"
-        >
-          <form id="afinidad-abm-form" class="dialog-form" novalidate>
-            <input type="hidden" id="afinidad-edit-id" value="">
-
-            <header class="dialog-header">
-              <div class="dialog-title-wrap">
-                <h2 id="afinidad-form-heading" style="margin:0; font-size:1.15rem;">➕ Nuevo Grupo de Afinidad</h2>
-              </div>
-              <button type="button" id="btn-afinidad-close-form" class="btn-icon-close" aria-label="Cerrar ventana">
-                ✕
-              </button>
-            </header>
-
-            <div class="dialog-body" style="padding:1.35rem 1.5rem; display:grid; gap:1rem;">
-              <div id="afinidad-form-alert" class="form-alert" role="alert" hidden style="margin:0;"></div>
-
-              <div style="display:grid; grid-template-columns:minmax(220px, 1.4fr) minmax(150px, 0.75fr); gap:0.9rem; align-items:end;">
-                <div class="form-group" style="margin:0;">
-                  <label for="afinidad-nombre" class="form-label">Nombre del Grupo *</label>
-                  <input type="text" id="afinidad-nombre" class="form-input" required placeholder="Ej: Jubilados, Socios, Empleados...">
-                </div>
-
-                <div class="form-group" style="margin:0;">
-                  <label for="afinidad-porcentaje" class="form-label">Descuento (%) *</label>
-                  <input type="number" id="afinidad-porcentaje" class="form-input" required min="0.01" max="100" step="0.01" value="10" placeholder="Ej: 10">
-                </div>
-              </div>
-
-              <div>
-                <label class="checkbox-pill" for="afinidad-activa" style="margin:0; display:inline-flex; align-items:center; gap:0.5rem;">
-                  <input type="checkbox" id="afinidad-activa" checked>
-                  <span>Grupo Activo y habilitado en Cajas POS</span>
-                </label>
-              </div>
-
-              <!-- Días de vigencia -->
-              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
-                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Días de vigencia</legend>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
-                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-jue" style="min-width:105px; height:34px;">Lun a Jue</button>
-                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-lun-vie" style="min-width:105px; height:34px;">Lun a Vie</button>
-                  <button type="button" class="btn-secondary btn-sm" id="btn-af-dias-todos" style="min-width:105px; height:34px;">Todos los días</button>
-                </div>
-                <div style="display:flex; gap:0.55rem 0.95rem; flex-wrap:wrap;">
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="1"><span>Lunes</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="2"><span>Martes</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="3"><span>Miércoles</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="4"><span>Jueves</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="5"><span>Viernes</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="6"><span>Sábado</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_dia" value="0"><span>Domingo</span></label>
-                </div>
-              </fieldset>
-
-              <!-- Franja horaria -->
-              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
-                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Franja Horaria</legend>
-                <div style="display:flex; gap:0.9rem; flex-wrap:wrap; align-items:flex-end;">
-                  <div class="form-group" style="margin:0; width:150px;">
-                    <label for="afinidad-hora-desde" class="form-label">Hora Desde</label>
-                    <input type="time" id="afinidad-hora-desde" class="form-input" value="09:00">
-                  </div>
-                  <div class="form-group" style="margin:0; width:150px;">
-                    <label for="afinidad-hora-hasta" class="form-label">Hora Hasta</label>
-                    <input type="time" id="afinidad-hora-hasta" class="form-input" value="11:00">
-                  </div>
-                  <label class="checkbox-pill" for="afinidad-todo-el-dia" style="margin:0 0 0.45rem 0;">
-                    <input type="checkbox" id="afinidad-todo-el-dia">
-                    <span>Todo el día</span>
-                  </label>
-                </div>
-              </fieldset>
-
-              <!-- Medios de pago permitidos -->
-              <fieldset style="border:1px solid rgba(148,163,184,0.35); border-radius:10px; padding:0.9rem 1rem; margin:0;">
-                <legend style="font-weight:800; font-size:0.86rem; padding:0 0.45rem;">Medios de Pago Habilitados</legend>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
-                  <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-efectivo" style="min-width:130px; height:34px;">💵 Solo Efectivo</button>
-                  <button type="button" class="btn-secondary btn-sm" id="btn-af-mp-todos" style="min-width:130px; height:34px;">Todos los Medios</button>
-                </div>
-                <div style="display:flex; gap:0.55rem 0.95rem; flex-wrap:wrap;">
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="efectivo" checked><span>💵 Efectivo</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="qr"><span>📱 Pago QR</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="debito"><span>💳 Tarjeta Débito</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="credito"><span>💳 Tarjeta Crédito</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="transferencia"><span>🏦 Transferencia</span></label>
-                  <label class="checkbox-pill" style="margin:0;"><input type="checkbox" name="af_medio" value="ctacte"><span>📒 Cuenta Corriente</span></label>
-                </div>
-              </fieldset>
-            </div>
-
-            <footer class="dialog-footer" style="padding:1rem 1.5rem; display:flex; justify-content:flex-end; gap:0.75rem; border-top:1px solid rgba(148,163,184,0.22);">
-              <button type="button" id="btn-afinidad-cancel" class="btn-secondary" style="min-width:140px; height:40px; width:auto;">Cancelar</button>
-              <button type="submit" id="btn-afinidad-save" class="btn-primary" style="min-width:140px; height:40px; width:auto;">💾 Guardar</button>
-            </footer>
-          </form>
-        </dialog>
-
-        <div class="panel-card" style="padding:1rem 1.25rem;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.75rem; flex-wrap:wrap;">
-            <strong id="afinidad-table-status">0 grupos de afinidad registrados</strong>
-          </div>
-          <div class="table-wrapper">
-            <table class="catalog-table">
-              <thead>
-                <tr>
-                  <th>Grupo de Afinidad</th>
-                  <th>Días</th>
-                  <th>Horario</th>
-                  <th>Medios de Pago</th>
-                  <th style="text-align:right;">Descuento</th>
-                  <th>Estado</th>
-                  <th style="text-align:right;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="afinidad-abm-tbody">
-                <tr>
-                  <td colspan="7" style="text-align:center; padding:1.25rem; opacity:0.75;">
-                    Todavía no creaste Grupos de Afinidad. Hacé clic en "➕ Nuevo Grupo de Afinidad" para agregar el primero.
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
         </div>
       </section>
 
@@ -7008,14 +6287,14 @@
             <h3>Nuevo Cliente</h3>
           </article>
 
-          <article class="module-card" role="button" tabindex="0" id="card-clientes-ctacte" data-open-section="sec-cuentas-corrientes">
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-cuentas-corrientes">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="2" y="5" width="20" height="14" rx="2"></rect>
                 <line x1="2" y1="10" x2="22" y2="10"></line>
               </svg>
             </div>
-            <h3>Cuenta Corriente Clientes</h3>
+            <h3>Cuentas Corrientes y Saldos</h3>
           </article>
 
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-menu-detalle-ctacte">
@@ -7029,6 +6308,17 @@
               </svg>
             </div>
             <h3>Detalle de Cuenta Corriente</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" id="card-online-client-reg">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="9" cy="21" r="1"></circle>
+                <circle cx="20" cy="21" r="1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+              </svg>
+            </div>
+            <h3>Registración en Línea (Carrito Web)</h3>
           </article>
         </div>
       </section>
@@ -7174,17 +6464,17 @@
            ================================================================ -->
       <section id="sec-cuentas-corrientes" class="erp-section" hidden>
         <div class="module-back-bar">
-          <button type="button" id="btn-ctacte-back-menu" class="btn-back-home" data-open-section="sec-menu-clientes">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-clientes">
             ← Volver a Clientes y Cuentas Corrientes
           </button>
-          <span id="ctacte-breadcrumb" class="module-breadcrumb">
-            Clientes y Cuentas Corrientes · <strong>Cuenta Corriente Clientes</strong>
+          <span class="module-breadcrumb">
+            Clientes y Proveedores · <strong>Cuentas Corrientes Unificadas y Saldos</strong>
           </span>
         </div>
 
         <div class="section-header-card" style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
           <div style="display:flex; flex-direction:column; gap:0.75rem;">
-            <h2 id="ctacte-section-title" style="margin:0;">Cuenta Corriente Clientes</h2>
+            <h2 style="margin:0;">Cuentas Corrientes Unificadas · Clientes y Proveedores</h2>
             <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
               <button type="button" id="btn-print-ctacte-unificadas-header" class="btn-primary" style="width:auto;">
                 🖨️ Imprimir Reporte
@@ -7199,7 +6489,7 @@
           </div>
 
           <div class="kpi-box kpi-box--gold" style="margin:0; min-inline-size:260px;">
-            <span id="kpi-ctacte-saldo-label" class="kpi-label">Saldo Total a Cobrar</span>
+            <span class="kpi-label">Saldo Total a Cobrar</span>
             <strong id="kpi-ctacte-saldo-total" class="kpi-value">$ 0,00</strong>
             <span id="kpi-ctacte-deudores-sub" class="kpi-sub">Calculando saldos activos...</span>
           </div>
@@ -7207,7 +6497,7 @@
 
         <div class="catalog-toolbar" style="grid-template-columns: 1.8fr 1.1fr 1.1fr 1fr auto;">
           <div class="toolbar-search" style="position:relative;">
-            <label id="ctacte-filter-q-label" for="ctacte-filter-q" class="toolbar-label">Buscar Cliente por Código, Nombre, Razón Social o CUIT/DNI</label>
+            <label for="ctacte-filter-q" class="toolbar-label">Buscar Cliente o Proveedor por Código, Nombre, Razón Social o CUIT/DNI</label>
             <div class="search-input-wrap">
               <input
                 type="search"
@@ -7225,8 +6515,10 @@
           <div class="toolbar-filter">
             <label for="ctacte-filter-rol" class="toolbar-label">Rol / Padrón</label>
             <select id="ctacte-filter-rol" class="form-select">
-              <option value="clientes">👤 Clientes y Clientes-Proveedores</option>
-              <option value="duales">🔄 Solo Clientes que son Proveedores</option>
+              <option value="todos">Todos (Unificado)</option>
+              <option value="duales">🔄 Cliente + Proveedor (Unificados)</option>
+              <option value="clientes">👤 Clientes</option>
+              <option value="proveedores">🚚 Proveedores</option>
             </select>
           </div>
 
@@ -7280,11 +6572,11 @@
             </caption>
             <thead>
               <tr>
-                <th id="ctacte-col-entity-th" scope="col">Cód. / Cliente</th>
+                <th scope="col">Cód. / Cliente · Proveedor</th>
                 <th scope="col">Rol / Condición Cta. Cte.</th>
                 <th scope="col" class="num-col">Total Debe ($)</th>
                 <th scope="col" class="num-col">Total Haber ($)</th>
-                <th scope="col" class="num-col">Saldo ($)</th>
+                <th scope="col" class="num-col">Saldo Unificado ($)</th>
                 <th scope="col">Último Mov.</th>
                 <th scope="col">Acciones</th>
               </tr>
@@ -7354,6 +6646,9 @@
             </button>
             <button type="button" id="btn-det-mode-historico" class="btn-secondary btn-sm" style="width:auto;" title="Ver cómo se fueron imputando los pagos y movimientos históricos">
               📜 Versión Histórica (Imputación de Pagos)
+            </button>
+            <button type="button" id="btn-det-ctacte-imputar-creditos" class="btn-secondary btn-sm" hidden style="width:auto; border-color:var(--success); color:var(--success); font-weight:800;" title="Compensar saldos entre Cliente y Proveedor imputando a la deuda más vieja y emitiendo Recibo por Compensación">
+              ⚖️ Compensar Saldos y Emitir Recibo
             </button>
             <button type="button" id="btn-det-ctacte-print-actual" class="btn-secondary btn-sm" style="width:auto; font-weight:700;" title="Imprimir reporte A4 / PDF de Comprobantes Adeudados y por Imputar (Versión Actual)">
               🖨️ Imprimir Actual
@@ -7495,7 +6790,10 @@
           </div>
         </div>
 
-        <div class="table-meta-bar" style="display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:0.5rem;">
+        <div class="table-meta-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <div id="det-ctacte-status-msg" class="catalog-status-msg" aria-live="polite">
+            Seleccioná un cliente para visualizar la composición de su cuenta corriente.
+          </div>
           <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
             <button type="button" id="btn-det-meta-print-actual" class="btn-secondary btn-sm" style="width:auto; padding:0.28rem 0.65rem; font-size:0.78rem;">
               🖨️ Imprimir Actual (Adeudados y por Imputar)
@@ -7514,6 +6812,7 @@
             <thead>
               <tr>
                 <th scope="col">Fecha</th>
+                <th scope="col">Tipo de Comprobante</th>
                 <th scope="col">N° Comprobante</th>
                 <th scope="col">Estado</th>
                 <th scope="col" class="num-col">Debe ($)</th>
@@ -7525,7 +6824,7 @@
             </thead>
             <tbody id="det-ctacte-tbody">
               <tr>
-                <td colspan="8" class="table-loading-cell">Cargando composición de cuenta corriente...</td>
+                <td colspan="9" class="table-loading-cell">Cargando composición de cuenta corriente...</td>
               </tr>
             </tbody>
             <tfoot id="det-ctacte-tfoot"></tfoot>
@@ -7578,7 +6877,7 @@
                 <line x1="2" y1="10" x2="22" y2="10"></line>
               </svg>
             </div>
-            <h3>Cuenta Corriente Proveedores</h3>
+            <h3>Cuentas Corrientes Unificadas</h3>
           </article>
 
           <article class="module-card" role="button" tabindex="0" id="card-proveedores-duales">
@@ -7617,6 +6916,27 @@
             <h3>Factura carga rápida</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-control-stock">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </div>
+            <h3>Control de Stock</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-precios-gondola">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+            </div>
+            <h3>Precios en Góndola</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-pedidos-proveedores">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7627,6 +6947,18 @@
               </svg>
             </div>
             <h3>Pedidos a Proveedores</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-stock-negativo">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                <line x1="8" y1="15" x2="16" y2="15"></line>
+              </svg>
+            </div>
+            <h3>Stock Negativo</h3>
           </article>
         </div>
       </section>
@@ -8089,29 +7421,24 @@
           </div>
         </div>
 
-        <!-- PANEL DE FACTURAS CON GUARDADO PARCIAL (EN PAUSA / FIN DE JORNADA · SINCRONIZADO EN SERVIDOR) -->
+        <!-- PANEL DE FACTURAS CON GUARDADO PARCIAL (EN PAUSA / EN CURSO) -->
         <div id="fcr-drafts-panel" class="erp-card" style="margin-bottom:0.85rem; border:1.5px solid var(--gold-main);" hidden>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.55rem;">
             <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-              <h3 style="margin:0; font-size:0.96rem; color:var(--gold-dark);">⏸️ Facturas con Guardado Parcial (Pausadas / Pendientes de Finalizar)</h3>
+              <h3 style="margin:0; font-size:0.96rem; color:var(--gold-dark);">⏸️ Facturas con Guardado Parcial (En Pausa / Pendientes de Finalizar)</h3>
               <span id="fcr-drafts-count-badge" class="badge badge--gold" style="font-size:0.75rem;">0</span>
             </div>
-            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-              <span class="field-hint" style="margin:0;">Sincronizadas en el servidor: retomá desde el <strong>renglón siguiente</strong> en esta u otra PC.</span>
-              <button type="button" id="btn-fcr-refresh-drafts" class="btn-secondary btn-sm" style="width:auto;" title="Sincronizar facturas guardadas parcialmente desde el servidor">
-                🔄 Actualizar
-              </button>
-            </div>
+            <span class="field-hint" style="margin:0;">Hacé clic en <strong>"▶️ Retomar Carga"</strong> para continuar donde quedaste.</span>
           </div>
-          <div class="table-wrapper" style="max-height:240px; overflow-y:auto;">
+          <div class="table-wrapper" style="max-height:220px; overflow-y:auto;">
             <table class="catalog-table">
               <thead>
                 <tr>
                   <th scope="col">Guardado</th>
                   <th scope="col">Proveedor</th>
-                  <th scope="col">Comprobante / Modo</th>
+                  <th scope="col">Comprobante / Fecha</th>
                   <th scope="col" class="num-col">Importe Total</th>
-                  <th scope="col">Avance / Próximo Renglón</th>
+                  <th scope="col">Ítems Cargados</th>
                   <th scope="col" class="actions-col">Acción</th>
                 </tr>
               </thead>
@@ -8228,38 +7555,21 @@
             <!-- PASO 3: CARGA DE ÍTEMS DE LA FACTURA DE COMPRA (COMO FACTURA DE VENTA, PERO DE COMPRA) -->
             <div id="fcr-articulos-step-box" class="fcr-step-box" hidden>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.6rem;">
-                <div id="fcr-articulos-step-label" class="fcr-step-label" style="margin-bottom:0;">Ítems de la Factura de Compra (Ingreso a Stock y Actualización de Precio)</div>
+                <div class="fcr-step-label" style="margin-bottom:0;">Ítems de la Factura de Compra (Ingreso a Stock y Actualización de Precio)</div>
                 <div style="display:inline-flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                  <div style="display:inline-flex; align-items:center; gap:0.4rem; background:#fffbeb; border:1px solid #f59e0b; border-radius:8px; padding:0.25rem 0.65rem;">
-                    <span style="font-size:0.76rem; font-weight:700; color:#92400e;">Modo de carga:</span>
+                  <span id="fcr-modo-iva-saved-badge" class="badge badge--gold" style="font-size:0.73rem; font-weight:700;" hidden></span>
+                  <div style="display:inline-flex; align-items:center; gap:0.35rem; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:0.25rem 0.65rem;">
+                    <span style="font-size:0.76rem; font-weight:700; color:var(--silver-main);">Precio ingresado:</span>
                     <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; font-weight:800; cursor:pointer; color:var(--silver-bright);">
-                      <input type="radio" name="fcr_modo_carga" id="fcr-modo-carga-completo" value="completo" checked style="accent-color:var(--gold-dark);">
-                      Stock y Precios
+                      <input type="radio" name="fcr_modo_iva" id="fcr-modo-iva-final" value="final" checked style="accent-color:var(--gold-dark);">
+                      Con IVA (Final)
                     </label>
-                    <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; font-weight:800; cursor:pointer; color:#166534; margin-left:0.35rem;">
-                      <input type="radio" name="fcr_modo_carga" id="fcr-modo-carga-solo-stock" value="solo_stock" style="accent-color:#15803d;">
-                      📦 Solo Stock
+                    <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; font-weight:800; cursor:pointer; color:var(--silver-bright); margin-left:0.35rem;">
+                      <input type="radio" name="fcr_modo_iva" id="fcr-modo-iva-neto" value="neto" style="accent-color:var(--gold-dark);">
+                      Sin IVA (Neto)
                     </label>
-                  </div>
-                  <div id="fcr-modo-iva-controls" style="display:inline-flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                    <span id="fcr-modo-iva-saved-badge" class="badge badge--gold" style="font-size:0.73rem; font-weight:700;" hidden></span>
-                    <div style="display:inline-flex; align-items:center; gap:0.35rem; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:0.25rem 0.65rem;">
-                      <span style="font-size:0.76rem; font-weight:700; color:var(--silver-main);">Precio ingresado:</span>
-                      <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; font-weight:800; cursor:pointer; color:var(--silver-bright);">
-                        <input type="radio" name="fcr_modo_iva" id="fcr-modo-iva-final" value="final" checked style="accent-color:var(--gold-dark);">
-                        Con IVA (Final)
-                      </label>
-                      <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; font-weight:800; cursor:pointer; color:var(--silver-bright); margin-left:0.35rem;">
-                        <input type="radio" name="fcr_modo_iva" id="fcr-modo-iva-neto" value="neto" style="accent-color:var(--gold-dark);">
-                        Sin IVA (Neto)
-                      </label>
-                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div id="fcr-solo-stock-banner" style="margin-bottom:0.65rem; padding:0.5rem 0.75rem; border-radius:8px; background:rgba(22, 163, 74, 0.1); border:1px solid rgba(22, 163, 74, 0.35); color:#166534; font-size:0.82rem; font-weight:600;" hidden>
-                📦 <strong>Modo Solo Stock activo:</strong> cargá únicamente los artículos y cantidades compradas (Enter en Cantidad vuelve directo al buscador). Los costos y precios actuales de venta se mantienen sin cambios.
               </div>
 
               <div id="fcr-add-art-wrap" class="fcr-prov-search-wrap" style="margin-bottom:0.75rem;">
@@ -8288,20 +7598,19 @@
                 <table class="catalog-table">
                   <thead>
                     <tr>
-                      <th scope="col" style="width:56px; text-align:center;" title="Número de renglón cargado">Reng.</th>
                       <th scope="col" style="width:90px;">Código</th>
                       <th scope="col">Producto</th>
                       <th scope="col" style="width:130px;">Cód. Proveedor</th>
                       <th scope="col" class="num-col" style="width:100px;">Stock Actual</th>
                       <th scope="col" class="num-col" style="width:130px;">Cant. Comprada (+ Stock)</th>
                       <th scope="col" class="num-col" style="width:110px;">Nuevo Stock</th>
-                      <th scope="col" id="fcr-th-precio-costo" style="width:275px;">Precio Costo Factura (<span id="fcr-th-modo-iva-lbl">Con IVA</span>)</th>
+                      <th scope="col" style="width:275px;">Precio Costo Factura (<span id="fcr-th-modo-iva-lbl">Con IVA</span>)</th>
                       <th scope="col" style="width:155px; text-align:center;">Acciones</th>
                     </tr>
                   </thead>
                   <tbody id="fcr-articulos-tbody">
                     <tr>
-                      <td colspan="9" class="table-loading-cell">Aún no agregaste ítems a esta factura de compra. Buscá arriba por <strong>Código de Proveedor</strong> (o nombre/EAN) para ir agregando los productos comprados.</td>
+                      <td colspan="8" class="table-loading-cell">Aún no agregaste ítems a esta factura de compra. Buscá arriba por <strong>Código de Proveedor</strong> (o nombre/EAN) para ir agregando los productos comprados.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -8311,9 +7620,6 @@
             <div id="fcr-alert" class="form-alert" hidden></div>
 
             <div class="fcr-actions-bar">
-              <div id="fcr-renglon-indicator" style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; flex:1 1 240px; min-height:44px; padding:0.42rem 0.75rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; font-size:0.8rem; color:var(--silver-bright); margin-right:auto; box-sizing:border-box;">
-                <span>📝 Sin renglones cargados aún · <strong>Próximo renglón a cargar: #1</strong></span>
-              </div>
               <button type="button" id="btn-fcr-reset" class="btn-secondary fcr-cmd-btn">
                 Limpiar formulario
               </button>
@@ -8401,29 +7707,6 @@
         </div>
 
         <div class="modules-grid" aria-label="Submódulos de Carrito Web">
-          <article class="module-card" role="button" tabindex="0" id="card-carrito-gestion-compras" data-open-section="sec-carrito-gestion-compras">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-              </svg>
-            </div>
-            <h3>Gestión de Compras Web</h3>
-          </article>
-
-          <article class="module-card" role="button" tabindex="0" id="card-carrito-parametros-envios" data-open-section="sec-carrito-parametros-envios">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="1" y="3" width="15" height="13"></rect>
-                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-                <circle cx="5.5" cy="18.5" r="2.5"></circle>
-                <circle cx="18.5" cy="18.5" r="2.5"></circle>
-              </svg>
-            </div>
-            <h3>Parámetros de Envíos</h3>
-          </article>
-
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-carrito-usuarios">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -8505,347 +7788,6 @@
       </section>
 
       <!-- ================================================================
-           SUBMÓDULO CARRITO WEB 0: GESTIÓN DE COMPRAS WEB (RECIBIDOS Y DESPACHADOS)
-           ================================================================ -->
-      <section id="sec-carrito-gestion-compras" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
-            ← Volver a Carrito Web
-          </button>
-          <span class="module-breadcrumb">
-            Carrito Web · <strong>Gestión de Compras Web</strong>
-          </span>
-        </div>
-
-        <div class="section-header-card">
-          <div>
-            <h2>Gestión de Compras Web (Recibidos y Despachados)</h2>
-          </div>
-          <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
-            <button type="button" id="btn-cw-refresh" class="btn-secondary" style="width:auto;">
-              🔄 Actualizar Pedidos
-            </button>
-          </div>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi-box kpi-box--gold">
-            <span class="kpi-label">Total Pedidos Web</span>
-            <strong id="cw-kpi-total" class="kpi-value">0</strong>
-            <span class="kpi-sub">Histórico recibido desde Tienda Web</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">Recibidos / Pendientes</span>
-            <strong id="cw-kpi-pendientes" class="kpi-value" style="color:#d97706;">0</strong>
-            <span class="kpi-sub">Esperando preparación o facturación</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">En Preparación / Listos</span>
-            <strong id="cw-kpi-preparacion" class="kpi-value" style="color:#2563eb;">0</strong>
-            <span class="kpi-sub">En curso de armado o retiro/envío</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">Despachados / Facturados</span>
-            <strong id="cw-kpi-despachados" class="kpi-value" style="color:#16a34a;">0</strong>
-            <span class="kpi-sub">Completados y entregados</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">Monto Total Web</span>
-            <strong id="cw-kpi-monto" class="kpi-value">$ 0,00</strong>
-            <span class="kpi-sub">Acumulado de pedidos activos</span>
-          </div>
-        </div>
-
-        <div class="catalog-toolbar" style="grid-template-columns: 1.8fr 1.1fr 1.1fr 1.1fr;">
-          <div class="toolbar-search">
-            <label for="cw-filter-search" class="toolbar-label">Buscar pedido, cliente o dirección</label>
-            <input type="search" id="cw-filter-search" class="form-input uppercase-input" placeholder="EJ: WEB-00001, GHIGLIONE, MERCADO PAGO..." autocomplete="off" />
-          </div>
-          <div class="toolbar-filter">
-            <label for="cw-filter-estado" class="toolbar-label">Estado del Pedido</label>
-            <select id="cw-filter-estado" class="form-select">
-              <option value="TODOS">Todos los estados</option>
-              <option value="RECIBIDOS">Recibidos / Activos (Sin despachar)</option>
-              <option value="PENDIENTE">Solo Pendientes</option>
-              <option value="EN_PREPARACION">En Preparación / Listos</option>
-              <option value="DESPACHADOS">Despachados / Facturados</option>
-              <option value="CANCELADO">Cancelados</option>
-            </select>
-          </div>
-          <div class="toolbar-filter">
-            <label for="cw-filter-entrega" class="toolbar-label">Modalidad de Entrega</label>
-            <select id="cw-filter-entrega" class="form-select">
-              <option value="TODOS">Todas las modalidades</option>
-              <option value="RETIRO_TIENDA">Retiro en Tienda</option>
-              <option value="ENVIO_DOMICILIO">Envío a Domicilio</option>
-            </select>
-          </div>
-          <div class="toolbar-filter">
-            <label for="cw-filter-pago" class="toolbar-label">Forma de Pago</label>
-            <select id="cw-filter-pago" class="form-select">
-              <option value="TODOS">Todas las formas de pago</option>
-              <option value="EFECTIVO">Efectivo</option>
-              <option value="TARJETA">Tarjeta (Débito / Crédito)</option>
-              <option value="MERCADO_PAGO">Mercado Pago / QR / Plataforma</option>
-              <option value="TRANSFERENCIA">Transferencia Bancaria</option>
-              <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
-            </select>
-          </div>
-        </div>
-
-        <div tabindex="0" role="region" aria-labelledby="cw-orders-caption" class="table-wrapper">
-          <table class="catalog-table">
-            <caption id="cw-orders-caption" class="visually-hidden">
-              Listado de compras web recibidas y despachadas
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Pedido / Fecha</th>
-                <th scope="col">Cliente / Lista</th>
-                <th scope="col">Entrega</th>
-                <th scope="col">Forma de Pago</th>
-                <th scope="col" style="text-align:right;">Ítems / Total</th>
-                <th scope="col">Estado</th>
-                <th scope="col" style="text-align:right;">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="cw-orders-tbody">
-              <tr>
-                <td colspan="7" class="table-loading-cell">
-                  Cargando compras web...
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- MODAL: DETALLE DE COMPRA WEB -->
-      <div id="modal-cw-detail" class="modal-overlay" hidden>
-        <div class="modal-card" style="max-width:740px; width:95%;">
-          <div class="modal-header">
-            <h3 id="cw-detail-title" style="margin:0;">📦 Detalle de Compra Web</h3>
-            <button type="button" class="btn-icon" id="btn-cw-detail-close" aria-label="Cerrar">✕</button>
-          </div>
-          <div class="modal-body" id="cw-detail-body" style="max-height:70vh; overflow-y:auto;"></div>
-          <div class="modal-footer" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-              <a id="btn-cw-detail-wa-client" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="text-decoration:none; border-color:#16a34a; color:#15803d;" hidden>
-                📲 WhatsApp al Cliente
-              </a>
-              <button type="button" id="btn-cw-detail-verify-mp" class="btn-secondary btn-sm" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe; font-weight:800;" hidden>
-                🔄 Verificar Pago MP
-              </button>
-              <button type="button" id="btn-cw-detail-confirm-pay" class="btn-secondary btn-sm" style="border-color:#16a34a; color:#166534; background:#dcfce7; font-weight:800;" hidden>
-                ✅ Confirmar Cobro Recibido
-              </button>
-              <button type="button" id="btn-cw-detail-load-pos" class="btn-primary btn-sm" style="width:auto; background:#0f766e; border-color:#0f766e; color:#fff;">
-                🧾 Facturar en Caja
-              </button>
-            </div>
-            <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
-              <select id="cw-detail-caja-select" class="form-select" style="width:auto; min-width:120px;" title="Caja asignada para envío y facturación">
-                <option value="caja1">🖥️ Caja 1</option>
-                <option value="caja2">🖥️ Caja 2</option>
-                <option value="caja3">🖥️ Caja 3</option>
-              </select>
-              <select id="cw-detail-status-select" class="form-select" style="width:auto; min-width:170px;">
-                <option value="PENDIENTE">🟠 Recibido / Pendiente</option>
-                <option value="EN_PREPARACION">🔵 En Preparación</option>
-                <option value="LISTO_RETIRO">🟣 Listo para Retirar</option>
-                <option value="EN_CAMINO">🚚 En Camino</option>
-                <option value="DESPACHADO">🟢 Despachado</option>
-                <option value="FACTURADO">🟢 Facturado y Despachado</option>
-                <option value="CANCELADO">🔴 Cancelado</option>
-              </select>
-              <button type="button" id="btn-cw-detail-save-status" class="btn-primary btn-sm" style="width:auto;">
-                💾 Guardar Cambios
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- MODAL NATIVO (<dialog>): SELECCIONAR CAJA PARA TOMAR Y FACTURAR PEDIDO WEB -->
-      <dialog id="modal-cw-pick-caja" class="erp-dialog" closedby="any" aria-labelledby="cw-pick-caja-title" style="max-inline-size:560px; width:94vw;">
-        <div class="dialog-form">
-          <header class="dialog-header">
-            <div class="dialog-title-wrap">
-              <h2 id="cw-pick-caja-title">🧾 Facturar Pedido Web en Caja</h2>
-            </div>
-            <button type="button" class="btn-icon-close" id="btn-cw-pick-caja-close" aria-label="Cerrar">✕</button>
-          </header>
-          <div class="dialog-body">
-            <p id="cw-pick-caja-subtitle" style="margin:0; font-size:0.9rem; color:#334155; line-height:1.45;"></p>
-            <div id="cw-pick-caja-grid" class="cw-pick-caja-grid"></div>
-          </div>
-          <footer class="dialog-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; padding:0.75rem 1.25rem; border-top:1px solid #e2e8f0;">
-            <button type="button" id="btn-cw-pick-caja-cancel" class="btn-secondary btn-sm" style="width:auto;">Cancelar</button>
-          </footer>
-        </div>
-      </dialog>
-
-      <!-- ================================================================
-           SUBMÓDULO CARRITO WEB 0B: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
-           ================================================================ -->
-      <section id="sec-carrito-parametros-envios" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-carrito">
-            ← Volver a Carrito Web
-          </button>
-          <span class="module-breadcrumb">
-            Carrito Web · <strong>Parámetros de Envíos</strong>
-          </span>
-        </div>
-
-        <div class="section-header-card">
-          <div>
-            <h2>Parámetros de Envíos (Costos y Bonificaciones)</h2>
-          </div>
-          <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
-            <button type="button" id="btn-pe-save-top" class="btn-primary" style="width:auto;">
-              💾 Guardar Parámetros
-            </button>
-          </div>
-        </div>
-
-        <div id="pe-feedback-alert" class="alert-box" style="margin-bottom:0.85rem;" hidden></div>
-
-        <div class="pe-cards-grid">
-          <!-- FICHA 1: COSTO BASE DE ENVÍO -->
-          <div class="pe-card">
-            <h3>🚚 Costo Base de Envío a Domicilio</h3>
-            <div class="pe-card-body">
-              <label class="pe-check-row">
-                <input type="checkbox" id="pe-habilitado" checked />
-                <span>Habilitar Envío a Domicilio en Carrito Web</span>
-              </label>
-              <div class="pe-field">
-                <label for="pe-costo-base" class="form-label">Costo estándar de envío ($)</label>
-                <input type="text" inputmode="decimal" autocomplete="off" id="pe-costo-base" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="EJ: 2.500" />
-                <small style="color:#64748b; display:block; margin-top:0.25rem;">
-                  Si colocás $ 0,00, el envío a domicilio será sin cargo en todos los pedidos.
-                </small>
-              </div>
-              <div class="pe-field">
-                <label for="pe-nota" class="form-label">Nota / Aclaración opcional (visible en Carrito)</label>
-                <input type="text" id="pe-nota" class="form-input" maxlength="200" placeholder="EJ: ENVÍOS DENTRO DE LA LOCALIDAD DE LUNES A SÁBADO" />
-              </div>
-            </div>
-          </div>
-
-          <!-- FICHA 2: BONIFICACIÓN POR MONTO MÍNIMO (MÚLTIPLES REGLAS ESCALONADAS) -->
-          <div class="pe-card">
-            <h3>💰 Bonificación a partir de un Monto</h3>
-            <div class="pe-card-body">
-              <label class="pe-check-row">
-                <input type="checkbox" id="pe-bonif-monto-activa" />
-                <span>Activar bonificación por monto mínimo de compra</span>
-              </label>
-              <div>
-                <div class="pe-tier-head">
-                  <span class="form-label">Bonificar a partir de ($)</span>
-                  <span class="form-label">% Bonificación</span>
-                  <span></span>
-                </div>
-                <div id="pe-monto-reglas-list" class="pe-tier-list"></div>
-                <div class="pe-tier-actions">
-                  <button type="button" id="btn-pe-add-monto-regla" class="btn-secondary pe-add-tier-btn">
-                    + Agregar regla
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- FICHA 3: BONIFICACIÓN EN DETERMINADOS DÍAS -->
-          <div class="pe-card">
-            <h3>📅 Bonificación en Determinados Días</h3>
-            <div class="pe-card-body">
-              <label class="pe-check-row">
-                <input type="checkbox" id="pe-bonif-dias-activa" />
-                <span>Activar bonificación en días seleccionados de la semana</span>
-              </label>
-              <div class="pe-field">
-                <span class="form-label">Días con envío bonificado</span>
-                <div id="pe-dias-container" class="pe-days-wrap">
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="1" /> Lun</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="2" /> Mar</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="3" /> Mié</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="4" /> Jue</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="5" /> Vie</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="6" /> Sáb</label>
-                  <label class="pe-day-chip"><input type="checkbox" name="pe_dia" value="0" /> Dom</label>
-                </div>
-              </div>
-              <div class="pe-row-2 pe-row-2--pct-left">
-                <div class="pe-field">
-                  <label for="pe-bonif-dias-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-dias-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
-                </div>
-                <div class="pe-field">
-                  <label for="pe-bonif-dias-min" class="form-label">Monto mínimo opcional ($)</label>
-                  <input type="text" inputmode="decimal" autocomplete="off" id="pe-bonif-dias-min" class="form-input pe-money-input" data-pe-money="1" value="0" placeholder="0 = sin mínimo" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- FICHA 4: BONIFICACIÓN CON DURACIÓN X / VIGENCIA -->
-          <div class="pe-card">
-            <h3>⏱️ Bonificación por Duración / Vigencia</h3>
-            <div class="pe-card-body">
-              <label class="pe-check-row">
-                <input type="checkbox" id="pe-bonif-vigencia-activa" />
-                <span>Activar campaña temporal de envío bonificado</span>
-              </label>
-              <div class="pe-row-3">
-                <div class="pe-field">
-                  <label for="pe-vigencia-desde" class="form-label">Fecha Desde</label>
-                  <input type="date" id="pe-vigencia-desde" class="form-input" />
-                </div>
-                <div class="pe-field">
-                  <label for="pe-vigencia-duracion" class="form-label">Duración (días)</label>
-                  <input type="number" id="pe-vigencia-duracion" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="0" max="365" step="1" value="0" placeholder="Ej: 7" />
-                </div>
-                <div class="pe-field">
-                  <label for="pe-vigencia-hasta" class="form-label">Fecha Hasta</label>
-                  <input type="date" id="pe-vigencia-hasta" class="form-input" />
-                </div>
-              </div>
-              <div class="pe-row-2 pe-row-2--pct-left">
-                <div class="pe-field">
-                  <label for="pe-bonif-vigencia-pct" class="form-label">% Bonificación</label>
-                  <input type="number" id="pe-bonif-vigencia-pct" class="form-input" style="text-align:right; font-variant-numeric:tabular-nums;" min="1" max="100" step="1" value="100" />
-                </div>
-                <div class="pe-field">
-                  <label for="pe-vigencia-etiqueta" class="form-label">Etiqueta promocional (opcional)</label>
-                  <input type="text" id="pe-vigencia-etiqueta" class="form-input" maxlength="80" placeholder="EJ: SEMANA DEL ENVÍO GRATIS" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- FICHA SIMULADOR EN VIVO -->
-        <div class="pe-card pe-sim-card">
-          <div class="pe-sim-bar">
-            <div class="pe-sim-left">
-              <strong>🧪 Simulador en vivo (hoy):</strong>
-              <label for="pe-sim-subtotal" style="font-size:0.84rem; color:#475569;">Subtotal compra ($):</label>
-              <input type="text" inputmode="decimal" autocomplete="off" id="pe-sim-subtotal" class="form-input pe-money-input" data-pe-money="1" style="width:155px;" value="15.000" />
-            </div>
-            <div class="pe-sim-right">
-              <div id="pe-sim-result" style="font-size:0.95rem; font-weight:700;"></div>
-              <button type="button" id="btn-pe-save-bottom" class="btn-primary" style="width:auto;">
-                💾 Guardar Parámetros de Envíos
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================
            SUBMÓDULO CARRITO WEB 1: USUARIOS REGISTRADOS
            ================================================================ -->
       <section id="sec-carrito-usuarios" class="erp-section" hidden>
@@ -8897,12 +7839,12 @@
 
         <div class="catalog-toolbar" style="grid-template-columns: 2fr 1.2fr 1.2fr auto;">
           <div class="toolbar-search">
-            <label for="cw-user-q" class="toolbar-label">Buscar por Usuario Web, Nombre, Razón Social o CUIT/DNI</label>
+            <label for="cw-user-q" class="toolbar-label">Buscar por Usuario Web, Nombre, Razón Social, CUIT/DNI o Localidad</label>
             <input
               type="search"
               id="cw-user-q"
-              class="form-input"
-              placeholder="Ej: Montiel, usuario@correo.com, 33524927..."
+              class="form-input uppercase-input"
+              placeholder="EJ: OLIVER, DANIGHIGLIO, ALCIRA GIGENA..."
               autocomplete="off"
             >
           </div>
@@ -8917,7 +7859,7 @@
           </div>
 
           <div class="toolbar-filter">
-            <label for="cw-user-filter-orden" class="toolbar-label">Ordenar por</label>
+            <label for="cw-user-filter-orden" class="toolbar-label">Orden del Listado</label>
             <select id="cw-user-filter-orden" class="form-select">
               <option value="fecha_reg_desc">Por Fecha de Registración (Más recientes)</option>
               <option value="fecha_reg_asc">Por Fecha de Registración (Más antiguos)</option>
@@ -8936,16 +7878,16 @@
         <div tabindex="0" role="region" aria-labelledby="cw-users-caption" class="table-wrapper">
           <table class="catalog-table">
             <caption id="cw-users-caption" class="visually-hidden">
-              Usuarios registrados para acceso al Carrito Web, credenciales, fecha de registración y datos de contacto
+              Usuarios registrados para acceso al Carrito Web, credenciales, orden y fecha de registración y datos fiscales
             </caption>
             <thead>
               <tr>
                 <th scope="col">Cliente</th>
                 <th scope="col">Usuario Web</th>
                 <th scope="col">Contraseña Web</th>
-                <th scope="col">Fecha de Registración</th>
+                <th scope="col">Orden / Fecha de Registración</th>
                 <th scope="col">CUIT / Resp. IVA</th>
-                <th scope="col">Contacto</th>
+                <th scope="col">Localidad / Contacto</th>
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
@@ -8956,7 +7898,6 @@
             </tbody>
           </table>
         </div>
-        <div id="cw-users-pagination-bar"></div>
       </section>
 
       <!-- ================================================================
@@ -9906,12 +8847,12 @@
                   type="email"
                   id="fid-cli-email"
                   name="email"
-                  class="form-input form-input--compact lowercase-input"
+                  class="form-input form-input--compact uppercase-input"
                   autocomplete="email"
                   autocorrect="off"
                   autocapitalize="off"
                   spellcheck="false"
-                  placeholder="cliente@correo.com"
+                  placeholder="CLIENTE@CORREO.COM"
                 >
               </div>
 
@@ -11297,18 +10238,29 @@
 
                 <div class="form-group">
                   <label for="perfil-whatsapp" class="form-label">
-                    📲 WhatsApp / Celular del Usuario
+                    📲 WhatsApp del Usuario (Despacho Ventas Web)
                   </label>
-                  <input
-                    type="tel"
-                    id="perfil-whatsapp"
-                    name="whatsapp"
-                    class="form-input code-mono-input"
-                    autocomplete="tel"
-                    placeholder="Ej: +54 9 358 4198605"
-                  >
+                  <div style="display:flex; gap:0.4rem; align-items:center;">
+                    <input
+                      type="tel"
+                      id="perfil-whatsapp"
+                      name="whatsapp"
+                      class="form-input code-mono-input"
+                      autocomplete="tel"
+                      placeholder="Ej: +54 9 358 4198605"
+                    >
+                    <button
+                      type="button"
+                      id="btn-perfil-test-wa-dispatch"
+                      class="btn-secondary btn-sm"
+                      title="Probar notificación de Venta Web en tu WhatsApp"
+                      style="white-space:nowrap;"
+                    >
+                      🔔 Probar
+                    </button>
+                  </div>
                   <span class="field-hint">
-                    Teléfono de contacto del usuario en el sistema.
+                    Cuando tenés una <strong>Caja abierta</strong>, te llegan las notificaciones de cada <strong>Venta Web</strong> a este WhatsApp para que puedas despacharla.
                   </span>
                 </div>
               </div>
@@ -11423,13 +10375,6 @@
             </div>
 
             <div
-              id="admin-users-quota-bar"
-              class="config-precios-bar"
-              style="border-color:rgba(17,45,58,0.2); background:rgba(17,45,58,0.04); margin-block-end:0.85rem; font-size:0.85rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;"
-              hidden
-            ></div>
-
-            <div
               id="admin-users-global-success"
               class="config-precios-bar"
               style="border-color:var(--success); background:rgba(49,196,141,0.14); margin-block-end:1rem;"
@@ -11446,7 +10391,7 @@
                     <th scope="col">Rol en el Sistema</th>
                     <th scope="col">📲 WhatsApp (Avisos Caja Abierta)</th>
                     <th scope="col">Módulos que puede visualizar</th>
-                    <th scope="col" style="width:225px;">Acciones</th>
+                    <th scope="col" style="width:170px;">Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="perfil-admin-users-tbody">
@@ -11708,17 +10653,17 @@
                     <option value="act:toggle-theme">Alternar Fondo Claro / Fondo Oscuro</option>
                     <option value="nav:sec-verificador-precios">Abrir Verificador de Precios (Modo Salón)</option>
                     <option value="nav:sec-perfil-usuario">Abrir Perfil de Usuario</option>
-                    <option value="nav:sec-menu-fondos">Abrir Módulo de Caja y Bancos</option>
-                    <option value="nav:sec-stock-valorizado">Abrir Stock Valorizado (Caja y Bancos)</option>
+                    <option value="nav:sec-menu-fondos">Abrir Módulo de Fondos</option>
+                    <option value="nav:sec-stock-valorizado">Abrir Stock Valorizado (Fondos)</option>
                     <option value="nav:sec-menu-estadisticas">Abrir Módulo de Estadísticas</option>
                   </optgroup>
-                  <optgroup label="Facturación Electrónica y Cajas">
+                  <optgroup label="Facturación Electrónica ARCA y Cajas">
                     <option value="caja:caja1">Abrir Caja 1 (Club Fidel / Facturación)</option>
                     <option value="caja:caja2">Abrir Caja 2 (Club Fidel / Facturación)</option>
                     <option value="caja:caja3">Abrir Caja 3 (Club Fidel / Facturación)</option>
                     <option value="nav:sec-caja-central">Abrir Caja Central (Cierres de Caja)</option>
                     <option value="nav:sec-comprobantes-emitidos">Abrir Comprobantes Emitidos</option>
-                    <option value="nav:sec-menu-facturacion">Menú Facturación Electrónica</option>
+                    <option value="nav:sec-menu-facturacion">Menú Facturación Electrónica ARCA</option>
                     <option value="pos:emitir">Emitir / Aceptar Comprobante en Caja POS</option>
                     <option value="pos:focus-code">Ir a 1° Línea Código / Lector en Caja POS</option>
                     <option value="pos:toggle-interno">Alternar Comprobante Interno / Factura ARCA en POS</option>
@@ -11734,6 +10679,9 @@
                     <option value="nav:sec-config-precios">Configuraciones de Precios</option>
                     <option value="nav:sec-abm-marcas">ABM Marca (Alta, Baja y Modificación)</option>
                     <option value="nav:sec-abm-rubros">ABM Rubro (Alta, Baja y Modificación)</option>
+                    <option value="nav:sec-menu-factura-proveedor">Factura Proveedor PDF/JPG (Menú de Submódulos)</option>
+                    <option value="nav:sec-factura-proveedor-stock">Factura Proveedor · Solo actualiza Stock</option>
+                    <option value="nav:sec-factura-proveedor">Factura Proveedor · Actualiza Stock y Precios</option>
                     <option value="nav:sec-control-stock">Control de Stock</option>
                     <option value="nav:sec-stock-negativo">Stock Negativo (Listado y Corrección)</option>
                     <option value="nav:sec-precios-gondola">Precios en Góndola</option>
@@ -11745,9 +10693,6 @@
                     <option value="modal:nuevo-cliente">Crear Nuevo Cliente</option>
                     <option value="nav:sec-cuentas-corrientes">Cuentas Corrientes Unificadas</option>
                     <option value="nav:sec-proveedores">Padrón de Proveedores</option>
-                    <option value="nav:sec-menu-factura-proveedor">Factura Proveedor PDF/JPG (Menú de Submódulos)</option>
-                    <option value="nav:sec-factura-proveedor-stock">Factura Proveedor · Solo actualiza Stock</option>
-                    <option value="nav:sec-factura-proveedor">Factura Proveedor · Actualiza Stock y Precios</option>
                     <option value="nav:sec-factura-carga-rapida">Factura carga rápida (Proveedores)</option>
                     <option value="nav:sec-pedidos-proveedores">Pedidos a Proveedores</option>
                     <option value="modal:nuevo-proveedor">Crear Nuevo Proveedor</option>
@@ -12219,7 +11164,7 @@
           </div>
         </div>
 
-        <div class="est-stack-1col" style="display:grid; grid-template-columns:1fr; gap:1.15rem; margin-block-end:1.15rem;">
+        <div class="fid-ops-2col" style="margin-block-end:1.1rem;">
           <fieldset class="erp-fieldset">
             <legend class="erp-legend">Evolución de Facturación y Promedio Diario</legend>
             <div class="est-chart-toolbar">
@@ -12236,7 +11181,7 @@
               </div>
             </div>
             <div class="est-canvas-wrap">
-              <canvas id="canvas-est-fact-evolucion" width="1150" height="320" style="height:320px;"></canvas>
+              <canvas id="canvas-est-fact-evolucion" width="760" height="320"></canvas>
             </div>
           </fieldset>
 
@@ -12250,12 +11195,12 @@
               </div>
             </div>
             <div class="est-canvas-wrap">
-              <canvas id="canvas-est-fact-pv" width="1150" height="320" style="height:320px;"></canvas>
+              <canvas id="canvas-est-fact-pv" width="640" height="320"></canvas>
             </div>
           </fieldset>
         </div>
 
-        <div class="est-stack-1col" style="display:grid; grid-template-columns:1fr; gap:1.15rem;">
+        <div class="fid-ops-2col">
           <fieldset class="erp-fieldset">
             <legend class="erp-legend">Promedio Diario y Totales por Punto de Venta</legend>
             <div tabindex="0" role="region" aria-label="Promedio diario por Punto de Venta" class="table-wrapper">
@@ -12450,11 +11395,6 @@
             <span class="kpi-label">📱 Pago con QR</span>
             <strong id="est-kpi-mp-qr" class="kpi-value">$ 0,00</strong>
             <span id="est-kpi-mp-qr-sub" class="kpi-sub">0% del total</span>
-          </div>
-          <div class="kpi-box">
-            <span class="kpi-label">🏦 Transferencia</span>
-            <strong id="est-kpi-mp-transferencia" class="kpi-value">$ 0,00</strong>
-            <span id="est-kpi-mp-transferencia-sub" class="kpi-sub">0% del total</span>
           </div>
           <div class="kpi-box kpi-box--gold">
             <span class="kpi-label">📒 Cuenta Corriente</span>
@@ -14016,11 +12956,11 @@
               <div class="form-group" style="margin:0;">
                 <label for="crm-rep-modulo" class="form-label">Módulo o Sector Relacionado *</label>
                 <select id="crm-rep-modulo" class="form-select" required>
-                  <option value="facturacion">Facturación Electrónica / Cajas</option>
+                  <option value="facturacion">Facturación Electrónica ARCA / Cajas</option>
                   <option value="articulos">Artículos, Stock y Precios</option>
                   <option value="clientes">Clientes y Cuentas Corrientes</option>
                   <option value="proveedores">Proveedores y Ventas</option>
-                  <option value="fondos">Caja y Bancos / Cierre de Caja</option>
+                  <option value="fondos">Fondos y Cierre de Caja</option>
                   <option value="carrito">Carrito Web / Tienda Online</option>
                   <option value="fidelizacion">Fidelización de Clientes (Club Fidel)</option>
                   <option value="whatsapp">WhatsApp Oficial</option>
@@ -14064,30 +13004,30 @@
               </div>
             </div>
 
-            <!-- Incorporación de Múltiples Capturas / Imágenes (JPG, PNG) o PDF (Archivo, Arrastrar o CTRL+V) -->
+            <!-- Incorporación de Captura de Pantalla (Archivo, Pegar con CTRL+V o Arrastrar) -->
             <div class="form-group" style="margin-block-end:1rem;">
-              <label class="form-label">📎 Adjuntar Capturas de Pantalla, Imágenes (JPG / PNG) o PDF (Opcional · Múltiples archivos, Arrastrar o Pegar con CTRL + V)</label>
+              <label class="form-label">📷 Incorporar Captura de Pantalla (Opcional · Seleccionar archivo, Arrastrar o Pegar con CTRL + V)</label>
               <div
                 id="crm-rep-dropzone"
                 style="border:2px dashed var(--brand-gold); border-radius:var(--radius-md); padding:1rem; background:var(--surface-elevated); display:flex; flex-direction:column; gap:0.75rem; align-items:center; justify-content:center; text-align:center; transition:border-color 0.2s, background 0.2s;"
               >
-                <input type="file" id="crm-rep-file-input" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.pdf" multiple hidden>
+                <input type="file" id="crm-rep-file-input" accept="image/*" hidden>
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.65rem;">
                   <button type="button" id="btn-crm-rep-select-img" class="btn-secondary btn-sm" style="width:auto; font-weight:700;">
-                    📎 Seleccionar Imágenes (JPG / PNG) o PDF
+                    🖼️ Seleccionar Captura de Pantalla (Imagen)
                   </button>
                   <span style="font-size:0.82rem; color:var(--text-secondary);">
-                    Podés adjuntar <strong>varios archivos</strong> (hasta 8) o presionar <strong>CTRL + V</strong> para ir sumando capturas
+                    o presioná <strong>CTRL + V</strong> en esta pantalla para pegar una captura del portapapeles
                   </span>
                 </div>
-                <div id="crm-rep-preview-wrap" hidden style="width:100%; background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:0.75rem; display:flex; flex-direction:column; gap:0.65rem;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:0.5rem; flex-wrap:wrap;">
-                    <span id="crm-rep-preview-info" style="font-size:0.78rem; color:var(--text-secondary); font-weight:700;">0 archivos adjuntos listos para enviar</span>
+                <div id="crm-rep-preview-wrap" hidden style="width:100%; max-width:560px; background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:0.65rem; display:flex; flex-direction:column; align-items:center; gap:0.5rem;">
+                  <img id="crm-rep-preview-img" src="" alt="Vista previa de captura de pantalla" style="max-width:100%; max-height:240px; object-fit:contain; border-radius:6px; cursor:pointer;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:0.5rem;">
+                    <span id="crm-rep-preview-info" style="font-size:0.76rem; color:var(--text-secondary); font-weight:600;">Captura adjunta lista para enviar</span>
                     <button type="button" id="btn-crm-rep-clear-img" class="btn-danger btn-sm" style="width:auto;">
-                      ✕ Quitar Todos
+                      ✕ Quitar Captura
                     </button>
                   </div>
-                  <div id="crm-rep-attachments-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:0.65rem; width:100%;"></div>
                 </div>
               </div>
             </div>
@@ -14103,37 +13043,37 @@
           </form>
         </fieldset>
 
-        <!-- Historial de Reportes Enviados por el Equipo y Estado de Seguimiento CRM -->
-        <div class="table-card" style="width:100%;">
+        <!-- Historial de Reportes Enviados por el Usuario y Estado de Seguimiento CRM -->
+        <div class="table-card">
           <div style="padding:0.9rem 1.1rem; border-block-end:1px solid var(--border-subtle); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.6rem;">
             <div>
-              <h3 style="margin:0; font-size:1rem;">📋 Seguimiento de Reportes del Equipo (Estado en CRM)</h3>
+              <h3 style="margin:0; font-size:1rem;">📋 Seguimiento de Mis Reportes Enviados (Estado en CRM)</h3>
               <p style="margin:0.15rem 0 0; font-size:0.8rem; color:var(--text-secondary);">
-                Visualizá los reportes generados por tu equipo en los módulos habilitados para tu usuario y el estado de resolución en tiempo real.
+                Consultá el estado de resolución y las respuestas del Administrador General sobre tus reportes.
               </p>
             </div>
             <span id="crm-my-reports-count-badge" class="badge badge--gold">0 reportes</span>
           </div>
-          <div class="table-scroll" style="width:100%; overflow-x:auto;">
-            <table class="erp-table" aria-label="Reportes de mejoras del equipo" style="width:100%; border-collapse:collapse;">
+          <div class="table-scroll">
+            <table class="erp-table" aria-label="Mis reportes de mejoras enviados">
               <thead>
                 <tr>
-                  <th style="width:14%;">Ticket / Fecha</th>
-                  <th style="width:15%;">Tipo / Prioridad</th>
-                  <th style="width:15%;">Módulo</th>
-                  <th style="width:28%;">Asunto</th>
-                  <th class="text-center" style="width:15%;">Estado del Ticket</th>
-                  <th class="text-center" style="width:13%;">Ficha</th>
+                  <th>Ticket / Fecha y Hora</th>
+                  <th>Tipo / Prioridad</th>
+                  <th>Módulo</th>
+                  <th>Asunto y Descripción</th>
+                  <th class="text-center">Captura</th>
+                  <th class="text-center">Estado CRM</th>
+                  <th>Respuesta Administrador General</th>
                 </tr>
               </thead>
               <tbody id="crm-my-reports-tbody">
                 <tr>
-                  <td colspan="6" class="empty-state">Todavía no hay reportes registrados en tu equipo.</td>
+                  <td colspan="7" class="empty-state">Todavía no enviaste reportes desde este usuario.</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <div id="crm-my-reports-pagination" style="display:none; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; padding:0.75rem 1.1rem; border-top:1px solid var(--border-subtle); font-size:0.82rem;"></div>
         </div>
       </section>
 
@@ -14240,19 +13180,19 @@
         </div>
 
         <!-- Tabla Principal del CRM -->
-        <div class="table-card" style="width:100%;">
-          <div class="table-scroll" style="width:100%; overflow-x:auto;">
-            <table class="erp-table crm-compact-table" aria-label="Listado general de reportes CRM" style="width:100%; border-collapse:collapse;">
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="erp-table" aria-label="Listado general de reportes CRM">
               <thead>
                 <tr>
-                  <th style="width:8%;">Ticket</th>
-                  <th style="width:12%;">Fecha y Hora</th>
-                  <th style="width:20%;">Usuario / Sucursal</th>
-                  <th style="width:16%;">Tipo</th>
-                  <th style="width:8%;">Prioridad</th>
-                  <th style="width:13%;">Módulo</th>
-                  <th style="width:13%;">Estado</th>
-                  <th class="text-center" style="width:10%;">Ver</th>
+                  <th>Ticket / Fecha y Hora</th>
+                  <th>Usuario / Sucursal</th>
+                  <th>Tipo / Prioridad</th>
+                  <th>Módulo</th>
+                  <th>Problema, Necesidad o Mejora Reportada</th>
+                  <th class="text-center">Captura</th>
+                  <th class="text-center">Estado y Gestión CRM</th>
+                  <th class="text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody id="crm-admin-tbody">
@@ -14262,131 +13202,32 @@
               </tbody>
             </table>
           </div>
-          <div id="crm-admin-pagination" style="display:none; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; padding:0.75rem 1.1rem; border-top:1px solid var(--border-subtle); font-size:0.82rem;"></div>
         </div>
       </section>
 
     </div>
   </div>
 
-  <!-- MODAL NATIVO (<dialog>): GESTIÓN COMPLETA DE TICKET CRM Y VISOR DE CAPTURA DE PANTALLA -->
+  <!-- MODAL NATIVO (<dialog>): VISOR DE CAPTURA DE PANTALLA Y GESTIÓN DE TICKET CRM -->
   <dialog id="crm-screenshot-dialog" class="erp-dialog" aria-labelledby="crm-screenshot-dialog-title" style="max-width:860px; width:95%;">
     <div class="dialog-form">
       <header class="dialog-header">
         <div class="dialog-title-wrap">
           <span id="crm-dialog-badge" class="badge badge--gold">CRM</span>
-          <h2 id="crm-screenshot-dialog-title">Detalle y Gestión de Reporte CRM</h2>
+          <h2 id="crm-screenshot-dialog-title">Detalle de Reporte y Captura de Pantalla</h2>
         </div>
         <button type="button" id="btn-close-crm-dialog" class="btn-icon-close" aria-label="Cerrar ventana">✕</button>
       </header>
-      <div class="dialog-body" style="display:flex; flex-direction:column; gap:1rem; max-height:74vh; overflow-y:auto;">
-        <div id="crm-dialog-meta" style="display:flex; flex-wrap:wrap; gap:0.5rem 0.9rem; align-items:center; font-size:0.84rem; color:var(--text-secondary); padding:0.7rem 0.85rem; border-radius:var(--radius-sm); background:var(--surface-elevated); border:1px solid var(--border-subtle);"></div>
-
-        <div>
-          <div style="font-size:0.76rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-secondary); margin-bottom:0.35rem;">
-            Problema, Necesidad o Mejora Reportada
-          </div>
-          <div id="crm-dialog-desc" style="padding:0.9rem; border-radius:var(--radius-sm); background:var(--surface-elevated); border:1px solid var(--border-subtle); white-space:pre-wrap; font-size:0.92rem; line-height:1.45;"></div>
-        </div>
-
-        <div id="crm-dialog-img-wrap" hidden style="display:flex; flex-direction:column; gap:0.55rem;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
-            <div id="crm-dialog-attachments-label" style="font-size:0.76rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-secondary);">
-              Capturas y Archivos Adjuntos
-            </div>
-            <div id="crm-dialog-img-toolbar" style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
-              <button type="button" id="btn-crm-img-zoom" class="btn-secondary" style="width:auto; padding:0.28rem 0.65rem; font-size:0.76rem; font-weight:700; display:inline-flex; align-items:center; gap:0.35rem;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-                Ampliar
-              </button>
-              <button type="button" id="btn-crm-img-open-tab" class="btn-secondary" style="width:auto; padding:0.28rem 0.65rem; font-size:0.76rem; font-weight:700; display:inline-flex; align-items:center; gap:0.35rem;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                Abrir en pestaña
-              </button>
-              <button type="button" id="btn-crm-img-download" class="btn-secondary" style="width:auto; padding:0.28rem 0.65rem; font-size:0.76rem; font-weight:700; display:inline-flex; align-items:center; gap:0.35rem;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Descargar
-              </button>
-            </div>
-          </div>
-          <div id="crm-dialog-img-stage" style="text-align:center; background:#0f172a; padding:0.75rem; border-radius:var(--radius-md); position:relative;">
-            <img id="crm-dialog-img" src="" alt="Captura de pantalla del reporte" title="Clic para ampliar a pantalla completa" style="max-width:100%; max-height:52vh; object-fit:contain; border-radius:6px; cursor:zoom-in; transition:opacity 0.15s ease;">
-            <div id="crm-dialog-img-caption" style="margin-top:0.45rem; font-size:0.73rem; color:rgba(226,232,240,0.78);">
-              Hacé clic sobre la captura para verla en pantalla completa con zoom
-            </div>
-          </div>
-          <div id="crm-dialog-thumbs" hidden style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;"></div>
-          <div id="crm-dialog-pdf-list" hidden style="display:flex; flex-direction:column; gap:0.45rem;"></div>
-        </div>
-        <div id="crm-dialog-no-img" hidden style="font-size:0.82rem; color:var(--text-secondary); font-style:italic;">
-          📷 Este reporte no incluye capturas ni archivos adjuntos.
-        </div>
-
-        <!-- Panel de Edición, Estado y Respuesta (solo modo Administración CRM) -->
-        <div id="crm-dialog-admin-panel" hidden style="display:flex; flex-direction:column; gap:0.75rem; padding:1rem; border-radius:var(--radius-md); background:var(--surface-elevated); border:1px solid var(--border-subtle);">
-          <div style="font-size:0.82rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-primary);">
-            ⚙️ Estado y Gestión CRM
-          </div>
-          <div id="crm-dialog-ag-status" hidden style="font-size:0.78rem; font-weight:700; border-radius:6px; padding:0.45rem 0.7rem; color:#0f766e; background:rgba(20,184,166,0.12); border:1px solid rgba(20,184,166,0.35);"></div>
-          <div class="form-group" style="margin:0;">
-            <label for="crm-dialog-estado-sel" class="form-label">Estado del Ticket</label>
-            <select id="crm-dialog-estado-sel" class="form-select" style="font-weight:700;">
-              <option value="PENDIENTE">🟠 PENDIENTE / NUEVO</option>
-              <option value="EN_PROCESO">🔵 EN ANÁLISIS / DESARROLLO</option>
-              <option value="RESUELTO">🟢 RESUELTO / IMPLEMENTADO</option>
-              <option value="DESCARTADO">⚪ DESCARTADO / CERRADO</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label for="crm-dialog-resp-inp" class="form-label">Respuesta / Nota de Resolución para el Usuario</label>
-            <textarea id="crm-dialog-resp-inp" class="form-input" rows="4" placeholder="Escribir respuesta o nota de resolución para el usuario..."></textarea>
-          </div>
-          <div id="crm-dialog-confirm-status" hidden style="font-size:0.78rem; font-weight:700; border-radius:6px; padding:0.4rem 0.65rem;"></div>
+      <div class="dialog-body" style="display:flex; flex-direction:column; gap:0.9rem;">
+        <div id="crm-dialog-meta" style="font-size:0.86rem; color:var(--text-secondary);"></div>
+        <div id="crm-dialog-desc" style="padding:0.85rem; border-radius:var(--radius-sm); background:var(--surface-elevated); border:1px solid var(--border-subtle); white-space:pre-wrap; font-size:0.92rem;"></div>
+        <div id="crm-dialog-img-wrap" hidden style="text-align:center; background:#0f172a; padding:0.75rem; border-radius:var(--radius-md);">
+          <img id="crm-dialog-img" src="" alt="Captura de pantalla del reporte" style="max-width:100%; max-height:62vh; object-fit:contain; border-radius:6px;">
         </div>
       </div>
-      <footer class="dialog-footer" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; flex-wrap:wrap;">
-        <div>
-          <button type="button" id="btn-crm-dialog-delete" class="btn-danger" hidden style="width:auto;">
-            🗑️ Eliminar Ticket
-          </button>
-        </div>
-        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
-          <button type="button" id="btn-crm-dialog-antigravity" class="btn-secondary" hidden style="width:auto; font-weight:800; background:#112D3A; color:#56D7A1; border:1px solid #1e4b5f; display:inline-flex; align-items:center; gap:0.45rem;" title="Encola este ticket con su captura para Antigravity y copia el prompt estructurado">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-            Enviar a Antigravity
-          </button>
-          <button type="button" id="btn-close-crm-dialog-footer" class="btn-secondary" style="width:auto;">Cerrar</button>
-          <button type="button" id="btn-crm-dialog-save" class="btn-primary" hidden style="width:auto; font-weight:800;">
-            💾 Guardar Gestión
-          </button>
-        </div>
+      <footer class="dialog-footer">
+        <button type="button" id="btn-close-crm-dialog-footer" class="btn-secondary">Cerrar</button>
       </footer>
-    </div>
-  </dialog>
-
-  <!-- VISOR PANTALLA COMPLETA (LIGHTBOX) DE CAPTURA ADJUNTA CRM -->
-  <dialog id="crm-lightbox-dialog" class="erp-dialog" aria-labelledby="crm-lightbox-title" style="max-width:96vw; width:96vw; max-height:94vh; height:92vh; padding:0; background:#0b1220; color:#f8fafc; border:1px solid rgba(148,163,184,0.28); border-radius:14px; overflow:hidden;">
-    <div style="display:flex; flex-direction:column; width:100%; height:100%;">
-      <header style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.7rem 1rem; background:#0f172a; border-bottom:1px solid rgba(148,163,184,0.2); flex-wrap:wrap;">
-        <div id="crm-lightbox-title" style="font-size:0.9rem; font-weight:800; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:45vw;">
-          Captura de Pantalla
-        </div>
-        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
-          <button type="button" id="btn-crm-lb-prev" class="btn-secondary" hidden style="width:auto; padding:0.28rem 0.6rem; font-size:0.78rem; background:#1e293b; color:#f8fafc; border-color:#334155;" title="Imagen anterior">‹ Anterior</button>
-          <span id="crm-lb-counter" hidden style="font-size:0.76rem; font-weight:700; color:#cbd5e1; padding:0 0.25rem;">1 / 1</span>
-          <button type="button" id="btn-crm-lb-next" class="btn-secondary" hidden style="width:auto; padding:0.28rem 0.6rem; font-size:0.78rem; background:#1e293b; color:#f8fafc; border-color:#334155;" title="Imagen siguiente">Siguiente ›</button>
-          <button type="button" id="btn-crm-lb-zoom-out" class="btn-secondary" style="width:auto; padding:0.28rem 0.6rem; font-size:0.78rem; background:#1e293b; color:#f8fafc; border-color:#334155;" title="Alejar">−</button>
-          <span id="crm-lb-zoom-label" style="font-size:0.76rem; font-weight:700; min-width:52px; text-align:center; color:#cbd5e1;">Ajustar</span>
-          <button type="button" id="btn-crm-lb-zoom-in" class="btn-secondary" style="width:auto; padding:0.28rem 0.6rem; font-size:0.78rem; background:#1e293b; color:#f8fafc; border-color:#334155;" title="Acercar">+</button>
-          <button type="button" id="btn-crm-lb-reset" class="btn-secondary" style="width:auto; padding:0.28rem 0.6rem; font-size:0.76rem; background:#1e293b; color:#f8fafc; border-color:#334155;">Ajustar</button>
-          <button type="button" id="btn-crm-lb-open-tab" class="btn-secondary" style="width:auto; padding:0.28rem 0.65rem; font-size:0.76rem; background:#1e293b; color:#f8fafc; border-color:#334155;">Abrir en pestaña</button>
-          <button type="button" id="btn-crm-lb-download" class="btn-secondary" style="width:auto; padding:0.28rem 0.65rem; font-size:0.76rem; background:#1e293b; color:#f8fafc; border-color:#334155;">Descargar</button>
-          <button type="button" id="btn-crm-lb-close" class="btn-icon-close" aria-label="Cerrar visor" style="background:#1e293b; color:#f8fafc; border:1px solid #334155;">✕</button>
-        </div>
-      </header>
-      <div id="crm-lightbox-stage" style="flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:1rem; background:#020617;">
-        <img id="crm-lightbox-img" src="" alt="Captura ampliada del ticket CRM" style="max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; box-shadow:0 16px 40px rgba(0,0,0,0.55); cursor:zoom-in; transition:width 0.15s ease;">
-      </div>
     </div>
   </dialog>
 
@@ -14403,10 +13244,10 @@
           >
           <div class="dialog-title-wrap" style="min-width:0;">
             <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
-              <span class="badge badge--gold">📩 INFORME DEL PROGRAMADOR</span>
+              <span class="badge badge--gold">📩 INFORME DEL PROGRAMADOR · CRM</span>
               <span id="crm-res-queue-badge" class="badge" style="font-size:0.72rem;" hidden>1 de 1</span>
             </div>
-            <h2 id="crm-res-dialog-title" style="margin-top:0.2rem; font-size:1.08rem;">Reporte resuelto</h2>
+            <h2 id="crm-res-dialog-title" style="margin-top:0.2rem; font-size:1.08rem;">Novedades sobre tu Reporte de Mejora</h2>
           </div>
         </div>
       </header>
@@ -14438,56 +13279,17 @@
           </div>
           <div id="crm-res-programmer-msg" style="font-size:0.95rem; line-height:1.5; color:var(--text-primary); white-space:pre-wrap; font-weight:600;">—</div>
         </div>
-
-        <div style="padding:0.7rem 0.9rem; border-radius:var(--radius-sm); background:var(--surface-elevated); border:1px dashed var(--border-subtle); font-size:0.8rem; line-height:1.45; color:var(--text-secondary);">
-          Si esta solución no ha dado solución a tu error, o si la implementación no ha sido de tu agrado, puedes ir por CRM y reabrir el Ticket solicitando una revisión
-        </div>
       </div>
 
       <footer class="dialog-footer" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem;">
         <span style="font-size:0.78rem; color:var(--text-secondary);">
           Confirmá la lectura para registrar que recibiste el informe.
         </span>
-        <button type="button" id="btn-crm-confirm-user-notif" class="btn-primary" style="width:auto; min-width:200px; font-weight:800;">
-          Confirmar Lectura
+        <button type="button" id="btn-crm-confirm-user-notif" class="btn-primary" style="width:auto; min-width:240px; font-weight:800;">
+          ✅ Confirmar Lectura / Entendido
         </button>
       </footer>
     </div>
-  </dialog>
-
-  <!-- MODAL NATIVO (<dialog>): REABRIR TICKET CRM POR PARTE DEL USUARIO -->
-  <dialog id="crm-reopen-dialog" class="erp-dialog" aria-labelledby="crm-reopen-dialog-title" style="max-width:560px; width:94%;">
-    <form id="crm-reopen-form" class="dialog-form" novalidate>
-      <header class="dialog-header">
-        <div class="dialog-title-wrap">
-          <span class="badge badge--gold">🔄 REABRIR TICKET</span>
-          <h2 id="crm-reopen-dialog-title" style="margin-top:0.2rem; font-size:1.05rem;">Solicitar revisión del ticket</h2>
-        </div>
-        <button type="button" id="btn-close-crm-reopen" class="btn-icon-close" aria-label="Cerrar">✕</button>
-      </header>
-      <div class="dialog-body" style="display:flex; flex-direction:column; gap:0.8rem;">
-        <div style="padding:0.65rem 0.85rem; border-radius:var(--radius-sm); background:var(--surface-elevated); border:1px solid var(--border-subtle); font-size:0.84rem;">
-          <strong id="crm-reopen-ticket-code" style="color:var(--brand-gold);">CRM-0001</strong>
-          <span> · </span>
-          <strong id="crm-reopen-ticket-title">—</strong>
-        </div>
-        <div class="form-field">
-          <label for="crm-reopen-motivo" style="font-weight:700; font-size:0.84rem;">¿Por qué solicitás reabrir este caso?</label>
-          <textarea
-            id="crm-reopen-motivo"
-            class="form-input"
-            rows="4"
-            required
-            placeholder="Contanos si el error persiste o qué ajuste necesitás en la implementación..."
-            style="resize:vertical; min-height:92px;"
-          ></textarea>
-        </div>
-      </div>
-      <footer class="dialog-footer" style="justify-content:flex-end; gap:0.55rem;">
-        <button type="button" id="btn-cancel-crm-reopen" class="btn-secondary" style="width:auto;">Cancelar</button>
-        <button type="submit" id="btn-submit-crm-reopen" class="btn-primary" style="width:auto; font-weight:800;">🔄 Confirmar Reapertura</button>
-      </footer>
-    </form>
   </dialog>
 
   <!-- ====================================================================
@@ -14562,7 +13364,7 @@
                     type="text"
                     id="art-nombre"
                     name="nombre"
-                    class="form-input uppercase-input"
+                    class="form-input"
                     placeholder="Ej: TERMA AMARGO SERRANO CERO X 1.35 LT"
                     required
                   >
@@ -14582,14 +13384,7 @@
                   <label for="art-marca" class="form-label">Marca</label>
                   <div class="geo-select-group">
                     <select id="art-marca" class="form-select"></select>
-                    <button
-                      type="button"
-                      id="btn-add-marca-art"
-                      class="btn-geo-plus btn-abm-marca-trigger"
-                      title="Abrir ABM de Marca para dar de alta, buscar o reactivar una marca sin perder esta ficha"
-                    >
-                      🏷️ ABM
-                    </button>
+                    <button type="button" id="btn-add-marca-art" class="btn-geo-plus" title="Dar de alta una nueva marca">+</button>
                   </div>
                 </div>
 
@@ -14703,9 +13498,6 @@
                   <span>Aplicar Configuración de Precios:</span>
                 </label>
                 <select id="art-config-precio" class="form-select" style="flex:1;"></select>
-              </div>
-              <div id="art-precio-sugerido-banner" hidden style="margin:0.55rem 0 0.75rem; padding:0.6rem 0.85rem; border-radius:10px; background:rgba(14,165,233,0.1); border:1px solid rgba(14,165,233,0.45); color:#0c4a6e; font-size:0.82rem; font-weight:700; line-height:1.45;">
-                🔄 <strong>Modo Precios Sugeridos (Cálculo Invertido):</strong> ingresá el <strong>Precio Final Minorista (Público)</strong> y el sistema calculará automáticamente el <strong>Costo de Compra</strong> (Público ÷ (1 + % Minorista)) y el <strong>Precio Mayorista</strong> sobre ese costo.
               </div>
 
               <!-- Dos Listas: Minorista y Mayorista -->
@@ -14879,24 +13671,13 @@
           </span>
         </div>
 
-        <div class="form-group" style="margin-bottom:0.9rem;">
-          <label for="new-cfg-modo-calculo" class="form-label">Modo de Cálculo de Precios *</label>
-          <select id="new-cfg-modo-calculo" class="form-select">
-            <option value="costo">Normal · Desde Costo de Compra (Costo → Minorista y Mayorista)</option>
-            <option value="precio_sugerido">🔄 Precios Sugeridos · Cálculo Invertido (Público Minorista → Costo y Mayorista)</option>
-          </select>
-          <span id="new-cfg-modo-hint" class="field-hint" style="display:block; margin-top:0.35rem;">
-            A partir del Precio de Costo calcula automáticamente Minorista y Mayorista sumando cada margen.
-          </span>
-        </div>
-
         <div class="form-row form-row--2col">
           <div class="form-group">
-            <label for="new-cfg-margen-min" id="lbl-new-cfg-margen-min" class="form-label">% Margen Minorista *</label>
+            <label for="new-cfg-margen-min" class="form-label">% Margen Minorista *</label>
             <input type="number" id="new-cfg-margen-min" class="form-input" step="0.01" value="49" required>
           </div>
           <div class="form-group">
-            <label for="new-cfg-margen-may" id="lbl-new-cfg-margen-may" class="form-label">% Margen Mayorista *</label>
+            <label for="new-cfg-margen-may" class="form-label">% Margen Mayorista *</label>
             <input type="number" id="new-cfg-margen-may" class="form-input" step="0.01" value="18" required>
           </div>
         </div>
@@ -15219,12 +14000,10 @@
                   <input
                     type="email"
                     id="cli-email"
-                    class="form-input lowercase-input"
+                    class="form-input uppercase-input"
                     autocomplete="email"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    spellcheck="false"
-                    placeholder="cliente@correo.com.ar"
+                    autocapitalize="characters"
+                    placeholder="CLIENTE@CORREO.COM.AR"
                   >
                 </div>
 
@@ -15929,12 +14708,10 @@
                     <input
                       type="email"
                       id="prov-email"
-                      class="form-input lowercase-input"
+                      class="form-input uppercase-input"
                       autocomplete="email"
-                      autocapitalize="off"
-                      autocorrect="off"
-                      spellcheck="false"
-                      placeholder="proveedor@correo.com.ar"
+                      autocapitalize="characters"
+                      placeholder="PROVEEDOR@CORREO.COM.AR"
                     >
                   </div>
 
@@ -16596,11 +15373,12 @@
             <thead>
               <tr>
                 <th scope="col">Fecha / Hora</th>
+                <th scope="col">Comprobante</th>
                 <th scope="col">N° Comprobante</th>
-                <th scope="col" class="num-col">Debe ($)</th>
-                <th scope="col" class="num-col">Haber ($)</th>
-                <th scope="col" class="num-col">Pendiente Comprob.</th>
-                <th scope="col" class="num-col">Saldo Acumulado ($)</th>
+                <th scope="col">Debe ($)</th>
+                <th scope="col">Haber ($)</th>
+                <th scope="col">Pendiente Comprob.</th>
+                <th scope="col">Saldo Acumulado ($)</th>
               </tr>
             </thead>
             <tbody id="ctacte-movs-tbody"></tbody>
@@ -16731,7 +15509,7 @@
                 </div>
                 <div class="form-group">
                   <label for="reg-email" class="form-label"><span class="required-mark">*</span> E-mail</label>
-                  <input type="email" id="reg-email" class="form-input lowercase-input" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="cliente@correo.com" required>
+                  <input type="email" id="reg-email" class="form-input uppercase-input" placeholder="CLIENTE@CORREO.COM" required>
                 </div>
               </div>
             </fieldset>
@@ -17356,19 +16134,6 @@
           </fieldset>
         </div>
 
-        <!-- Selector y Estado de Grupo de Afinidad en el Cobro -->
-        <div id="pos-pay-afinidad-box" style="margin-bottom:0.85rem; padding:0.65rem 0.85rem; border:1px solid rgba(212,160,23,0.4); border-radius:10px; background:rgba(212,160,23,0.07);" hidden>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:0.55rem; flex:1; min-width:220px;">
-              <label for="pos-pay-grupo-afinidad" style="font-weight:800; font-size:0.84rem; white-space:nowrap;">👥 Grupo Afinidad:</label>
-              <select id="pos-pay-grupo-afinidad" class="form-select" style="padding:0.35rem 0.6rem; font-size:0.85rem; flex:1;">
-                <option value="">Sin Grupo de Afinidad</option>
-              </select>
-            </div>
-            <div id="pos-pay-afinidad-status" style="font-size:0.82rem; font-weight:700;"></div>
-          </div>
-        </div>
-
         <!-- Selección Predictiva de Medio de Pago (Botones de Radio Visibles) -->
         <fieldset class="pos-pay-fieldset">
           <legend class="pos-pay-section-title">1. Medio de Cobro</legend>
@@ -17439,6 +16204,7 @@
                 enterkeyhint="done"
                 autofocus
               >
+              <div id="pos-pay-quick-bills" class="pos-pay-quick-bills" aria-label="Importes rápidos sugeridos"></div>
             </div>
 
             <div id="pos-pay-vuelto-box" class="pos-pay-vuelto-card" aria-live="polite">
@@ -17505,6 +16271,9 @@
                 <span>Terminal Posnet PayWay</span>
               </div>
             </label>
+          </div>
+          <div id="pos-pay-posnet-summary" class="pos-pay-posnet-summary" aria-live="polite">
+            Se enviarán $ 0,00 a Posnet Mercado Pago.
           </div>
 
           <!-- Barra de Integración Directa Mercado Pago Point Smart (Caja 1 y Caja 2 activas) -->
@@ -17604,7 +16373,7 @@
         <fieldset id="pos-pay-transferencia-panel" class="pos-pay-fieldset pos-pay-posnet-panel" hidden>
           <legend class="pos-pay-section-title">2. Seleccionar Cuenta Bancaria / Billetera de Destino</legend>
           <div class="form-group" style="margin:0;">
-            <label for="pos-pay-banco-select" class="form-label" style="font-size:0.82rem;">Cuenta creada en Caja y Bancos donde ingresa la transferencia</label>
+            <label for="pos-pay-banco-select" class="form-label" style="font-size:0.82rem;">Cuenta creada en Fondos donde ingresa la transferencia</label>
             <select id="pos-pay-banco-select" class="form-select" style="font-weight:700;"></select>
           </div>
           <div id="pos-pay-banco-summary" class="pos-pay-posnet-summary" aria-live="polite" style="margin-block-start:0.55rem;">
@@ -17672,9 +16441,6 @@
       </div>
 
       <footer class="dialog-footer pos-ticket-footer">
-        <button type="button" id="btn-save-pos-ticket-pdf" class="btn-secondary" style="width:auto;">
-          📄 Guardar PDF
-        </button>
         <button type="button" id="btn-print-pos-ticket" class="btn-primary" style="width:auto; min-inline-size:240px;" autofocus>
           🖨️ Imprimir Comprobante (Enter)
         </button>
@@ -18348,9 +17114,6 @@
           <button type="button" id="btn-edit-cierre-det" class="btn-secondary" style="width:auto; font-weight:700;">
             ✏️ Editar Planilla
           </button>
-          <button type="button" id="btn-retiros-cierre-det" class="btn-secondary" style="width:auto; font-weight:700; border-color:#b91c1c; color:#b91c1c;">
-            💸 Ver / Editar Retiros del Turno
-          </button>
           <button type="button" id="btn-confirm-cierre-det" class="btn-primary" style="width:auto; background:#15803d; border-color:#15803d; color:#fff;">
             ✅ Confirmar Recepción y Pasar Fondos a Caja
           </button>
@@ -18363,120 +17126,6 @@
         </div>
       </footer>
     </div>
-  </dialog>
-
-  <!-- ====================================================================
-       MODAL NATIVO (<dialog>): VER / EDITAR RETIROS DEL TURNO DE UNA PLANILLA
-       ==================================================================== -->
-  <dialog id="cierre-retiros-turno-dialog" class="erp-dialog cierre-caja-dialog" style="width:min(860px, 96vw); max-width:860px;" closedby="any" aria-labelledby="cierre-retiros-turno-title">
-    <form id="cierre-retiros-turno-form" class="dialog-form" novalidate>
-      <header class="dialog-header">
-        <div class="dialog-title-wrap">
-          <span class="badge badge--gold" id="cierre-retiros-turno-badge">AUDITORÍA DE RETIROS DEL TURNO</span>
-          <h2 id="cierre-retiros-turno-title">Retiros de Caja y Comprobantes del Turno</h2>
-        </div>
-        <button type="button" id="btn-close-cierre-retiros-top" class="btn-icon-close" aria-label="Cerrar auditoría de retiros">
-          ✕
-        </button>
-      </header>
-
-      <div class="dialog-body" style="display:flex; flex-direction:column; gap:0.95rem;">
-        <div id="cierre-retiros-ctacte-alert" hidden style="padding:0.75rem 0.95rem; border-radius:10px; border:1.5px solid #d97706; background:#fffbeb; color:#92400e; font-size:0.84rem; line-height:1.45;"></div>
-
-        <div class="filters-card" style="margin:0; padding:0.85rem;">
-          <h3 style="margin:0 0 0.5rem; font-size:0.9rem; font-weight:800;">1. Comprobantes de Retiro de Caja registrados en el sistema (Turno)</h3>
-          <div style="overflow-x:auto;">
-            <table class="cierre-classic-table" style="font-size:0.82rem; width:100%;">
-              <thead>
-                <tr>
-                  <th style="text-align:left;">Comprobante</th>
-                  <th style="text-align:left;">Fecha / Hora</th>
-                  <th style="text-align:left;">Destinatario</th>
-                  <th style="text-align:left;">Concepto</th>
-                  <th style="text-align:right;">Importe ($)</th>
-                </tr>
-              </thead>
-              <tbody id="cierre-retiros-turno-tbody"></tbody>
-              <tfoot>
-                <tr style="font-weight:800; background:#f8fafc;">
-                  <td colspan="4">TOTAL RETIROS REGISTRADOS EN SISTEMA</td>
-                  <td id="cierre-retiros-sistema-total" style="text-align:right; color:#b91c1c;">$ 0,00</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-
-        <div id="cierre-retiros-ctacte-box" class="filters-card" style="margin:0; padding:0.85rem;" hidden>
-          <h3 style="margin:0 0 0.5rem; font-size:0.9rem; font-weight:800; color:#334155;">2. Ventas en Cuenta Corriente del Turno (Informativo · No son Retiros de Efectivo)</h3>
-          <div style="overflow-x:auto;">
-            <table class="cierre-classic-table" style="font-size:0.82rem; width:100%;">
-              <thead>
-                <tr>
-                  <th style="text-align:left;">Comprobante</th>
-                  <th style="text-align:left;">Fecha / Hora</th>
-                  <th style="text-align:left;">Cliente</th>
-                  <th style="text-align:right;">Importe ($)</th>
-                </tr>
-              </thead>
-              <tbody id="cierre-retiros-ctacte-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div id="cierre-retiros-admin-edit-box" class="filters-card" style="margin:0; padding:0.9rem; border:1.5px solid rgba(185,28,28,0.35); background:#fffafa;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
-            <h3 style="margin:0; font-size:0.92rem; font-weight:800; color:#991b1b;">✏️ Corregir (-) Retiros de Caja en esta Planilla (Administrador)</h3>
-            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-              <button type="button" id="btn-cierre-retiros-use-sys" class="btn-secondary btn-sm" style="width:auto; font-weight:700;">
-                📋 Igualar a Retiros del Sistema
-              </button>
-              <button type="button" id="btn-cierre-retiros-set-zero" class="btn-secondary btn-sm" style="width:auto; font-weight:700;">
-                0️⃣ Poner en $ 0,00
-              </button>
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; align-items:end;">
-            <div class="form-group" style="margin:0;">
-              <label for="cierre-retiros-edit-val" class="form-label" style="font-weight:800;">Nuevo importe (-) Retiros de Caja ($)</label>
-              <input type="number" id="cierre-retiros-edit-val" class="form-input" step="0.01" min="0" value="0.00" style="font-weight:800; font-size:1.05rem; color:#b91c1c;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="cierre-retiros-edit-obs" class="form-label">Motivo / Observación de la corrección</label>
-              <input type="text" id="cierre-retiros-edit-obs" class="form-input uppercase-input" placeholder="EJ: CAJERO CARGÓ CTA. CTE. COMO RETIRO POR ERROR">
-            </div>
-          </div>
-
-          <div id="cierre-retiros-preview-box" style="margin-top:0.75rem; padding:0.7rem 0.9rem; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0.65rem; font-size:0.83rem;">
-            <div>
-              <span style="display:block; color:#64748b; font-size:0.75rem;">Esperado a Central (Nuevo)</span>
-              <strong id="cierre-retiros-prev-esperado" style="font-size:0.98rem;">$ 0,00</strong>
-            </div>
-            <div>
-              <span style="display:block; color:#64748b; font-size:0.75rem;">Arqueado a Central</span>
-              <strong id="cierre-retiros-prev-arqueado" style="font-size:0.98rem; color:#1e40af;">$ 0,00</strong>
-            </div>
-            <div>
-              <span style="display:block; color:#64748b; font-size:0.75rem;">Nueva Diferencia de Caja</span>
-              <strong id="cierre-retiros-prev-dif" style="font-size:0.98rem;">$ 0,00</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <footer class="dialog-footer" style="justify-content:space-between; flex-wrap:wrap; gap:0.6rem;">
-        <span class="field-hint" style="margin:0;">Al guardar, se recalcula automáticamente la Ecuación de Cierre y la Diferencia de Caja.</span>
-        <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
-          <button type="button" id="btn-cancel-cierre-retiros" class="btn-secondary" style="width:auto;">
-            Cerrar
-          </button>
-          <button type="submit" id="btn-save-cierre-retiros" class="btn-primary" style="width:auto; font-weight:800;">
-            💾 Guardar Retiros y Recalcular Planilla
-          </button>
-        </div>
-      </footer>
-    </form>
   </dialog>
 
   <!-- ====================================================================
@@ -18546,7 +17195,7 @@
           <div class="cierre-audit-card">
             <span>Efectivo Recontado a Caja</span>
             <strong id="central-edit-kpi-rendicion" style="color:#1e40af;">$ 0,00</strong>
-            <small style="display:block; color:var(--text-secondary); font-size:0.74rem; margin-top:0.15rem;">Se acredita en Caja y Bancos · Caja</small>
+            <small style="display:block; color:var(--text-secondary); font-size:0.74rem; margin-top:0.15rem;">Se acredita en Fondos · Caja</small>
           </div>
           <div class="cierre-audit-card">
             <span>Cambio que Queda en Caja</span>
@@ -18562,6 +17211,17 @@
             <span>Total Planilla a Caja Central</span>
             <strong id="central-edit-kpi-total" style="color:var(--brand-gold-dark);">$ 0,00</strong>
             <small style="display:block; color:var(--text-secondary); font-size:0.74rem; margin-top:0.15rem;">Efectivo Recibido + Valores</small>
+          </div>
+        </div>
+
+        <!-- Banner destacado de Diferencia de Caja (En más o en menos) y Control de Recuento -->
+        <div id="central-edit-dif-banner" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.7rem 1rem; border-radius:10px; border:1px solid var(--border-subtle); background:#f8fafc; margin-block-end:0.9rem;">
+          <div style="display:flex; flex-direction:column; gap:0.15rem;">
+            <strong id="central-edit-dif-banner-title" style="font-size:0.92rem;">Diferencia de Caja del Cierre: $ 0,00 (Sin diferencia)</strong>
+            <span id="central-edit-dif-banner-formula" style="font-size:0.79rem; color:var(--text-secondary);">Efectivo Total Arqueado (Recibido en Central + Cambio en Caja) − Efectivo Esperado por Sistema</span>
+          </div>
+          <div id="central-edit-recuento-status-pill" style="font-size:0.82rem; font-weight:800; padding:0.35rem 0.75rem; border-radius:999px; background:#dcfce7; color:#15803d; border:1px solid rgba(21,128,61,0.25);">
+            ✓ Recuento coincide con lo declarado por el cajero
           </div>
         </div>
 
@@ -18654,16 +17314,6 @@
                 <input type="number" id="central-edit-efec-apertura" class="form-input" step="0.01" min="0" value="0.00" style="font-weight:800;">
               </div>
 
-              <div id="central-edit-retiros-admin-wrap" class="form-group" style="margin:0; padding:0.65rem 0.8rem; border-radius:8px; border:1px solid rgba(185,28,28,0.35); background:rgba(185,28,28,0.05);" hidden>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-block-end:0.35rem;">
-                  <label for="central-edit-retiros" class="form-label" style="margin:0; color:#991b1b; font-weight:800;">💸 (-) Retiros de Caja ($) · Admin</label>
-                  <button type="button" id="btn-central-open-retiros-modal" class="btn-secondary btn-sm" style="width:auto; font-size:0.76rem; padding:0.2rem 0.6rem; border-color:#b91c1c; color:#b91c1c;">
-                    👁️ Ver Detalle Retiros
-                  </button>
-                </div>
-                <input type="number" id="central-edit-retiros" class="form-input" step="0.01" min="0" value="0.00" style="font-weight:800; color:#b91c1c;">
-              </div>
-
               <div class="form-group" style="margin:0;">
                 <label for="central-edit-observacion" class="form-label">Observación de Recepción en Caja Central</label>
                 <input type="text" id="central-edit-observacion" class="form-input uppercase-input" placeholder="OBSERVACIÓN DE DIFERENCIA (EN MÁS O EN MENOS) O RECUENTO DE BILLETES...">
@@ -18673,20 +17323,20 @@
         </div>
       </div>
 
-      <footer class="dialog-footer central-edit-footer">
+      <footer class="dialog-footer" style="justify-content:space-between; flex-wrap:wrap; gap:0.6rem;">
         <span class="field-hint" style="margin:0;">Al confirmar la recepción definitiva, el efectivo recontado pasa al Submódulo <strong>Caja</strong> y los lotes Posnet/QR a <strong>Cuentas Bancarias</strong>.</span>
-        <div class="central-edit-actions-grid">
-          <button type="button" id="btn-cancel-central-edit" class="btn-secondary central-edit-action-btn">
+        <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+          <button type="button" id="btn-cancel-central-edit" class="btn-secondary" style="width:auto;">
             Cancelar
           </button>
-          <button type="button" id="btn-print-arqueo-cajero-edit" class="btn-secondary central-edit-action-btn" style="font-weight:800; border-color:#1e40af; color:#1e40af;">
+          <button type="button" id="btn-print-arqueo-cajero-edit" class="btn-secondary" style="width:auto; font-weight:800; border-color:#1e40af; color:#1e40af;">
             👁️ Ver Arqueo del Cajero
           </button>
-          <button type="submit" id="btn-save-only-central-edit" class="btn-secondary central-edit-action-btn" style="font-weight:800;">
-            💾 Guardar Recuento
+          <button type="submit" id="btn-save-only-central-edit" class="btn-secondary" style="width:auto; font-weight:800;">
+            💾 Guardar Recuento (Sin Confirmar)
           </button>
-          <button type="button" id="btn-save-and-confirm-central-edit" class="btn-primary central-edit-action-btn" style="font-weight:800;">
-            ✅ Confirmar Recepción Definitiva
+          <button type="button" id="btn-save-and-confirm-central-edit" class="btn-primary" style="width:auto; background:#15803d; border-color:#15803d; color:#fff; font-weight:800;">
+            ✅ Confirmar Recepción Definitiva en Caja Central
           </button>
         </div>
       </footer>
@@ -19414,6 +18064,9 @@
               </div>
             </label>
           </div>
+          <div class="pos-pay-posnet-summary" id="recibo-pay-posnet-summary">
+            📌 Cobro de <strong>$ 0,00</strong> por <strong>Mercado Pago</strong>. Se imputará automáticamente en la planilla de Cierre de Caja.
+          </div>
 
           <!-- Barra de Integración Directa Mercado Pago Point Smart en Recibo de Pago (Caja 1 y Caja 2) -->
           <div
@@ -19516,7 +18169,7 @@
             <select id="recibo-pay-banco-select" class="form-select"></select>
           </div>
           <div class="pos-pay-posnet-summary" id="recibo-pay-banco-summary">
-            🏦 Transferencia de <strong>$ 0,00</strong>. Seleccioná la cuenta bancaria de Caja y Bancos donde se acredita el cobro.
+            🏦 Transferencia de <strong>$ 0,00</strong>. Seleccioná la cuenta bancaria de Fondos donde se acredita el cobro.
           </div>
         </div>
 
@@ -19723,6 +18376,9 @@
               </div>
             </label>
           </div>
+          <div class="pos-pay-posnet-summary" id="edit-comp-posnet-summary">
+            📌 Cobro de <strong>$ 0,00</strong> por <strong>Mercado Pago</strong>. Se actualizará automáticamente en el Cierre de Caja.
+          </div>
 
           <!-- Barra de Integración Directa Mercado Pago Point Smart en Editar Pago (Caja 1 y Caja 2) -->
           <div
@@ -19835,7 +18491,7 @@
             <select id="edit-comp-banco-select" class="form-select"></select>
           </div>
           <div class="pos-pay-posnet-summary" id="edit-comp-banco-summary">
-            🏦 Transferencia de <strong>$ 0,00</strong>. Seleccioná la cuenta bancaria de Caja y Bancos donde se acredita el cobro.
+            🏦 Transferencia de <strong>$ 0,00</strong>. Seleccioná la cuenta bancaria de Fondos donde se acredita el cobro.
           </div>
         </div>
 
@@ -20097,102 +18753,6 @@
     </form>
   </dialog>
 
-  <!-- MODAL EMERGENTE ABM DE MARCA DESDE FICHA / DUPLICAR PRODUCTO -->
-  <dialog id="quick-abm-marca-dialog" class="erp-dialog" closedby="any" aria-labelledby="quick-abm-marca-dialog-title" style="max-inline-size:820px; width:96vw;">
-    <div class="dialog-form">
-      <header class="dialog-header">
-        <div class="dialog-title-wrap" style="flex-direction:column; align-items:flex-start; gap:0.25rem;">
-          <span class="badge badge--gold">ABM DE MARCA</span>
-          <h2 id="quick-abm-marca-dialog-title" style="margin:0; font-size:1.08rem;">Alta, Búsqueda y Selección de Marca</h2>
-        </div>
-        <button type="button" id="btn-close-quick-abm-marca" class="btn-icon-close" aria-label="Cerrar ABM de Marca">✕</button>
-      </header>
-
-      <div class="dialog-body">
-        <form id="quick-abm-marca-form" style="margin-block-end:1rem;" novalidate>
-          <fieldset class="erp-fieldset" style="margin:0;">
-            <legend class="erp-legend">Dar de Alta Nueva Marca (se selecciona automáticamente en el producto)</legend>
-            <div class="form-row form-row--code-name" style="align-items:end; grid-template-columns: minmax(175px, 210px) minmax(0, 1fr); gap:0.75rem;">
-              <div class="form-group" style="margin-block-end:0; min-width:0;">
-                <label for="quick-abm-marca-codigo" class="form-label">
-                  Código<span class="required-mark">*</span>
-                </label>
-                <div class="code-field-row">
-                  <input
-                    type="text"
-                    id="quick-abm-marca-codigo"
-                    class="form-input code-mono-input uppercase-input"
-                    placeholder="EJ: 2600"
-                    autocomplete="off"
-                    required
-                  >
-                  <button type="button" id="btn-quick-abm-marca-free-code" class="btn-secondary" title="Asignar próximo código libre">
-                    ⚡ Libre
-                  </button>
-                </div>
-              </div>
-
-              <div class="form-group" style="margin-block-end:0; min-width:0;">
-                <label for="quick-abm-marca-nombre" class="form-label">
-                  Nombre de la Marca<span class="required-mark">*</span>
-                </label>
-                <div class="code-field-row" style="min-width:0;">
-                  <input
-                    type="text"
-                    id="quick-abm-marca-nombre"
-                    class="form-input uppercase-input"
-                    style="min-width:0; flex:1 1 auto;"
-                    placeholder="EJ: LA SERENÍSIMA / ARCOR / COCA-COLA..."
-                    autocomplete="off"
-                    required
-                  >
-                  <button type="submit" id="btn-save-quick-abm-marca" class="btn-primary" style="width:auto; flex:0 0 auto; white-space:nowrap;">
-                    💾 Guardar y Usar
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div id="quick-abm-marca-alert" class="form-alert" role="alert" hidden style="margin-block-start:0.75rem; margin-block-end:0;"></div>
-          </fieldset>
-        </form>
-
-        <div class="form-group" style="margin-block-end:0.75rem;">
-          <label for="quick-abm-marca-search" class="form-label">Buscar en el Padrón de Marcas Existentes</label>
-          <input
-            type="search"
-            id="quick-abm-marca-search"
-            class="form-input uppercase-input"
-            placeholder="EJ: ARCOR, MAROLIO, LA SERENÍSIMA..."
-            autocomplete="off"
-          >
-        </div>
-
-        <div tabindex="0" role="region" aria-label="Listado rápido de marcas" class="table-wrapper" style="max-block-size: min(300px, 40vh); container-type: normal;">
-          <table class="catalog-table">
-            <thead>
-              <tr>
-                <th scope="col" style="width:90px;">Código</th>
-                <th scope="col">Marca</th>
-                <th scope="col" style="width:95px;">Estado</th>
-                <th scope="col" style="width:170px;">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="quick-abm-marca-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <footer class="dialog-footer" style="justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-        <button type="button" id="btn-quick-abm-marca-fullscreen" class="btn-secondary" style="width:auto;">
-          ↗ Ir a Pantalla Completa ABM Marca
-        </button>
-        <button type="button" id="btn-cancel-quick-abm-marca" class="btn-secondary" style="width:auto;">
-          Cerrar
-        </button>
-      </footer>
-    </div>
-  </dialog>
-
   <!-- MODAL EMERGENTE PARA MODIFICAR RUBRO -->
   <dialog id="abm-rubro-edit-dialog" class="erp-dialog" closedby="any" aria-labelledby="abm-rubro-edit-dialog-title" style="max-inline-size:560px; width:95vw;">
     <form id="abm-rubro-edit-form" class="dialog-form" novalidate>
@@ -20380,9 +18940,8 @@
     </form>
   </dialog>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
-  <script src="assets/js/zxing.min.js?v=325" defer></script>
-  <script src="assets/js/app.js?v=325" defer></script>
-  <script src="assets/js/mi-contador-module.js?v=325" defer></script>
+  <script src="assets/js/zxing.min.js?v=326" defer></script>
+  <script src="assets/js/app.js?v=326" defer></script>
+  <script src="assets/js/mi-contador-module.js?v=326" defer></script>
 </body>
 </html>

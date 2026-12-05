@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Rubik:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/carrito.css?v=v51-20261204" />
+  <link rel="stylesheet" href="assets/css/carrito.css?v=v48-20261205192630" />
   <script src="../sistema/assets/js/brand.js?v=7"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -41,7 +41,7 @@
     html[data-has-client="1"] #logged-actions { width: 100%; display: flex !important; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: nowrap; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v51-20261204';
+    window.CARRITO_APP_VERSION = 'v48-20261205192630';
     (function () {
       try {
         var _pfx = (window.ERP_BRAND && window.ERP_BRAND.storagePrefix) || 'cn_';
@@ -401,18 +401,6 @@
                 <span id="bar-active-filters-badge" class="filter-count-badge" hidden>0</span>
               </button>
 
-              <!-- Botón rápido visible cuando hay filtros activos -->
-              <button
-                type="button"
-                id="btn-bar-clear-filters"
-                class="btn-bar-filter-toggle"
-                style="border-color:#fca5a5; background:#fef2f2; color:#b91c1c; font-weight:700;"
-                title="Quitar todos los filtros activos y ver el catálogo completo"
-                hidden
-              >
-                ✕ Limpiar filtros
-              </button>
-
               <!-- Botones Vista Cuadrícula / Lista -->
               <div class="view-toggle-group" role="group" aria-label="Modo de visualización">
                 <button type="button" class="square-setting-btn is-active" id="btn-view-grid" title="Vista en cuadrícula" aria-label="Vista en cuadrícula">
@@ -463,12 +451,10 @@
           <!-- Paginación Superior -->
           <div class="catalog-results-bar">
             <div class="catalog-pagination">
-              <button type="button" class="btn-page btn-page-first" id="btn-page-first" disabled>« Primero</button>
               <button type="button" class="btn-page" id="btn-page-prev" disabled>‹ Anterior</button>
               <div id="pagination-numbers-top" class="pagination-numbers"></div>
               <span id="catalog-page-indicator" class="page-indicator">Página 1 de 473</span>
               <button type="button" class="btn-page" id="btn-page-next" disabled>Siguiente ›</button>
-              <button type="button" class="btn-page btn-page-last" id="btn-page-last" disabled>Último »</button>
             </div>
           </div>
 
@@ -478,12 +464,10 @@
           <!-- Paginación Inferior -->
           <div class="catalog-results-bar catalog-results-bottom">
             <div class="catalog-pagination">
-              <button type="button" class="btn-page btn-page-first" id="btn-page-first-bottom" disabled>« Primero</button>
               <button type="button" class="btn-page" id="btn-page-prev-bottom" disabled>‹ Anterior</button>
               <div id="pagination-numbers-bottom" class="pagination-numbers"></div>
               <span id="catalog-page-indicator-bottom" class="page-indicator">Página 1 de 473</span>
               <button type="button" class="btn-page" id="btn-page-next-bottom" disabled>Siguiente ›</button>
-              <button type="button" class="btn-page btn-page-last" id="btn-page-last-bottom" disabled>Último »</button>
             </div>
           </div>
         </div>
@@ -706,7 +690,7 @@
                 </div>
               </div>
 
-              <!-- Fila 4: Teléfono Celular y * Fecha de Nacimiento -->
+              <!-- Fila 4: Teléfono Celular (con selector código país + botón envío mensaje para registrar WhatsApp) y * Fecha de Nacimiento -->
               <div class="form-row-grid cols-2">
                 <div class="form-field">
                   <label for="reg-celular">Teléfono Celular</label>
@@ -730,7 +714,29 @@
                       required
                       placeholder="3585XXXXXX"
                     />
+                    <button
+                      type="button"
+                      id="btn-reg-verify-whatsapp"
+                      class="btn-wa-register"
+                      title="Enviar código numérico de verificación por WhatsApp"
+                    >
+                      📲 Enviar Código
+                    </button>
                   </div>
+                  <div id="reg-otp-verify-box" class="wa-otp-verify-box" hidden>
+                    <input
+                      type="text"
+                      id="reg-otp-code-input"
+                      inputmode="numeric"
+                      maxlength="6"
+                      placeholder="Código de 6 dígitos"
+                      style="max-width:170px; font-family:'JetBrains Mono', monospace; font-weight:700; letter-spacing:0.15em; text-align:center;"
+                    />
+                    <button type="button" id="btn-reg-confirm-otp" class="btn-primary-theme" style="padding:0.48rem 0.9rem; font-size:0.82rem;">
+                      ✓ Confirmar Código
+                    </button>
+                  </div>
+                  <small id="reg-whatsapp-status" class="field-mini-hint">Solicitá el código de 6 dígitos para verificar tu WhatsApp.</small>
                 </div>
 
                 <div class="form-field">
@@ -748,12 +754,10 @@
                     id="reg-email"
                     name="email"
                     autocomplete="email"
-                    autocapitalize="off"
-                    autocorrect="off"
                     spellcheck="false"
-                    class="lowercase-input"
+                    class="uppercase-input"
                     required
-                    placeholder="cliente@correo.com.ar"
+                    placeholder="CLIENTE@CORREO.COM.AR"
                   />
                 </div>
               </div>
@@ -763,6 +767,20 @@
               <input type="hidden" id="reg-clave-web" value="" />
               <input type="hidden" id="reg-usuario-web" value="" />
               <input type="hidden" id="reg-telefono" value="" />
+
+              <!-- Fila 7: Código de Invitación de Amigo (Club Fidel · +1.000 puntos para ambos) -->
+              <div class="form-row-grid" style="grid-template-columns:1fr; margin-top:0.35rem;">
+                <div class="form-field">
+                  <label for="reg-codigo-referido">🎁 Código de Invitación de un Amigo (Opcional · +1.000 puntos en Club Fidel para ambos)</label>
+                  <input
+                    type="text"
+                    id="reg-codigo-referido"
+                    class="uppercase-input mono-input"
+                    placeholder="EJ: CF-106 (SI ENTRÁS DESDE UN LINK DE WHATSAPP SE COMPLETA SOLO)"
+                    maxlength="24"
+                  />
+                </div>
+              </div>
             </fieldset>
           </div>
 
@@ -915,11 +933,11 @@
           <div id="reg-feedback" class="form-feedback" hidden></div>
 
           <footer class="reg-form-footer">
-            <button type="submit" class="btn-primary-theme reg-footer-btn" id="btn-submit-reg">
-              Guardar Mis Datos
-            </button>
-            <button type="button" class="btn-outline-theme reg-footer-btn" id="btn-cancel-reg">
+            <button type="button" class="btn-outline-theme" id="btn-cancel-reg">
               Cancelar
+            </button>
+            <button type="submit" class="btn-primary-theme btn-lg" id="btn-submit-reg">
+              ✅ Guardar Mis Datos y Ver Precios Ahora
             </button>
           </footer>
         </form>
@@ -1400,7 +1418,24 @@
                           <option value="+34">🇪🇸 +34 (España)</option>
                         </select>
                         <input type="tel" id="nx-prof-celular" class="uppercase-input" required placeholder="3585XXXXXX" />
+                        <button type="button" id="btn-prof-verify-whatsapp" class="btn-wa-register" title="Enviar código numérico de verificación por WhatsApp">
+                          📲 Enviar Código
+                        </button>
                       </div>
+                      <div id="nx-prof-otp-verify-box" class="wa-otp-verify-box" hidden>
+                        <input
+                          type="text"
+                          id="nx-prof-otp-code-input"
+                          inputmode="numeric"
+                          maxlength="6"
+                          placeholder="Código de 6 dígitos"
+                          style="max-width:170px; font-family:'JetBrains Mono', monospace; font-weight:700; letter-spacing:0.15em; text-align:center;"
+                        />
+                        <button type="button" id="btn-prof-confirm-otp" class="btn-primary-theme" style="padding:0.48rem 0.9rem; font-size:0.82rem;">
+                          ✓ Confirmar Código
+                        </button>
+                      </div>
+                      <small id="nx-prof-whatsapp-status" class="field-mini-hint">Recibí un código de 6 dígitos para verificar tu número en Club Fidel.</small>
                     </div>
 
                     <div class="form-field">
@@ -1413,7 +1448,7 @@
                   <div class="form-row-grid" style="grid-template-columns:1fr;">
                     <div class="form-field">
                       <label for="nx-prof-email"><span class="req-star">*</span> E-mail (Correo de acceso)</label>
-                      <input type="email" id="nx-prof-email" class="lowercase-input" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+                      <input type="email" id="nx-prof-email" class="uppercase-input" required />
                     </div>
                   </div>
 
@@ -1705,37 +1740,10 @@
         </div>
 
         <!-- ==============================================================
-             SECCIÓN 6: MIS COMPRAS (Pedidos Web + Tickets y Comprobantes)
+             SECCIÓN 6: MIS COMPRAS (Tickets y Comprobantes Emitidos)
              ============================================================== -->
         <div id="nx-subview-compras" class="nx-subview" hidden>
-          <!-- Control y seguimiento de Pedidos Web realizados -->
-          <div id="nx-web-orders-panel" class="nx-panel-box" style="margin-bottom:0.9rem;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.75rem;">
-              <div>
-                <h4 style="margin:0; font-size:1rem; font-weight:800; color:var(--text-primary);">
-                  📦 Mis Pedidos Web Realizados
-                </h4>
-                <p style="margin:0.15rem 0 0; font-size:0.8rem; color:var(--text-secondary);">
-                  Seguimiento en tiempo real de tus pedidos online (estado, entrega y forma de pago).
-                </p>
-              </div>
-              <div style="display:flex; align-items:center; gap:0.5rem;">
-                <span id="nx-web-orders-count-badge" style="font-size:0.76rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:999px; background:#fef3c7; color:#92400e;">0 pedidos</span>
-                <button type="button" id="btn-nx-refresh-web-orders" class="btn-outline-theme" style="padding:0.35rem 0.7rem; font-size:0.8rem;">
-                  🔄 Actualizar
-                </button>
-              </div>
-            </div>
-            <div id="nx-web-orders-list" class="nx-compact-list"></div>
-          </div>
-
           <div class="nx-panel-box">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
-              <h4 style="margin:0; font-size:0.96rem; font-weight:800; color:var(--text-primary);">
-                🧾 Comprobantes y Tickets Emitidos
-              </h4>
-              <span id="nx-compras-counter-badge" style="font-size:0.76rem; color:var(--text-secondary); font-weight:600;"></span>
-            </div>
             <!-- Barra de avance simple (10 comprobantes por página) -->
             <div id="nx-compras-pager-top" class="catalog-results-bar" style="margin-bottom:0.75rem;" hidden></div>
 
@@ -1849,20 +1857,20 @@
                     <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:#ffffff; border:1px solid #d4d4d8; color:#007AFF; flex-shrink:0;">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                     </span>
-                    <span><strong>1.</strong> Abrí esta página en <strong>Safari</strong> (o Chrome) y tocá el ícono <strong>Compartir</strong> en la barra del navegador.</span>
+                    <span><strong>1.</strong> Tocá <strong>"📲 Instalar App Ahora"</strong> (o el ícono <strong>Compartir</strong>).</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:0.55rem;">
                     <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:#ffffff; border:1px solid #d4d4d8; color:#18181b; flex-shrink:0;">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
                     </span>
-                    <span><strong>2.</strong> Elegí <strong>"Agregar a pantalla de inicio"</strong> y luego tocá <strong>Agregar</strong>.</span>
+                    <span><strong>2.</strong> Elegí <strong>"Agregar a inicio"</strong> en el menú que se abre.</span>
                   </div>
                 </div>
               </div>
 
               <div style="background:#ffffff; border:1px solid #e4e4e7; border-radius:14px; padding:1rem; display:flex; align-items:center; gap:0.9rem;">
                 <img
-                  src="assets/img/qr-instalar-app.png?v=26"
+                  src="assets/img/qr-instalar-app.png?v=25"
                   alt="Código QR para instalar App Casa Nueva"
                   width="96"
                   height="96"
@@ -2460,67 +2468,13 @@
         <div id="cart-items-container" class="cart-items-container"></div>
 
         <div class="cart-summary-box">
-          <!-- Modalidad de Entrega -->
-          <div class="form-field" style="margin-bottom:0.85rem;">
-            <label style="display:block; margin-bottom:0.45rem; font-weight:800;">Modalidad de Entrega</label>
-            <div id="cart-delivery-options" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.6rem;">
-              <label id="cart-opt-retiro" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.7rem 0.85rem; border:1.5px solid var(--gold-main, #c9971a); border-radius:10px; background:#fffbeb; cursor:pointer;">
-                <span style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
-                  <input type="radio" name="cart_delivery_mode" value="RETIRO_TIENDA" checked style="width:18px; min-width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:#c9971a;" />
-                  <strong style="font-size:0.9rem; color:#1e293b;">🏪 Retiro en Tienda</strong>
-                </span>
-                <span style="font-size:0.78rem; font-weight:800; color:#00a650; white-space:nowrap;">Gratis</span>
-              </label>
-              <label id="cart-opt-envio" style="display:flex; align-items:center; justify-content:space-between; gap:0.65rem; padding:0.7rem 0.85rem; border:1.5px solid var(--surface-border, #e2e8f0); border-radius:10px; background:#ffffff; cursor:pointer;">
-                <span style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
-                  <input type="radio" name="cart_delivery_mode" value="ENVIO_DOMICILIO" style="width:18px; min-width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:#00a650;" />
-                  <strong style="font-size:0.9rem; color:#1e293b;">🚚 Envío a Domicilio</strong>
-                </span>
-                <span id="cart-delivery-cost-badge" style="font-size:0.82rem; font-weight:800; color:#0f172a; text-align:right; white-space:nowrap;">$ 0,00</span>
-              </label>
-            </div>
-            <!-- Aviso estilo Mercado Libre sobre bonificación de envío -->
-            <div id="cart-free-shipping-banner" style="margin-top:0.55rem; padding:0.55rem 0.8rem; border-radius:9px; font-size:0.82rem;" hidden></div>
-            <small id="cart-shipping-note" style="display:block; margin-top:0.35rem; font-size:0.76rem; color:#64748b;" hidden></small>
-          </div>
-
-          <div class="form-field" id="cart-delivery-address-wrap" style="margin-bottom:0.85rem;" hidden>
-            <label for="cart-delivery-address">Dirección de Entrega (Calle, N°, Barrio, Localidad)</label>
-            <input type="text" id="cart-delivery-address" class="uppercase-input" placeholder="EJ: SAN MARTÍN 450, B° CENTRO, ALCIRA GIGENA" />
-          </div>
-
-          <!-- Forma de Pago -->
-          <div class="form-field" style="margin-bottom:0.85rem;">
-            <label for="cart-payment-method">Forma de Pago</label>
-            <select id="cart-payment-method" style="width:100%; padding:0.62rem 0.75rem; border:1px solid var(--surface-border, #cbd5e1); border-radius:8px; font-size:0.9rem; font-weight:600; background:#fff; color:#0f172a;">
-              <option value="EFECTIVO">💵 Efectivo (al retirar o al recibir)</option>
-              <option value="TARJETA">💳 Tarjeta de Débito / Crédito</option>
-              <option value="MERCADO_PAGO">📲 Mercado Pago / QR / Plataforma Online</option>
-              <option value="TRANSFERENCIA">🏦 Transferencia Bancaria</option>
-              <option value="CUENTA_CORRIENTE">📒 Cuenta Corriente</option>
-            </select>
-            <small id="cart-payment-hint" style="display:block; margin-top:0.35rem; font-size:0.77rem; color:#475569;">
-              Abonás en efectivo en caja al retirar o al recibir tu compra.
-            </small>
-          </div>
-
           <div class="form-field">
             <label for="cart-order-notes">Observaciones para la entrega o preparación del pedido</label>
             <input type="text" id="cart-order-notes" class="uppercase-input" placeholder="EJ: ENTREGAR POR LA MAÑANA / AVISAR AL LLEGAR" />
           </div>
-          <div class="cart-totals-panel" style="flex-direction:column; align-items:stretch; gap:0.35rem;">
-            <div id="cart-subtotal-row" style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:#475569;" hidden>
-              <span>Subtotal de productos:</span>
-              <strong id="cart-modal-subtotal">$ 0,00</strong>
-            </div>
-            <div id="cart-shipping-row" style="display:flex; justify-content:space-between; align-items:center; font-size:0.86rem; color:#475569;" hidden>
-              <span>Envío a domicilio:</span>
-              <span id="cart-modal-shipping" style="font-weight:800;">$ 0,00</span>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:0.2rem;">
-              <span>Total Estimado del Pedido:</span>
-              <strong id="cart-modal-total">$ 0,00</strong>
-            </div>
+          <div class="cart-totals-panel">
+            <span>Total Estimado del Pedido:</span>
+            <strong id="cart-modal-total">$ 0,00</strong>
           </div>
         </div>
 
@@ -2539,30 +2493,6 @@
             ✅ Confirmar y Enviar Pedido
           </button>
         </div>
-      </footer>
-    </div>
-  </dialog>
-
-  <!-- ==========================================
-       MODAL: CONFIRMACIÓN DE PEDIDO WEB ENVIADO
-       ========================================== -->
-  <dialog id="web-order-confirmed-dialog" class="store-dialog" closedby="any" aria-labelledby="web-order-confirmed-title">
-    <div class="dialog-card">
-      <header class="dialog-header">
-        <div>
-          <span class="promo-eyebrow">PEDIDO RECIBIDO EN CAJA</span>
-          <h3 id="web-order-confirmed-title">✅ ¡Tu Pedido Web fue Enviado!</h3>
-        </div>
-        <button type="button" class="dialog-close-btn" data-close-dialog="web-order-confirmed-dialog" aria-label="Cerrar">✕</button>
-      </header>
-      <div class="dialog-body" id="web-order-confirmed-body" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
-      <footer class="dialog-footer" style="justify-content:flex-end; gap:0.55rem; flex-wrap:wrap;">
-        <a id="btn-confirmed-pay-mp" href="#" class="btn-primary-theme" style="text-decoration:none; background:#009ee3; border-color:#009ee3; color:#ffffff; font-weight:800;" hidden>
-          💳 Pagar con Mercado Pago
-        </a>
-        <button type="button" class="btn-primary-theme" id="btn-confirmed-go-orders">
-          📦 Ver Mis Pedidos Web
-        </button>
       </footer>
     </div>
   </dialog>
@@ -2587,9 +2517,43 @@
           Plataforma en línea sincronizada en tiempo real con Casa Nueva Supermercado.
         </p>
         <div class="footer-socials">
-          <a href="https://wa.me/5493584198605" target="_blank" rel="noopener" class="social-pill" title="WhatsApp Casa Nueva">💬 WhatsApp</a>
-          <a href="https://www.facebook.com/casanuevasuper" target="_blank" rel="noopener" class="social-pill" title="Facebook Casa Nueva">📘 Facebook</a>
-          <a href="/sistema/" class="social-pill" title="Acceso Administración ERP">⚙️ Sistema ERP</a>
+          <a href="https://www.instagram.com/casanuevasuper/" target="_blank" rel="noopener noreferrer" class="social-pill social-pill--instagram" title="Instagram @casanuevasuper">
+            <span class="social-pill-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <defs>
+                  <linearGradient id="ig-grad-footer" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#FEDA75"></stop>
+                    <stop offset="28%" stop-color="#FA7E1E"></stop>
+                    <stop offset="56%" stop-color="#D62976"></stop>
+                    <stop offset="82%" stop-color="#962FBF"></stop>
+                    <stop offset="100%" stop-color="#4F5BD5"></stop>
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ig-grad-footer)"></rect>
+                <circle cx="12" cy="12" r="4.3" stroke="#FFFFFF" stroke-width="1.9"></circle>
+                <circle cx="17.3" cy="6.7" r="1.2" fill="#FFFFFF"></circle>
+              </svg>
+            </span>
+            <span>Instagram</span>
+          </a>
+          <a href="https://www.facebook.com/casanuevasuper" target="_blank" rel="noopener noreferrer" class="social-pill social-pill--facebook" title="Facebook Casa Nueva">
+            <span class="social-pill-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10.5" fill="#1877F2"></circle>
+                <path d="M15.3 12.8l.4-2.6h-2.5V8.5c0-.7.3-1.4 1.4-1.4h1.1V4.9s-1-.2-2-.2c-2 0-3.3 1.2-3.3 3.4v2.1H8.2v2.6h2.2v6.3h2.8v-6.3h2.1z" fill="#FFFFFF"></path>
+              </svg>
+            </span>
+            <span>Facebook</span>
+          </a>
+          <a href="/sistema/" class="social-pill social-pill--erp" title="Acceso Administración ERP">
+            <span class="social-pill-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </span>
+            <span>Sistema ERP</span>
+          </a>
         </div>
       </div>
 
@@ -2610,11 +2574,24 @@
         </ul>
       </div>
 
-      <div class="footer-col">
+      <div class="footer-col footer-col-maps">
         <h4>Donde encontrarnos</h4>
         <ul>
-          <li>📍 <a href="https://maps.app.goo.gl/JcWxK1TzMys6bAVH7" target="_blank" rel="noopener">Riveros Gigena N° 50 - Alcira Gigena (Córdoba)</a></li>
+          <li>
+            📍 <a href="https://maps.app.goo.gl/JcWxK1TzMys6bAVH7" target="_blank" rel="noopener noreferrer">Riveros Gigena N° 50 - Alcira Gigena (Córdoba)</a>
+          </li>
         </ul>
+        <div class="footer-map-embed-wrap">
+          <iframe
+            id="footer-google-map"
+            class="footer-map-iframe"
+            title="Ubicación de Casa Nueva Supermercado en Google Maps"
+            src="https://maps.google.com/maps?q=Casa+Nueva+Supermercado,+Riveros+Gigena+50,+Alcira+Gigena,+Cordoba&amp;ll=-32.7580351,-64.334824&amp;z=17&amp;hl=es&amp;output=embed"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+          ></iframe>
+        </div>
       </div>
     </div>
 
@@ -2639,18 +2616,18 @@
   <!-- =========================================================
        MODAL VISOR Y DESCARGA DE COMPROBANTE PDF EN FORMATO A4
        ========================================================= -->
-  <dialog id="nx-comprobante-a4-dialog" class="store-dialog nx-a4-dialog" closedby="any" aria-label="Vista previa de comprobante">
+  <dialog id="nx-comprobante-a4-dialog" class="store-dialog nx-a4-dialog" aria-label="Vista previa de comprobante">
     <div class="dialog-card nx-a4-dialog-surface">
       <header class="dialog-header nx-a4-dialog-header">
         <div class="nx-a4-dialog-actions">
           <button type="button" class="btn-primary-theme" id="btn-nx-download-a4-pdf">
-            📥 Bajar PDF A4
+            📥 Bajar PDF (Formato A4)
           </button>
           <button type="button" class="btn-outline-theme" id="btn-nx-print-a4">
             🖨️ Imprimir A4
           </button>
+          <button type="button" class="dialog-close-btn" id="btn-nx-close-a4-dialog" data-close-dialog="nx-comprobante-a4-dialog" aria-label="Cerrar">✕</button>
         </div>
-        <button type="button" class="dialog-close-btn" id="btn-nx-close-a4-dialog" data-close-dialog="nx-comprobante-a4-dialog" aria-label="Cerrar">✕</button>
       </header>
       <div class="dialog-body nx-a4-dialog-body">
         <div id="nx-a4-preview-stage" class="nx-a4-preview-stage"></div>
@@ -2746,7 +2723,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
-  <script src="assets/js/zxing.min.js?v=v51-20261204"></script>
-  <script src="assets/js/carrito.js?v=v51-20261204"></script>
+  <script src="assets/js/zxing.min.js?v=v48-20261205192630"></script>
+  <script src="assets/js/carrito.js?v=v48-20261205192630"></script>
 </body>
 </html>

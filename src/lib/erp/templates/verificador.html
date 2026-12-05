@@ -299,7 +299,7 @@
   <script>
     'use strict';
     (function () {
-      const SINERGIAL_IMG_BASE = 'https://ghrxmirhilrlveqyyscq.supabase.co/storage/v1/object/public/erp-product-images/';
+      const SINERGIAL_IMG_BASE = 'https://apisinergial.cn.com.ar/Imagenes/';
       const CATALOG_API_URL = '../sistema/api/catalog.php?action=all';
       const CATALOG_FALLBACK_URL = '../sistema/data/catalog_db.json';
 
@@ -347,11 +347,10 @@
           if (
             art.im.startsWith('http://') ||
             art.im.startsWith('https://') ||
-            art.im.startsWith('/') ||
             art.im.startsWith('../sistema/') ||
             art.im.startsWith('data:image/')
           ) {
-            return { url: art.im, isSystem: art.im.startsWith('/') || art.ims !== 'web' };
+            return { url: art.im, isSystem: art.ims !== 'web' };
           }
           return { url: SINERGIAL_IMG_BASE + encodeURIComponent(art.im), isSystem: true };
         }

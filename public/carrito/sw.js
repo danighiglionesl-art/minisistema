@@ -1,17 +1,11 @@
-const APP_BUILD_VERSION = 'v51-20261204';
+const APP_BUILD_VERSION = 'v48-20261205192630';
 
 const IS_PASEO_SW =
   self.location.hostname.includes('paseoalberdi') ||
-  self.location.pathname.includes('/paseoalberdi/') ||
+  self.location.hostname.includes('vercel.app') ||
   self.location.pathname.includes('/_paseoalberdi/');
 
-const IS_CASANUEVA_SW =
-  self.location.hostname.includes('cn.com.ar') ||
-  self.location.pathname.includes('/casanueva/');
-
-const CACHE_NAME =
-  (IS_PASEO_SW ? 'paseoalberdi-carrito-' : IS_CASANUEVA_SW ? 'casanueva-app-' : 'minisistema-carrito-') +
-  APP_BUILD_VERSION;
+const CACHE_NAME = (IS_PASEO_SW ? 'paseoalberdi-carrito-' : 'casanueva-app-') + APP_BUILD_VERSION;
 
 const PRECACHE_URLS = IS_PASEO_SW
   ? [
@@ -19,17 +13,11 @@ const PRECACHE_URLS = IS_PASEO_SW
       '/sistema/assets/img/paseo-alberdi/icon-512.png?v=1',
       '/sistema/assets/img/paseo-alberdi/apple-touch-icon.png?v=1'
     ]
-  : IS_CASANUEVA_SW
-    ? [
-        '/sistema/assets/img/casanueva/icon-192.png?v=26',
-        '/sistema/assets/img/casanueva/icon-512.png?v=26',
-        '/sistema/assets/img/casanueva/apple-touch-icon.png?v=26'
-      ]
-    : [
-        '/sistema/assets/img/minisistema/icon-192.png?v=4',
-        '/sistema/assets/img/minisistema/icon-512.png?v=4',
-        '/sistema/assets/img/minisistema/apple-touch-icon.png?v=4'
-      ];
+  : [
+      '/carrito/assets/img/icon-192.png?v=25',
+      '/carrito/assets/img/icon-512.png?v=25',
+      '/carrito/assets/img/apple-touch-icon.png?v=25'
+    ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
