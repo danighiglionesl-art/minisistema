@@ -20191,10 +20191,28 @@ function initApp() {
       const posnetWrap = document.getElementById('recibo-caja-posnet-wrap');
       const formEl = document.getElementById('recibo-caja-form');
 
+      let reciboSearchMatches = [];
+      let reciboSearchActiveIdx = -1;
+
+      const updateReciboDropdownHighlight = (scrollIntoView = true) => {
+        if (!dropEl) return;
+        const items = dropEl.querySelectorAll('.fact-autocomplete-item[role="option"]');
+        items.forEach((el, idx) => {
+          const isAct = idx === reciboSearchActiveIdx;
+          el.classList.toggle('is-highlighted', isAct);
+          el.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          if (isAct && scrollIntoView) {
+            el.scrollIntoView({ block: 'nearest' });
+          }
+        });
+      };
+
       const renderReciboClientSearchDropdown = () => {
         if (!dropEl || !searchInp) return;
         const q = normalizeSearchText(searchInp.value);
         if (!q) {
+          reciboSearchMatches = [];
+          reciboSearchActiveIdx = -1;
           dropEl.hidden = true;
           return;
         }
@@ -20213,6 +20231,8 @@ function initApp() {
           .slice(0, 25)
           .map((item) => item.c);
 
+        reciboSearchMatches = matches;
+        reciboSearchActiveIdx = matches.length > 0 ? 0 : -1;
         dropEl.textContent = '';
         if (matches.length === 0) {
           const emptyDiv = document.createElement('div');
@@ -20224,12 +20244,18 @@ function initApp() {
           dropEl.hidden = false;
           return;
         }
-        matches.forEach((cli) => {
+        matches.forEach((cli, idx) => {
           const div = document.createElement('div');
           div.className = 'fact-autocomplete-item';
           div.setAttribute('role', 'option');
+          div.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+          if (idx === 0) div.classList.add('is-highlighted');
           const saldo = round2(Number(cli.saldoActual) || 0);
-          div.innerHTML = `<div><strong>${escapeHtml(cli.nombre)}</strong> <span class="art-sub-meta">(#${cli.codigo} · ${escapeHtml(cli.tipoDoc || 'DNI')}: ${escapeHtml(cli.nroDoc || 'S/D')})</span></div><strong style="color:${saldo > 0.009 ? 'var(--danger)' : 'var(--success)'};">$ ${formatArs(saldo)}</strong>`;
+          div.innerHTML = `<div><strong>${escapeHtml(cli.nombre)}</strong> <span class="art-sub-meta">(#${cli.codigo} · ${escapeHtml(cli.tipoDoc || 'DNI')}: ${escapeHtml(cli.nroDoc || 'S/D')})</span></div><strong style="color:${saldo > 0.009 ? 'var(--danger)' : 'var(--success)'}; white-space:nowrap;">$ ${formatArs(saldo)}</strong>`;
+          div.addEventListener('mouseenter', () => {
+            reciboSearchActiveIdx = idx;
+            updateReciboDropdownHighlight(false);
+          });
           div.addEventListener('click', () => {
             selectClientForCajaReciboPago(cli);
           });
@@ -20251,6 +20277,8 @@ function initApp() {
 
       searchInp?.addEventListener('search', () => {
         if (!searchInp.value.trim()) {
+          reciboSearchMatches = [];
+          reciboSearchActiveIdx = -1;
           if (dropEl) dropEl.hidden = true;
           if (CAJA_RECIBO_STATE.clientId) {
             selectClientForCajaReciboPago(null);
@@ -20263,8 +20291,36 @@ function initApp() {
           if (dropEl) dropEl.hidden = true;
           return;
         }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (dropEl?.hidden && searchInp.value.trim()) {
+            renderReciboClientSearchDropdown();
+          }
+          if (!reciboSearchMatches.length) return;
+          if (e.key === 'ArrowDown') {
+            reciboSearchActiveIdx =
+              reciboSearchActiveIdx < 0
+                ? 0
+                : (reciboSearchActiveIdx + 1) % reciboSearchMatches.length;
+          } else {
+            reciboSearchActiveIdx =
+              reciboSearchActiveIdx <= 0
+                ? reciboSearchMatches.length - 1
+                : reciboSearchActiveIdx - 1;
+          }
+          updateReciboDropdownHighlight(true);
+          return;
+        }
         if (e.key === 'Enter') {
           e.preventDefault();
+          if (dropEl && !dropEl.hidden && reciboSearchMatches.length > 0) {
+            const chosen =
+              reciboSearchMatches[reciboSearchActiveIdx >= 0 ? reciboSearchActiveIdx : 0];
+            if (chosen) {
+              selectClientForCajaReciboPago(chosen);
+              return;
+            }
+          }
           const q = normalizeSearchText(searchInp.value);
           if (!q) return;
           const exactOrFirst = STATE.clientes.find(
