@@ -12082,6 +12082,54 @@ html[data-theme="dark"] .fact-code-entry-input:focus::placeholder {
   font-size: 0.83rem;
 }
 
+/* Footer uniforme de 4 comandos iguales en Modal de Recepción / Recuento de Caja */
+.central-edit-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.central-edit-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.central-edit-actions-grid .central-edit-action-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px;
+  height: 100%;
+  padding: 0.55rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-align: center;
+  font-size: 0.84rem;
+  line-height: 1.2;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+@media (max-width: 920px) {
+  .central-edit-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .central-edit-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .pe-sim-card {
   margin-top: 1rem;
 }
