@@ -2228,12 +2228,18 @@ window.syncTurnosCajasFromServerMap = syncTurnosCajasFromServerMap;
  * Normaliza cadenas quitando acentos/diacríticos y convirtiendo a minúsculas
  * para búsquedas insensibles a tildes y mayúsculas.
  */
+const NON_ASCII_RE = /[^\x00-\x7F]/;
+
 function normalizeStr(str) {
-  return String(str ?? '')
+  const s = String(str ?? '').trim();
+  if (!s) return '';
+  if (!NON_ASCII_RE.test(s)) {
+    return s.toLowerCase();
+  }
+  return s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+    .toLowerCase();
 }
 
 function normalizeSearchText(str) {
@@ -3902,8 +3908,168 @@ function isArticleBelowStockMinimo(art) {
   return Number(art.sf ?? 0) < getArticleStockMinimo(art);
 }
 
+/**
+ * Construye el contexto normalizado para ranquear búsquedas de artículos
+ * priorizando siempre coincidencias exactas de código interno y código de barras
+ * sin truncar antes de ordenar (evita perder artículos recientes al final del catálogo).
+ */
+function buildArticleSearchContext(rawQuery, scaleMatchedArt = null) {
+  const cleanRaw = String(rawQuery || '').trim();
+  const cleanCode = typeof sanitizeScannerBarcode === 'function' ? sanitizeScannerBarcode(cleanRaw) : cleanRaw;
+  const upperCode = cleanCode.toUpperCase();
+  const isPureDigits = /^\d+$/.test(cleanCode);
+  const paddedCode5 = isPureDigits && cleanCode.length <= 5 ? cleanCode.padStart(5, '0') : '';
+  const numericCode = isPureDigits && cleanCode.length <= 9 ? parseInt(cleanCode, 10) : NaN;
+  const trimmedCodeDigits = isPureDigits ? cleanCode.replace(/^0+/, '') || '0' : '';
+  const term = normalizeStr(cleanRaw);
+  const tokens = term ? term.split(/\s+/).filter(Boolean) : [];
+  return {
+    cleanRaw,
+    cleanCode,
+    upperCode,
+    isPureDigits,
+    paddedCode5,
+    numericCode,
+    trimmedCodeDigits,
+    term,
+    tokens,
+    scaleMatchedArtId: scaleMatchedArt ? Number(scaleMatchedArt.id) : 0
+  };
+}
+
+/**
+ * Devuelve un puntaje de relevancia (menor = mejor) o Infinity si no coincide.
+ *  0: Coincidencia exacta de código de balanza (PLU 21/23)
+ *  1: Coincidencia exacta de código interno (ej. "807" -> "00807" o "00807")
+ *  2: Coincidencia exacta de código de barras (EAN / interno)
+ *  3: Coincidencia exacta de código de proveedor (cf / pr[].cf)
+ *  4: Código interno comienza con la búsqueda
+ *  5: Código de barras comienza con la búsqueda
+ *  6: Descripción comienza con el término completo
+ *  7: Descripción contiene todos los tokens
+ *  8: Coincidencia general por tokens en código, nombre, barras, proveedor/marca/rubro
+ */
+function rankArticleSearchMatch(art, ctx, extraHaystack = '') {
+  if (!art || !ctx) return Infinity;
+  if (ctx.scaleMatchedArtId && Number(art.id) === ctx.scaleMatchedArtId) {
+    return 0;
+  }
+
+  const artCodeRaw = String(art.c || '').trim();
+  const artCodeUpper = artCodeRaw.toUpperCase();
+  const artCodeIsDigits = /^\d+$/.test(artCodeRaw);
+  const artCodePadded5 = artCodeIsDigits && artCodeRaw.length <= 5 ? artCodeRaw.padStart(5, '0') : artCodeUpper;
+
+  // 1. Coincidencia exacta por código interno (con o sin ceros a la izquierda)
+  if (
+    ctx.upperCode &&
+    (artCodeUpper === ctx.upperCode ||
+      (ctx.paddedCode5 && artCodePadded5 === ctx.paddedCode5) ||
+      (!Number.isNaN(ctx.numericCode) && artCodeIsDigits && parseInt(artCodeRaw, 10) === ctx.numericCode))
+  ) {
+    return 1;
+  }
+
+  // 2. Coincidencia exacta por código de barras
+  const bcs = Array.isArray(art.bc) ? art.bc : [];
+  let bcStartsWith = false;
+  if (ctx.upperCode && bcs.length > 0) {
+    for (let i = 0; i < bcs.length; i++) {
+      const bcUpper = String(bcs[i]?.c || '').trim().toUpperCase();
+      if (!bcUpper) continue;
+      if (bcUpper === ctx.upperCode) return 2;
+      if (!bcStartsWith && bcUpper.startsWith(ctx.upperCode)) bcStartsWith = true;
+    }
+  }
+
+  // 3. Coincidencia exacta por código de proveedor
+  const cfUpper = String(art.cf || '').trim().toUpperCase();
+  if (ctx.upperCode && cfUpper && cfUpper === ctx.upperCode) {
+    return 3;
+  }
+  const prs = Array.isArray(art.pr) ? art.pr : [];
+  if (ctx.upperCode && prs.length > 0) {
+    for (let i = 0; i < prs.length; i++) {
+      const pCf = String(prs[i]?.cf || '').trim().toUpperCase();
+      if (pCf && pCf === ctx.upperCode) return 3;
+    }
+  }
+
+  if (!ctx.tokens || ctx.tokens.length === 0) {
+    return 8;
+  }
+
+  // 4. Prefijo en código interno o código de barras (solo consultas de un único token)
+  if (ctx.tokens.length === 1 && ctx.upperCode) {
+    const artCodeNoZeros = artCodeIsDigits ? artCodeRaw.replace(/^0+/, '') || '0' : artCodeUpper;
+    if (
+      artCodeUpper.startsWith(ctx.upperCode) ||
+      (ctx.trimmedCodeDigits && artCodeNoZeros.startsWith(ctx.trimmedCodeDigits))
+    ) {
+      return 4;
+    }
+    if (bcStartsWith) {
+      return 5;
+    }
+  }
+
+  // 6-7. Coincidencia en nombre del artículo
+  const normName = normalizeStr(art.n || '');
+  if (ctx.term && normName.startsWith(ctx.term)) {
+    return 6;
+  }
+  let allInName = true;
+  for (let i = 0; i < ctx.tokens.length; i++) {
+    if (!normName.includes(ctx.tokens[i])) {
+      allInName = false;
+      break;
+    }
+  }
+  if (allInName) {
+    return 7;
+  }
+
+  // 8. Coincidencia general por todos los tokens en cualquier campo indexado
+  const bcStr = bcs.length > 0 ? bcs.map((b) => b.c || '').join(' ') : '';
+  const prCfStr = prs.length > 0 ? prs.map((p) => p.cf || '').join(' ') : '';
+  const artNumStr = artCodeIsDigits ? String(parseInt(artCodeRaw, 10)) : '';
+  const extraNorm = extraHaystack ? normalizeStr(extraHaystack) : '';
+  const hay = `${artCodeRaw.toLowerCase()} ${artCodePadded5.toLowerCase()} ${artNumStr} ${normName} ${bcStr.toLowerCase()} ${cfUpper.toLowerCase()} ${prCfStr.toLowerCase()} ${extraNorm}`;
+  for (let i = 0; i < ctx.tokens.length; i++) {
+    if (!hay.includes(ctx.tokens[i])) {
+      return Infinity;
+    }
+  }
+  return 8;
+}
+
+function searchRankedActiveArticles(rawQuery, opts = {}) {
+  const limit = Number(opts.limit) > 0 ? Number(opts.limit) : 20;
+  const scaleMatchedArt = opts.scaleMatchedArt || null;
+  const includeExtra = typeof opts.extraHaystackFn === 'function' ? opts.extraHaystackFn : null;
+  const filterFn = typeof opts.filterFn === 'function' ? opts.filterFn : null;
+  const ctx = buildArticleSearchContext(rawQuery, scaleMatchedArt);
+  const scored = [];
+  const list = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+
+  for (let i = 0; i < list.length; i++) {
+    const art = list[i];
+    if (!art || Number(art.bl) === 1) continue;
+    if (filterFn && !filterFn(art)) continue;
+    const extra = includeExtra ? includeExtra(art) : '';
+    const rank = rankArticleSearchMatch(art, ctx, extra);
+    if (rank < Infinity) {
+      scored.push({ art, rank, idx: i });
+    }
+  }
+
+  scored.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx));
+  return scored.slice(0, limit).map((s) => s.art);
+}
+
 function applyCatalogFilters(page = 1) {
-  const q = document.getElementById('filter-q').value.trim().toLowerCase();
+  const rawQ = document.getElementById('filter-q').value.trim();
+  const q = rawQ.toLowerCase();
   const rubroId = Number(document.getElementById('filter-rubro').value) || 0;
   const provId = Number(document.getElementById('filter-proveedor').value) || 0;
   const marcaId = Number(document.getElementById('filter-marca')?.value) || 0;
@@ -3916,14 +4082,18 @@ function applyCatalogFilters(page = 1) {
 
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const scaleQueryInfo = tokens.length === 1 ? parseScaleBarcode(tokens[0]) : null;
+  const catalogSearchCtx = tokens.length > 0
+    ? buildArticleSearchContext(rawQ, scaleQueryInfo && scaleQueryInfo.art ? scaleQueryInfo.art : null)
+    : null;
 
   STATE.filtered = STATE.articulos.filter((art) => {
-    if (estado === 'activos' && art.bl === 1) return false;
-    if (estado === 'bajo_stock_minimo' && (art.bl === 1 || !isArticleBelowStockMinimo(art))) return false;
-    if (estado === 'envase_retornable' && (art.bl === 1 || Number(art.env) !== 1)) return false;
-    if (estado === 'carrito_web' && (Number(art.bl) === 1 || !isArticlePublishedInCarritoWeb(art))) return false;
-    if (estado === 'canje_fidelizacion' && (art.bl === 1 || Number(art.cfid) !== 1)) return false;
-    if (estado === 'baja' && art.bl !== 1) return false;
+    const isBaja = Number(art.bl) === 1;
+    if (estado === 'activos' && isBaja) return false;
+    if (estado === 'bajo_stock_minimo' && (isBaja || !isArticleBelowStockMinimo(art))) return false;
+    if (estado === 'envase_retornable' && (isBaja || Number(art.env) !== 1)) return false;
+    if (estado === 'carrito_web' && (isBaja || !isArticlePublishedInCarritoWeb(art))) return false;
+    if (estado === 'canje_fidelizacion' && (isBaja || Number(art.cfid) !== 1)) return false;
+    if (estado === 'baja' && !isBaja) return false;
     if (rubroId > 0 && Number(art.r) !== rubroId) return false;
     if (marcaId > 0 && Number(art.mk) !== marcaId) return false;
     if (isSinConfig) {
@@ -3942,7 +4112,10 @@ function applyCatalogFilters(page = 1) {
       if (scaleQueryInfo && scaleQueryInfo.art && scaleQueryInfo.art.id === art.id) {
         return true;
       }
-      const codeStr = String(art.c || '').toLowerCase();
+      const codeRaw = String(art.c || '').trim();
+      const codeStr = codeRaw.toLowerCase();
+      const codePad5 = /^\d+$/.test(codeRaw) && codeRaw.length <= 5 ? codeRaw.padStart(5, '0') : codeStr;
+      const codeNum = /^\d+$/.test(codeRaw) ? String(parseInt(codeRaw, 10)) : '';
       const nameStr = String(art.n || '').toLowerCase();
       const cfStr = String(art.cf || '').toLowerCase();
       const marcaObj = STATE.marcasMap.get(Number(art.mk));
@@ -3953,9 +4126,9 @@ function applyCatalogFilters(page = 1) {
       const prCfJoined = Array.isArray(art.pr)
         ? art.pr.map((p) => String(p.cf || '').toLowerCase()).join(' ')
         : '';
-      const scalePrefixesStr = art.fr === 1 ? `21${codeStr} 23${codeStr} balanza fraccionable` : '';
+      const scalePrefixesStr = art.fr === 1 ? `21${codePad5} 23${codePad5} balanza fraccionable` : '';
 
-      const haystack = `${codeStr} ${nameStr} ${cfStr} ${marcaStr} ${bcJoined} ${prCfJoined} ${scalePrefixesStr}`;
+      const haystack = `${codeStr} ${codePad5} ${codeNum} ${nameStr} ${cfStr} ${marcaStr} ${bcJoined} ${prCfJoined} ${scalePrefixesStr}`;
       for (const tk of tokens) {
         if (!haystack.includes(tk)) return false;
       }
@@ -3963,6 +4136,16 @@ function applyCatalogFilters(page = 1) {
 
     return true;
   });
+
+  if (catalogSearchCtx && STATE.filtered.length > 1) {
+    const ranked = STATE.filtered.map((art, idx) => ({
+      art,
+      rank: rankArticleSearchMatch(art, catalogSearchCtx),
+      idx
+    }));
+    ranked.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx));
+    STATE.filtered = ranked.map((r) => r.art);
+  }
 
   const totalPages = Math.max(1, Math.ceil(STATE.filtered.length / PAGE_SIZE));
   STATE.currentPage = Math.min(Math.max(1, page), totalPages);
@@ -4734,32 +4917,14 @@ function renderDuplicateSearchResults(rawQuery = '') {
   if (!tbody) return;
 
   const q = rawQuery.trim().toLowerCase();
-  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-
-  const matches = [];
-  for (const art of STATE.articulos) {
-    if (art.bl === 1) continue;
-    if (tokens.length > 0) {
-      const codeStr = String(art.c || '').toLowerCase();
-      const nameStr = String(art.n || '').toLowerCase();
-      const bcJoined = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c).toLowerCase()).join(' ') : '';
+  const matches = searchRankedActiveArticles(rawQuery, {
+    limit: 40,
+    extraHaystackFn: (art) => {
       const rubroObj = STATE.rubrosMap.get(Number(art.r));
       const provObj = STATE.proveedoresMap.get(Number(art.p));
-      const rubName = rubroObj ? rubroObj.nombre.toLowerCase() : '';
-      const provName = provObj ? provObj.nombre.toLowerCase() : '';
-      const haystack = `${codeStr} ${nameStr} ${bcJoined} ${rubName} ${provName}`;
-      let allMatch = true;
-      for (const tk of tokens) {
-        if (!haystack.includes(tk)) {
-          allMatch = false;
-          break;
-        }
-      }
-      if (!allMatch) continue;
+      return `${rubroObj ? rubroObj.nombre : ''} ${provObj ? provObj.nombre : ''}`;
     }
-    matches.push(art);
-    if (matches.length >= 40) break;
-  }
+  });
 
   if (statusEl) {
     statusEl.textContent = q
@@ -14953,10 +15118,34 @@ function initApp() {
       };
     }
 
-    // 1. Exact Barcode match (case-insensitive)
+    // 1. Exact Product Code match primero cuando el usuario ingresa un código interno corto (1 a 5 dígitos, ej. 807 -> 00807)
     const upper = clean.toUpperCase();
+    const isShortNumericCode = /^\d{1,5}$/.test(clean);
+    const padded = isShortNumericCode ? clean.padStart(5, '0') : upper;
+    const targetNumericCode = isShortNumericCode ? parseInt(clean, 10) : NaN;
+    const matchesExactArtCode = (a) => {
+      const cRaw = String(a?.c || '').trim();
+      const cUp = cRaw.toUpperCase();
+      if (cUp === padded || cUp === upper) return true;
+      if (isShortNumericCode && /^\d+$/.test(cRaw)) {
+        return cRaw.padStart(5, '0') === padded || parseInt(cRaw, 10) === targetNumericCode;
+      }
+      return false;
+    };
+
+    if (isShortNumericCode) {
+      const byShortCode = STATE.articulos.find((a) => Number(a.bl) !== 1 && matchesExactArtCode(a));
+      if (byShortCode) {
+        const ownBc = Array.isArray(byShortCode.bc)
+          ? byShortCode.bc.find((b) => String(b.c || '').trim().toUpperCase() === upper)
+          : null;
+        return { art: byShortCode, barcodeQty: ownBc && Number(ownBc.q) > 0 ? Number(ownBc.q) : 1 };
+      }
+    }
+
+    // 1b. Exact Barcode match (case-insensitive)
     for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
+      if (Number(art.bl) === 1) continue;
       if (Array.isArray(art.bc)) {
         const hitBc = art.bc.find((b) => String(b.c || '').trim().toUpperCase() === upper);
         if (hitBc) {
@@ -14965,11 +15154,11 @@ function initApp() {
       }
     }
 
-    // 1b. Equivalencia UPC-A (12 dígitos) <-> EAN-13 (13 dígitos con 0 inicial), UPC-E (8 dígitos) y prefijo 779 <-> 79
+    // 1c. Equivalencia UPC-A (12 dígitos) <-> EAN-13 (13 dígitos con 0 inicial), UPC-E (8 dígitos) y prefijo 779 <-> 79
     if (/^\d{8,18}$/.test(clean)) {
       const qKeys = buildErpBarcodeComparableKeys(clean);
       for (const art of STATE.articulos) {
-        if (art.bl === 1 || !Array.isArray(art.bc) || art.bc.length === 0) continue;
+        if (Number(art.bl) === 1 || !Array.isArray(art.bc) || art.bc.length === 0) continue;
         const hitEq = art.bc.find((b) => {
           const bKeys = buildErpBarcodeComparableKeys(b.c || '');
           for (const k of bKeys) {
@@ -14989,7 +15178,7 @@ function initApp() {
           : '';
       if (altPref) {
         for (const art of STATE.articulos) {
-          if (art.bl === 1 || !Array.isArray(art.bc)) continue;
+          if (Number(art.bl) === 1 || !Array.isArray(art.bc)) continue;
           const hitPref = art.bc.find((b) => sanitizeScannerBarcode(b.c || '') === altPref);
           if (hitPref) {
             return { art, barcodeQty: Number(hitPref.q) > 0 ? Number(hitPref.q) : 1 };
@@ -14998,19 +15187,14 @@ function initApp() {
       }
     }
 
-    // 2. Exact Product Code match (00001 to 99999, with or without leading zeros)
-    const padded = /^\d+$/.test(clean) && clean.length <= 5 ? clean.padStart(5, '0') : clean.toUpperCase();
-    const byCode = STATE.articulos.find(
-      (a) => a.bl !== 1 && (String(a.c).toUpperCase() === padded || String(a.c).toUpperCase() === upper)
-    );
+    // 2. Exact Product Code match (códigos alfanuméricos o de >5 caracteres)
+    const byCode = STATE.articulos.find((a) => Number(a.bl) !== 1 && matchesExactArtCode(a));
     if (byCode) {
       return { art: byCode, barcodeQty: 1 };
     }
 
     // 3. Fallback including articles in baja if explicitly typed by exact code
-    const anyByCode = STATE.articulos.find(
-      (a) => String(a.c).toUpperCase() === padded || String(a.c).toUpperCase() === upper
-    );
+    const anyByCode = STATE.articulos.find((a) => matchesExactArtCode(a));
     if (anyByCode) {
       return { art: anyByCode, barcodeQty: 1 };
     }
@@ -23087,38 +23271,14 @@ function initApp() {
     const missingCode = String(lastMissingBarcodeState.code || '').trim();
     const sc = lastMissingBarcodeState.scaleInfo;
     const q = String(rawQuery || '').trim().toLowerCase();
-    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const paddedTerm = /^\d+$/.test(q) && q.length <= 5 ? q.padStart(5, '0') : '';
-
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (tokens.length > 0) {
-        if (paddedTerm && art.c === paddedTerm) {
-          matches.unshift(art);
-          continue;
-        }
-        const codeStr = String(art.c || '').toLowerCase();
-        const nameStr = String(art.n || '').toLowerCase();
-        const cfStr = String(art.cf || '').toLowerCase();
-        const bcJoined = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c).toLowerCase()).join(' ') : '';
+    const matches = searchRankedActiveArticles(rawQuery, {
+      limit: 40,
+      extraHaystackFn: (art) => {
         const rubroObj = STATE.rubrosMap.get(Number(art.r));
         const provObj = STATE.proveedoresMap.get(Number(art.p));
-        const rubName = rubroObj ? String(rubroObj.nombre || '').toLowerCase() : '';
-        const provName = provObj ? String(provObj.nombre || '').toLowerCase() : '';
-        const haystack = `${codeStr} ${nameStr} ${cfStr} ${bcJoined} ${rubName} ${provName}`;
-        let allMatch = true;
-        for (const tk of tokens) {
-          if (!haystack.includes(tk)) {
-            allMatch = false;
-            break;
-          }
-        }
-        if (!allMatch) continue;
+        return `${rubroObj ? rubroObj.nombre || '' : ''} ${provObj ? provObj.nombre || '' : ''}`;
       }
-      matches.push(art);
-      if (matches.length >= 40) break;
-    }
+    });
 
     if (statusEl) {
       statusEl.textContent = q
@@ -23334,28 +23494,12 @@ function initApp() {
     const scaleMatchedArt =
       scaleSugInfo && scaleSugInfo.art && scaleSugInfo.isFractionableArt ? scaleSugInfo.art : null;
 
-    const tokens = term.split(/\s+/).filter(Boolean);
-    const paddedTerm = /^\d+$/.test(cleanRaw) && cleanRaw.length <= 5
-      ? cleanRaw.padStart(5, '0')
-      : '';
-
-    factSugMatches = STATE.articulos
-      .filter((a) => {
-        if (a.bl === 1) return false;
-        if (scaleMatchedArt && a.id === scaleMatchedArt.id) return true;
-        if (paddedTerm && a.c === paddedTerm) return true;
-        const bcStr = Array.isArray(a.bc) ? a.bc.map((b) => b.c).join(' ') : '';
-        const hay = normalizeStr(`${a.c} ${a.n} ${bcStr} ${a.cf || ''}`);
-        return tokens.every((tk) => hay.includes(tk));
-      })
-      .slice(0, 20);
-
-    // Put scale barcode or exact code match first
-    if (scaleMatchedArt) {
-      factSugMatches.sort((a, b) => (a.id === scaleMatchedArt.id ? -1 : b.id === scaleMatchedArt.id ? 1 : 0));
-    } else if (paddedTerm) {
-      factSugMatches.sort((a, b) => (a.c === paddedTerm ? -1 : b.c === paddedTerm ? 1 : 0));
-    }
+    // Evaluar relevancia sobre todo el catálogo antes de limitar a 20 resultados
+    // (evita que artículos recién creados al final del catálogo queden fuera del slice antes del sort)
+    factSugMatches = searchRankedActiveArticles(cleanRaw, {
+      limit: 20,
+      scaleMatchedArt
+    });
 
     if (factSugMatches.length === 0) {
       factSuggestionsBox.hidden = true;
@@ -36766,13 +36910,20 @@ function initApp() {
     const upper = clean.toUpperCase();
     const padded5 = /^\d{1,5}$/.test(clean) ? clean.padStart(5, '0') : null;
 
-    // 1. Coincidencia exacta por Código de Barras o Código Interno
+    // 1. Coincidencia exacta por Código Interno primero, luego Código de Barras
     for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (String(art.c).toUpperCase() === upper || (padded5 && String(art.c) === padded5)) {
+      if (Number(art.bl) === 1) continue;
+      const cRaw = String(art.c || '').trim();
+      if (
+        cRaw.toUpperCase() === upper ||
+        (padded5 && (/^\d+$/.test(cRaw) ? cRaw.padStart(5, '0') : cRaw) === padded5)
+      ) {
         return { art, scaleInfo: null };
       }
-      if (Array.isArray(art.bc) && art.bc.some((b) => String(b.c).trim().toUpperCase() === upper)) {
+    }
+    for (const art of STATE.articulos) {
+      if (Number(art.bl) === 1) continue;
+      if (Array.isArray(art.bc) && art.bc.some((b) => String(b.c || '').trim().toUpperCase() === upper)) {
         return { art, scaleInfo: null };
       }
     }
@@ -36884,14 +37035,7 @@ function initApp() {
         return;
       }
 
-      const tokens = normalizeStr(val).split(/\s+/).filter(Boolean);
-      const matches = STATE.articulos
-        .filter((art) => {
-          if (art.bl === 1) return false;
-          const hay = normalizeStr(`${art.c} ${art.n}`);
-          return tokens.every((t) => hay.includes(t));
-        })
-        .slice(0, 8);
+      const matches = searchRankedActiveArticles(val, { limit: 8 });
 
       if (matches.length === 0) {
         verificadorSugBox.hidden = true;
@@ -47956,32 +48100,30 @@ function initApp() {
 
     const matches = [];
     if (FP_STATE.lastEditedArtId) {
-      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FP_STATE.lastEditedArtId) && a.bl !== 1);
-      if (recentArt) {
+      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FP_STATE.lastEditedArtId) && Number(a.bl) !== 1);
+      if (recentArt && tokens.length === 0) {
         matches.push(recentArt);
       }
     }
 
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
-      if (tokens.length > 0) {
-        const hay = normalizeStr(
-          `${art.c} ${ parseInt(art.c, 10) || '' } ${art.n} ${art.cf || ''} ${
-            Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : ''
-          }`
-        );
-        if (!tokens.every((t) => hay.includes(t))) continue;
-      } else if (provId > 0) {
-        const isProv = Number(art.p) === provId || (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
-        if (!isProv) continue;
+    if (tokens.length > 0) {
+      const rankedHits = searchRankedActiveArticles(rawQuery, { limit: 45 });
+      matches.push(...rankedHits);
+    } else {
+      for (const art of STATE.articulos) {
+        if (Number(art.bl) === 1) continue;
+        if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
+        if (provId > 0) {
+          const isProv = Number(art.p) === provId || (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
+          if (!isProv) continue;
+        }
+        matches.push(art);
+        if (matches.length >= 45) break;
       }
-      matches.push(art);
-      if (matches.length >= 45) break;
     }
 
     if (matches.length === 0 && tokens.length === 0) {
-      matches.push(...STATE.articulos.filter((a) => a.bl !== 1).slice(0, 35));
+      matches.push(...STATE.articulos.filter((a) => Number(a.bl) !== 1).slice(0, 35));
     }
 
     if (statusEl) {
@@ -52378,41 +52520,36 @@ function initApp() {
     const provId = provObj ? Number(provObj.id) : 0;
 
     let matches = [];
-    if (FPS_STATE.lastEditedArtId) {
-      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FPS_STATE.lastEditedArtId) && a.bl !== 1);
+    if (FPS_STATE.lastEditedArtId && tokens.length === 0) {
+      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FPS_STATE.lastEditedArtId) && Number(a.bl) !== 1);
       if (recentArt) {
         matches.push(recentArt);
       }
     }
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
-      if (tokens.length > 0) {
-        const hay = normalizeStr(
-          `${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${art.cf || ''} ${
-            Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : ''
-          }`
-        );
-        if (!tokens.every((t) => hay.includes(t))) continue;
-      } else if (provId > 0) {
-        const isProv =
-          Number(art.p) === provId ||
-          (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
-        if (!isProv) continue;
+    if (tokens.length > 0) {
+      matches = searchRankedActiveArticles(rawQuery, { limit: 45 });
+    } else {
+      for (const art of STATE.articulos) {
+        if (Number(art.bl) === 1) continue;
+        if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
+        if (provId > 0) {
+          const isProv =
+            Number(art.p) === provId ||
+            (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
+          if (!isProv) continue;
+        }
+        matches.push(art);
+        if (matches.length >= 45) break;
       }
-      matches.push(art);
-      if (matches.length >= 45) break;
     }
 
     // Si la descripción inicial tenía palabras extra que no coincidieron exactas, mostrar artículos del proveedor
     if (matches.length === 0 && tokens.length > 1) {
       const firstToken = tokens[0];
-      matches = STATE.articulos
-        .filter((a) => a.bl !== 1 && normalizeStr(`${a.n} ${a.c}`).includes(firstToken))
-        .slice(0, 35);
+      matches = searchRankedActiveArticles(firstToken, { limit: 35 });
     }
     if (matches.length === 0 && tokens.length === 0) {
-      matches = STATE.articulos.filter((a) => a.bl !== 1).slice(0, 35);
+      matches = STATE.articulos.filter((a) => Number(a.bl) !== 1).slice(0, 35);
     }
 
     if (statusEl) {
@@ -53996,17 +54133,7 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 8) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(cleaned, { limit: 8 });
 
     if (matches.length === 0) {
       suggBox.hidden = true;
@@ -57067,17 +57194,7 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 8) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(cleaned, { limit: 8 });
 
     if (matches.length === 0) {
       suggBox.hidden = true;
@@ -59632,18 +59749,7 @@ function initApp() {
       suggBox.textContent = '';
       return;
     }
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (!art || art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const provCfs = Array.isArray(art.pr) ? art.pr.map((p) => p.cf || '').join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${art.cf || ''} ${provCfs} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 25) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(rawQuery, { limit: 25 });
     if (matches.length === 0) {
       suggBox.hidden = true;
       return;
@@ -72267,30 +72373,11 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
     const provId = Number(ppState.selectedProvId) || 0;
-    const matches = [];
-    for (const art of (STATE.articulos || [])) {
-      if (!art || art.bl === 1) continue;
-      const codeStr = String(art.c || '').toLowerCase();
-      const nameStr = String(art.n || '').toLowerCase();
-      const cfStr = String(art.cf || '').toLowerCase();
-      const marcaStr = String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '').toLowerCase();
-      const bcStr = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c || '').toLowerCase()).join(' ') : '';
-      const prCfStr = Array.isArray(art.pr) ? art.pr.map((p) => String(p.cf || '').toLowerCase()).join(' ') : '';
-      const hay = `${codeStr} ${nameStr} ${cfStr} ${marcaStr} ${bcStr} ${prCfStr}`;
-      let ok = true;
-      for (const tk of tokens) {
-        if (!hay.includes(tk)) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        matches.push(art);
-        if (matches.length >= 18) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(q, {
+      limit: 18,
+      extraHaystackFn: (art) => String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '')
+    });
 
     dropdown.textContent = '';
     if (matches.length === 0) {
