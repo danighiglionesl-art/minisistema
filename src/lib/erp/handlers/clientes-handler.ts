@@ -5,6 +5,7 @@ import {
   getTenantDoc,
   listCatalogDeltas,
   listPendingPosEvents,
+  patchTenantDocKeys,
   putTenantDoc,
   upsertCatalogDeltas,
 } from "../supabase-server";
@@ -1410,11 +1411,38 @@ export async function handleErpClientes(
       payload.usuario || payload.actor || req.headers.get("x-erp-user") || "sistema"
     );
 
+    const isReadOnlyPostAction =
+      postAction === "lookup_client_by_doc" ||
+      postAction === "client_login" ||
+      postAction === "get_referrer_info" ||
+      postAction === "peek_soy_cajero_next_code" ||
+      postAction === "get_soy_cajero_ticket" ||
+      postAction === "list_soy_cajero_tickets" ||
+      postAction === "get_client_portal_data";
+
     const docSnap = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
-      bypassTrustWindow: true,
+      bypassTrustWindow: !isReadOnlyPostAction,
     });
     const initialRev = docSnap.rev;
-    const db = docSnap.payload;
+    const rawLoadedDb = docSnap.payload;
+    const db: AnyObj = isReadOnlyPostAction
+      ? rawLoadedDb
+      : {
+          ...rawLoadedDb,
+          clientes: Array.isArray(rawLoadedDb.clientes) ? [...rawLoadedDb.clientes] : [],
+          movimientosCtaCte: Array.isArray(rawLoadedDb.movimientosCtaCte)
+            ? [...rawLoadedDb.movimientosCtaCte]
+            : [],
+          movimientosFidelizacion: Array.isArray(rawLoadedDb.movimientosFidelizacion)
+            ? [...rawLoadedDb.movimientosFidelizacion]
+            : [],
+          pedidosWeb: Array.isArray(rawLoadedDb.pedidosWeb) ? [...rawLoadedDb.pedidosWeb] : [],
+          ticketsSoyCajero: Array.isArray(rawLoadedDb.ticketsSoyCajero)
+            ? [...rawLoadedDb.ticketsSoyCajero]
+            : Array.isArray(rawLoadedDb.soyCajeroTickets)
+              ? [...rawLoadedDb.soyCajeroTickets]
+              : [],
+        };
     if (!Array.isArray(db.clientes)) db.clientes = [];
     if (!Array.isArray(db.movimientosCtaCte)) db.movimientosCtaCte = [];
     if (!Array.isArray(db.movimientosFidelizacion)) db.movimientosFidelizacion = [];
@@ -1508,7 +1536,76 @@ export async function handleErpClientes(
       targetDb.totalMovimientosCtaCte = targetDb.movimientosCtaCte.length;
       targetDb.lastModifiedBy = actor;
       targetDb.lastAction = tag;
-      const saved = await putTenantDoc(tenant, "clientes_db", targetDb, actor, tag);
+
+      const metaPatch: Record<string, unknown> = {
+        updatedAt: targetDb.updatedAt,
+        totalClientes: targetDb.totalClientes,
+        totalProveedores: targetDb.totalProveedores,
+        totalMovimientosCtaCte: targetDb.totalMovimientosCtaCte,
+        lastModifiedBy: actor,
+        lastAction: tag,
+      };
+
+      // Parches quirúrgicos en PostgreSQL (evita reenviar los 3,12 MB de movimientosCtaCte cuando no se tocaron)
+      let partialPatch: Record<string, unknown> | null = null;
+      if (
+        tag === "create_web_order" ||
+        tag === "create_web_order_mp_preference" ||
+        tag === "confirm_web_order_mp_payment" ||
+        tag === "verify_web_order_mp_payment" ||
+        tag === "confirm_web_order_manual_payment" ||
+        tag === "change_web_order_payment_method" ||
+        tag === "mark_web_order_dispatched" ||
+        tag === "update_web_order_status" ||
+        tag === "assign_web_order_caja"
+      ) {
+        partialPatch = { ...metaPatch, pedidosWeb: targetDb.pedidosWeb };
+      } else if (
+        tag.startsWith("create_soy_cajero_ticket:") ||
+        tag.startsWith("claim_soy_cajero_ticket:") ||
+        tag.startsWith("cancel_soy_cajero_ticket:")
+      ) {
+        partialPatch = { ...metaPatch, ticketsSoyCajero: targetDb.ticketsSoyCajero };
+      } else if (tag === "save_shipping_config") {
+        partialPatch = { ...metaPatch, enviosConfig: targetDb.enviosConfig };
+      } else if (tag === "save_fidelizacion_config") {
+        partialPatch = { ...metaPatch, fidelizacionConfig: targetDb.fidelizacionConfig };
+      } else if (tag === "save_google_oauth_config") {
+        partialPatch = { ...metaPatch, googleOAuthConfig: targetDb.googleOAuthConfig };
+      } else if (
+        tag === "add_fidelizacion_points" ||
+        tag === "deduct_fidelizacion_nc_points" ||
+        tag === "deliver_fidelizacion_canje" ||
+        tag === "redeem_fidelizacion_product" ||
+        tag === "redeem_fidelizacion_cart" ||
+        tag.startsWith("claim_pwa_install_bonus:") ||
+        tag.startsWith("sync_bono_app_flag:") ||
+        tag.startsWith("apply_referral_code:") ||
+        tag === "client_google_auth"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          clientes: targetDb.clientes,
+          movimientosFidelizacion: targetDb.movimientosFidelizacion,
+        };
+      } else if (
+        tag === "update_client_profile" ||
+        tag === "update_client_fidelizacion_contact" ||
+        tag === "recover_client_password" ||
+        tag.startsWith("send_whatsapp_twilio:") ||
+        tag.startsWith("verify_whatsapp_otp:")
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          clientes: targetDb.clientes,
+          whatsappOtps: targetDb.whatsappOtps || {},
+          fidelizacionConfig: targetDb.fidelizacionConfig || {},
+        };
+      }
+
+      const saved = partialPatch
+        ? await patchTenantDocKeys(tenant, "clientes_db", partialPatch, targetDb, actor, tag)
+        : await putTenantDoc(tenant, "clientes_db", targetDb, actor, tag);
       return NextResponse.json({ ok: true, rev: saved.rev, ...extra });
     };
 
@@ -1861,7 +1958,8 @@ export async function handleErpClientes(
         stateChanged = true;
       }
       if (!cli.usuarioWeb && cli.email) {
-        cli.usuarioWeb = toUpperUtf8(cli.email);
+        const cleanEm = String(cli.email).trim().toLowerCase();
+        cli.usuarioWeb = cleanEm.includes("@") ? cleanEm : toUpperUtf8(cleanEm);
         stateChanged = true;
       }
 
@@ -4756,12 +4854,20 @@ export async function handleErpClientes(
       if (reconciledNewPoints) {
         clientObj.ultimoMovFidelizacion = todayFmt;
         db.updatedAt = new Date().toISOString();
-        await putTenantDoc(
+        const reconcileAction = `auto_reconcile_fidelizacion:${targetId}`;
+        await patchTenantDocKeys(
           tenant,
           "clientes_db",
+          {
+            clientes: db.clientes,
+            movimientosFidelizacion: db.movimientosFidelizacion,
+            updatedAt: db.updatedAt,
+            lastModifiedBy: actor,
+            lastAction: reconcileAction,
+          },
           db,
           actor,
-          `auto_reconcile_fidelizacion:${targetId}`
+          reconcileAction
         );
       }
 

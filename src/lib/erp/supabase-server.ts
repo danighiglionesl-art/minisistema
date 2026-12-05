@@ -21,8 +21,21 @@ const STATUS_CACHE_MS = 10_000;
 const USERS_CACHE_TTL_MS = 60_000;
 const SESSION_CACHE_TTL_MS = 10_000;
 const STORAGE_CIRCUIT_COOLDOWN_MS = 30_000;
+const STORAGE_UPLOAD_MIN_INTERVAL_MS = 12_000;
 
 let storageCircuitOpenUntil = 0;
+const lastStorageUploadAt = new Map<string, number>();
+
+function shouldUploadToStorageNow(cacheKey: string): boolean {
+  if (isStorageCircuitOpen()) return false;
+  const now = Date.now();
+  const prev = lastStorageUploadAt.get(cacheKey) || 0;
+  if (now - prev < STORAGE_UPLOAD_MIN_INTERVAL_MS) {
+    return false;
+  }
+  lastStorageUploadAt.set(cacheKey, now);
+  return true;
+}
 
 function isStorageCircuitOpen(): boolean {
   return Date.now() < storageCircuitOpenUntil;
@@ -436,8 +449,16 @@ export async function getTenantDocGzippedSnapshot(
   const cacheKey = `${tenant.db_schema}:${docKey}`;
   const now = Date.now();
   const cached = docMemoryCache.get(cacheKey);
-  if (cached && cached.gzBuf && now - cached.checkedAt < META_TRUST_MS) {
-    return { gzBuf: cached.gzBuf, rev: cached.rev, updatedAt: cached.updatedAt };
+  if (cached && now - cached.checkedAt < META_TRUST_MS) {
+    if (!cached.gzBuf && cached.payload !== undefined) {
+      cached.gzBuf = zlib.gzipSync(
+        Buffer.from(JSON.stringify(cached.payload), "utf8"),
+        { level: 4 }
+      );
+    }
+    if (cached.gzBuf) {
+      return { gzBuf: cached.gzBuf, rev: cached.rev, updatedAt: cached.updatedAt };
+    }
   }
 
   const inFlightKey = `gz:${cacheKey}`;
@@ -457,9 +478,17 @@ export async function getTenantDocGzippedSnapshot(
       const metaRes = await fetchDocMetaFromDb(sb, tenant.db_schema, docKey);
       if (metaRes.ok && metaRes.meta) {
         const meta = metaRes.meta;
-        if (cached && cached.rev === meta.rev && cached.gzBuf) {
-          cached.checkedAt = Date.now();
-          return { gzBuf: cached.gzBuf, rev: cached.rev, updatedAt: cached.updatedAt };
+        if (cached && cached.rev === meta.rev) {
+          if (!cached.gzBuf && cached.payload !== undefined) {
+            cached.gzBuf = zlib.gzipSync(
+              Buffer.from(JSON.stringify(cached.payload), "utf8"),
+              { level: 4 }
+            );
+          }
+          if (cached.gzBuf) {
+            cached.checkedAt = Date.now();
+            return { gzBuf: cached.gzBuf, rev: cached.rev, updatedAt: cached.updatedAt };
+          }
         }
         const l2Buf = await downloadGzipFromStorage(sb, tenant.db_schema, docKey, meta.rev);
         if (l2Buf) {
@@ -672,7 +701,7 @@ export async function putTenantDoc(
 
   if (HEAVY_DOC_KEYS.has(docKey)) {
     const cacheKey = `${tenant.db_schema}:${docKey}`;
-    const useL2 = isUsingPlatformStorage(tenant);
+    const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
     const gzBuf = useL2
       ? zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 4 })
       : undefined;
@@ -852,7 +881,7 @@ export async function patchTenantDocKeys(
 
   if (HEAVY_DOC_KEYS.has(docKey)) {
     const cacheKey = `${tenant.db_schema}:${docKey}`;
-    const useL2 = isUsingPlatformStorage(tenant);
+    const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
     const gzBuf = useL2
       ? zlib.gzipSync(Buffer.from(JSON.stringify(fullMergedPayload), "utf8"), { level: 4 })
       : undefined;
@@ -866,6 +895,144 @@ export async function patchTenantDocKeys(
     if (useL2 && gzBuf) {
       await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf);
     }
+  }
+
+  return { rev, updatedAt };
+}
+
+/**
+ * Registra o actualiza un comprobante ARCA directamente en PostgreSQL (~1 KB por red en lugar de 8,8 MB).
+ */
+export async function upsertArcaComprobanteInDb(
+  tenant: Pick<
+    ErpTenantRecord,
+    "db_schema" | "external_supabase_url" | "external_supabase_key" | "business_name"
+  >,
+  comprobante: Record<string, unknown>,
+  auditEntry: Record<string, unknown>,
+  actor = "sistema",
+  action = "register_comprobante",
+  fallbackSeedDoc?: Record<string, unknown>
+): Promise<{ rev: number; updatedAt: string }> {
+  const sb = await getTenantDataSupabase(tenant);
+  const { data, error } = await sb.rpc("erp_arca_upsert_comprobante", {
+    p_schema: tenant.db_schema,
+    p_comprobante: comprobante,
+    p_audit_entry: auditEntry,
+    p_actor: actor,
+    p_action: action,
+  });
+
+  if (error) {
+    if (
+      error.code === "PGRST202" ||
+      (error.message && error.message.includes("erp_arca_upsert_comprobante"))
+    ) {
+      const { payload: cur } = await getTenantDoc<Record<string, unknown>>(
+        tenant,
+        "arca_comprobantes_db",
+        fallbackSeedDoc || { servicioArcaEstado: "online", comprobantes: [], auditoria: [] },
+        { bypassTrustWindow: true }
+      );
+      const comps = Array.isArray(cur.comprobantes)
+        ? [...(cur.comprobantes as Array<Record<string, unknown>>)]
+        : [];
+      const aud = Array.isArray(cur.auditoria)
+        ? [...(cur.auditoria as Array<Record<string, unknown>>)]
+        : [];
+      comps.unshift(comprobante);
+      aud.unshift(auditEntry);
+      return putTenantDoc(
+        tenant,
+        "arca_comprobantes_db",
+        { ...cur, comprobantes: comps, auditoria: aud.slice(0, 500) },
+        actor,
+        action
+      );
+    }
+    throw new Error(`Error registrando comprobante ARCA (${tenant.db_schema}): ${error.message}`);
+  }
+
+  if (!data || typeof data !== "object" || (data as { not_found?: boolean }).not_found) {
+    const baseDoc = fallbackSeedDoc || {
+      servicioArcaEstado: "online",
+      comprobantes: [],
+      auditoria: [],
+    };
+    return putTenantDoc(
+      tenant,
+      "arca_comprobantes_db",
+      {
+        ...baseDoc,
+        comprobantes: [comprobante],
+        auditoria: [auditEntry],
+      },
+      actor,
+      action
+    );
+  }
+
+  const res = data as { rev?: number; updated_at?: string };
+  const rev = Number(res.rev || 1);
+  const updatedAt = String(res.updated_at || new Date().toISOString());
+
+  statusMemoryCache.delete(tenant.db_schema);
+
+  const cacheKey = `${tenant.db_schema}:arca_comprobantes_db`;
+  const existing = docMemoryCache.get(cacheKey);
+  if (
+    existing &&
+    existing.payload &&
+    typeof existing.payload === "object" &&
+    Array.isArray((existing.payload as Record<string, unknown>).comprobantes)
+  ) {
+    const cur = existing.payload as Record<string, unknown>;
+    const prevComps = [...(cur.comprobantes as Array<Record<string, unknown>>)];
+    const prevAudit = Array.isArray(cur.auditoria)
+      ? [...(cur.auditoria as Array<Record<string, unknown>>)]
+      : [];
+    const uid = String(comprobante.uid || "");
+    const numeroCompleto = String(comprobante.numeroCompleto || "");
+    const letra = String(comprobante.letra || "B").trim().toUpperCase();
+    const tipoBase = String(comprobante.tipoBase || "Factura").trim() || "Factura";
+    const foundIdx = prevComps.findIndex((ex) => {
+      const exTipoBase = String(ex?.tipoBase || "Factura").trim() || "Factura";
+      return (
+        (uid !== "" && String(ex?.uid || "") === uid) ||
+        (numeroCompleto !== "" &&
+          String(ex?.numeroCompleto || "") === numeroCompleto &&
+          String(ex?.letra || "").trim().toUpperCase() === letra &&
+          exTipoBase === tipoBase)
+      );
+    });
+    if (foundIdx >= 0) {
+      prevComps[foundIdx] = { ...prevComps[foundIdx], ...comprobante };
+    } else {
+      prevComps.unshift(comprobante);
+    }
+    const nextAudit = [auditEntry, ...prevAudit].slice(0, 500);
+    const mergedDoc = {
+      ...cur,
+      comprobantes: prevComps,
+      auditoria: nextAudit,
+      updatedAt,
+    };
+    const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
+    const gzBuf = useL2
+      ? zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 4 })
+      : undefined;
+    docMemoryCache.set(cacheKey, {
+      payload: mergedDoc,
+      gzBuf,
+      rev,
+      updatedAt,
+      checkedAt: Date.now(),
+    });
+    if (useL2 && gzBuf) {
+      await uploadGzipToStorageBounded(sb, tenant.db_schema, "arca_comprobantes_db", rev, gzBuf);
+    }
+  } else {
+    docMemoryCache.delete(cacheKey);
   }
 
   return { rev, updatedAt };

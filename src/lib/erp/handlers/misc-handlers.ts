@@ -15,6 +15,7 @@ import {
   getTenantDoc,
   putTenantDoc,
   putTenantMediaInDb,
+  upsertArcaComprobanteInDb,
 } from "../supabase-server";
 import { ensureBaseMiniSistemaTenant } from "../tenant-service";
 import type { ErpTenantRecord } from "../types";
@@ -666,6 +667,56 @@ export async function handleErpArcaComprobantes(
 ): Promise<NextResponse> {
   const fallback = buildCleanTenantSeed({ businessName: tenant.business_name }).docs
     .arca_comprobantes_db as AnyObj;
+
+  // Vía rápida quirúrgica en POST register_comprobante (~1 KB en PostgreSQL sin descargar ni subir 4,4 MB)
+  let parsedPostBody: AnyObj | null = null;
+  if (req.method === "POST") {
+    parsedPostBody = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
+    if (String(parsedPostBody.action || "") === "register_comprobante") {
+      const usuario = String(
+        parsedPostBody.usuario || req.headers.get("x-erp-user") || "Administrador"
+      );
+      const comp = { ...((parsedPostBody.comprobante || {}) as AnyObj) };
+      const pv = String(comp.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+      const nro = Number(comp.nro || 1);
+      const letra = String(comp.letra || "B").trim().toUpperCase();
+      const tipoBase = String(comp.tipoBase || "Factura").trim() || "Factura";
+      const numeroCompleto = `${pv}-${String(nro).padStart(8, "0")}`;
+      const uid = `${pv}-${tipoBase}-${letra}-${String(nro).padStart(8, "0")}`;
+      const esPendiente = comp.estadoArca === "pendiente" || !comp.cae;
+      comp.pv = pv;
+      comp.nro = nro;
+      comp.letra = letra;
+      comp.tipoBase = tipoBase;
+      comp.numeroCompleto = numeroCompleto;
+      comp.uid = uid;
+      comp.estadoArca = esPendiente ? "pendiente" : "informado";
+
+      const auditEntry: AnyObj = {
+        fechaHora: formatArDateTimeSeconds(),
+        operacion: esPendiente
+          ? "Contingencia (Pendiente ARCA)"
+          : "FECAESolicitar (Directo Caja)",
+        comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
+        resultado: esPendiente ? "PENDIENTE" : "AUTORIZADO",
+        detalle: esPendiente
+          ? "Servicio ARCA sin respuesta al momento de la venta. Guardado como Pendiente de informar."
+          : `CAE otorgado: ${comp.cae || ""} · Vto: ${comp.caeVto || ""}`,
+        usuario,
+      };
+
+      await upsertArcaComprobanteInDb(
+        tenant,
+        comp,
+        auditEntry,
+        usuario,
+        "register_comprobante",
+        fallback
+      );
+      return NextResponse.json({ ok: true, comprobante: comp });
+    }
+  }
+
   const { payload: db } = await getTenantDoc<AnyObj>(
     tenant,
     "arca_comprobantes_db",
@@ -696,7 +747,7 @@ export async function handleErpArcaComprobantes(
   }
 
   if (req.method === "POST") {
-    const payload = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
+    const payload = parsedPostBody || (((await req.json().catch(() => ({}))) || {}) as AnyObj);
     const action = String(payload.action || "");
     const usuario = String(payload.usuario || req.headers.get("x-erp-user") || "Administrador");
 
@@ -1319,7 +1370,10 @@ export async function handleErpMercadoPagoPoint(
             prevOrd.status !== summary.status ||
             prevOrd.status_detail !== summary.status_detail ||
             Boolean(prevOrd.is_final) !== Boolean(summary.is_final);
-          if (changed || summary.is_final) {
+          const needsClearActive = Boolean(
+            summary.is_final && Object.values(db.active_by_caja).includes(orderId)
+          );
+          if (changed || needsClearActive) {
             db.orders[orderId] = summary;
             if (summary.is_final) {
               for (const [ck, activeOid] of Object.entries(db.active_by_caja)) {
