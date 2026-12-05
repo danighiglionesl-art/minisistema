@@ -24627,27 +24627,7 @@ function initApp() {
       const billsWrap = document.getElementById('pos-pay-quick-bills');
       if (billsWrap) {
         billsWrap.textContent = '';
-        if (method === 'efectivo') {
-          const suggestions = buildPredictiveCashSuggestions(total);
-          suggestions.forEach((amt) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'pos-pay-bill-chip';
-            const isExact = Math.abs(amt - total) < 0.01;
-            const diff = round2(amt - total);
-            btn.textContent = isExact
-              ? `Exacto ($ ${formatArs(amt)})`
-              : `$ ${formatArs(amt)} (Vuelto $ ${formatArs(diff)})`;
-            btn.addEventListener('click', () => {
-              if (entregaInp) {
-                entregaInp.value = formatArs(amt);
-                refreshPosPaymentModalUI(false);
-                entregaInp.focus();
-              }
-            });
-            billsWrap.appendChild(btn);
-          });
-        }
+        billsWrap.hidden = true;
       }
     }
 
