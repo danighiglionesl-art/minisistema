@@ -54,7 +54,7 @@
     html[data-juegos-kiosco="1"] #nx-subview-juegos-sorteos { display: block !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v52-20261206000500';
+    window.CARRITO_APP_VERSION = 'v53-20261206005000';
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -1959,16 +1959,28 @@
             </div>
 
             <div id="nx-slots-cabinet" class="nx-slots-machine">
-              <div class="nx-slots-reels" role="region" aria-label="Rodillos Slots">
-                <div class="nx-slots-reel" id="nx-slots-reel-0"><span class="nx-slots-symbol">🎰</span></div>
-                <div class="nx-slots-reel" id="nx-slots-reel-1"><span class="nx-slots-symbol">🎰</span></div>
-                <div class="nx-slots-reel" id="nx-slots-reel-2"><span class="nx-slots-symbol">🎰</span></div>
-              </div>
-
-              <div class="nx-slots-controls">
+              <div class="nx-slots-dni-bar" id="nx-slots-dni-bar">
+                <input
+                  type="text"
+                  id="nx-slots-dni-input"
+                  inputmode="numeric"
+                  maxlength="14"
+                  class="nx-slots-dni-input"
+                  placeholder="Ingresá tu DNI (sin puntos)"
+                  autocomplete="off"
+                />
                 <button type="button" class="btn-primary-theme nx-slots-spin-btn" id="nx-slots-spin-btn">
                   JUGAR AHORA
                 </button>
+              </div>
+
+              <div class="nx-slots-frame" role="region" aria-label="Rodillos Slots 3x3">
+                <div class="nx-slots-payline" id="nx-slots-payline"></div>
+                <div class="nx-slots-grid">
+                  <div class="nx-slots-col" id="nx-slots-col-0"><div class="nx-slots-strip" id="nx-slots-strip-0"></div></div>
+                  <div class="nx-slots-col" id="nx-slots-col-1"><div class="nx-slots-strip" id="nx-slots-strip-1"></div></div>
+                  <div class="nx-slots-col" id="nx-slots-col-2"><div class="nx-slots-strip" id="nx-slots-strip-2"></div></div>
+                </div>
               </div>
 
               <div id="nx-slots-result" class="nx-slots-result" aria-live="polite" hidden></div>

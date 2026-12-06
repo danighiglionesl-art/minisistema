@@ -3,7 +3,9 @@ import { extractErpSessionFromRequest } from "../erp-session";
 import {
   canSessionAccessTenantModuleAsync,
   getTenantDoc,
+  getTenantMediaFromDb,
   putTenantDoc,
+  putTenantMediaInDb,
 } from "../supabase-server";
 import type { ErpTenantRecord } from "../types";
 
@@ -63,8 +65,10 @@ export interface PremioEmitidoRecord {
   clienteCodigo: string;
   clienteNombre: string;
   clienteDni: string;
+  clienteRegistradoWeb: boolean;
+  esDemo: boolean;
   origen: "app" | "kiosco_windows";
-  estado: "PENDIENTE" | "CANJEADO" | "ANULADO" | "VENCIDO";
+  estado: "PENDIENTE" | "CANJEADO" | "ANULADO" | "VENCIDO" | "DEMO";
   createdAt: string;
   expiresAt: string;
   redeemedAt: string | null;
@@ -94,9 +98,125 @@ const VALID_PREMIO_TIPOS: PremioTipo[] = [
   "siga_participando",
 ];
 
+// DNI de prueba/demostración: siempre habilitado sin límite diario, pero sus premios NO son canjeables.
+const DEMO_UNLIMITED_DNI = "22523947";
+
 function todayArgentinaIso(): string {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
+}
+
+function fmtDateAr(iso: string): string {
+  if (!iso) return "";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso).slice(0, 10);
+}
+
+function cleanDniDigits(raw: unknown): string {
+  const d = String(raw || "").replace(/\D/g, "");
+  // Si ingresó CUIT/CUIL de 11 dígitos (ej. 20225239478), extraer los 8 dígitos centrales del DNI
+  if (d.length === 11 && /^(20|23|24|27|30|33|34)/.test(d)) {
+    return d.slice(2, 10);
+  }
+  return d;
+}
+
+function extractDocKeys(raw: unknown): string[] {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits || /^0+$/.test(digits)) return [];
+  const keys = new Set<string>();
+  keys.add(digits);
+  const noZeros = digits.replace(/^0+/, "");
+  if (noZeros.length >= 6) keys.add(noZeros);
+  if (digits.length === 11 && /^(20|23|24|27|30|33|34)/.test(digits)) {
+    const mid = digits.slice(2, 10);
+    keys.add(mid);
+    const midNoZeros = mid.replace(/^0+/, "");
+    if (midNoZeros.length >= 6) keys.add(midNoZeros);
+  }
+  return Array.from(keys);
+}
+
+function isClientRegisteredOnWeb(cli: AnyObj | null | undefined): boolean {
+  if (!cli || typeof cli !== "object") return false;
+  if (cli.googleSub && String(cli.googleSub).trim() !== "") return true;
+  if (cli.claveWeb && String(cli.claveWeb).trim() !== "") return true;
+  if (cli.usuarioWeb && String(cli.usuarioWeb).trim() !== "") return true;
+  if (cli.registradoWeb === true || cli.registradoEnWeb === true) return true;
+  const orig = String(cli.origenRegistro || "").trim().toUpperCase();
+  if (orig === "WEB" || orig === "GOOGLE" || orig === "ONLINE" || orig === "APP" || orig === "CARRITO") {
+    return true;
+  }
+  const email = String(cli.email || "").trim().toLowerCase();
+  if (email.includes("@") && Boolean(cli.fechaRegistroWeb || cli.ultimoAccesoWeb || cli.bonoAppInstaladaOtorgado)) {
+    return true;
+  }
+  return false;
+}
+
+async function lookupClientWebStatusByDni(
+  tenant: ErpTenantRecord,
+  rawDni: string
+): Promise<{
+  found: boolean;
+  registeredWeb: boolean;
+  clienteId: number | null;
+  clienteCodigo: string;
+  clienteNombre: string;
+}> {
+  const targetKeys = extractDocKeys(rawDni);
+  if (targetKeys.length === 0) {
+    return {
+      found: false,
+      registeredWeb: false,
+      clienteId: null,
+      clienteCodigo: "",
+      clienteNombre: "",
+    };
+  }
+  try {
+    const { payload: cliDb } = await getTenantDoc<AnyObj>(tenant, "clientes_db", {
+      clientes: [],
+    });
+    const list: AnyObj[] = Array.isArray(cliDb?.clientes) ? cliDb.clientes : [];
+    let bestMatch: AnyObj | null = null;
+    for (const c of list) {
+      if (!c) continue;
+      const cKeys = extractDocKeys(c.nroDoc || c.nd || c.cuit || c.dni || "");
+      if (cKeys.length === 0) continue;
+      if (targetKeys.some((k) => cKeys.includes(k))) {
+        if (isClientRegisteredOnWeb(c)) {
+          bestMatch = c;
+          break;
+        }
+        if (!bestMatch) bestMatch = c;
+      }
+    }
+    if (!bestMatch) {
+      return {
+        found: false,
+        registeredWeb: false,
+        clienteId: null,
+        clienteCodigo: "",
+        clienteNombre: "",
+      };
+    }
+    return {
+      found: true,
+      registeredWeb: isClientRegisteredOnWeb(bestMatch),
+      clienteId: bestMatch.id ? Number(bestMatch.id) : null,
+      clienteCodigo: String(bestMatch.codigo || bestMatch.co || ""),
+      clienteNombre: String(bestMatch.nombre || bestMatch.no || "").trim(),
+    };
+  } catch {
+    return {
+      found: false,
+      registeredWeb: false,
+      clienteId: null,
+      clienteCodigo: "",
+      clienteNombre: "",
+    };
+  }
 }
 
 function round2(v: unknown): number {
@@ -185,14 +305,14 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
 
 function buildDefaultDb(): JuegosSorteosDb {
   return {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     activo: true,
     juegoVigente: "slots",
     maxJugadasPorDia: 1,
     validezDiasCodigo: 7,
     permitirModoKioscoSinLogin: true,
-    tituloPublico: "Juegos y Sorteos",
+    tituloPublico: "Juegos y Premios",
     juegos: {
       slots: {
         key: "slots",
@@ -304,7 +424,8 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
   const nowMs = Date.now();
   const codigos: PremioEmitidoRecord[] = Array.isArray(raw.codigos)
     ? raw.codigos.slice(0, 2000).map((c: AnyObj) => {
-        let estado = String(c?.estado || "PENDIENTE").toUpperCase() as PremioEmitidoRecord["estado"];
+        const esDemo = Boolean(c?.esDemo) || cleanDniDigits(c?.clienteDni) === DEMO_UNLIMITED_DNI;
+        let estado = String(c?.estado || (esDemo ? "DEMO" : "PENDIENTE")).toUpperCase() as PremioEmitidoRecord["estado"];
         const expiresAt = String(c?.expiresAt || "");
         if (
           estado === "PENDIENTE" &&
@@ -332,9 +453,11 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
           clienteId: c?.clienteId ? Number(c.clienteId) : null,
           clienteCodigo: String(c?.clienteCodigo || ""),
           clienteNombre: String(c?.clienteNombre || "PARTICIPANTE"),
-          clienteDni: String(c?.clienteDni || ""),
+          clienteDni: cleanDniDigits(c?.clienteDni || ""),
+          clienteRegistradoWeb: Boolean(c?.clienteRegistradoWeb),
+          esDemo,
           origen: c?.origen === "kiosco_windows" ? "kiosco_windows" : "app",
-          estado,
+          estado: esDemo ? "DEMO" : estado,
           createdAt: String(c?.createdAt || ""),
           expiresAt,
           redeemedAt: c?.redeemedAt ? String(c.redeemedAt) : null,
@@ -358,14 +481,14 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
   }
 
   return {
-    version: Number(raw.version) || 1,
+    version: Number(raw.version) || 2,
     updatedAt: String(raw.updatedAt || def.updatedAt),
     activo: raw.activo !== false,
     juegoVigente,
-    maxJugadasPorDia: cleanInt(raw.maxJugadasPorDia ?? 1, 0, 999),
+    maxJugadasPorDia: 1, // Regla fija: 1 jugada por día por DNI (App + Salón unificados, no acumulativas)
     validezDiasCodigo: cleanInt(raw.validezDiasCodigo ?? 7, 1, 365),
     permitirModoKioscoSinLogin: raw.permitirModoKioscoSinLogin !== false,
-    tituloPublico: String(raw.tituloPublico || "Juegos y Sorteos").trim().slice(0, 80),
+    tituloPublico: String(raw.tituloPublico || "Juegos y Premios").trim().slice(0, 80),
     juegos,
     codigos,
     jugadasDiarias,
@@ -437,7 +560,6 @@ function pickNonWinningReels(pool: ReturnType<typeof buildPublicPremioView>[]) {
   const r0 = pick();
   const r1 = pick();
   let r2 = pick();
-  // Ensure 3 reels are NEVER identical on a losing spin
   if (r0.id === r1.id && r1.id === r2.id) {
     const others = effective.filter((item) => item.id !== r0.id);
     if (others.length > 0) {
@@ -448,7 +570,7 @@ function pickNonWinningReels(pool: ReturnType<typeof buildPublicPremioView>[]) {
 }
 
 function buildSummary(db: JuegosSorteosDb) {
-  const codigos = db.codigos || [];
+  const codigos = (db.codigos || []).filter((c) => !c.esDemo);
   let pendientes = 0;
   let canjeados = 0;
   let vencidos = 0;
@@ -476,6 +598,26 @@ export async function handleErpJuegos(
   req: NextRequest,
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
+  // Fast path: servir imágenes 1:1 de premios guardadas en tenant media
+  if (req.method === "GET" && req.nextUrl.searchParams.get("action") === "media") {
+    const key = String(req.nextUrl.searchParams.get("key") || "").trim();
+    if (!key || !/^juegos_premio_[a-zA-Z0-9_-]+$/.test(key)) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const media = await getTenantMediaFromDb(tenant, key);
+    if (!media || !media.data_b64) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const buf = Buffer.from(media.data_b64, "base64");
+    return new NextResponse(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": media.mime_type || "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+
   const { payload: rawDb } = await getTenantDoc<AnyObj>(
     tenant,
     "juegos_sorteos_db",
@@ -488,14 +630,12 @@ export async function handleErpJuegos(
     const action = String(req.nextUrl.searchParams.get("action") || "public_state").trim();
 
     if (action === "public_state") {
-      const clienteIdRaw = req.nextUrl.searchParams.get("clienteId") || "";
-      const clienteDniRaw = String(req.nextUrl.searchParams.get("clienteDni") || "").replace(/\D/g, "");
-      const clienteId = Number(clienteIdRaw) || 0;
+      const clienteId = Number(req.nextUrl.searchParams.get("clienteId") || 0) || 0;
+      const clienteDni = cleanDniDigits(req.nextUrl.searchParams.get("clienteDni") || "");
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
       const today = todayArgentinaIso();
-      const cliKey = clienteId > 0 ? `id:${clienteId}` : clienteDniRaw ? `dni:${clienteDniRaw}` : "";
-      const usedToday = cliKey ? Number(db.jugadasDiarias[`${today}|${cliKey}`] || 0) : 0;
-      const maxPerDay = db.maxJugadasPorDia;
-      const remainingToday = maxPerDay === 0 ? 999 : Math.max(0, maxPerDay - usedToday);
+      const usedToday = clienteDni && !isDemoDni ? Number(db.jugadasDiarias[`${today}|dni:${clienteDni}`] || 0) : 0;
+      const remainingToday = isDemoDni ? 999 : Math.max(0, 1 - usedToday);
 
       const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
       const premiosPublicos = (activeGame?.premios || [])
@@ -503,12 +643,13 @@ export async function handleErpJuegos(
         .map(buildPublicPremioView);
 
       const misCodigos =
-        clienteId > 0 || clienteDniRaw
+        clienteId > 0 || clienteDni
           ? db.codigos
               .filter(
                 (c) =>
-                  (clienteId > 0 && Number(c.clienteId) === clienteId) ||
-                  (clienteDniRaw && c.clienteDni.replace(/\D/g, "") === clienteDniRaw)
+                  !c.esDemo &&
+                  ((clienteDni && cleanDniDigits(c.clienteDni) === clienteDni) ||
+                    (clienteId > 0 && Number(c.clienteId) === clienteId))
               )
               .slice(0, 30)
           : [];
@@ -520,9 +661,10 @@ export async function handleErpJuegos(
           activo: db.activo,
           tituloPublico: db.tituloPublico,
           juegoVigente: db.juegoVigente,
-          maxJugadasPorDia: maxPerDay,
+          maxJugadasPorDia: 1,
           validezDiasCodigo: db.validezDiasCodigo,
           permitirModoKioscoSinLogin: db.permitirModoKioscoSinLogin,
+          isDemoDni,
           jugadasUsadasHoy: usedToday,
           jugadasRestantesHoy: remainingToday,
           juegoActivo: {
@@ -571,6 +713,15 @@ export async function handleErpJuegos(
           record: null,
         });
       }
+      if (rec.esDemo || rec.estado === "DEMO" || cleanDniDigits(rec.clienteDni) === DEMO_UNLIMITED_DNI) {
+        return NextResponse.json({
+          ok: true,
+          found: true,
+          valid: false,
+          reason: `El código ${code} corresponde al DNI de prueba (22.523.947) y no es canjeable.`,
+          record: rec,
+        });
+      }
       if (rec.estado === "CANJEADO") {
         return NextResponse.json({
           ok: true,
@@ -594,16 +745,31 @@ export async function handleErpJuegos(
           ok: true,
           found: true,
           valid: false,
-          reason: `El código ${code} venció el ${rec.expiresAt.slice(0, 10)}.`,
+          reason: `El código ${code} venció el ${fmtDateAr(rec.expiresAt)}.`,
           record: rec,
         });
       }
+
+      // Verificar en vivo si el DNI del ganador ya está registrado en la Web
+      const webCheck = await lookupClientWebStatusByDni(tenant, rec.clienteDni);
+      const isWebReg = webCheck.registeredWeb || rec.clienteRegistradoWeb;
+      if (!isWebReg) {
+        return NextResponse.json({
+          ok: true,
+          found: true,
+          valid: false,
+          requiresWebRegistration: true,
+          reason: `El DNI ${rec.clienteDni} todavía no está registrado en la Web. Tiene plazo hasta el ${fmtDateAr(rec.expiresAt)} para registrarse y efectivizar el premio ${code}.`,
+          record: { ...rec, clienteRegistradoWeb: false },
+        });
+      }
+
       return NextResponse.json({
         ok: true,
         found: true,
         valid: true,
         reason: "",
-        record: rec,
+        record: { ...rec, clienteRegistradoWeb: true },
       });
     }
 
@@ -632,11 +798,11 @@ export async function handleErpJuegos(
     const body = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
     const action = String(body.action || "").trim();
 
-    // Public play action (Carrito / App / Kiosco Windows)
+    // Public play action (App / Carrito / Salón Windows)
     if (action === "play") {
       if (!moduleEnabled || !db.activo) {
         return NextResponse.json(
-          { ok: false, message: "Juegos y Sorteos no está activo en este momento." },
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
           { status: 403 }
         );
       }
@@ -652,55 +818,129 @@ export async function handleErpJuegos(
         );
       }
 
-      const origen: "app" | "kiosco_windows" =
-        body.origen === "kiosco_windows" ? "kiosco_windows" : "app";
-      const clienteId = body.clienteId ? Number(body.clienteId) : null;
-      const clienteCodigo = String(body.clienteCodigo || "").trim().slice(0, 30);
-      const clienteNombre = String(body.clienteNombre || (origen === "kiosco_windows" ? "SALÓN / KIOSCO" : "CLIENTE"))
-        .trim()
-        .slice(0, 120);
-      const clienteDni = String(body.clienteDni || "").replace(/\D/g, "").slice(0, 20);
-
-      if (!clienteId && !clienteDni && !(origen === "kiosco_windows" && db.permitirModoKioscoSinLogin)) {
+      // DNI obligatorio en TODOS los canales (Salón y App)
+      const clienteDni = cleanDniDigits(body.clienteDni || body.dni || "");
+      if (!clienteDni || clienteDni.length < 6 || clienteDni.length > 10) {
         return NextResponse.json(
-          { ok: false, message: "Iniciá sesión para participar y guardar tus códigos de premio." },
-          { status: 401 }
+          { ok: false, message: "Ingresá un número de documento (DNI) válido para participar." },
+          { status: 400 }
         );
       }
 
-      const today = todayArgentinaIso();
-      const cliKey = clienteId ? `id:${clienteId}` : clienteDni ? `dni:${clienteDni}` : "";
-      const dailyKey = cliKey ? `${today}|${cliKey}` : "";
-      const usedToday = dailyKey ? Number(db.jugadasDiarias[dailyKey] || 0) : 0;
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
+      const origen: "app" | "kiosco_windows" =
+        body.origen === "kiosco_windows" ? "kiosco_windows" : "app";
 
-      // In kiosk mode without specific customer or when maxJugadasPorDia === 0, allow continuous play
-      if (
-        db.maxJugadasPorDia > 0 &&
-        dailyKey &&
-        origen !== "kiosco_windows" &&
-        usedToday >= db.maxJugadasPorDia
-      ) {
+      // Regla unificada: 1 jugada por día por DNI (App + Salón compartidos, no acumulativas)
+      const today = todayArgentinaIso();
+      const dailyKey = `${today}|dni:${clienteDni}`;
+      const usedToday = Number(db.jugadasDiarias[dailyKey] || 0);
+
+      if (!isDemoDni && usedToday >= 1) {
         return NextResponse.json(
           {
             ok: false,
             limitReached: true,
             jugadasUsadasHoy: usedToday,
             jugadasRestantesHoy: 0,
-            message: `Ya utilizaste ${db.maxJugadasPorDia === 1 ? "tu jugada" : `tus ${db.maxJugadasPorDia} jugadas`} de hoy. ¡Volvé mañana!`,
+            message: "Este DNI ya participó hoy (1 jugada por día entre la App y el Salón). ¡Volvé mañana!",
           },
           { status: 429 }
         );
       }
 
-      // Increment participant counter
-      activeGame.totalParticipantes = cleanInt(activeGame.totalParticipantes, 0) + 1;
-      const turn = activeGame.totalParticipantes;
-      if (dailyKey && origen !== "kiosco_windows") {
-        db.jugadasDiarias[dailyKey] = usedToday + 1;
+      // Consultar estado de registración Web en clientes_db
+      const webStatus = await lookupClientWebStatusByDni(tenant, clienteDni);
+      const clienteId = webStatus.clienteId || (body.clienteId ? Number(body.clienteId) : null);
+      const clienteCodigo = webStatus.clienteCodigo || String(body.clienteCodigo || "").trim().slice(0, 30);
+      const clienteNombre =
+        webStatus.clienteNombre ||
+        String(body.clienteNombre || (isDemoDni ? "MODO DEMO (22.523.947)" : `DNI ${clienteDni}`))
+          .trim()
+          .slice(0, 120);
+      const clienteRegistradoWeb = Boolean(
+        webStatus.registeredWeb || (origen === "app" && Boolean(body.clienteId))
+      );
+
+      const publicPool = activeGame.premios
+        .filter((p) => p.activo)
+        .map(buildPublicPremioView);
+
+      let winner: SlotPremioConfig | null = null;
+      let turn = activeGame.totalParticipantes;
+      let codigoRecord: PremioEmitidoRecord | null = null;
+      let reels: ReturnType<typeof buildPublicPremioView>[] = [];
+
+      if (isDemoDni) {
+        // Modo demostración ilimitado (DNI 22.523.947):
+        // Alterna demostraciones ganadoras y no ganadoras (~50% win) SIN consumir cupos ni alterar contadores reales.
+        const activeWinningPrizes = activeGame.premios.filter(
+          (p) => p.activo && p.tipo !== "siga_participando"
+        );
+        const demoWins = activeWinningPrizes.length > 0 && Math.random() < 0.55;
+        if (demoWins) {
+          winner = activeWinningPrizes[Math.floor(Math.random() * activeWinningPrizes.length)];
+          const nowIso = new Date().toISOString();
+          const expiresAt = new Date(
+            Date.now() + Math.max(1, db.validezDiasCodigo) * 24 * 60 * 60 * 1000
+          ).toISOString();
+          const demoNum = String(Math.floor(1000 + Math.random() * 9000));
+          codigoRecord = {
+            id: `demo_${Date.now()}`,
+            codigo: `${activeGame.prefijoCodigo || "SL"}-DEMO-${demoNum}`,
+            juegoKey: activeGame.key,
+            juegoNombre: activeGame.nombre,
+            premioId: winner.id,
+            premioNombre: winner.nombre,
+            tipo: winner.tipo,
+            valor: winner.valor,
+            articuloId: winner.articuloId,
+            articuloCodigo: winner.articuloCodigo,
+            articuloNombre: winner.articuloNombre,
+            articuloPrecio: winner.articuloPrecio,
+            imagenUrl: winner.imagenUrl,
+            participanteNumero: 0,
+            clienteId,
+            clienteCodigo,
+            clienteNombre: "DNI DE PRUEBA (22.523.947)",
+            clienteDni,
+            clienteRegistradoWeb: true,
+            esDemo: true,
+            origen,
+            estado: "DEMO",
+            createdAt: nowIso,
+            expiresAt,
+            redeemedAt: null,
+            redeemedBy: null,
+            comprobanteNumero: null,
+          };
+          const winPub = buildPublicPremioView(winner);
+          reels = [winPub, winPub, winPub];
+        } else {
+          reels = pickNonWinningReels(publicPool);
+        }
+
+        return NextResponse.json({
+          ok: true,
+          esDemo: true,
+          won: Boolean(winner),
+          turno: 0,
+          reels,
+          premioGanado: winner ? buildPublicPremioView(winner) : null,
+          codigoRecord,
+          clienteRegistradoWeb: true,
+          requiereRegistroWeb: false,
+          validezDiasCodigo: db.validezDiasCodigo,
+          jugadasUsadasHoy: 0,
+          jugadasRestantesHoy: 999,
+        });
       }
 
-      // Evaluate deterministic frequency prizes:
-      // Every prize with activo=true, tipo != siga_participando, cadaCuantos > 0, and remaining quota
+      // Jugada real: registrar participación por DNI (1/día compartido App + Salón)
+      activeGame.totalParticipantes = cleanInt(activeGame.totalParticipantes, 0) + 1;
+      turn = activeGame.totalParticipantes;
+      db.jugadasDiarias[dailyKey] = usedToday + 1;
+
       const winningCandidates = activeGame.premios.filter(
         (p) =>
           p.activo &&
@@ -710,20 +950,13 @@ export async function handleErpJuegos(
           turn % p.cadaCuantos === 0
       );
 
-      // Prioritize rarest prize (highest cadaCuantos), tie-break by lowest otorgados
       winningCandidates.sort((a, b) =>
         b.cadaCuantos !== a.cadaCuantos
           ? b.cadaCuantos - a.cadaCuantos
           : a.otorgados - b.otorgados
       );
 
-      const winner = winningCandidates[0] || null;
-      const publicPool = activeGame.premios
-        .filter((p) => p.activo)
-        .map(buildPublicPremioView);
-
-      let codigoRecord: PremioEmitidoRecord | null = null;
-      let reels: ReturnType<typeof buildPublicPremioView>[] = [];
+      winner = winningCandidates[0] || null;
 
       if (winner) {
         winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
@@ -754,6 +987,8 @@ export async function handleErpJuegos(
           clienteCodigo,
           clienteNombre,
           clienteDni,
+          clienteRegistradoWeb,
+          esDemo: false,
           origen,
           estado: "PENDIENTE",
           createdAt: nowIso,
@@ -781,21 +1016,19 @@ export async function handleErpJuegos(
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
 
-      const newUsed = dailyKey && origen !== "kiosco_windows" ? usedToday + 1 : usedToday;
-      const remaining =
-        db.maxJugadasPorDia === 0 || origen === "kiosco_windows"
-          ? 999
-          : Math.max(0, db.maxJugadasPorDia - newUsed);
-
       return NextResponse.json({
         ok: true,
+        esDemo: false,
         won: Boolean(winner),
         turno: turn,
         reels,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
-        jugadasUsadasHoy: newUsed,
-        jugadasRestantesHoy: remaining,
+        clienteRegistradoWeb,
+        requiereRegistroWeb: Boolean(winner && !clienteRegistradoWeb),
+        validezDiasCodigo: db.validezDiasCodigo,
+        jugadasUsadasHoy: usedToday + 1,
+        jugadasRestantesHoy: 0,
       });
     }
 
@@ -827,12 +1060,31 @@ export async function handleErpJuegos(
           { status: 404 }
         );
       }
+      if (rec.esDemo || rec.estado === "DEMO" || cleanDniDigits(rec.clienteDni) === DEMO_UNLIMITED_DNI) {
+        return NextResponse.json(
+          { ok: false, message: `El código ${code} pertenece al DNI de prueba (22.523.947) y no es canjeable.` },
+          { status: 403 }
+        );
+      }
       if (rec.estado !== "PENDIENTE") {
         return NextResponse.json(
           { ok: false, message: `El código ${code} no está pendiente (${rec.estado}).` },
           { status: 409 }
         );
       }
+
+      const webCheck = await lookupClientWebStatusByDni(tenant, rec.clienteDni);
+      if (!webCheck.registeredWeb && !rec.clienteRegistradoWeb) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: `El DNI ${rec.clienteDni} debe registrarse en la Web antes del ${fmtDateAr(rec.expiresAt)} para efectivizar este premio.`,
+          },
+          { status: 403 }
+        );
+      }
+
+      rec.clienteRegistradoWeb = true;
       rec.estado = "CANJEADO";
       rec.redeemedAt = new Date().toISOString();
       rec.redeemedBy = actor;
@@ -853,6 +1105,37 @@ export async function handleErpJuegos(
       );
     }
 
+    if (action === "upload_premio_image") {
+      const dataUrl = String(body.dataUrl || "").trim();
+      const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+      if (!match) {
+        return NextResponse.json(
+          { ok: false, message: "Formato de imagen inválido (usá PNG, JPG o WEBP)." },
+          { status: 400 }
+        );
+      }
+      const mimeType = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+      const b64 = match[2];
+      if (b64.length > 900_000) {
+        return NextResponse.json(
+          { ok: false, message: "La imagen supera el tamaño permitido." },
+          { status: 400 }
+        );
+      }
+      const mediaKey = `juegos_premio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      await putTenantMediaInDb(tenant, {
+        media_key: mediaKey,
+        category: "products",
+        mime_type: mimeType,
+        data_b64: b64,
+        width: 300,
+        height: 300,
+      });
+      const subpathPrefix = !tenant.is_base && tenant.option_type === 2 ? `/${encodeURIComponent(tenant.slug)}` : "/sistema";
+      const imageUrl = `${subpathPrefix}/api/juegos.php?action=media&key=${encodeURIComponent(mediaKey)}`;
+      return NextResponse.json({ ok: true, mediaKey, imageUrl });
+    }
+
     if (action === "save_config") {
       const jv = String(body.juegoVigente || db.juegoVigente) as JuegoKey;
       if (!VALID_JUEGO_KEYS.includes(jv)) {
@@ -866,11 +1149,11 @@ export async function handleErpJuegos(
       }
       db.activo = body.activo !== false;
       db.juegoVigente = jv;
-      db.maxJugadasPorDia = cleanInt(body.maxJugadasPorDia ?? db.maxJugadasPorDia, 0, 999);
+      db.maxJugadasPorDia = 1;
       db.validezDiasCodigo = cleanInt(body.validezDiasCodigo ?? db.validezDiasCodigo, 1, 365);
-      db.permitirModoKioscoSinLogin = body.permitirModoKioscoSinLogin !== false;
+      db.permitirModoKioscoSinLogin = true;
       if (body.tituloPublico) {
-        db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Sorteos";
+        db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Premios";
       }
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
@@ -923,7 +1206,7 @@ export async function handleErpJuegos(
       }
       if (normalized.tipo === "premio_catalogo" && !normalized.articuloId) {
         return NextResponse.json(
-          { ok: false, message: "Seleccioná un artículo del Catálogo de Premios." },
+          { ok: false, message: "Seleccioná un artículo del Catálogo de Canjes." },
           { status: 400 }
         );
       }

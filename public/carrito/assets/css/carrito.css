@@ -6130,74 +6130,137 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.15rem;
-  padding: 1.35rem 1.1rem;
+  gap: 1.1rem;
+  padding: 1.25rem 1rem;
   border-radius: 18px;
   border: 2px solid var(--gold, #d4a017);
   background: var(--bg-card, #1c1c1e);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
 }
 
-.nx-slots-reels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  width: 100%;
-  max-width: 560px;
+.nx-slots-dni-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(100%, 460px);
+  flex-wrap: wrap;
 }
 
-.nx-slots-reel {
-  height: clamp(104px, 24vw, 152px);
-  border-radius: 14px;
-  border: 2px solid var(--border-subtle, rgba(212, 160, 23, 0.45));
+.nx-slots-dni-input {
+  flex: 1 1 200px;
+  height: 46px;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-subtle, rgba(212, 160, 23, 0.5));
   background: var(--bg-surface, #ffffff);
   color: #111827;
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.nx-slots-dni-input[readonly] {
+  opacity: 0.9;
+}
+
+.nx-slots-frame {
+  --nx-slot-cell: clamp(78px, 21vw, 118px);
+  position: relative;
+  width: min(100%, calc(var(--nx-slot-cell) * 3 + 36px));
+  padding: 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #18181b 0%, #27272a 50%, #18181b 100%);
+  border: 3px solid var(--gold, #d4a017);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.nx-juegos-stage:fullscreen .nx-slots-frame,
+.nx-juegos-stage.is-juegos-fullscreen .nx-slots-frame {
+  --nx-slot-cell: clamp(92px, 15.5vh, 148px);
+}
+
+.nx-slots-payline {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: calc(10px + var(--nx-slot-cell));
+  height: var(--nx-slot-cell);
+  border-top: 2.5px solid var(--gold, #d4a017);
+  border-bottom: 2.5px solid var(--gold, #d4a017);
+  background: rgba(212, 160, 23, 0.08);
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 8px;
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+}
+
+.nx-slots-payline.is-win {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.14);
+  box-shadow: 0 0 24px rgba(34, 197, 94, 0.45);
+}
+
+.nx-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.nx-slots-col {
+  height: calc(var(--nx-slot-cell) * 3);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 12px 18px rgba(0, 0, 0, 0.18), inset 0 -12px 18px rgba(0, 0, 0, 0.18);
+  position: relative;
+}
+
+.nx-slots-strip {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.nx-slots-cell {
+  height: var(--nx-slot-cell);
+  width: 100%;
+  flex: 0 0 var(--nx-slot-cell);
+  box-sizing: border-box;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  padding: 0.5rem;
+  gap: 3px;
+  border-bottom: 1px solid #f1f5f9;
   text-align: center;
-  overflow: hidden;
-  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  background: #ffffff;
+  color: #111827;
 }
 
-.nx-slots-reel.is-spinning {
-  animation: nxSlotPulse 0.16s linear infinite;
-  border-color: var(--gold, #d4a017);
-}
-
-.nx-slots-reel.is-winner {
-  border-color: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.28);
-  transform: scale(1.03);
-}
-
-@keyframes nxSlotPulse {
-  0% { transform: translateY(-3px); }
-  50% { transform: translateY(3px); }
-  100% { transform: translateY(-3px); }
-}
-
-.nx-slots-reel img {
-  width: 68%;
-  max-height: 68%;
-  object-fit: contain;
-  border-radius: 8px;
+.nx-slots-cell img {
+  width: calc(var(--nx-slot-cell) - 28px);
+  height: calc(var(--nx-slot-cell) - 28px);
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
 }
 
 .nx-slots-symbol {
-  font-size: clamp(1.35rem, 4.5vw, 2.25rem);
+  font-size: clamp(1.2rem, 4vw, 1.95rem);
   font-weight: 900;
   line-height: 1.05;
   color: #111827;
 }
 
 .nx-slots-reel-label {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.1;
   color: #374151;
   max-width: 100%;
   overflow: hidden;
@@ -6205,19 +6268,15 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   white-space: nowrap;
 }
 
-.nx-slots-controls {
-  width: 100%;
-  max-width: 340px;
-}
-
 .nx-slots-spin-btn {
-  width: 100%;
-  height: 50px;
-  font-size: 1rem;
+  flex: 1 1 160px;
+  height: 46px;
+  font-size: 0.96rem;
   font-weight: 900;
   letter-spacing: 0.04em;
   justify-content: center;
   border-radius: 12px;
+  white-space: nowrap;
 }
 
 .nx-slots-result {

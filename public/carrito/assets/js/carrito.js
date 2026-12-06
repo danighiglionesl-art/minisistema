@@ -5036,11 +5036,12 @@
     }
   };
 
-  // SECCIÓN: JUEGOS Y SORTEOS (SLOTS + PANTALLA COMPLETA WINDOWS)
+  // SECCIÓN: JUEGOS Y SORTEOS (SLOTS 3x3 VERTICAL + DNI + PANTALLA COMPLETA WINDOWS)
   const juegosState = {
     loaded: false,
     spinning: false,
-    data: null
+    data: null,
+    initializedCols: false
   };
 
   const isWindowsDevice = () => {
@@ -5053,19 +5054,77 @@
     }
   };
 
-  const renderSlotReelCell = (el, item, isWin) => {
-    if (!el) return;
-    el.classList.remove('is-spinning');
-    el.classList.toggle('is-winner', Boolean(isWin));
-    if (!item) {
-      el.innerHTML = '<span class="nx-slots-symbol">🎰</span>';
-      return;
-    }
+  const cleanJuegosDni = (raw) => {
+    const d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 11 && /^(20|23|24|27|30|33|34)/.test(d)) return d.slice(2, 10);
+    return d;
+  };
+
+  const buildNxSlotCellHtml = (item) => {
+    if (!item) return '<div class="nx-slots-cell"><span class="nx-slots-symbol">🎰</span></div>';
     if (item.imagenUrl) {
-      el.innerHTML = `<img src="${escapeHtml(item.imagenUrl)}" alt="${escapeHtml(item.nombre || '')}" /><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span>`;
-    } else {
-      el.innerHTML = `<span class="nx-slots-symbol">${escapeHtml(item.icono || '🎁')}</span><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span>`;
+      return `<div class="nx-slots-cell"><img src="${escapeHtml(item.imagenUrl)}" alt="${escapeHtml(item.nombre || '')}" /><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span></div>`;
     }
+    return `<div class="nx-slots-cell"><span class="nx-slots-symbol">${escapeHtml(item.icono || '🎁')}</span><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span></div>`;
+  };
+
+  const pickNxNeighbor = (pool, avoidId) => {
+    if (!pool || pool.length === 0) return null;
+    if (pool.length === 1) return pool[0];
+    const others = pool.filter((x) => x.id !== avoidId);
+    const src = others.length > 0 ? others : pool;
+    return src[Math.floor(Math.random() * src.length)];
+  };
+
+  const setNxStaticColumn = (colIdx, topItem, midItem, botItem) => {
+    const strip = document.getElementById(`nx-slots-strip-${colIdx}`);
+    if (!strip) return;
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateY(0)';
+    strip.innerHTML = buildNxSlotCellHtml(topItem) + buildNxSlotCellHtml(midItem) + buildNxSlotCellHtml(botItem);
+  };
+
+  const animateNxSlots3x3 = async (pool, midReels, isWin) => {
+    const safePool = Array.isArray(pool) && pool.length > 0
+      ? pool
+      : [{ id: '_a', icono: '10%', nombre: '10% OFF' }, { id: '_b', icono: '20%', nombre: '20% OFF' }, { id: '_c', icono: '🍀', nombre: 'Siga Participando' }];
+    const counts = [14, 20, 26];
+    const durations = [1350, 1850, 2350];
+
+    await Promise.all(
+      [0, 1, 2].map(
+        (colIdx) =>
+          new Promise((resolve) => {
+            const strip = document.getElementById(`nx-slots-strip-${colIdx}`);
+            const col = document.getElementById(`nx-slots-col-${colIdx}`);
+            if (!strip || !col) {
+              resolve();
+              return;
+            }
+            const finalMid = midReels[colIdx] || safePool[colIdx % safePool.length];
+            const finalTop = pickNxNeighbor(safePool, finalMid.id);
+            const finalBot = pickNxNeighbor(safePool, finalMid.id);
+            const items = [finalTop, finalMid, finalBot];
+            for (let i = 0; i < counts[colIdx]; i++) {
+              items.push(safePool[Math.floor(Math.random() * safePool.length)]);
+            }
+            const cellH = col.clientHeight / 3;
+            strip.style.transition = 'none';
+            strip.innerHTML = items.map(buildNxSlotCellHtml).join('');
+            strip.style.transform = `translateY(${-(counts[colIdx] * cellH)}px)`;
+            void strip.offsetHeight;
+            requestAnimationFrame(() => {
+              strip.style.transition = `transform ${durations[colIdx]}ms cubic-bezier(0.12, 0.86, 0.22, 1)`;
+              strip.style.transform = 'translateY(0px)';
+            });
+            setTimeout(() => {
+              setNxStaticColumn(colIdx, finalTop, finalMid, finalBot);
+              resolve();
+            }, durations[colIdx] + 60);
+          })
+      )
+    );
+    document.getElementById('nx-slots-payline')?.classList.toggle('is-win', Boolean(isWin));
   };
 
   const syncJuegosFullscreenBtnLabel = () => {
@@ -5132,39 +5191,50 @@
     const disabledEl = document.getElementById('nx-juegos-disabled-msg');
     const cabinet = document.getElementById('nx-slots-cabinet');
     const spinBtn = document.getElementById('nx-slots-spin-btn');
+    const dniInp = document.getElementById('nx-slots-dni-input');
     const prizesStrip = document.getElementById('nx-slots-prizes-strip');
 
     if (fsBtn) {
       fsBtn.hidden = !(isWindowsDevice() || state._juegosKioscoMode);
       syncJuegosFullscreenBtnLabel();
     }
+
+    const isKiosk = Boolean(
+      state._juegosKioscoMode ||
+      document.documentElement.getAttribute('data-juegos-kiosco') === '1'
+    );
+    const cliDni = cleanJuegosDni(state.client?.nroDoc || state.client?.nd || '');
+    if (dniInp) {
+      if (!isKiosk && cliDni.length >= 6) {
+        dniInp.value = cliDni;
+        dniInp.readOnly = true;
+      } else {
+        dniInp.readOnly = false;
+      }
+    }
+
     if (!data || !data.ok) return;
 
-    if (titleEl) titleEl.textContent = data.tituloPublico || 'Juegos y Sorteos';
+    if (titleEl) titleEl.textContent = data.tituloPublico || 'Juegos y Premios';
     if (gameTag) gameTag.textContent = data.juegoActivo?.nombre || 'Slots';
 
     const activeOk = Boolean(data.enabled && data.activo && data.juegoActivo?.implementado);
     if (disabledEl) disabledEl.hidden = activeOk;
     if (cabinet) cabinet.hidden = !activeOk;
 
-    const isKiosk = Boolean(
-      state._juegosKioscoMode ||
-      document.fullscreenElement ||
-      document.getElementById('nx-juegos-stage')?.classList.contains('is-juegos-fullscreen')
-    );
-
+    const isDemo = Boolean(data.isDemoDni);
     if (turnsLbl) {
-      if (isKiosk || Number(data.maxJugadasPorDia) === 0) {
+      if (isKiosk || isDemo) {
         turnsLbl.hidden = true;
       } else {
         const rem = Number(data.jugadasRestantesHoy || 0);
         turnsLbl.hidden = false;
-        turnsLbl.textContent = rem > 0 ? `Jugadas hoy: ${rem}` : 'Sin jugadas disponibles hoy';
+        turnsLbl.textContent = rem > 0 ? '1 jugada disponible hoy' : 'Ya participaste hoy';
       }
     }
 
     if (spinBtn && !juegosState.spinning) {
-      const noTurns = !isKiosk && Number(data.maxJugadasPorDia) > 0 && Number(data.jugadasRestantesHoy || 0) <= 0;
+      const noTurns = !isKiosk && !isDemo && cliDni.length >= 6 && Number(data.jugadasRestantesHoy || 0) <= 0;
       spinBtn.disabled = !activeOk || noTurns;
       spinBtn.textContent = noTurns ? 'VOLVÉ MAÑANA' : 'JUGAR AHORA';
     }
@@ -5180,14 +5250,16 @@
         .join('');
     }
 
-    if (!juegosState.spinning && premios.length > 0) {
-      for (let i = 0; i < 3; i++) {
-        const reelEl = document.getElementById(`nx-slots-reel-${i}`);
-        if (reelEl && !reelEl.dataset.initialized) {
-          renderSlotReelCell(reelEl, premios[i % premios.length], false);
-          reelEl.dataset.initialized = '1';
-        }
+    if (!juegosState.spinning && !juegosState.initializedCols && premios.length > 0) {
+      for (let c = 0; c < 3; c++) {
+        setNxStaticColumn(
+          c,
+          premios[(c + 0) % premios.length],
+          premios[(c + 1) % premios.length],
+          premios[(c + 2) % premios.length]
+        );
       }
+      juegosState.initializedCols = true;
     }
 
     renderJuegosMyCodes(data.misCodigos);
@@ -5196,9 +5268,11 @@
   const loadJuegosPublicState = async () => {
     try {
       const cli = state.client || {};
+      const dniInpVal = cleanJuegosDni(document.getElementById('nx-slots-dni-input')?.value || '');
+      const dni = cleanJuegosDni(cli.nroDoc || cli.nd || '') || dniInpVal;
       const qs = new URLSearchParams({ action: 'public_state' });
       if (cli.id) qs.set('clienteId', String(cli.id));
-      if (cli.nroDoc || cli.nd) qs.set('clienteDni', String(cli.nroDoc || cli.nd));
+      if (dni) qs.set('clienteDni', dni);
       const res = await fetch(`${JUEGOS_API_URL}?${qs.toString()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data && data.ok) {
@@ -5217,12 +5291,26 @@
     if (juegosState.spinning) return;
     const spinBtn = document.getElementById('nx-slots-spin-btn');
     const resultEl = document.getElementById('nx-slots-result');
+    const dniInp = document.getElementById('nx-slots-dni-input');
     const stage = document.getElementById('nx-juegos-stage');
     const isKiosk = Boolean(
       state._juegosKioscoMode ||
+      document.documentElement.getAttribute('data-juegos-kiosco') === '1' ||
       document.fullscreenElement ||
       stage?.classList.contains('is-juegos-fullscreen')
     );
+
+    const cli = state.client || {};
+    const dniToPlay = cleanJuegosDni(dniInp?.value || '') || cleanJuegosDni(cli.nroDoc || cli.nd || '');
+    if (!dniToPlay || dniToPlay.length < 6) {
+      if (resultEl) {
+        resultEl.hidden = false;
+        resultEl.classList.remove('is-win');
+        resultEl.innerHTML = '<strong>Ingresá tu número de documento (DNI) para participar.</strong>';
+      }
+      dniInp?.focus();
+      return;
+    }
 
     juegosState.spinning = true;
     if (spinBtn) {
@@ -5233,32 +5321,12 @@
       resultEl.hidden = true;
       resultEl.classList.remove('is-win');
     }
+    document.getElementById('nx-slots-payline')?.classList.remove('is-win');
 
     const pool = Array.isArray(juegosState.data?.juegoActivo?.premios) && juegosState.data.juegoActivo.premios.length > 0
       ? juegosState.data.juegoActivo.premios
-      : [{ icono: '10%', nombre: '10% OFF' }, { icono: '20%', nombre: '20% OFF' }, { icono: '🍀', nombre: 'Suerte' }];
+      : [{ id: '_a', icono: '10%', nombre: '10% OFF' }, { id: '_b', icono: '20%', nombre: '20% OFF' }, { id: '_c', icono: '🍀', nombre: 'Siga Participando' }];
 
-    const reelEls = [0, 1, 2].map((i) => document.getElementById(`nx-slots-reel-${i}`));
-    reelEls.forEach((el) => {
-      if (el) {
-        el.classList.remove('is-winner');
-        el.classList.add('is-spinning');
-      }
-    });
-
-    const spinTimers = reelEls.map((el, idx) =>
-      setInterval(() => {
-        if (!el) return;
-        const rnd = pool[Math.floor(Math.random() * pool.length)];
-        if (rnd.imagenUrl) {
-          el.innerHTML = `<img src="${escapeHtml(rnd.imagenUrl)}" alt="" /><span class="nx-slots-reel-label">${escapeHtml(rnd.nombre || '')}</span>`;
-        } else {
-          el.innerHTML = `<span class="nx-slots-symbol">${escapeHtml(rnd.icono || '🎰')}</span><span class="nx-slots-reel-label">${escapeHtml(rnd.nombre || '')}</span>`;
-        }
-      }, 85 + idx * 15)
-    );
-
-    const cli = state.client || {};
     let respData = null;
     try {
       const res = await fetch(JUEGOS_API_URL, {
@@ -5266,11 +5334,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'play',
-          origen: isKiosk && !cli.id ? 'kiosco_windows' : 'app',
-          clienteId: cli.id || null,
-          clienteCodigo: cli.codigo || cli.co || '',
-          clienteNombre: cli.nombre || cli.no || (isKiosk ? 'SALÓN / KIOSCO' : 'CLIENTE'),
-          clienteDni: cli.nroDoc || cli.nd || ''
+          origen: isKiosk ? 'kiosco_windows' : 'app',
+          clienteId: !isKiosk ? (cli.id || null) : null,
+          clienteCodigo: !isKiosk ? (cli.codigo || cli.co || '') : '',
+          clienteNombre: !isKiosk ? (cli.nombre || cli.no || '') : '',
+          clienteDni: dniToPlay
         })
       });
       respData = await res.json();
@@ -5278,16 +5346,14 @@
       respData = { ok: false, message: 'No se pudo conectar con el servidor.' };
     }
 
-    const stopDelays = [650, 1100, 1550];
     if (!respData || !respData.ok) {
-      spinTimers.forEach((t) => clearInterval(t));
-      reelEls.forEach((el) => el?.classList.remove('is-spinning'));
       juegosState.spinning = false;
       if (resultEl) {
         resultEl.hidden = false;
+        resultEl.classList.remove('is-win');
         resultEl.innerHTML = `<strong>${escapeHtml(respData?.message || 'No se pudo completar la jugada.')}</strong>`;
       }
-      if (juegosState.data && respData?.limitReached) {
+      if (juegosState.data && respData?.limitReached && !isKiosk) {
         juegosState.data.jugadasRestantesHoy = 0;
       }
       renderJuegosUiFromData(juegosState.data);
@@ -5295,24 +5361,14 @@
     }
 
     const finalReels = Array.isArray(respData.reels) ? respData.reels : [pool[0], pool[1 % pool.length], pool[2 % pool.length]];
-    await Promise.all(
-      stopDelays.map(
-        (ms, idx) =>
-          new Promise((resolve) => {
-            setTimeout(() => {
-              clearInterval(spinTimers[idx]);
-              renderSlotReelCell(reelEls[idx], finalReels[idx], Boolean(respData.won));
-              resolve();
-            }, ms);
-          })
-      )
-    );
+    await animateNxSlots3x3(pool, finalReels, Boolean(respData.won));
 
     juegosState.spinning = false;
     if (juegosState.data) {
       juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
       juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;
-      if (respData.codigoRecord) {
+      juegosState.data.isDemoDni = Boolean(respData.esDemo);
+      if (respData.codigoRecord && !respData.esDemo) {
         juegosState.data.misCodigos = [respData.codigoRecord, ...(juegosState.data.misCodigos || [])];
       }
     }
@@ -5320,11 +5376,20 @@
     if (resultEl) {
       resultEl.hidden = false;
       if (respData.won && respData.codigoRecord) {
+        const expFmt = respData.codigoRecord.expiresAt
+          ? String(respData.codigoRecord.expiresAt).slice(0, 10).split('-').reverse().join('/')
+          : '';
         resultEl.classList.add('is-win');
+        const noteHtml = respData.esDemo
+          ? `<div style="margin-top:0.5rem;font-size:0.84rem;font-weight:800;color:#b45309;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>`
+          : respData.requiereRegistroWeb
+            ? `<div style="margin-top:0.55rem;font-size:0.85rem;font-weight:700;color:#b45309;">Tenés ${Number(respData.validezDiasCodigo || 7)} días (hasta ${escapeHtml(expFmt)}) para registrarte en la Web con tu DNI ${escapeHtml(respData.codigoRecord.clienteDni)} y hacer efectivo tu premio en Caja.</div>
+               <div style="margin-top:0.55rem;"><a href="?registro=1#registro" target="_blank" rel="noopener" class="btn-outline-theme" style="display:inline-flex;align-items:center;height:36px;padding:0 0.9rem;font-size:0.82rem;font-weight:800;text-decoration:none;">Registrarme en la Web</a></div>`
+            : `<div style="margin-top:0.45rem;font-size:0.82rem;color:var(--text-secondary);">Presentá este código en Caja (válido hasta ${escapeHtml(expFmt)}).</div>`;
         resultEl.innerHTML = `
           <div style="font-size:1.05rem;font-weight:900;color:#15803d;">¡GANASTE: ${escapeHtml(respData.codigoRecord.premioNombre)}!</div>
           <div class="nx-slots-code-box">${escapeHtml(respData.codigoRecord.codigo)}</div>
-          <div style="margin-top:0.45rem;font-size:0.82rem;color:var(--text-secondary);">Presentá este código en Caja para aplicarlo en tu compra.</div>
+          ${noteHtml}
         `;
       } else {
         resultEl.classList.remove('is-win');
@@ -5350,6 +5415,16 @@
     if (spinBtn && !spinBtn.dataset.bound) {
       spinBtn.dataset.bound = '1';
       spinBtn.addEventListener('click', handleSlotsSpin);
+    }
+    const dniInp = document.getElementById('nx-slots-dni-input');
+    if (dniInp && !dniInp.dataset.bound) {
+      dniInp.dataset.bound = '1';
+      dniInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleSlotsSpin();
+        }
+      });
     }
     loadJuegosPublicState();
   };

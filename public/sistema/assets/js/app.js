@@ -158,9 +158,9 @@ const ALL_SYSTEM_MODULES = [
     label: 'Juegos y Sorteos',
     sections: ['sec-menu-juegos', 'sec-juegos-workspace'],
     submodules: [
-      { key: 'juegos_sorteos:vigente', label: 'Juego Vigente y Reglas', selector: '#sec-menu-juegos [data-juegos-sub="vigente"]', sections: [] },
-      { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
-      { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] }
+      { key: 'juegos_sorteos:jugar', label: 'Jugar Ahora', selector: '#sec-menu-juegos [data-juegos-sub="jugar"]', sections: [] },
+      { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] },
+      { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
