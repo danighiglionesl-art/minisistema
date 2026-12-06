@@ -16888,9 +16888,11 @@ function initApp() {
 
   window.__MS_LOAD_SERVICES_INTO_POS__ = async function (payload) {
     if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return false;
-    await loadClientesDatabase(true);
-    await loadCatalogDatabase();
-    await loadVentasDatabase();
+    await Promise.all([
+      loadClientesDatabase(true),
+      loadCatalogDatabase(),
+      loadVentasDatabase()
+    ]);
 
     // Elegir caja abierta o Caja 3 (A4 ideal para facturas de servicios)
     const preferredCaja =

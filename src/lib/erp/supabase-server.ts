@@ -1,5 +1,15 @@
 import zlib from "node:zlib";
+import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+function scheduleBackgroundTask(task: () => Promise<unknown>): void {
+  const safeRun = () => Promise.resolve().then(task).catch(() => {});
+  try {
+    after(safeRun);
+  } catch {
+    void safeRun();
+  }
+}
 import {
   canSessionAccessTenantModule,
   GENERAL_ADMIN_USERNAME,
@@ -524,7 +534,9 @@ export async function getTenantDocGzippedSnapshot(
     });
 
     if (useL2 && row) {
-      await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf, 3_500);
+      scheduleBackgroundTask(() =>
+        uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf, 4_000)
+      );
     }
 
     return { payload: finalPayload, gzBuf, rev, updatedAt };
@@ -624,7 +636,9 @@ export async function getTenantDoc<T = Record<string, unknown>>(
       });
 
       if (useL2 && gzBuf) {
-        await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, row.rev, gzBuf, 3_500);
+        scheduleBackgroundTask(() =>
+          uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, row.rev, gzBuf, 4_000)
+        );
       }
 
       return { payload, gzBuf, rev: row.rev, updatedAt: row.updatedAt };

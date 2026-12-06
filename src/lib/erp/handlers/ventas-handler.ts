@@ -1,5 +1,5 @@
 import zlib from "node:zlib";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
@@ -472,19 +472,24 @@ export async function handleErpVentas(
     }
 
     const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
-    let compactedRev = 0;
+    const compactedRev = 0;
     if (
       maxPendingEvId > 0 &&
       pendingEvents.length >= AUTO_COMPACT_VENTAS_POS_THRESHOLD
     ) {
-      const cRes = await compactMergedVentasSnapshot(
-        tenant,
-        db,
-        maxPendingEvId,
-        "system",
-        "auto_compact_pos_events"
-      ).catch(() => null);
-      compactedRev = Number(cRes?.rev || 0);
+      const bgCompactVentas = () =>
+        compactMergedVentasSnapshot(
+          tenant,
+          db,
+          maxPendingEvId,
+          "system",
+          "auto_compact_pos_events"
+        ).catch(() => null);
+      try {
+        after(bgCompactVentas);
+      } catch {
+        void bgCompactVentas();
+      }
     }
 
     if (getAction === "cierres" || getAction === "fondos") {

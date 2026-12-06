@@ -1,5 +1,5 @@
 import zlib from "node:zlib";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
@@ -523,27 +523,30 @@ export async function handleErpCatalog(
       const shouldAutoCompact =
         catalogDeltas.length >= AUTO_COMPACT_DELTA_THRESHOLD ||
         pendingStockEvents.length >= AUTO_COMPACT_POS_THRESHOLD;
-      let compactedResult: { rev: number } | null = null;
       if (shouldAutoCompact) {
-        compactedResult = await compactMergedCatalogSnapshot(
-          tenant,
-          db,
-          maxDeltaRev,
-          maxStockEvId,
-          "system",
-          "auto_compact_deltas"
-        ).catch(() => null);
+        const bgCompact = () =>
+          compactMergedCatalogSnapshot(
+            tenant,
+            db,
+            maxDeltaRev,
+            maxStockEvId,
+            "system",
+            "auto_compact_deltas"
+          ).catch(() => null);
+        try {
+          after(bgCompact);
+        } catch {
+          void bgCompact();
+        }
       }
       if (acceptEnc.includes("gzip")) {
         const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), { level: 4 });
-        if (!compactedResult || !compactedResult.rev) {
-          fullCatalogGzipCache.set(fullCacheKey, {
-            rev,
-            maxDeltaRev,
-            maxEvId: maxStockEvId,
-            gzBuf,
-          });
-        }
+        fullCatalogGzipCache.set(fullCacheKey, {
+          rev,
+          maxDeltaRev,
+          maxEvId: maxStockEvId,
+          gzBuf,
+        });
         return new NextResponse(new Uint8Array(gzBuf), {
           status: 200,
           headers: {
