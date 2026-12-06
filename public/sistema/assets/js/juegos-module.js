@@ -173,17 +173,20 @@
     var style = document.createElement('style');
     style.id = 'ms-slots-3x3-styles';
     style.textContent =
-      '.erp-slots-cabinet{background:var(--bg-card);border:2px solid var(--slots-accent,#d4a017);border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.16);}' +
-      '.erp-slots-cabinet:fullscreen{max-width:none;width:100vw;height:100dvh;border-radius:0;border:none;justify-content:center;padding:clamp(1rem,2.5vw,2rem);overflow-y:auto;background:var(--bg-page,#111827);}' +
-      '.erp-slots-cabinet:fullscreen .erp-slots-frame{--slot-cell:clamp(96px,15.5vh,148px);}' +
-      '.erp-slots-frame{--slot-cell:clamp(84px,13vw,122px);position:relative;width:min(100%,calc(var(--slot-cell) * 3 + 36px));padding:10px;border-radius:18px;background:linear-gradient(180deg,#18181b 0%,#27272a 50%,#18181b 100%);border:3px solid var(--slots-accent,#d4a017);box-shadow:inset 0 0 24px rgba(0,0,0,0.65),0 10px 28px rgba(0,0,0,0.28);}' +
+      '.erp-slots-cabinet{--slot-cell:clamp(84px,13vw,122px);background:var(--bg-card);border:2px solid var(--slots-accent,#d4a017);border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.16);}' +
+      '.erp-slots-cabinet:fullscreen{--slot-cell:clamp(96px,15.5vh,148px);max-width:none;width:100vw;height:100dvh;border-radius:0;border:none;justify-content:center;padding:clamp(1rem,2.5vw,2rem);overflow-y:auto;background:var(--bg-page,#111827);}' +
+      '.erp-slots-controls{width:min(100%,calc(var(--slot-cell) * 3 + 36px));display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;box-sizing:border-box;}' +
+      '.erp-slots-controls-field{display:flex;flex-direction:column;gap:0.35rem;min-width:0;}' +
+      '.erp-slots-frame{position:relative;width:min(100%,calc(var(--slot-cell) * 3 + 36px));padding:10px;border-radius:18px;background:linear-gradient(180deg,#18181b 0%,#27272a 50%,#18181b 100%);border:3px solid var(--slots-accent,#d4a017);box-shadow:inset 0 0 24px rgba(0,0,0,0.65),0 10px 28px rgba(0,0,0,0.28);box-sizing:border-box;}' +
       '.erp-slots-payline{position:absolute;left:-6px;right:-6px;top:calc(10px + var(--slot-cell));height:var(--slot-cell);border-top:2.5px solid var(--slots-accent,#d4a017);border-bottom:2.5px solid var(--slots-accent,#d4a017);background:rgba(212,160,23,0.08);pointer-events:none;z-index:4;border-radius:8px;transition:border-color 0.25s,box-shadow 0.25s,background 0.25s;}' +
       '.erp-slots-payline.is-win{border-color:#22c55e;background:rgba(34,197,94,0.14);box-shadow:0 0 24px rgba(34,197,94,0.45);}' +
       '.erp-slots-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative;z-index:2;}' +
       '.erp-slots-col{height:calc(var(--slot-cell) * 3);overflow:hidden;border-radius:12px;background:#ffffff;box-shadow:inset 0 12px 18px rgba(0,0,0,0.18),inset 0 -12px 18px rgba(0,0,0,0.18);position:relative;}' +
       '.erp-slots-strip{display:flex;flex-direction:column;will-change:transform;}' +
-      '.erp-slots-cell{height:var(--slot-cell);width:100%;flex:0 0 var(--slot-cell);box-sizing:border-box;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-bottom:1px solid #f1f5f9;text-align:center;background:#ffffff;}' +
-      '.erp-slots-cell img{width:calc(var(--slot-cell) - 28px);height:calc(var(--slot-cell) - 28px);object-fit:cover;border-radius:10px;border:1px solid #e5e7eb;background:#ffffff;}' +
+      '.erp-slots-cell{height:var(--slot-cell);width:100%;flex:0 0 var(--slot-cell);box-sizing:border-box;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-bottom:1px solid #f1f5f9;text-align:center;background:#ffffff;overflow:hidden;}' +
+      '.erp-slots-cell-media{width:calc(var(--slot-cell) - 28px);height:calc(var(--slot-cell) - 28px);max-width:100%;max-height:calc(var(--slot-cell) - 24px);aspect-ratio:1/1;flex:0 0 auto;border-radius:10px;border:1px solid #e5e7eb;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:3px;box-sizing:border-box;}' +
+      '.erp-slots-cell-media img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;display:block;}' +
+      '.erp-slots-cell > img{width:calc(var(--slot-cell) - 28px);height:calc(var(--slot-cell) - 28px);max-width:100%;aspect-ratio:1/1;object-fit:contain;object-position:center;border-radius:10px;border:1px solid #e5e7eb;background:#ffffff;padding:3px;box-sizing:border-box;}' +
       '.erp-slots-cell-ico{font-size:clamp(1.25rem,2.6vw,1.95rem);font-weight:900;line-height:1.05;color:#111827;}' +
       '.erp-slots-cell-lbl{font-size:0.68rem;font-weight:800;line-height:1.1;color:#374151;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
     document.head.appendChild(style);
@@ -219,7 +222,7 @@
   }
 
   function cropImageFileToSquareDataUrl(file, size) {
-    var target = size || 300;
+    var target = size || 400;
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onerror = function () { reject(new Error('No se pudo leer la imagen.')); };
@@ -233,13 +236,22 @@
           var ctx = canvas.getContext('2d');
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, target, target);
-          var side = Math.min(img.width, img.height);
-          var sx = Math.floor((img.width - side) / 2);
-          var sy = Math.floor((img.height - side) / 2);
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, target, target);
-          var out = canvas.toDataURL('image/webp', 0.86);
+          var iw = img.naturalWidth || img.width || 1;
+          var ih = img.naturalHeight || img.height || 1;
+          var isNearlySquare = Math.abs(iw / ih - 1) <= 0.03;
+          var pad = isNearlySquare ? 0 : Math.round(target * 0.04);
+          var maxDim = target - pad * 2;
+          var scale = Math.min(maxDim / iw, maxDim / ih);
+          var dw = Math.round(iw * scale);
+          var dh = Math.round(ih * scale);
+          var dx = Math.floor((target - dw) / 2);
+          var dy = Math.floor((target - dh) / 2);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, iw, ih, dx, dy, dw, dh);
+          var out = canvas.toDataURL('image/webp', 0.88);
           if (!out || out.indexOf('data:image/webp') !== 0) {
-            out = canvas.toDataURL('image/jpeg', 0.86);
+            out = canvas.toDataURL('image/jpeg', 0.88);
           }
           resolve(out);
         };
@@ -371,7 +383,7 @@
     if (item.imagenUrl) {
       return (
         '<div class="erp-slots-cell">' +
-          '<img src="' + esc(item.imagenUrl) + '" alt="' + esc(item.nombre || '') + '">' +
+          '<div class="erp-slots-cell-media"><img src="' + esc(item.imagenUrl) + '" alt="' + esc(item.nombre || '') + '"></div>' +
           '<span class="erp-slots-cell-lbl">' + esc(item.nombre || '') + '</span>' +
         '</div>'
       );
@@ -449,25 +461,98 @@
     });
   }
 
+  function getAppInstallQrInfo() {
+    var boot = window.__ERP_TENANT_BOOT__ || {};
+    var isCasaNueva = String(boot.slug || '').toLowerCase() === 'casanueva' || /cn\.com\.ar/i.test(window.location.hostname || '');
+    var subpath = !boot.isBase && Number(boot.optionType) === 2 && boot.slug;
+    var installUrl = window.location.origin + (subpath ? ('/' + encodeURIComponent(boot.slug) + '/instalar') : '/instalar');
+    var dynamicQr = 'https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=6&data=' + encodeURIComponent(installUrl);
+    var qrSrc = isCasaNueva ? '/carrito/assets/img/qr-instalar-app.png?v=26' : dynamicQr;
+    return { installUrl: installUrl, qrSrc: qrSrc, fallbackQr: dynamicQr };
+  }
+
+  function hasRealWinnerName(rawName, dni) {
+    var n = String(rawName || '').trim();
+    if (!n) return false;
+    var upper = n.toUpperCase();
+    if (upper === 'PARTICIPANTE' || upper.indexOf('DNI ') === 0 || upper.indexOf('MODO DEMO') === 0 || upper.indexOf('DNI DE PRUEBA') === 0) {
+      return false;
+    }
+    var cleanD = String(dni || '').replace(/\D/g, '');
+    if (cleanD && n.replace(/\D/g, '') === cleanD && n.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '').length < 3) {
+      return false;
+    }
+    return true;
+  }
+
+  function openWinnerPopup(resp, onCloseFocus) {
+    if (!resp || !resp.won || !resp.codigoRecord) return;
+    var rec = resp.codigoRecord;
+    var hostParent = document.fullscreenElement || document.body;
+    var dlg = document.getElementById('ms-juegos-winner-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ms-juegos-winner-dialog';
+      dlg.className = 'erp-dialog';
+      dlg.style.maxWidth = '460px';
+      dlg.style.width = 'min(94vw, 460px)';
+    }
+    if (dlg.parentNode !== hostParent) {
+      hostParent.appendChild(dlg);
+    }
+
+    var boot = window.__ERP_TENANT_BOOT__ || {};
+    var brandLogo = boot.logoSymbolUrl || (boot.isBase ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+    var accent = getAccentColor();
+    var needsReg = Boolean(resp.requiereRegistroWeb) || !hasRealWinnerName(rec.clienteNombre, rec.clienteDni);
+    var winnerNameHtml = hasRealWinnerName(rec.clienteNombre, rec.clienteDni)
+      ? '<div style="font-size:1.15rem;font-weight:900;color:var(--text-primary);margin-bottom:0.35rem;">¡Felicitaciones, ' + esc(rec.clienteNombre) + '!</div>'
+      : '';
+    var qrInfo = getAppInstallQrInfo();
+    var expStr = fmtDateOnly(rec.expiresAt);
+    var extraBody = resp.esDemo
+      ? '<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:rgba(245,158,11,0.14);color:#b45309;font-size:0.84rem;font-weight:800;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>'
+      : needsReg
+        ? '<div style="margin-top:0.85rem;padding:0.85rem;border-radius:12px;background:rgba(212,160,23,0.1);border:1.5px solid ' + accent + ';">' +
+            '<div style="font-size:0.9rem;font-weight:800;color:var(--text-primary);margin-bottom:0.65rem;">Para obtener tu premio debés registrarte en la App con tu DNI <strong>' + esc(rec.clienteDni) + '</strong> (tenés ' + (resp.validezDiasCodigo || 7) + ' días, hasta el ' + esc(expStr) + ').</div>' +
+            '<div style="display:inline-flex;padding:8px;border-radius:12px;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 4px 12px rgba(0,0,0,0.12);">' +
+              '<img src="' + esc(qrInfo.qrSrc) + '" alt="QR App" width="168" height="168" style="display:block;width:168px;height:168px;object-fit:contain;" onerror="this.onerror=null;this.src=\'' + esc(qrInfo.fallbackQr) + '\';">' +
+            '</div>' +
+            '<div style="margin-top:0.45rem;font-size:0.78rem;font-weight:700;color:var(--text-muted);">Escaneá el QR para instalar y registrarte en la App</div>' +
+          '</div>'
+        : '<div style="margin-top:0.6rem;font-size:0.88rem;color:var(--text-muted);">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>' + esc(expStr) + '</strong>).</div>';
+
+    dlg.innerHTML =
+      '<div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">' +
+        '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+          '<img src="' + esc(brandLogo) + '" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:7px;">' +
+          '<h3 style="margin:0;font-size:1.05rem;">🎉 ¡GANASTE UN PREMIO!</h3>' +
+        '</div>' +
+        '<button type="button" class="btn-icon-close" id="ms-jg-win-x" aria-label="Cerrar">✕</button>' +
+      '</div>' +
+      '<div class="dialog-body" style="padding:1.15rem 1.25rem;text-align:center;">' +
+        winnerNameHtml +
+        '<div style="font-size:1.18rem;font-weight:900;color:#15803d;">' + esc(rec.premioNombre) + '</div>' +
+        '<div style="display:inline-block;margin-top:0.65rem;padding:0.5rem 1.35rem;border-radius:10px;border:2px dashed #b47b09;background:#ffffff;color:#111827;font-family:monospace;font-size:1.55rem;font-weight:900;letter-spacing:0.08em;">' + esc(rec.codigo) + '</div>' +
+        extraBody +
+      '</div>' +
+      '<div class="dialog-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:center;">' +
+        '<button type="button" class="btn-primary" id="ms-jg-win-ok" style="width:100%;max-width:240px;height:42px;justify-content:center;">Aceptar</button>' +
+      '</div>';
+
+    var closeFn = function () {
+      try { if (dlg.open) dlg.close(); } catch (_e) {}
+      if (typeof onCloseFocus === 'function') onCloseFocus();
+    };
+    dlg.querySelector('#ms-jg-win-x').addEventListener('click', closeFn);
+    dlg.querySelector('#ms-jg-win-ok').addEventListener('click', closeFn);
+    if (!dlg.open) dlg.showModal();
+  }
+
   function renderJugarView(db) {
     injectSlots3x3Styles();
     var accent = getAccentColor();
     var game = (db.juegos && db.juegos[db.juegoVigente]) || db.juegos.slots;
-    var premios = (game && Array.isArray(game.premios)) ? game.premios.filter(function (p) { return p.activo; }) : [];
-    var winChips = premios
-      .filter(function (p) {
-        if (p.tipo === 'siga_participando') return false;
-        var qty = Number(p.cantidadPorCiclo != null ? p.cantidadPorCiclo : p.cantidadMaxima) || 0;
-        var given = Number(p.otorgadosCiclo || 0);
-        return qty > 0 && given < qty;
-      })
-      .map(function (p) {
-        var img = p.imagenUrl
-          ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:20px;height:20px;object-fit:cover;border-radius:4px;">'
-          : '';
-        return '<span class="badge" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.76rem;padding:0.28rem 0.65rem;border:1px solid var(--border-subtle);">' + img + esc(p.nombre) + '</span>';
-      })
-      .join('');
 
     return (
       '<div id="erp-juegos-stage" class="erp-slots-cabinet" style="--slots-accent:' + accent + ';">' +
@@ -482,12 +567,12 @@
           '</div>' +
         '</div>' +
 
-        '<div style="display:flex;gap:0.75rem;width:min(100%,540px);align-items:flex-end;flex-wrap:wrap;justify-content:center;">' +
-          '<div style="flex:1 1 240px;display:flex;flex-direction:column;gap:0.35rem;min-width:0;">' +
-            '<label for="erp-slots-dni-input" style="font-size:0.8rem;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:var(--slots-accent,#d4a017);padding-left:0.2rem;">N° DE DOCUMENTO (DNI)</label>' +
-            '<input type="text" id="erp-slots-dni-input" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 1rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.2rem;font-weight:900;letter-spacing:0.06em;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
+        '<div class="erp-slots-controls">' +
+          '<div class="erp-slots-controls-field">' +
+            '<label for="erp-slots-dni-input" style="font-size:0.78rem;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:var(--slots-accent,#d4a017);padding-left:0.15rem;">N° DE DOCUMENTO (DNI)</label>' +
+            '<input type="text" id="erp-slots-dni-input" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 0.75rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.1rem;font-weight:900;letter-spacing:0.05em;text-align:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
           '</div>' +
-          '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:auto;height:54px;min-height:54px;padding:0 1.6rem;border-radius:12px;font-size:1rem;font-weight:900;white-space:nowrap;justify-content:center;">JUGAR AHORA</button>' +
+          '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:100%;height:54px;min-height:54px;padding:0 0.75rem;border-radius:12px;font-size:1rem;font-weight:900;white-space:nowrap;justify-content:center;box-sizing:border-box;">JUGAR AHORA</button>' +
         '</div>' +
 
         '<div class="erp-slots-frame">' +
@@ -499,8 +584,7 @@
           '</div>' +
         '</div>' +
 
-        '<div id="erp-slots-result" hidden style="width:100%;max-width:560px;padding:1rem 1.15rem;border-radius:12px;text-align:center;border:1.5px solid var(--border-subtle);"></div>' +
-        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.45rem;">' + winChips + '</div>' +
+        '<div id="erp-slots-result" hidden style="width:min(100%,calc(var(--slot-cell) * 3 + 36px));padding:1rem 1.15rem;border-radius:12px;text-align:center;border:1.5px solid var(--border-subtle);box-sizing:border-box;"></div>' +
       '</div>'
     );
   }
@@ -555,7 +639,7 @@
             : (p.activo ? Math.max(0, qty - (Number(p.otorgadosCiclo) || 0)) : null);
           var pctTxt = isSiga || p.activo ? fmtPct(qty, stats.jugadasPorCiclo) : '—';
           var thumb = p.imagenUrl
-            ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:8px;border:1px solid var(--border-subtle);flex-shrink:0;">'
+            ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:38px;height:38px;aspect-ratio:1/1;object-fit:contain;background:#ffffff;padding:2px;box-sizing:border-box;border-radius:8px;border:1px solid var(--border-subtle);flex-shrink:0;">'
             : '<span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle);font-weight:800;font-size:0.78rem;flex-shrink:0;">' + esc(p.icono || '🎁') + '</span>';
           var rowStyle = isSiga ? ' style="background:var(--bg-elevated);"' : '';
           var estadoHtml = isSiga
@@ -894,7 +978,7 @@
 
     function renderImgPreview() {
       if (currentImageUrl) {
-        imgPreview.innerHTML = '<img src="' + esc(currentImageUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
+        imgPreview.innerHTML = '<img src="' + esc(currentImageUrl) + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:center;padding:3px;box-sizing:border-box;background:#ffffff;display:block;">';
         imgClearBtn.hidden = false;
       } else {
         imgPreview.innerHTML = '<span style="font-size:1.3rem;font-weight:900;color:#111827;">' + esc(iconoInp.value.trim() || '🎁') + '</span>';
@@ -979,7 +1063,7 @@
       if (!file) return;
       submitBtn.disabled = true;
       try {
-        var squareDataUrl = await cropImageFileToSquareDataUrl(file, 300);
+        var squareDataUrl = await cropImageFileToSquareDataUrl(file, 400);
         var up = await apiJuegos('POST', { action: 'upload_premio_image', dataUrl: squareDataUrl });
         if (!up.ok || !up.imageUrl) {
           showToast(up.message || 'No se pudo subir la imagen 1:1.', true);
@@ -1143,25 +1227,16 @@
           dniInp.focus();
         }
 
-        if (resBox) {
+        if (resp.won && resp.codigoRecord) {
+          if (resBox) resBox.hidden = true;
+          openWinnerPopup(resp, function () {
+            if (dniInp) dniInp.focus();
+          });
+        } else if (resBox) {
           resBox.hidden = false;
-          if (resp.won && resp.codigoRecord) {
-            resBox.style.borderColor = '#16a34a';
-            resBox.style.background = 'rgba(22,163,74,0.12)';
-            var extraNote = resp.esDemo
-              ? '<div style="margin-top:0.5rem;font-size:0.84rem;font-weight:800;color:#b45309;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>'
-              : resp.requiereRegistroWeb
-                ? '<div style="margin-top:0.55rem;font-size:0.86rem;font-weight:700;color:#b45309;">Tenés ' + (resp.validezDiasCodigo || 7) + ' días (hasta ' + esc(fmtDateOnly(resp.codigoRecord.expiresAt)) + ') para registrarte en la Web con tu DNI ' + esc(resp.codigoRecord.clienteDni) + ' y hacer efectivo tu premio en Caja.</div>'
-                : '<div style="margin-top:0.45rem;font-size:0.84rem;color:var(--text-muted);">Presentá este código en Caja (válido hasta ' + esc(fmtDateOnly(resp.codigoRecord.expiresAt)) + ').</div>';
-            resBox.innerHTML =
-              '<div style="font-size:1.1rem;font-weight:900;color:#15803d;">¡GANASTE: ' + esc(resp.codigoRecord.premioNombre) + '!</div>' +
-              '<div style="display:inline-block;margin-top:0.5rem;padding:0.45rem 1.25rem;border-radius:10px;border:2px dashed #b47b09;background:#ffffff;color:#111827;font-family:monospace;font-size:1.5rem;font-weight:900;letter-spacing:0.08em;">' + esc(resp.codigoRecord.codigo) + '</div>' +
-              extraNote;
-          } else {
-            resBox.style.borderColor = 'var(--border-subtle)';
-            resBox.style.background = 'var(--bg-elevated)';
-            resBox.innerHTML = '<strong style="font-size:1.05rem;">Siga Participando</strong>';
-          }
+          resBox.style.borderColor = 'var(--border-subtle)';
+          resBox.style.background = 'var(--bg-elevated)';
+          resBox.innerHTML = '<strong style="font-size:1.05rem;">Siga Participando</strong>';
         }
       };
 

@@ -6127,6 +6127,7 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
 }
 
 .nx-slots-machine {
+  --nx-slot-cell: clamp(78px, 21vw, 118px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6138,17 +6139,25 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
 }
 
+.nx-juegos-stage:fullscreen .nx-slots-machine,
+.nx-juegos-stage.is-juegos-fullscreen .nx-slots-machine {
+  --nx-slot-cell: clamp(92px, 15.5vh, 148px);
+}
+
 .nx-slots-dni-bar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0.75rem;
-  width: min(100%, 540px);
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 8px;
+  width: min(100%, calc(var(--nx-slot-cell) * 3 + 36px));
+  box-sizing: border-box;
+}
+
+.nx-slots-dni-bar.is-app-auto {
+  grid-template-columns: 1fr;
 }
 
 .nx-slots-dni-field {
-  flex: 1 1 240px;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -6160,27 +6169,27 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
 }
 
 .nx-slots-dni-label {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--gold, #d4a017);
   text-align: left;
-  padding-left: 0.2rem;
+  padding-left: 0.15rem;
 }
 
 .nx-slots-dni-input {
   width: 100%;
   height: 54px;
-  padding: 0 1rem;
+  padding: 0 0.75rem;
   border-radius: 12px;
   border: 2.5px solid var(--gold, #d4a017);
   background: #ffffff !important;
   color: #111827 !important;
   -webkit-text-fill-color: #111827;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-align: center;
   box-sizing: border-box;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
@@ -6199,9 +6208,10 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
 }
 
 .nx-slots-dni-bar .nx-slots-spin-btn {
+  width: 100%;
   height: 54px;
   min-height: 54px;
-  padding: 0 1.6rem;
+  padding: 0 0.75rem;
   font-size: 1rem;
   font-weight: 900;
   border-radius: 12px;
@@ -6209,15 +6219,10 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 auto;
-}
-
-.nx-slots-dni-bar.is-app-auto .nx-slots-spin-btn {
-  width: min(100%, 300px);
+  box-sizing: border-box;
 }
 
 .nx-slots-frame {
-  --nx-slot-cell: clamp(78px, 21vw, 118px);
   position: relative;
   width: min(100%, calc(var(--nx-slot-cell) * 3 + 36px));
   padding: 10px;
@@ -6225,11 +6230,24 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   background: linear-gradient(180deg, #18181b 0%, #27272a 50%, #18181b 100%);
   border: 3px solid var(--gold, #d4a017);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 10px 28px rgba(0, 0, 0, 0.28);
+  box-sizing: border-box;
 }
 
-.nx-juegos-stage:fullscreen .nx-slots-frame,
-.nx-juegos-stage.is-juegos-fullscreen .nx-slots-frame {
-  --nx-slot-cell: clamp(92px, 15.5vh, 148px);
+.nx-juegos-winner-dialog {
+  max-width: 460px;
+  width: min(94vw, 460px);
+  padding: 0;
+  border-radius: 18px;
+  border: 2px solid var(--gold, #d4a017);
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.nx-juegos-winner-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(3px);
 }
 
 .nx-slots-payline {
@@ -6291,15 +6309,49 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   text-align: center;
   background: #ffffff;
   color: #111827;
+  overflow: hidden;
 }
 
-.nx-slots-cell img {
+.nx-slots-cell-media {
   width: calc(var(--nx-slot-cell) - 28px);
   height: calc(var(--nx-slot-cell) - 28px);
-  object-fit: cover;
+  max-width: 100%;
+  max-height: calc(var(--nx-slot-cell) - 24px);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
   border-radius: 10px;
   border: 1px solid #e5e7eb;
   background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.nx-slots-cell-media img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+
+.nx-slots-cell > img {
+  width: calc(var(--nx-slot-cell) - 28px);
+  height: calc(var(--nx-slot-cell) - 28px);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  padding: 3px;
+  box-sizing: border-box;
 }
 
 .nx-slots-symbol {
@@ -6384,8 +6436,14 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
 .nx-slots-prize-chip img {
   width: 18px;
   height: 18px;
-  object-fit: cover;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  object-position: center;
+  background: #ffffff;
+  padding: 1px;
+  box-sizing: border-box;
   border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .nx-juegos-my-codes {

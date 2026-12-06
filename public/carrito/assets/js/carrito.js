@@ -5063,7 +5063,7 @@
   const buildNxSlotCellHtml = (item) => {
     if (!item) return '<div class="nx-slots-cell"><span class="nx-slots-symbol">🎰</span></div>';
     if (item.imagenUrl) {
-      return `<div class="nx-slots-cell"><img src="${escapeHtml(item.imagenUrl)}" alt="${escapeHtml(item.nombre || '')}" /><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span></div>`;
+      return `<div class="nx-slots-cell"><div class="nx-slots-cell-media"><img src="${escapeHtml(item.imagenUrl)}" alt="${escapeHtml(item.nombre || '')}" /></div><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span></div>`;
     }
     return `<div class="nx-slots-cell"><span class="nx-slots-symbol">${escapeHtml(item.icono || '🎁')}</span><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span></div>`;
   };
@@ -5205,6 +5205,7 @@
     const dniField = document.getElementById('nx-slots-dni-field');
     const dniInp = document.getElementById('nx-slots-dni-input');
     const prizesStrip = document.getElementById('nx-slots-prizes-strip');
+    if (prizesStrip) prizesStrip.hidden = true;
 
     if (fsBtn) {
       fsBtn.hidden = !(isWindowsDevice() || state._juegosKioscoMode);
@@ -5260,15 +5261,6 @@
     }
 
     const premios = Array.isArray(data.juegoActivo?.premios) ? data.juegoActivo.premios : [];
-    const winPrizes = premios.filter((p) => p.tipo !== 'siga_participando' && p.disponible);
-    if (prizesStrip) {
-      prizesStrip.innerHTML = winPrizes
-        .map((p) => {
-          const img = p.imagenUrl ? `<img src="${escapeHtml(p.imagenUrl)}" alt="" />` : '';
-          return `<span class="nx-slots-prize-chip">${img}${escapeHtml(p.nombre)}</span>`;
-        })
-        .join('');
-    }
 
     if (!juegosState.spinning && !juegosState.initializedCols && premios.length > 0) {
       for (let c = 0; c < 3; c++) {
@@ -5395,28 +5387,95 @@
       }
     }
 
-    if (resultEl) {
-      resultEl.hidden = false;
-      if (respData.won && respData.codigoRecord) {
-        const expFmt = respData.codigoRecord.expiresAt
-          ? String(respData.codigoRecord.expiresAt).slice(0, 10).split('-').reverse().join('/')
-          : '';
-        resultEl.classList.add('is-win');
-        const noteHtml = respData.esDemo
-          ? `<div style="margin-top:0.5rem;font-size:0.84rem;font-weight:800;color:#b45309;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>`
-          : respData.requiereRegistroWeb
-            ? `<div style="margin-top:0.55rem;font-size:0.85rem;font-weight:700;color:#b45309;">Tenés ${Number(respData.validezDiasCodigo || 7)} días (hasta ${escapeHtml(expFmt)}) para registrarte en la Web con tu DNI ${escapeHtml(respData.codigoRecord.clienteDni)} y hacer efectivo tu premio en Caja.</div>
-               <div style="margin-top:0.55rem;"><a href="?registro=1#registro" target="_blank" rel="noopener" class="btn-outline-theme" style="display:inline-flex;align-items:center;height:36px;padding:0 0.9rem;font-size:0.82rem;font-weight:800;text-decoration:none;">Registrarme en la Web</a></div>`
-            : `<div style="margin-top:0.45rem;font-size:0.82rem;color:var(--text-secondary);">Presentá este código en Caja (válido hasta ${escapeHtml(expFmt)}).</div>`;
-        resultEl.innerHTML = `
-          <div style="font-size:1.05rem;font-weight:900;color:#15803d;">¡GANASTE: ${escapeHtml(respData.codigoRecord.premioNombre)}!</div>
-          <div class="nx-slots-code-box">${escapeHtml(respData.codigoRecord.codigo)}</div>
-          ${noteHtml}
-        `;
-      } else {
-        resultEl.classList.remove('is-win');
-        resultEl.innerHTML = `<strong style="font-size:1rem;">Siga Participando</strong>`;
+    const openNxWinnerPopup = (rData) => {
+      const rec = rData?.codigoRecord;
+      if (!rec) return;
+      const hostParent = document.fullscreenElement || document.body;
+      let dlg = document.getElementById('nx-juegos-winner-dialog');
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'nx-juegos-winner-dialog';
+        dlg.className = 'nx-juegos-winner-dialog';
       }
+      if (dlg.parentNode !== hostParent) {
+        hostParent.appendChild(dlg);
+      }
+
+      const rawName = String(rec.clienteNombre || '').trim();
+      const upperName = rawName.toUpperCase();
+      const cleanD = String(rec.clienteDni || '').replace(/\D/g, '');
+      const hasRealName = Boolean(
+        rawName &&
+        upperName !== 'PARTICIPANTE' &&
+        !upperName.startsWith('DNI ') &&
+        !upperName.startsWith('MODO DEMO') &&
+        !upperName.startsWith('DNI DE PRUEBA') &&
+        !(cleanD && rawName.replace(/\D/g, '') === cleanD && rawName.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '').length < 3)
+      );
+      const needsReg = Boolean(rData.requiereRegistroWeb) || !hasRealName;
+      const expFmt = rec.expiresAt
+        ? String(rec.expiresAt).slice(0, 10).split('-').reverse().join('/')
+        : '';
+
+      const boot = window.__ERP_TENANT_BOOT__ || {};
+      const isCasaNueva = String(boot.slug || '').toLowerCase() === 'casanueva' || /cn\.com\.ar/i.test(window.location.hostname || '');
+      const subpath = !boot.isBase && Number(boot.optionType) === 2 && boot.slug;
+      const installUrl = `${window.location.origin}${subpath ? `/${encodeURIComponent(boot.slug)}/instalar` : '/instalar'}`;
+      const dynamicQr = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=6&data=${encodeURIComponent(installUrl)}`;
+      const qrSrc = isCasaNueva ? 'assets/img/qr-instalar-app.png?v=26' : dynamicQr;
+      const brandLogo = boot.logoSymbolUrl || (isCasaNueva ? '/sistema/assets/img/casanueva/icon-192.png' : '/sistema/assets/img/minisistema/icon-192.png');
+
+      const winnerTitleHtml = hasRealName
+        ? `<div style="font-size:1.15rem;font-weight:900;color:#111827;margin-bottom:0.35rem;">¡Felicitaciones, ${escapeHtml(rawName)}!</div>`
+        : '';
+
+      const extraHtml = rData.esDemo
+        ? `<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.84rem;font-weight:800;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>`
+        : needsReg
+          ? `<div style="margin-top:0.85rem;padding:0.85rem;border-radius:12px;background:#fffbeb;border:1.5px solid var(--gold,#d4a017);">
+               <div style="font-size:0.9rem;font-weight:800;color:#1f2937;margin-bottom:0.65rem;">Para obtener tu premio debés registrarte en la App con tu DNI <strong>${escapeHtml(rec.clienteDni)}</strong> (tenés ${Number(rData.validezDiasCodigo || 7)} días, hasta el ${escapeHtml(expFmt)}).</div>
+               <div style="display:inline-flex;padding:8px;border-radius:12px;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 4px 12px rgba(0,0,0,0.12);">
+                 <img src="${escapeHtml(qrSrc)}" alt="QR App" width="168" height="168" style="display:block;width:168px;height:168px;object-fit:contain;" onerror="this.onerror=null;this.src='${escapeHtml(dynamicQr)}';" />
+               </div>
+               <div style="margin-top:0.45rem;font-size:0.78rem;font-weight:700;color:#4b5563;">Escaneá el QR para instalar y registrarte en la App</div>
+             </div>`
+          : `<div style="margin-top:0.6rem;font-size:0.88rem;color:#4b5563;">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>${escapeHtml(expFmt)}</strong>).</div>`;
+
+      dlg.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;padding:0.9rem 1.15rem;border-bottom:1px solid #e5e7eb;background:#f9fafb;">
+          <div style="display:flex;align-items:center;gap:0.6rem;">
+            <img src="${escapeHtml(brandLogo)}" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:7px;" />
+            <strong style="font-size:1.05rem;color:#111827;">🎉 ¡GANASTE UN PREMIO!</strong>
+          </div>
+          <button type="button" id="nx-jg-win-x" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;border:1px solid #d1d5db;background:#ffffff;color:#111827;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:1.15rem 1.25rem;text-align:center;">
+          ${winnerTitleHtml}
+          <div style="font-size:1.18rem;font-weight:900;color:#15803d;">${escapeHtml(rec.premioNombre)}</div>
+          <div class="nx-slots-code-box" style="margin-top:0.65rem;">${escapeHtml(rec.codigo)}</div>
+          ${extraHtml}
+        </div>
+        <div style="padding:0.85rem 1.25rem;border-top:1px solid #e5e7eb;display:flex;justify-content:center;">
+          <button type="button" class="btn-primary-theme" id="nx-jg-win-ok" style="width:100%;max-width:240px;height:42px;justify-content:center;">Aceptar</button>
+        </div>
+      `;
+
+      const closeFn = () => {
+        try { if (dlg.open) dlg.close(); } catch (_e) {}
+        if (isKiosk && dniInp) dniInp.focus();
+      };
+      dlg.querySelector('#nx-jg-win-x')?.addEventListener('click', closeFn);
+      dlg.querySelector('#nx-jg-win-ok')?.addEventListener('click', closeFn);
+      if (!dlg.open) dlg.showModal();
+    };
+
+    if (respData.won && respData.codigoRecord) {
+      if (resultEl) resultEl.hidden = true;
+      openNxWinnerPopup(respData);
+    } else if (resultEl) {
+      resultEl.hidden = false;
+      resultEl.classList.remove('is-win');
+      resultEl.innerHTML = `<strong style="font-size:1rem;">Siga Participando</strong>`;
     }
 
     if (isKiosk && dniInp) {
