@@ -160,7 +160,8 @@ const ALL_SYSTEM_MODULES = [
     submodules: [
       { key: 'juegos_sorteos:jugar', label: 'Jugar Ahora', selector: '#sec-menu-juegos [data-juegos-sub="jugar"]', sections: [] },
       { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] },
-      { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] }
+      { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
+      { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
@@ -13990,7 +13991,9 @@ const SECTION_TOPBAR_META = {
   'sec-est-margenes': { title: 'Estadísticas · Márgenes', back: 'sec-menu-estadisticas' },
   'sec-est-ganancia-bruta': { title: 'Estadísticas · Ganancia Bruta', back: 'sec-menu-estadisticas' },
   'sec-est-ganancia-neta': { title: 'Estadísticas · Ganancia Neta', back: 'sec-menu-estadisticas' },
-  'sec-est-art-generico': { title: 'Estadísticas · Listado Artículo Genérico', back: 'sec-menu-estadisticas' }
+  'sec-est-art-generico': { title: 'Estadísticas · Listado Artículo Genérico', back: 'sec-menu-estadisticas' },
+  'sec-menu-juegos': { title: 'Juegos y Sorteos', back: 'sec-inicio' },
+  'sec-juegos-workspace': { title: 'Juegos y Sorteos', back: 'sec-menu-juegos' }
 };
 
 function updateTopbarModuleState(targetId) {
@@ -14586,6 +14589,7 @@ function initApp() {
   }
 
   // Navigation Helper
+  window.__MS_SWITCH_SECTION__ = switchSection;
   function switchSection(targetId) {
     if (!isSectionAllowedForCurrentUser(targetId)) {
       targetId = 'sec-inicio';
@@ -23869,8 +23873,8 @@ function initApp() {
             ? Number(STATE.factActiveMultiplier)
             : (parseFloat(factFirstQtyInput?.value || '1') || 1));
 
-        // 0. Si el cajero escaneó o tipeó un código de premio de Juegos y Sorteos (ej. SL-0001, RF-0001, BG-0001)
-        if (/^(SL|RF|BG)-\d{3,}$/i.test(parsed.term)) {
+        // 0. Si el cajero escaneó o tipeó un código de premio de Juegos y Sorteos (ej. SL-0001, TR-0001, RF-0001, BG-0001)
+        if (/^(SL|TR|RF|BG)-\d{3,}$/i.test(parsed.term)) {
           factFirstCodeInput.value = '';
           if (factSuggestionsBox) factSuggestionsBox.hidden = true;
           if (typeof applyFactPremioCode === 'function') {

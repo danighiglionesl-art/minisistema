@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { extractErpSessionFromRequest } from "../erp-session";
 import {
@@ -5,15 +6,16 @@ import {
   getTenantDoc,
   getTenantMediaFromDb,
   listCatalogDeltas,
+  listPendingPosEvents,
   putTenantDoc,
   putTenantMediaInDb,
 } from "../supabase-server";
-import { applyCatalogDeltas } from "./catalog-handler";
+import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 import type { ErpTenantRecord } from "../types";
 
 type AnyObj = Record<string, any>;
 
-export type JuegoKey = "slots" | "ruleta" | "bingo";
+export type JuegoKey = "slots" | "truco" | "ruleta" | "bingo";
 export type PremioTipo =
   | "descuento_pct"
   | "orden_compra"
@@ -95,9 +97,10 @@ export interface JuegosSorteosDb {
   juegos: Record<JuegoKey, JuegoConfigRecord>;
   codigos: PremioEmitidoRecord[];
   jugadasDiarias: Record<string, number>;
+  trucoUsedHands?: string[];
 }
 
-const VALID_JUEGO_KEYS: JuegoKey[] = ["slots", "ruleta", "bingo"];
+const VALID_JUEGO_KEYS: JuegoKey[] = ["slots", "truco", "ruleta", "bingo"];
 const VALID_PREMIO_TIPOS: PremioTipo[] = [
   "descuento_pct",
   "orden_compra",
@@ -231,6 +234,97 @@ function round2(v: unknown): number {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }
 
+function round3(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
+}
+
+const PRODUCT_IMG_BASE =
+  "https://ghrxmirhilrlveqyyscq.supabase.co/storage/v1/object/public/erp-product-images/";
+
+function resolveServerArticleImageUrl(art: AnyObj): string {
+  const raw = String(art?.im ?? "").trim();
+  if (raw) {
+    if (
+      /^https?:\/\//i.test(raw) ||
+      raw.startsWith("/") ||
+      raw.startsWith("assets/") ||
+      raw.startsWith("data:image/")
+    ) {
+      return raw;
+    }
+    return PRODUCT_IMG_BASE + encodeURIComponent(raw);
+  }
+  const bcArr = Array.isArray(art?.bc) ? art.bc : [];
+  const mainBc = bcArr.length > 0 && bcArr[0]?.c ? String(bcArr[0].c) : "";
+  const query = `${mainBc ? mainBc + " " : ""}${String(art?.n ?? art?.no ?? "")} supermercado producto fondo blanco`.trim();
+  const hostIdx = ((Number(art?.id) || 1) % 4) + 1;
+  return `https://tse${hostIdx}.mm.bing.net/th?q=${encodeURIComponent(query)}&w=400&h=400&c=7&rs=1&p=0`;
+}
+
+async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
+  const [{ payload: rawCatalog }, catalogDeltas, pendingStockEvents] = await Promise.all([
+    getTenantDoc<AnyObj>(tenant, "catalog_db", { articulos: [] }),
+    listCatalogDeltas(tenant),
+    listPendingPosEvents(tenant, "catalog"),
+  ]);
+  const withDeltas = applyCatalogDeltas(rawCatalog || { articulos: [] }, catalogDeltas);
+  const mergedCatalog = applyPendingStockDeltas(
+    withDeltas,
+    pendingStockEvents,
+    false,
+    catalogDeltas
+  );
+  const arts: AnyObj[] = Array.isArray(mergedCatalog?.articulos)
+    ? mergedCatalog.articulos
+    : [];
+
+  const stockByArtId = new Map<number, number>();
+  const canjeArticulos: Array<{
+    id: number;
+    c: string;
+    n: string;
+    p1f: number;
+    sf: number;
+    im: string;
+    ims: string | null;
+    resolvedImageUrl: string;
+    cfid: number;
+    bc: AnyObj[];
+  }> = [];
+
+  for (const a of arts) {
+    if (!a || typeof a !== "object") continue;
+    const aid = Number(a.id || 0);
+    if (aid <= 0 || aid === 4407) continue;
+    const isBaja = Number(a.bl ?? 0) === 1;
+    const sf = round3(a.sf ?? 0);
+    stockByArtId.set(aid, isBaja ? 0 : sf);
+    if (isBaja) continue;
+    if (Number(a.cfid ?? 0) !== 1) continue;
+    // Igual que Carrito Web: solo mostrar productos con stock positivo (> 0)
+    if (sf <= 0) continue;
+    canjeArticulos.push({
+      id: aid,
+      c: String(a.c ?? a.co ?? "").trim(),
+      n: String(a.n ?? a.no ?? "").trim(),
+      p1f: round2(a.p1f ?? 0),
+      sf,
+      im: String(a.im ?? "").trim(),
+      ims: a.ims ? String(a.ims) : null,
+      resolvedImageUrl: resolveServerArticleImageUrl(a),
+      cfid: 1,
+      bc: Array.isArray(a.bc) ? a.bc.slice(0, 1) : [],
+    });
+  }
+
+  canjeArticulos.sort((a, b) =>
+    a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" })
+  );
+
+  return { canjeArticulos, stockByArtId };
+}
+
 function cleanInt(v: unknown, min = 0, max = 9999999): number {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n)) return min;
@@ -320,6 +414,170 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
   ];
 }
 
+function buildDefaultTrucoPremios(): SlotPremioConfig[] {
+  return [
+    {
+      id: "tr_dto_10",
+      nombre: "10% de Descuento",
+      tipo: "descuento_pct",
+      valor: 10,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "10%",
+      colorHex: "#d4a017",
+      cantidadPorCiclo: 120,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 120,
+      otorgados: 0,
+      cadaCuantos: 8,
+      activo: true,
+    },
+    {
+      id: "tr_dto_20",
+      nombre: "20% de Descuento",
+      tipo: "descuento_pct",
+      valor: 20,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "20%",
+      colorHex: "#16a34a",
+      cantidadPorCiclo: 40,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 40,
+      otorgados: 0,
+      cadaCuantos: 25,
+      activo: true,
+    },
+    {
+      id: "tr_oc_5000",
+      nombre: "Orden de Compra $ 5.000",
+      tipo: "orden_compra",
+      valor: 5000,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "$ 5.000",
+      colorHex: "#0ea5e9",
+      cantidadPorCiclo: 15,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 15,
+      otorgados: 0,
+      cadaCuantos: 67,
+      activo: true,
+    },
+    {
+      id: "tr_siga",
+      nombre: "Siga Participando",
+      tipo: "siga_participando",
+      valor: 0,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "🍀",
+      colorHex: "#64748b",
+      cantidadPorCiclo: 825,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 825,
+      otorgados: 0,
+      cadaCuantos: 0,
+      activo: true,
+    },
+  ];
+}
+
+interface TrucoCardDto {
+  palo: "espada" | "basto" | "oro" | "copa";
+  valor: number;
+}
+
+interface TrucoHandTokenPayload {
+  handId: string;
+  tenantSlug: string;
+  dni: string;
+  isDemo: boolean;
+  origen: "app" | "kiosco_windows";
+  clienteId: number | null;
+  clienteCodigo: string;
+  clienteNombre: string;
+  clienteRegistradoWeb: boolean;
+  exp: number;
+}
+
+function getTrucoTokenSecret(): string {
+  return (
+    process.env.ERP_SESSION_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    "minisistema-truco-hmac-v1"
+  );
+}
+
+function signTrucoHandToken(payload: TrucoHandTokenPayload): string {
+  const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getTrucoTokenSecret())
+    .update(b64)
+    .digest("base64url");
+  return `${b64}.${sig}`;
+}
+
+function verifyTrucoHandToken(token: string): TrucoHandTokenPayload | null {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 2) return null;
+  const [b64, sig] = parts;
+  if (!b64 || !sig) return null;
+  const expected = crypto
+    .createHmac("sha256", getTrucoTokenSecret())
+    .update(b64)
+    .digest("base64url");
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const parsed = JSON.parse(Buffer.from(b64, "base64url").toString("utf8")) as TrucoHandTokenPayload;
+    if (!parsed || !parsed.handId || !parsed.dni || !parsed.exp) return null;
+    if (Date.now() > Number(parsed.exp)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function dealTrucoSixCards(): {
+  userCards: TrucoCardDto[];
+  aiCards: TrucoCardDto[];
+  aiIsMano: boolean;
+} {
+  const palos: TrucoCardDto["palo"][] = ["espada", "basto", "oro", "copa"];
+  const valores = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
+  const deck: TrucoCardDto[] = [];
+  for (const palo of palos) {
+    for (const valor of valores) {
+      deck.push({ palo, valor });
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = deck[i];
+    deck[i] = deck[j];
+    deck[j] = tmp;
+  }
+  return {
+    userCards: deck.slice(0, 3),
+    aiCards: deck.slice(3, 6),
+    aiIsMano: crypto.randomInt(0, 2) === 1,
+  };
+}
+
 function buildDefaultDb(): JuegosSorteosDb {
   return {
     version: 3,
@@ -342,6 +600,18 @@ function buildDefaultDb(): JuegosSorteosDb {
         totalParticipantes: 0,
         seqCodigo: 0,
         premios: buildDefaultSlotsPremios(),
+      },
+      truco: {
+        key: "truco",
+        nombre: "Truco",
+        prefijoCodigo: "TR",
+        implementado: true,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
+        totalParticipantes: 0,
+        seqCodigo: 0,
+        premios: buildDefaultTrucoPremios(),
       },
       ruleta: {
         key: "ruleta",
@@ -687,6 +957,9 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     juegos,
     codigos,
     jugadasDiarias,
+    trucoUsedHands: Array.isArray(raw.trucoUsedHands)
+      ? raw.trucoUsedHands.map((x: unknown) => String(x || "")).filter(Boolean).slice(0, 400)
+      : [],
   };
 }
 
@@ -805,8 +1078,20 @@ export async function handleErpJuegos(
       const remainingToday = isDemoDni ? 999 : Math.max(0, 1 - usedToday);
 
       const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
+      const hasCatalogPrizes = (activeGame?.premios || []).some(
+        (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+      );
+      const stockMap = hasCatalogPrizes
+        ? (await loadLiveCanjeCatalogWithStock(tenant)).stockByArtId
+        : null;
       const premiosPublicos = (activeGame?.premios || [])
-        .filter((p) => p.activo)
+        .filter((p) => {
+          if (!p.activo) return false;
+          if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && stockMap) {
+            return (stockMap.get(Number(p.articuloId)) ?? 0) > 0;
+          }
+          return true;
+        })
         .map(buildPublicPremioView);
 
       const misCodigos =
@@ -951,31 +1236,7 @@ export async function handleErpJuegos(
         );
       }
 
-      const [{ payload: rawCatalog }, catalogDeltas] = await Promise.all([
-        getTenantDoc<AnyObj>(tenant, "catalog_db", { articulos: [] }),
-        listCatalogDeltas(tenant),
-      ]);
-      const mergedCatalog = applyCatalogDeltas(rawCatalog || { articulos: [] }, catalogDeltas);
-      const arts: AnyObj[] = Array.isArray(mergedCatalog?.articulos)
-        ? mergedCatalog.articulos
-        : [];
-      const canjeArticulos = arts
-        .filter((a) => {
-          if (!a || typeof a !== "object") return false;
-          if (Number(a.bl ?? 0) === 1 || Number(a.id) === 4407) return false;
-          return Number(a.cfid ?? 0) === 1;
-        })
-        .map((a) => ({
-          id: Number(a.id || 0),
-          c: String(a.c ?? a.co ?? "").trim(),
-          n: String(a.n ?? a.no ?? "").trim(),
-          p1f: round2(a.p1f ?? 0),
-          im: String(a.im ?? "").trim(),
-          ims: a.ims ? String(a.ims) : null,
-          cfid: 1,
-          bc: Array.isArray(a.bc) ? a.bc.slice(0, 1) : [],
-        }))
-        .sort((a, b) => a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" }));
+      const { canjeArticulos } = await loadLiveCanjeCatalogWithStock(tenant);
 
       return NextResponse.json(
         {
@@ -1076,8 +1337,21 @@ export async function handleErpJuegos(
         webStatus.registeredWeb || (origen === "app" && Boolean(body.clienteId))
       );
 
+      const hasCatalogPrizesPlay = activeGame.premios.some(
+        (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+      );
+      const playStockMap = hasCatalogPrizesPlay
+        ? (await loadLiveCanjeCatalogWithStock(tenant)).stockByArtId
+        : null;
+      const isPremioStockEligible = (p: SlotPremioConfig) => {
+        if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && playStockMap) {
+          return (playStockMap.get(Number(p.articuloId)) ?? 0) > 0;
+        }
+        return true;
+      };
+
       const publicPool = activeGame.premios
-        .filter((p) => p.activo)
+        .filter((p) => p.activo && isPremioStockEligible(p))
         .map(buildPublicPremioView);
 
       let winner: SlotPremioConfig | null = null;
@@ -1089,7 +1363,7 @@ export async function handleErpJuegos(
         // Modo demostración ilimitado (DNI 22.523.947):
         // Alterna demostraciones ganadoras y no ganadoras (~50% win) SIN consumir cupos ni alterar contadores reales.
         const activeWinningPrizes = activeGame.premios.filter(
-          (p) => p.activo && p.tipo !== "siga_participando"
+          (p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p)
         );
         const demoWins = activeWinningPrizes.length > 0 && Math.random() < 0.55;
         if (demoWins) {
@@ -1154,7 +1428,7 @@ export async function handleErpJuegos(
       syncGameCycleState(activeGame);
       const remainingPlays = Math.max(1, activeGame.jugadasPorCiclo - activeGame.jugadasEnCiclo);
       const winningPool = activeGame.premios
-        .filter((p) => p.activo && p.tipo !== "siga_participando")
+        .filter((p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p))
         .map((p) => ({
           premio: p,
           rem: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
@@ -1262,6 +1536,312 @@ export async function handleErpJuegos(
         requiereRegistroWeb: Boolean(winner && !clienteRegistradoWeb),
         validezDiasCodigo: db.validezDiasCodigo,
         jugadasUsadasHoy: usedToday + 1,
+        jugadasRestantesHoy: 0,
+      });
+    }
+
+    // Truco Argentino: iniciar mano (valida DNI y límite diario, reparte 6 cartas y sortea quién es mano)
+    if (action === "truco_start") {
+      if (!moduleEnabled || !db.activo) {
+        return NextResponse.json(
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
+          { status: 403 }
+        );
+      }
+
+      const trucoGame = db.juegos.truco;
+      if (!trucoGame || !trucoGame.implementado) {
+        return NextResponse.json(
+          { ok: false, message: "El juego Truco no está habilitado." },
+          { status: 400 }
+        );
+      }
+
+      const clienteDni = cleanDniDigits(body.clienteDni || body.dni || "");
+      if (!clienteDni || clienteDni.length < 6 || clienteDni.length > 10) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un número de documento (DNI) válido para jugar." },
+          { status: 400 }
+        );
+      }
+
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
+      const origen: "app" | "kiosco_windows" =
+        body.origen === "kiosco_windows" ? "kiosco_windows" : "app";
+
+      const today = todayArgentinaIso();
+      const dailyKey = `${today}|dni:${clienteDni}`;
+      const usedToday = Number(db.jugadasDiarias[dailyKey] || 0);
+
+      if (!isDemoDni && usedToday >= 1) {
+        return NextResponse.json(
+          {
+            ok: false,
+            limitReached: true,
+            jugadasUsadasHoy: usedToday,
+            jugadasRestantesHoy: 0,
+            message: "Próxima posibilidad mañana",
+          },
+          { status: 429 }
+        );
+      }
+
+      const webStatus = await lookupClientWebStatusByDni(tenant, clienteDni);
+      const clienteId = webStatus.clienteId || (body.clienteId ? Number(body.clienteId) : null);
+      const clienteCodigo = webStatus.clienteCodigo || String(body.clienteCodigo || "").trim().slice(0, 30);
+      const clienteNombre =
+        webStatus.clienteNombre ||
+        String(body.clienteNombre || (isDemoDni ? "DNI DE PRUEBA (22.523.947)" : `DNI ${clienteDni}`))
+          .trim()
+          .slice(0, 120);
+      const clienteRegistradoWeb = Boolean(
+        webStatus.registeredWeb || (origen === "app" && Boolean(body.clienteId))
+      );
+
+      // Descontar la jugada diaria al repartir (para DNI reales) evitando recargas para cambiar cartas
+      if (!isDemoDni) {
+        db.jugadasDiarias[dailyKey] = usedToday + 1;
+        db.updatedAt = new Date().toISOString();
+        await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      }
+
+      const deal = dealTrucoSixCards();
+      const handId = `tr_${Date.now()}_${crypto.randomBytes(5).toString("hex")}`;
+      const handToken = signTrucoHandToken({
+        handId,
+        tenantSlug: tenant.slug,
+        dni: clienteDni,
+        isDemo: isDemoDni,
+        origen,
+        clienteId,
+        clienteCodigo,
+        clienteNombre,
+        clienteRegistradoWeb,
+        exp: Date.now() + 30 * 60 * 1000,
+      });
+
+      const premiosActivos = (trucoGame.premios || [])
+        .filter((p) => p.activo && p.tipo !== "siga_participando")
+        .map(buildPublicPremioView);
+
+      return NextResponse.json({
+        ok: true,
+        esDemo: isDemoDni,
+        handToken,
+        aiIsMano: deal.aiIsMano,
+        userCards: deal.userCards,
+        aiCards: deal.aiCards,
+        clienteNombre,
+        clienteRegistradoWeb,
+        validezDiasCodigo: db.validezDiasCodigo,
+        jugadasUsadasHoy: isDemoDni ? 0 : usedToday + 1,
+        jugadasRestantesHoy: isDemoDni ? 999 : 0,
+        premiosActivos,
+      });
+    }
+
+    // Truco Argentino: finalizar mano y sortear premio aleatorio si ganó el usuario
+    if (action === "truco_finish") {
+      if (!moduleEnabled || !db.activo) {
+        return NextResponse.json(
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
+          { status: 403 }
+        );
+      }
+
+      const payload = verifyTrucoHandToken(String(body.handToken || ""));
+      if (!payload || payload.tenantSlug !== tenant.slug) {
+        return NextResponse.json(
+          { ok: false, message: "Partida de Truco inválida o expirada." },
+          { status: 400 }
+        );
+      }
+
+      const usedHands = Array.isArray(db.trucoUsedHands) ? db.trucoUsedHands : [];
+      if (usedHands.includes(payload.handId)) {
+        return NextResponse.json(
+          { ok: false, message: "Esta partida de Truco ya fue cerrada." },
+          { status: 409 }
+        );
+      }
+
+      const trucoGame = db.juegos.truco;
+      const playerWon = Boolean(body.playerWon);
+
+      if (payload.isDemo) {
+        let winner: SlotPremioConfig | null = null;
+        let codigoRecord: PremioEmitidoRecord | null = null;
+        if (playerWon) {
+          const activeWinningPrizes = (trucoGame.premios || []).filter(
+            (p) => p.activo && p.tipo !== "siga_participando"
+          );
+          if (activeWinningPrizes.length > 0) {
+            winner = activeWinningPrizes[crypto.randomInt(0, activeWinningPrizes.length)];
+            const nowIso = new Date().toISOString();
+            const expiresAt = new Date(
+              Date.now() + Math.max(1, db.validezDiasCodigo) * 24 * 60 * 60 * 1000
+            ).toISOString();
+            const demoNum = String(crypto.randomInt(1000, 10000));
+            codigoRecord = {
+              id: `demo_${Date.now()}`,
+              codigo: `${trucoGame.prefijoCodigo || "TR"}-DEMO-${demoNum}`,
+              juegoKey: "truco",
+              juegoNombre: trucoGame.nombre || "Truco",
+              premioId: winner.id,
+              premioNombre: winner.nombre,
+              tipo: winner.tipo,
+              valor: winner.valor,
+              articuloId: winner.articuloId,
+              articuloCodigo: winner.articuloCodigo,
+              articuloNombre: winner.articuloNombre,
+              articuloPrecio: winner.articuloPrecio,
+              imagenUrl: winner.imagenUrl,
+              participanteNumero: 0,
+              clienteId: payload.clienteId,
+              clienteCodigo: payload.clienteCodigo,
+              clienteNombre: "DNI DE PRUEBA (22.523.947)",
+              clienteDni: payload.dni,
+              clienteRegistradoWeb: true,
+              esDemo: true,
+              origen: payload.origen,
+              estado: "DEMO",
+              createdAt: nowIso,
+              expiresAt,
+              redeemedAt: null,
+              redeemedBy: null,
+              comprobanteNumero: null,
+            };
+          }
+        }
+        return NextResponse.json({
+          ok: true,
+          esDemo: true,
+          won: Boolean(playerWon && winner),
+          premioGanado: winner ? buildPublicPremioView(winner) : null,
+          codigoRecord,
+          clienteRegistradoWeb: true,
+          requiereRegistroWeb: false,
+          validezDiasCodigo: db.validezDiasCodigo,
+          jugadasUsadasHoy: 0,
+          jugadasRestantesHoy: 999,
+        });
+      }
+
+      // Partida real: registrar handId como cerrado
+      db.trucoUsedHands = [payload.handId, ...usedHands].slice(0, 400);
+      syncGameCycleState(trucoGame);
+      trucoGame.totalParticipantes = cleanInt(trucoGame.totalParticipantes, 0) + 1;
+      trucoGame.jugadasEnCiclo = cleanInt(trucoGame.jugadasEnCiclo, 0) + 1;
+      const turn = trucoGame.totalParticipantes;
+
+      let winner: SlotPremioConfig | null = null;
+      let codigoRecord: PremioEmitidoRecord | null = null;
+
+      if (playerWon) {
+        // Sorteo aleatorio ponderado entre los premios activos del sector Premios Aleatorios de Truco
+        const activeWinning = (trucoGame.premios || []).filter(
+          (p) => p.activo && p.tipo !== "siga_participando"
+        );
+        let weightedPool = activeWinning
+          .map((p) => ({
+            premio: p,
+            weight: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
+          }))
+          .filter((it) => it.weight > 0);
+
+        // Si ya se agotó el cupo del ciclo pero el usuario ganó la partida de Truco, ponderar por cantidadPorCiclo
+        if (weightedPool.length === 0 && activeWinning.length > 0) {
+          weightedPool = activeWinning.map((p) => ({
+            premio: p,
+            weight: Math.max(1, cleanInt(p.cantidadPorCiclo, 1)),
+          }));
+        }
+
+        const totalWeight = weightedPool.reduce((acc, it) => acc + it.weight, 0);
+        if (totalWeight > 0) {
+          const roll = crypto.randomInt(0, totalWeight);
+          let cursor = 0;
+          for (const it of weightedPool) {
+            cursor += it.weight;
+            if (roll < cursor) {
+              winner = it.premio;
+              break;
+            }
+          }
+        }
+
+        if (winner) {
+          winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
+          winner.otorgadosCiclo = cleanInt(winner.otorgadosCiclo, 0) + 1;
+          trucoGame.seqCodigo = cleanInt(trucoGame.seqCodigo, 0) + 1;
+          const prefix = trucoGame.prefijoCodigo || "TR";
+          const codigo = `${prefix}-${String(trucoGame.seqCodigo).padStart(4, "0")}`;
+          const nowIso = new Date().toISOString();
+          const expiresAt = new Date(
+            Date.now() + Math.max(1, db.validezDiasCodigo) * 24 * 60 * 60 * 1000
+          ).toISOString();
+
+          codigoRecord = {
+            id: `tr_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+            codigo,
+            juegoKey: "truco",
+            juegoNombre: trucoGame.nombre || "Truco",
+            premioId: winner.id,
+            premioNombre: winner.nombre,
+            tipo: winner.tipo,
+            valor: winner.valor,
+            articuloId: winner.articuloId,
+            articuloCodigo: winner.articuloCodigo,
+            articuloNombre: winner.articuloNombre,
+            articuloPrecio: winner.articuloPrecio,
+            imagenUrl: winner.imagenUrl,
+            participanteNumero: turn,
+            clienteId: payload.clienteId,
+            clienteCodigo: payload.clienteCodigo,
+            clienteNombre: payload.clienteNombre,
+            clienteDni: payload.dni,
+            clienteRegistradoWeb: payload.clienteRegistradoWeb,
+            esDemo: false,
+            origen: payload.origen,
+            estado: "PENDIENTE",
+            createdAt: nowIso,
+            expiresAt,
+            redeemedAt: null,
+            redeemedBy: null,
+            comprobanteNumero: null,
+          };
+
+          db.codigos.unshift(codigoRecord);
+          if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
+        }
+      } else {
+        const siga = (trucoGame.premios || []).find(
+          (p) => p.tipo === "siga_participando" && p.activo
+        );
+        if (siga) {
+          siga.otorgados = cleanInt(siga.otorgados, 0) + 1;
+          siga.otorgadosCiclo = cleanInt(siga.otorgadosCiclo, 0) + 1;
+        }
+      }
+
+      if (trucoGame.jugadasEnCiclo >= trucoGame.jugadasPorCiclo) {
+        syncGameCycleState(trucoGame);
+      }
+
+      db.updatedAt = new Date().toISOString();
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+
+      return NextResponse.json({
+        ok: true,
+        esDemo: false,
+        won: Boolean(playerWon && winner),
+        turno: turn,
+        premioGanado: winner ? buildPublicPremioView(winner) : null,
+        codigoRecord,
+        clienteRegistradoWeb: payload.clienteRegistradoWeb,
+        requiereRegistroWeb: Boolean(winner && !payload.clienteRegistradoWeb),
+        validezDiasCodigo: db.validezDiasCodigo,
+        jugadasUsadasHoy: 1,
         jugadasRestantesHoy: 0,
       });
     }
@@ -1517,6 +2097,83 @@ export async function handleErpJuegos(
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, premio: normalized, db, summary: buildSummary(db) });
+    }
+
+    if (action === "add_all_canje_premios") {
+      const juegoKey = String(body.juegoKey || "slots") as JuegoKey;
+      const game = db.juegos[juegoKey];
+      if (!game) {
+        return NextResponse.json({ ok: false, message: "Juego no encontrado." }, { status: 404 });
+      }
+      const cantidadPorProducto = cleanInt(body.cantidadPorProducto ?? 1, 1, 100000);
+      const { canjeArticulos } = await loadLiveCanjeCatalogWithStock(tenant);
+      const usedArtIds = new Set<number>();
+      for (const ep of game.premios) {
+        if (ep && Number(ep.articuloId) > 0) {
+          usedArtIds.add(Number(ep.articuloId));
+        }
+      }
+      const unlinked = canjeArticulos.filter((a) => !usedArtIds.has(Number(a.id)));
+      if (unlinked.length === 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "No hay productos del Catálogo de Premios con stock positivo pendientes de vincular.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const currentActiveSum = game.premios
+        .filter((p) => p.activo && p.tipo !== "siga_participando")
+        .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
+      const availableInCycle = Math.max(0, game.jugadasPorCiclo - currentActiveSum);
+      const neededTotal = unlinked.length * cantidadPorProducto;
+      if (neededTotal > availableInCycle) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: `Agregar ${unlinked.length} productos (${cantidadPorProducto} c/u = ${neededTotal.toLocaleString("es-AR")}) supera el disponible del ciclo (${availableInCycle.toLocaleString("es-AR")} de ${game.jugadasPorCiclo.toLocaleString("es-AR")}). Aumentá las jugadas por ciclo o reducí la cantidad por producto.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const baseTs = Date.now();
+      unlinked.forEach((art, idx) => {
+        const normalized = normalizePremio(
+          {
+            id: `pr_${baseTs}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+            nombre: art.n,
+            tipo: "premio_catalogo",
+            valor: 0,
+            articuloId: art.id,
+            articuloCodigo: art.c,
+            articuloNombre: art.n,
+            articuloPrecio: art.p1f,
+            imagenUrl: art.resolvedImageUrl,
+            icono: "🎁",
+            cantidadPorCiclo: cantidadPorProducto,
+            otorgados: 0,
+            otorgadosCiclo: 0,
+            activo: true,
+          },
+          game.premios.length + idx,
+          game.jugadasPorCiclo
+        );
+        game.premios.push(normalized);
+      });
+
+      syncGameCycleState(game);
+      db.updatedAt = new Date().toISOString();
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      return NextResponse.json({
+        ok: true,
+        addedCount: unlinked.length,
+        db,
+        summary: buildSummary(db),
+      });
     }
 
     if (action === "delete_premio") {
