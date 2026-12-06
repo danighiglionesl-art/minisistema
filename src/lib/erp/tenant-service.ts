@@ -372,6 +372,12 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
         if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
         if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
       }
+      if (nextMods.includes("juegos_sorteos")) {
+        if (!nextMods.includes("juegos_sorteos:jugar")) nextMods.push("juegos_sorteos:jugar");
+        if (!nextMods.includes("juegos_sorteos:codigos")) nextMods.push("juegos_sorteos:codigos");
+        if (!nextMods.includes("juegos_sorteos:slots")) nextMods.push("juegos_sorteos:slots");
+        if (!nextMods.includes("juegos_sorteos:truco")) nextMods.push("juegos_sorteos:truco");
+      }
       for (const crmKey of ["crm", "crm:bandeja", "crm:gestion", "crm:antigravity", "crm:eliminar"]) {
         if (!nextMods.includes(crmKey)) nextMods.push(crmKey);
       }
