@@ -32,6 +32,17 @@
     return n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function fmtInt(v) {
+    return (Number(v) || 0).toLocaleString('es-AR');
+  }
+
+  function fmtPct(qty, total) {
+    var t = Number(total) || 0;
+    if (t <= 0) return '0,0%';
+    var pct = ((Number(qty) || 0) / t) * 100;
+    return pct.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + '%';
+  }
+
   function fmtDateShort(iso) {
     if (!iso) return '—';
     var d = new Date(iso);
@@ -444,7 +455,12 @@
     var game = (db.juegos && db.juegos[db.juegoVigente]) || db.juegos.slots;
     var premios = (game && Array.isArray(game.premios)) ? game.premios.filter(function (p) { return p.activo; }) : [];
     var winChips = premios
-      .filter(function (p) { return p.tipo !== 'siga_participando' && (p.cantidadMaxima === 0 || p.otorgados < p.cantidadMaxima); })
+      .filter(function (p) {
+        if (p.tipo === 'siga_participando') return false;
+        var qty = Number(p.cantidadPorCiclo != null ? p.cantidadPorCiclo : p.cantidadMaxima) || 0;
+        var given = Number(p.otorgadosCiclo || 0);
+        return qty > 0 && given < qty;
+      })
       .map(function (p) {
         var img = p.imagenUrl
           ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:20px;height:20px;object-fit:cover;border-radius:4px;">'
@@ -489,44 +505,90 @@
     );
   }
 
+  var CYCLE_PRESETS = [100, 250, 500, 1000, 2000, 5000, 10000];
+
+  function computeLocalCycleStats(game) {
+    var jugadasPorCiclo = Math.max(10, Number(game && game.jugadasPorCiclo) || 1000);
+    var jugadasEnCiclo = Math.max(0, Math.min(jugadasPorCiclo, Number(game && game.jugadasEnCiclo) || 0));
+    var jugadasRestantes = Math.max(0, jugadasPorCiclo - jugadasEnCiclo);
+    var premios = (game && Array.isArray(game.premios)) ? game.premios : [];
+    var premiosAsignadosCiclo = 0;
+    var premiosRestantesCiclo = 0;
+    premios.forEach(function (p) {
+      if (!p || p.tipo === 'siga_participando' || !p.activo) return;
+      var qty = Math.max(0, Number(p.cantidadPorCiclo) || 0);
+      var given = Math.max(0, Number(p.otorgadosCiclo) || 0);
+      premiosAsignadosCiclo += qty;
+      premiosRestantesCiclo += Math.max(0, qty - given);
+    });
+    var sigaAsignadasCiclo = Math.max(0, jugadasPorCiclo - premiosAsignadosCiclo);
+    var sigaRestantesCiclo = Math.max(0, jugadasRestantes - premiosRestantesCiclo);
+    return {
+      cicloNumero: Math.max(1, Number(game && game.cicloNumero) || 1),
+      jugadasPorCiclo: jugadasPorCiclo,
+      jugadasEnCiclo: jugadasEnCiclo,
+      jugadasRestantes: jugadasRestantes,
+      premiosAsignadosCiclo: premiosAsignadosCiclo,
+      premiosRestantesCiclo: premiosRestantesCiclo,
+      sigaAsignadasCiclo: sigaAsignadasCiclo,
+      sigaRestantesCiclo: sigaRestantesCiclo
+    };
+  }
+
   function renderSlotsView(db, summary) {
     var game = db.juegos.slots;
     var isCurrent = db.juegoVigente === 'slots';
-    var premios = Array.isArray(game.premios) ? game.premios : [];
-    var rowsHtml = premios.length === 0
-      ? '<tr><td colspan="7" class="table-loading-cell">No hay premios configurados.</td></tr>'
-      : premios.map(function (p) {
-          var cupoTxt = p.tipo === 'siga_participando'
-            ? (p.otorgados + ' veces')
-            : (p.otorgados + ' / ' + (p.cantidadMaxima > 0 ? p.cantidadMaxima : '∞'));
-          var freqTxt = p.tipo === 'siga_participando'
-            ? 'Resto de jugadas'
-            : ('Cada ' + p.cadaCuantos);
+    var stats = computeLocalCycleStats(game);
+    var isPreset = CYCLE_PRESETS.indexOf(stats.jugadasPorCiclo) >= 0;
+    var rawPremios = Array.isArray(game.premios) ? game.premios : [];
+    var winningPremios = rawPremios.filter(function (p) { return p.tipo !== 'siga_participando'; });
+    var sigaPremios = rawPremios.filter(function (p) { return p.tipo === 'siga_participando'; });
+    var orderedPremios = winningPremios.concat(sigaPremios);
+
+    var rowsHtml = orderedPremios.length === 0
+      ? '<tr><td colspan="8" class="table-loading-cell">No hay premios configurados.</td></tr>'
+      : orderedPremios.map(function (p) {
+          var isSiga = p.tipo === 'siga_participando';
+          var qty = isSiga ? stats.sigaAsignadasCiclo : (Number(p.cantidadPorCiclo) || 0);
+          var rem = isSiga
+            ? stats.sigaRestantesCiclo
+            : (p.activo ? Math.max(0, qty - (Number(p.otorgadosCiclo) || 0)) : null);
+          var pctTxt = isSiga || p.activo ? fmtPct(qty, stats.jugadasPorCiclo) : '—';
           var thumb = p.imagenUrl
             ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:8px;border:1px solid var(--border-subtle);flex-shrink:0;">'
             : '<span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle);font-weight:800;font-size:0.78rem;flex-shrink:0;">' + esc(p.icono || '🎁') + '</span>';
+          var rowStyle = isSiga ? ' style="background:var(--bg-elevated);"' : '';
+          var estadoHtml = isSiga
+            ? '<span class="badge">Automático</span>'
+            : '<span class="badge ' + (p.activo ? 'badge--gold' : '') + '">' + (p.activo ? 'Activo' : 'Pausado') + '</span>';
+          var actionsHtml = isSiga
+            ? '<button type="button" class="btn-secondary btn-sm" data-jg-edit-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;">Editar</button>'
+            : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">' +
+                '<button type="button" class="btn-secondary btn-sm" data-jg-edit-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;">Editar</button>' +
+                '<button type="button" class="btn-secondary btn-sm" data-jg-del-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;color:#ef4444;">Eliminar</button>' +
+              '</div>';
           return (
-            '<tr>' +
+            '<tr' + rowStyle + '>' +
               '<td><div style="display:flex;align-items:center;gap:0.55rem;">' + thumb + '<strong>' + esc(p.nombre) + '</strong></div></td>' +
               '<td>' + esc(tipoLabel(p.tipo)) + '</td>' +
               '<td>' + esc(beneficioLabel(p)) + '</td>' +
-              '<td style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(freqTxt) + '</td>' +
-              '<td style="text-align:right;font-variant-numeric:tabular-nums;">' + esc(cupoTxt) + '</td>' +
-              '<td><span class="badge ' + (p.activo ? 'badge--gold' : '') + '">' + (p.activo ? 'Activo' : 'Pausado') + '</span></td>' +
-              '<td style="width:176px;">' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">' +
-                  '<button type="button" class="btn-secondary btn-sm" data-jg-edit-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;">Editar</button>' +
-                  '<button type="button" class="btn-secondary btn-sm" data-jg-del-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;color:#ef4444;">Eliminar</button>' +
-                '</div>' +
-              '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;"><strong>' + fmtInt(qty) + '</strong> / ' + fmtInt(stats.jugadasPorCiclo) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">' + esc(pctTxt) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;">' + (rem === null ? '—' : '<strong>' + fmtInt(rem) + '</strong>') + '</td>' +
+              '<td>' + estadoHtml + '</td>' +
+              '<td style="width:176px;">' + actionsHtml + '</td>' +
             '</tr>'
           );
         }).join('');
 
+    var presetOptionsHtml = CYCLE_PRESETS.map(function (val) {
+      return '<option value="' + val + '"' + (isPreset && stats.jugadasPorCiclo === val ? ' selected' : '') + '>' + fmtInt(val) + ' jugadas</option>';
+    }).join('') + '<option value="custom"' + (!isPreset ? ' selected' : '') + '>Personalizado</option>';
+
     return (
       '<div style="display:flex;flex-direction:column;gap:1rem;">' +
         '<div style="background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:1rem;">' +
-          '<form id="jg-slots-cfg-form" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:0.75rem;align-items:end;">' +
+          '<form id="jg-slots-cfg-form" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:0.75rem;align-items:end;">' +
             '<div>' +
               '<label class="form-label" for="jg-cfg-activo">Estado General</label>' +
               '<select id="jg-cfg-activo" class="form-select" style="height:40px;">' +
@@ -535,12 +597,16 @@
               '</select>' +
             '</div>' +
             '<div>' +
-              '<label class="form-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
-              '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="height:40px;">' +
+              '<label class="form-label" for="jg-cfg-ciclo-preset">Jugadas por Ciclo</label>' +
+              '<select id="jg-cfg-ciclo-preset" class="form-select" style="height:40px;">' + presetOptionsHtml + '</select>' +
+            '</div>' +
+            '<div id="jg-cfg-ciclo-custom-wrap"' + (isPreset ? ' hidden' : '') + '>' +
+              '<label class="form-label" for="jg-cfg-ciclo-custom">Cantidad Personalizada</label>' +
+              '<input type="number" id="jg-cfg-ciclo-custom" class="form-input" min="10" max="1000000" value="' + esc(stats.jugadasPorCiclo) + '" style="height:40px;">' +
             '</div>' +
             '<div>' +
-              '<label class="form-label">Jugadas por DNI</label>' +
-              '<input type="text" class="form-input" value="1 por día (App + Salón)" readonly style="height:40px;opacity:0.85;">' +
+              '<label class="form-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
+              '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="height:40px;">' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">' +
               '<button type="submit" class="btn-primary" style="width:100%;height:40px;justify-content:center;">' + (isCurrent ? '✓ Vigente · Guardar' : 'Activar como Vigente') + '</button>' +
@@ -549,19 +615,19 @@
           '</form>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:0.75rem;">' +
-          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Participantes Slots</span><strong style="font-size:1.35rem;font-variant-numeric:tabular-nums;">' + (game.totalParticipantes || 0) + '</strong></div>' +
-          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Códigos Emitidos</span><strong style="font-size:1.35rem;font-variant-numeric:tabular-nums;">' + (summary?.totalCodigosEmitidos || 0) + '</strong></div>' +
-          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Pendientes de Canje</span><strong style="font-size:1.35rem;font-variant-numeric:tabular-nums;">' + (summary?.pendientes || 0) + '</strong></div>' +
-          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Canjeados en Caja</span><strong style="font-size:1.35rem;font-variant-numeric:tabular-nums;">' + (summary?.canjeados || 0) + '</strong></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:0.75rem;">' +
+          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Ciclo #' + stats.cicloNumero + ' (reinicia al completar)</span><strong style="font-size:1.3rem;font-variant-numeric:tabular-nums;">' + fmtInt(stats.jugadasEnCiclo) + ' / ' + fmtInt(stats.jugadasPorCiclo) + '</strong></div>' +
+          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Premios Restantes</span><strong style="font-size:1.3rem;font-variant-numeric:tabular-nums;">' + fmtInt(stats.premiosRestantesCiclo) + ' / ' + fmtInt(stats.premiosAsignadosCiclo) + '</strong></div>' +
+          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Siga Participando Restantes</span><strong style="font-size:1.3rem;font-variant-numeric:tabular-nums;">' + fmtInt(stats.sigaRestantesCiclo) + ' / ' + fmtInt(stats.sigaAsignadasCiclo) + '</strong></div>' +
+          '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Códigos (Pend. / Canj.)</span><strong style="font-size:1.3rem;font-variant-numeric:tabular-nums;">' + fmtInt(summary?.pendientes || 0) + ' / ' + fmtInt(summary?.canjeados || 0) + '</strong></div>' +
         '</div>' +
 
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;width:min(100%, 380px);">' +
             '<button type="button" class="btn-primary" id="btn-jg-new-premio" style="width:100%;height:40px;justify-content:center;">+ Nuevo Premio</button>' +
-            '<button type="button" class="btn-secondary" id="btn-jg-reset-slots" style="width:100%;height:40px;justify-content:center;">Reiniciar Contadores</button>' +
+            '<button type="button" class="btn-secondary" id="btn-jg-reset-slots" style="width:100%;height:40px;justify-content:center;">Reiniciar Ciclo</button>' +
           '</div>' +
-          '<span style="font-size:0.82rem;color:var(--text-muted);">Próximo código: <strong>' + esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0') + '</strong></span>' +
+          '<span style="font-size:0.82rem;color:var(--text-muted);">Próximo código: <strong>' + esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0') + '</strong> · Histórico: <strong>' + fmtInt(game.totalParticipantes || 0) + '</strong></span>' +
         '</div>' +
 
         '<div class="table-wrapper">' +
@@ -570,8 +636,9 @@
               '<th>Premio</th>' +
               '<th>Tipo</th>' +
               '<th>Beneficio</th>' +
-              '<th style="text-align:right;">Frecuencia</th>' +
-              '<th style="text-align:right;">Cupo</th>' +
+              '<th style="text-align:right;">En Ciclo</th>' +
+              '<th style="text-align:right;">%</th>' +
+              '<th style="text-align:right;">Restantes</th>' +
               '<th>Estado</th>' +
               '<th style="text-align:center;">Acciones</th>' +
             '</tr></thead>' +
@@ -672,6 +739,10 @@
 
   async function openPremioModal(premioObj) {
     await ensureCatalogLoadedForPicker();
+    var slotsGame = (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.slots) || {};
+    var cycleTotal = Math.max(10, Number(slotsGame.jugadasPorCiclo) || 1000);
+    var existingPremios = Array.isArray(slotsGame.premios) ? slotsGame.premios : [];
+
     var p = premioObj || {
       id: '',
       nombre: '',
@@ -684,10 +755,19 @@
       imagenUrl: '',
       icono: '10%',
       colorHex: '#d4a017',
-      cantidadMaxima: 20,
-      cadaCuantos: 10,
+      cantidadPorCiclo: Math.max(1, Math.min(10, Math.floor(cycleTotal / 20))),
       activo: true
     };
+    var isEditingSiga = p.tipo === 'siga_participando';
+
+    var otherAssigned = existingPremios.reduce(function (acc, ep) {
+      if (!ep || ep.id === p.id || !ep.activo || ep.tipo === 'siga_participando') return acc;
+      return acc + (Number(ep.cantidadPorCiclo) || 0);
+    }, 0);
+    var maxAllowedCycle = Math.max(0, cycleTotal - otherAssigned);
+    var initialQty = isEditingSiga
+      ? 0
+      : Math.max(1, Math.min(maxAllowedCycle || cycleTotal, Number(p.cantidadPorCiclo != null ? p.cantidadPorCiclo : p.cantidadMaxima) || 1));
 
     var dlg = document.getElementById('ms-juegos-premio-dialog');
     if (!dlg) {
@@ -701,7 +781,6 @@
 
     var catalog = getCatalogArticlesForPicker();
     // IDs de artículos ya vinculados a OTROS premios de Slots (para listar solo los aún no relacionados)
-    var existingPremios = (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.slots && JSTATE.db.juegos.slots.premios) || [];
     var usedArtIds = {};
     existingPremios.forEach(function (ep) {
       if (ep && ep.articuloId && ep.id !== p.id) {
@@ -721,18 +800,19 @@
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">' +
           '<div>' +
             '<label class="form-label" for="jg-pm-tipo">Tipo de Premio</label>' +
-            '<select id="jg-pm-tipo" class="form-select" style="height:40px;">' +
-              '<option value="descuento_pct"' + (p.tipo === 'descuento_pct' ? ' selected' : '') + '>% de Descuento</option>' +
-              '<option value="orden_compra"' + (p.tipo === 'orden_compra' ? ' selected' : '') + '>Orden de Compra ($)</option>' +
-              '<option value="premio_catalogo"' + (p.tipo === 'premio_catalogo' ? ' selected' : '') + '>Premio del Catálogo de Canjes</option>' +
-              '<option value="siga_participando"' + (p.tipo === 'siga_participando' ? ' selected' : '') + '>Siga Participando</option>' +
+            '<select id="jg-pm-tipo" class="form-select" style="height:40px;"' + (isEditingSiga ? ' disabled' : '') + '>' +
+              (isEditingSiga
+                ? '<option value="siga_participando" selected>Siga Participando (Automático)</option>'
+                : '<option value="descuento_pct"' + (p.tipo === 'descuento_pct' ? ' selected' : '') + '>% de Descuento</option>' +
+                  '<option value="orden_compra"' + (p.tipo === 'orden_compra' ? ' selected' : '') + '>Orden de Compra ($)</option>' +
+                  '<option value="premio_catalogo"' + (p.tipo === 'premio_catalogo' ? ' selected' : '') + '>Premio del Catálogo de Canjes</option>') +
             '</select>' +
           '</div>' +
           '<div>' +
             '<label class="form-label" for="jg-pm-activo">Estado</label>' +
-            '<select id="jg-pm-activo" class="form-select" style="height:40px;">' +
-              '<option value="1"' + (p.activo !== false ? ' selected' : '') + '>Activo</option>' +
-              '<option value="0"' + (p.activo === false ? ' selected' : '') + '>Pausado</option>' +
+            '<select id="jg-pm-activo" class="form-select" style="height:40px;"' + (isEditingSiga ? ' disabled' : '') + '>' +
+              '<option value="1"' + (p.activo !== false ? ' selected' : '') + '>' + (isEditingSiga ? 'Automático' : 'Activo') + '</option>' +
+              (isEditingSiga ? '' : '<option value="0"' + (p.activo === false ? ' selected' : '') + '>Pausado</option>') +
             '</select>' +
           '</div>' +
         '</div>' +
@@ -768,18 +848,18 @@
           '</div>' +
         '</div>' +
 
-        '<div id="jg-pm-val-wrap" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;">' +
+        '<div id="jg-pm-val-wrap" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:0.75rem;"' + (isEditingSiga ? ' hidden' : '') + '>' +
           '<div id="jg-pm-valor-col">' +
             '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">' + (p.tipo === 'orden_compra' ? 'Importe ($)' : 'Porcentaje (%)') + '</label>' +
             '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;">' +
           '</div>' +
-          '<div id="jg-pm-max-col">' +
-            '<label class="form-label" for="jg-pm-max">Cantidad Máx. (0 = ∞)</label>' +
-            '<input type="number" id="jg-pm-max" class="form-input" min="0" value="' + esc(p.cantidadMaxima) + '" style="height:40px;">' +
+          '<div id="jg-pm-qty-col">' +
+            '<label class="form-label" for="jg-pm-qty">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
+            '<input type="number" id="jg-pm-qty" class="form-input" min="1" max="' + esc(Math.max(1, maxAllowedCycle)) + '" value="' + esc(initialQty) + '" style="height:40px;">' +
           '</div>' +
-          '<div id="jg-pm-freq-col">' +
-            '<label class="form-label" for="jg-pm-freq">Cada cuántos sale</label>' +
-            '<input type="number" id="jg-pm-freq" class="form-input" min="1" value="' + esc(p.cadaCuantos || 5) + '" style="height:40px;">' +
+          '<div id="jg-pm-pct-col">' +
+            '<label class="form-label" for="jg-pm-pct">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
+            '<input type="text" id="jg-pm-pct" class="form-input" value="' + esc(fmtPct(initialQty, cycleTotal)) + '" readonly style="height:40px;font-weight:700;opacity:0.9;">' +
           '</div>' +
         '</div>' +
 
@@ -798,13 +878,12 @@
     var imgPreview = dlg.querySelector('#jg-pm-img-preview');
     var imgFileInp = dlg.querySelector('#jg-pm-img-file');
     var imgClearBtn = dlg.querySelector('#jg-pm-img-clear');
+    var valWrap = dlg.querySelector('#jg-pm-val-wrap');
     var valCol = dlg.querySelector('#jg-pm-valor-col');
     var valLbl = dlg.querySelector('#jg-pm-valor-lbl');
     var valInp = dlg.querySelector('#jg-pm-valor');
-    var maxCol = dlg.querySelector('#jg-pm-max-col');
-    var freqCol = dlg.querySelector('#jg-pm-freq-col');
-    var maxInp = dlg.querySelector('#jg-pm-max');
-    var freqInp = dlg.querySelector('#jg-pm-freq');
+    var qtyInp = dlg.querySelector('#jg-pm-qty');
+    var pctInp = dlg.querySelector('#jg-pm-pct');
     var submitBtn = dlg.querySelector('#jg-pm-submit');
 
     var selectedArt = p.articuloId
@@ -853,18 +932,24 @@
       catSelect.innerHTML = html;
     }
 
+    function updatePctPreview() {
+      if (!pctInp || !qtyInp) return;
+      var qv = Math.max(0, parseInt(qtyInp.value || '0', 10) || 0);
+      pctInp.value = fmtPct(qv, cycleTotal);
+    }
+
     function syncFieldsByTipo() {
       var t = tipoSel.value;
       catWrap.hidden = t !== 'premio_catalogo';
+      valWrap.hidden = t === 'siga_participando';
       valCol.hidden = (t === 'premio_catalogo' || t === 'siga_participando');
-      maxCol.hidden = t === 'siga_participando';
-      freqCol.hidden = t === 'siga_participando';
       if (t === 'descuento_pct') valLbl.textContent = 'Porcentaje (%)';
       else if (t === 'orden_compra') valLbl.textContent = 'Importe ($)';
       if (t === 'siga_participando' && !nombreInp.value.trim()) {
         nombreInp.value = 'Siga Participando';
         iconoInp.value = '🍀';
       }
+      updatePctPreview();
       renderImgPreview();
     }
 
@@ -873,6 +958,7 @@
 
     tipoSel.addEventListener('change', syncFieldsByTipo);
     iconoInp.addEventListener('input', renderImgPreview);
+    if (qtyInp) qtyInp.addEventListener('input', updatePctPreview);
     catSearch.addEventListener('input', function () { renderCatOptions(catSearch.value); });
     catSelect.addEventListener('change', function () {
       var aid = Number(catSelect.value) || 0;
@@ -925,6 +1011,18 @@
         catSelect.focus();
         return;
       }
+      var activoVal = isEditingSiga ? true : dlg.querySelector('#jg-pm-activo').value === '1';
+      var qtyVal = t === 'siga_participando' ? 0 : Math.max(0, parseInt((qtyInp && qtyInp.value) || '0', 10) || 0);
+      if (t !== 'siga_participando' && qtyVal <= 0) {
+        showToast('Indicá cuántas veces sale este premio en el ciclo.', true);
+        if (qtyInp) qtyInp.focus();
+        return;
+      }
+      if (t !== 'siga_participando' && activoVal && qtyVal > maxAllowedCycle) {
+        showToast('Supera el ciclo de ' + fmtInt(cycleTotal) + ' jugadas (disponible: ' + fmtInt(maxAllowedCycle) + ').', true);
+        if (qtyInp) qtyInp.focus();
+        return;
+      }
       var payload = {
         id: p.id || '',
         nombre: nombreInp.value.trim(),
@@ -936,9 +1034,8 @@
         articuloPrecio: t === 'premio_catalogo' && selectedArt ? Number(selectedArt.p1f) || 0 : 0,
         imagenUrl: currentImageUrl || (t === 'premio_catalogo' && selectedArt ? resolveArticleImageUrl(selectedArt) : ''),
         icono: iconoInp.value.trim() || (t === 'descuento_pct' ? (valInp.value + '%') : t === 'orden_compra' ? ('$ ' + valInp.value) : t === 'premio_catalogo' ? '🎁' : '🍀'),
-        cantidadMaxima: t === 'siga_participando' ? 0 : Math.max(0, parseInt(maxInp.value || '0', 10) || 0),
-        cadaCuantos: t === 'siga_participando' ? 0 : Math.max(1, parseInt(freqInp.value || '1', 10) || 1),
-        activo: dlg.querySelector('#jg-pm-activo').value === '1'
+        cantidadPorCiclo: qtyVal,
+        activo: activoVal
       };
       var res = await apiJuegos('POST', { action: 'save_premio', juegoKey: 'slots', premio: payload });
       if (!res.ok) {
@@ -1081,14 +1178,36 @@
 
     if (JSTATE.sub === 'slots') {
       body.innerHTML = renderSlotsView(JSTATE.db, JSTATE.summary);
+      var cicloPresetSel = body.querySelector('#jg-cfg-ciclo-preset');
+      var cicloCustomWrap = body.querySelector('#jg-cfg-ciclo-custom-wrap');
+      var cicloCustomInp = body.querySelector('#jg-cfg-ciclo-custom');
+      if (cicloPresetSel && cicloCustomWrap) {
+        cicloPresetSel.addEventListener('change', function () {
+          var isCustom = cicloPresetSel.value === 'custom';
+          cicloCustomWrap.hidden = !isCustom;
+          if (isCustom && cicloCustomInp) {
+            cicloCustomInp.focus();
+            cicloCustomInp.select();
+          }
+        });
+      }
       var cfgForm = body.querySelector('#jg-slots-cfg-form');
       if (cfgForm) {
         cfgForm.addEventListener('submit', async function (e) {
           e.preventDefault();
+          var jugadasPorCiclo =
+            cicloPresetSel && cicloPresetSel.value !== 'custom'
+              ? parseInt(cicloPresetSel.value, 10) || 1000
+              : parseInt((cicloCustomInp && cicloCustomInp.value) || '1000', 10) || 1000;
+          if (jugadasPorCiclo < 10) {
+            showToast('El ciclo debe tener al menos 10 jugadas.', true);
+            return;
+          }
           var res = await apiJuegos('POST', {
             action: 'save_config',
             juegoVigente: 'slots',
             activo: body.querySelector('#jg-cfg-activo').value === '1',
+            jugadasPorCiclo: jugadasPorCiclo,
             validezDiasCodigo: parseInt(body.querySelector('#jg-cfg-validez').value || '7', 10) || 7
           });
           if (!res.ok) { showToast(res.message || 'No se pudo guardar.', true); return; }

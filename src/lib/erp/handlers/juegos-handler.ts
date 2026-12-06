@@ -32,6 +32,8 @@ export interface SlotPremioConfig {
   imagenUrl: string;
   icono: string;
   colorHex: string;
+  cantidadPorCiclo: number;
+  otorgadosCiclo: number;
   cantidadMaxima: number;
   otorgados: number;
   cadaCuantos: number;
@@ -43,6 +45,9 @@ export interface JuegoConfigRecord {
   nombre: string;
   prefijoCodigo: string;
   implementado: boolean;
+  jugadasPorCiclo: number;
+  cicloNumero: number;
+  jugadasEnCiclo: number;
   totalParticipantes: number;
   seqCodigo: number;
   premios: SlotPremioConfig[];
@@ -232,6 +237,8 @@ function cleanInt(v: unknown, min = 0, max = 9999999): number {
   return Math.max(min, Math.min(max, n));
 }
 
+const DEFAULT_JUGADAS_POR_CICLO = 1000;
+
 function buildDefaultSlotsPremios(): SlotPremioConfig[] {
   return [
     {
@@ -246,9 +253,11 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
       imagenUrl: "",
       icono: "10%",
       colorHex: "#d4a017",
-      cantidadMaxima: 50,
+      cantidadPorCiclo: 100,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 100,
       otorgados: 0,
-      cadaCuantos: 5,
+      cadaCuantos: 10,
       activo: true,
     },
     {
@@ -263,9 +272,11 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
       imagenUrl: "",
       icono: "20%",
       colorHex: "#16a34a",
-      cantidadMaxima: 20,
+      cantidadPorCiclo: 30,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 30,
       otorgados: 0,
-      cadaCuantos: 15,
+      cadaCuantos: 33,
       activo: true,
     },
     {
@@ -280,9 +291,11 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
       imagenUrl: "",
       icono: "$ 5.000",
       colorHex: "#0ea5e9",
+      cantidadPorCiclo: 10,
+      otorgadosCiclo: 0,
       cantidadMaxima: 10,
       otorgados: 0,
-      cadaCuantos: 30,
+      cadaCuantos: 100,
       activo: true,
     },
     {
@@ -297,7 +310,9 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
       imagenUrl: "",
       icono: "🍀",
       colorHex: "#64748b",
-      cantidadMaxima: 0,
+      cantidadPorCiclo: 860,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 860,
       otorgados: 0,
       cadaCuantos: 0,
       activo: true,
@@ -307,7 +322,7 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
 
 function buildDefaultDb(): JuegosSorteosDb {
   return {
-    version: 2,
+    version: 3,
     updatedAt: new Date().toISOString(),
     activo: true,
     juegoVigente: "slots",
@@ -321,6 +336,9 @@ function buildDefaultDb(): JuegosSorteosDb {
         nombre: "Slots",
         prefijoCodigo: "SL",
         implementado: true,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
         premios: buildDefaultSlotsPremios(),
@@ -330,6 +348,9 @@ function buildDefaultDb(): JuegosSorteosDb {
         nombre: "Rueda de la Fortuna",
         prefijoCodigo: "RF",
         implementado: false,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
         premios: [],
@@ -339,6 +360,9 @@ function buildDefaultDb(): JuegosSorteosDb {
         nombre: "Bingo",
         prefijoCodigo: "BG",
         implementado: false,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
         premios: [],
@@ -349,7 +373,11 @@ function buildDefaultDb(): JuegosSorteosDb {
   };
 }
 
-function normalizePremio(raw: AnyObj, idx: number): SlotPremioConfig {
+function normalizePremio(
+  raw: AnyObj,
+  idx: number,
+  jugadasPorCiclo = DEFAULT_JUGADAS_POR_CICLO
+): SlotPremioConfig {
   const tipoRaw = String(raw?.tipo || "descuento_pct").trim() as PremioTipo;
   const tipo: PremioTipo = VALID_PREMIO_TIPOS.includes(tipoRaw)
     ? tipoRaw
@@ -368,6 +396,28 @@ function normalizePremio(raw: AnyObj, idx: number): SlotPremioConfig {
         : tipo === "premio_catalogo"
           ? "🎁"
           : "🍀";
+
+  let cantidadPorCiclo = 0;
+  if (tipo !== "siga_participando") {
+    if (raw?.cantidadPorCiclo !== undefined && raw?.cantidadPorCiclo !== null) {
+      cantidadPorCiclo = cleanInt(raw.cantidadPorCiclo, 0, 1000000);
+    } else if (cleanInt(raw?.cantidadMaxima, 0, 1000000) > 0) {
+      cantidadPorCiclo = cleanInt(raw.cantidadMaxima, 1, jugadasPorCiclo);
+    } else if (cleanInt(raw?.cadaCuantos, 0, 1000000) > 0) {
+      cantidadPorCiclo = Math.max(
+        1,
+        Math.floor(jugadasPorCiclo / cleanInt(raw.cadaCuantos, 1, 1000000))
+      );
+    } else {
+      cantidadPorCiclo = 1;
+    }
+  }
+  const otorgados = cleanInt(raw?.otorgados, 0, 9999999);
+  const otorgadosCiclo =
+    raw?.otorgadosCiclo !== undefined && raw?.otorgadosCiclo !== null
+      ? cleanInt(raw.otorgadosCiclo, 0, 1000000)
+      : Math.min(otorgados, tipo === "siga_participando" ? jugadasPorCiclo : cantidadPorCiclo);
+
   return {
     id: String(raw?.id || `pr_${Date.now()}_${idx}`).trim(),
     nombre: String(raw?.nombre || "Premio").trim().slice(0, 120),
@@ -384,12 +434,132 @@ function normalizePremio(raw: AnyObj, idx: number): SlotPremioConfig {
       : tipo === "siga_participando"
         ? "#64748b"
         : "#d4a017",
-    cantidadMaxima:
-      tipo === "siga_participando" ? 0 : cleanInt(raw?.cantidadMaxima, 0, 999999),
-    otorgados: cleanInt(raw?.otorgados, 0, 9999999),
+    cantidadPorCiclo,
+    otorgadosCiclo,
+    cantidadMaxima: cantidadPorCiclo,
+    otorgados,
     cadaCuantos:
-      tipo === "siga_participando" ? 0 : cleanInt(raw?.cadaCuantos, 0, 999999),
-    activo: raw?.activo !== false,
+      tipo === "siga_participando" || cantidadPorCiclo <= 0
+        ? 0
+        : Math.max(1, Math.round(jugadasPorCiclo / cantidadPorCiclo)),
+    activo: tipo === "siga_participando" ? true : raw?.activo !== false,
+  };
+}
+
+function syncGameCycleState(game: JuegoConfigRecord): void {
+  game.jugadasPorCiclo = cleanInt(game.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
+  game.cicloNumero = cleanInt(game.cicloNumero || 1, 1, 9999999);
+  game.jugadasEnCiclo = cleanInt(game.jugadasEnCiclo || 0, 0, game.jugadasPorCiclo);
+
+  if (game.implementado) {
+    // Asegurar exactamente un premio "Siga Participando" automático
+    const sigas = game.premios.filter((p) => p.tipo === "siga_participando");
+    if (sigas.length === 0) {
+      game.premios.push({
+        id: "sl_siga",
+        nombre: "Siga Participando",
+        tipo: "siga_participando",
+        valor: 0,
+        articuloId: null,
+        articuloCodigo: "",
+        articuloNombre: "",
+        articuloPrecio: 0,
+        imagenUrl: "",
+        icono: "🍀",
+        colorHex: "#64748b",
+        cantidadPorCiclo: 0,
+        otorgadosCiclo: 0,
+        cantidadMaxima: 0,
+        otorgados: 0,
+        cadaCuantos: 0,
+        activo: true,
+      });
+    } else if (sigas.length > 1) {
+      const keepId = sigas[0].id;
+      game.premios = game.premios.filter(
+        (p) => p.tipo !== "siga_participando" || p.id === keepId
+      );
+    }
+  }
+
+  let sumActiveWinning = 0;
+  for (const p of game.premios) {
+    if (p.tipo === "siga_participando") continue;
+    p.cantidadPorCiclo = cleanInt(p.cantidadPorCiclo, 0, game.jugadasPorCiclo);
+    p.cantidadMaxima = p.cantidadPorCiclo;
+    p.cadaCuantos =
+      p.cantidadPorCiclo > 0
+        ? Math.max(1, Math.round(game.jugadasPorCiclo / p.cantidadPorCiclo))
+        : 0;
+    if (p.activo) {
+      sumActiveWinning += p.cantidadPorCiclo;
+    }
+  }
+
+  // Si por migración legacy los premios activos superan el ciclo, ajustar sin romper el total
+  if (sumActiveWinning > game.jugadasPorCiclo && sumActiveWinning > 0) {
+    const scale = game.jugadasPorCiclo / sumActiveWinning;
+    let adjustedSum = 0;
+    for (const p of game.premios) {
+      if (p.tipo === "siga_participando" || !p.activo) continue;
+      const nextQty = Math.max(0, Math.floor(p.cantidadPorCiclo * scale));
+      p.cantidadPorCiclo = nextQty;
+      p.cantidadMaxima = nextQty;
+      p.cadaCuantos =
+        nextQty > 0 ? Math.max(1, Math.round(game.jugadasPorCiclo / nextQty)) : 0;
+      adjustedSum += nextQty;
+    }
+    sumActiveWinning = adjustedSum;
+  }
+
+  const siga = game.premios.find((p) => p.tipo === "siga_participando");
+  if (siga) {
+    siga.activo = true;
+    siga.cantidadPorCiclo = Math.max(0, game.jugadasPorCiclo - sumActiveWinning);
+    siga.cantidadMaxima = siga.cantidadPorCiclo;
+    siga.cadaCuantos = 0;
+  }
+
+  // Si el ciclo alcanzó el límite configurado, reiniciar automáticamente para el siguiente ciclo
+  if (game.jugadasEnCiclo >= game.jugadasPorCiclo) {
+    game.cicloNumero = cleanInt(game.cicloNumero, 1) + 1;
+    game.jugadasEnCiclo = 0;
+    for (const p of game.premios) {
+      p.otorgadosCiclo = 0;
+    }
+  }
+}
+
+function computeCycleStats(game: JuegoConfigRecord) {
+  const jugadasPorCiclo = cleanInt(game.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
+  const jugadasEnCiclo = cleanInt(game.jugadasEnCiclo || 0, 0, jugadasPorCiclo);
+  const jugadasRestantes = Math.max(0, jugadasPorCiclo - jugadasEnCiclo);
+  let premiosAsignadosCiclo = 0;
+  let premiosEntregadosCiclo = 0;
+  let premiosRestantesCiclo = 0;
+
+  for (const p of game.premios || []) {
+    if (p.tipo === "siga_participando" || !p.activo) continue;
+    const qty = cleanInt(p.cantidadPorCiclo, 0, jugadasPorCiclo);
+    const given = cleanInt(p.otorgadosCiclo, 0, jugadasPorCiclo);
+    premiosAsignadosCiclo += qty;
+    premiosEntregadosCiclo += Math.min(qty, given);
+    premiosRestantesCiclo += Math.max(0, qty - given);
+  }
+
+  const sigaAsignadasCiclo = Math.max(0, jugadasPorCiclo - premiosAsignadosCiclo);
+  const sigaRestantesCiclo = Math.max(0, jugadasRestantes - premiosRestantesCiclo);
+
+  return {
+    cicloNumero: cleanInt(game.cicloNumero || 1, 1, 9999999),
+    jugadasPorCiclo,
+    jugadasEnCiclo,
+    jugadasRestantes,
+    premiosAsignadosCiclo,
+    premiosEntregadosCiclo,
+    premiosRestantesCiclo,
+    sigaAsignadasCiclo,
+    sigaRestantesCiclo,
   };
 }
 
@@ -406,6 +576,21 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
   for (const key of VALID_JUEGO_KEYS) {
     const src = raw.juegos && typeof raw.juegos === "object" ? raw.juegos[key] : null;
     if (src && typeof src === "object") {
+      const jugadasPorCiclo = cleanInt(
+        src.jugadasPorCiclo ?? def.juegos[key].jugadasPorCiclo,
+        10,
+        1000000
+      );
+      const totalParticipantes = cleanInt(src.totalParticipantes, 0, 99999999);
+      const jugadasEnCiclo =
+        src.jugadasEnCiclo !== undefined && src.jugadasEnCiclo !== null
+          ? cleanInt(src.jugadasEnCiclo, 0, jugadasPorCiclo)
+          : totalParticipantes % jugadasPorCiclo;
+      const cicloNumero =
+        src.cicloNumero !== undefined && src.cicloNumero !== null
+          ? cleanInt(src.cicloNumero, 1, 9999999)
+          : Math.floor(totalParticipantes / jugadasPorCiclo) + 1;
+
       juegos[key] = {
         key,
         nombre: String(src.nombre || def.juegos[key].nombre).trim(),
@@ -414,12 +599,20 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
           .toUpperCase()
           .slice(0, 6),
         implementado: def.juegos[key].implementado,
-        totalParticipantes: cleanInt(src.totalParticipantes, 0, 99999999),
+        jugadasPorCiclo,
+        cicloNumero,
+        jugadasEnCiclo,
+        totalParticipantes,
         seqCodigo: cleanInt(src.seqCodigo, 0, 99999999),
         premios: Array.isArray(src.premios)
-          ? src.premios.map((p: AnyObj, i: number) => normalizePremio(p, i))
+          ? src.premios.map((p: AnyObj, i: number) =>
+              normalizePremio(p, i, jugadasPorCiclo)
+            )
           : def.juegos[key].premios,
       };
+      syncGameCycleState(juegos[key]);
+    } else {
+      syncGameCycleState(juegos[key]);
     }
   }
 
@@ -519,8 +712,7 @@ function buildPublicPremioView(p: SlotPremioConfig) {
     disponible:
       p.activo &&
       (p.tipo === "siga_participando" ||
-        p.cantidadMaxima === 0 ||
-        p.otorgados < p.cantidadMaxima),
+        (p.cantidadPorCiclo > 0 && p.otorgadosCiclo < p.cantidadPorCiclo)),
   };
 }
 
@@ -584,6 +776,7 @@ function buildSummary(db: JuegosSorteosDb) {
     else if (c.estado === "ANULADO") anulados++;
   }
   const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
+  const ciclo = computeCycleStats(activeGame || db.juegos.slots);
   return {
     juegoVigente: db.juegoVigente,
     juegoVigenteNombre: activeGame?.nombre || "Slots",
@@ -593,6 +786,7 @@ function buildSummary(db: JuegosSorteosDb) {
     canjeados,
     vencidos,
     anulados,
+    ciclo,
   };
 }
 
@@ -985,30 +1179,39 @@ export async function handleErpJuegos(
         });
       }
 
-      // Jugada real: registrar participación por DNI (1/día compartido App + Salón)
+      // Jugada real: sorteo tipo urna sin reposición dentro del ciclo configurado (reinicia al completar el ciclo)
+      syncGameCycleState(activeGame);
+      const remainingPlays = Math.max(1, activeGame.jugadasPorCiclo - activeGame.jugadasEnCiclo);
+      const winningPool = activeGame.premios
+        .filter((p) => p.activo && p.tipo !== "siga_participando")
+        .map((p) => ({
+          premio: p,
+          rem: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
+        }))
+        .filter((item) => item.rem > 0);
+
+      const totalWinningRem = winningPool.reduce((acc, item) => acc + item.rem, 0);
+      const urnSize = Math.max(remainingPlays, totalWinningRem);
+      const roll = Math.floor(Math.random() * urnSize);
+
+      winner = null;
+      let cursor = 0;
+      for (const item of winningPool) {
+        cursor += item.rem;
+        if (roll < cursor) {
+          winner = item.premio;
+          break;
+        }
+      }
+
       activeGame.totalParticipantes = cleanInt(activeGame.totalParticipantes, 0) + 1;
+      activeGame.jugadasEnCiclo = cleanInt(activeGame.jugadasEnCiclo, 0) + 1;
       turn = activeGame.totalParticipantes;
       db.jugadasDiarias[dailyKey] = usedToday + 1;
 
-      const winningCandidates = activeGame.premios.filter(
-        (p) =>
-          p.activo &&
-          p.tipo !== "siga_participando" &&
-          p.cadaCuantos > 0 &&
-          (p.cantidadMaxima === 0 || p.otorgados < p.cantidadMaxima) &&
-          turn % p.cadaCuantos === 0
-      );
-
-      winningCandidates.sort((a, b) =>
-        b.cadaCuantos !== a.cadaCuantos
-          ? b.cadaCuantos - a.cadaCuantos
-          : a.otorgados - b.otorgados
-      );
-
-      winner = winningCandidates[0] || null;
-
       if (winner) {
         winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
+        winner.otorgadosCiclo = cleanInt(winner.otorgadosCiclo, 0) + 1;
         activeGame.seqCodigo = cleanInt(activeGame.seqCodigo, 0) + 1;
         const prefix = activeGame.prefijoCodigo || "SL";
         const codigo = `${prefix}-${String(activeGame.seqCodigo).padStart(4, "0")}`;
@@ -1058,8 +1261,15 @@ export async function handleErpJuegos(
         );
         if (siga) {
           siga.otorgados = cleanInt(siga.otorgados, 0) + 1;
+          siga.otorgadosCiclo = cleanInt(siga.otorgadosCiclo, 0) + 1;
         }
         reels = pickNonWinningReels(publicPool);
+      }
+
+      // Al completarse el ciclo (ej. 1000/1000), reiniciar automáticamente para el siguiente ciclo
+      const cycleCompleted = activeGame.jugadasEnCiclo >= activeGame.jugadasPorCiclo;
+      if (cycleCompleted) {
+        syncGameCycleState(activeGame);
       }
 
       db.updatedAt = new Date().toISOString();
@@ -1070,6 +1280,10 @@ export async function handleErpJuegos(
         esDemo: false,
         won: Boolean(winner),
         turno: turn,
+        cicloNumero: activeGame.cicloNumero,
+        jugadasEnCiclo: activeGame.jugadasEnCiclo,
+        jugadasPorCiclo: activeGame.jugadasPorCiclo,
+        cycleCompleted,
         reels,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
@@ -1196,6 +1410,24 @@ export async function handleErpJuegos(
           { status: 400 }
         );
       }
+      const targetGame = db.juegos[jv];
+      if (body.jugadasPorCiclo !== undefined && body.jugadasPorCiclo !== null) {
+        const nextCycle = cleanInt(body.jugadasPorCiclo, 10, 1000000);
+        const assignedWinning = targetGame.premios
+          .filter((p) => p.activo && p.tipo !== "siga_participando")
+          .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
+        if (nextCycle < assignedWinning) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `El ciclo de ${nextCycle.toLocaleString("es-AR")} jugadas no puede ser menor al total de premios activos asignados (${assignedWinning.toLocaleString("es-AR")}). Reducí primero las cantidades de premios.`,
+            },
+            { status: 400 }
+          );
+        }
+        targetGame.jugadasPorCiclo = nextCycle;
+        syncGameCycleState(targetGame);
+      }
       db.activo = body.activo !== false;
       db.juegoVigente = jv;
       db.maxJugadasPorDia = 1;
@@ -1223,22 +1455,35 @@ export async function handleErpJuegos(
           { status: 400 }
         );
       }
-      const existingIdx = incoming.id
+      let existingIdx = incoming.id
         ? game.premios.findIndex((p) => p.id === String(incoming.id))
         : -1;
-      const prevOtorgados = existingIdx >= 0 ? game.premios[existingIdx].otorgados : 0;
+      // Si intenta guardar Siga Participando, reutilizar siempre el único registro automático
+      if (existingIdx < 0 && String(incoming.tipo || "").trim() === "siga_participando") {
+        existingIdx = game.premios.findIndex((p) => p.tipo === "siga_participando");
+      }
+      const prev = existingIdx >= 0 ? game.premios[existingIdx] : null;
       const normalized = normalizePremio(
         {
           ...incoming,
-          id: existingIdx >= 0 ? game.premios[existingIdx].id : `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: prev ? prev.id : `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           otorgados:
             incoming.resetOtorgados === true
               ? 0
               : incoming.otorgados !== undefined
                 ? cleanInt(incoming.otorgados, 0, 9999999)
-                : prevOtorgados,
+                : prev
+                  ? prev.otorgados
+                  : 0,
+          otorgadosCiclo:
+            incoming.resetOtorgados === true
+              ? 0
+              : prev
+                ? prev.otorgadosCiclo
+                : 0,
         },
-        game.premios.length
+        game.premios.length,
+        game.jugadasPorCiclo
       );
 
       if (normalized.tipo === "descuento_pct" && normalized.valor <= 0) {
@@ -1259,11 +1504,36 @@ export async function handleErpJuegos(
           { status: 400 }
         );
       }
-      if (normalized.tipo !== "siga_participando" && normalized.cadaCuantos <= 0) {
-        return NextResponse.json(
-          { ok: false, message: "Indicá cada cuántos participantes sale este premio (ej. 5, 10, 20)." },
-          { status: 400 }
-        );
+      if (normalized.tipo !== "siga_participando") {
+        if (normalized.cantidadPorCiclo <= 0) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `Indicá cuántas veces se otorga este premio en el ciclo de ${game.jugadasPorCiclo.toLocaleString("es-AR")} jugadas.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (normalized.activo) {
+          const otherActiveSum = game.premios
+            .filter(
+              (p, i) =>
+                i !== existingIdx &&
+                p.activo &&
+                p.tipo !== "siga_participando"
+            )
+            .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
+          const maxAllowed = Math.max(0, game.jugadasPorCiclo - otherActiveSum);
+          if (normalized.cantidadPorCiclo > maxAllowed) {
+            return NextResponse.json(
+              {
+                ok: false,
+                message: `La suma de premios supera el ciclo de ${game.jugadasPorCiclo.toLocaleString("es-AR")} jugadas. Disponible para asignar: ${maxAllowed.toLocaleString("es-AR")}.`,
+              },
+              { status: 400 }
+            );
+          }
+        }
       }
 
       if (existingIdx >= 0) {
@@ -1272,6 +1542,7 @@ export async function handleErpJuegos(
         game.premios.push(normalized);
       }
 
+      syncGameCycleState(game);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, premio: normalized, db, summary: buildSummary(db) });
@@ -1284,7 +1555,15 @@ export async function handleErpJuegos(
       if (!game || !premioId) {
         return NextResponse.json({ ok: false, message: "Premio no especificado." }, { status: 400 });
       }
+      const target = game.premios.find((p) => p.id === premioId);
+      if (target && target.tipo === "siga_participando") {
+        return NextResponse.json(
+          { ok: false, message: "Siga Participando es automático del ciclo y no se puede eliminar." },
+          { status: 400 }
+        );
+      }
       game.premios = game.premios.filter((p) => p.id !== premioId);
+      syncGameCycleState(game);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
@@ -1296,10 +1575,14 @@ export async function handleErpJuegos(
       if (!game) {
         return NextResponse.json({ ok: false, message: "Juego no encontrado." }, { status: 404 });
       }
+      game.cicloNumero = 1;
+      game.jugadasEnCiclo = 0;
       game.totalParticipantes = 0;
       game.premios.forEach((p) => {
         p.otorgados = 0;
+        p.otorgadosCiclo = 0;
       });
+      syncGameCycleState(game);
       db.jugadasDiarias = {};
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
