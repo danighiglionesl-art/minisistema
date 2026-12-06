@@ -47,7 +47,7 @@
     if (boot && !boot.isBase && boot.optionType === 2 && boot.slug) {
       return '/' + encodeURIComponent(boot.slug) + '/api/juegos.php';
     }
-    return 'api/juegos.php';
+    return '/sistema/api/juegos.php';
   }
 
   function getCarritoJuegosUrl(fullscreen) {
@@ -196,7 +196,8 @@
     var titles = {
       vigente: 'Juego Vigente y Reglas',
       slots: 'Slots',
-      codigos: 'Códigos y Canjes'
+      codigos: 'Códigos y Canjes',
+      jugar: 'Jugar / Pantalla Completa'
     };
     var bc = document.getElementById('juegos-workspace-breadcrumb');
     if (bc) {
@@ -220,11 +221,13 @@
   }
 
   function renderVigenteView(db) {
+    var isBase = Boolean(window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase);
+    var activeBorderColor = isBase ? '#56D7A1' : 'var(--gold-dark, #b47b09)';
     var juegosList = [db.juegos.slots, db.juegos.ruleta, db.juegos.bingo].filter(Boolean);
     var cardsHtml = juegosList.map(function (j) {
       var isCurrent = db.juegoVigente === j.key;
       var borderStyle = isCurrent
-        ? 'border:2px solid var(--gold, #56D7A1);box-shadow:0 4px 16px rgba(0,0,0,0.08);'
+        ? 'border:2px solid ' + activeBorderColor + ';box-shadow:0 4px 16px rgba(0,0,0,0.08);'
         : 'border:1px solid var(--border-subtle);opacity:' + (j.implementado ? '1' : '0.68') + ';';
       return (
         '<div style="background:var(--bg-card);border-radius:12px;padding:1rem;display:flex;flex-direction:column;justify-content:space-between;gap:0.75rem;' + borderStyle + '">' +
@@ -238,11 +241,10 @@
             '<span>Prefijo: <strong>' + esc(j.prefijoCodigo) + '-0001</strong></span>' +
             '<span>Participantes: <strong>' + (j.totalParticipantes || 0) + '</strong></span>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr;gap:0.5rem;">' +
+          '<div style="display:grid;grid-template-columns:' + (j.implementado ? '1fr 1fr' : '1fr') + ';gap:0.5rem;">' +
             (j.implementado
-              ? '<button type="button" class="' + (isCurrent ? 'btn-primary' : 'btn-secondary') + '" data-jg-select-vigente="' + esc(j.key) + '" style="width:100%;height:38px;justify-content:center;">' +
-                  (isCurrent ? '✓ Juego Vigente' : 'Establecer como Vigente') +
-                '</button>'
+              ? '<button type="button" class="btn-primary" data-jg-open-play="' + esc(j.key) + '" style="width:100%;height:38px;justify-content:center;">▶ Jugar</button>' +
+                '<button type="button" class="btn-secondary" data-jg-open-cfg="' + esc(j.key) + '" style="width:100%;height:38px;justify-content:center;">Configurar</button>'
               : '<button type="button" class="btn-secondary" disabled style="width:100%;height:38px;justify-content:center;opacity:0.6;">Próximamente</button>') +
           '</div>' +
         '</div>'
@@ -330,8 +332,9 @@
           '<div class="kpi-card" style="padding:0.85rem 1rem;"><span style="font-size:0.78rem;color:var(--text-muted);">Canjeados en Caja</span><strong style="font-size:1.35rem;font-variant-numeric:tabular-nums;">' + (summary?.canjeados || 0) + '</strong></div>' +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;width:min(100%, 380px);">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.6rem;width:min(100%, 540px);">' +
             '<button type="button" class="btn-primary" id="btn-jg-new-premio" style="width:100%;height:40px;justify-content:center;">+ Nuevo Premio</button>' +
+            '<button type="button" class="btn-secondary" id="btn-jg-play-from-slots" style="width:100%;height:40px;justify-content:center;">▶ Jugar Slots</button>' +
             '<button type="button" class="btn-secondary" id="btn-jg-reset-slots" style="width:100%;height:40px;justify-content:center;">Reiniciar Contadores</button>' +
           '</div>' +
           '<span style="font-size:0.82rem;color:var(--text-muted);">Próximo código: <strong>' + esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0') + '</strong></span>' +
@@ -630,6 +633,60 @@
     if (!dlg.open) dlg.showModal();
   }
 
+  function isWindowsClient() {
+    try {
+      return /Windows|Win32|Win64|WOW64/i.test(String(navigator.userAgent || '') + ' ' + String(navigator.platform || ''));
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function renderErpSlotCellHtml(item) {
+    if (!item) return '<span style="font-size:2.4rem;font-weight:900;">🎰</span>';
+    if (item.imagenUrl) {
+      return '<img src="' + esc(item.imagenUrl) + '" alt="" style="width:72%;max-height:72%;object-fit:contain;border-radius:8px;">' +
+        '<span style="font-size:0.74rem;font-weight:800;color:#1f2937;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(item.nombre) + '</span>';
+    }
+    return '<span style="font-size:clamp(1.6rem,3vw,2.4rem);font-weight:900;color:#111827;line-height:1.05;">' + esc(item.icono || '🎁') + '</span>' +
+      '<span style="font-size:0.74rem;font-weight:800;color:#374151;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(item.nombre) + '</span>';
+  }
+
+  function renderJugarView(db) {
+    var isBase = Boolean(window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase);
+    var accent = isBase ? '#56D7A1' : 'var(--gold-dark, #d4a017)';
+    var game = (db.juegos && db.juegos[db.juegoVigente]) || db.juegos.slots;
+    var premios = (game && Array.isArray(game.premios)) ? game.premios.filter(function (p) { return p.activo; }) : [];
+    var winChips = premios.filter(function (p) { return p.tipo !== 'siga_participando' && (p.cantidadMaxima === 0 || p.otorgados < p.cantidadMaxima); }).map(function (p) {
+      return '<span class="badge" style="font-size:0.76rem;padding:0.28rem 0.65rem;border:1px solid var(--border-subtle);">' + esc(p.nombre) + '</span>';
+    }).join('');
+    var r0 = premios[0] || null;
+    var r1 = premios[1 % Math.max(1, premios.length)] || r0;
+    var r2 = premios[2 % Math.max(1, premios.length)] || r0;
+
+    return (
+      '<div id="erp-juegos-stage" style="background:var(--bg-card);border:2px solid ' + accent + ';border-radius:18px;padding:1.5rem;display:flex;flex-direction:column;align-items:center;gap:1.25rem;max-width:780px;margin:0 auto;">' +
+        '<div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+            '<strong style="font-size:1.25rem;color:var(--text-primary);">' + esc(db.tituloPublico || 'Juegos y Sorteos') + '</strong>' +
+            '<span class="badge badge--gold">' + esc(game.nombre || 'Slots') + '</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:0.5rem;">' +
+            (isWindowsClient() ? '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' : '') +
+            '<a href="' + esc(getCarritoJuegosUrl(true)) + '" target="_blank" rel="noopener" class="btn-secondary" style="height:38px;padding:0 0.85rem;display:inline-flex;align-items:center;text-decoration:none;">Abrir Link Público</a>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:0.85rem;width:100%;max-width:580px;">' +
+          '<div id="erp-slot-reel-0" style="height:150px;border-radius:14px;border:2px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.35rem;padding:0.5rem;text-align:center;">' + renderErpSlotCellHtml(r0) + '</div>' +
+          '<div id="erp-slot-reel-1" style="height:150px;border-radius:14px;border:2px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.35rem;padding:0.5rem;text-align:center;">' + renderErpSlotCellHtml(r1) + '</div>' +
+          '<div id="erp-slot-reel-2" style="height:150px;border-radius:14px;border:2px solid ' + accent + ';background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.35rem;padding:0.5rem;text-align:center;">' + renderErpSlotCellHtml(r2) + '</div>' +
+        '</div>' +
+        '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:min(100%, 340px);height:52px;font-size:1.05rem;font-weight:900;justify-content:center;border-radius:12px;">JUGAR AHORA</button>' +
+        '<div id="erp-slots-result" hidden style="width:100%;max-width:580px;padding:1rem;border-radius:12px;text-align:center;border:1.5px solid var(--border-subtle);"></div>' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.45rem;">' + winChips + '</div>' +
+      '</div>'
+    );
+  }
+
   function renderWorkspace() {
     var body = document.getElementById('juegos-workspace-body');
     if (!body) return;
@@ -644,6 +701,16 @@
 
     if (JSTATE.sub === 'vigente') {
       body.innerHTML = renderVigenteView(JSTATE.db);
+      body.querySelectorAll('[data-jg-open-play]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openJuegosSubmodule('jugar');
+        });
+      });
+      body.querySelectorAll('[data-jg-open-cfg]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openJuegosSubmodule('slots');
+        });
+      });
       body.querySelectorAll('[data-jg-select-vigente]').forEach(function (btn) {
         btn.addEventListener('click', async function () {
           var key = btn.getAttribute('data-jg-select-vigente');
@@ -688,6 +755,8 @@
       body.innerHTML = renderSlotsView(JSTATE.db, JSTATE.summary);
       var newBtn = body.querySelector('#btn-jg-new-premio');
       if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null); });
+      var playBtn = body.querySelector('#btn-jg-play-from-slots');
+      if (playBtn) playBtn.addEventListener('click', function () { openJuegosSubmodule('jugar'); });
       var rstBtn = body.querySelector('#btn-jg-reset-slots');
       if (rstBtn) {
         rstBtn.addEventListener('click', function () {
@@ -773,6 +842,99 @@
           );
         });
       });
+      return;
+    }
+
+    if (JSTATE.sub === 'jugar') {
+      body.innerHTML = renderJugarView(JSTATE.db);
+      var stage = body.querySelector('#erp-juegos-stage');
+      var fsBtn = body.querySelector('#btn-erp-juegos-fs');
+      if (fsBtn && stage) {
+        fsBtn.addEventListener('click', async function () {
+          try {
+            if (document.fullscreenElement) {
+              await document.exitFullscreen();
+            } else if (typeof stage.requestFullscreen === 'function') {
+              await stage.requestFullscreen();
+            }
+          } catch (_e) {}
+          fsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+        });
+      }
+      var spinBtn = body.querySelector('#btn-erp-slots-spin');
+      var resBox = body.querySelector('#erp-slots-result');
+      var spinning = false;
+      if (spinBtn) {
+        spinBtn.addEventListener('click', async function () {
+          if (spinning) return;
+          spinning = true;
+          spinBtn.disabled = true;
+          spinBtn.textContent = 'GIRANDO...';
+          if (resBox) resBox.hidden = true;
+
+          var game = (JSTATE.db.juegos && JSTATE.db.juegos[JSTATE.db.juegoVigente]) || JSTATE.db.juegos.slots;
+          var pool = (game.premios || []).filter(function (p) { return p.activo; });
+          if (pool.length === 0) pool = [{ icono: '10%', nombre: '10% OFF' }, { icono: '🍀', nombre: 'Suerte' }];
+          var reels = [0, 1, 2].map(function (i) { return body.querySelector('#erp-slot-reel-' + i); });
+          var timers = reels.map(function (el, idx) {
+            return setInterval(function () {
+              if (!el) return;
+              var rnd = pool[Math.floor(Math.random() * pool.length)];
+              el.innerHTML = renderErpSlotCellHtml(rnd);
+            }, 85 + idx * 15);
+          });
+
+          var resp = await apiJuegos('POST', {
+            action: 'play',
+            origen: 'kiosco_windows',
+            clienteNombre: 'SALÓN / KIOSCO'
+          });
+
+          if (!resp || !resp.ok) {
+            timers.forEach(clearInterval);
+            spinning = false;
+            spinBtn.disabled = false;
+            spinBtn.textContent = 'JUGAR AHORA';
+            showToast((resp && resp.message) || 'No se pudo jugar.', true);
+            return;
+          }
+
+          var finalReels = Array.isArray(resp.reels) ? resp.reels : [pool[0], pool[0], pool[0]];
+          var delays = [650, 1100, 1550];
+          await Promise.all(delays.map(function (ms, idx) {
+            return new Promise(function (resolve) {
+              setTimeout(function () {
+                clearInterval(timers[idx]);
+                if (reels[idx]) {
+                  reels[idx].innerHTML = renderErpSlotCellHtml(finalReels[idx]);
+                  reels[idx].style.borderColor = resp.won ? '#16a34a' : '';
+                }
+                resolve();
+              }, ms);
+            });
+          }));
+
+          spinning = false;
+          spinBtn.disabled = false;
+          spinBtn.textContent = 'JUGAR AHORA';
+
+          if (resBox) {
+            resBox.hidden = false;
+            if (resp.won && resp.codigoRecord) {
+              resBox.style.borderColor = '#16a34a';
+              resBox.style.background = 'rgba(22,163,74,0.12)';
+              resBox.innerHTML =
+                '<div style="font-size:1.1rem;font-weight:900;color:#15803d;">¡GANASTE: ' + esc(resp.codigoRecord.premioNombre) + '!</div>' +
+                '<div style="display:inline-block;margin-top:0.55rem;padding:0.45rem 1.25rem;border-radius:10px;border:2px dashed #b47b09;background:#ffffff;color:#111827;font-family:monospace;font-size:1.5rem;font-weight:900;letter-spacing:0.08em;">' + esc(resp.codigoRecord.codigo) + '</div>' +
+                '<div style="margin-top:0.45rem;font-size:0.84rem;color:var(--text-muted);">Presentá este código en Caja para aplicarlo en tu compra.</div>';
+            } else {
+              resBox.style.borderColor = 'var(--border-subtle)';
+              resBox.style.background = 'var(--bg-elevated)';
+              resBox.innerHTML = '<strong style="font-size:1.05rem;">Siga Participando</strong>';
+            }
+          }
+        });
+      }
     }
   }
 
