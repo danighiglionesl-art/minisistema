@@ -4,9 +4,11 @@ import {
   canSessionAccessTenantModuleAsync,
   getTenantDoc,
   getTenantMediaFromDb,
+  listCatalogDeltas,
   putTenantDoc,
   putTenantMediaInDb,
 } from "../supabase-server";
+import { applyCatalogDeltas } from "./catalog-handler";
 import type { ErpTenantRecord } from "../types";
 
 type AnyObj = Record<string, any>;
@@ -771,6 +773,53 @@ export async function handleErpJuegos(
         reason: "",
         record: { ...rec, clienteRegistradoWeb: true },
       });
+    }
+
+    if (action === "canje_catalog") {
+      const canAdmin = await canSessionAccessTenantModuleAsync(session, tenant, [
+        "juegos_sorteos",
+      ]);
+      if (!canAdmin) {
+        return NextResponse.json(
+          { ok: false, message: "Sin permiso para Juegos y Sorteos." },
+          { status: 403 }
+        );
+      }
+
+      const [{ payload: rawCatalog }, catalogDeltas] = await Promise.all([
+        getTenantDoc<AnyObj>(tenant, "catalog_db", { articulos: [] }),
+        listCatalogDeltas(tenant),
+      ]);
+      const mergedCatalog = applyCatalogDeltas(rawCatalog || { articulos: [] }, catalogDeltas);
+      const arts: AnyObj[] = Array.isArray(mergedCatalog?.articulos)
+        ? mergedCatalog.articulos
+        : [];
+      const canjeArticulos = arts
+        .filter((a) => {
+          if (!a || typeof a !== "object") return false;
+          if (Number(a.bl ?? 0) === 1 || Number(a.id) === 4407) return false;
+          return Number(a.cfid ?? 0) === 1;
+        })
+        .map((a) => ({
+          id: Number(a.id || 0),
+          c: String(a.c ?? a.co ?? "").trim(),
+          n: String(a.n ?? a.no ?? "").trim(),
+          p1f: round2(a.p1f ?? 0),
+          im: String(a.im ?? "").trim(),
+          ims: a.ims ? String(a.ims) : null,
+          cfid: 1,
+          bc: Array.isArray(a.bc) ? a.bc.slice(0, 1) : [],
+        }))
+        .sort((a, b) => a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" }));
+
+      return NextResponse.json(
+        {
+          ok: true,
+          articulos: canjeArticulos,
+          total: canjeArticulos.length,
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
     }
 
     // Default: admin_state

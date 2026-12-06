@@ -15,7 +15,8 @@
     loading: false,
     codeSearch: '',
     codeFilter: 'ALL',
-    spinning: false
+    spinning: false,
+    canjeArticulos: null
   };
 
   function esc(str) {
@@ -177,13 +178,31 @@
     document.head.appendChild(style);
   }
 
+  var PRODUCT_IMG_BASE =
+    'https://ghrxmirhilrlveqyyscq.supabase.co/storage/v1/object/public/erp-product-images/';
+
   function resolveArticleImageUrl(art) {
     if (!art) return '';
+    if (
+      window.__ERP_AM_BRIDGE__ &&
+      typeof window.__ERP_AM_BRIDGE__.resolveArticleImageUrl === 'function'
+    ) {
+      try {
+        var resolved = window.__ERP_AM_BRIDGE__.resolveArticleImageUrl(art);
+        if (resolved && resolved.url) return String(resolved.url);
+      } catch (_e) {}
+    }
     if (art.im) {
       var raw = String(art.im).trim();
-      if (/^https?:\/\//i.test(raw) || raw.indexOf('/') === 0) return raw;
-      if (art.ims === 'web') return raw;
-      return 'https://apisinergial.cn.com.ar/Imagenes/' + encodeURIComponent(raw);
+      if (
+        /^https?:\/\//i.test(raw) ||
+        raw.indexOf('/') === 0 ||
+        raw.indexOf('assets/') === 0 ||
+        raw.indexOf('data:image/') === 0
+      ) {
+        return raw;
+      }
+      return PRODUCT_IMG_BASE + encodeURIComponent(raw);
     }
     return '';
   }
@@ -220,18 +239,57 @@
   }
 
   function getCatalogArticlesForPicker() {
-    var list = (window.STATE && Array.isArray(window.STATE.articulos)) ? window.STATE.articulos : [];
-    var active = list.filter(function (a) { return a && Number(a.bl) !== 1; });
-    var cfid = active.filter(function (a) { return Number(a.cfid) === 1; });
-    return { all: active, cfid: cfid };
+    var byId = new Map();
+    if (Array.isArray(JSTATE.canjeArticulos)) {
+      JSTATE.canjeArticulos.forEach(function (a) {
+        if (a && Number(a.id) > 0 && Number(a.bl) !== 1 && Number(a.cfid) === 1) {
+          byId.set(Number(a.id), a);
+        }
+      });
+    }
+    var bridgeState =
+      window.__ERP_AM_BRIDGE__ && typeof window.__ERP_AM_BRIDGE__.getState === 'function'
+        ? window.__ERP_AM_BRIDGE__.getState()
+        : null;
+    var memList =
+      bridgeState && Array.isArray(bridgeState.articulos) ? bridgeState.articulos : [];
+    if (memList.length > 0) {
+      memList.forEach(function (a) {
+        if (!a || Number(a.id) <= 0) return;
+        if (Number(a.bl) === 1 || Number(a.cfid) !== 1) {
+          byId.delete(Number(a.id));
+        } else {
+          byId.set(Number(a.id), a);
+        }
+      });
+    }
+    var cfid = Array.from(byId.values()).sort(function (a, b) {
+      return String(a.n || '').localeCompare(String(b.n || ''), 'es-AR', { sensitivity: 'base' });
+    });
+    return { all: cfid, cfid: cfid };
   }
 
-  async function ensureCatalogLoadedForPicker() {
-    if (window.STATE && Array.isArray(window.STATE.articulos) && window.STATE.articulos.length > 0) {
-      return;
-    }
-    if (typeof window.loadCatalogDatabase === 'function') {
-      try { await window.loadCatalogDatabase(); } catch (_e) {}
+  async function ensureCatalogLoadedForPicker(forceRefresh) {
+    try {
+      var res = await apiJuegos('GET', null, 'action=canje_catalog');
+      if (res && res.ok && Array.isArray(res.articulos)) {
+        JSTATE.canjeArticulos = res.articulos;
+        return;
+      }
+    } catch (_e) {}
+    if (
+      forceRefresh ||
+      !Array.isArray(JSTATE.canjeArticulos) ||
+      JSTATE.canjeArticulos.length === 0
+    ) {
+      if (
+        window.__ERP_AM_BRIDGE__ &&
+        typeof window.__ERP_AM_BRIDGE__.loadCatalogDatabase === 'function'
+      ) {
+        try {
+          await window.__ERP_AM_BRIDGE__.loadCatalogDatabase();
+        } catch (_e2) {}
+      }
     }
   }
 
@@ -408,9 +466,12 @@
           '</div>' +
         '</div>' +
 
-        '<div style="display:flex;gap:0.6rem;width:min(100%,460px);align-items:center;">' +
-          '<input type="text" id="erp-slots-dni-input" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI (sin puntos)" autocomplete="off" style="flex:1;height:46px;font-size:1.02rem;font-weight:700;text-align:center;">' +
-          '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="height:46px;padding:0 1.45rem;font-size:0.98rem;font-weight:900;white-space:nowrap;justify-content:center;">JUGAR AHORA</button>' +
+        '<div style="display:flex;gap:0.75rem;width:min(100%,540px);align-items:flex-end;flex-wrap:wrap;justify-content:center;">' +
+          '<div style="flex:1 1 240px;display:flex;flex-direction:column;gap:0.35rem;min-width:0;">' +
+            '<label for="erp-slots-dni-input" style="font-size:0.8rem;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:var(--slots-accent,#d4a017);padding-left:0.2rem;">N° DE DOCUMENTO (DNI)</label>' +
+            '<input type="text" id="erp-slots-dni-input" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 1rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.2rem;font-weight:900;letter-spacing:0.06em;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
+          '</div>' +
+          '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:auto;height:54px;min-height:54px;padding:0 1.6rem;border-radius:12px;font-size:1rem;font-weight:900;white-space:nowrap;justify-content:center;">JUGAR AHORA</button>' +
         '</div>' +
 
         '<div class="erp-slots-frame">' +
@@ -764,16 +825,31 @@
 
     function renderCatOptions(queryStr) {
       var q = String(queryStr || '').trim().toLowerCase();
-      var basePool = unlinkedCanjeArts.length > 0 ? unlinkedCanjeArts : catalog.all.filter(function (a) { return !usedArtIds[Number(a.id)]; });
+      var basePool = unlinkedCanjeArts.slice();
+      if (selectedArt && selectedArt.id && !basePool.some(function (a) { return Number(a.id) === Number(selectedArt.id); })) {
+        basePool.unshift(selectedArt);
+      }
       var pool = q
         ? basePool.filter(function (a) {
             return (String(a.c || '') + ' ' + String(a.n || '')).toLowerCase().indexOf(q) >= 0;
           })
         : basePool;
-      var html = '<option value="">Seleccionar producto del Catálogo de Canjes...</option>' + pool.slice(0, 120).map(function (a) {
-        var sel = selectedArt && Number(selectedArt.id) === Number(a.id) ? ' selected' : '';
-        return '<option value="' + esc(a.id) + '"' + sel + '>#' + esc(a.c) + ' · ' + esc(a.n) + '</option>';
-      }).join('');
+      if (pool.length === 0) {
+        catSelect.innerHTML =
+          '<option value="">' +
+          (q
+            ? 'Sin coincidencias en Catálogo de Canjes'
+            : 'No hay productos del Catálogo de Canjes sin vincular') +
+          '</option>';
+        return;
+      }
+      var html =
+        '<option value="">Seleccionar producto del Catálogo de Canjes (' + pool.length + ')...</option>' +
+        pool.map(function (a) {
+          var sel = selectedArt && Number(selectedArt.id) === Number(a.id) ? ' selected' : '';
+          var priceTxt = Number(a.p1f) > 0 ? ' ($ ' + fmtArs(a.p1f) + ')' : '';
+          return '<option value="' + esc(a.id) + '"' + sel + '>#' + esc(a.c) + ' · ' + esc(a.n) + priceTxt + '</option>';
+        }).join('');
       catSelect.innerHTML = html;
     }
 
@@ -800,7 +876,10 @@
     catSearch.addEventListener('input', function () { renderCatOptions(catSearch.value); });
     catSelect.addEventListener('change', function () {
       var aid = Number(catSelect.value) || 0;
-      selectedArt = catalog.all.find(function (a) { return Number(a.id) === aid; }) || null;
+      selectedArt =
+        unlinkedCanjeArts.find(function (a) { return Number(a.id) === aid; }) ||
+        catalog.cfid.find(function (a) { return Number(a.id) === aid; }) ||
+        null;
       if (selectedArt) {
         nombreInp.value = selectedArt.n || '';
         iconoInp.value = '🎁';
@@ -841,6 +920,11 @@
     dlg.querySelector('#jg-pm-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       var t = tipoSel.value;
+      if (t === 'premio_catalogo' && !selectedArt) {
+        showToast('Seleccioná un producto del Catálogo de Canjes.', true);
+        catSelect.focus();
+        return;
+      }
       var payload = {
         id: p.id || '',
         nombre: nombreInp.value.trim(),
@@ -938,6 +1022,10 @@
           JSTATE.spinning = false;
           spinBtn.disabled = false;
           spinBtn.textContent = 'JUGAR AHORA';
+          if (dniInp) {
+            dniInp.value = '';
+            dniInp.focus();
+          }
           if (resBox) {
             resBox.hidden = false;
             resBox.style.borderColor = '#ef4444';
@@ -953,6 +1041,10 @@
         JSTATE.spinning = false;
         spinBtn.disabled = false;
         spinBtn.textContent = 'JUGAR AHORA';
+        if (dniInp) {
+          dniInp.value = '';
+          dniInp.focus();
+        }
 
         if (resBox) {
           resBox.hidden = false;
@@ -978,6 +1070,8 @@
 
       if (spinBtn) spinBtn.addEventListener('click', triggerSpin);
       if (dniInp) {
+        dniInp.value = '';
+        setTimeout(function () { dniInp.focus(); }, 60);
         dniInp.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') { e.preventDefault(); triggerSpin(); }
         });

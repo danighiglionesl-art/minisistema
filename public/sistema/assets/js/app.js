@@ -84388,6 +84388,7 @@ window.__ERP_AM_BRIDGE__ = {
   applyCatalogFilters: (page) => applyCatalogFilters(page),
   loadCatalogDatabase: (force) => loadCatalogDatabase(force),
   loadClientesDatabase: (force) => loadClientesDatabase(force),
+  resolveArticleImageUrl: (art) => resolveArticleImageUrl(art),
   showBrandConfirmDialog: (msg, opts) => showBrandConfirmDialog(msg, opts),
   showToast: (msg, type) => (typeof showToast === 'function' ? showToast(msg, type) : undefined),
   openArticleModal: (art, opts) => openArticleModal(art, opts),
