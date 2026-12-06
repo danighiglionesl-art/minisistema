@@ -365,6 +365,20 @@
             <h3>Fidelización de Clientes</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-module-key="juegos_sorteos" data-open-section="sec-menu-juegos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <line x1="9" y1="5" x2="9" y2="19"></line>
+                <line x1="15" y1="5" x2="15" y2="19"></line>
+                <path d="M6 12h.01"></path>
+                <path d="M12 12h.01"></path>
+                <path d="M18 12h.01"></path>
+              </svg>
+            </div>
+            <h3>Juegos y Sorteos</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-module-key="whatsapp" data-open-section="sec-whatsapp-cloud">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -449,6 +463,69 @@
             <span id="badge-inicio-crm-pendientes" class="badge badge--gold" style="font-size:0.72rem;" hidden></span>
           </article>
         </div>
+      </section>
+
+      <!-- ================================================================
+           MÓDULO: JUEGOS Y SORTEOS (SUBMENÚ Y WORKSPACE)
+           ================================================================ -->
+      <section id="sec-menu-juegos" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-inicio">
+            ← Volver a Pantalla Principal
+          </button>
+          <span class="module-breadcrumb">
+            ERP en Línea · <strong>Juegos y Sorteos</strong>
+          </span>
+        </div>
+
+        <div class="modules-grid" aria-label="Submódulos de Juegos y Sorteos">
+          <article class="module-card" role="button" tabindex="0" data-juegos-sub="vigente">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </div>
+            <h3>Juego Vigente y Reglas</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-juegos-sub="slots">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <line x1="9" y1="5" x2="9" y2="19"></line>
+                <line x1="15" y1="5" x2="15" y2="19"></line>
+                <path d="M6 12h.01"></path>
+                <path d="M12 12h.01"></path>
+                <path d="M18 12h.01"></path>
+              </svg>
+            </div>
+            <h3>Slots</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-juegos-sub="codigos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"></path>
+                <path d="M4 6v12c0 1.1.9 2 2 2h14v-4"></path>
+                <path d="M18 12a2 2 0 0 0-2 2c0 1.1.9 2 2 2h4v-4h-4z"></path>
+              </svg>
+            </div>
+            <h3>Códigos y Canjes</h3>
+          </article>
+        </div>
+      </section>
+
+      <section id="sec-juegos-workspace" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-juegos">
+            ← Volver a Juegos y Sorteos
+          </button>
+          <span class="module-breadcrumb" id="juegos-workspace-breadcrumb">
+            Juegos y Sorteos · <strong>Slots</strong>
+          </span>
+        </div>
+        <div id="juegos-workspace-body"></div>
       </section>
 
       <!-- ================================================================
@@ -1680,6 +1757,24 @@
                   <option value="Contado" selected>Contado</option>
                   <option value="Cuenta Corriente" disabled hidden>Cuenta Corriente</option>
                 </select>
+              </div>
+
+              <div class="fact-field-row">
+                <label for="fact-premio-codigo" class="fact-lbl">Premio</label>
+                <div style="display:flex; gap:0.35rem; align-items:center; width:100%;">
+                  <input
+                    type="text"
+                    id="fact-premio-codigo"
+                    name="premio_codigo"
+                    class="form-input fact-control uppercase-input"
+                    placeholder="SL-0001"
+                    maxlength="24"
+                    autocomplete="off"
+                    style="flex:1; min-width:0;"
+                  >
+                  <button type="button" id="btn-fact-apply-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.65rem; white-space:nowrap;">Aplicar</button>
+                  <button type="button" id="btn-fact-clear-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.55rem;" hidden title="Quitar premio aplicado">✕</button>
+                </div>
               </div>
             </fieldset>
 

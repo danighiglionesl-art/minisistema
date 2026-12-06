@@ -5983,5 +5983,288 @@ textarea:focus::placeholder {
   opacity: 0 !important;
 }
 
+/* ==========================================================================
+   MÓDULO PÚBLICO: JUEGOS Y SORTEOS (SLOTS + PANTALLA COMPLETA WINDOWS)
+   ========================================================================== */
+.nx-juegos-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.nx-juegos-stage:fullscreen,
+.nx-juegos-stage.is-juegos-fullscreen {
+  width: 100vw !important;
+  min-height: 100dvh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  padding: clamp(1.25rem, 3vw, 2.5rem) !important;
+  box-sizing: border-box !important;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg-page, #121212) !important;
+  overflow-y: auto;
+}
+
+.nx-juegos-stage:fullscreen .nx-juegos-topbar,
+.nx-juegos-stage.is-juegos-fullscreen .nx-juegos-topbar {
+  width: min(100%, 760px);
+}
+
+.nx-juegos-stage:fullscreen .nx-slots-machine,
+.nx-juegos-stage.is-juegos-fullscreen .nx-slots-machine {
+  width: min(100%, 760px);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.nx-juegos-stage:fullscreen .nx-slots-reel,
+.nx-juegos-stage.is-juegos-fullscreen .nx-slots-reel {
+  height: clamp(140px, 22vh, 210px);
+}
+
+.nx-juegos-stage:fullscreen .nx-juegos-my-codes,
+.nx-juegos-stage.is-juegos-fullscreen .nx-juegos-my-codes {
+  width: min(100%, 760px);
+}
+
+.nx-juegos-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.nx-juegos-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.nx-juegos-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.nx-juegos-game-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: var(--gold, #d4a017);
+  color: #111111;
+}
+
+.nx-juegos-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.nx-juegos-turns-pill {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.nx-juegos-fs-btn {
+  height: 38px;
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.nx-juegos-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.nx-slots-machine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.15rem;
+  padding: 1.35rem 1.1rem;
+  border-radius: 18px;
+  border: 2px solid var(--gold, #d4a017);
+  background: var(--bg-card, #1c1c1e);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+.nx-slots-reels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 560px;
+}
+
+.nx-slots-reel {
+  height: clamp(104px, 24vw, 152px);
+  border-radius: 14px;
+  border: 2px solid var(--border-subtle, rgba(212, 160, 23, 0.45));
+  background: var(--bg-surface, #ffffff);
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  text-align: center;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nx-slots-reel.is-spinning {
+  animation: nxSlotPulse 0.16s linear infinite;
+  border-color: var(--gold, #d4a017);
+}
+
+.nx-slots-reel.is-winner {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.28);
+  transform: scale(1.03);
+}
+
+@keyframes nxSlotPulse {
+  0% { transform: translateY(-3px); }
+  50% { transform: translateY(3px); }
+  100% { transform: translateY(-3px); }
+}
+
+.nx-slots-reel img {
+  width: 68%;
+  max-height: 68%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.nx-slots-symbol {
+  font-size: clamp(1.35rem, 4.5vw, 2.25rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #111827;
+}
+
+.nx-slots-reel-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #374151;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-slots-controls {
+  width: 100%;
+  max-width: 340px;
+}
+
+.nx-slots-spin-btn {
+  width: 100%;
+  height: 50px;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.nx-slots-result {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  text-align: center;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.04));
+}
+
+.nx-slots-result.is-win {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+}
+
+.nx-slots-code-box {
+  display: inline-block;
+  margin-top: 0.55rem;
+  padding: 0.45rem 1.25rem;
+  border-radius: 10px;
+  border: 2px dashed var(--gold, #d4a017);
+  background: var(--bg-surface, #ffffff);
+  color: #111827;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.nx-slots-prizes-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.nx-slots-prize-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated, rgba(127, 127, 127, 0.08));
+  color: var(--text-primary);
+}
+
+.nx-slots-prize-chip img {
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.nx-juegos-my-codes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.nx-juegos-subhead {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.nx-juegos-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  flex-wrap: wrap;
+}
+
+
 
 

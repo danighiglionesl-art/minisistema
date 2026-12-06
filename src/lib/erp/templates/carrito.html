@@ -1143,18 +1143,19 @@
               <span class="nx-shortcut-label">Consultador de Precios</span>
             </button>
 
-            <!-- 3. Soy Cajero -->
-            <button type="button" class="nx-shortcut-card nx-shortcut-card--highlight" data-nx-open-sec="soy-cajero">
-              <span class="nx-shortcut-badge nx-shortcut-badge--orange">Nuevo</span>
+            <!-- 3. Juegos y Sorteos (reemplaza Soy Cajero en atajos; Soy Cajero continúa en el menú fijo inferior) -->
+            <button type="button" class="nx-shortcut-card nx-shortcut-card--highlight" id="nx-shortcut-juegos-btn" data-nx-open-sec="juegos-sorteos">
               <span class="nx-shortcut-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                  <line x1="7" y1="9" x2="17" y2="9"></line>
-                  <line x1="7" y1="13" x2="13" y2="13"></line>
-                  <circle cx="16.5" cy="14.5" r="2"></circle>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                  <line x1="9" y1="5" x2="9" y2="19"></line>
+                  <line x1="15" y1="5" x2="15" y2="19"></line>
+                  <path d="M6 12h.01"></path>
+                  <path d="M12 12h.01"></path>
+                  <path d="M18 12h.01"></path>
                 </svg>
               </span>
-              <span class="nx-shortcut-label">Soy Cajero</span>
+              <span class="nx-shortcut-label">Juegos y Sorteos</span>
             </button>
 
             <!-- 4. Instalar App (+1.000 pts) -->
@@ -1921,6 +1922,53 @@
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==============================================================
+             SECCIÓN 9: JUEGOS Y SORTEOS (SLOTS Y FUTUROS JUEGOS)
+             ============================================================== -->
+        <div id="nx-subview-juegos-sorteos" class="nx-subview" hidden>
+          <div class="nx-panel-box nx-juegos-stage" id="nx-juegos-stage">
+            <div class="nx-juegos-topbar">
+              <div class="nx-juegos-title-group">
+                <h3 class="nx-juegos-title" id="nx-juegos-title">Juegos y Sorteos</h3>
+                <span class="nx-juegos-game-tag" id="nx-juegos-active-name">Slots</span>
+              </div>
+              <div class="nx-juegos-top-actions">
+                <span class="nx-juegos-turns-pill" id="nx-slots-turns-lbl" hidden></span>
+                <button type="button" class="btn-outline-theme nx-juegos-fs-btn" id="nx-juegos-fs-btn" hidden>
+                  ⛶ Pantalla Completa
+                </button>
+              </div>
+            </div>
+
+            <div id="nx-juegos-disabled-msg" class="nx-juegos-empty" hidden>
+              Juegos y Sorteos no está activo en este momento.
+            </div>
+
+            <div id="nx-slots-cabinet" class="nx-slots-machine">
+              <div class="nx-slots-reels" role="region" aria-label="Rodillos Slots">
+                <div class="nx-slots-reel" id="nx-slots-reel-0"><span class="nx-slots-symbol">🎰</span></div>
+                <div class="nx-slots-reel" id="nx-slots-reel-1"><span class="nx-slots-symbol">🎰</span></div>
+                <div class="nx-slots-reel" id="nx-slots-reel-2"><span class="nx-slots-symbol">🎰</span></div>
+              </div>
+
+              <div class="nx-slots-controls">
+                <button type="button" class="btn-primary-theme nx-slots-spin-btn" id="nx-slots-spin-btn">
+                  JUGAR AHORA
+                </button>
+              </div>
+
+              <div id="nx-slots-result" class="nx-slots-result" aria-live="polite" hidden></div>
+
+              <div id="nx-slots-prizes-strip" class="nx-slots-prizes-strip"></div>
+            </div>
+
+            <div id="nx-juegos-my-codes-wrap" class="nx-juegos-my-codes" hidden>
+              <h4 class="nx-juegos-subhead">Mis Códigos de Premio</h4>
+              <div id="nx-juegos-my-codes-list" class="nx-compact-list"></div>
             </div>
           </div>
         </div>

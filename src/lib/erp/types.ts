@@ -296,6 +296,10 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "fidelizacion:config",
   "fidelizacion:config_notif",
   "fidelizacion:canjes",
+  "juegos_sorteos",
+  "juegos_sorteos:vigente",
+  "juegos_sorteos:slots",
+  "juegos_sorteos:codigos",
   "whatsapp",
   "estadisticas",
   "estadisticas:dashboard",
@@ -808,6 +812,24 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "academias:docentes", name: "Docentes y Liquidaciones", defaultMonthlyArs: 2500 },
       { key: "academias:certificados", name: "Certificados y Diplomas Automatizados", defaultMonthlyArs: 2500 },
       { key: "academias:config", name: "Configuración, Opcionales y Portal Web", defaultMonthlyArs: 1500 },
+    ],
+  },
+  {
+    key: "juegos_sorteos",
+    name: "Juegos y Sorteos",
+    description:
+      "Juegos interactivos para clientes (Slots y futuros juegos como Rueda de la Fortuna o Bingo), configuración de premios por frecuencia/cupo, vinculación con Catálogo de Premios, modo pantalla completa Windows y canje en Facturador por código (SL-0001).",
+    defaultMonthlyArs: 14000,
+    erpModuleKeys: [
+      "juegos_sorteos",
+      "juegos_sorteos:vigente",
+      "juegos_sorteos:slots",
+      "juegos_sorteos:codigos",
+    ],
+    submodules: [
+      { key: "juegos_sorteos:vigente", name: "Juego Vigente y Reglas", defaultMonthlyArs: 4000 },
+      { key: "juegos_sorteos:slots", name: "Slots", defaultMonthlyArs: 6000 },
+      { key: "juegos_sorteos:codigos", name: "Códigos y Canjes", defaultMonthlyArs: 4000 },
     ],
   },
   {

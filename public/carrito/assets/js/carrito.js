@@ -4,6 +4,13 @@
   const CATALOG_API_URL = '../sistema/api/catalog.php';
   const CLIENTES_API_URL = '../sistema/api/clientes.php';
   const BANNERS_API_URL = '../sistema/api/banners.php';
+  const JUEGOS_API_URL = (() => {
+    const b = window.__ERP_TENANT_BOOT__;
+    if (b && !b.isBase && b.optionType === 2 && b.slug) {
+      return `/${encodeURIComponent(b.slug)}/api/juegos.php`;
+    }
+    return '../sistema/api/juegos.php';
+  })();
   const SINERGIAL_IMG_BASE = 'https://apisinergial.cn.com.ar/Imagenes/';
   const STORE_BRAND = window.ERP_BRAND || {
     isPaseoAlberdi: false,
@@ -422,6 +429,13 @@
       const marcaParam = params.get('marca');
       if (marcaParam) {
         state._initialMarca = marcaParam;
+      }
+      const secParam = params.get('sec');
+      if (secParam) {
+        state._initialSec = secParam;
+      }
+      if (params.get('kiosco') === '1' || params.get('fs') === '1') {
+        state._juegosKioscoMode = true;
       }
     } catch (_e) {}
   };
@@ -4309,10 +4323,11 @@
     }
   };
 
-  // Navegación entre las 7 secciones del Panel del Cliente
+  // Navegación entre las secciones del Panel del Cliente
   const openClientPortalSection = (secKey, options = {}) => {
     stopPortalCamera();
-    if (!state.client) {
+    const allowNoLoginJuegos = secKey === 'juegos-sorteos' && Boolean(state._juegosKioscoMode || options.kiosco);
+    if (!state.client && !allowNoLoginJuegos) {
       document.getElementById('login-dialog')?.showModal();
       return;
     }
@@ -4339,6 +4354,7 @@
       perfil: 'nx-subview-perfil',
       consultador: 'nx-subview-consultador',
       'soy-cajero': 'nx-subview-soy-cajero',
+      'juegos-sorteos': 'nx-subview-juegos-sorteos',
       puntos: 'nx-subview-puntos',
       compras: 'nx-subview-compras',
       premios: 'nx-subview-premios',
@@ -4355,6 +4371,7 @@
       home: 'home',
       perfil: 'perfil',
       'soy-cajero': 'soy-cajero',
+      'juegos-sorteos': 'home',
       premios: 'premios',
       puntos: 'premios',
       consultador: 'home',
@@ -4381,6 +4398,8 @@
       if (options.autoScan) {
         startPortalBarcodeScanner('soy-cajero');
       }
+    } else if (state.activePortalSec === 'juegos-sorteos') {
+      renderPortalJuegosSection();
     } else if (state.activePortalSec === 'puntos') {
       renderPortalPuntosSection();
     } else if (state.activePortalSec === 'compras') {
@@ -4388,6 +4407,324 @@
     } else if (state.activePortalSec === 'premios') {
       renderPortalPremiosSection();
     }
+  };
+
+  // SECCIÓN: JUEGOS Y SORTEOS (SLOTS + PANTALLA COMPLETA WINDOWS)
+  const juegosState = {
+    loaded: false,
+    spinning: false,
+    data: null
+  };
+
+  const isWindowsDevice = () => {
+    try {
+      const ua = String(navigator.userAgent || '');
+      const plat = String(navigator.platform || '');
+      return /Windows|Win32|Win64|WOW64/i.test(ua + ' ' + plat);
+    } catch (_e) {
+      return false;
+    }
+  };
+
+  const renderSlotReelCell = (el, item, isWin) => {
+    if (!el) return;
+    el.classList.remove('is-spinning');
+    el.classList.toggle('is-winner', Boolean(isWin));
+    if (!item) {
+      el.innerHTML = '<span class="nx-slots-symbol">🎰</span>';
+      return;
+    }
+    if (item.imagenUrl) {
+      el.innerHTML = `<img src="${escapeHtml(item.imagenUrl)}" alt="${escapeHtml(item.nombre || '')}" /><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span>`;
+    } else {
+      el.innerHTML = `<span class="nx-slots-symbol">${escapeHtml(item.icono || '🎁')}</span><span class="nx-slots-reel-label">${escapeHtml(item.nombre || '')}</span>`;
+    }
+  };
+
+  const syncJuegosFullscreenBtnLabel = () => {
+    const fsBtn = document.getElementById('nx-juegos-fs-btn');
+    const stage = document.getElementById('nx-juegos-stage');
+    if (!fsBtn) return;
+    const activeFs = Boolean(document.fullscreenElement || stage?.classList.contains('is-juegos-fullscreen'));
+    fsBtn.textContent = activeFs ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+  };
+
+  const toggleJuegosFullscreen = async () => {
+    const stage = document.getElementById('nx-juegos-stage');
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        stage.classList.remove('is-juegos-fullscreen');
+      } else if (typeof stage.requestFullscreen === 'function') {
+        await stage.requestFullscreen();
+        stage.classList.add('is-juegos-fullscreen');
+      } else {
+        stage.classList.toggle('is-juegos-fullscreen');
+      }
+    } catch (_e) {
+      stage.classList.toggle('is-juegos-fullscreen');
+    }
+    syncJuegosFullscreenBtnLabel();
+  };
+
+  const renderJuegosMyCodes = (codes) => {
+    const wrap = document.getElementById('nx-juegos-my-codes-wrap');
+    const list = document.getElementById('nx-juegos-my-codes-list');
+    if (!wrap || !list) return;
+    const arr = Array.isArray(codes) ? codes : [];
+    if (arr.length === 0) {
+      wrap.hidden = true;
+      list.textContent = '';
+      return;
+    }
+    wrap.hidden = false;
+    list.innerHTML = arr
+      .map((c) => {
+        const exp = c.expiresAt ? String(c.expiresAt).slice(0, 10).split('-').reverse().join('/') : '';
+        const estColor = c.estado === 'PENDIENTE' ? '#15803d' : c.estado === 'CANJEADO' ? '#0284c7' : '#64748b';
+        return `
+          <div class="nx-juegos-code-row">
+            <div>
+              <strong style="font-family:'JetBrains Mono',monospace;font-size:1rem;">${escapeHtml(c.codigo)}</strong>
+              <span style="margin-left:0.5rem;font-weight:700;">${escapeHtml(c.premioNombre)}</span>
+              ${exp ? `<div style="font-size:0.75rem;color:var(--text-secondary);">Vence: ${escapeHtml(exp)}</div>` : ''}
+            </div>
+            <span style="font-size:0.76rem;font-weight:800;color:${estColor};">${escapeHtml(c.estado)}</span>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
+  const renderJuegosUiFromData = (data) => {
+    const titleEl = document.getElementById('nx-juegos-title');
+    const gameTag = document.getElementById('nx-juegos-active-name');
+    const turnsLbl = document.getElementById('nx-slots-turns-lbl');
+    const fsBtn = document.getElementById('nx-juegos-fs-btn');
+    const disabledEl = document.getElementById('nx-juegos-disabled-msg');
+    const cabinet = document.getElementById('nx-slots-cabinet');
+    const spinBtn = document.getElementById('nx-slots-spin-btn');
+    const prizesStrip = document.getElementById('nx-slots-prizes-strip');
+
+    if (fsBtn) {
+      fsBtn.hidden = !(isWindowsDevice() || state._juegosKioscoMode);
+      syncJuegosFullscreenBtnLabel();
+    }
+    if (!data || !data.ok) return;
+
+    if (titleEl) titleEl.textContent = data.tituloPublico || 'Juegos y Sorteos';
+    if (gameTag) gameTag.textContent = data.juegoActivo?.nombre || 'Slots';
+
+    const activeOk = Boolean(data.enabled && data.activo && data.juegoActivo?.implementado);
+    if (disabledEl) disabledEl.hidden = activeOk;
+    if (cabinet) cabinet.hidden = !activeOk;
+
+    const isKiosk = Boolean(
+      state._juegosKioscoMode ||
+      document.fullscreenElement ||
+      document.getElementById('nx-juegos-stage')?.classList.contains('is-juegos-fullscreen')
+    );
+
+    if (turnsLbl) {
+      if (isKiosk || Number(data.maxJugadasPorDia) === 0) {
+        turnsLbl.hidden = true;
+      } else {
+        const rem = Number(data.jugadasRestantesHoy || 0);
+        turnsLbl.hidden = false;
+        turnsLbl.textContent = rem > 0 ? `Jugadas hoy: ${rem}` : 'Sin jugadas disponibles hoy';
+      }
+    }
+
+    if (spinBtn && !juegosState.spinning) {
+      const noTurns = !isKiosk && Number(data.maxJugadasPorDia) > 0 && Number(data.jugadasRestantesHoy || 0) <= 0;
+      spinBtn.disabled = !activeOk || noTurns;
+      spinBtn.textContent = noTurns ? 'VOLVÉ MAÑANA' : 'JUGAR AHORA';
+    }
+
+    const premios = Array.isArray(data.juegoActivo?.premios) ? data.juegoActivo.premios : [];
+    const winPrizes = premios.filter((p) => p.tipo !== 'siga_participando' && p.disponible);
+    if (prizesStrip) {
+      prizesStrip.innerHTML = winPrizes
+        .map((p) => {
+          const img = p.imagenUrl ? `<img src="${escapeHtml(p.imagenUrl)}" alt="" />` : '';
+          return `<span class="nx-slots-prize-chip">${img}${escapeHtml(p.nombre)}</span>`;
+        })
+        .join('');
+    }
+
+    if (!juegosState.spinning && premios.length > 0) {
+      for (let i = 0; i < 3; i++) {
+        const reelEl = document.getElementById(`nx-slots-reel-${i}`);
+        if (reelEl && !reelEl.dataset.initialized) {
+          renderSlotReelCell(reelEl, premios[i % premios.length], false);
+          reelEl.dataset.initialized = '1';
+        }
+      }
+    }
+
+    renderJuegosMyCodes(data.misCodigos);
+  };
+
+  const loadJuegosPublicState = async () => {
+    try {
+      const cli = state.client || {};
+      const qs = new URLSearchParams({ action: 'public_state' });
+      if (cli.id) qs.set('clienteId', String(cli.id));
+      if (cli.nroDoc || cli.nd) qs.set('clienteDni', String(cli.nroDoc || cli.nd));
+      const res = await fetch(`${JUEGOS_API_URL}?${qs.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok) {
+        juegosState.loaded = true;
+        juegosState.data = data;
+        const scBtn = document.getElementById('nx-shortcut-juegos-btn');
+        if (scBtn && data.enabled === false) scBtn.hidden = true;
+        renderJuegosUiFromData(data);
+      }
+    } catch (err) {
+      console.warn('Error cargando Juegos y Sorteos:', err);
+    }
+  };
+
+  const handleSlotsSpin = async () => {
+    if (juegosState.spinning) return;
+    const spinBtn = document.getElementById('nx-slots-spin-btn');
+    const resultEl = document.getElementById('nx-slots-result');
+    const stage = document.getElementById('nx-juegos-stage');
+    const isKiosk = Boolean(
+      state._juegosKioscoMode ||
+      document.fullscreenElement ||
+      stage?.classList.contains('is-juegos-fullscreen')
+    );
+
+    juegosState.spinning = true;
+    if (spinBtn) {
+      spinBtn.disabled = true;
+      spinBtn.textContent = 'GIRANDO...';
+    }
+    if (resultEl) {
+      resultEl.hidden = true;
+      resultEl.classList.remove('is-win');
+    }
+
+    const pool = Array.isArray(juegosState.data?.juegoActivo?.premios) && juegosState.data.juegoActivo.premios.length > 0
+      ? juegosState.data.juegoActivo.premios
+      : [{ icono: '10%', nombre: '10% OFF' }, { icono: '20%', nombre: '20% OFF' }, { icono: '🍀', nombre: 'Suerte' }];
+
+    const reelEls = [0, 1, 2].map((i) => document.getElementById(`nx-slots-reel-${i}`));
+    reelEls.forEach((el) => {
+      if (el) {
+        el.classList.remove('is-winner');
+        el.classList.add('is-spinning');
+      }
+    });
+
+    const spinTimers = reelEls.map((el, idx) =>
+      setInterval(() => {
+        if (!el) return;
+        const rnd = pool[Math.floor(Math.random() * pool.length)];
+        if (rnd.imagenUrl) {
+          el.innerHTML = `<img src="${escapeHtml(rnd.imagenUrl)}" alt="" /><span class="nx-slots-reel-label">${escapeHtml(rnd.nombre || '')}</span>`;
+        } else {
+          el.innerHTML = `<span class="nx-slots-symbol">${escapeHtml(rnd.icono || '🎰')}</span><span class="nx-slots-reel-label">${escapeHtml(rnd.nombre || '')}</span>`;
+        }
+      }, 85 + idx * 15)
+    );
+
+    const cli = state.client || {};
+    let respData = null;
+    try {
+      const res = await fetch(JUEGOS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'play',
+          origen: isKiosk && !cli.id ? 'kiosco_windows' : 'app',
+          clienteId: cli.id || null,
+          clienteCodigo: cli.codigo || cli.co || '',
+          clienteNombre: cli.nombre || cli.no || (isKiosk ? 'SALÓN / KIOSCO' : 'CLIENTE'),
+          clienteDni: cli.nroDoc || cli.nd || ''
+        })
+      });
+      respData = await res.json();
+    } catch (_e) {
+      respData = { ok: false, message: 'No se pudo conectar con el servidor.' };
+    }
+
+    const stopDelays = [650, 1100, 1550];
+    if (!respData || !respData.ok) {
+      spinTimers.forEach((t) => clearInterval(t));
+      reelEls.forEach((el) => el?.classList.remove('is-spinning'));
+      juegosState.spinning = false;
+      if (resultEl) {
+        resultEl.hidden = false;
+        resultEl.innerHTML = `<strong>${escapeHtml(respData?.message || 'No se pudo completar la jugada.')}</strong>`;
+      }
+      if (juegosState.data && respData?.limitReached) {
+        juegosState.data.jugadasRestantesHoy = 0;
+      }
+      renderJuegosUiFromData(juegosState.data);
+      return;
+    }
+
+    const finalReels = Array.isArray(respData.reels) ? respData.reels : [pool[0], pool[1 % pool.length], pool[2 % pool.length]];
+    await Promise.all(
+      stopDelays.map(
+        (ms, idx) =>
+          new Promise((resolve) => {
+            setTimeout(() => {
+              clearInterval(spinTimers[idx]);
+              renderSlotReelCell(reelEls[idx], finalReels[idx], Boolean(respData.won));
+              resolve();
+            }, ms);
+          })
+      )
+    );
+
+    juegosState.spinning = false;
+    if (juegosState.data) {
+      juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
+      juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;
+      if (respData.codigoRecord) {
+        juegosState.data.misCodigos = [respData.codigoRecord, ...(juegosState.data.misCodigos || [])];
+      }
+    }
+
+    if (resultEl) {
+      resultEl.hidden = false;
+      if (respData.won && respData.codigoRecord) {
+        resultEl.classList.add('is-win');
+        resultEl.innerHTML = `
+          <div style="font-size:1.05rem;font-weight:900;color:#15803d;">¡GANASTE: ${escapeHtml(respData.codigoRecord.premioNombre)}!</div>
+          <div class="nx-slots-code-box">${escapeHtml(respData.codigoRecord.codigo)}</div>
+          <div style="margin-top:0.45rem;font-size:0.82rem;color:var(--text-secondary);">Presentá este código en Caja para aplicarlo en tu compra.</div>
+        `;
+      } else {
+        resultEl.classList.remove('is-win');
+        resultEl.innerHTML = `<strong style="font-size:1rem;">Siga Participando</strong>`;
+      }
+    }
+
+    renderJuegosUiFromData(juegosState.data);
+  };
+
+  const renderPortalJuegosSection = () => {
+    const fsBtn = document.getElementById('nx-juegos-fs-btn');
+    if (fsBtn && !fsBtn.dataset.bound) {
+      fsBtn.dataset.bound = '1';
+      fsBtn.addEventListener('click', toggleJuegosFullscreen);
+      document.addEventListener('fullscreenchange', () => {
+        const st = document.getElementById('nx-juegos-stage');
+        if (!document.fullscreenElement && st) st.classList.remove('is-juegos-fullscreen');
+        syncJuegosFullscreenBtnLabel();
+      });
+    }
+    const spinBtn = document.getElementById('nx-slots-spin-btn');
+    if (spinBtn && !spinBtn.dataset.bound) {
+      spinBtn.dataset.bound = '1';
+      spinBtn.addEventListener('click', handleSlotsSpin);
+    }
+    loadJuegosPublicState();
   };
 
   // 1. SECCIÓN MI PERFIL
@@ -8469,6 +8806,20 @@
     loadGeoCatalogFromClientesApi();
     if (state.client) {
       loadClientPortalData();
+    }
+    if (state._initialSec === 'juegos-sorteos') {
+      openClientPortalSection('juegos-sorteos', { kiosco: Boolean(state._juegosKioscoMode) });
+    }
+    const bootMods = window.__ERP_TENANT_BOOT__?.enabledModules;
+    if (
+      window.__ERP_TENANT_BOOT__ &&
+      !window.__ERP_TENANT_BOOT__.isBase &&
+      window.__ERP_TENANT_BOOT__.slug !== 'casanueva' &&
+      Array.isArray(bootMods) &&
+      !bootMods.some((k) => k === 'juegos_sorteos' || String(k).startsWith('juegos_sorteos:'))
+    ) {
+      const scBtn = document.getElementById('nx-shortcut-juegos-btn');
+      if (scBtn) scBtn.hidden = true;
     }
   });
 })();

@@ -143,6 +143,16 @@ const ALL_SYSTEM_MODULES = [
       { key: 'fidelizacion:canjes', label: 'Canjes Efectuados', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-canjes"]', sections: ['sec-fid-canjes'] }
     ]
   },
+  {
+    key: 'juegos_sorteos',
+    label: 'Juegos y Sorteos',
+    sections: ['sec-menu-juegos', 'sec-juegos-workspace'],
+    submodules: [
+      { key: 'juegos_sorteos:vigente', label: 'Juego Vigente y Reglas', selector: '#sec-menu-juegos [data-juegos-sub="vigente"]', sections: [] },
+      { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
+      { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] }
+    ]
+  },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
   {
     key: 'estadisticas',
@@ -13249,7 +13259,7 @@ function initApp() {
     const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
     const factorGlobal = 1 + dtoPje / 100;
     const dtoImp = round2(subTotal * (dtoPje / 100));
-    const totalComprobante = round2(subTotal + dtoImp);
+    const totalComprobante = Math.max(0, round2(subTotal + dtoImp));
 
     let totalGravado = 0;
     let totalIva = 0;
@@ -13872,6 +13882,16 @@ function initApp() {
     }
     const dtoPjeEl = document.getElementById('fact-dto-pje');
     if (dtoPjeEl) dtoPjeEl.value = '0.00';
+    STATE.factActivePremio = null;
+    const premioInp = document.getElementById('fact-premio-codigo');
+    if (premioInp) {
+      premioInp.value = '';
+      premioInp.readOnly = false;
+    }
+    const btnApplyPremio = document.getElementById('btn-fact-apply-premio');
+    const btnClearPremio = document.getElementById('btn-fact-clear-premio');
+    if (btnApplyPremio) btnApplyPremio.hidden = false;
+    if (btnClearPremio) btnClearPremio.hidden = true;
     const obsEl = document.getElementById('fact-observacion-txt');
     if (obsEl) obsEl.value = '';
     const alertEl = document.getElementById('fact-alert-msg');
@@ -13893,6 +13913,158 @@ function initApp() {
     };
     selectClientForInvoice(cfCli);
   }
+
+  function showFactPremioFeedback(msg, isError) {
+    const alertEl = document.getElementById('fact-alert-msg');
+    if (!alertEl) return;
+    alertEl.textContent = msg;
+    alertEl.classList.toggle('form-alert--error', Boolean(isError));
+    alertEl.classList.toggle('form-alert--success', !isError);
+    alertEl.hidden = false;
+  }
+
+  function clearFactPremioCode() {
+    const prev = STATE.factActivePremio;
+    if (prev) {
+      if (prev.tipo === 'descuento_pct') {
+        const dtoPjeEl = document.getElementById('fact-dto-pje');
+        if (dtoPjeEl) dtoPjeEl.value = '0.00';
+      } else if (prev.tipo === 'orden_compra' || prev.tipo === 'premio_catalogo') {
+        STATE.factItems = STATE.factItems.filter((it) => it.premioCodigo !== prev.codigo);
+      }
+      const obsEl = document.getElementById('fact-observacion-txt');
+      if (obsEl && obsEl.value) {
+        obsEl.value = obsEl.value.replace(new RegExp(`\\s*\\[Premio ${prev.codigo}[^\\]]*\\]`, 'g'), '').trim();
+      }
+    }
+    STATE.factActivePremio = null;
+    const premioInp = document.getElementById('fact-premio-codigo');
+    const btnApply = document.getElementById('btn-fact-apply-premio');
+    const btnClear = document.getElementById('btn-fact-clear-premio');
+    if (premioInp) {
+      premioInp.value = '';
+      premioInp.readOnly = false;
+    }
+    if (btnApply) btnApply.hidden = false;
+    if (btnClear) btnClear.hidden = true;
+    renderFactItemsAndTotals();
+    updateInvoiceTotalsDOM();
+  }
+
+  async function applyFactPremioCode(rawCode) {
+    const code = String(rawCode || document.getElementById('fact-premio-codigo')?.value || '')
+      .trim()
+      .toUpperCase();
+    if (!code) {
+      showFactPremioFeedback('Ingresá un código de premio (ej. SL-0001).', true);
+      return;
+    }
+
+    try {
+      const res = await fetch(`api/juegos.php?action=lookup_code&codigo=${encodeURIComponent(code)}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({ ok: false, message: 'Respuesta inválida.' }));
+      if (!data || !data.ok || !data.valid || !data.record) {
+        showFactPremioFeedback(data?.reason || data?.message || `El código ${code} no es válido.`, true);
+        return;
+      }
+
+      if (STATE.factActivePremio) {
+        clearFactPremioCode();
+      }
+
+      const rec = data.record;
+      STATE.factActivePremio = rec;
+
+      if (rec.tipo === 'descuento_pct') {
+        const pct = Math.min(100, Math.max(0, Number(rec.valor) || 0));
+        const dtoPjeEl = document.getElementById('fact-dto-pje');
+        if (dtoPjeEl) {
+          dtoPjeEl.value = (-pct).toFixed(2);
+        }
+        updateInvoiceTotalsDOM();
+      } else if (rec.tipo === 'orden_compra') {
+        const monto = Math.max(0, round2(rec.valor || 0));
+        STATE.factItems.push({
+          uid: `premio_${rec.codigo}_${Date.now()}`,
+          artId: null,
+          codigo: rec.codigo,
+          nombre: `ORDEN DE COMPRA ${rec.codigo} · ${rec.premioNombre || ''}`.trim(),
+          cantidad: 1,
+          precioFinal: -monto,
+          descPct: 0,
+          ivaPct: 21,
+          stockActual: 999,
+          isGeneric: true,
+          isPremioVoucher: true,
+          premioCodigo: rec.codigo
+        });
+        renderFactItemsAndTotals();
+      } else if (rec.tipo === 'premio_catalogo') {
+        const matchedArt =
+          (rec.articuloId
+            ? STATE.articulos.find((a) => Number(a.id) === Number(rec.articuloId))
+            : null) ||
+          (rec.articuloCodigo
+            ? STATE.articulos.find((a) => String(a.c || '').trim() === String(rec.articuloCodigo).trim())
+            : null);
+        const unitPrice = matchedArt
+          ? getArticleUnitPriceForActiveList(matchedArt)
+          : round2(rec.articuloPrecio || 0);
+        STATE.factItems.push({
+          uid: `premio_${rec.codigo}_${Date.now()}`,
+          artId: matchedArt ? Number(matchedArt.id) : (rec.articuloId || null),
+          codigo: matchedArt ? String(matchedArt.c || rec.codigo) : (rec.articuloCodigo || rec.codigo),
+          nombre: `PREMIO ${rec.codigo} · ${matchedArt ? matchedArt.n : (rec.articuloNombre || rec.premioNombre)}`,
+          cantidad: 1,
+          precioFinal: unitPrice,
+          descPct: 100,
+          ivaPct: matchedArt ? Number(matchedArt.iva ?? 21) : 21,
+          stockActual: matchedArt ? Number(matchedArt.sf ?? 0) : 0,
+          isPremioCatalogo: true,
+          premioCodigo: rec.codigo
+        });
+        renderFactItemsAndTotals();
+      }
+
+      const obsEl = document.getElementById('fact-observacion-txt');
+      if (obsEl) {
+        const tag = `[Premio ${rec.codigo}: ${rec.premioNombre}]`;
+        if (!obsEl.value.includes(tag)) {
+          obsEl.value = (obsEl.value ? `${obsEl.value} ` : '') + tag;
+        }
+      }
+
+      const premioInp = document.getElementById('fact-premio-codigo');
+      const btnApply = document.getElementById('btn-fact-apply-premio');
+      const btnClear = document.getElementById('btn-fact-clear-premio');
+      if (premioInp) {
+        premioInp.value = `${rec.codigo} · ${rec.premioNombre}`;
+        premioInp.readOnly = true;
+      }
+      if (btnApply) btnApply.hidden = true;
+      if (btnClear) btnClear.hidden = false;
+
+      showFactPremioFeedback(`Premio ${rec.codigo} (${rec.premioNombre}) aplicado al comprobante.`, false);
+      focusFirstCodeInput();
+    } catch (_err) {
+      showFactPremioFeedback('No se pudo validar el código de premio con el servidor.', true);
+    }
+  }
+
+  document.getElementById('btn-fact-apply-premio')?.addEventListener('click', () => {
+    applyFactPremioCode();
+  });
+  document.getElementById('btn-fact-clear-premio')?.addEventListener('click', () => {
+    clearFactPremioCode();
+  });
+  document.getElementById('fact-premio-codigo')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyFactPremioCode();
+    }
+  });
 
   let clubCameraStream = null;
   let clubCameraScanTimer = null;
@@ -20309,6 +20481,16 @@ function initApp() {
             ? Number(STATE.factActiveMultiplier)
             : (parseFloat(factFirstQtyInput?.value || '1') || 1));
 
+        // 0. Si el cajero escaneó o tipeó un código de premio de Juegos y Sorteos (ej. SL-0001, RF-0001, BG-0001)
+        if (/^(SL|RF|BG)-\d{3,}$/i.test(parsed.term)) {
+          factFirstCodeInput.value = '';
+          if (factSuggestionsBox) factSuggestionsBox.hidden = true;
+          if (typeof applyFactPremioCode === 'function') {
+            applyFactPremioCode(parsed.term);
+          }
+          return;
+        }
+
         // 1. Buscar coincidencia exacta por Código de Producto (00001-99999), Código de Balanza PLU (21/23) o Código de Barras
         const exactHit = findArticleByCodeOrBarcode(parsed.term);
         if (exactHit && exactHit.art) {
@@ -22974,8 +23156,25 @@ function initApp() {
           (document.getElementById('pos-fid-auto-notify')?.checked === true || canalPos === 'WHATSAPP' || canalPos === 'EMAIL');
 
         saveCajasState();
+        const pendingRedeemedPremio = STATE.factActivePremio ? { ...STATE.factActivePremio } : null;
+        if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
+          saleRecord.premioCodigo = pendingRedeemedPremio.codigo;
+          saleRecord.premioNombre = pendingRedeemedPremio.premioNombre || '';
+        }
         renderCajaPosView();
         resetInvoiceToDefaults();
+
+        if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
+          fetch('api/juegos.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'redeem_code',
+              codigo: pendingRedeemedPremio.codigo,
+              comprobanteNumero: saleRecord.numero || ''
+            })
+          }).catch(() => {});
+        }
 
         if (confirmBtn) confirmBtn.disabled = false;
         document.getElementById('pos-payment-dialog')?.close();

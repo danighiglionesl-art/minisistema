@@ -11,6 +11,7 @@ import { handleErpDonContador } from "@/lib/erp/handlers/don-contador-handler";
 import { handleErpFeriarte } from "@/lib/erp/handlers/feriarte-handler";
 import { handleErpAlertaHater } from "@/lib/erp/handlers/alertahater-handler";
 import { handleErpInmobiliaria } from "@/lib/erp/handlers/inmobiliaria-handler";
+import { handleErpJuegos } from "@/lib/erp/handlers/juegos-handler";
 import { handleErpLaboratorio } from "@/lib/erp/handlers/laboratorio-handler";
 import { handleErpMateMatica } from "@/lib/erp/handlers/mate-matica-handler";
 import { handleErpReikiOnline } from "@/lib/erp/handlers/reiki-online-handler";
@@ -158,6 +159,10 @@ export async function dispatchErpEndpoint(
       case "club_fidel":
       case "clubfidel":
         res = await handleErpClubFidel(req, tenant);
+        break;
+      case "juegos":
+      case "juegos_sorteos":
+        res = await handleErpJuegos(req, tenant);
         break;
       case "alertahater":
       case "alerta_hater":
