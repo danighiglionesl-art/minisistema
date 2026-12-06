@@ -184,12 +184,6 @@
         '.erp-slots-cabinet{--slot-cell:clamp(130px,17vh,176px);max-width:940px;padding:1.5rem 1.75rem;}' +
         '.erp-slots-cabinet:fullscreen{--slot-cell:clamp(150px,21vh,214px);}' +
       '}' +
-      '.jg-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.75rem;}' +
-      '@media (max-width:900px){.jg-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}' +
-      '@media (max-width:520px){.jg-stats-grid{grid-template-columns:1fr;}}' +
-      '.jg-stat-rect{display:flex;flex-direction:column;justify-content:space-between;gap:0.45rem;min-height:82px;padding:0.9rem 1.1rem;border-radius:10px;background:var(--bg-card);border:1px solid var(--border-subtle);border-left:4px solid var(--slots-accent,#d4a017);box-sizing:border-box;}' +
-      '.jg-stat-rect-lbl{font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);line-height:1.25;}' +
-      '.jg-stat-rect-val{font-size:1.45rem;font-weight:800;line-height:1.1;color:var(--text-primary);font-variant-numeric:tabular-nums;}' +
       '.erp-slots-topbar{width:100%;display:flex;align-items:center;justify-content:flex-end;gap:0.5rem;}' +
       '.erp-slots-cabinet:fullscreen .erp-slots-topbar{position:fixed;top:1rem;right:1.25rem;width:auto;z-index:20;}' +
       '.erp-slots-controls{width:min(100%,calc(var(--slot-cell) * 3 + 36px));display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;box-sizing:border-box;}' +
@@ -718,10 +712,9 @@
   function renderSlotsView(db, summary, gameKey) {
     injectSlots3x3Styles();
     var activeKey = gameKey || 'slots';
-    var accent = getAccentColor();
     var game = (db.juegos && db.juegos[activeKey]) || db.juegos.slots;
+    var gameTitle = (game && game.nombre) || (activeKey === 'truco' ? 'Truco' : 'Slots');
     var isCurrent = db.juegoVigente === activeKey;
-    var isTruco = activeKey === 'truco';
     var stats = computeLocalCycleStats(game);
     var isPreset = CYCLE_PRESETS.indexOf(stats.jugadasPorCiclo) >= 0;
     var rawPremios = Array.isArray(game.premios) ? game.premios : [];
@@ -769,75 +762,94 @@
       return '<option value="' + val + '"' + (isPreset && stats.jugadasPorCiclo === val ? ' selected' : '') + '>' + fmtInt(val) + ' jugadas</option>';
     }).join('') + '<option value="custom"' + (!isPreset ? ' selected' : '') + '>Personalizado</option>';
 
+    var nextCode = esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0');
+
     return (
-      '<div style="display:flex;flex-direction:column;gap:1rem;">' +
-        '<div style="background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:1rem;">' +
-          '<form id="jg-slots-cfg-form" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:0.75rem;align-items:end;">' +
-            '<div>' +
-              '<label class="form-label" for="jg-cfg-activo">Estado General</label>' +
-              '<select id="jg-cfg-activo" class="form-select" style="height:40px;">' +
-                '<option value="1"' + (db.activo ? ' selected' : '') + '>Activo</option>' +
-                '<option value="0"' + (!db.activo ? ' selected' : '') + '>Pausado</option>' +
-              '</select>' +
-            '</div>' +
-            '<div>' +
-              '<label class="form-label" for="jg-cfg-ciclo-preset">Jugadas por Ciclo</label>' +
-              '<select id="jg-cfg-ciclo-preset" class="form-select" style="height:40px;">' + presetOptionsHtml + '</select>' +
-            '</div>' +
-            '<div id="jg-cfg-ciclo-custom-wrap"' + (isPreset ? ' hidden' : '') + '>' +
-              '<label class="form-label" for="jg-cfg-ciclo-custom">Cantidad Personalizada</label>' +
-              '<input type="number" id="jg-cfg-ciclo-custom" class="form-input" min="10" max="1000000" value="' + esc(stats.jugadasPorCiclo) + '" style="height:40px;">' +
-            '</div>' +
-            '<div>' +
-              '<label class="form-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
-              '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="height:40px;">' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">' +
-              '<button type="submit" class="btn-primary" style="width:100%;height:40px;justify-content:center;">' + (isCurrent ? '✓ Vigente · Guardar' : 'Activar como Vigente') + '</button>' +
-              '<button type="button" class="btn-secondary" id="btn-jg-play-from-slots" style="width:100%;height:40px;justify-content:center;">▶ Jugar Ahora</button>' +
-            '</div>' +
-          '</form>' +
+      '<div class="section-header-card">' +
+        '<div><h2>' + esc(gameTitle) + '</h2></div>' +
+        '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">' +
+          '<button type="button" id="btn-jg-play-from-slots" class="btn-secondary" style="width:auto;">▶ Jugar Ahora</button>' +
+          '<button type="button" id="btn-jg-reset-slots" class="btn-secondary" style="width:auto;">Reiniciar Ciclo</button>' +
+          '<button type="button" id="btn-jg-new-premio" class="btn-primary" style="width:auto;">+ Nuevo Premio</button>' +
         '</div>' +
+      '</div>' +
 
-        '<div class="jg-stats-grid" style="--slots-accent:' + accent + ';">' +
-          '<div class="jg-stat-rect"><span class="jg-stat-rect-lbl">Ciclo #' + stats.cicloNumero + '</span><strong class="jg-stat-rect-val">' + fmtInt(stats.jugadasEnCiclo) + ' / ' + fmtInt(stats.jugadasPorCiclo) + '</strong></div>' +
-          '<div class="jg-stat-rect"><span class="jg-stat-rect-lbl">Premios Restantes</span><strong class="jg-stat-rect-val">' + fmtInt(stats.premiosRestantesCiclo) + ' / ' + fmtInt(stats.premiosAsignadosCiclo) + '</strong></div>' +
-          '<div class="jg-stat-rect"><span class="jg-stat-rect-lbl">Siga Participando</span><strong class="jg-stat-rect-val">' + fmtInt(stats.sigaRestantesCiclo) + ' / ' + fmtInt(stats.sigaAsignadasCiclo) + '</strong></div>' +
-          '<div class="jg-stat-rect"><span class="jg-stat-rect-lbl">Códigos (Pend. / Canj.)</span><strong class="jg-stat-rect-val">' + fmtInt(summary?.pendientes || 0) + ' / ' + fmtInt(summary?.canjeados || 0) + '</strong></div>' +
+      '<div class="kpi-strip">' +
+        '<div class="kpi-box kpi-box--gold">' +
+          '<span class="kpi-label">Ciclo #' + stats.cicloNumero + '</span>' +
+          '<strong class="kpi-value">' + fmtInt(stats.jugadasEnCiclo) + ' / ' + fmtInt(stats.jugadasPorCiclo) + '</strong>' +
+          '<span class="kpi-sub">Histórico: ' + fmtInt(game.totalParticipantes || 0) + ' jugadas</span>' +
         '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Premios Restantes</span>' +
+          '<strong class="kpi-value">' + fmtInt(stats.premiosRestantesCiclo) + ' / ' + fmtInt(stats.premiosAsignadosCiclo) + '</strong>' +
+          '<span class="kpi-sub">Disponibles en el ciclo actual</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Siga Participando</span>' +
+          '<strong class="kpi-value">' + fmtInt(stats.sigaRestantesCiclo) + ' / ' + fmtInt(stats.sigaAsignadasCiclo) + '</strong>' +
+          '<span class="kpi-sub">Resto automático del ciclo</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Códigos (Pend. / Canj.)</span>' +
+          '<strong class="kpi-value">' + fmtInt(summary?.pendientes || 0) + ' / ' + fmtInt(summary?.canjeados || 0) + '</strong>' +
+          '<span class="kpi-sub">Próximo: ' + nextCode + '</span>' +
+        '</div>' +
+      '</div>' +
 
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">' +
-          (isTruco
-            ? '<div style="width:100%;font-size:0.95rem;font-weight:900;color:var(--text-primary);">Premios Aleatorios · Truco</div>'
-            : '') +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;width:min(100%, 380px);">' +
-            '<button type="button" class="btn-primary" id="btn-jg-new-premio" style="width:100%;height:40px;justify-content:center;white-space:nowrap;">+ Nuevo Premio</button>' +
-            '<button type="button" class="btn-secondary" id="btn-jg-reset-slots" style="width:100%;height:40px;justify-content:center;white-space:nowrap;">Reiniciar Ciclo</button>' +
-          '</div>' +
-          '<span style="font-size:0.82rem;color:var(--text-muted);">Próximo código: <strong>' + esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0') + '</strong> · Histórico: <strong>' + fmtInt(game.totalParticipantes || 0) + '</strong></span>' +
+      '<form id="jg-slots-cfg-form" class="catalog-toolbar" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">' +
+        '<div class="toolbar-filter">' +
+          '<label class="toolbar-label" for="jg-cfg-activo">Estado General</label>' +
+          '<select id="jg-cfg-activo" class="form-select">' +
+            '<option value="1"' + (db.activo ? ' selected' : '') + '>Activo</option>' +
+            '<option value="0"' + (!db.activo ? ' selected' : '') + '>Pausado</option>' +
+          '</select>' +
         '</div>' +
+        '<div class="toolbar-filter">' +
+          '<label class="toolbar-label" for="jg-cfg-ciclo-preset">Jugadas por Ciclo</label>' +
+          '<select id="jg-cfg-ciclo-preset" class="form-select">' + presetOptionsHtml + '</select>' +
+        '</div>' +
+        '<div class="toolbar-filter" id="jg-cfg-ciclo-custom-wrap"' + (isPreset ? ' hidden' : '') + '>' +
+          '<label class="toolbar-label" for="jg-cfg-ciclo-custom">Cantidad Personalizada</label>' +
+          '<input type="number" id="jg-cfg-ciclo-custom" class="form-input" min="10" max="1000000" value="' + esc(stats.jugadasPorCiclo) + '">' +
+        '</div>' +
+        '<div class="toolbar-filter">' +
+          '<label class="toolbar-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
+          '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '">' +
+        '</div>' +
+        '<div class="toolbar-cta">' +
+          '<button type="submit" class="btn-primary btn-new-art" style="width:100%;justify-content:center;">' + (isCurrent ? '✓ Vigente · Guardar' : 'Activar como Vigente') + '</button>' +
+        '</div>' +
+      '</form>' +
 
-        '<div class="table-wrapper">' +
-          '<table class="catalog-table">' +
-            '<thead><tr>' +
-              '<th>Premio</th>' +
-              '<th>Tipo</th>' +
-              '<th>Beneficio</th>' +
-              '<th style="text-align:right;">En Ciclo</th>' +
-              '<th style="text-align:right;">%</th>' +
-              '<th style="text-align:right;">Restantes</th>' +
-              '<th>Estado</th>' +
-              '<th style="text-align:center;">Acciones</th>' +
-            '</tr></thead>' +
-            '<tbody>' + rowsHtml + '</tbody>' +
-          '</table>' +
-        '</div>' +
+      '<div class="table-wrapper">' +
+        '<table class="catalog-table">' +
+          '<thead><tr>' +
+            '<th>Premio</th>' +
+            '<th>Tipo</th>' +
+            '<th>Beneficio</th>' +
+            '<th style="text-align:right;">En Ciclo</th>' +
+            '<th style="text-align:right;">%</th>' +
+            '<th style="text-align:right;">Restantes</th>' +
+            '<th>Estado</th>' +
+            '<th style="text-align:center;">Acciones</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
       '</div>'
     );
   }
 
   function renderCodigosView(db) {
     var list = Array.isArray(db.codigos) ? db.codigos : [];
+    var realList = list.filter(function (c) { return !c.esDemo; });
+    var kPend = 0, kCanj = 0, kOtros = 0;
+    realList.forEach(function (c) {
+      if (c.estado === 'PENDIENTE') kPend++;
+      else if (c.estado === 'CANJEADO') kCanj++;
+      else kOtros++;
+    });
+
     var q = String(JSTATE.codeSearch || '').trim().toUpperCase();
     var filtered = list.filter(function (c) {
       if (JSTATE.codeFilter !== 'ALL' && c.estado !== JSTATE.codeFilter) return false;
@@ -880,34 +892,68 @@
         }).join('');
 
     return (
-      '<div style="display:flex;flex-direction:column;gap:0.9rem;">' +
+      '<div class="section-header-card">' +
+        '<div><h2>Códigos y Canjes</h2></div>' +
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">' +
-          '<input type="search" id="jg-code-search" class="form-input" placeholder="Buscar código (SL-0001, TR-0001), DNI, cliente o premio..." value="' + esc(JSTATE.codeSearch) + '" style="flex:1 1 260px;height:40px;">' +
-          '<select id="jg-code-filter" class="form-select" style="width:190px;height:40px;">' +
+          '<button type="button" id="btn-jg-refresh-codes" class="btn-secondary" style="width:auto;">Actualizar</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="kpi-strip">' +
+        '<div class="kpi-box kpi-box--gold">' +
+          '<span class="kpi-label">Total Emitidos</span>' +
+          '<strong class="kpi-value">' + fmtInt(realList.length) + '</strong>' +
+          '<span class="kpi-sub">Premios registrados</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Pendientes</span>' +
+          '<strong class="kpi-value">' + fmtInt(kPend) + '</strong>' +
+          '<span class="kpi-sub">Disponibles para canje</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Canjeados</span>' +
+          '<strong class="kpi-value">' + fmtInt(kCanj) + '</strong>' +
+          '<span class="kpi-sub">Aplicados en caja</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Vencidos / Anulados</span>' +
+          '<strong class="kpi-value">' + fmtInt(kOtros) + '</strong>' +
+          '<span class="kpi-sub">Fuera de vigencia</span>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="catalog-toolbar" style="grid-template-columns:2fr 1fr;">' +
+        '<div class="toolbar-search">' +
+          '<label for="jg-code-search" class="toolbar-label">Buscar por Código, DNI, Cliente o Premio</label>' +
+          '<input type="search" id="jg-code-search" class="form-input" placeholder="Ej: SL-0001, TR-0001, DNI o cliente..." value="' + esc(JSTATE.codeSearch) + '">' +
+        '</div>' +
+        '<div class="toolbar-filter">' +
+          '<label for="jg-code-filter" class="toolbar-label">Estado del Código</label>' +
+          '<select id="jg-code-filter" class="form-select">' +
             '<option value="ALL"' + (JSTATE.codeFilter === 'ALL' ? ' selected' : '') + '>Todos los estados</option>' +
             '<option value="PENDIENTE"' + (JSTATE.codeFilter === 'PENDIENTE' ? ' selected' : '') + '>Pendientes</option>' +
             '<option value="CANJEADO"' + (JSTATE.codeFilter === 'CANJEADO' ? ' selected' : '') + '>Canjeados</option>' +
             '<option value="VENCIDO"' + (JSTATE.codeFilter === 'VENCIDO' ? ' selected' : '') + '>Vencidos</option>' +
             '<option value="ANULADO"' + (JSTATE.codeFilter === 'ANULADO' ? ' selected' : '') + '>Anulados</option>' +
           '</select>' +
-          '<button type="button" class="btn-secondary" id="btn-jg-refresh-codes" style="height:40px;padding:0 1rem;">Actualizar</button>' +
         '</div>' +
-        '<div class="table-wrapper">' +
-          '<table class="catalog-table">' +
-            '<thead><tr>' +
-              '<th>Código</th>' +
-              '<th>Juego</th>' +
-              '<th>Premio</th>' +
-              '<th>DNI / Cliente</th>' +
-              '<th>Web</th>' +
-              '<th>Emitido / Vence</th>' +
-              '<th>Estado</th>' +
-              '<th>Comprobante</th>' +
-              '<th style="text-align:center;">Acción</th>' +
-            '</tr></thead>' +
-            '<tbody>' + rowsHtml + '</tbody>' +
-          '</table>' +
-        '</div>' +
+      '</div>' +
+
+      '<div class="table-wrapper">' +
+        '<table class="catalog-table">' +
+          '<thead><tr>' +
+            '<th>Código</th>' +
+            '<th>Juego</th>' +
+            '<th>Premio</th>' +
+            '<th>DNI / Cliente</th>' +
+            '<th>Web</th>' +
+            '<th>Emitido / Vence</th>' +
+            '<th>Estado</th>' +
+            '<th>Comprobante</th>' +
+            '<th style="text-align:center;">Acción</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
       '</div>'
     );
   }
@@ -917,10 +963,11 @@
     var title = game ? game.nombre : (gameKey === 'ruleta' ? 'Rueda de la Fortuna' : 'Bingo');
     var pfx = game ? game.prefijoCodigo : (gameKey === 'ruleta' ? 'RF' : 'BG');
     return (
-      '<div style="background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:14px;padding:2rem;text-align:center;max-width:540px;margin:1rem auto;">' +
-        '<h3 style="margin:0 0 0.5rem;">' + esc(title) + '</h3>' +
-        '<div style="color:var(--text-muted);font-size:0.9rem;">Próximamente disponible · Prefijo reservado: <strong>' + esc(pfx) + '-0001</strong></div>' +
-      '</div>'
+      '<div class="section-header-card">' +
+        '<div><h2>' + esc(title) + '</h2></div>' +
+        '<div style="font-size:0.85rem;color:var(--text-muted);">Prefijo reservado: <strong>' + esc(pfx) + '-0001</strong></div>' +
+      '</div>' +
+      '<div class="table-wrapper" style="padding:2rem;text-align:center;color:var(--text-muted);">Próximamente disponible.</div>'
     );
   }
 
