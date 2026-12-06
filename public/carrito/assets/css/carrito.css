@@ -6144,6 +6144,22 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   --nx-slot-cell: clamp(92px, 15.5vh, 148px);
 }
 
+@media (min-width: 900px) {
+  .nx-slots-machine {
+    --nx-slot-cell: clamp(130px, 17vh, 176px);
+    width: min(100%, 880px);
+    margin: 0 auto;
+    padding: 1.5rem 1.35rem;
+  }
+
+  .nx-juegos-stage:fullscreen .nx-slots-machine,
+  .nx-juegos-stage.is-juegos-fullscreen .nx-slots-machine {
+    width: min(100%, 960px);
+    --nx-slot-cell: clamp(150px, 21vh, 214px);
+    padding: clamp(1.25rem, 2.5vw, 2.25rem);
+  }
+}
+
 .nx-slots-dni-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
