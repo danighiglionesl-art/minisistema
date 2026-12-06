@@ -143,6 +143,10 @@
   const showToast = (msg) => {
     const toast = document.getElementById('store-toast');
     if (!toast) return;
+    const hostParent = document.fullscreenElement || document.body;
+    if (toast.parentNode !== hostParent) {
+      hostParent.appendChild(toast);
+    }
     toast.textContent = msg;
     toast.hidden = false;
     clearTimeout(showToast._timer);
@@ -5303,7 +5307,6 @@
   const handleSlotsSpin = async () => {
     if (juegosState.spinning) return;
     const spinBtn = document.getElementById('nx-slots-spin-btn');
-    const resultEl = document.getElementById('nx-slots-result');
     const dniInp = document.getElementById('nx-slots-dni-input');
     const isKiosk = isJuegosSalonMode();
 
@@ -5312,11 +5315,7 @@
       ? cleanJuegosDni(dniInp?.value || '')
       : (cleanJuegosDni(cli.nroDoc || cli.nd || '') || cleanJuegosDni(dniInp?.value || ''));
     if (!dniToPlay || dniToPlay.length < 6) {
-      if (resultEl) {
-        resultEl.hidden = false;
-        resultEl.classList.remove('is-win');
-        resultEl.innerHTML = '<strong>Ingresá tu número de documento (DNI) para participar.</strong>';
-      }
+      showToast('Ingresá tu número de documento (DNI) para participar.');
       dniInp?.focus();
       return;
     }
@@ -5325,10 +5324,6 @@
     if (spinBtn) {
       spinBtn.disabled = true;
       spinBtn.textContent = 'GIRANDO...';
-    }
-    if (resultEl) {
-      resultEl.hidden = true;
-      resultEl.classList.remove('is-win');
     }
     document.getElementById('nx-slots-payline')?.classList.remove('is-win');
 
@@ -5357,11 +5352,7 @@
 
     if (!respData || !respData.ok) {
       juegosState.spinning = false;
-      if (resultEl) {
-        resultEl.hidden = false;
-        resultEl.classList.remove('is-win');
-        resultEl.innerHTML = `<strong>${escapeHtml(respData?.message || 'No se pudo completar la jugada.')}</strong>`;
-      }
+      showToast(respData?.message || 'No se pudo completar la jugada.');
       if (juegosState.data && respData?.limitReached && !isKiosk) {
         juegosState.data.jugadasRestantesHoy = 0;
       }
@@ -5470,12 +5461,7 @@
     };
 
     if (respData.won && respData.codigoRecord) {
-      if (resultEl) resultEl.hidden = true;
       openNxWinnerPopup(respData);
-    } else if (resultEl) {
-      resultEl.hidden = false;
-      resultEl.classList.remove('is-win');
-      resultEl.innerHTML = `<strong style="font-size:1rem;">Siga Participando</strong>`;
     }
 
     if (isKiosk && dniInp) {

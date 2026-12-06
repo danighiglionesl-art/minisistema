@@ -116,13 +116,16 @@
   }
 
   function showToast(msg, isErr) {
+    var hostParent = document.fullscreenElement || document.body;
     var el = document.getElementById('ms-juegos-toast');
     if (!el) {
       el = document.createElement('div');
       el.id = 'ms-juegos-toast';
       el.style.cssText =
         'position:fixed;bottom:1.25rem;right:1.25rem;z-index:99999;padding:0.75rem 1.15rem;border-radius:10px;font-weight:700;font-size:0.86rem;box-shadow:0 10px 28px rgba(0,0,0,0.22);max-width:440px;transition:opacity 0.2s;';
-      document.body.appendChild(el);
+    }
+    if (el.parentNode !== hostParent) {
+      hostParent.appendChild(el);
     }
     var base = isBaseTenant();
     el.style.background = isErr ? '#dc2626' : (base ? '#112D3A' : 'var(--bg-card, #18181b)');
@@ -569,8 +572,7 @@
 
         '<div class="erp-slots-controls">' +
           '<div class="erp-slots-controls-field">' +
-            '<label for="erp-slots-dni-input" style="font-size:0.78rem;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:var(--slots-accent,#d4a017);padding-left:0.15rem;">N° DE DOCUMENTO (DNI)</label>' +
-            '<input type="text" id="erp-slots-dni-input" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 0.75rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.1rem;font-weight:900;letter-spacing:0.05em;text-align:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
+            '<input type="text" id="erp-slots-dni-input" aria-label="Número de documento (DNI)" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 0.75rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.1rem;font-weight:900;letter-spacing:0.05em;text-align:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
           '</div>' +
           '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:100%;height:54px;min-height:54px;padding:0 0.75rem;border-radius:12px;font-size:1rem;font-weight:900;white-space:nowrap;justify-content:center;box-sizing:border-box;">JUGAR AHORA</button>' +
         '</div>' +
@@ -583,8 +585,6 @@
             '<div class="erp-slots-col" id="erp-slot-col-2"><div class="erp-slots-strip" id="erp-slot-strip-2"></div></div>' +
           '</div>' +
         '</div>' +
-
-        '<div id="erp-slots-result" hidden style="width:min(100%,calc(var(--slot-cell) * 3 + 36px));padding:1rem 1.15rem;border-radius:12px;text-align:center;border:1.5px solid var(--border-subtle);box-sizing:border-box;"></div>' +
       '</div>'
     );
   }
@@ -1176,7 +1176,6 @@
 
       var dniInp = body.querySelector('#erp-slots-dni-input');
       var spinBtn = body.querySelector('#btn-erp-slots-spin');
-      var resBox = body.querySelector('#erp-slots-result');
 
       var triggerSpin = async function () {
         if (JSTATE.spinning) return;
@@ -1189,7 +1188,6 @@
         JSTATE.spinning = true;
         spinBtn.disabled = true;
         spinBtn.textContent = 'GIRANDO...';
-        if (resBox) resBox.hidden = true;
         var payline = document.getElementById('erp-slots-payline');
         if (payline) payline.classList.remove('is-win');
 
@@ -1207,12 +1205,7 @@
             dniInp.value = '';
             dniInp.focus();
           }
-          if (resBox) {
-            resBox.hidden = false;
-            resBox.style.borderColor = '#ef4444';
-            resBox.style.background = 'rgba(239,68,68,0.1)';
-            resBox.innerHTML = '<strong>' + esc((resp && resp.message) || 'No se pudo completar la jugada.') + '</strong>';
-          }
+          showToast((resp && resp.message) || 'No se pudo completar la jugada.', true);
           return;
         }
 
@@ -1228,15 +1221,9 @@
         }
 
         if (resp.won && resp.codigoRecord) {
-          if (resBox) resBox.hidden = true;
           openWinnerPopup(resp, function () {
             if (dniInp) dniInp.focus();
           });
-        } else if (resBox) {
-          resBox.hidden = false;
-          resBox.style.borderColor = 'var(--border-subtle)';
-          resBox.style.background = 'var(--bg-elevated)';
-          resBox.innerHTML = '<strong style="font-size:1.05rem;">Siga Participando</strong>';
         }
       };
 
