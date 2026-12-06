@@ -1752,6 +1752,13 @@
                 </div>
               </div>
 
+              <div class="fact-field-row">
+                <label for="fact-grupo-afinidad" class="fact-lbl">Afinidad</label>
+                <select id="fact-grupo-afinidad" name="grupo_afinidad" class="form-select fact-control" title="Grupo de Afinidad por persona (no acumulativo entre grupos ni con productos en oferta)">
+                  <option value="">Sin Grupo de Afinidad</option>
+                </select>
+              </div>
+
               <input type="hidden" id="fact-cli-calle" name="cliente_calle" value="">
               <input type="hidden" id="fact-cli-localidad-ocasional" value="">
               <input type="hidden" id="fact-cli-nro" name="cliente_nro" value="">
@@ -1830,13 +1837,6 @@
                 <select id="pos-medio-pago" name="forma_pago" class="form-select fact-control" disabled aria-disabled="true" title="Este cliente no tiene Cuenta Corriente habilitada en el módulo de Clientes (solo Contado)">
                   <option value="Contado" selected>Contado</option>
                   <option value="Cuenta Corriente" disabled hidden>Cuenta Corriente</option>
-                </select>
-              </div>
-
-              <div class="fact-field-row">
-                <label for="fact-grupo-afinidad" class="fact-lbl">Afinidad</label>
-                <select id="fact-grupo-afinidad" name="grupo_afinidad" class="form-select fact-control" title="Grupo de Afinidad por persona (no acumulativo entre grupos ni con productos en oferta)">
-                  <option value="">Sin Grupo de Afinidad</option>
                 </select>
               </div>
 
