@@ -40,7 +40,7 @@ const erpClubFidelBadgeSvg = (size = 18) =>
 const ALL_SYSTEM_MODULES = [
   {
     key: 'facturacion',
-    label: 'Facturación Electrónica ARCA (Cajas)',
+    label: 'Facturación Electrónica (Cajas)',
     sections: ['sec-menu-facturacion', 'sec-submenu-caja', 'sec-caja-recibo-pago', 'sec-caja-apertura', 'sec-caja-retiro', 'sec-caja-facturador-movil', 'sec-club-previo', 'sec-caja-pos', 'sec-comprobantes-emitidos', 'sec-admin-comprobantes'],
     submodules: [
       { key: 'facturacion:caja1', label: 'Caja 1', selector: '#sec-menu-facturacion [data-open-caja="caja1"]', sections: [] },
@@ -52,14 +52,14 @@ const ALL_SYSTEM_MODULES = [
       { key: 'facturacion:retiro', label: 'Retiro de Caja', selector: '#card-sub-caja-retiro', sections: ['sec-caja-retiro'] },
       { key: 'facturacion:cierre', label: 'Cierre de Caja', selector: '#card-sub-caja-cierre', sections: [] },
       { key: 'facturacion:movil', label: 'Facturador Móvil', selector: '#card-sub-caja-facturador-movil', sections: ['sec-caja-facturador-movil'] },
-      { key: 'facturacion:comprobantes', label: 'Comprobantes Emitidos', selector: '#sec-menu-facturacion [data-open-section="sec-comprobantes-emitidos"], #card-sub-caja-comprobantes-emitidos', sections: ['sec-comprobantes-emitidos'] },
+      { key: 'facturacion:comprobantes', label: 'Comprobantes Emitidos', selector: '#sec-menu-facturacion [data-open-section="sec-comprobantes-emitidos"]', sections: ['sec-comprobantes-emitidos'] },
       { key: 'facturacion:admin_arca', label: 'Administración Comprobantes ARCA', selector: '#sec-menu-facturacion [data-open-section="sec-admin-comprobantes"]', sections: ['sec-admin-comprobantes'] }
     ]
   },
   {
     key: 'articulos',
     label: 'Artículos, Stock y Precios',
-    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-menu-factura-proveedor', 'sec-factura-proveedor-stock', 'sec-factura-proveedor', 'sec-factura-carga-rapida', 'sec-control-stock', 'sec-stock-negativo', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm', 'sec-pedidos-proveedores', 'sec-stock-valorizado'],
+    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-control-stock', 'sec-stock-negativo', 'sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'],
     submodules: [
       { key: 'articulos:listado', label: 'Artículos, Precios y Stock', selector: '#sec-menu-articulos [data-open-section="sec-articulos"]', sections: ['sec-articulos'] },
       { key: 'articulos:nuevo', label: 'Nuevo Artículo', selector: '#card-new-article', sections: [] },
@@ -67,13 +67,11 @@ const ALL_SYSTEM_MODULES = [
       { key: 'articulos:config_precios', label: 'Configuraciones de Precios', selector: '#sec-menu-articulos [data-open-section="sec-config-precios"]', sections: ['sec-config-precios'] },
       { key: 'articulos:abm_marcas', label: 'ABM Marca', selector: '#sec-menu-articulos [data-open-section="sec-abm-marcas"]', sections: ['sec-abm-marcas'] },
       { key: 'articulos:abm_rubros', label: 'ABM Rubro', selector: '#sec-menu-articulos [data-open-section="sec-abm-rubros"]', sections: ['sec-abm-rubros'] },
-      { key: 'articulos:factura_prov', label: 'Factura Proveedor PDF/JPG', selector: '#sec-menu-articulos [data-open-section="sec-menu-factura-proveedor"]', sections: ['sec-menu-factura-proveedor', 'sec-factura-proveedor-stock', 'sec-factura-proveedor'] },
-      { key: 'articulos:carga_rapida', label: 'Factura carga rápida', selector: '#sec-menu-articulos [data-open-section="sec-factura-carga-rapida"]', sections: ['sec-factura-carga-rapida'] },
       { key: 'articulos:control_stock', label: 'Control de Stock', selector: '#sec-menu-articulos [data-open-section="sec-control-stock"]', sections: ['sec-control-stock'] },
       { key: 'articulos:stock_negativo', label: 'Stock Negativo', selector: '#sec-menu-articulos [data-open-section="sec-stock-negativo"]', sections: ['sec-stock-negativo'] },
+      { key: 'articulos:actualizacion_masiva', label: 'Actualización Masiva', selector: '#sec-menu-articulos [data-open-section="sec-menu-actualizacion-masiva"]', sections: ['sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos'] },
       { key: 'articulos:precios_gondola', label: 'Precios en Góndola', selector: '#sec-menu-articulos [data-open-section="sec-precios-gondola"]', sections: ['sec-precios-gondola'] },
-      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm'] },
-      { key: 'articulos:pedidos', label: 'Pedidos a Proveedores', selector: '#sec-menu-articulos [data-open-section="sec-pedidos-proveedores"]', sections: ['sec-pedidos-proveedores'] }
+      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'] }
     ]
   },
   {
@@ -83,30 +81,27 @@ const ALL_SYSTEM_MODULES = [
     submodules: [
       { key: 'clientes:padron', label: 'Padrón de Clientes', selector: '#sec-menu-clientes [data-open-section="sec-clientes"]', sections: ['sec-clientes'] },
       { key: 'clientes:nuevo', label: 'Nuevo Cliente', selector: '#card-new-client', sections: [] },
-      { key: 'clientes:ctacte', label: 'Cuentas Corrientes y Saldos', selector: '#sec-menu-clientes [data-open-section="sec-cuentas-corrientes"]', sections: ['sec-cuentas-corrientes'] },
+      { key: 'clientes:ctacte', label: 'Cuenta Corriente Clientes', selector: '#sec-menu-clientes [data-open-section="sec-cuentas-corrientes"]', sections: ['sec-cuentas-corrientes'] },
       { key: 'clientes:detalle_ctacte', label: 'Detalle de Cuentas Corrientes', selector: '#sec-menu-clientes [data-open-section="sec-menu-detalle-ctacte"]', sections: ['sec-menu-detalle-ctacte', 'sec-detalle-ctacte'] }
     ]
   },
   {
     key: 'proveedores',
     label: 'Proveedores y Ventas',
-    sections: ['sec-menu-proveedores', 'sec-proveedores', 'sec-factura-carga-rapida', 'sec-pedidos-proveedores', 'sec-menu-factura-proveedor', 'sec-factura-proveedor-stock', 'sec-factura-proveedor', 'sec-control-stock', 'sec-stock-negativo', 'sec-precios-gondola', 'sec-menu-detalle-ctacte', 'sec-detalle-ctacte'],
+    sections: ['sec-menu-proveedores', 'sec-proveedores', 'sec-cuentas-corrientes', 'sec-menu-factura-proveedor', 'sec-factura-proveedor-stock', 'sec-factura-proveedor', 'sec-factura-carga-rapida', 'sec-pedidos-proveedores', 'sec-menu-detalle-ctacte', 'sec-detalle-ctacte'],
     submodules: [
       { key: 'proveedores:padron', label: 'Padrón de Proveedores', selector: '#sec-menu-proveedores [data-open-section="sec-proveedores"]', sections: ['sec-proveedores'] },
       { key: 'proveedores:nuevo', label: 'Nuevo Proveedor', selector: '#card-new-proveedor', sections: [] },
-      { key: 'proveedores:ctacte', label: 'Cuentas Corrientes Unificadas', selector: '#card-proveedores-ctacte', sections: [] },
+      { key: 'proveedores:ctacte', label: 'Cuenta Corriente Proveedores', selector: '#card-proveedores-ctacte', sections: ['sec-cuentas-corrientes'] },
       { key: 'proveedores:duales', label: 'Clientes que son Proveedores', selector: '#card-proveedores-duales', sections: [] },
       { key: 'proveedores:factura_prov', label: 'Factura Proveedor PDF/JPG', selector: '#sec-menu-proveedores [data-open-section="sec-menu-factura-proveedor"]', sections: ['sec-menu-factura-proveedor', 'sec-factura-proveedor-stock', 'sec-factura-proveedor'] },
       { key: 'proveedores:carga_rapida', label: 'Factura carga rápida', selector: '#sec-menu-proveedores [data-open-section="sec-factura-carga-rapida"]', sections: ['sec-factura-carga-rapida'] },
-      { key: 'proveedores:control_stock', label: 'Control de Stock', selector: '#sec-menu-proveedores [data-open-section="sec-control-stock"]', sections: ['sec-control-stock'] },
-      { key: 'proveedores:stock_negativo', label: 'Stock Negativo', selector: '#sec-menu-proveedores [data-open-section="sec-stock-negativo"]', sections: ['sec-stock-negativo'] },
-      { key: 'proveedores:precios_gondola', label: 'Precios en Góndola', selector: '#sec-menu-proveedores [data-open-section="sec-precios-gondola"]', sections: ['sec-precios-gondola'] },
       { key: 'proveedores:pedidos', label: 'Pedidos a Proveedores', selector: '#sec-menu-proveedores [data-open-section="sec-pedidos-proveedores"]', sections: ['sec-pedidos-proveedores'] }
     ]
   },
   {
     key: 'fondos',
-    label: 'Fondos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Cuentas Bancarias y Stock Valorizado)',
+    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Cuentas Bancarias y Stock Valorizado)',
     sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
     submodules: [
       { key: 'fondos:caja_central', label: 'Recepción de Cajas', selector: '#sec-menu-fondos [data-open-section="sec-caja-central"]', sections: ['sec-caja-central'] },
@@ -120,8 +115,10 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'carrito',
     label: 'Carrito Web',
-    sections: ['sec-menu-carrito', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
+    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-parametros-envios', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
     submodules: [
+      { key: 'carrito:gestion_compras', label: 'Gestión de Compras Web', selector: '#card-carrito-gestion-compras', sections: ['sec-carrito-gestion-compras'] },
+      { key: 'carrito:parametros_envios', label: 'Parámetros de Envíos', selector: '#card-carrito-parametros-envios', sections: ['sec-carrito-parametros-envios'] },
       { key: 'carrito:usuarios', label: 'Usuarios Registrados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-usuarios"]', sections: ['sec-carrito-usuarios'] },
       { key: 'carrito:articulos', label: 'Selección de Artículos Publicados', selector: '#sec-menu-carrito [data-open-section="sec-carrito-articulos"]', sections: ['sec-carrito-articulos'] },
       { key: 'carrito:banners', label: 'Elección de Banner Homepage', selector: '#sec-menu-carrito [data-open-section="sec-carrito-banners"]', sections: ['sec-carrito-banners'] },
@@ -141,6 +138,19 @@ const ALL_SYSTEM_MODULES = [
       { key: 'fidelizacion:config', label: 'Configuración de Reglas', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-config"]', sections: ['sec-fid-config'] },
       { key: 'fidelizacion:config_notif', label: 'Configuración de WhatsApp y Correo Electrónico', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-config-notificaciones"]', sections: ['sec-fid-config-notificaciones'] },
       { key: 'fidelizacion:canjes', label: 'Canjes Efectuados', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-canjes"]', sections: ['sec-fid-canjes'] }
+    ]
+  },
+  {
+    key: 'club_fidel',
+    label: 'Club Fidel',
+    sections: ['sec-menu-clubfidel', 'sec-clubfidel-detail'],
+    submodules: [
+      { key: 'club_fidel:panel', label: 'Panel Comercio y Socios Club Fidel', selector: '', sections: [] },
+      { key: 'club_fidel:emision_pos', label: 'Integración Cajas / Facturación ERP y QR Socio', selector: '', sections: [] },
+      { key: 'club_fidel:programa_campanas', label: 'Motor de Reglas, Multiplicadores y Campañas', selector: '', sections: [] },
+      { key: 'club_fidel:catalogo_ordenes', label: 'Catálogo de Premios y Retiro con QR Único', selector: '', sections: [] },
+      { key: 'club_fidel:puntos_respaldo', label: 'Cuenta de Puntos Comprados y Recarga Automática', selector: '', sections: [] },
+      { key: 'club_fidel:red_abierta', label: 'Participación en Redes Abiertas y Compensación', selector: '', sections: [] }
     ]
   },
   {
@@ -198,6 +208,41 @@ const ALL_SYSTEM_MODULES = [
     ]
   },
   {
+    key: 'historia_clinica',
+    label: 'Historia Clínica',
+    sections: ['sec-menu-gestion-consultorios', 'sec-hc-workspace'],
+    submodules: [
+      { key: 'historia_clinica:fichas', label: 'Fichas Médicas', selector: '', sections: [] },
+      { key: 'historia_clinica:evoluciones', label: 'Evoluciones SOAP', selector: '', sections: [] },
+      { key: 'historia_clinica:estudios', label: 'Estudios Adjuntos', selector: '', sections: [] },
+      { key: 'historia_clinica:recetas', label: 'Recetas Digitales', selector: '', sections: [] }
+    ]
+  },
+  {
+    key: 'laboratorio',
+    label: 'Laboratorio Bioquímico',
+    sections: ['sec-menu-laboratorio', 'sec-laboratorio-workspace'],
+    submodules: [
+      { key: 'laboratorio:ordenes', label: 'Pedidos Médicos y Protocolos', selector: '#sec-menu-laboratorio [data-lab-sub="ordenes"]', sections: [] },
+      { key: 'laboratorio:resultados', label: 'Carga, Validación y Reporte PDF', selector: '#sec-menu-laboratorio [data-lab-sub="resultados"]', sections: [] },
+      { key: 'laboratorio:qr', label: 'Tarjetas QR para Pacientes', selector: '#sec-menu-laboratorio [data-lab-sub="qr"]', sections: [] },
+      { key: 'laboratorio:nomenclador', label: 'ABM Prestaciones y Nomenclador', selector: '#sec-menu-laboratorio [data-lab-sub="nomenclador"]', sections: [] },
+      { key: 'laboratorio:obras_sociales', label: 'Valores por Obra Social', selector: '#sec-menu-laboratorio [data-lab-sub="obras_sociales"]', sections: [] },
+      { key: 'laboratorio:firma', label: 'Firma Digital y Membrete', selector: '#sec-menu-laboratorio [data-lab-sub="firma"]', sections: [] }
+    ]
+  },
+  {
+    key: 'gestion_web',
+    label: 'Gestión Web',
+    sections: ['sec-menu-gestion-web', 'sec-gestion-web-workspace'],
+    submodules: [
+      { key: 'gestion_web:usuarios', label: 'Usuarios Registrados del Portal', selector: '', sections: [] },
+      { key: 'gestion_web:editor', label: 'Editor de Contenidos Web en Vivo', selector: '', sections: [] },
+      { key: 'gestion_web:recetas', label: 'Solicitud y Carga de Recetas Digitales', selector: '', sections: [] },
+      { key: 'gestion_web:profesionales', label: 'Accesos y Perfiles de Profesionales', selector: '', sections: [] }
+    ]
+  },
+  {
     key: 'inmobiliaria',
     label: 'Inmobiliaria',
     sections: ['sec-menu-inmobiliaria', 'sec-inmobiliaria-workspace'],
@@ -225,6 +270,91 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mi_contador:config', label: 'Configuración Fiscal', selector: '#sec-menu-micontador [data-mc-sub="config"]', sections: [] }
     ]
   },
+  {
+    key: 'servicios',
+    label: 'Gestión de Servicios',
+    sections: ['sec-menu-servicios', 'sec-servicios-workspace'],
+    submodules: [
+      { key: 'servicios:panel', label: 'Panel de Servicios', selector: '#sec-menu-servicios [data-srv-sub="panel"]', sections: [] },
+      { key: 'servicios:catalogo', label: 'Catálogo de Servicios', selector: '#sec-menu-servicios [data-srv-sub="catalogo"]', sections: [] },
+      { key: 'servicios:presupuestos', label: 'Presupuestos', selector: '#sec-menu-servicios [data-srv-sub="presupuestos"]', sections: [] },
+      { key: 'servicios:ordenes', label: 'Órdenes de Trabajo', selector: '#sec-menu-servicios [data-srv-sub="ordenes"]', sections: [] },
+      { key: 'servicios:partes', label: 'Partes de Servicio', selector: '#sec-menu-servicios [data-srv-sub="partes"]', sections: [] },
+      { key: 'servicios:documentos', label: 'Documentación Técnica', selector: '#sec-menu-servicios [data-srv-sub="documentos"]', sections: [] },
+      { key: 'servicios:agenda', label: 'Agenda y Personal', selector: '#sec-menu-servicios [data-srv-sub="agenda"]', sections: [] },
+      { key: 'servicios:abonos', label: 'Abonos Recurrentes', selector: '#sec-menu-servicios [data-srv-sub="abonos"]', sections: [] },
+      { key: 'servicios:informes', label: 'Informes de Servicios', selector: '#sec-menu-servicios [data-srv-sub="informes"]', sections: [] }
+    ]
+  },
+  {
+    key: 'academias',
+    label: 'Gestión de Academias',
+    sections: ['sec-menu-academias', 'sec-academias-workspace'],
+    submodules: [
+      { key: 'academias:panel', label: 'Tablero y Resumen General', selector: '#sec-menu-academias [data-ac-sub="panel"]', sections: [] },
+      { key: 'academias:inscripciones', label: 'Inscripciones y Base General', selector: '#sec-menu-academias [data-ac-sub="inscripciones"]', sections: [] },
+      { key: 'academias:cursos', label: 'Cursos, Comisiones y Horarios', selector: '#sec-menu-academias [data-ac-sub="cursos"]', sections: [] },
+      { key: 'academias:asistencias', label: 'Planilla de Asistencias', selector: '#sec-menu-academias [data-ac-sub="asistencias"]', sections: [] },
+      { key: 'academias:cuotas', label: 'Control de Cuotas y Cobranzas', selector: '#sec-menu-academias [data-ac-sub="cuotas"]', sections: [] },
+      { key: 'academias:aula_virtual', label: 'Aula Virtual y Clases Online', selector: '#sec-menu-academias [data-ac-sub="aula_virtual"]', sections: [] },
+      { key: 'academias:docentes', label: 'Docentes y Liquidaciones', selector: '#sec-menu-academias [data-ac-sub="docentes"]', sections: [] },
+      { key: 'academias:certificados', label: 'Certificados y Diplomas', selector: '#sec-menu-academias [data-ac-sub="certificados"]', sections: [] },
+      { key: 'academias:config', label: 'Configuración, Opcionales y Portal', selector: '#sec-menu-academias [data-ac-sub="config"]', sections: [] }
+    ]
+  },
+  {
+    key: 'minisistema_medida',
+    label: 'MiniSistemas a Medida',
+    adminOnlyBase: true,
+    sections: ['sec-menu-minisistemas-medida', 'sec-minisistemas-medida-detail'],
+    submodules: [
+      { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica', selector: '', sections: [] }
+    ]
+  },
+  {
+    key: 'mega_sistemas',
+    label: 'Mega Sistemas',
+    adminOnlyBase: true,
+    sections: [
+      'sec-menu-megasistemas',
+      'sec-menu-reikionline',
+      'sec-reikionline-detail',
+      'sec-menu-feriarte',
+      'sec-feriarte-detail',
+      'sec-menu-doncontador',
+      'sec-doncontador-detail',
+      'sec-menu-bibliotecaroncedo',
+      'sec-bibliotecaroncedo-detail',
+      'sec-menu-appcadi',
+      'sec-appcadi-detail',
+      'sec-menu-campo-directo',
+      'sec-campo-directo-workspace',
+      'sec-menu-alertahater',
+      'sec-alertahater-detail',
+      'sec-menu-clubfidel',
+      'sec-clubfidel-detail'
+    ],
+    submodules: [
+      { key: 'mega_sistemas:reikionline', label: 'ReikiOnLine', selector: '#ms-megasistemas-grid [data-mega-sub="reikionline"]', sections: ['sec-menu-reikionline', 'sec-reikionline-detail'] },
+      { key: 'mega_sistemas:feriarte', label: 'FeriARTE', selector: '#ms-megasistemas-grid [data-mega-sub="feriarte"]', sections: ['sec-menu-feriarte', 'sec-feriarte-detail'] },
+      { key: 'mega_sistemas:doncontador', label: 'Don Contador', selector: '#ms-megasistemas-grid [data-mega-sub="doncontador"]', sections: ['sec-menu-doncontador', 'sec-doncontador-detail'] },
+      { key: 'mega_sistemas:bibliotecaroncedo', label: 'Biblioteca Roncedo', selector: '#ms-megasistemas-grid [data-mega-sub="bibliotecaroncedo"]', sections: ['sec-menu-bibliotecaroncedo', 'sec-bibliotecaroncedo-detail'] },
+      { key: 'mega_sistemas:appcadi', label: 'AppCadi', selector: '#ms-megasistemas-grid [data-mega-sub="appcadi"]', sections: ['sec-menu-appcadi', 'sec-appcadi-detail'] },
+      { key: 'mega_sistemas:campodirecto', label: 'Campo Directo', selector: '#ms-megasistemas-grid [data-mega-sub="campodirecto"]', sections: ['sec-menu-campo-directo', 'sec-campo-directo-workspace'] },
+      { key: 'mega_sistemas:alertahater', label: 'ALERTAhater', selector: '#ms-megasistemas-grid [data-mega-sub="alertahater"]', sections: ['sec-menu-alertahater', 'sec-alertahater-detail'] },
+      { key: 'mega_sistemas:clubfidel', label: 'Club Fidel', selector: '#ms-megasistemas-grid [data-mega-sub="clubfidel"]', sections: ['sec-menu-clubfidel', 'sec-clubfidel-detail'] }
+    ]
+  },
+  {
+    key: 'crm',
+    label: 'CRM · Reporte de Mejoras',
+    sections: ['sec-crm'],
+    submodules: [
+      { key: 'crm:bandeja', label: 'Bandeja Global de Tickets', selector: '', sections: [] },
+      { key: 'crm:gestion', label: 'Gestión de Estados y Respuestas', selector: '', sections: [] },
+      { key: 'crm:eliminar', label: 'Eliminar Tickets', selector: '', sections: [] }
+    ]
+  },
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
@@ -243,33 +373,44 @@ const DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES.flatMap((m) => [
   ...(Array.isArray(m.submodules) ? m.submodules.map((s) => s.key) : [])
 ]);
 
+const STANDARD_DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES
+  .filter((m) => !m.adminOnlyBase)
+  .flatMap((m) => [
+    m.key,
+    ...(Array.isArray(m.submodules) ? m.submodules.map((s) => s.key) : [])
+  ]);
+
 function normalizeErpUserRole(role, username = '') {
-  const uKey = String(username || '').toLowerCase();
-  if (uKey === PRIMARY_ADMIN_USER || uKey === 'danielg') return 'Administrador General';
+  const uKey = String(username || '').trim().toLowerCase();
+  if (uKey === 'danielg') return 'Administrador General';
   const r = String(role || '').trim().toLowerCase();
-  if (r === 'administrador general' || r === 'admin_general' || r === 'superadmin') return 'Administrador General';
-  return r === 'administrador' ? 'Administrador' : 'Usuario';
+  if (
+    r === 'administrador general' ||
+    r === 'admin_general' ||
+    r === 'superadmin' ||
+    r === 'administrador' ||
+    r === 'admin'
+  ) {
+    return 'Administrador';
+  }
+  return 'Usuario';
 }
 
 function isErpGeneralAdminUser(userOrUsername) {
   if (!userOrUsername) return false;
   const uKey = typeof userOrUsername === 'string'
-    ? userOrUsername.toLowerCase()
-    : String(userOrUsername.username || '').toLowerCase();
-  if (uKey === 'danielg') return true;
-  const dir = ADMIN_DIRECTORY[uKey] || {};
-  const role = typeof userOrUsername === 'object' && userOrUsername.role
-    ? userOrUsername.role
-    : dir.role;
-  return normalizeErpUserRole(role, uKey) === 'Administrador General';
+    ? userOrUsername.trim().toLowerCase()
+    : String(userOrUsername.username || '').trim().toLowerCase();
+  return uKey === 'danielg';
 }
 
 function isErpAdminUser(userOrUsername) {
   if (!userOrUsername) return false;
   const uKey = typeof userOrUsername === 'string'
-    ? userOrUsername.toLowerCase()
-    : String(userOrUsername.username || '').toLowerCase();
-  if (uKey === PRIMARY_ADMIN_USER || uKey === 'danielg') return true;
+    ? userOrUsername.trim().toLowerCase()
+    : String(userOrUsername.username || '').trim().toLowerCase();
+  if (uKey === 'danielg') return true;
+  if (ACTIVE_BRAND.isPaseoAlberdi && uKey === 'danicenteno') return true;
   const dir = ADMIN_DIRECTORY[uKey] || {};
   const role = typeof userOrUsername === 'object' && userOrUsername.role
     ? userOrUsername.role
@@ -291,31 +432,31 @@ const LEGACY_MODULE_KEY_ALIASES = {
   'articulos:marcas': 'articulos:abm_marcas',
   'articulos:rubros': 'articulos:abm_rubros',
   'articulos:gondola': 'articulos:precios_gondola',
-  'proveedores:gondola': 'proveedores:precios_gondola',
+  'proveedores:gondola': 'articulos:precios_gondola',
+  'proveedores:precios_gondola': 'articulos:precios_gondola',
+  'proveedores:control_stock': 'articulos:control_stock',
+  'proveedores:stock_negativo': 'articulos:stock_negativo',
+  'articulos:factura_prov': 'proveedores:factura_prov',
+  'articulos:carga_rapida': 'proveedores:carga_rapida',
+  'articulos:pedidos': 'proveedores:pedidos',
   'fondos:caja_tesoreria': 'fondos:caja',
   'fondos:stock_val': 'fondos:stock_valorizado',
-  'carrito:registro_online': 'carrito:reg_online',
-  'atajos': 'ayuda:atajos',
-  'manual_usuario': 'ayuda:manual_usuario'
+  'carrito:registro_online': 'carrito:reg_online'
 };
 
 function expandUserModulesWithDefaults(rawModules) {
   if (!Array.isArray(rawModules) || rawModules.length === 0) {
-    return [...DEFAULT_MODULE_KEYS];
+    return [...STANDARD_DEFAULT_MODULE_KEYS];
   }
-  const normalized = rawModules.map((k) => {
-    const clean = String(k || '').trim();
-    return LEGACY_MODULE_KEY_ALIASES[clean] || clean;
-  });
+  const normalized = rawModules
+    .map((k) => {
+      const clean = String(k || '').trim();
+      return LEGACY_MODULE_KEY_ALIASES[clean] || clean;
+    })
+    // Ignorar claves legacy que antes se inyectaban automáticamente para todos los usuarios
+    .filter((k) => k && k !== 'manual_usuario' && k !== 'atajos');
   const set = new Set(normalized);
   set.add('perfil');
-  set.add('ayuda');
-  set.add('ayuda:manual_usuario');
-  set.add('ayuda:reporte_mejoras');
-  set.add('manual_usuario');
-  if (set.has('ayuda:atajos')) {
-    set.add('atajos');
-  }
   if (set.has('carrito:banners') || set.has('carrito')) {
     set.add('carrito:ventana_emergente');
   }
@@ -327,6 +468,9 @@ function expandUserModulesWithDefaults(rawModules) {
       const anySubChecked = mod.submodules.some((sub) => set.has(sub.key));
       if (anySubChecked) {
         set.add(mod.key);
+      } else if (mod.key === 'ayuda') {
+        // Respetar permisos granulares de Ayuda: no abrir Atajos/Manual si ningún submódulo está tildado
+        set.delete('ayuda');
       } else if (set.has(mod.key)) {
         mod.submodules.forEach((sub) => set.add(sub.key));
       }
@@ -343,8 +487,8 @@ const PRESET_USER_AVATARS = [
         { id: 'logo-pa-full', label: 'Logo Paseo Alberdi', url: ACTIVE_BRAND.assets.logo1x1 }
       ]
     : [
-        { id: 'cachita', label: 'Cachita (Mascota Oficial)', url: 'assets/img/cachita.jpg' },
-        { id: 'logo-cn', label: 'Logo Casa Nueva', url: 'assets/img/logo-full.png?v=75' }
+        { id: 'cachita', label: 'Cachita (Mascota Oficial)', url: '/sistema/assets/img/casanueva/cachita.jpg' },
+        { id: 'logo-cn', label: 'Logo Casa Nueva', url: ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png' }
       ]),
   {
     id: 'avatar-admin',
@@ -484,15 +628,275 @@ const ADMIN_DIRECTORY = ACTIVE_BRAND.isPaseoAlberdi ? {
 const SESSION_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_active_admin_v1';
 const NAV_STATE_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_active_nav_state_v1';
 const CAJAS_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_cajas_state_v1';
+const POS_SYNC_OUTBOX_KEY = ACTIVE_BRAND.storagePrefix + 'erp_sync_outbox_v1';
+const POS_RESCUE_BACKUP_KEY = ACTIVE_BRAND.storagePrefix + 'erp_rescue_backup_v1';
 const FIDELIZACION_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_fidelizacion_state_v1';
 const ABM_CATALOG_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_abm_catalog_v2';
 const GONDOLA_QUEUE_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_gondola_queue_v1';
 const GONDOLA_PRINT_HISTORY_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_gondola_print_history_v1';
 const THEME_BY_USER_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_theme_by_user_v1';
 const THEME_DEFAULT_STORAGE_KEY = ACTIVE_BRAND.storagePrefix + 'erp_theme_default_v1';
-const SINERGIAL_IMG_BASE = 'https://apisinergial.cn.com.ar/Imagenes/';
+const SINERGIAL_IMG_BASE = 'https://ghrxmirhilrlveqyyscq.supabase.co/storage/v1/object/public/erp-product-images/';
 const PAGE_SIZE = 50;
 const FID_PAGE_SIZE = 10;
+
+// =========================================================================
+// COLA OFFLINE PERSISTENTE + RESCATE AUTOMÁTICO (BLINDAJE POS / CIERRES / ARCA)
+// Evita pérdida silenciosa de ventas, cierres o comprobantes ante cortes o timeouts.
+// =========================================================================
+let _posOutboxFlushing = false;
+let _posOutboxTimerId = null;
+
+function sanitizePayloadForOutbox(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  try {
+    return JSON.parse(
+      JSON.stringify(obj, (key, val) => (key === 'qrImgSrc' ? undefined : val))
+    );
+  } catch {
+    return obj;
+  }
+}
+
+function loadPosSyncOutbox() {
+  try {
+    const raw = localStorage.getItem(POS_SYNC_OUTBOX_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Limpiar trabajos históricos antiguos (< 2026-11-23) generados accidentalmente por el escaneo de ARCA
+    const cleaned = parsed.filter((j) => {
+      if (!j || typeof j !== 'object') return false;
+      const lbl = String(j.label || '');
+      const fIso = String(j.payload?.sale?.fechaIso || j.payload?.comprobante?.fechaIso || '');
+      if ((lbl.startsWith('Venta rescatada ') || lbl.startsWith('ARCA ')) && fIso && fIso < '2026-11-23') {
+        return false;
+      }
+      return true;
+    });
+    if (cleaned.length !== parsed.length) {
+      try {
+        localStorage.setItem(POS_SYNC_OUTBOX_KEY, JSON.stringify(cleaned));
+      } catch {}
+    }
+    return cleaned;
+  } catch {
+    return [];
+  }
+}
+
+function savePosSyncOutbox(list) {
+  const safeList = Array.isArray(list) ? list.slice(0, 250) : [];
+  try {
+    localStorage.setItem(POS_SYNC_OUTBOX_KEY, JSON.stringify(safeList));
+  } catch {
+    try {
+      const compact = safeList.map((j) => ({
+        ...j,
+        payload: sanitizePayloadForOutbox(j.payload)
+      }));
+      localStorage.setItem(POS_SYNC_OUTBOX_KEY, JSON.stringify(compact.slice(-120)));
+    } catch {}
+  }
+  renderPosSyncOutboxPill(safeList.length);
+  if (typeof window !== 'undefined' && window.MS_OFFLINE_POS && typeof window.MS_OFFLINE_POS.refreshUi === 'function') {
+    window.MS_OFFLINE_POS.refreshUi();
+  }
+}
+
+function backupRescueItem(bucket, key, record) {
+  if (!bucket || !key || !record) return;
+  try {
+    const raw = localStorage.getItem(POS_RESCUE_BACKUP_KEY);
+    const store = raw ? JSON.parse(raw) : {};
+    if (!store[bucket] || typeof store[bucket] !== 'object') store[bucket] = {};
+    if (!store[bucket][key]) {
+      store[bucket][key] = {
+        savedAt: new Date().toISOString(),
+        record: sanitizePayloadForOutbox(record)
+      };
+      localStorage.setItem(POS_RESCUE_BACKUP_KEY, JSON.stringify(store));
+    }
+  } catch {}
+}
+
+function renderPosSyncOutboxPill(pendingCountOverride = null) {
+  if (typeof document === 'undefined' || !document.body) return;
+  const count = pendingCountOverride !== null ? pendingCountOverride : loadPosSyncOutbox().length;
+  let pill = document.getElementById('ms-offline-outbox-pill');
+  if (count <= 0) {
+    if (pill) pill.remove();
+    return;
+  }
+  if (!pill) {
+    pill = document.createElement('button');
+    pill.id = 'ms-offline-outbox-pill';
+    pill.type = 'button';
+    pill.style.cssText =
+      'position:fixed;right:16px;bottom:16px;z-index:9999;display:inline-flex;align-items:center;gap:8px;' +
+      'padding:10px 14px;border-radius:999px;border:1px solid rgba(212,160,23,.55);' +
+      'background:#202020;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.32);font-family:inherit;';
+    pill.title = 'Click para reintentar sincronización ahora';
+    pill.addEventListener('click', () => {
+      flushPosSyncOutbox(true);
+    });
+    document.body.appendChild(pill);
+  }
+  const queueNow = loadPosSyncOutbox();
+  const firstJob = queueNow[0] || null;
+  const firstLabel = firstJob
+    ? ` (${firstJob.label || firstJob.payload?.action || firstJob.endpoint}${firstJob.lastError ? ` · ${firstJob.lastError}` : ''})`
+    : '';
+  pill.title =
+    queueNow
+      .map((j) => `${j.label || j.dedupeKey}${j.lastError ? ` [${j.lastError}]` : ''}`)
+      .join('\n') || 'Click para reintentar sincronización ahora';
+  pill.textContent = _posOutboxFlushing
+    ? `Sincronizando ${count}${count === 1 ? firstLabel : ' pendientes'}...`
+    : `Pendiente de sincronizar: ${count}${count === 1 ? firstLabel : ' operaciones'} (click para reintentar)`;
+}
+
+function enqueuePosSyncJob(endpoint, payload, dedupeKey, label = '') {
+  if (!endpoint || !payload) return;
+  const list = loadPosSyncOutbox();
+  const key = String(dedupeKey || `${endpoint}:${Date.now()}:${Math.random()}`);
+  const cleanPayload = sanitizePayloadForOutbox(payload);
+  const idx = list.findIndex((j) => j && j.dedupeKey === key);
+  const job = {
+    dedupeKey: key,
+    endpoint,
+    payload: cleanPayload,
+    label: label || String(payload.action || endpoint),
+    queuedAt: idx >= 0 ? list[idx].queuedAt : new Date().toISOString(),
+    attempts: idx >= 0 ? Number(list[idx].attempts || 0) : 0
+  };
+  if (idx >= 0) {
+    list[idx] = job;
+  } else {
+    list.push(job);
+  }
+  savePosSyncOutbox(list);
+}
+
+function removePosSyncJob(dedupeKey) {
+  if (!dedupeKey) return;
+  const list = loadPosSyncOutbox();
+  const next = list.filter((j) => j && j.dedupeKey !== dedupeKey);
+  if (next.length !== list.length) {
+    savePosSyncOutbox(next);
+  }
+}
+
+async function postPosWithOutbox(endpoint, payload, dedupeKey, label = '', fetchOpts = {}) {
+  const cleanPayload = sanitizePayloadForOutbox(payload);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cleanPayload),
+      ...fetchOpts
+    });
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json && (json.ok === true || json.alreadyExists === true || json.alreadyOpened === true)) {
+        removePosSyncJob(dedupeKey);
+        return { ok: true, queued: false, data: json };
+      }
+      // Error lógico no transitorio con status 200 (si ok === false sin alreadyOpened, encolar solo si no es rechazo explícito de validación)
+      if (json && json.ok === false && res.status >= 400 && res.status < 500) {
+        return { ok: false, queued: false, data: json };
+      }
+    }
+    if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+      const jsonErr = await res.json().catch(() => null);
+      return { ok: false, queued: false, data: jsonErr };
+    }
+    enqueuePosSyncJob(endpoint, cleanPayload, dedupeKey, label);
+    return { ok: false, queued: true, data: null };
+  } catch {
+    enqueuePosSyncJob(endpoint, cleanPayload, dedupeKey, label);
+    return { ok: false, queued: true, data: null };
+  }
+}
+
+async function flushPosSyncOutbox(manualTrigger = false) {
+  if (_posOutboxFlushing) return { synced: 0, remaining: loadPosSyncOutbox().length };
+  const queue = loadPosSyncOutbox();
+  if (queue.length === 0) {
+    renderPosSyncOutboxPill(0);
+    return { synced: 0, remaining: 0 };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && !manualTrigger) {
+    renderPosSyncOutboxPill(queue.length);
+    return { synced: 0, remaining: queue.length };
+  }
+
+  _posOutboxFlushing = true;
+  renderPosSyncOutboxPill(queue.length);
+  let synced = 0;
+  const remaining = [];
+  let hitTransientFailure = false;
+
+  for (let i = 0; i < queue.length; i++) {
+    const job = queue[i];
+    if (!job || !job.endpoint || !job.payload) continue;
+    if (hitTransientFailure) {
+      remaining.push(job);
+      continue;
+    }
+    try {
+      const res = await fetch(job.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(job.payload)
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json && (json.ok === true || json.alreadyExists === true || json.alreadyOpened === true)) {
+          synced++;
+          continue;
+        }
+      }
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+        // Error permanente de validación: descartar de la cola tras respaldo para no trabar las demás
+        backupRescueItem('rejected_jobs', job.dedupeKey || `rej_${Date.now()}`, job);
+        continue;
+      }
+      job.attempts = Number(job.attempts || 0) + 1;
+      job.lastError = `HTTP ${res.status}`;
+      remaining.push(job);
+      hitTransientFailure = true;
+    } catch (err) {
+      job.attempts = Number(job.attempts || 0) + 1;
+      job.lastError = err && err.message ? String(err.message).slice(0, 40) : 'Sin conexión';
+      remaining.push(job);
+      hitTransientFailure = true;
+    }
+  }
+
+  _posOutboxFlushing = false;
+  savePosSyncOutbox(remaining);
+  if (synced > 0 && remaining.length === 0 && typeof showToast === 'function') {
+    showToast(`Sincronización completa: ${synced} operación${synced === 1 ? '' : 'es'} guardada${synced === 1 ? '' : 's'} en el servidor.`);
+  }
+  return { synced, remaining: remaining.length };
+}
+
+if (typeof window !== 'undefined') {
+  window.flushPosSyncOutbox = flushPosSyncOutbox;
+  window.getPosSyncOutbox = loadPosSyncOutbox;
+  window.postPosWithOutbox = postPosWithOutbox;
+  window.addEventListener('online', () => {
+    flushPosSyncOutbox(false);
+  });
+  if (!_posOutboxTimerId) {
+    _posOutboxTimerId = setInterval(() => {
+      if (loadPosSyncOutbox().length > 0) {
+        flushPosSyncOutbox(false);
+      }
+    }, 20000);
+  }
+}
 
 function getPersistedAdminSessionRaw() {
   try {
@@ -618,10 +1022,10 @@ function showBrandConfirmDialog(rawMessage, opts = {}) {
       ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
       : ACTIVE_BRAND?.isPaseoAlberdi
       ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-      : 'assets/img/brand-mark.jpg';
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
     const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
       ? '/sistema/assets/img/minisistema/icon-192.png'
-      : 'assets/img/icon-192.png';
+      : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
     const brandEyebrow = `${ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'} · SISTEMA ERP`;
     const titleText = opts.title || 'Confirmación del Sistema';
     const acceptLabel = opts.acceptLabel || '✅ Aceptar';
@@ -744,7 +1148,10 @@ function showBrandConfirmDialog(rawMessage, opts = {}) {
       dlg.setAttribute('open', 'open');
     }
     setTimeout(() => {
-      dlg.querySelector('[data-brand-confirm-action="accept"]')?.focus();
+      const targetSel = opts.focusCancel
+        ? '[data-brand-confirm-action="cancel"]'
+        : '[data-brand-confirm-action="accept"]';
+      (dlg.querySelector(targetSel) || dlg.querySelector('[data-brand-confirm-action="accept"]'))?.focus();
     }, 30);
   });
 }
@@ -762,6 +1169,113 @@ window.showBrandAlertDialog = showBrandAlertDialog;
 window.alert = function (msg) {
   showBrandAlertDialog(msg);
 };
+
+function showBrandPromptDialog(rawMessage, defaultValue = '', opts = {}) {
+  return new Promise((resolve) => {
+    let dlg = document.getElementById('erp-brand-prompt-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'erp-brand-prompt-dialog';
+      dlg.className = 'erp-dialog brand-confirm-dialog';
+      document.body.appendChild(dlg);
+    }
+
+    const esc = (str) =>
+      String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+      ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? '/sistema/assets/img/minisistema/icon-192.png'
+      : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
+    const brandEyebrow = `${ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'} · SISTEMA ERP`;
+    const titleText = opts.title || 'Ingresar Dato';
+    const acceptLabel = opts.acceptLabel || '✅ Aceptar';
+    const cancelLabel = opts.cancelLabel || 'Cancelar';
+
+    const linesHtml = String(rawMessage || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => `<p class="brand-confirm-question" style="margin-bottom:0.45rem;">${esc(l)}</p>`)
+      .join('');
+
+    dlg.innerHTML = `
+      <header class="brand-confirm-header">
+        <div class="brand-confirm-identity">
+          <div class="brand-confirm-logo-box">
+            <img src="${esc(logoSrc)}" alt="${esc(ACTIVE_BRAND?.fullName || 'Sistema ERP')}" onerror="this.src='${esc(fallbackLogoSrc)}'" />
+          </div>
+          <div class="brand-confirm-titles">
+            <span class="brand-confirm-eyebrow">${esc(brandEyebrow)}</span>
+            <h3 class="brand-confirm-title">${esc(titleText)}</h3>
+          </div>
+        </div>
+        <button type="button" class="brand-confirm-close-x" data-brand-prompt-action="cancel" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="brand-confirm-body">
+        ${linesHtml}
+        <input type="text" id="erp-brand-prompt-input" class="form-input" value="${esc(defaultValue)}" style="margin-top:0.5rem; width:100%;" autocomplete="off" />
+      </div>
+      <footer class="brand-confirm-footer">
+        <button type="button" class="btn-secondary brand-confirm-btn-cancel" data-brand-prompt-action="cancel">${esc(cancelLabel)}</button>
+        <button type="button" class="btn-primary brand-confirm-btn-accept" data-brand-prompt-action="accept">${esc(acceptLabel)}</button>
+      </footer>
+    `;
+
+    let settled = false;
+    const inp = dlg.querySelector('#erp-brand-prompt-input');
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      dlg.removeEventListener('cancel', onNativeCancel);
+      dlg.removeEventListener('keydown', onKeyDown);
+      try {
+        if (dlg.open) dlg.close();
+      } catch {}
+      resolve(val);
+    };
+    const onNativeCancel = (ev) => {
+      ev.preventDefault();
+      finish(null);
+    };
+    const onKeyDown = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        finish(null);
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        finish(inp ? inp.value : '');
+      }
+    };
+    dlg.addEventListener('cancel', onNativeCancel);
+    dlg.addEventListener('keydown', onKeyDown);
+    dlg.querySelectorAll('[data-brand-prompt-action="cancel"]').forEach((btn) => {
+      btn.addEventListener('click', () => finish(null));
+    });
+    dlg.querySelector('[data-brand-prompt-action="accept"]')?.addEventListener('click', () => {
+      finish(inp ? inp.value : '');
+    });
+
+    try {
+      if (!dlg.open) dlg.showModal();
+    } catch {
+      dlg.setAttribute('open', 'open');
+    }
+    setTimeout(() => {
+      inp?.focus();
+      inp?.select();
+    }, 30);
+  });
+}
+window.showBrandPromptDialog = showBrandPromptDialog;
 
 const CAJAS_CONFIG = {
   caja1: {
@@ -796,7 +1310,7 @@ const CAJAS_CONFIG = {
   },
   caja_central: {
     id: 'caja_central',
-    nombre: 'Caja Central (Fondos)',
+    nombre: 'Caja Central (Caja y Bancos)',
     pvFiscal: '0004',
     pvInterno: '0101',
     isCajaCentral: true,
@@ -805,6 +1319,58 @@ const CAJAS_CONFIG = {
     ]
   }
 };
+
+function getAllPosCajaIds() {
+  return Object.keys(CAJAS_CONFIG)
+    .filter((k) => /^caja\d+$/.test(k))
+    .sort((a, b) => Number(a.replace('caja', '')) - Number(b.replace('caja', '')));
+}
+
+(function registerDynamicTenantCajas() {
+  const brandMods = Array.isArray(ACTIVE_BRAND?.enabledModules) ? ACTIVE_BRAND.enabledModules : [];
+  let maxN = Math.max(3, Number(ACTIVE_BRAND?.cajasCount || 3));
+  brandMods.forEach((mk) => {
+    const mt = /^facturacion:caja(\d+)$/i.exec(String(mk || '').trim());
+    if (mt) maxN = Math.max(maxN, Number(mt[1]));
+  });
+  maxN = Math.min(20, maxN);
+  const factModDef = ALL_SYSTEM_MODULES.find((m) => m.key === 'facturacion');
+  const insertAfterIdx = factModDef && Array.isArray(factModDef.submodules)
+    ? factModDef.submodules.findIndex((s) => s.key === 'facturacion:caja3')
+    : -1;
+  let offset = 1;
+  for (let n = 4; n <= maxN; n++) {
+    const cid = `caja${n}`;
+    const pvFiscal = String(n + 1).padStart(4, '0');
+    const pvInterno = String(98 + n).padStart(4, '0');
+    if (!CAJAS_CONFIG[cid]) {
+      CAJAS_CONFIG[cid] = {
+        id: cid,
+        nombre: `Caja ${n}`,
+        pvFiscal,
+        pvInterno,
+        puntosVenta: [
+          { numero: pvFiscal, etiqueta: `Punto de Venta ${pvFiscal} (Factura Electrónica ARCA)`, tipo: 'fiscal' },
+          { numero: pvInterno, etiqueta: `Punto de Venta ${pvInterno} (Comprobante Interno)`, tipo: 'interno' }
+        ]
+      };
+    }
+    if (factModDef && Array.isArray(factModDef.submodules) && !factModDef.submodules.some((s) => s.key === `facturacion:${cid}`)) {
+      const subObj = {
+        key: `facturacion:${cid}`,
+        label: `Caja ${n}`,
+        selector: `#sec-menu-facturacion [data-open-caja="${cid}"]`,
+        sections: []
+      };
+      if (insertAfterIdx >= 0) {
+        factModDef.submodules.splice(insertAfterIdx + offset, 0, subObj);
+        offset += 1;
+      } else {
+        factModDef.submodules.push(subObj);
+      }
+    }
+  }
+})();
 
 // Próximos números correlativos reales continuando a Oliver Informática (GestionDB · tabla VENTA por MAX(ID_VENTA))
 const OLIVER_NEXT_CORRELATIVOS = (ACTIVE_BRAND.isMiniSistema || ACTIVE_BRAND.isPaseoAlberdi) ? {
@@ -969,7 +1535,7 @@ function loadCustomUsersIntoDirectory() {
       }
       if (!ADMIN_DIRECTORY[uKey]) {
         ADMIN_DIRECTORY[uKey] = {
-          username: uKey,
+          username: p.username || uKey,
           pass: p.pass || '',
           name: p.name || uKey,
           vendedor: p.vendedor || uKey.toUpperCase(),
@@ -983,6 +1549,7 @@ function loadCustomUsersIntoDirectory() {
         };
         return;
       }
+      if (p.username) ADMIN_DIRECTORY[uKey].username = p.username;
       if (p.name) ADMIN_DIRECTORY[uKey].name = p.name;
       if (p.vendedor) ADMIN_DIRECTORY[uKey].vendedor = p.vendedor;
       if (p.branch) ADMIN_DIRECTORY[uKey].branch = p.branch;
@@ -1009,11 +1576,12 @@ function saveCustomUserOverride(username, patch) {
     const parsed = raw ? JSON.parse(raw) : {};
     const uKey = String(username || '').toLowerCase();
     if (!uKey) return;
+    const exactUName = String(patch.username || '').trim() || String(username || '').trim() || uKey;
     if (!ADMIN_DIRECTORY[uKey]) {
       ADMIN_DIRECTORY[uKey] = {
-        username: uKey,
+        username: exactUName,
         pass: patch.pass || '',
-        name: patch.name || uKey,
+        name: patch.name || exactUName,
         vendedor: patch.vendedor || uKey.toUpperCase(),
         role: normalizeErpUserRole(patch.role, uKey),
         branch: patch.branch || ACTIVE_BRAND.defaultBranch || 'Casa Central',
@@ -1068,6 +1636,13 @@ async function syncUsersFromServer() {
     if (!res.ok) return;
     const json = await res.json();
     if (!json || !json.ok || !json.users || typeof json.users !== 'object') return;
+    if (typeof json.maxUsers === 'number' || typeof json.usedUsersCount === 'number') {
+      STATE.tenantUsersQuota = {
+        maxUsers: Number(json.maxUsers || 0),
+        usedUsersCount: Number(json.usedUsersCount || 0),
+        remainingUsers: json.remainingUsers !== undefined ? json.remainingUsers : null
+      };
+    }
     Object.keys(ADMIN_DIRECTORY).forEach((localKey) => {
       if (localKey !== PRIMARY_ADMIN_USER && !json.users[localKey]) {
         delete ADMIN_DIRECTORY[localKey];
@@ -1075,11 +1650,12 @@ async function syncUsersFromServer() {
     });
     for (const [uKey, srv] of Object.entries(json.users)) {
       if (!srv) continue;
+      const exactSrvUsername = String(srv.username || '').trim() || uKey;
       if (!ADMIN_DIRECTORY[uKey]) {
         ADMIN_DIRECTORY[uKey] = {
-          username: uKey,
+          username: exactSrvUsername,
           pass: srv.pass || '',
-          name: srv.name || uKey,
+          name: srv.name || exactSrvUsername,
           vendedor: srv.vendedor || uKey.toUpperCase(),
           role: normalizeErpUserRole(srv.role, uKey),
           branch: srv.branch || ACTIVE_BRAND.defaultBranch,
@@ -1092,6 +1668,7 @@ async function syncUsersFromServer() {
       }
       const newHash = srv.pass ? await sha256Hex(`cn-erp-2026:${uKey}:${srv.pass}`) : ADMIN_DIRECTORY[uKey].hash;
       saveCustomUserOverride(uKey, {
+        username: exactSrvUsername,
         name: srv.name || ADMIN_DIRECTORY[uKey].name,
         vendedor: srv.vendedor || ADMIN_DIRECTORY[uKey].vendedor,
         role: normalizeErpUserRole(srv.role || ADMIN_DIRECTORY[uKey].role, uKey),
@@ -1112,6 +1689,7 @@ async function syncUsersFromServer() {
       if (ADMIN_DIRECTORY[currKey]) {
         const rec = ADMIN_DIRECTORY[currKey];
         STATE.currentUser = Object.assign({}, STATE.currentUser, {
+          username: rec.username || STATE.currentUser.username,
           name: rec.name,
           vendedor: rec.vendedor,
           role: normalizeErpUserRole(rec.role, currKey),
@@ -1124,6 +1702,9 @@ async function syncUsersFromServer() {
         updateTopbarUserDisplay(STATE.currentUser);
         applyUserAllowedModules(STATE.currentUser);
       }
+    }
+    if (typeof window.__UPDATE_ADMIN_USERS_QUOTA_UI__ === 'function') {
+      window.__UPDATE_ADMIN_USERS_QUOTA_UI__();
     }
   } catch {}
 }
@@ -1167,41 +1748,163 @@ function updateTopbarUserDisplay(user) {
 function getUserAllowedModules(username) {
   const uKey = String(username || STATE.currentUser?.username || '').toLowerCase();
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return [...DEFAULT_MODULE_KEYS];
+  const currUserMatches =
+    STATE.currentUser &&
+    String(STATE.currentUser.username || '').toLowerCase() === uKey &&
+    Array.isArray(STATE.currentUser.modules);
   const dir = ADMIN_DIRECTORY[uKey];
-  if (dir && Array.isArray(dir.modules) && dir.modules.length > 0) {
-    const expanded = expandUserModulesWithDefaults(dir.modules);
-    const mods = new Set([...expanded, 'perfil', 'ayuda', 'ayuda:manual_usuario', 'ayuda:reporte_mejoras', 'manual_usuario']);
+  const rawMods = currUserMatches
+    ? STATE.currentUser.modules
+    : (dir && Array.isArray(dir.modules) ? dir.modules : null);
+  if (Array.isArray(rawMods)) {
+    const expanded = rawMods.length > 0 ? expandUserModulesWithDefaults(rawMods) : [];
+    const mods = new Set([...expanded, 'perfil']);
     return Array.from(mods);
   }
-  return [...DEFAULT_MODULE_KEYS];
+  return [...STANDARD_DEFAULT_MODULE_KEYS];
 }
+
+// Helper unificado para todos los módulos (actuales y futuros) controlados desde Administrador General
+window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
+  const cleanMod = String(modKey || '').trim().toLowerCase();
+  const cleanSub = String(subKey || '').trim().toLowerCase();
+  const curUser = STATE.currentUser || null;
+  const uKey = String(curUser?.username || '').trim().toLowerCase();
+  const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+  if (isBaseTenant && (uKey === 'danielg' || uKey === 'danielg@minisistema.com.ar')) {
+    return true;
+  }
+  if (!curUser || !uKey) return false;
+
+  const tenantModsRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+    ? ACTIVE_BRAND.enabledModules
+    : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+      ? window.__ERP_TENANT_BOOT__.enabledModules
+      : [];
+  const tenantMods = tenantModsRaw.map((k) => String(k || '').trim().toLowerCase());
+  const tenantSet = new Set([
+    ...tenantMods,
+    'perfil',
+    'tema',
+    'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:eliminar'
+  ]);
+  if (tenantSet.has('carrito')) {
+    tenantSet.add('carrito:gestion_compras');
+    tenantSet.add('carrito:parametros_envios');
+  }
+
+  if (!isBaseTenant) {
+    if (tenantMods.length === 0) return false;
+    if (cleanSub) {
+      const hasAnyChild = cleanMod && tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
+      const tenantHasSub =
+        tenantSet.has(cleanSub) || (cleanMod && tenantSet.has(cleanMod) && !hasAnyChild);
+      if (!tenantHasSub) return false;
+    } else if (cleanMod) {
+      const tenantHasMod =
+        tenantSet.has(cleanMod) || tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
+      if (!tenantHasMod) return false;
+    }
+    if (isErpAdminUser(curUser)) return true;
+  } else {
+    // En MiniSistema Base, si no es @danielg, validar estrictamente los módulos delegados al usuario
+    if (!cleanMod && !cleanSub) return false;
+  }
+
+  const userAllowedList = getUserAllowedModules(uKey).map((k) => String(k || '').trim().toLowerCase());
+  const userAllowed = new Set(userAllowedList);
+  if (cleanSub) {
+    const hasAnyUserChild = cleanMod && userAllowedList.some((k) => k.startsWith(`${cleanMod}:`));
+    return userAllowed.has(cleanSub) || (cleanMod && userAllowed.has(cleanMod) && !hasAnyUserChild);
+  }
+  return !cleanMod || userAllowed.has(cleanMod) || userAllowedList.some((k) => k.startsWith(`${cleanMod}:`));
+};
 
 function applyUserAllowedModules(user) {
   const uKey = String(user?.username || STATE.currentUser?.username || '').toLowerCase();
   const isPrimary = uKey === PRIMARY_ADMIN_USER;
   const isGenAdmin = isPrimary || isErpGeneralAdminUser(user || STATE.currentUser || uKey);
+  const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase);
+  const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules) ? ACTIVE_BRAND.enabledModules : [];
+  const hasTenantRestriction = !isBaseTenant && tenantMods.length > 0;
+  const tenantModSet = new Set([
+    ...tenantMods,
+    'perfil',
+    'tema',
+    'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
+    'atajos',
+    'manual_usuario',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:eliminar'
+  ]);
+  if (tenantModSet.has('carrito')) {
+    tenantModSet.add('carrito:gestion_compras');
+    tenantModSet.add('carrito:parametros_envios');
+  }
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('carrito')) {
+    allowed.add('carrito:gestion_compras');
+    allowed.add('carrito:parametros_envios');
+  }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
     if (modKey === 'crm') {
-      card.hidden = !isGenAdmin;
+      const hasTenantCrm =
+        isBaseTenant ||
+        !hasTenantRestriction ||
+        tenantModSet.has('crm') ||
+        tenantMods.some((k) => String(k || '').toLowerCase().startsWith('crm:'));
+      const hasDelegatedCrm = Boolean(
+        allowed.has('crm') ||
+          Array.from(allowed).some((k) => String(k || '').toLowerCase().startsWith('crm:')) ||
+          (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function' && window.__MS_HAS_MODULE_ACCESS__('crm'))
+      );
+      const hideCrm = !hasTenantCrm || (!isGenAdmin && !hasDelegatedCrm);
+      card.hidden = hideCrm;
+      card.style.display = hideCrm ? 'none' : '';
       return;
     }
-    card.hidden = !isPrimary && !allowed.has(modKey);
+    if (hasTenantRestriction && !tenantModSet.has(modKey)) {
+      card.hidden = true;
+      card.style.display = 'none';
+      return;
+    }
+    const hideMod = !isPrimary && !allowed.has(modKey);
+    card.hidden = hideMod;
+    card.style.display = hideMod ? 'none' : '';
   });
   ALL_SYSTEM_MODULES.forEach((mod) => {
     if (!Array.isArray(mod.submodules)) return;
     mod.submodules.forEach((sub) => {
       if (!sub.selector) return;
+      const tenantBlockedSub = hasTenantRestriction && !tenantModSet.has(sub.key);
+      const hideSub = tenantBlockedSub || (!isPrimary && (!allowed.has(mod.key) || !allowed.has(sub.key)));
       document.querySelectorAll(sub.selector).forEach((el) => {
-        el.hidden = !isPrimary && (!allowed.has(mod.key) || !allowed.has(sub.key));
+        el.hidden = hideSub;
+        el.style.display = hideSub ? 'none' : '';
       });
     });
   });
   const btnGoCrm = document.getElementById('btn-reporte-go-crm');
   if (btnGoCrm) {
-    btnGoCrm.hidden = !isGenAdmin;
+    btnGoCrm.hidden = false;
+    const hasCentralCrm = isBaseTenant && isGenAdmin;
+    btnGoCrm.textContent = hasCentralCrm
+      ? '📋 Ir al Módulo CRM (Bandeja Central)'
+      : '📋 Ver Bandeja CRM del Equipo';
   }
   if (typeof window.refreshCrmPendingBadge === 'function') {
     window.refreshCrmPendingBadge();
@@ -1215,19 +1918,69 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (
     !sectionId ||
     sectionId === 'sec-inicio' ||
-    sectionId === 'sec-perfil-usuario' ||
-    sectionId === 'sec-menu-ayuda' ||
-    sectionId === 'sec-manual-usuario' ||
-    sectionId === 'sec-reporte-mejoras'
+    sectionId === 'sec-perfil-usuario'
   ) {
     return true;
   }
   const uKey = String(STATE.currentUser?.username || '').toLowerCase();
   if (sectionId === 'sec-crm') {
-    return uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey);
+    return Boolean(uKey);
   }
+
+  // 1) Restricción a nivel comercio/tenant: aplica de forma coherente tanto a tarjetas como al buscador y navegación directa
+  const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+  const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules)
+    ? ACTIVE_BRAND.enabledModules
+    : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+      ? window.__ERP_TENANT_BOOT__.enabledModules
+      : [];
+  const hasTenantRestriction = !isBaseTenant && tenantMods.length > 0;
+  const tenantModSet = new Set([
+    ...tenantMods,
+    'perfil',
+    'tema',
+    'ayuda',
+    'ayuda:atajos',
+    'ayuda:manual_usuario',
+    'ayuda:reporte_mejoras',
+    'atajos',
+    'manual_usuario',
+    'crm',
+    'crm:bandeja',
+    'crm:gestion',
+    'crm:eliminar'
+  ]);
+  if (tenantModSet.has('carrito')) {
+    tenantModSet.add('carrito:gestion_compras');
+    tenantModSet.add('carrito:parametros_envios');
+  }
+
+  if (hasTenantRestriction) {
+    for (const mod of ALL_SYSTEM_MODULES) {
+      if (Array.isArray(mod.submodules)) {
+        for (const sub of mod.submodules) {
+          if (Array.isArray(sub.sections) && sub.sections.includes(sectionId)) {
+            if (!tenantModSet.has(mod.key) || !tenantModSet.has(sub.key)) {
+              return false;
+            }
+          }
+        }
+      }
+      if (Array.isArray(mod.sections) && mod.sections.includes(sectionId)) {
+        if (!tenantModSet.has(mod.key)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('carrito')) {
+    allowed.add('carrito:gestion_compras');
+    allowed.add('carrito:parametros_envios');
+  }
   for (const mod of ALL_SYSTEM_MODULES) {
     if (Array.isArray(mod.submodules)) {
       for (const sub of mod.submodules) {
@@ -1273,44 +2026,67 @@ function resizeUserAvatarImageFile(file) {
 }
 
 async function authenticateCredentials(rawUsername, rawPassword) {
-  const username = rawUsername.trim().toLowerCase();
+  const typedUsername = String(rawUsername || '').trim().replace(/^@+/, '');
+  const usernameKey = typedUsername.toLowerCase();
   const password = rawPassword;
 
-  try {
-    const response = await fetch('api/auth.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const result = await response.json();
-      if (response.ok && result.ok && result.user) {
-        saveCustomUserOverride(username, {
-          name: result.user.name,
-          vendedor: result.user.vendedor,
-          role: username === PRIMARY_ADMIN_USER ? 'Administrador' : result.user.role,
-          branch: result.user.branch,
-          whatsapp: result.user.whatsapp || '',
-          avatar: result.user.avatar || '',
-          modules: Array.isArray(result.user.modules) ? result.user.modules : [...DEFAULT_MODULE_KEYS],
-          pass: password
-        });
-        return { ok: true, user: result.user };
-      }
-      return { ok: false, message: result.message || 'Usuario o contraseña incorrectos.' };
+  let lastServerErr = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 900));
     }
-  } catch {
-    // Fallback to Web Crypto verification
+    try {
+      const response = await fetch('api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ username: typedUsername, password })
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const result = await response.json();
+        if (response.ok && result.ok && result.user) {
+          saveCustomUserOverride(usernameKey, {
+            username: result.user.username || typedUsername,
+            name: result.user.name,
+            vendedor: result.user.vendedor,
+            role: usernameKey === PRIMARY_ADMIN_USER ? 'Administrador' : result.user.role,
+            branch: result.user.branch,
+            whatsapp: result.user.whatsapp || '',
+            avatar: result.user.avatar || '',
+            modules: Array.isArray(result.user.modules) ? result.user.modules : [...DEFAULT_MODULE_KEYS],
+            pass: password
+          });
+          return { ok: true, user: result.user };
+        }
+        // Solo reintentar en errores 5xx transitorios del servidor; en 400/401/403 devolver inmediato
+        if (response.status >= 500) {
+          lastServerErr = result.message || 'El servidor demoró en responder. Intentá nuevamente.';
+          continue;
+        }
+        return { ok: false, message: result.message || 'Usuario o contraseña incorrectos.' };
+      }
+      if (response.status >= 500) {
+        lastServerErr = 'El servidor demoró en responder. Intentá nuevamente.';
+        continue;
+      }
+    } catch {
+      lastServerErr = 'Error de conexión con el servidor.';
+    }
   }
 
-  const record = ADMIN_DIRECTORY[username];
-  if (!record) {
-    return { ok: false, message: 'Usuario o contraseña incorrectos.' };
+  const record = ADMIN_DIRECTORY[usernameKey];
+  if (!record || String(record.username || '') !== typedUsername) {
+    return {
+      ok: false,
+      message: lastServerErr || 'Usuario o contraseña incorrectos. Verificá mayúsculas, minúsculas y números.'
+    };
   }
-  const computed = await sha256Hex(`cn-erp-2026:${username}:${password}`);
+  const computed = await sha256Hex(`cn-erp-2026:${usernameKey}:${password}`);
   if (computed !== record.hash && password !== record.pass) {
-    return { ok: false, message: 'Usuario o contraseña incorrectos. Verificá mayúsculas y números.' };
+    return {
+      ok: false,
+      message: lastServerErr || 'Usuario o contraseña incorrectos. Verificá mayúsculas, minúsculas y números.'
+    };
   }
   return {
     ok: true,
@@ -1318,7 +2094,7 @@ async function authenticateCredentials(rawUsername, rawPassword) {
       username: record.username,
       name: record.name,
       vendedor: record.vendedor,
-      role: username === PRIMARY_ADMIN_USER ? 'Administrador' : record.role,
+      role: usernameKey === PRIMARY_ADMIN_USER ? 'Administrador' : record.role,
       branch: record.branch,
       whatsapp: record.whatsapp || '',
       avatar: record.avatar || '',
@@ -1400,9 +2176,17 @@ window.getTurnoComprobanteUniqueKey = getTurnoComprobanteUniqueKey;
 function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
   if (!comprobantesPorCaja || typeof comprobantesPorCaja !== 'object') return false;
   let updatedAny = false;
-  const todayIsoStr = getLocalTodayIsoStr();
-  ['caja1', 'caja2', 'caja3'].forEach((cajaKey) => {
-    const fromServer = Array.isArray(comprobantesPorCaja[cajaKey]) ? comprobantesPorCaja[cajaKey] : [];
+  const nowMs = Date.now();
+  const maxUnsyncedAgeMs = 7 * 24 * 60 * 60 * 1000;
+  getAllPosCajaIds().forEach((cajaKey) => {
+    const cajaNorm = String(cajaKey || '').trim().toLowerCase();
+    const rawFromServer = Array.isArray(comprobantesPorCaja[cajaKey]) ? comprobantesPorCaja[cajaKey] : [];
+    const fromServer = rawFromServer.filter((c) => {
+      if (!c || typeof c !== 'object') return false;
+      const itemCaja = String(c.cajaId || '').trim().toLowerCase();
+      if (itemCaja && itemCaja !== cajaNorm) return false;
+      return true;
+    });
     if (fromServer.length === 0) return;
     const closedServerKeySet = new Set(
       fromServer.filter((c) => c && c.cerradoEnTurno).map(getTurnoComprobanteUniqueKey)
@@ -1416,7 +2200,32 @@ function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
       const k = getTurnoComprobanteUniqueKey(c);
       if (closedServerKeySet.has(k) || openServerKeySet.has(k)) return false;
       if (c._inServerDailyRecords) return false;
-      return c.fechaIso === todayIsoStr;
+      const ts = Date.parse(c.createdAt || (c.fechaIso ? `${c.fechaIso}T12:00:00` : '')) || nowMs;
+      if (nowMs - ts > maxUnsyncedAgeMs) return false;
+      backupRescueItem('turnos_unsynced', `${cajaKey}:${k}`, c);
+      if (c.entryType === 'retiro') {
+        enqueuePosSyncJob(
+          'api/ventas.php',
+          { action: 'record_caja_retiro', cajaId: cajaKey, movement: c },
+          `retiro:${cajaKey}:${k}`,
+          `Retiro ${c.numeroCompleto || k}`
+        );
+      } else if (c.entryType === 'recibo') {
+        enqueuePosSyncJob(
+          'api/ventas.php',
+          { action: 'record_caja_recibo', cajaId: cajaKey, movement: c },
+          `recibo:${cajaKey}:${k}`,
+          `Recibo ${c.numeroCompleto || k}`
+        );
+      } else {
+        enqueuePosSyncJob(
+          'api/ventas.php',
+          { action: 'record_pos_sale', sale: { ...c, cajaId: c.cajaId || cajaKey } },
+          `sale:${cajaKey}:${k}`,
+          `Venta ${c.numeroCompleto || k}`
+        );
+      }
+      return true;
     });
     STATE.turnosCajas[cajaKey] = [...openSlice, ...unsyncedLocal];
     updatedAny = true;
@@ -1429,12 +2238,18 @@ window.syncTurnosCajasFromServerMap = syncTurnosCajasFromServerMap;
  * Normaliza cadenas quitando acentos/diacríticos y convirtiendo a minúsculas
  * para búsquedas insensibles a tildes y mayúsculas.
  */
+const NON_ASCII_RE = /[^\x00-\x7F]/;
+
 function normalizeStr(str) {
-  return String(str ?? '')
+  const s = String(str ?? '').trim();
+  if (!s) return '';
+  if (!NON_ASCII_RE.test(s)) {
+    return s.toLowerCase();
+  }
+  return s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+    .toLowerCase();
 }
 
 function normalizeSearchText(str) {
@@ -1489,21 +2304,32 @@ function findNextUnusedCodes(count = 5, excludeArticleId = null) {
  * - Si tiene URL propia subida o seleccionada, la usa directamente.
  * - Si aún no tiene fotografía en el sistema, genera la búsqueda inteligente web con fondo blanco.
  */
+function getBrandFallbackProductImg() {
+  return (
+    (ACTIVE_BRAND && ACTIVE_BRAND.assets && (ACTIVE_BRAND.assets.logo1x1 || ACTIVE_BRAND.assets.logoSymbol)) ||
+    'assets/img/icon-192.png'
+  );
+}
+
 function resolveArticleImageUrl(art) {
-  if (art.im) {
+  if (art && art.im) {
+    const rawIm = String(art.im).trim();
     if (
-      art.im.startsWith('http://') ||
-      art.im.startsWith('https://') ||
-      art.im.startsWith('assets/') ||
-      art.im.startsWith('data:image/')
+      rawIm.startsWith('http://') ||
+      rawIm.startsWith('https://') ||
+      rawIm.startsWith('/') ||
+      rawIm.startsWith('assets/') ||
+      rawIm.startsWith('data:image/')
     ) {
-      return { url: art.im, isSystem: art.ims !== 'web' };
+      const isUploadedLocal =
+        rawIm.startsWith('/') || rawIm.startsWith('assets/') || rawIm.startsWith('data:image/');
+      return { url: rawIm, isSystem: isUploadedLocal || art.ims !== 'web' };
     }
-    return { url: SINERGIAL_IMG_BASE + encodeURIComponent(art.im), isSystem: true };
+    return { url: SINERGIAL_IMG_BASE + encodeURIComponent(rawIm), isSystem: true };
   }
-  const mainBc = art.bc && art.bc.length > 0 ? art.bc[0].c : '';
-  const query = `${mainBc ? mainBc + ' ' : ''}${art.n || ''} supermercado producto fondo blanco`.trim();
-  const hostIdx = (art.id || 1) % 4 + 1;
+  const mainBc = art && art.bc && art.bc.length > 0 ? art.bc[0].c : '';
+  const query = `${mainBc ? mainBc + ' ' : ''}${(art && art.n) || ''} supermercado producto fondo blanco`.trim();
+  const hostIdx = ((art && art.id) || 1) % 4 + 1;
   return {
     url: `https://tse${hostIdx}.mm.bing.net/th?q=${encodeURIComponent(query)}&w=400&h=400&c=7&rs=1&p=0`,
     isSystem: false
@@ -1833,27 +2659,46 @@ async function toggleArticleEnvaseRetornable(art, checked) {
   } catch {}
 }
 
+let catalogLoadInFlightPromise = null;
+
 async function loadCatalogDatabase(forceReload = false) {
   if (STATE.loaded && !forceReload) return;
-  const statusEl = document.getElementById('catalog-status-msg');
-  if (statusEl && !STATE.loaded) {
-    statusEl.textContent = 'Descargando base de datos de 12.633 artículos...';
+  if (catalogLoadInFlightPromise) {
+    return catalogLoadInFlightPromise;
   }
-
-  let data = null;
-  try {
-    const res = await fetch(`api/catalog.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
-    if (res.ok) {
-      data = await res.json();
+  catalogLoadInFlightPromise = (async () => {
+    const statusEl = document.getElementById('catalog-status-msg');
+    if (statusEl && !STATE.loaded) {
+      statusEl.textContent = 'Descargando base de datos de artículos...';
     }
-  } catch {
-    // Fallback to static JSON
-  }
 
-  if (!data || !Array.isArray(data.articulos)) {
-    const resFallback = await fetch(`data/catalog_db.json?_t=${Date.now()}`, { cache: 'no-store' });
-    data = await resFallback.json();
-  }
+    let data = null;
+    let lastErrMsg = '';
+    for (let attempt = 0; attempt < 3 && (!data || !Array.isArray(data.articulos)); attempt++) {
+      if (attempt > 0) {
+        await new Promise((r) => setTimeout(r, 700 * attempt));
+      }
+      try {
+        const res = await fetch(`api/catalog.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
+        const parsed = await res.json().catch(() => null);
+        if (res.ok && parsed && Array.isArray(parsed.articulos)) {
+          data = parsed;
+        } else if (parsed && (parsed.message || parsed.error)) {
+          lastErrMsg = String(parsed.message || parsed.error);
+        } else if (!res.ok) {
+          lastErrMsg = `HTTP ${res.status}`;
+        }
+      } catch (err) {
+        lastErrMsg = err instanceof Error ? err.message : 'Error de red';
+      }
+    }
+
+    if (!data || !Array.isArray(data.articulos)) {
+      if (statusEl && !STATE.loaded) {
+        statusEl.textContent = `No se pudo cargar el catálogo (${lastErrMsg || 'reintentá en unos segundos'}).`;
+      }
+      throw new Error(lastErrMsg || 'No se pudo descargar catalog_db desde el servidor.');
+    }
 
   STATE.rubros = data.rubros || [];
   STATE.proveedores = data.proveedores || [];
@@ -1871,7 +2716,7 @@ async function loadCatalogDatabase(forceReload = false) {
   STATE.fpSupplierConfigs =
     data.fpSupplierConfigs && typeof data.fpSupplierConfigs === 'object' ? data.fpSupplierConfigs : {};
   STATE.carritoWebStockMode =
-    data.carritoWebStockMode === 'solo_con_stock' ? 'solo_con_stock' : 'todos_sin_stock';
+    data.carritoWebStockMode === 'todos_sin_stock' ? 'todos_sin_stock' : 'solo_con_stock';
   if (data.fidelizacionCatalogConfig && typeof data.fidelizacionCatalogConfig === 'object') {
     if (Number(data.fidelizacionCatalogConfig.factorCanje) > 0) {
       STATE.fidelizacionConfig.factorCanje = Number(data.fidelizacionCatalogConfig.factorCanje);
@@ -1879,6 +2724,9 @@ async function loadCatalogDatabase(forceReload = false) {
     if (data.fidelizacionCatalogConfig.mostrarEnCatalogo) {
       STATE.fidelizacionConfig.mostrarEnCatalogo =
         data.fidelizacionCatalogConfig.mostrarEnCatalogo === 'todos' ? 'todos' : 'solo_stock';
+      if (typeof syncFidCatGlobalStockCheckboxes === 'function') {
+        syncFidCatGlobalStockCheckboxes(STATE.fidelizacionConfig.mostrarEnCatalogo);
+      }
     }
     if (
       Array.isArray(data.fidelizacionCatalogConfig.reglasRubros) &&
@@ -1967,6 +2815,12 @@ async function loadCatalogDatabase(forceReload = false) {
   }
   if (forceReload && typeof window.onCatalogUpdatedForAllActiveViews === 'function') {
     window.onCatalogUpdatedForAllActiveViews(null);
+  }
+  })();
+  try {
+    return await catalogLoadInFlightPromise;
+  } finally {
+    catalogLoadInFlightPromise = null;
   }
 }
 
@@ -2076,16 +2930,41 @@ function resolveArticleEffectiveIva(art) {
     : { id: 5, codigo: '5', descripcion: '21%', porcentaje: 21 };
 }
 
+function isPriceConfigSuggestedMode(cfg) {
+  if (!cfg || typeof cfg !== 'object') return false;
+  return Boolean(cfg.esPrecioSugerido || String(cfg.modoCalculo || '').toLowerCase() === 'precio_sugerido');
+}
+
+function calcPricesFromSuggestedPublic(publicFinal, mMin, mMay, ivaFrac) {
+  const p1f = round2(Math.max(0, Number(publicFinal) || 0));
+  const minMargin = round2(Number(mMin) || 0);
+  const mayMargin = round2(Number(mMay) || 0);
+  const divMin = 1 + minMargin / 100;
+  const ivaMult = 1 + (Number(ivaFrac) || 0);
+  if (p1f <= 0 || divMin <= 0.0001) {
+    return { cn: 0, cfn: 0, p1n: 0, p1f, p2n: 0, p2f: 0 };
+  }
+  const cfn = round2(p1f / divMin);
+  const cn = round2(cfn / ivaMult);
+  const p1n = round2(p1f / ivaMult);
+  const p2f = round2(cfn * (1 + mayMargin / 100));
+  const p2n = round2(p2f / ivaMult);
+  return { cn, cfn, p1n, p1f, p2n, p2f };
+}
+
 function normalizePriceConfigsAndReconcileArticlesInMemory() {
   STATE.configPreciosMap.clear();
   STATE.configuracionesPrecios = (STATE.configuracionesPrecios || []).map((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const isSuggested = isPriceConfigSuggestedMode(c);
     const norm = {
       ...c,
       id: Number(c.id),
       nombre: String(c.nombre || '').trim(),
       margenMinorista: round2(c.margenMinorista ?? 0),
       margenMayorista: round2(c.margenMayorista ?? 0),
+      modoCalculo: isSuggested ? 'precio_sugerido' : 'costo',
+      esPrecioSugerido: isSuggested,
       idAlicuotaIva: alic.id,
       iva: alic.porcentaje
     };
@@ -2103,17 +2982,27 @@ function normalizePriceConfigsAndReconcileArticlesInMemory() {
       const ivaDiverged = Math.abs(prevIva - alic.porcentaje) > 0.001;
       a.iv = alic.id;
       a.iva = alic.porcentaje;
-      if (ivaDiverged && Number(a.cn) > 0) {
+      if (ivaDiverged) {
         const ivaFrac = alic.porcentaje / 100;
         const m1 = round2(cfg.margenMinorista ?? a.m1 ?? 0);
         const m2 = round2(cfg.margenMayorista ?? a.m2 ?? 0);
         a.m1 = m1;
         a.m2 = m2;
-        a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
-        a.p1n = round2(Number(a.cn) * (1 + m1 / 100));
-        a.p1f = round2(a.p1n * (1 + ivaFrac));
-        a.p2n = round2(Number(a.cn) * (1 + m2 / 100));
-        a.p2f = round2(a.p2n * (1 + ivaFrac));
+        if (isPriceConfigSuggestedMode(cfg) && Number(a.p1f) > 0) {
+          const calc = calcPricesFromSuggestedPublic(a.p1f, m1, m2, ivaFrac);
+          a.cn = calc.cn;
+          a.cfn = calc.cfn;
+          a.p1n = calc.p1n;
+          a.p1f = calc.p1f;
+          a.p2n = calc.p2n;
+          a.p2f = calc.p2f;
+        } else if (Number(a.cn) > 0) {
+          a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
+          a.p1n = round2(Number(a.cn) * (1 + m1 / 100));
+          a.p1f = round2(a.p1n * (1 + ivaFrac));
+          a.p2n = round2(Number(a.cn) * (1 + m2 / 100));
+          a.p2f = round2(a.p2n * (1 + ivaFrac));
+        }
       }
     }
   }
@@ -2125,6 +3014,7 @@ function syncArticleModalIvaLockUI() {
   const selCfg = document.getElementById('art-config-precio');
   const lockBadge = document.getElementById('art-alicuota-lock-badge');
   const lockHint = document.getElementById('art-alicuota-lock-hint');
+  const sugBanner = document.getElementById('art-precio-sugerido-banner');
   if (!selAlic || !chkUsaCfg || !selCfg) return null;
 
   if (lockBadge) lockBadge.hidden = true;
@@ -2149,9 +3039,17 @@ function syncArticleModalIvaLockUI() {
     selAlic.value = String(alic.id);
     selAlic.disabled = true;
     selAlic.title = '';
+    if (sugBanner) {
+      const isSug = isPriceConfigSuggestedMode(cfg);
+      sugBanner.hidden = !isSug;
+      if (isSug) {
+        sugBanner.innerHTML = `🔄 <strong>Modo Precios Sugeridos (${escapeHtml(cfg.nombre)}):</strong> ingresá el <strong>Precio Final Minorista (Público)</strong> → calcula <strong>Costo Final = Público ÷ ${(1 + Number(cfg.margenMinorista || 0) / 100).toFixed(2)}</strong> (${cfg.margenMinorista}%) y <strong>Mayorista = Costo × ${(1 + Number(cfg.margenMayorista || 0) / 100).toFixed(2)}</strong> (${cfg.margenMayorista}%).`;
+      }
+    }
     return alic;
   }
 
+  if (sugBanner) sugBanner.hidden = true;
   selAlic.disabled = false;
   selAlic.title = '';
   return null;
@@ -2222,9 +3120,10 @@ function populateMasterSelects() {
   filterConfig.appendChild(optSinCfg);
   STATE.configuracionesPrecios.forEach((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const sugTag = isPriceConfigSuggestedMode(c) ? ' · 🔄 Sugerido' : '';
     const opt = document.createElement('option');
     opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)`;
+    opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)${sugTag}`;
     filterConfig.appendChild(opt);
   });
   if (prevFilterConfig) filterConfig.value = prevFilterConfig;
@@ -2307,9 +3206,10 @@ function populateMasterSelects() {
   artConfigPrecio.appendChild(optNoConfig);
   STATE.configuracionesPrecios.forEach((c) => {
     const alic = resolveAlicuotaForConfig(c);
+    const sugTag = isPriceConfigSuggestedMode(c) ? ' | 🔄 Precio Sugerido' : '';
     const opt = document.createElement('option');
     opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%`;
+    opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%${sugTag}`;
     artConfigPrecio.appendChild(opt);
   });
   if (prevArtCfg && Array.from(artConfigPrecio.options).some((o) => o.value === prevArtCfg)) {
@@ -2561,70 +3461,210 @@ async function promptAddNewRubro() {
   syncArticleModalIvaLockUI();
 }
 
-async function promptAddNewMarca() {
-  const raw = window.prompt('Ingresá el nombre de la nueva Marca (se guardará en MAYÚSCULAS):');
-  if (!raw) return;
-  const nombre = raw.trim().toUpperCase();
-  if (!nombre) return;
+function applySelectedMarcaToArticleModal(marcaObj, prevSelectValues = null) {
+  const artRubroSel = document.getElementById('art-rubro');
+  const artMarcaSel = document.getElementById('art-marca');
+  const artAlicSel = document.getElementById('art-alicuota');
+  const artCfgSel = document.getElementById('art-config-precio');
 
-  const prevRubroVal = document.getElementById('art-rubro')?.value || '0';
-  const prevAlicVal = document.getElementById('art-alicuota')?.value || '5';
-  const prevCfgVal = document.getElementById('art-config-precio')?.value || '0';
+  const prevRubroVal = prevSelectValues ? prevSelectValues.rubro : (artRubroSel?.value || '0');
+  const prevAlicVal = prevSelectValues ? prevSelectValues.alicuota : (artAlicSel?.value || '5');
+  const prevCfgVal = prevSelectValues ? prevSelectValues.configPrecio : (artCfgSel?.value || '0');
 
-  let existing = STATE.marcas.find((m) => String(m.nombre || '').trim().toUpperCase() === nombre);
-  if (!existing || Number(existing.bl) === 1) {
-    let newMarcaObj = existing
-      ? Object.assign({}, existing, { bl: 0, fb: null })
-      : {
-          id: STATE.marcas.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1,
-          nombre,
-          bl: 0
-        };
-    try {
-      const res = await fetch('api/catalog.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create_marca',
-          nombre
-        })
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok && json.marca) {
-          newMarcaObj = json.marca;
-        }
+  // Garantizar que la marca seleccionada figure activa en STATE.marcas antes de reconstruir selectores
+  if (marcaObj && marcaObj.id !== undefined && marcaObj.id !== null) {
+    const targetId = Number(marcaObj.id);
+    if (targetId > 0) {
+      const idx = STATE.marcas.findIndex((m) => Number(m.id) === targetId);
+      if (idx >= 0) {
+        STATE.marcas[idx] = Object.assign({}, STATE.marcas[idx], marcaObj, { bl: 0 });
+        delete STATE.marcas[idx].fb;
+        marcaObj = STATE.marcas[idx];
+      } else if (marcaObj.nombre) {
+        marcaObj = Object.assign({}, marcaObj, { id: targetId, bl: 0 });
+        delete marcaObj.fb;
+        STATE.marcas.push(marcaObj);
       }
-    } catch {}
-
-    existing = STATE.marcas.find((m) => Number(m.id) === Number(newMarcaObj.id));
-    if (!existing) {
-      if (!newMarcaObj.codigo) newMarcaObj.codigo = findNextFreeMarcaCode();
-      newMarcaObj.bl = 0;
-      STATE.marcas.push(newMarcaObj);
-      STATE.marcas.sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es-AR'));
-      STATE.marcasMap.set(Number(newMarcaObj.id), newMarcaObj);
-      existing = newMarcaObj;
-    } else {
-      existing.bl = 0;
-      delete existing.fb;
     }
   }
 
+  rebuildRubrosAndMarcasMaps();
   saveLocalAbmCatalogOverrides();
   populateMasterSelects();
-  updateKpis();
-  applyAbmMarcasFilters(STATE.abmMarcasPage || 1);
 
-  const artRubroSel = document.getElementById('art-rubro');
   if (artRubroSel) artRubroSel.value = prevRubroVal;
-  const artMarcaSel = document.getElementById('art-marca');
-  if (artMarcaSel && existing) artMarcaSel.value = String(existing.id);
-  const artAlicSel = document.getElementById('art-alicuota');
+  if (artMarcaSel && marcaObj && marcaObj.id !== undefined && marcaObj.id !== null) {
+    const targetVal = String(marcaObj.id);
+    if (!Array.from(artMarcaSel.options).some((opt) => opt.value === targetVal)) {
+      const opt = document.createElement('option');
+      opt.value = targetVal;
+      opt.textContent = String(marcaObj.nombre || '').toUpperCase() || `MARCA #${targetVal}`;
+      artMarcaSel.appendChild(opt);
+    }
+    artMarcaSel.value = targetVal;
+    artMarcaSel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   if (artAlicSel) artAlicSel.value = prevAlicVal;
-  const artCfgSel = document.getElementById('art-config-precio');
   if (artCfgSel) artCfgSel.value = prevCfgVal;
-  syncArticleModalIvaLockUI();
+  try { syncArticleModalIvaLockUI(); } catch {}
+  try { updateKpis(); } catch {}
+  try { applyAbmMarcasFilters(STATE.abmMarcasPage || 1); } catch {}
+}
+
+function renderQuickAbmMarcasTable(rawQuery = '') {
+  const tbody = document.getElementById('quick-abm-marca-tbody');
+  if (!tbody) return;
+
+  const q = String(rawQuery || '').trim().toUpperCase();
+  const list = (Array.isArray(STATE.marcas) ? STATE.marcas : [])
+    .filter((m) => {
+      if (!q) return true;
+      const codeStr = String(m.codigo ?? m.id ?? '').toUpperCase();
+      const nameStr = String(m.nombre || '').toUpperCase();
+      return codeStr.includes(q) || nameStr.includes(q);
+    })
+    .sort((a, b) => {
+      const ba = Number(a.bl) === 1 ? 1 : 0;
+      const bb = Number(b.bl) === 1 ? 1 : 0;
+      if (ba !== bb) return ba - bb;
+      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es-AR');
+    })
+    .slice(0, 80);
+
+  tbody.textContent = '';
+  if (list.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.className = 'table-loading-cell';
+    td.textContent = q
+      ? `No se encontró ninguna marca para "${q}". Podés darla de alta arriba y usarla al instante.`
+      : 'No hay marcas cargadas aún. Creá la primera desde el formulario superior.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  list.forEach((m) => {
+    const isBaja = Number(m.bl) === 1;
+    const tr = document.createElement('tr');
+
+    const tdCode = document.createElement('td');
+    tdCode.innerHTML = `<span class="art-code-pill">#${escapeHtml(String(m.codigo ?? m.id))}</span>`;
+    tr.appendChild(tdCode);
+
+    const tdName = document.createElement('td');
+    tdName.innerHTML = `<strong>${escapeHtml(String(m.nombre || '').toUpperCase())}</strong>`;
+    tr.appendChild(tdName);
+
+    const tdEstado = document.createElement('td');
+    tdEstado.innerHTML = isBaja
+      ? '<span class="badge" style="background:rgba(220,38,38,0.12);color:#dc2626;">BAJA</span>'
+      : '<span class="badge badge--gold">ACTIVA</span>';
+    tr.appendChild(tdEstado);
+
+    const tdAct = document.createElement('td');
+    tdAct.style.display = 'flex';
+    tdAct.style.gap = '0.35rem';
+    tdAct.style.flexWrap = 'wrap';
+
+    const btnUse = document.createElement('button');
+    btnUse.type = 'button';
+    btnUse.className = 'btn-primary btn-sm';
+    btnUse.style.width = 'auto';
+    btnUse.textContent = isBaja ? '♻️ Reactivar y Usar' : '✓ Usar';
+    btnUse.addEventListener('click', async () => {
+      const prevVals = {
+        rubro: document.getElementById('art-rubro')?.value || '0',
+        alicuota: document.getElementById('art-alicuota')?.value || '5',
+        configPrecio: document.getElementById('art-config-precio')?.value || '0'
+      };
+      if (isBaja) {
+        m.bl = 0;
+        delete m.fb;
+        const reactivatePayload = {
+          id: m.id,
+          codigo: String(m.codigo ?? m.id),
+          nombre: String(m.nombre || '').toUpperCase(),
+          bl: 0,
+          fb: null
+        };
+        try {
+          const res = await fetch('api/catalog.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'save_marca',
+              ...reactivatePayload,
+              marca: reactivatePayload
+            })
+          });
+          const json = await res.json().catch(() => null);
+          if (res.ok && json && json.ok && json.marca) {
+            Object.assign(m, json.marca, { bl: 0 });
+            delete m.fb;
+          }
+        } catch {}
+      }
+      applySelectedMarcaToArticleModal(m, prevVals);
+      const qDlg = document.getElementById('quick-abm-marca-dialog');
+      if (qDlg && qDlg.open) qDlg.close();
+      if (typeof showToast === 'function') {
+        showToast(`Marca "${String(m.nombre || '').toUpperCase()}" seleccionada en el producto.`, 'success');
+      }
+    });
+    tdAct.appendChild(btnUse);
+
+    const btnEdit = document.createElement('button');
+    btnEdit.type = 'button';
+    btnEdit.className = 'btn-secondary btn-sm';
+    btnEdit.style.width = 'auto';
+    btnEdit.title = 'Editar marca en ABM';
+    btnEdit.textContent = '✏️';
+    btnEdit.addEventListener('click', () => {
+      editMarcaInAbm(m);
+    });
+    tdAct.appendChild(btnEdit);
+
+    tr.appendChild(tdAct);
+    frag.appendChild(tr);
+  });
+
+  tbody.appendChild(frag);
+}
+
+async function openQuickAbmMarcaDialog() {
+  const dlg = document.getElementById('quick-abm-marca-dialog');
+  if (!dlg) {
+    return;
+  }
+  if (!STATE.loaded || !Array.isArray(STATE.marcas) || STATE.marcas.length === 0) {
+    try {
+      await loadCatalogDatabase();
+    } catch {}
+  }
+  const codInp = document.getElementById('quick-abm-marca-codigo');
+  const nomInp = document.getElementById('quick-abm-marca-nombre');
+  const searchInp = document.getElementById('quick-abm-marca-search');
+  const alertEl = document.getElementById('quick-abm-marca-alert');
+
+  if (codInp) codInp.value = findNextFreeMarcaCode();
+  if (nomInp) nomInp.value = '';
+  if (searchInp) searchInp.value = '';
+  if (alertEl) alertEl.hidden = true;
+
+  renderQuickAbmMarcasTable('');
+  if (!dlg.open) {
+    dlg.showModal();
+  }
+  requestAnimationFrame(() => {
+    if (nomInp) nomInp.focus();
+  });
+}
+
+async function promptAddNewMarca() {
+  openQuickAbmMarcaDialog();
 }
 
 function updateKpis() {
@@ -2878,8 +3918,168 @@ function isArticleBelowStockMinimo(art) {
   return Number(art.sf ?? 0) < getArticleStockMinimo(art);
 }
 
+/**
+ * Construye el contexto normalizado para ranquear búsquedas de artículos
+ * priorizando siempre coincidencias exactas de código interno y código de barras
+ * sin truncar antes de ordenar (evita perder artículos recientes al final del catálogo).
+ */
+function buildArticleSearchContext(rawQuery, scaleMatchedArt = null) {
+  const cleanRaw = String(rawQuery || '').trim();
+  const cleanCode = typeof sanitizeScannerBarcode === 'function' ? sanitizeScannerBarcode(cleanRaw) : cleanRaw;
+  const upperCode = cleanCode.toUpperCase();
+  const isPureDigits = /^\d+$/.test(cleanCode);
+  const paddedCode5 = isPureDigits && cleanCode.length <= 5 ? cleanCode.padStart(5, '0') : '';
+  const numericCode = isPureDigits && cleanCode.length <= 9 ? parseInt(cleanCode, 10) : NaN;
+  const trimmedCodeDigits = isPureDigits ? cleanCode.replace(/^0+/, '') || '0' : '';
+  const term = normalizeStr(cleanRaw);
+  const tokens = term ? term.split(/\s+/).filter(Boolean) : [];
+  return {
+    cleanRaw,
+    cleanCode,
+    upperCode,
+    isPureDigits,
+    paddedCode5,
+    numericCode,
+    trimmedCodeDigits,
+    term,
+    tokens,
+    scaleMatchedArtId: scaleMatchedArt ? Number(scaleMatchedArt.id) : 0
+  };
+}
+
+/**
+ * Devuelve un puntaje de relevancia (menor = mejor) o Infinity si no coincide.
+ *  0: Coincidencia exacta de código de balanza (PLU 21/23)
+ *  1: Coincidencia exacta de código interno (ej. "807" -> "00807" o "00807")
+ *  2: Coincidencia exacta de código de barras (EAN / interno)
+ *  3: Coincidencia exacta de código de proveedor (cf / pr[].cf)
+ *  4: Código interno comienza con la búsqueda
+ *  5: Código de barras comienza con la búsqueda
+ *  6: Descripción comienza con el término completo
+ *  7: Descripción contiene todos los tokens
+ *  8: Coincidencia general por tokens en código, nombre, barras, proveedor/marca/rubro
+ */
+function rankArticleSearchMatch(art, ctx, extraHaystack = '') {
+  if (!art || !ctx) return Infinity;
+  if (ctx.scaleMatchedArtId && Number(art.id) === ctx.scaleMatchedArtId) {
+    return 0;
+  }
+
+  const artCodeRaw = String(art.c || '').trim();
+  const artCodeUpper = artCodeRaw.toUpperCase();
+  const artCodeIsDigits = /^\d+$/.test(artCodeRaw);
+  const artCodePadded5 = artCodeIsDigits && artCodeRaw.length <= 5 ? artCodeRaw.padStart(5, '0') : artCodeUpper;
+
+  // 1. Coincidencia exacta por código interno (con o sin ceros a la izquierda)
+  if (
+    ctx.upperCode &&
+    (artCodeUpper === ctx.upperCode ||
+      (ctx.paddedCode5 && artCodePadded5 === ctx.paddedCode5) ||
+      (!Number.isNaN(ctx.numericCode) && artCodeIsDigits && parseInt(artCodeRaw, 10) === ctx.numericCode))
+  ) {
+    return 1;
+  }
+
+  // 2. Coincidencia exacta por código de barras
+  const bcs = Array.isArray(art.bc) ? art.bc : [];
+  let bcStartsWith = false;
+  if (ctx.upperCode && bcs.length > 0) {
+    for (let i = 0; i < bcs.length; i++) {
+      const bcUpper = String(bcs[i]?.c || '').trim().toUpperCase();
+      if (!bcUpper) continue;
+      if (bcUpper === ctx.upperCode) return 2;
+      if (!bcStartsWith && bcUpper.startsWith(ctx.upperCode)) bcStartsWith = true;
+    }
+  }
+
+  // 3. Coincidencia exacta por código de proveedor
+  const cfUpper = String(art.cf || '').trim().toUpperCase();
+  if (ctx.upperCode && cfUpper && cfUpper === ctx.upperCode) {
+    return 3;
+  }
+  const prs = Array.isArray(art.pr) ? art.pr : [];
+  if (ctx.upperCode && prs.length > 0) {
+    for (let i = 0; i < prs.length; i++) {
+      const pCf = String(prs[i]?.cf || '').trim().toUpperCase();
+      if (pCf && pCf === ctx.upperCode) return 3;
+    }
+  }
+
+  if (!ctx.tokens || ctx.tokens.length === 0) {
+    return 8;
+  }
+
+  // 4. Prefijo en código interno o código de barras (solo consultas de un único token)
+  if (ctx.tokens.length === 1 && ctx.upperCode) {
+    const artCodeNoZeros = artCodeIsDigits ? artCodeRaw.replace(/^0+/, '') || '0' : artCodeUpper;
+    if (
+      artCodeUpper.startsWith(ctx.upperCode) ||
+      (ctx.trimmedCodeDigits && artCodeNoZeros.startsWith(ctx.trimmedCodeDigits))
+    ) {
+      return 4;
+    }
+    if (bcStartsWith) {
+      return 5;
+    }
+  }
+
+  // 6-7. Coincidencia en nombre del artículo
+  const normName = normalizeStr(art.n || '');
+  if (ctx.term && normName.startsWith(ctx.term)) {
+    return 6;
+  }
+  let allInName = true;
+  for (let i = 0; i < ctx.tokens.length; i++) {
+    if (!normName.includes(ctx.tokens[i])) {
+      allInName = false;
+      break;
+    }
+  }
+  if (allInName) {
+    return 7;
+  }
+
+  // 8. Coincidencia general por todos los tokens en cualquier campo indexado
+  const bcStr = bcs.length > 0 ? bcs.map((b) => b.c || '').join(' ') : '';
+  const prCfStr = prs.length > 0 ? prs.map((p) => p.cf || '').join(' ') : '';
+  const artNumStr = artCodeIsDigits ? String(parseInt(artCodeRaw, 10)) : '';
+  const extraNorm = extraHaystack ? normalizeStr(extraHaystack) : '';
+  const hay = `${artCodeRaw.toLowerCase()} ${artCodePadded5.toLowerCase()} ${artNumStr} ${normName} ${bcStr.toLowerCase()} ${cfUpper.toLowerCase()} ${prCfStr.toLowerCase()} ${extraNorm}`;
+  for (let i = 0; i < ctx.tokens.length; i++) {
+    if (!hay.includes(ctx.tokens[i])) {
+      return Infinity;
+    }
+  }
+  return 8;
+}
+
+function searchRankedActiveArticles(rawQuery, opts = {}) {
+  const limit = Number(opts.limit) > 0 ? Number(opts.limit) : 20;
+  const scaleMatchedArt = opts.scaleMatchedArt || null;
+  const includeExtra = typeof opts.extraHaystackFn === 'function' ? opts.extraHaystackFn : null;
+  const filterFn = typeof opts.filterFn === 'function' ? opts.filterFn : null;
+  const ctx = buildArticleSearchContext(rawQuery, scaleMatchedArt);
+  const scored = [];
+  const list = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+
+  for (let i = 0; i < list.length; i++) {
+    const art = list[i];
+    if (!art || Number(art.bl) === 1) continue;
+    if (filterFn && !filterFn(art)) continue;
+    const extra = includeExtra ? includeExtra(art) : '';
+    const rank = rankArticleSearchMatch(art, ctx, extra);
+    if (rank < Infinity) {
+      scored.push({ art, rank, idx: i });
+    }
+  }
+
+  scored.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx));
+  return scored.slice(0, limit).map((s) => s.art);
+}
+
 function applyCatalogFilters(page = 1) {
-  const q = document.getElementById('filter-q').value.trim().toLowerCase();
+  const rawQ = document.getElementById('filter-q').value.trim();
+  const q = rawQ.toLowerCase();
   const rubroId = Number(document.getElementById('filter-rubro').value) || 0;
   const provId = Number(document.getElementById('filter-proveedor').value) || 0;
   const marcaId = Number(document.getElementById('filter-marca')?.value) || 0;
@@ -2892,14 +4092,18 @@ function applyCatalogFilters(page = 1) {
 
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const scaleQueryInfo = tokens.length === 1 ? parseScaleBarcode(tokens[0]) : null;
+  const catalogSearchCtx = tokens.length > 0
+    ? buildArticleSearchContext(rawQ, scaleQueryInfo && scaleQueryInfo.art ? scaleQueryInfo.art : null)
+    : null;
 
   STATE.filtered = STATE.articulos.filter((art) => {
-    if (estado === 'activos' && art.bl === 1) return false;
-    if (estado === 'bajo_stock_minimo' && (art.bl === 1 || !isArticleBelowStockMinimo(art))) return false;
-    if (estado === 'envase_retornable' && (art.bl === 1 || Number(art.env) !== 1)) return false;
-    if (estado === 'carrito_web' && (Number(art.bl) === 1 || !isArticlePublishedInCarritoWeb(art))) return false;
-    if (estado === 'canje_fidelizacion' && (art.bl === 1 || Number(art.cfid) !== 1)) return false;
-    if (estado === 'baja' && art.bl !== 1) return false;
+    const isBaja = Number(art.bl) === 1;
+    if (estado === 'activos' && isBaja) return false;
+    if (estado === 'bajo_stock_minimo' && (isBaja || !isArticleBelowStockMinimo(art))) return false;
+    if (estado === 'envase_retornable' && (isBaja || Number(art.env) !== 1)) return false;
+    if (estado === 'carrito_web' && (isBaja || !isArticlePublishedInCarritoWeb(art))) return false;
+    if (estado === 'canje_fidelizacion' && (isBaja || Number(art.cfid) !== 1)) return false;
+    if (estado === 'baja' && !isBaja) return false;
     if (rubroId > 0 && Number(art.r) !== rubroId) return false;
     if (marcaId > 0 && Number(art.mk) !== marcaId) return false;
     if (isSinConfig) {
@@ -2918,7 +4122,10 @@ function applyCatalogFilters(page = 1) {
       if (scaleQueryInfo && scaleQueryInfo.art && scaleQueryInfo.art.id === art.id) {
         return true;
       }
-      const codeStr = String(art.c || '').toLowerCase();
+      const codeRaw = String(art.c || '').trim();
+      const codeStr = codeRaw.toLowerCase();
+      const codePad5 = /^\d+$/.test(codeRaw) && codeRaw.length <= 5 ? codeRaw.padStart(5, '0') : codeStr;
+      const codeNum = /^\d+$/.test(codeRaw) ? String(parseInt(codeRaw, 10)) : '';
       const nameStr = String(art.n || '').toLowerCase();
       const cfStr = String(art.cf || '').toLowerCase();
       const marcaObj = STATE.marcasMap.get(Number(art.mk));
@@ -2929,9 +4136,9 @@ function applyCatalogFilters(page = 1) {
       const prCfJoined = Array.isArray(art.pr)
         ? art.pr.map((p) => String(p.cf || '').toLowerCase()).join(' ')
         : '';
-      const scalePrefixesStr = art.fr === 1 ? `21${codeStr} 23${codeStr} balanza fraccionable` : '';
+      const scalePrefixesStr = art.fr === 1 ? `21${codePad5} 23${codePad5} balanza fraccionable` : '';
 
-      const haystack = `${codeStr} ${nameStr} ${cfStr} ${marcaStr} ${bcJoined} ${prCfJoined} ${scalePrefixesStr}`;
+      const haystack = `${codeStr} ${codePad5} ${codeNum} ${nameStr} ${cfStr} ${marcaStr} ${bcJoined} ${prCfJoined} ${scalePrefixesStr}`;
       for (const tk of tokens) {
         if (!haystack.includes(tk)) return false;
       }
@@ -2939,6 +4146,16 @@ function applyCatalogFilters(page = 1) {
 
     return true;
   });
+
+  if (catalogSearchCtx && STATE.filtered.length > 1) {
+    const ranked = STATE.filtered.map((art, idx) => ({
+      art,
+      rank: rankArticleSearchMatch(art, catalogSearchCtx),
+      idx
+    }));
+    ranked.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx));
+    STATE.filtered = ranked.map((r) => r.art);
+  }
 
   const totalPages = Math.max(1, Math.ceil(STATE.filtered.length / PAGE_SIZE));
   STATE.currentPage = Math.min(Math.max(1, page), totalPages);
@@ -3025,7 +4242,7 @@ function renderCatalogTable() {
     img.loading = 'lazy';
     img.onerror = () => {
       img.onerror = null;
-      img.src = 'assets/img/icon-192.png';
+      img.src = getBrandFallbackProductImg();
     };
     thumbBox.appendChild(img);
 
@@ -3155,13 +4372,11 @@ function renderCatalogTable() {
     tdStock.appendChild(stStack);
     tr.appendChild(tdStock);
 
-    // 7. Botones Editar y Duplicar
+    // 7. Botones Editar y Duplicar (tamaño idéntico tanto en fila como apilados)
     const tdAct = document.createElement('td');
     tdAct.dataset.label = 'Acciones';
     const actWrap = document.createElement('div');
-    actWrap.style.display = 'flex';
-    actWrap.style.gap = '0.4rem';
-    actWrap.style.flexWrap = 'wrap';
+    actWrap.className = 'art-row-actions';
 
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
@@ -3369,6 +4584,32 @@ function getSelectedIvaFraction() {
   return pct / 100;
 }
 
+function isCasaNuevaTenantContext() {
+  const slug = String(ACTIVE_BRAND?.slug || window.__ERP_TENANT_BOOT__?.slug || '').trim().toLowerCase();
+  if (slug) return slug === 'casanueva' || slug === 'casa-nueva';
+  return Boolean(ACTIVE_BRAND?.isCasaNueva);
+}
+
+function getDefaultNewArticlePriceConfig() {
+  const cfgs = Array.isArray(STATE.configuracionesPrecios) ? STATE.configuracionesPrecios : [];
+  if (!cfgs.length) return null;
+  if (isCasaNuevaTenantContext()) {
+    const norm = (s) =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
+    const almacenExact = cfgs.find((c) => norm(c?.nombre) === 'ALMACEN');
+    if (almacenExact) return almacenExact;
+    const almacenById = cfgs.find((c) => Number(c?.id) === 3 && norm(c?.nombre).includes('ALMACEN'));
+    if (almacenById) return almacenById;
+    const almacenPartial = cfgs.find((c) => norm(c?.nombre).includes('ALMACEN'));
+    if (almacenPartial) return almacenPartial;
+  }
+  return cfgs[0] || null;
+}
+
 function openArticleModal(art = null, options = {}) {
   const isDuplicate = Boolean(options.isDuplicate && art);
   const dialog = document.getElementById('article-dialog');
@@ -3515,7 +4756,8 @@ function openArticleModal(art = null, options = {}) {
   });
 
   // Prices: en duplicación se duplica toda la configuración de IVA, costos, márgenes y precios
-  const defaultFirstCfg = STATE.configuracionesPrecios?.[0] || null;
+  // En CasaNuevaERP, al crear un artículo nuevo desde cero, la configuración por defecto es "ALMACEN" (CRM-0012).
+  const defaultFirstCfg = getDefaultNewArticlePriceConfig();
   const defaultFirstCfgId = defaultFirstCfg ? String(defaultFirstCfg.id) : '3';
   const defaultMinMargin = defaultFirstCfg ? String(defaultFirstCfg.margenMinorista) : '49';
   const defaultMayMargin = defaultFirstCfg ? String(defaultFirstCfg.margenMayorista) : '18';
@@ -3580,10 +4822,14 @@ function openArticleModal(art = null, options = {}) {
   document.getElementById('art-may-neto').value = String(modalP2n);
   document.getElementById('art-may-final').value = String(modalP2f);
 
-  // Inventory
-  document.getElementById('art-stock-inicial').value = (isNew || isDuplicate) ? '0' : String(art.si ?? 0);
-  document.getElementById('art-stock-compras').value = (isNew || isDuplicate) ? '0' : String(art.sc ?? 0);
-  document.getElementById('art-stock-final').value = (isNew || isDuplicate) ? '0' : String(art.sf ?? 0);
+  // Inventory: "Compras (Ingresadas)" es un comando pasajero de ingreso; al abrir el artículo,
+  // el stock disponible vigente pasa a mostrarse en Stock Inicial y Compras arranca en 0.
+  const currentModalStock = (isNew || isDuplicate)
+    ? 0
+    : round2(Number(art.sf ?? ((Number(art.si) || 0) + (Number(art.sc) || 0))) || 0);
+  document.getElementById('art-stock-inicial').value = String(currentModalStock);
+  document.getElementById('art-stock-compras').value = '0';
+  document.getElementById('art-stock-final').value = String(currentModalStock);
   const inpStockMinModal = document.getElementById('art-stock-minimo');
   if (inpStockMinModal) {
     if (isNew) {
@@ -3681,32 +4927,14 @@ function renderDuplicateSearchResults(rawQuery = '') {
   if (!tbody) return;
 
   const q = rawQuery.trim().toLowerCase();
-  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-
-  const matches = [];
-  for (const art of STATE.articulos) {
-    if (art.bl === 1) continue;
-    if (tokens.length > 0) {
-      const codeStr = String(art.c || '').toLowerCase();
-      const nameStr = String(art.n || '').toLowerCase();
-      const bcJoined = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c).toLowerCase()).join(' ') : '';
+  const matches = searchRankedActiveArticles(rawQuery, {
+    limit: 40,
+    extraHaystackFn: (art) => {
       const rubroObj = STATE.rubrosMap.get(Number(art.r));
       const provObj = STATE.proveedoresMap.get(Number(art.p));
-      const rubName = rubroObj ? rubroObj.nombre.toLowerCase() : '';
-      const provName = provObj ? provObj.nombre.toLowerCase() : '';
-      const haystack = `${codeStr} ${nameStr} ${bcJoined} ${rubName} ${provName}`;
-      let allMatch = true;
-      for (const tk of tokens) {
-        if (!haystack.includes(tk)) {
-          allMatch = false;
-          break;
-        }
-      }
-      if (!allMatch) continue;
+      return `${rubroObj ? rubroObj.nombre : ''} ${provObj ? provObj.nombre : ''}`;
     }
-    matches.push(art);
-    if (matches.length >= 40) break;
-  }
+  });
 
   if (statusEl) {
     statusEl.textContent = q
@@ -3771,7 +4999,7 @@ function updateModalImagePreview(artLike) {
   const previewImg = document.getElementById('art-preview-img');
   const badge = document.getElementById('art-img-source-badge');
   if (!artLike && !STATE.currentEditImage) {
-    previewImg.src = 'assets/img/icon-192.png';
+    previewImg.src = getBrandFallbackProductImg();
     badge.textContent = 'Sin fotografía asignada (Usá Búsqueda Inteligente o Subir Foto)';
     return;
   }
@@ -3782,7 +5010,7 @@ function updateModalImagePreview(artLike) {
   previewImg.src = resolved.url;
   previewImg.onerror = () => {
     previewImg.onerror = null;
-    previewImg.src = 'assets/img/icon-192.png';
+    previewImg.src = getBrandFallbackProductImg();
   };
   badge.textContent = resolved.isSystem
     ? '✓ Fotografía Oficial en Sistema'
@@ -3817,6 +5045,39 @@ async function persistPriceConfigsToServer() {
   }
 }
 
+function syncPriceConfigModalModoUI() {
+  const selModo = document.getElementById('new-cfg-modo-calculo');
+  const hintEl = document.getElementById('new-cfg-modo-hint');
+  const lblMin = document.getElementById('lbl-new-cfg-margen-min');
+  const lblMay = document.getElementById('lbl-new-cfg-margen-may');
+  const inpMin = document.getElementById('new-cfg-margen-min');
+  const inpMay = document.getElementById('new-cfg-margen-may');
+  if (!selModo) return;
+  const isSug = selModo.value === 'precio_sugerido';
+  const mMinVal = Math.max(0, round2(inpMin?.value || 25));
+  const mMayVal = Math.max(0, round2(inpMay?.value || 10));
+  const divStr = (1 + mMinVal / 100).toFixed(2);
+  const multMayStr = (1 + mMayVal / 100).toFixed(2);
+  if (lblMin) {
+    lblMin.textContent = isSug ? '% Margen Minorista (Divisor p/ Costo) *' : '% Margen Minorista *';
+  }
+  if (lblMay) {
+    lblMay.textContent = isSug ? '% Margen Mayorista (sobre Costo) *' : '% Margen Mayorista *';
+  }
+  if (hintEl) {
+    if (isSug) {
+      hintEl.innerHTML =
+        `🔄 <strong>Cálculo invertido desde Precio Público:</strong> al cargar el Precio Minorista (ej. $ 4.500), calcula <strong>Costo Final = Público ÷ ${divStr}</strong> (ej. $ ${formatArs(round2(4500 / (1 + mMinVal / 100)))}) y luego <strong>Mayorista = Costo × ${multMayStr}</strong> (ej. $ ${formatArs(round2((4500 / (1 + mMinVal / 100)) * (1 + mMayVal / 100)))}).`;
+      hintEl.style.color = '#0369a1';
+      hintEl.style.fontWeight = '700';
+    } else {
+      hintEl.textContent = 'A partir del Precio de Costo calcula automáticamente Minorista y Mayorista sumando cada margen.';
+      hintEl.style.color = '';
+      hintEl.style.fontWeight = '';
+    }
+  }
+}
+
 function openNewPriceConfigModal(existingCfg = null) {
   const dlg = document.getElementById('price-config-dialog');
   if (!dlg) return;
@@ -3828,6 +5089,7 @@ function openNewPriceConfigModal(existingCfg = null) {
   const linkedInfoEl = document.getElementById('price-config-linked-info');
   const inpNom = document.getElementById('new-cfg-nombre');
   const selAlic = document.getElementById('new-cfg-alicuota');
+  const selModo = document.getElementById('new-cfg-modo-calculo');
   const inpMin = document.getElementById('new-cfg-margen-min');
   const inpMay = document.getElementById('new-cfg-margen-may');
   const btnSub = document.getElementById('btn-submit-price-config');
@@ -3846,6 +5108,7 @@ function openNewPriceConfigModal(existingCfg = null) {
     }
     if (inpNom) inpNom.value = String(existingCfg.nombre || '').toUpperCase();
     if (selAlic) selAlic.value = String(alicInit.id);
+    if (selModo) selModo.value = isPriceConfigSuggestedMode(existingCfg) ? 'precio_sugerido' : 'costo';
     if (inpMin) inpMin.value = String(existingCfg.margenMinorista ?? 0);
     if (inpMay) inpMay.value = String(existingCfg.margenMayorista ?? 0);
     if (btnSub) {
@@ -3862,6 +5125,7 @@ function openNewPriceConfigModal(existingCfg = null) {
     }
     if (inpNom) inpNom.value = '';
     if (selAlic && STATE.alicuotasMap.has(5)) selAlic.value = '5';
+    if (selModo) selModo.value = 'costo';
     if (inpMin) inpMin.value = '49';
     if (inpMay) inpMay.value = '18';
     if (btnSub) {
@@ -3869,6 +5133,8 @@ function openNewPriceConfigModal(existingCfg = null) {
       btnSub.textContent = '💾 Crear Configuración';
     }
   }
+
+  syncPriceConfigModalModoUI();
 
   if (!dlg.open) dlg.showModal();
   requestAnimationFrame(() => {
@@ -3892,6 +5158,7 @@ function renderPriceConfigsSection() {
     const alicInit = resolveAlicuotaForConfig(cfg);
     cfg.idAlicuotaIva = alicInit.id;
     cfg.iva = alicInit.porcentaje;
+    const isSuggested = isPriceConfigSuggestedMode(cfg);
 
     const headRow = document.createElement('div');
     headRow.className = 'price-config-card-head';
@@ -3902,6 +5169,23 @@ function renderPriceConfigsSection() {
     title.title = 'Clic para editar el nombre y los datos de esta configuración en ventana emergente';
     title.addEventListener('click', () => openNewPriceConfigModal(cfg));
 
+    const pillsWrap = document.createElement('div');
+    pillsWrap.style.display = 'flex';
+    pillsWrap.style.alignItems = 'center';
+    pillsWrap.style.gap = '0.35rem';
+    pillsWrap.style.flexWrap = 'wrap';
+
+    if (isSuggested) {
+      const sugPill = document.createElement('span');
+      sugPill.className = 'price-config-iva-pill';
+      sugPill.style.background = '#e0f2fe';
+      sugPill.style.color = '#0369a1';
+      sugPill.style.borderColor = '#38bdf8';
+      sugPill.textContent = '🔄 Precio Sugerido';
+      sugPill.title = 'Cálculo invertido: parte del Precio Público Minorista para obtener Costo y Mayorista';
+      pillsWrap.appendChild(sugPill);
+    }
+
     const ivaPill = document.createElement('span');
     const updateIvaPillVisual = (alicObj) => {
       const isStd21 = Math.abs(Number(alicObj.porcentaje) - 21) < 0.001;
@@ -3909,9 +5193,10 @@ function renderPriceConfigsSection() {
       ivaPill.textContent = `IVA ${alicObj.descripcion}`;
     };
     updateIvaPillVisual(alicInit);
+    pillsWrap.appendChild(ivaPill);
 
     headRow.appendChild(title);
-    headRow.appendChild(ivaPill);
+    headRow.appendChild(pillsWrap);
 
     const grpIva = document.createElement('div');
     const lblIva = document.createElement('label');
@@ -3937,6 +5222,7 @@ function renderPriceConfigsSection() {
 
     const row = document.createElement('div');
     row.className = 'form-row form-row--2col';
+    row.style.alignItems = 'end';
 
     const grpMin = document.createElement('div');
     const lblMin = document.createElement('label');
@@ -3986,6 +5272,7 @@ function renderPriceConfigsSection() {
     footer.style.alignItems = 'center';
     footer.style.gap = '0.45rem';
     footer.style.flexWrap = 'wrap';
+    footer.style.marginTop = 'auto';
 
     const countSpan = document.createElement('span');
     countSpan.className = 'field-hint';
@@ -5149,17 +6436,44 @@ function normalizeClientRecord(raw, catalogs = {}) {
   c.aliasIds = Array.isArray(raw.aliasIds)
     ? raw.aliasIds.map((x) => Number(x)).filter(Boolean)
     : [];
-  c.emailSecundario = String(raw.emailSecundario || '').trim().toUpperCase();
+  c.email = String(c.email ?? raw.email ?? '').trim().toLowerCase();
+  c.email = String(raw.email || c.email || '').trim().toLowerCase();
+  if (typeof c.usuarioWeb === 'string' && c.usuarioWeb.includes('@')) {
+    c.usuarioWeb = c.usuarioWeb.trim().toLowerCase();
+  }
+  c.emailSecundario = String(raw.emailSecundario || '').trim().toLowerCase();
   if (
     (Number(c.id) === 108 || Number(c.codigo) === 106) &&
     String(c.nombre || '').toUpperCase().includes('GHIGLIONE')
   ) {
     if (!c.aliasCodigos.includes(209)) c.aliasCodigos.push(209);
     if (!c.aliasIds.includes(10076)) c.aliasIds.push(10076);
-    if (!c.emailSecundario) c.emailSecundario = 'DANIGHIGLIONESL@GMAIL.COM';
+    if (!c.emailSecundario) c.emailSecundario = 'danighiglionesl@gmail.com';
   }
 
   return c;
+}
+
+function inferCtaCteShortPrefix(m, letra) {
+  const rawTipo = String(m?.tipoComp || m?.tcn || '').trim().toUpperCase();
+  if (!rawTipo) return '';
+  if (rawTipo.includes('INTERNO')) return 'CI';
+  if (/CR[EÉ]DITO/.test(rawTipo)) return 'NC';
+  if (/D[EÉ]BITO/.test(rawTipo)) return 'ND';
+  if (rawTipo.includes('ORDEN DE PAGO')) return 'OP';
+  if (rawTipo.includes('RECIBO')) return 'RC';
+  if (rawTipo.includes('REMITO')) return 'RM';
+  if (rawTipo.includes('FACTURA')) {
+    if (letra === 'A') return 'FA';
+    if (letra === 'B') return 'FB';
+    if (letra === 'C') return 'FC';
+    const mLet = rawTipo.match(/\bFACTURA\s+([ABCX])\b/);
+    if (mLet) {
+      return mLet[1] === 'A' ? 'FA' : mLet[1] === 'C' ? 'FC' : 'FB';
+    }
+    return rawTipo.includes('COMPRA') ? 'FC' : 'FB';
+  }
+  return '';
 }
 
 function sanitizeCtaCteComprobanteParts(m) {
@@ -5167,7 +6481,7 @@ function sanitizeCtaCteComprobanteParts(m) {
   let letra = String(m.letra || m.l || '').trim().toUpperCase();
   let rawN = String(m.n || m.num || '').trim();
 
-  const prefixLoopRe = /^(FA|FC|FB|NC|ND|CI|TI|OP|RE|RC)\s+(?:([ABCX])\s+)?/i;
+  const prefixLoopRe = /^(FA|FC|FB|NC|ND|CI|TI|OP|RE|RC|RM)\s+(?:([ABCX])\s+)?/i;
   let guard = 0;
   while (guard < 5 && prefixLoopRe.test(rawN)) {
     const match = rawN.match(prefixLoopRe);
@@ -5198,13 +6512,21 @@ function sanitizeCtaCteComprobanteParts(m) {
       cleanComp = cleanComp.slice(match[0].length).trim();
       cGuard++;
     }
-    if (lastTca) {
-      tca = lastTca;
-      if (lastLetra) letra = lastLetra;
-      comp = [lastTca, lastLetra, cleanComp].filter(Boolean).join(' ');
+    const compBareMatch = !lastTca ? cleanComp.match(bareLetterRe) : null;
+    if (compBareMatch) {
+      lastLetra = compBareMatch[1].toUpperCase();
+      cleanComp = compBareMatch[2].trim();
+    }
+    const effLetra = lastLetra || letra;
+    const effTca = lastTca || tca || inferCtaCteShortPrefix(m, effLetra);
+    if (effTca && (lastTca || /^\d{4}-\d{6,8}\b/.test(cleanComp))) {
+      tca = effTca;
+      if (effLetra) letra = effLetra;
+      comp = [effTca, effLetra, cleanComp].filter(Boolean).join(' ');
     }
   } else {
-    comp = [tca, letra, rawN].filter(Boolean).join(' ') || '-';
+    const effTca = tca || inferCtaCteShortPrefix(m, letra);
+    comp = [effTca, letra, rawN].filter(Boolean).join(' ') || '-';
   }
 
   return { comprobante: comp || '-', letra };
@@ -5411,6 +6733,270 @@ async function loadClientesDatabase(forceReload = false) {
   return STATE.clientesLoadingPromise;
 }
 
+function normalizeSupplierInvoiceNumberKey(raw) {
+  let s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (/^(?:0+|S\/?N|SIN\s*N[ÚU]MERO|-+)$/.test(s)) return '';
+
+  // Quitar prefijos de tipo y letra de comprobante (ej: "FC A ", "FACTURA B ", "FA-", "NC C ", "N° ")
+  const prefixRe = /^(?:FACTURA|NOTA\s+DE\s+CR[ÉE]DITO|NOTA\s+DE\s+D[ÉE]BITO|REMITO|COMPROBANTE|PRESUPUESTO|TICKET|FC|FA|FB|FE|FX|NC|ND|RM|RC|RE|OP)\b[\s\-.:/#]*/i;
+  let guard = 0;
+  while (guard < 4 && prefixRe.test(s)) {
+    s = s.replace(prefixRe, '').trim();
+    guard++;
+  }
+  s = s.replace(/^(?:N[°º#]|#)\s*/i, '').trim();
+  s = s.replace(/^[ABCEIMRX][\s\-.:/#]+(?=\d)/i, '').trim();
+  if (!s || /^(?:0+|S\/?N|-+)$/.test(s)) return '';
+
+  const pvNroMatch = s.match(/^(\d{1,5})\s*[-/\s]\s*(\d{1,12})$/);
+  if (pvNroMatch) {
+    const pv = parseInt(pvNroMatch[1], 10);
+    const nro = parseInt(pvNroMatch[2], 10);
+    if (pv === 0 && nro === 0) return '';
+    return pv === 0 ? String(nro) : `${pv}-${nro}`;
+  }
+
+  if (/^\d+$/.test(s)) {
+    if (/^0+$/.test(s)) return '';
+    if (s.length >= 11 && s.length <= 13) {
+      const pv = parseInt(s.slice(0, s.length - 8), 10);
+      const nro = parseInt(s.slice(-8), 10);
+      if (pv === 0 && nro === 0) return '';
+      return pv === 0 ? String(nro) : `${pv}-${nro}`;
+    }
+    return s.replace(/^0+/, '');
+  }
+
+  const compact = s.replace(/[^A-Z0-9-]/g, '');
+  return compact.length >= 2 ? compact : '';
+}
+
+async function findDuplicateSupplierInvoices({
+  provObj = null,
+  clientId = 0,
+  provName = '',
+  nroComp = '',
+  excludeMovId = 0,
+  excludeFpHistoryId = '',
+  excludeFpsHistoryId = '',
+  refreshFromServer = true
+} = {}) {
+  const targetKey = normalizeSupplierInvoiceNumberKey(nroComp);
+  if (!targetKey) return [];
+
+  if (refreshFromServer && typeof loadClientesDatabase === 'function') {
+    try {
+      await loadClientesDatabase(true);
+    } catch {}
+  }
+
+  const matchedClientIds = new Set();
+  const matchedProvIds = new Set();
+  const matchedCuits = new Set();
+  const matchedNames = new Set();
+
+  const addDigits = (v) => {
+    const d = String(v || '').replace(/\D+/g, '');
+    if (d.length >= 7 && !/^0+$/.test(d)) matchedCuits.add(d);
+  };
+  const addName = (v) => {
+    const n = String(v || '').trim().toUpperCase();
+    if (n) matchedNames.add(n);
+  };
+
+  if (Number(clientId) > 0) matchedClientIds.add(Number(clientId));
+  addName(provName);
+
+  if (provObj) {
+    if (Number(provObj.clientId) > 0) matchedClientIds.add(Number(provObj.clientId));
+    if (Number(provObj.idProveedor) > 0) matchedProvIds.add(Number(provObj.idProveedor));
+    if (Number(provObj.codigoProveedor) > 0) matchedProvIds.add(Number(provObj.codigoProveedor));
+    if (Number(provObj.id) > 0) {
+      matchedProvIds.add(Number(provObj.id));
+      if (provObj.esProveedor || provObj.esCliente) matchedClientIds.add(Number(provObj.id));
+    }
+    if (Number(provObj.codigo) > 0) matchedProvIds.add(Number(provObj.codigo));
+    addDigits(provObj.cuit || provObj.nroDoc);
+    addName(provObj.nombre);
+    addName(provObj.razonSocial);
+  }
+
+  if (Array.isArray(STATE.clientes)) {
+    for (const c of STATE.clientes) {
+      if (!c) continue;
+      const cid = Number(c.id) || 0;
+      const pid = Number(c.idProveedor) || 0;
+      const pcod = Number(c.codigoProveedor) || 0;
+      const cDigits = String(c.nroDoc || c.cuit || '').replace(/\D+/g, '');
+      const n1 = String(c.nombre || '').trim().toUpperCase();
+      const n2 = String(c.razonSocial || '').trim().toUpperCase();
+
+      const isMatch =
+        (cid > 0 && matchedClientIds.has(cid)) ||
+        (pid > 0 && matchedProvIds.has(pid)) ||
+        (c.esProveedor && pcod > 0 && matchedProvIds.has(pcod)) ||
+        (cDigits.length >= 7 && matchedCuits.has(cDigits)) ||
+        (n1 && matchedNames.has(n1)) ||
+        (n2 && matchedNames.has(n2));
+
+      if (isMatch) {
+        if (cid > 0) matchedClientIds.add(cid);
+        if (pid > 0) matchedProvIds.add(pid);
+        if (pcod > 0) matchedProvIds.add(pcod);
+        addDigits(cDigits);
+        addName(n1);
+        addName(n2);
+      }
+    }
+  }
+
+  const matches = [];
+  const seenMovIds = new Set();
+  const seenSigs = new Set();
+  const exclMov = Number(excludeMovId) || 0;
+
+  for (const cid of matchedClientIds) {
+    const movs = STATE.movimientosPorCliente?.[String(cid)] || [];
+    for (const m of movs) {
+      if (!m) continue;
+      const mid = Number(m.id) || 0;
+      if (exclMov > 0 && mid === exclMov) continue;
+      if (m.esCompensacion) continue;
+
+      const tipoUpper = String(m.tipoComp || m.tcn || '').toUpperCase();
+      const tcaUpper = String(m.tca || '').toUpperCase();
+      const origenUpper = String(m.origen || '').toUpperCase();
+      if (
+        tcaUpper === 'OP' ||
+        tcaUpper === 'RE' ||
+        tcaUpper === 'RC' ||
+        /ORDEN\s+DE\s+PAGO|RECIBO|COMPENSACI[ÓO]N/.test(tipoUpper)
+      ) {
+        continue;
+      }
+      const isSupplierVoucher =
+        origenUpper === 'COMPRA' ||
+        Number(m.tc) === 20 ||
+        Number(m.tc) === 21 ||
+        tipoUpper.includes('COMPRA');
+      if (!isSupplierVoucher) continue;
+
+      const rawMovComp = String(m.comprobante || m.n || '').trim();
+      const movKey = normalizeSupplierInvoiceNumberKey(rawMovComp);
+      if (!movKey || movKey !== targetKey) continue;
+
+      if (mid > 0 && seenMovIds.has(mid)) continue;
+      if (mid > 0) seenMovIds.add(mid);
+
+      const impVal = round2(Math.max(Number(m.importe) || 0, Number(m.haber) || 0, Number(m.debe) || 0));
+      const sig = `${movKey}|${String(m.fecha || '').trim()}|${impVal.toFixed(2)}`;
+      if (seenSigs.has(sig)) continue;
+      seenSigs.add(sig);
+
+      matches.push({
+        source: 'Cuenta Corriente',
+        movId: mid,
+        fecha: String(m.fecha || '').trim(),
+        tipoComp: tipoUpper || 'COMPROBANTE',
+        comprobante: rawMovComp || String(nroComp).trim().toUpperCase(),
+        importe: impVal
+      });
+    }
+  }
+
+  const historySources = [
+    { key: 'cn_erp_facturas_prov_history_v1', label: 'Historial Stock y Precios', excludeId: String(excludeFpHistoryId || '') },
+    { key: 'cn_erp_facturas_prov_solo_stock_history_v1', label: 'Historial Solo Stock', excludeId: String(excludeFpsHistoryId || '') }
+  ];
+
+  for (const src of historySources) {
+    try {
+      const raw = localStorage.getItem(src.key);
+      if (!raw) continue;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) continue;
+
+      for (const h of list) {
+        if (!h || typeof h !== 'object') continue;
+        if (src.excludeId && String(h.id || '') === src.excludeId) continue;
+
+        const hMovId = Number(h.ctaCteMovId) || 0;
+        if (exclMov > 0 && hMovId === exclMov) continue;
+        if (hMovId > 0 && seenMovIds.has(hMovId)) continue;
+
+        const hCliId = Number(h.ctaCteClientId) || 0;
+        const hProvId = Number(h.proveedorId) || 0;
+        const hProvName = String(h.proveedor || '').trim().toUpperCase();
+        const sameSupplier =
+          (hCliId > 0 && matchedClientIds.has(hCliId)) ||
+          (hProvId > 0 && matchedProvIds.has(hProvId)) ||
+          (hProvName && matchedNames.has(hProvName));
+        if (!sameSupplier) continue;
+
+        const rawHistComp = String(h.nroComp || h.comprobante || '').trim();
+        const histKey = normalizeSupplierInvoiceNumberKey(rawHistComp);
+        if (!histKey || histKey !== targetKey) continue;
+
+        const impVal = round2(Number(h.importeCtaCte) || 0);
+        const fechaTxt = String(h.fechaHora || '').trim();
+        const sig = `${histKey}|${fechaTxt.slice(0, 10)}|${impVal.toFixed(2)}`;
+        if (seenSigs.has(sig)) continue;
+        seenSigs.add(sig);
+
+        matches.push({
+          source: src.label,
+          movId: hMovId,
+          fecha: fechaTxt,
+          tipoComp: String(h.tipoComp || 'COMPROBANTE').toUpperCase(),
+          comprobante: String(h.comprobante || rawHistComp).trim(),
+          importe: impVal
+        });
+      }
+    } catch {}
+  }
+
+  return matches;
+}
+
+async function confirmIfDuplicateSupplierInvoice(opts = {}) {
+  const matches = await findDuplicateSupplierInvoices(opts);
+  if (!matches.length) return true;
+
+  const provLabel = String(opts.provName || opts.provObj?.nombre || opts.provObj?.razonSocial || 'Proveedor')
+    .trim()
+    .toUpperCase();
+  const nroLabel = String(opts.nroComp || '').trim().toUpperCase();
+
+  const lines = [
+    `El proveedor "${provLabel}" ya tiene cargado un comprobante con el número ${nroLabel}.`,
+    ''
+  ];
+
+  matches.slice(0, 5).forEach((d, idx) => {
+    const fechaTxt = d.fecha ? ` · ${d.fecha}` : '';
+    const impTxt = d.importe > 0 ? ` · $ ${formatArs(d.importe)}` : '';
+    const rowLabel = matches.length === 1 ? 'Comprobante ya cargado' : `Coincidencia ${idx + 1}`;
+    lines.push(`• ${rowLabel}: ${d.comprobante}${fechaTxt}${impTxt} (${d.source})`);
+  });
+  if (matches.length > 5) {
+    lines.push(`• Otras coincidencias: +${matches.length - 5} más`);
+  }
+
+  lines.push('');
+  lines.push('¿Estás seguro de cargar un comprobante con un número ya cargado?');
+
+  return showBrandConfirmDialog(lines.join('\n'), {
+    title: '⚠️ Número de Comprobante Ya Cargado',
+    acceptLabel: 'Sí, cargar igualmente',
+    cancelLabel: 'Cancelar',
+    focusCancel: true
+  });
+}
+window.normalizeSupplierInvoiceNumberKey = normalizeSupplierInvoiceNumberKey;
+window.findDuplicateSupplierInvoices = findDuplicateSupplierInvoices;
+window.confirmIfDuplicateSupplierInvoice = confirmIfDuplicateSupplierInvoice;
+
 async function loadVentasDatabase(forceReload = false) {
   if (STATE.ventasLoaded && STATE.ventasDb && !forceReload) return STATE.ventasDb;
   if (STATE.ventasLoadingPromise && !forceReload) return STATE.ventasLoadingPromise;
@@ -5455,13 +7041,6 @@ async function loadVentasDatabase(forceReload = false) {
       syncTurnosCajasFromServerMap(data.comprobantesPorCaja);
     }
 
-    if (Array.isArray(data.aperturasCajaCentral) && data.aperturasCajaCentral.length > 0) {
-      STATE.aperturasCajaCentral = data.aperturasCajaCentral;
-      if (typeof normalizeClientAperturasState === 'function') {
-        normalizeClientAperturasState();
-      }
-    }
-
     if (data.efectivoInicialPorCaja && typeof data.efectivoInicialPorCaja === 'object') {
       STATE.efectivoInicialPorCaja = {
         caja1: round2(Number(data.efectivoInicialPorCaja.caja1) || 0),
@@ -5471,6 +7050,12 @@ async function loadVentasDatabase(forceReload = false) {
     }
 
     if (Array.isArray(data.cierresCajaCentral) && data.cierresCajaCentral.length > 0) {
+      const serverCierreKeys = new Set();
+      data.cierresCajaCentral.forEach((sc) => {
+        if (!sc) return;
+        const sk = sc.uid || (sc.numeroPlanilla ? `NP-${Number(sc.numeroPlanilla)}` : `ID-${sc.id}`);
+        if (sk) serverCierreKeys.add(sk);
+      });
       const localById = new Map();
       (STATE.cierresCajaCentral || []).forEach((lc) => {
         if (!lc) return;
@@ -5479,6 +7064,22 @@ async function loadVentasDatabase(forceReload = false) {
         }
         const k = lc.uid || (lc.numeroPlanilla ? `NP-${Number(lc.numeroPlanilla)}` : `ID-${lc.id}`);
         localById.set(k, lc);
+        // Rescate automático: si un cierre quedó solo en localStorage (ej. caída del servidor), subirlo sin pisar turnos nuevos
+        if (k && !serverCierreKeys.has(k) && lc.uid) {
+          backupRescueItem('cierres_unsynced', k, lc);
+          enqueuePosSyncJob(
+            'api/ventas.php',
+            {
+              action: 'save_cierre',
+              historicalSync: true,
+              cajaId: lc.cajaId || 'caja1',
+              usuario: lc.username || lc.usuario || 'rescate',
+              cierre: lc
+            },
+            `cierre:${k}`,
+            `Cierre ${lc.fechaHora || lc.fechaCierre || k}`
+          );
+        }
       });
       const seenIds = new Set();
       const mergedCierres = [];
@@ -5514,11 +7115,28 @@ async function loadVentasDatabase(forceReload = false) {
       STATE.cierresCajaCentral = mergedCierres;
     }
 
+    // Fusionar aperturas SIEMPRE después de actualizar cierres y preservando aperturas locales recién enviadas
+    if (Array.isArray(data.aperturasCajaCentral)) {
+      STATE.aperturasCajaCentral =
+        typeof mergeServerAperturasWithPendingLocal === 'function'
+          ? mergeServerAperturasWithPendingLocal(data.aperturasCajaCentral)
+          : data.aperturasCajaCentral;
+      if (typeof normalizeClientAperturasState === 'function') {
+        normalizeClientAperturasState();
+      }
+    }
+
+    // Nota: el rescate de cierres pendientes ya corre arriba (STATE.cierresCajaCentral) y el de ventas abiertas en syncTurnosCajasFromServerMap.
+    // No re-encolar historial completo de cn_erp_arca_comprobantes_v1 contra comprobantesPorCaja porque comprobantesPorCaja recorta historial antiguo ya contabilizado.
+
     if (typeof window.saveCajasState === 'function') {
       window.saveCajasState();
     }
     if (typeof window.__onVentasDbLoaded === 'function') {
       window.__onVentasDbLoaded();
+    }
+    if (loadPosSyncOutbox().length > 0) {
+      setTimeout(() => flushPosSyncOutbox(false), 1200);
     }
     return data;
   })().finally(() => {
@@ -5576,8 +7194,12 @@ function updateGeoCascade(prefix, desiredPais, desiredProvincia, desiredLocalida
 
   const provincias = STATE.clientesCatalogs.provincias || ['CÓRDOBA'];
   populateSelectOptions(provSel, provincias);
-  const targetProv = (desiredProvincia || 'CÓRDOBA').toUpperCase();
-  if (targetProv && !Array.from(provSel.options).some((o) => o.value === targetProv)) {
+  const rawProv = (desiredProvincia || 'CÓRDOBA').toUpperCase();
+  const matchedProvOpt = Array.from(provSel.options).find(
+    (o) => normalizeStr(o.value) === normalizeStr(rawProv)
+  );
+  const targetProv = matchedProvOpt ? matchedProvOpt.value : rawProv;
+  if (targetProv && !matchedProvOpt) {
     const opt = document.createElement('option');
     opt.value = targetProv;
     opt.textContent = targetProv;
@@ -5592,13 +7214,19 @@ function populateLocalidadesForProvinceSelect(locSel, cpInp, provinciaName, desi
   if (!locSel) return;
   const provKey = String(provinciaName || 'CÓRDOBA').toUpperCase();
   const locsMap = STATE.clientesCatalogs.localidadesPorProvincia || {};
-  const list = Array.isArray(locsMap[provKey]) ? [...locsMap[provKey]] : [];
+  const matchedProvKey =
+    Object.keys(locsMap).find((k) => normalizeStr(k) === normalizeStr(provKey)) || provKey;
+  const list = Array.isArray(locsMap[matchedProvKey]) ? [...locsMap[matchedProvKey]] : [];
 
   locSel.textContent = '';
-  const targetLoc = String(desiredLocalidad || '').trim().toUpperCase();
+  const rawLoc = String(desiredLocalidad || '').trim().toUpperCase();
+  const existingLocObj = rawLoc
+    ? list.find((x) => normalizeStr(x.nombre) === normalizeStr(rawLoc))
+    : null;
+  const targetLoc = existingLocObj ? existingLocObj.nombre : rawLoc;
 
   // Ensure desiredLocalidad exists in list if provided
-  if (targetLoc && !list.some((x) => x.nombre === targetLoc)) {
+  if (targetLoc && !existingLocObj) {
     list.unshift({ nombre: targetLoc, cp: String(desiredCp || '').trim().toUpperCase() });
   }
 
@@ -5802,8 +7430,12 @@ function updateGeoCascadeFiscal(desiredPais, desiredProvincia, desiredLocalidad,
   paisSel.value = targetPais;
 
   populateSelectOptions(provSel, STATE.clientesCatalogs.provincias || ['CÓRDOBA']);
-  const targetProv = (desiredProvincia || 'CÓRDOBA').toUpperCase();
-  if (targetProv && !Array.from(provSel.options).some((o) => o.value === targetProv)) {
+  const rawProv = (desiredProvincia || 'CÓRDOBA').toUpperCase();
+  const matchedProvOpt = Array.from(provSel.options).find(
+    (o) => normalizeStr(o.value) === normalizeStr(rawProv)
+  );
+  const targetProv = matchedProvOpt ? matchedProvOpt.value : rawProv;
+  if (targetProv && !matchedProvOpt) {
     const opt = document.createElement('option');
     opt.value = targetProv;
     opt.textContent = targetProv;
@@ -6687,18 +8319,96 @@ function scoreCtaCteEntityMatch(c, q, tokens) {
   return tokens.every((t) => hay.includes(t)) ? 250 : 0;
 }
 
+function applyCtaCteContext(context = 'clientes', options = {}) {
+  const mode = context === 'proveedores' ? 'proveedores' : 'clientes';
+  const changed = STATE.ctacteContext !== mode;
+  STATE.ctacteContext = mode;
+  if (changed && !options.keepSelected) {
+    STATE.ctacteSelectedEntityId = null;
+    STATE.ctactePage = 1;
+    const qInp = document.getElementById('ctacte-filter-q');
+    if (qInp) qInp.value = '';
+    const sugBox = document.getElementById('ctacte-cli-suggestions');
+    if (sugBox) {
+      sugBox.hidden = true;
+      sugBox.textContent = '';
+    }
+  }
+
+  const isProv = mode === 'proveedores';
+  const titleText = isProv ? 'Cuenta Corriente Proveedores' : 'Cuenta Corriente Clientes';
+
+  if (typeof SECTION_TOPBAR_META === 'object' && SECTION_TOPBAR_META['sec-cuentas-corrientes']) {
+    SECTION_TOPBAR_META['sec-cuentas-corrientes'].title = titleText;
+    SECTION_TOPBAR_META['sec-cuentas-corrientes'].back = isProv ? 'sec-menu-proveedores' : 'sec-menu-clientes';
+  }
+
+  const backBtn = document.getElementById('btn-ctacte-back-menu');
+  if (backBtn) {
+    backBtn.setAttribute('data-open-section', isProv ? 'sec-menu-proveedores' : 'sec-menu-clientes');
+    backBtn.textContent = isProv ? '← Volver a Proveedores y Ventas' : '← Volver a Clientes y Cuentas Corrientes';
+  }
+
+  const breadcrumbEl = document.getElementById('ctacte-breadcrumb');
+  if (breadcrumbEl) {
+    breadcrumbEl.innerHTML = isProv
+      ? 'Proveedores y Ventas · <strong>Cuenta Corriente Proveedores</strong>'
+      : 'Clientes y Cuentas Corrientes · <strong>Cuenta Corriente Clientes</strong>';
+  }
+
+  const titleEl = document.getElementById('ctacte-section-title');
+  if (titleEl) titleEl.textContent = titleText;
+
+  const qLbl = document.getElementById('ctacte-filter-q-label');
+  if (qLbl) {
+    qLbl.textContent = isProv
+      ? 'Buscar Proveedor por Código, Nombre, Razón Social o CUIT/DNI'
+      : 'Buscar Cliente por Código, Nombre, Razón Social o CUIT/DNI';
+  }
+
+  const thEntity = document.getElementById('ctacte-col-entity-th');
+  if (thEntity) thEntity.textContent = isProv ? 'Cód. / Proveedor' : 'Cód. / Cliente';
+
+  const newBtn = document.getElementById('btn-new-client-from-ctacte');
+  if (newBtn) newBtn.textContent = isProv ? '+ Nuevo Proveedor' : '+ Nuevo Cliente';
+
+  const rolSel = document.getElementById('ctacte-filter-rol');
+  if (rolSel) {
+    const prevVal = rolSel.value;
+    const expectedBase = isProv ? 'proveedores' : 'clientes';
+    const optHtml = isProv
+      ? '<option value="proveedores">🚚 Proveedores y Proveedores-Clientes</option><option value="duales">🔄 Solo Proveedores que son Clientes</option>'
+      : '<option value="clientes">👤 Clientes y Clientes-Proveedores</option><option value="duales">🔄 Solo Clientes que son Proveedores</option>';
+    if (rolSel.dataset.ctacteMode !== mode) {
+      rolSel.innerHTML = optHtml;
+      rolSel.dataset.ctacteMode = mode;
+      rolSel.value = (!changed && prevVal === 'duales') ? 'duales' : expectedBase;
+    } else if (rolSel.value !== expectedBase && rolSel.value !== 'duales') {
+      rolSel.value = expectedBase;
+    }
+  }
+}
+
 function getFilteredCuentasCorrientesUnificadasList() {
+  if (typeof window.__MS_ENSURE_CTACTE_ORIGEN_FILTER__ === 'function') {
+    window.__MS_ENSURE_CTACTE_ORIGEN_FILTER__();
+  }
+  const activeMode = STATE.ctacteContext === 'proveedores' ? 'proveedores' : 'clientes';
   const qRaw = String(document.getElementById('ctacte-filter-q')?.value || '').trim();
   const q = normalizeStr(qRaw);
-  const rol = document.getElementById('ctacte-filter-rol')?.value || 'todos';
+  const rol = document.getElementById('ctacte-filter-rol')?.value || activeMode;
+  const origenFilter = String(document.getElementById('ctacte-filter-origen')?.value || 'todos').toUpperCase();
   const estado = document.getElementById('ctacte-filter-estado')?.value || 'con_movimientos';
   const orden = document.getElementById('ctacte-filter-orden')?.value || 'mayor_saldo';
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
 
   if (STATE.ctacteSelectedEntityId) {
-    const pinned = STATE.clientes.find((c) => Number(c.id) === Number(STATE.ctacteSelectedEntityId) && !isSystemConfigClient(c));
+    const pinned = STATE.clientes.find((c) => {
+      if (Number(c.id) !== Number(STATE.ctacteSelectedEntityId) || isSystemConfigClient(c)) return false;
+      return activeMode === 'proveedores' ? Boolean(c.esProveedor) : Boolean(c.esCliente);
+    });
     if (pinned) {
-      return { list: [pinned], qRaw, rol, estado, orden };
+      return { list: [pinned], qRaw, rol, estado, orden, activeMode };
     }
   }
 
@@ -6707,9 +8417,22 @@ function getFilteredCuentasCorrientesUnificadasList() {
     const saldo = Number(c.saldoActual) || 0;
     const movs = Number(c.cantMovs) || 0;
 
+    // Aislamiento estricto por contexto: Clientes (+ duales) vs Proveedores (+ duales)
+    if (activeMode === 'proveedores' && !c.esProveedor) return false;
+    if (activeMode === 'clientes' && !c.esCliente) return false;
     if (rol === 'duales' && !(c.esCliente && c.esProveedor)) return false;
-    if (rol === 'clientes' && !c.esCliente) return false;
-    if (rol === 'proveedores' && !c.esProveedor) return false;
+
+    if (origenFilter !== 'TODOS') {
+      const cliMovs = Array.isArray(STATE.movimientosPorCliente?.[String(c.id)])
+        ? STATE.movimientosPorCliente[String(c.id)]
+        : [];
+      const hasMatchingOrigin = cliMovs.some((m) => {
+        const orig = String(m?.origen || 'VENTA').toUpperCase();
+        if (origenFilter === 'SERVICIOS') return orig === 'SERVICIOS' || orig === 'MIXTA';
+        return orig === origenFilter;
+      });
+      if (!hasMatchingOrigin) return false;
+    }
 
     if (estado === 'con_movimientos' && Math.abs(saldo) < 0.01 && movs === 0) return false;
     if (estado === 'deudores' && saldo <= 0.009) return false;
@@ -6743,17 +8466,22 @@ function getFilteredCuentasCorrientesUnificadasList() {
     return 0;
   });
 
-  return { list, qRaw, rol, estado, orden };
+  return { list, qRaw, rol, estado, orden, activeMode };
 }
 
 function printCuentasCorrientesUnificadasReport() {
-  const { list, qRaw } = getFilteredCuentasCorrientesUnificadasList();
+  const { list, qRaw, activeMode } = getFilteredCuentasCorrientesUnificadasList();
+  const isProv = activeMode === 'proveedores';
+  const reportTitle = isProv ? 'CUENTA CORRIENTE PROVEEDORES' : 'CUENTA CORRIENTE CLIENTES';
+  const reportSub = isProv
+    ? 'Reporte de Saldos de Proveedores y Proveedores-Clientes (Sin Cuentas en $ 0,00)'
+    : 'Reporte de Saldos de Clientes y Clientes-Proveedores (Sin Cuentas en $ 0,00)';
   // Excluir en la impresión las cuentas corrientes con saldo "Cero" ($ 0,00)
   const printList = list.filter((c) => Math.abs(Number(c?.saldoActual) || 0) >= 0.01);
   const rolSel = document.getElementById('ctacte-filter-rol');
   const estadoSel = document.getElementById('ctacte-filter-estado');
   const ordenSel = document.getElementById('ctacte-filter-orden');
-  const rolLabel = rolSel?.options[rolSel.selectedIndex]?.text || 'Todos (Unificado)';
+  const rolLabel = rolSel?.options[rolSel.selectedIndex]?.text || (isProv ? 'Proveedores y Proveedores-Clientes' : 'Clientes y Clientes-Proveedores');
   const estadoLabel = estadoSel?.options[estadoSel.selectedIndex]?.text || 'Con Saldo o Movimientos';
   const ordenLabel = ordenSel?.options[ordenSel.selectedIndex]?.text || 'Mayor Saldo primero';
 
@@ -6803,7 +8531,7 @@ function printCuentasCorrientesUnificadasReport() {
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8">
-  <title>Reporte de Cuentas Corrientes Unificadas - ${escapeHtml(brandTitle)}</title>
+  <title>${escapeHtml(reportTitle)} - ${escapeHtml(brandTitle)}</title>
   <style>
     @page { size: A4 landscape; margin: 10mm; }
     body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; font-size: 9pt; margin: 0; }
@@ -6831,8 +8559,8 @@ function printCuentasCorrientesUnificadasReport() {
   </div>
   <div class="header">
     <div>
-      <h1>${escapeHtml(brandTitle.toUpperCase())} · CUENTAS CORRIENTES UNIFICADAS</h1>
-      <p class="subtitle">Reporte de Saldos Unificados de Clientes y Proveedores (Sin Cuentas en $ 0,00)</p>
+      <h1>${escapeHtml(brandTitle.toUpperCase())} · ${escapeHtml(reportTitle)}</h1>
+      <p class="subtitle">${escapeHtml(reportSub)}</p>
     </div>
     <div style="text-align:right; font-size:8.5pt; color:#475569;">
       <div><strong>Fecha de emisión:</strong> ${escapeHtml(nowStr)}</div>
@@ -6848,8 +8576,8 @@ function printCuentasCorrientesUnificadasReport() {
   </div>
   <div class="meta-grid">
     <div class="kpi-card kpi-card--gold">
-      <span class="kpi-label">Saldo Total a Cobrar</span>
-      <span class="kpi-val">$ ${formatArs(sumSaldoCobrar)}</span>
+      <span class="kpi-label">${isProv ? 'Saldo Total a Pagar' : 'Saldo Total a Cobrar'}</span>
+      <span class="kpi-val">$ ${formatArs(isProv ? sumSaldoPagar : sumSaldoCobrar)}</span>
     </div>
     <div class="kpi-card">
       <span class="kpi-label">Total Debe (+)</span>
@@ -6869,11 +8597,11 @@ function printCuentasCorrientesUnificadasReport() {
       <tr>
         <th style="width:32px; text-align:center;">#</th>
         <th style="width:65px;">Cód.</th>
-        <th>Cliente / Proveedor</th>
+        <th>${isProv ? 'Proveedor' : 'Cliente'}</th>
         <th style="width:85px;">Rol</th>
         <th style="text-align:right; width:105px;">Total Debe ($)</th>
         <th style="text-align:right; width:105px;">Total Haber ($)</th>
-        <th style="text-align:right; width:115px;">Saldo Unificado ($)</th>
+        <th style="text-align:right; width:115px;">Saldo ($)</th>
         <th style="text-align:center; width:85px;">Último Mov.</th>
       </tr>
     </thead>
@@ -6903,6 +8631,39 @@ function renderCuentasCorrientesSection(page = null) {
   const btnPrev = document.getElementById('btn-ctacte-prev-page');
   const btnNext = document.getElementById('btn-ctacte-next-page');
   if (!tbody) return;
+
+  const activeMode = STATE.ctacteContext === 'proveedores' ? 'proveedores' : 'clientes';
+  applyCtaCteContext(activeMode, { keepSelected: true });
+
+  // Actualizar KPI superior según el contexto activo (Clientes vs Proveedores)
+  const isProv = activeMode === 'proveedores';
+  const scopeEntities = STATE.clientes.filter((c) => !isSystemConfigClient(c) && (isProv ? c.esProveedor : c.esCliente));
+  let kpiAmount = 0;
+  let kpiCount = 0;
+  let kpiDuales = 0;
+  scopeEntities.forEach((c) => {
+    const s = Number(c.saldoActual) || 0;
+    if (c.esCliente && c.esProveedor) kpiDuales += 1;
+    if (isProv) {
+      if (s < -0.009) {
+        kpiAmount += Math.abs(s);
+        kpiCount += 1;
+      }
+    } else if (s > 0.009) {
+      kpiAmount += s;
+      kpiCount += 1;
+    }
+  });
+  const elSaldoLbl = document.getElementById('kpi-ctacte-saldo-label');
+  if (elSaldoLbl) elSaldoLbl.textContent = isProv ? 'Saldo Total a Pagar' : 'Saldo Total a Cobrar';
+  const elSaldoTot = document.getElementById('kpi-ctacte-saldo-total');
+  if (elSaldoTot) elSaldoTot.textContent = `$ ${formatArs(kpiAmount)}`;
+  const elDeudSub = document.getElementById('kpi-ctacte-deudores-sub');
+  if (elDeudSub) {
+    elDeudSub.textContent = isProv
+      ? `${kpiCount} proveedor(es) con saldo a pagar · ${kpiDuales} proveedor(es)-cliente(s)`
+      : `${kpiCount} cliente(s) con saldo a cobrar · ${kpiDuales} cliente(s)-proveedor(es)`;
+  }
 
   const CTACTE_PAGE_SIZE = 10;
   if (typeof page === 'number' && isFinite(page)) {
@@ -7515,13 +9276,25 @@ function renderActiveCtaCteModalContent() {
   if (displayList.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.className = 'table-loading-cell';
     td.textContent = 'No hay movimientos para el filtro seleccionado.';
     tr.appendChild(td);
     tbody.appendChild(tr);
     return;
   }
+
+  const applyCtaCteInlineBtnStyle = (btn) => {
+    btn.style.padding = '0.16rem 0.5rem';
+    btn.style.fontSize = '0.7rem';
+    btn.style.minHeight = '24px';
+    btn.style.minWidth = '92px';
+    btn.style.width = 'auto';
+    btn.style.display = 'inline-flex';
+    btn.style.alignItems = 'center';
+    btn.style.justifyContent = 'center';
+    btn.style.whiteSpace = 'nowrap';
+  };
 
   const frag = document.createDocumentFragment();
   displayList.forEach((m) => {
@@ -7531,16 +9304,6 @@ function renderActiveCtaCteModalContent() {
     const tdFecha = document.createElement('td');
     tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${m.fecha || ''}</strong><span class="art-sub-meta">${m.hora || ''}</span></div>`;
     tr.appendChild(tdFecha);
-
-    const tdTipo = document.createElement('td');
-    const isHaber = Number(m.haber) > 0;
-    const origenTag = isCompensacionRow
-      ? '⚖️ COMPENSACIÓN CLIENTE ↔ PROV.'
-      : m.origen === 'COMPRA'
-        ? '🚚 COMPRA'
-        : '🛒 VENTA';
-    tdTipo.innerHTML = `<div class="price-cell-stack"><span class="badge ${isCompensacionRow || isHaber ? 'badge--green' : 'badge--gold'}" style="width:fit-content;">${m.tipoComp || 'COMPROBANTE'}</span><span class="art-sub-meta">${origenTag}</span></div>`;
-    tr.appendChild(tdTipo);
 
     const tdComp = document.createElement('td');
     const compStack = document.createElement('div');
@@ -7565,9 +9328,7 @@ function renderActiveCtaCteModalContent() {
     const btnViewComp = document.createElement('button');
     btnViewComp.type = 'button';
     btnViewComp.className = 'btn-edit-row';
-    btnViewComp.style.padding = '0.14rem 0.5rem';
-    btnViewComp.style.fontSize = '0.72rem';
-    btnViewComp.style.width = 'auto';
+    applyCtaCteInlineBtnStyle(btnViewComp);
     btnViewComp.title = isCompensacionRow
       ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
       : 'Visualizar e imprimir comprobante';
@@ -7585,9 +9346,7 @@ function renderActiveCtaCteModalContent() {
       const btnEditMp = document.createElement('button');
       btnEditMp.type = 'button';
       btnEditMp.className = 'btn-edit-row';
-      btnEditMp.style.padding = '0.14rem 0.45rem';
-      btnEditMp.style.fontSize = '0.7rem';
-      btnEditMp.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnEditMp);
       btnEditMp.title = 'Editar forma de pago de este comprobante';
       btnEditMp.textContent = '✏️ Editar Pago';
       btnEditMp.addEventListener('click', (ev) => {
@@ -7601,9 +9360,7 @@ function renderActiveCtaCteModalContent() {
       const btnEditComp = document.createElement('button');
       btnEditComp.type = 'button';
       btnEditComp.className = 'btn-edit-row';
-      btnEditComp.style.padding = '0.14rem 0.45rem';
-      btnEditComp.style.fontSize = '0.7rem';
-      btnEditComp.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnEditComp);
       btnEditComp.title = 'Editar importe de este comprobante de proveedor';
       btnEditComp.textContent = '✏️ Editar Importe';
       btnEditComp.addEventListener('click', (ev) => {
@@ -7618,9 +9375,7 @@ function renderActiveCtaCteModalContent() {
       const btnCompRow = document.createElement('button');
       btnCompRow.type = 'button';
       btnCompRow.className = 'btn-edit-row';
-      btnCompRow.style.padding = '0.14rem 0.5rem';
-      btnCompRow.style.fontSize = '0.7rem';
-      btnCompRow.style.width = 'auto';
+      applyCtaCteInlineBtnStyle(btnCompRow);
       btnCompRow.style.color = 'var(--success, #16a34a)';
       btnCompRow.style.borderColor = 'rgba(22,163,74,0.45)';
       btnCompRow.title = 'Compensar este comprobante contra la deuda más antigua y emitir Recibo por Compensación';
@@ -7643,6 +9398,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdComp);
 
     const tdDebe = document.createElement('td');
+    tdDebe.className = 'num-col';
     tdDebe.innerHTML = isCompensacionRow
       ? `<span class="badge" style="font-size:0.7rem;">⚖️ $ ${formatArs(m.importe || m.cancelado || 0)}</span>`
       : m.debe > 0
@@ -7651,6 +9407,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdDebe);
 
     const tdHaber = document.createElement('td');
+    tdHaber.className = 'num-col';
     tdHaber.innerHTML = isCompensacionRow
       ? `<strong style="color:var(--success);">⚖️ $ ${formatArs(m.importe || m.cancelado || 0)}</strong>`
       : m.haber > 0
@@ -7659,6 +9416,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdHaber);
 
     const tdPend = document.createElement('td');
+    tdPend.className = 'num-col';
     const pend = Number(m.pendiente) || 0;
     tdPend.innerHTML = isCompensacionRow
       ? '<span class="badge badge--green" style="font-size:0.68rem;">COMPENSADO</span>'
@@ -7668,6 +9426,7 @@ function renderActiveCtaCteModalContent() {
     tr.appendChild(tdPend);
 
     const tdAcum = document.createElement('td');
+    tdAcum.className = 'num-col';
     tdAcum.innerHTML = `<strong style="color:var(--gold-light);">$ ${formatArs(m.saldoAcumulado)}</strong>`;
     tr.appendChild(tdAcum);
 
@@ -7770,6 +9529,7 @@ async function bulkSetCarritoWebForFiltered(cwVal) {
   if (applyToAllActive) {
     STATE.articulos.forEach((a) => {
       if (Number(a.bl) !== 1) {
+        if (cwVal === 1 && (Number(a.id) === 4407 || Number(a.r) === 3)) return;
         a.cw = cwVal;
       }
     });
@@ -7788,7 +9548,7 @@ async function bulkSetCarritoWebForFiltered(cwVal) {
   if (btnUnpub) btnUnpub.disabled = true;
 
   try {
-    await fetch('api/catalog.php', {
+    const res = await fetch('api/catalog.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(
@@ -7805,7 +9565,13 @@ async function bulkSetCarritoWebForFiltered(cwVal) {
             }
       )
     });
-  } catch {}
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || !json.ok) {
+      window.alert((json && json.message) || 'No se pudo guardar la actualización masiva de Carrito Web en el servidor.');
+    }
+  } catch {
+    window.alert('Error de conexión al guardar la actualización masiva de Carrito Web.');
+  }
 
   if (btnPub) btnPub.disabled = false;
   if (btnUnpub) btnUnpub.disabled = false;
@@ -7816,7 +9582,7 @@ async function bulkSetCarritoWebForFiltered(cwVal) {
 }
 
 async function toggleCarritoWebStockPubMode() {
-  const currMode = STATE.carritoWebStockMode === 'solo_con_stock' ? 'solo_con_stock' : 'todos_sin_stock';
+  const currMode = STATE.carritoWebStockMode === 'todos_sin_stock' ? 'todos_sin_stock' : 'solo_con_stock';
   const nextMode = currMode === 'solo_con_stock' ? 'todos_sin_stock' : 'solo_con_stock';
   STATE.carritoWebStockMode = nextMode;
 
@@ -7824,7 +9590,7 @@ async function toggleCarritoWebStockPubMode() {
   if (btnMode) btnMode.disabled = true;
 
   try {
-    await fetch('api/catalog.php', {
+    const res = await fetch('api/catalog.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -7832,7 +9598,15 @@ async function toggleCarritoWebStockPubMode() {
         mode: nextMode
       })
     });
-  } catch {}
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || !json.ok) {
+      STATE.carritoWebStockMode = currMode;
+      window.alert((json && json.message) || 'No se pudo cambiar el modo de publicación por stock en el servidor.');
+    }
+  } catch {
+    STATE.carritoWebStockMode = currMode;
+    window.alert('Error de conexión al cambiar el modo de publicación por stock.');
+  }
 
   if (btnMode) btnMode.disabled = false;
 
@@ -8030,7 +9804,7 @@ function renderCarritoArticulosTable(totalPages) {
     imgEl.alt = art.n;
     imgEl.onerror = () => {
       imgEl.onerror = null;
-      imgEl.src = 'assets/img/icon-192.png';
+      imgEl.src = getBrandFallbackProductImg();
     };
     thumbBox.appendChild(imgEl);
     const meta = document.createElement('div');
@@ -8086,9 +9860,16 @@ function renderCarritoArticulosTable(totalPages) {
   tbody.appendChild(frag);
 }
 
-function renderCarritoUsuariosSection() {
+let cwUsersPage = 1;
+const CW_USERS_PAGE_SIZE = 10;
+
+function renderCarritoUsuariosSection(page = null) {
   const tbody = document.getElementById('cw-users-tbody');
   if (!tbody) return;
+
+  if (typeof page === 'number' && Number.isFinite(page)) {
+    cwUsersPage = Math.max(1, Math.floor(page));
+  }
 
   let countWeb = 0;
   let countMin = 0;
@@ -8124,7 +9905,7 @@ function renderCarritoUsuariosSection() {
     if (accesoMode === 'sin_web' && c.usuarioWeb) return false;
 
     if (tokens.length === 0) return true;
-    const hay = normalizeStr(`${c.nombre} ${c.razonSocial} ${c.usuarioWeb} ${c.nroDoc} ${c.localidad} ${c.email}`);
+    const hay = normalizeStr(`${c.nombre} ${c.razonSocial} ${c.usuarioWeb} ${c.nroDoc} ${c.celular || ''} ${c.telefono || ''} ${c.email}`);
     return tokens.every((t) => hay.includes(t));
   });
 
@@ -8139,13 +9920,24 @@ function renderCarritoUsuariosSection() {
     td.textContent = 'No se encontraron usuarios para el filtro seleccionado.';
     tr.appendChild(td);
     tbody.appendChild(tr);
+    renderTenByTenPaginationBar({
+      containerId: 'cw-users-pagination-bar',
+      totalItems: 0,
+      pageSize: CW_USERS_PAGE_SIZE,
+      currentPage: 1,
+      itemLabel: 'usuarios web'
+    });
     return;
   }
 
+  const totalPages = Math.max(1, Math.ceil(list.length / CW_USERS_PAGE_SIZE));
+  if (cwUsersPage > totalPages) cwUsersPage = totalPages;
+  const startIdx = (cwUsersPage - 1) * CW_USERS_PAGE_SIZE;
+  const pageList = list.slice(startIdx, startIdx + CW_USERS_PAGE_SIZE);
+
   const frag = document.createDocumentFragment();
-  list.forEach((c, idx) => {
+  pageList.forEach((c) => {
     const tr = document.createElement('tr');
-    const rankNum = idx + 1;
     const regDateStr = getClientRegistrationFormatted(c);
 
     const th = document.createElement('th');
@@ -8155,34 +9947,47 @@ function renderCarritoUsuariosSection() {
     tr.appendChild(th);
 
     const tdUser = document.createElement('td');
-    tdUser.innerHTML = c.usuarioWeb
-      ? `<span class="badge badge--green">👤 ${c.usuarioWeb}</span>`
+    const rawWebUser = String(c.usuarioWeb || '').trim();
+    const displayWebUser = rawWebUser.includes('@') ? rawWebUser.toLowerCase() : rawWebUser;
+    tdUser.innerHTML = displayWebUser
+      ? `<span class="badge badge--green" style="text-transform:none;">👤 ${escapeHtml(displayWebUser)}</span>`
       : `<span class="art-sub-meta">SIN USUARIO WEB</span>`;
     tr.appendChild(tdUser);
 
     const tdPass = document.createElement('td');
     tdPass.innerHTML = c.claveWeb
-      ? `<code style="color:var(--gold-light); font-weight:700;">${c.claveWeb}</code>`
+      ? `<code style="color:var(--gold-light); font-weight:700;">${escapeHtml(String(c.claveWeb))}</code>`
       : `<span class="art-sub-meta">—</span>`;
     tr.appendChild(tdPass);
 
     const tdLista = document.createElement('td');
-    tdLista.innerHTML = `<div class="price-cell-stack"><span class="badge badge--gold">N° ${rankNum} del listado</span><span class="art-sub-meta">📅 Reg.: ${regDateStr}</span></div>`;
+    tdLista.innerHTML = `<strong>${escapeHtml(regDateStr || '—')}</strong>`;
     tr.appendChild(tdLista);
 
     const tdDoc = document.createElement('td');
-    tdDoc.innerHTML = `<div class="price-cell-stack"><strong>${c.tipoDoc}: ${c.nroDoc}</strong><span class="art-sub-meta">${c.respIva}</span></div>`;
+    tdDoc.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(c.tipoDoc)}: ${escapeHtml(c.nroDoc)}</strong><span class="art-sub-meta">${escapeHtml(c.respIva)}</span></div>`;
     tr.appendChild(tdDoc);
 
-    const tdLoc = document.createElement('td');
-    tdLoc.innerHTML = `<div class="price-cell-stack"><strong>${c.localidad} (${c.provincia})</strong><span class="art-sub-meta">${c.celular || c.telefono || c.email || ''}</span></div>`;
-    tr.appendChild(tdLoc);
+    const tdContacto = document.createElement('td');
+    const phoneVal = String(c.celular || c.telefono || '').trim();
+    const emailLower = String(c.email || '').trim().toLowerCase();
+    const contactoTxt = phoneVal || emailLower;
+    tdContacto.innerHTML = contactoTxt
+      ? `<strong style="text-transform:none;">${escapeHtml(contactoTxt)}</strong>`
+      : `<span class="art-sub-meta">—</span>`;
+    tr.appendChild(tdContacto);
 
     const tdAcc = document.createElement('td');
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
     btnEdit.className = 'btn-edit-row';
-    btnEdit.textContent = c.usuarioWeb ? '✏️ Editar Acceso / Ficha' : '🔑 Asignar Usuario Web';
+    btnEdit.style.whiteSpace = 'nowrap';
+    btnEdit.style.minWidth = '136px';
+    btnEdit.style.width = 'auto';
+    btnEdit.style.display = 'inline-flex';
+    btnEdit.style.alignItems = 'center';
+    btnEdit.style.justifyContent = 'center';
+    btnEdit.textContent = c.usuarioWeb ? '✏️ Editar Ficha' : '🔑 Asignar Acceso';
     btnEdit.addEventListener('click', () => openClientModal(c.id));
     tdAcc.appendChild(btnEdit);
     tr.appendChild(tdAcc);
@@ -8191,6 +9996,15 @@ function renderCarritoUsuariosSection() {
   });
 
   tbody.appendChild(frag);
+
+  renderTenByTenPaginationBar({
+    containerId: 'cw-users-pagination-bar',
+    totalItems: list.length,
+    pageSize: CW_USERS_PAGE_SIZE,
+    currentPage: cwUsersPage,
+    itemLabel: 'usuarios web',
+    onPageChange: (nextPage) => renderCarritoUsuariosSection(nextPage)
+  });
 }
 
 // ============================================================================
@@ -8573,6 +10387,7 @@ function recalcAllClientsFidelizacionPoints() {
         activos: 0,
         acumulados: 0,
         canjeados: 0,
+        descontadosNc: 0,
         vencidos: 0,
         porVencer30d: 0,
         proximoVencIso: null,
@@ -8616,6 +10431,8 @@ function recalcAllClientsFidelizacionPoints() {
       }
     } else if (tipo === 'CANJE') {
       st.canjeados += Math.abs(Math.round(Number(mov.puntos) || 0));
+    } else if (tipo === 'NOTA_CREDITO') {
+      st.descontadosNc += Math.abs(Math.round(Number(mov.puntos) || 0));
     }
   }
 
@@ -8631,8 +10448,8 @@ function recalcAllClientsFidelizacionPoints() {
     c.fechaAltaClubFmt = resolvedAltaIso ? formatIsoToDdMmYyyy(resolvedAltaIso) : '';
 
     if (st) {
-      c.puntosFidelizacion = st.activos;
-      c.puntosAcumuladosHist = st.acumulados;
+      c.puntosFidelizacion = Math.max(0, st.activos);
+      c.puntosAcumuladosHist = Math.max(0, st.acumulados - st.descontadosNc);
       c.puntosCanjeadosHist = st.canjeados;
       c.puntosVencidosHist = st.vencidos;
       c.puntosPorVencer30d = st.porVencer30d;
@@ -9064,18 +10881,45 @@ function updatePosFidelizacionStrip() {
   const importe = Number(document.getElementById('pos-importe-input')?.value || 0);
   const cli = STATE.clientes.find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
   const isClubMember = Boolean(cli && String(cli.codigo) !== '1');
+  const tipoCompVal = String(document.getElementById('pos-tipo-comp')?.value || 'Factura').trim();
+  const isNotaCredito = /cr[eé]dito/i.test(tipoCompVal);
 
-  const calc = isClubMember ? calcPointsFromPurchase(importe, pct) : { points: 0 };
+  const calc = isClubMember
+    ? (Array.isArray(STATE.factItems) && STATE.factItems.length > 0
+        ? calcPointsFromPosSaleItems(STATE.factItems, importe)
+        : calcPointsFromPurchase(importe, pct))
+    : { points: 0 };
   const currentPts = isClubMember ? (Number(cli.puntosFidelizacion) || 0) : 0;
-  const totalPts = currentPts + calc.points;
+  const totalPts = isNotaCredito
+    ? Math.max(0, currentPts - calc.points)
+    : currentPts + calc.points;
 
-  const ptsStr = `+${calc.points.toLocaleString('es-AR')} pts`;
+  const ptsStr = isNotaCredito
+    ? (calc.points > 0 ? `-${calc.points.toLocaleString('es-AR')} pts` : '0 pts')
+    : `+${calc.points.toLocaleString('es-AR')} pts`;
   const totalStr = `${totalPts.toLocaleString('es-AR')} pts`;
 
+  const actionLbl = document.getElementById('pos-fid-action-lbl');
+  if (actionLbl) {
+    actionLbl.textContent = isNotaCredito ? 'Esta Nota de Crédito resta:' : 'Esta compra suma:';
+  }
+
+  const stripEl = document.getElementById('pos-fid-strip');
+  if (stripEl) {
+    stripEl.style.borderColor = isNotaCredito ? 'rgba(220, 38, 38, 0.35)' : '';
+    stripEl.style.background = isNotaCredito ? 'rgba(254, 242, 242, 0.88)' : '';
+  }
+
   const prevEl = document.getElementById('pos-fid-points-preview');
-  if (prevEl) prevEl.textContent = ptsStr;
+  if (prevEl) {
+    prevEl.textContent = ptsStr;
+    prevEl.style.color = isNotaCredito && calc.points > 0 ? '#dc2626' : '';
+  }
   const prevEl2 = document.getElementById('pos-fid-pts-preview');
-  if (prevEl2) prevEl2.textContent = ptsStr;
+  if (prevEl2) {
+    prevEl2.textContent = ptsStr;
+    prevEl2.style.color = isNotaCredito && calc.points > 0 ? '#dc2626' : '';
+  }
 
   const totalEl = document.getElementById('pos-fid-total-pts');
   if (totalEl) totalEl.textContent = totalStr;
@@ -9694,14 +11538,60 @@ function renderFidQuickCanjeCards() {
 function syncUnifiedPaginationControls(pageIndEl, prevBtnEl, nextBtnEl, currentPage, totalPages, onPageChange) {
   const cur = Math.max(1, Number(currentPage) || 1);
   const tot = Math.max(1, Number(totalPages) || 1);
-  if (prevBtnEl) {
+
+  if (prevBtnEl && prevBtnEl.parentElement) {
+    const prevParent = prevBtnEl.parentElement;
+    let firstBtn = prevParent.querySelector(':scope > .btn-page-first');
+    if (!firstBtn) {
+      firstBtn = document.createElement('button');
+      firstBtn.type = 'button';
+      firstBtn.className = 'btn-page btn-page-first';
+      firstBtn.textContent = '« Primero';
+      firstBtn.setAttribute('aria-label', 'Primera página');
+      firstBtn.addEventListener('click', () => {
+        if (firstBtn.disabled) return;
+        if (typeof firstBtn._msOnPageChange === 'function') {
+          firstBtn._msOnPageChange(1);
+        }
+      });
+      prevParent.insertBefore(firstBtn, prevBtnEl);
+    }
+    firstBtn.disabled = cur <= 1;
+    firstBtn._msOnPageChange = onPageChange;
+    prevBtnEl.textContent = '‹ Anterior';
+    prevBtnEl.disabled = cur <= 1;
+  } else if (prevBtnEl) {
     prevBtnEl.textContent = '‹ Anterior';
     prevBtnEl.disabled = cur <= 1;
   }
-  if (nextBtnEl) {
+
+  if (nextBtnEl && nextBtnEl.parentElement) {
+    const nextParent = nextBtnEl.parentElement;
+    nextBtnEl.textContent = 'Siguiente ›';
+    nextBtnEl.disabled = cur >= tot;
+    let lastBtn = nextParent.querySelector(':scope > .btn-page-last');
+    if (!lastBtn) {
+      lastBtn = document.createElement('button');
+      lastBtn.type = 'button';
+      lastBtn.className = 'btn-page btn-page-last';
+      lastBtn.textContent = 'Último »';
+      lastBtn.setAttribute('aria-label', 'Última página');
+      lastBtn.addEventListener('click', () => {
+        if (lastBtn.disabled) return;
+        if (typeof lastBtn._msOnPageChange === 'function') {
+          lastBtn._msOnPageChange(lastBtn._msTotalPages || 1);
+        }
+      });
+      nextParent.insertBefore(lastBtn, nextBtnEl.nextSibling);
+    }
+    lastBtn.disabled = cur >= tot;
+    lastBtn._msTotalPages = tot;
+    lastBtn._msOnPageChange = onPageChange;
+  } else if (nextBtnEl) {
     nextBtnEl.textContent = 'Siguiente ›';
     nextBtnEl.disabled = cur >= tot;
   }
+
   if (!pageIndEl) return;
   pageIndEl.textContent = `Página ${cur.toLocaleString('es-AR')} de ${tot.toLocaleString('es-AR')}`;
 
@@ -9767,10 +11657,27 @@ function renderTenByTenPaginationBar({
   pagBar.style.border = '1px solid var(--border-subtle, #e2e8f0)';
   pagBar.style.background = 'var(--bg-surface, #ffffff)';
 
+  const navBtnStyle = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto;';
+
+  const btnFirst = document.createElement('button');
+  btnFirst.type = 'button';
+  btnFirst.className = 'btn-page btn-page-first';
+  btnFirst.style.cssText = navBtnStyle;
+  btnFirst.disabled = cur <= 1;
+  if (btnFirst.disabled) btnFirst.style.opacity = '0.48';
+  btnFirst.textContent = '« Primero';
+  btnFirst.setAttribute('aria-label', 'Primera página');
+  btnFirst.addEventListener('click', () => {
+    if (cur > 1 && typeof onPageChange === 'function') {
+      onPageChange(1);
+    }
+  });
+  pagBar.appendChild(btnFirst);
+
   const btnPrev = document.createElement('button');
   btnPrev.type = 'button';
   btnPrev.className = 'btn-page';
-  btnPrev.style.cssText = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto;';
+  btnPrev.style.cssText = navBtnStyle;
   btnPrev.disabled = cur <= 1;
   if (btnPrev.disabled) btnPrev.style.opacity = '0.48';
   btnPrev.textContent = '‹ Anterior';
@@ -9813,7 +11720,7 @@ function renderTenByTenPaginationBar({
   const btnNext = document.createElement('button');
   btnNext.type = 'button';
   btnNext.className = 'btn-page';
-  btnNext.style.cssText = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto; margin-left:auto;';
+  btnNext.style.cssText = navBtnStyle + ' margin-left:auto;';
   btnNext.disabled = cur >= totalPages;
   if (btnNext.disabled) btnNext.style.opacity = '0.48';
   btnNext.textContent = 'Siguiente ›';
@@ -9823,6 +11730,21 @@ function renderTenByTenPaginationBar({
     }
   });
   pagBar.appendChild(btnNext);
+
+  const btnLast = document.createElement('button');
+  btnLast.type = 'button';
+  btnLast.className = 'btn-page btn-page-last';
+  btnLast.style.cssText = navBtnStyle;
+  btnLast.disabled = cur >= totalPages;
+  if (btnLast.disabled) btnLast.style.opacity = '0.48';
+  btnLast.textContent = 'Último »';
+  btnLast.setAttribute('aria-label', 'Última página');
+  btnLast.addEventListener('click', () => {
+    if (cur < totalPages && typeof onPageChange === 'function') {
+      onPageChange(totalPages);
+    }
+  });
+  pagBar.appendChild(btnLast);
 }
 
 function stampTableDataLabelsFromThead(table) {
@@ -9940,7 +11862,9 @@ function renderFidClientMovementsTable(page = null) {
   const frag = document.createDocumentFragment();
   pageMovs.forEach((m) => {
     const tr = document.createElement('tr');
-    const isSuma = String(m.tipo || 'SUMA').toUpperCase() === 'SUMA';
+    const tipoMovUpper = String(m.tipo || 'SUMA').toUpperCase();
+    const isSuma = tipoMovUpper === 'SUMA';
+    const isNotaCreditoMov = tipoMovUpper === 'NOTA_CREDITO';
 
     const th = document.createElement('th');
     th.scope = 'row';
@@ -9956,7 +11880,9 @@ function renderFidClientMovementsTable(page = null) {
     tdTipo.dataset.label = 'Tipo';
     tdTipo.innerHTML = isSuma
       ? '<span class="badge badge--green">➕ SUMA COMPRA</span>'
-      : '<span class="badge badge--gold">🎁 CANJE PREMIO</span>';
+      : isNotaCreditoMov
+        ? '<span class="badge" style="background:rgba(220,38,38,0.14);color:#b91c1c;border:1px solid rgba(220,38,38,0.35);">↩️ NOTA DE CRÉDITO</span>'
+        : '<span class="badge badge--gold">🎁 CANJE PREMIO</span>';
     tr.appendChild(tdTipo);
 
     const tdDet = document.createElement('td');
@@ -9967,14 +11893,19 @@ function renderFidClientMovementsTable(page = null) {
     const tdMonto = document.createElement('td');
     tdMonto.dataset.label = 'Monto Compra';
     tdMonto.style.textAlign = 'right';
-    tdMonto.textContent = isSuma && Number(m.montoCompra) > 0 ? `$ ${formatArs(m.montoCompra)}` : '—';
+    tdMonto.textContent = isSuma && Number(m.montoCompra) > 0
+      ? `$ ${formatArs(m.montoCompra)}`
+      : isNotaCreditoMov && Number(m.montoCompra) > 0
+        ? `- $ ${formatArs(m.montoCompra)}`
+        : '—';
     tr.appendChild(tdMonto);
 
     const tdPts = document.createElement('td');
     tdPts.dataset.label = 'Puntos Mov.';
     tdPts.style.textAlign = 'right';
     const ptsNum = Math.round(Number(m.puntos) || 0);
-    tdPts.innerHTML = `<strong style="color:${ptsNum >= 0 ? 'var(--success)' : 'var(--gold-dark)'}; font-size:0.95rem;">${ptsNum >= 0 ? '+' : ''}${ptsNum.toLocaleString('es-AR')} pts</strong>`;
+    const ptsColor = ptsNum >= 0 ? 'var(--success)' : (isNotaCreditoMov ? '#dc2626' : 'var(--gold-dark)');
+    tdPts.innerHTML = `<strong style="color:${ptsColor}; font-size:0.95rem;">${ptsNum >= 0 ? '+' : ''}${ptsNum.toLocaleString('es-AR')} pts</strong>`;
     tr.appendChild(tdPts);
 
     const tdRest = document.createElement('td');
@@ -9986,12 +11917,14 @@ function renderFidClientMovementsTable(page = null) {
     const tdEst = document.createElement('td');
     tdEst.dataset.label = 'Estado';
     const est = String(m.estado || 'VIGENTE').toUpperCase();
-    if (!isSuma) {
+    if (isNotaCreditoMov) {
+      tdEst.innerHTML = '<span class="saldo-badge saldo-badge--deudor">DESCONTADO</span>';
+    } else if (!isSuma) {
       tdEst.innerHTML = '<span class="badge badge--gold">APLICADO</span>';
     } else if (est === 'VENCIDO') {
       tdEst.innerHTML = '<span class="saldo-badge saldo-badge--deudor">VENCIDO (+1 AÑO)</span>';
     } else if (Number(m.puntosRestantes) <= 0) {
-      tdEst.innerHTML = '<span class="badge">CONSUMIDO EN CANJE</span>';
+      tdEst.innerHTML = '<span class="badge">CONSUMIDO</span>';
     } else {
       tdEst.innerHTML = '<span class="badge badge--green">VIGENTE</span>';
     }
@@ -10014,7 +11947,9 @@ function renderFidClientMovementsTable(page = null) {
             saldoPuntos: client.puntosFidelizacion || 0,
             vencimiento: m.fechaVencimiento || ''
           })
-        : formatFidelizacionTemplate(STATE.fidelizacionConfig.plantillaCanje, {
+        : isNotaCreditoMov
+          ? `Hola ${client.nombre}, se descontaron ${Math.abs(ptsNum).toLocaleString('es-AR')} puntos por Nota de Crédito (${m.comprobante || 'NC'}). Saldo actual: ${(client.puntosFidelizacion || 0).toLocaleString('es-AR')} pts.`
+          : formatFidelizacionTemplate(STATE.fidelizacionConfig.plantillaCanje, {
             nombre: client.nombre,
             dni,
             producto: m.productoNombre || m.observacion || 'Producto Catálogo',
@@ -10163,6 +12098,143 @@ async function accreditClientPurchasePoints({
     renderFidOperacionesClientView();
   }
   return { ok: true, movement: newMov, pointsAdded: calc.points, newBalance: client.puntosFidelizacion };
+}
+
+async function deductClientCreditNotePoints({
+  clientId,
+  montoCompra,
+  comprobante = '',
+  comprobanteOrigen = '',
+  observacion = '',
+  items = null,
+  fechaIso = '',
+  rubroId = 0
+}) {
+  const client = STATE.clientes.find((c) => Number(c.id) === Number(clientId));
+  if (!client) return { ok: false, message: 'Cliente no encontrado.' };
+
+  const calc = Array.isArray(items) && items.length > 0
+    ? calcPointsFromPosSaleItems(items, montoCompra, fechaIso)
+    : calcPointsFromPurchase(montoCompra, null, rubroId, fechaIso);
+  if (calc.points <= 0) {
+    return { ok: false, message: 'El monto de la Nota de Crédito no alcanza para restar al menos 1 punto.' };
+  }
+
+  const dni = extractDisplayDni(client);
+  const now = new Date();
+  const fechaEmisionIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const fechaEmision = todayFormatted();
+  const hora = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const origMatch = /(\d{4}-\d{8})/.exec(String(comprobanteOrigen || '').toUpperCase());
+  const origNorm = origMatch ? origMatch[1] : '';
+
+  // Consumir localmente de los lotes SUMA del cliente (primero el lote del comprobante origen si existe, luego LIFO)
+  let porDescontar = calc.points;
+  if (origNorm) {
+    for (const mRef of STATE.movimientosFidelizacion) {
+      if (porDescontar <= 0) break;
+      if (!mRef || String(mRef.tipo || '').toUpperCase() !== 'SUMA') continue;
+      if (Number(mRef.clientId ?? mRef.cId ?? 0) !== Number(client.id)) continue;
+      if (!String(mRef.comprobante || '').toUpperCase().includes(origNorm)) continue;
+      const rem = Math.max(0, Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0)));
+      if (rem > 0) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+      }
+    }
+  }
+  if (porDescontar > 0) {
+    for (const mRef of STATE.movimientosFidelizacion) {
+      if (porDescontar <= 0) break;
+      if (!mRef || String(mRef.tipo || '').toUpperCase() !== 'SUMA') continue;
+      if (Number(mRef.clientId ?? mRef.cId ?? 0) !== Number(client.id)) continue;
+      const rem = Math.max(0, Math.round(Number(mRef.puntosRestantes ?? mRef.puntos ?? 0)));
+      const vIso = String(mRef.fechaVencimientoIso || mRef.fechaVencIso || '2099-12-31');
+      if (rem > 0 && (!vIso || vIso >= fechaEmisionIso)) {
+        const usar = Math.min(rem, porDescontar);
+        mRef.puntosRestantes = rem - usar;
+        porDescontar -= usar;
+      }
+    }
+  }
+  const hasAnyLocalSuma = STATE.movimientosFidelizacion.some(
+    (mRef) => mRef && String(mRef.tipo || '').toUpperCase() === 'SUMA' && Number(mRef.clientId ?? mRef.cId ?? 0) === Number(client.id)
+  );
+  if (!hasAnyLocalSuma && porDescontar > 0) {
+    client.puntosFidelizacion = Math.max(0, Math.round(Number(client.puntosFidelizacion) || 0) - porDescontar);
+  }
+
+  let serverMov = null;
+  let alreadyExists = false;
+  try {
+    const res = await fetch('api/clientes.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'deduct_fidelizacion_nc_points',
+        cId: client.id,
+        idCliente: client.id,
+        clienteCodigo: client.codigo || '',
+        dni: client.nroDoc || dni || '',
+        montoCompra,
+        porcentaje: calc.pct,
+        porcentajeAplicado: calc.pct,
+        puntosManual: calc.points,
+        comprobante: comprobante || 'NOTA DE CRÉDITO',
+        comprobanteOrigen: comprobanteOrigen || '',
+        obs: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)} (-${calc.points} pts)`,
+        observacion: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)} (-${calc.points} pts)`
+      })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.ok && json.movement) {
+        serverMov = json.movement;
+        alreadyExists = Boolean(json.alreadyExists);
+        if (json.client && Number.isFinite(Number(json.client.puntosFidelizacion))) {
+          client.puntosFidelizacion = Math.max(0, Math.round(Number(json.client.puntosFidelizacion)));
+        }
+      }
+    }
+  } catch {}
+
+  const newMov = serverMov || {
+    id: STATE.movimientosFidelizacion.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1,
+    cId: client.id,
+    clientId: client.id,
+    dni: client.nroDoc || '',
+    clienteNombre: client.nombre,
+    tipo: 'NOTA_CREDITO',
+    fechaEmisionIso,
+    fechaEmision,
+    hora,
+    fechaVencIso: '',
+    fechaVencimientoIso: null,
+    fechaVencimiento: '-',
+    montoCompra: round2(montoCompra),
+    porcentajeAplicado: calc.pct,
+    puntos: -calc.points,
+    puntosRestantes: 0,
+    comprobante: comprobante || 'NOTA DE CRÉDITO',
+    comprobanteOrigen: comprobanteOrigen || '',
+    obs: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)}`,
+    observacion: observacion || `NOTA DE CRÉDITO $ ${formatArs(montoCompra)}`,
+    estado: 'DESCONTADO'
+  };
+
+  if (!alreadyExists) {
+    STATE.movimientosFidelizacion.unshift(newMov);
+  } else if (serverMov && !STATE.movimientosFidelizacion.some((m) => Number(m.id) === Number(serverMov.id))) {
+    STATE.movimientosFidelizacion.unshift(newMov);
+  }
+  recalcAllClientsFidelizacionPoints();
+  saveLocalFidelizacionStore();
+  updateFidelizacionKpisAndSummary();
+  if (Number(STATE.fidSelectedClientId) === Number(client.id)) {
+    renderFidOperacionesClientView();
+  }
+  return { ok: true, movement: newMov, pointsDeducted: calc.points, newBalance: client.puntosFidelizacion };
 }
 
 async function redeemClientCatalogProduct({ clientId, artId, cantidad = 1, notify = true }) {
@@ -10344,9 +12416,12 @@ function applyFidCatalogoFilters(page = 1) {
   const estadoSel = document.getElementById('fid-cat-filter-estado') || document.getElementById('fid-cat-estado');
   const estadoCanje = estadoSel?.value || 'incluidos';
   const globalStockSel = document.getElementById('fid-cat-global-stock-mode');
+  if (globalStockSel && STATE.fidelizacionConfig.mostrarEnCatalogo) {
+    syncFidCatGlobalStockCheckboxes(STATE.fidelizacionConfig.mostrarEnCatalogo);
+  }
   const stockMode =
-    globalStockSel?.value ||
     STATE.fidelizacionConfig.mostrarEnCatalogo ||
+    globalStockSel?.value ||
     document.getElementById('fid-cat-stock')?.value ||
     'todos';
   const ordenMode = document.getElementById('fid-cat-orden')?.value || 'canje_primero';
@@ -10496,7 +12571,7 @@ function renderFidCatalogoTable() {
     imgEl.loading = 'lazy';
     imgEl.onerror = () => {
       imgEl.onerror = null;
-      imgEl.src = 'assets/img/icon-192.png';
+      imgEl.src = getBrandFallbackProductImg();
     };
     thumbBox.appendChild(imgEl);
     const meta = document.createElement('div');
@@ -11511,7 +13586,7 @@ function renderFidCanjesSection(page = null) {
       imgEl.loading = 'lazy';
       imgEl.onerror = () => {
         imgEl.onerror = null;
-        imgEl.src = 'assets/img/icon-192.png';
+        imgEl.src = getBrandFallbackProductImg();
       };
       thumbBox.appendChild(imgEl);
       headWrap.appendChild(thumbBox);
@@ -11839,7 +13914,7 @@ function printFidelizacionCanjeTicket(mov) {
 }
 
 const SECTION_TOPBAR_META = {
-  'sec-menu-facturacion': { title: 'Facturación Electrónica ARCA', back: 'sec-inicio' },
+  'sec-menu-facturacion': { title: 'Facturación Electrónica', back: 'sec-inicio' },
   'sec-submenu-caja': { title: null, back: 'sec-menu-facturacion' },
   'sec-caja-recibo-pago': { title: null, back: 'sec-submenu-caja' },
   'sec-caja-apertura': { title: null, back: 'sec-submenu-caja' },
@@ -11847,7 +13922,7 @@ const SECTION_TOPBAR_META = {
   'sec-caja-facturador-movil': { title: null, back: 'sec-submenu-caja' },
   'sec-club-previo': { title: null, back: 'sec-submenu-caja' },
   'sec-caja-pos': { title: null, back: 'sec-submenu-caja' },
-  'sec-menu-fondos': { title: 'Fondos', back: 'sec-inicio' },
+  'sec-menu-fondos': { title: 'Caja y Bancos', back: 'sec-inicio' },
   'sec-caja-central': { title: '🏢 Recepción de Cajas', back: 'sec-menu-fondos' },
   'sec-caja-tesoreria': { title: '💵 Movimientos de Caja', back: 'sec-menu-fondos' },
   'sec-fondos-orden-pago': { title: '📤 Orden de Pago (Caja Central)', back: 'sec-menu-fondos' },
@@ -11860,14 +13935,19 @@ const SECTION_TOPBAR_META = {
   'sec-config-precios': { title: 'Configuraciones de Precios', back: 'sec-menu-articulos' },
   'sec-abm-marcas': { title: 'ABM Marca', back: 'sec-menu-articulos' },
   'sec-abm-rubros': { title: 'ABM Rubro', back: 'sec-menu-articulos' },
-  'sec-menu-factura-proveedor': { title: 'Factura Proveedor PDF/JPG', back: 'sec-menu-articulos' },
+  'sec-menu-factura-proveedor': { title: 'Factura Proveedor PDF/JPG', back: 'sec-menu-proveedores' },
   'sec-factura-proveedor-stock': { title: 'Factura Proveedor · Solo actualiza Stock', back: 'sec-menu-factura-proveedor' },
   'sec-factura-proveedor': { title: 'Factura Proveedor · Actualiza Stock y Precios', back: 'sec-menu-factura-proveedor' },
   'sec-control-stock': { title: 'Control de Stock', back: 'sec-menu-articulos' },
   'sec-stock-negativo': { title: '📉 Stock Negativo', back: 'sec-menu-articulos' },
+  'sec-menu-actualizacion-masiva': { title: 'Actualización Masiva', back: 'sec-menu-articulos' },
+  'sec-act-masiva-lista': { title: 'Actualización Masiva · Lista de Precios', back: 'sec-menu-actualizacion-masiva' },
+  'sec-act-masiva-porcentaje': { title: 'Actualización Masiva · Porcentaje y Secciones', back: 'sec-menu-actualizacion-masiva' },
+  'sec-act-masiva-productos': { title: 'Actualización Masiva · Producto por Producto', back: 'sec-menu-actualizacion-masiva' },
   'sec-precios-gondola': { title: 'Precios en Góndola', back: 'sec-menu-articulos' },
   'sec-menu-ofertas': { title: 'Administración de Ofertas', back: 'sec-menu-articulos' },
   'sec-ofertas-abm': { title: 'Administración de Ofertas', back: 'sec-menu-ofertas' },
+  'sec-ofertas-afinidad': { title: 'Grupos Afinidad', back: 'sec-menu-ofertas' },
   'sec-menu-clientes': { title: 'Clientes y Cuentas Corrientes', back: 'sec-inicio' },
   'sec-clientes': { title: 'Padrón de Clientes', back: 'sec-menu-clientes' },
   'sec-cuentas-corrientes': { title: 'Cuentas Corrientes', back: 'sec-menu-clientes' },
@@ -11878,6 +13958,8 @@ const SECTION_TOPBAR_META = {
   'sec-factura-carga-rapida': { title: 'Factura carga rápida', back: 'sec-menu-proveedores' },
   'sec-pedidos-proveedores': { title: 'Pedidos a Proveedores', back: 'sec-menu-proveedores' },
   'sec-menu-carrito': { title: 'Carrito Web', back: 'sec-inicio' },
+  'sec-carrito-gestion-compras': { title: 'Gestión de Compras Web', back: 'sec-menu-carrito' },
+  'sec-carrito-parametros-envios': { title: 'Parámetros de Envíos', back: 'sec-menu-carrito' },
   'sec-carrito-usuarios': { title: 'Usuarios Registrados', back: 'sec-menu-carrito' },
   'sec-carrito-articulos': { title: 'Artículos Publicados', back: 'sec-menu-carrito' },
   'sec-carrito-banners': { title: 'Elección de Banner Homepage', back: 'sec-menu-carrito' },
@@ -11897,7 +13979,9 @@ const SECTION_TOPBAR_META = {
   'sec-atajos': { title: 'Atajos', back: 'sec-menu-ayuda' },
   'sec-manual-usuario': { title: '📘 Manual del Usuario (Procesos, IA y PDF)', back: 'sec-menu-ayuda' },
   'sec-reporte-mejoras': { title: '📝 Reporte de Mejoras', back: 'sec-menu-ayuda' },
-  'sec-crm': { title: '🗂️ CRM · Reportes de Mejoras (Administrador General)', back: 'sec-inicio' },
+  'sec-crm': { title: (ACTIVE_BRAND?.isBase ? 'CRM · Reportes de Mejoras (Gestión General)' : 'CRM · Reportes del Equipo'), back: 'sec-inicio' },
+  'sec-menu-micontador': { title: 'Mi Contador', back: 'sec-inicio' },
+  'sec-micontador-workspace': { title: 'Mi Contador', back: 'sec-menu-micontador' },
   'sec-menu-estadisticas': { title: 'Estadísticas', back: 'sec-inicio' },
   'sec-est-dashboard': { title: 'Estadísticas · Dashboard Automático', back: 'sec-menu-estadisticas' },
   'sec-est-facturacion': { title: 'Estadísticas · Facturación', back: 'sec-menu-estadisticas' },
@@ -12136,11 +14220,11 @@ function initApp() {
         if (parsed && typeof parsed === 'object') {
           if (parsed.turnosCajas) STATE.turnosCajas = parsed.turnosCajas;
           if (parsed.efectivoInicialPorCaja && typeof parsed.efectivoInicialPorCaja === 'object') {
-            STATE.efectivoInicialPorCaja = {
-              caja1: Number(parsed.efectivoInicialPorCaja.caja1) || 0,
-              caja2: Number(parsed.efectivoInicialPorCaja.caja2) || 0,
-              caja3: Number(parsed.efectivoInicialPorCaja.caja3) || 0
-            };
+            const nextEfec = {};
+            getAllPosCajaIds().forEach((cid) => {
+              nextEfec[cid] = Number(parsed.efectivoInicialPorCaja[cid]) || 0;
+            });
+            STATE.efectivoInicialPorCaja = nextEfec;
           }
           if (Array.isArray(parsed.cierresCajaCentral)) STATE.cierresCajaCentral = parsed.cierresCajaCentral;
           if (Array.isArray(parsed.aperturasCajaCentral)) STATE.aperturasCajaCentral = parsed.aperturasCajaCentral;
@@ -12163,7 +14247,7 @@ function initApp() {
       // Purgar recibos anulados (REC-1794338206928-1466 / 0099-00052658 y REC-1794343068001-7719 / 0099-00052677)
       if (STATE.turnosCajas && typeof STATE.turnosCajas === 'object') {
         let purgedAny = false;
-        ['caja1', 'caja2', 'caja3'].forEach((cid) => {
+        getAllPosCajaIds().forEach((cid) => {
           if (Array.isArray(STATE.turnosCajas[cid])) {
             const beforeLen = STATE.turnosCajas[cid].length;
             STATE.turnosCajas[cid] = STATE.turnosCajas[cid].filter(
@@ -12193,7 +14277,7 @@ function initApp() {
     };
     const buildTurnosSnapshot = (dropItems = false) => {
       const out = {};
-      ['caja1', 'caja2', 'caja3'].forEach((cid) => {
+      getAllPosCajaIds().forEach((cid) => {
         const list = Array.isArray(STATE.turnosCajas?.[cid]) ? STATE.turnosCajas[cid] : [];
         out[cid] = list
           .filter((it) => it && !it.cerradoEnTurno)
@@ -12297,6 +14381,53 @@ function initApp() {
     return false;
   }
 
+  function isAperturaClosedByShiftCierre(ap, lastCierre) {
+    if (!ap || typeof ap !== 'object') return true;
+    if (ap.cerradaEnTurno === true || Boolean(ap.cerradaPorPlanilla)) return true;
+    if (!lastCierre) return false;
+
+    const lastPlanNum = Number(lastCierre.numeroPlanilla || lastCierre.id || 0);
+    const apPrevPlanNum = Number(ap.cierreAnteriorPlanilla || 0);
+    // Prioridad 1: si la apertura referencia exactamente la última planilla de cierre, es INMUNE a desfasajes de reloj entre PCs
+    if (lastPlanNum > 0 && apPrevPlanNum === lastPlanNum) {
+      return false;
+    }
+
+    // Prioridad 2: comparar timestamps prefiriendo siempre createdAt (reloj UTC del servidor)
+    const apTs =
+      Date.parse(ap.createdAt || ap.openedAtIso || ap.createdAtIso || '') ||
+      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(ap, 'AP') : 0);
+    const ciTs =
+      Date.parse(lastCierre.createdAt || lastCierre.closedAtIso || '') ||
+      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastCierre, 'CC') : 0);
+    if (Number.isFinite(apTs) && Number.isFinite(ciTs) && apTs > 0 && ciTs > 0) {
+      return apTs <= ciTs;
+    }
+
+    if (lastPlanNum > 0 && apPrevPlanNum > 0 && apPrevPlanNum < lastPlanNum) {
+      return true;
+    }
+    return false;
+  }
+
+  function mergeServerAperturasWithPendingLocal(serverList) {
+    const srv = Array.isArray(serverList) ? serverList : [];
+    const localList = Array.isArray(STATE.aperturasCajaCentral) ? STATE.aperturasCajaCentral : [];
+    const srvUids = new Set(srv.map((a) => String(a?.uid || '')).filter(Boolean));
+    const nowMs = Date.now();
+    const pendingLocal = localList.filter((loc) => {
+      if (!loc || loc.cerradaEnTurno === true) return false;
+      const uid = String(loc.uid || '');
+      if (uid && srvUids.has(uid)) return false;
+      const ts =
+        Date.parse(loc.openedAtIso || loc.createdAt || '') ||
+        (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(loc, 'AP') : 0);
+      // Preservar aperturas creadas localmente en los últimos 3 minutos mientras termina el POST en segundo plano
+      return ts > 0 && nowMs - ts < 180_000;
+    });
+    return [...pendingLocal, ...srv];
+  }
+
   function normalizeClientAperturasState() {
     if (!Array.isArray(STATE.aperturasCajaCentral)) {
       STATE.aperturasCajaCentral = [];
@@ -12304,6 +14435,7 @@ function initApp() {
     }
     const activeByCaja = {};
     const cleaned = [];
+    let didSanitizeStaleAp = false;
     STATE.aperturasCajaCentral.forEach((ap) => {
       if (!ap || typeof ap !== 'object') return;
       if (
@@ -12314,26 +14446,20 @@ function initApp() {
       ) {
         return;
       }
+      if (
+        (ap.uid === 'AP-1795467385346-841' || ap.uid === 'AP-1795467372290-7940') &&
+        ap.cerradaEnTurno !== true
+      ) {
+        ap.cerradaEnTurno = true;
+        didSanitizeStaleAp = true;
+      }
       const cId = String(ap.cajaId || '');
-      if (!['caja1', 'caja2', 'caja3'].includes(cId)) {
+      if (!getAllPosCajaIds().includes(cId)) {
         cleaned.push(ap);
         return;
       }
       const lastCierre = typeof getLastCierreForCaja === 'function' ? getLastCierreForCaja(cId) : null;
-      let closedByShift = ap.cerradaEnTurno === true;
-      if (!closedByShift && lastCierre) {
-        const apTs = Date.parse(ap.openedAtIso || ap.createdAtIso || '') || (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(ap, 'AP') : 0);
-        const ciTs = Date.parse(lastCierre.closedAtIso || lastCierre.createdAt || '') || (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastCierre, 'CC') : 0);
-        if (apTs > 0 && ciTs > 0) {
-          if (apTs <= ciTs) closedByShift = true;
-        } else {
-          const lastPlan = Number(lastCierre.numeroPlanilla || lastCierre.id || 0);
-          const apPrevPlan = Number(ap.cierreAnteriorPlanilla || 0);
-          if (lastPlan > 0 && apPrevPlan !== lastPlan) {
-            closedByShift = true;
-          }
-        }
-      }
+      const closedByShift = isAperturaClosedByShiftCierre(ap, lastCierre);
       if (closedByShift) {
         ap.cerradaEnTurno = true;
         cleaned.push(ap);
@@ -12349,13 +14475,17 @@ function initApp() {
       cleaned.push(ap);
     });
     STATE.aperturasCajaCentral = cleaned;
+    if (didSanitizeStaleAp) {
+      saveCajasState();
+    }
     syncUsersCajaAbiertaFromAperturas();
     renderMenuFacturacionCajaBadges();
   }
+  normalizeClientAperturasState();
 
   function syncUsersCajaAbiertaFromAperturas() {
     const ownerCajaByUser = {};
-    ['caja1', 'caja2', 'caja3'].forEach((cId) => {
+    getAllPosCajaIds().forEach((cId) => {
       const activeAp = typeof getActiveTurnoAperturaForCaja === 'function' ? getActiveTurnoAperturaForCaja(cId) : null;
       if (!activeAp) return;
       let ownerKey = String(activeAp.username || activeAp.openedBy || '').trim().toLowerCase();
@@ -12378,7 +14508,7 @@ function initApp() {
   }
 
   function renderMenuFacturacionCajaBadges() {
-    ['caja1', 'caja2', 'caja3'].forEach((cId) => {
+    getAllPosCajaIds().forEach((cId) => {
       const badgeEl = document.getElementById(`badge-menu-caja-${cId}`);
       if (!badgeEl) return;
       const activeAp = typeof getActiveTurnoAperturaForCaja === 'function' ? getActiveTurnoAperturaForCaja(cId) : null;
@@ -12395,8 +14525,11 @@ function initApp() {
   }
 
   function notifyServerActiveCaja(cajaIdOrNull, options = {}) {
-    const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-    if (!uKey || !ADMIN_DIRECTORY[uKey]) return;
+    const uKey = String(
+      STATE.currentUser?.username ||
+      (typeof getActiveUserClosureInfo === 'function' ? getActiveUserClosureInfo().username : '') ||
+      ''
+    ).toLowerCase();
     const cleanCaja = cajaIdOrNull ? String(cajaIdOrNull) : null;
     const closedCajaId = options.closedCajaId ? String(options.closedCajaId) : null;
     const fromApertura = Boolean(options.fromApertura);
@@ -12415,10 +14548,31 @@ function initApp() {
         }
       });
     }
-    saveCustomUserOverride(uKey, { cajaAbierta: cleanCaja });
-    const wa = ADMIN_DIRECTORY[uKey].whatsapp || STATE.currentUser?.whatsapp || '';
+    if (uKey && ADMIN_DIRECTORY[uKey]) {
+      saveCustomUserOverride(uKey, { cajaAbierta: cleanCaja });
+    }
+    if (STATE.currentUser && typeof STATE.currentUser === 'object') {
+      if (uKey && String(STATE.currentUser.username || '').toLowerCase() === uKey) {
+        STATE.currentUser.cajaAbierta = cleanCaja;
+        STATE.currentUser.cajaAbiertaAt = cleanCaja ? new Date().toISOString() : null;
+      } else if (closedCajaId && STATE.currentUser.cajaAbierta === closedCajaId) {
+        STATE.currentUser.cajaAbierta = null;
+        STATE.currentUser.cajaAbiertaAt = null;
+      }
+      try {
+        const sKey = typeof ACTIVE_ADMIN_STORAGE_KEY === 'string' ? ACTIVE_ADMIN_STORAGE_KEY : '';
+        if (sKey) {
+          const serialized = JSON.stringify(STATE.currentUser);
+          sessionStorage.setItem(sKey, serialized);
+          localStorage.setItem(sKey, serialized);
+        }
+      } catch {}
+    }
+    if (!uKey && !closedCajaId) return;
+    const wa = (uKey && ADMIN_DIRECTORY[uKey]?.whatsapp) || STATE.currentUser?.whatsapp || '';
     fetch('api/auth.php', {
       method: 'POST',
+      keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'set_active_caja',
@@ -12451,35 +14605,35 @@ function initApp() {
     }
     savePersistedNavState(targetId, STATE.activeCajaId || 'caja1');
     if (targetId === 'sec-menu-factura-proveedor') {
-      const currentOpenSec = Array.from(document.querySelectorAll('.erp-section')).find((s) => !s.hidden);
-      if (currentOpenSec && (currentOpenSec.id === 'sec-menu-articulos' || currentOpenSec.id === 'sec-menu-proveedores')) {
-        SECTION_TOPBAR_META['sec-menu-factura-proveedor'].back = currentOpenSec.id;
-      }
+      SECTION_TOPBAR_META['sec-menu-factura-proveedor'].back = 'sec-menu-proveedores';
     }
     if (targetId === 'sec-factura-carga-rapida') {
-      const currentOpenSec = Array.from(document.querySelectorAll('.erp-section')).find((s) => !s.hidden);
-      if (currentOpenSec && (currentOpenSec.id === 'sec-menu-articulos' || currentOpenSec.id === 'sec-menu-proveedores')) {
-        SECTION_TOPBAR_META['sec-factura-carga-rapida'].back = currentOpenSec.id;
-        const backBtnFcr = document.getElementById('btn-fcr-back-menu');
-        if (backBtnFcr) {
-          backBtnFcr.setAttribute('data-open-section', currentOpenSec.id);
-          backBtnFcr.textContent = currentOpenSec.id === 'sec-menu-articulos'
-            ? '← Volver a Artículos, Stock y Precios'
-            : '← Volver a Proveedores y Ventas';
-        }
+      SECTION_TOPBAR_META['sec-factura-carga-rapida'].back = 'sec-menu-proveedores';
+      const backBtnFcr = document.getElementById('btn-fcr-back-menu');
+      if (backBtnFcr) {
+        backBtnFcr.setAttribute('data-open-section', 'sec-menu-proveedores');
+        backBtnFcr.textContent = '← Volver a Proveedores y Ventas';
+      }
+    }
+    if (targetId === 'sec-cuentas-corrientes') {
+      if (prevSecId === 'sec-menu-clientes' || prevSecId === 'sec-clientes') {
+        applyCtaCteContext('clientes');
+      } else if (
+        prevSecId === 'sec-menu-proveedores' ||
+        prevSecId === 'sec-proveedores' ||
+        prevSecId === 'sec-factura-carga-rapida'
+      ) {
+        applyCtaCteContext('proveedores');
+      } else {
+        applyCtaCteContext(STATE.ctacteContext || 'clientes', { keepSelected: true });
       }
     }
     if (targetId === 'sec-pedidos-proveedores') {
-      const currentOpenSec = Array.from(document.querySelectorAll('.erp-section')).find((s) => !s.hidden);
-      if (currentOpenSec && (currentOpenSec.id === 'sec-menu-articulos' || currentOpenSec.id === 'sec-menu-proveedores')) {
-        SECTION_TOPBAR_META['sec-pedidos-proveedores'].back = currentOpenSec.id;
-        const backBtnPp = document.getElementById('btn-pp-back-menu');
-        if (backBtnPp) {
-          backBtnPp.setAttribute('data-open-section', currentOpenSec.id);
-          backBtnPp.textContent = currentOpenSec.id === 'sec-menu-articulos'
-            ? '← Volver a Artículos, Stock y Precios'
-            : '← Volver a Proveedores y Ventas';
-        }
+      SECTION_TOPBAR_META['sec-pedidos-proveedores'].back = 'sec-menu-proveedores';
+      const backBtnPp = document.getElementById('btn-pp-back-menu');
+      if (backBtnPp) {
+        backBtnPp.setAttribute('data-open-section', 'sec-menu-proveedores');
+        backBtnPp.textContent = '← Volver a Proveedores y Ventas';
       }
     }
     if (targetId === 'sec-inicio') {
@@ -12507,20 +14661,9 @@ function initApp() {
       targetId === 'sec-club-previo';
     syncUsersCajaAbiertaFromAperturas();
     renderMenuFacturacionCajaBadges();
-
-    const posWaBadge = document.getElementById('pos-whatsapp-dispatch-badge');
-    if (posWaBadge) {
-      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-      const userWa = (ADMIN_DIRECTORY[uKey]?.whatsapp || STATE.currentUser?.whatsapp || '').trim();
-      const activeApForCurCaja = typeof getActiveTurnoAperturaForCaja === 'function'
-        ? getActiveTurnoAperturaForCaja(STATE.activeCajaId || 'caja1')
-        : null;
-      const isMyOpenCaja = isPosCajaOpen && activeApForCurCaja && isAperturaOwnedByUser(activeApForCurCaja);
-      if (isMyOpenCaja && userWa) {
-        posWaBadge.textContent = `📲 Avisos Ventas Web activos a tu WhatsApp (${userWa})`;
-        posWaBadge.hidden = false;
-      } else {
-        posWaBadge.hidden = true;
+    if (targetId === 'sec-menu-facturacion' || targetId === 'sec-submenu-caja') {
+      if (typeof syncCierresCajaFromServer === 'function') {
+        syncCierresCajaFromServer();
       }
     }
 
@@ -12552,6 +14695,9 @@ function initApp() {
     }
     if (targetId === 'sec-caja-facturador-movil' && typeof initOrRefreshCajaFacturadorMovilSection === 'function') {
       initOrRefreshCajaFacturadorMovilSection(STATE.activeCajaId || 'caja1');
+    }
+    if (targetId === 'sec-caja-pos' && typeof pollOpenCajaWebOrdersOnce === 'function') {
+      pollOpenCajaWebOrdersOnce();
     }
     if (targetId === 'sec-caja-central') {
       renderCajaCentralView();
@@ -12597,9 +14743,14 @@ function initApp() {
       targetId === 'sec-factura-proveedor' ||
       targetId === 'sec-control-stock' ||
       targetId === 'sec-stock-negativo' ||
+      targetId === 'sec-menu-actualizacion-masiva' ||
+      targetId === 'sec-act-masiva-lista' ||
+      targetId === 'sec-act-masiva-porcentaje' ||
+      targetId === 'sec-act-masiva-productos' ||
       targetId === 'sec-precios-gondola' ||
       targetId === 'sec-menu-ofertas' ||
-      targetId === 'sec-ofertas-abm'
+      targetId === 'sec-ofertas-abm' ||
+      targetId === 'sec-ofertas-afinidad'
     ) {
       loadCatalogDatabase().then(() => {
         if (targetId === 'sec-abm-marcas') {
@@ -12618,10 +14769,18 @@ function initApp() {
           window.initOrRefreshControlStockSection();
         } else if (targetId === 'sec-stock-negativo' && typeof window.initOrRefreshStockNegativoSection === 'function') {
           window.initOrRefreshStockNegativoSection();
+        } else if (
+          (targetId === 'sec-menu-actualizacion-masiva' ||
+            targetId === 'sec-act-masiva-lista' ||
+            targetId === 'sec-act-masiva-porcentaje' ||
+            targetId === 'sec-act-masiva-productos') &&
+          typeof window.initOrRefreshActualizacionMasivaSection === 'function'
+        ) {
+          window.initOrRefreshActualizacionMasivaSection(targetId);
         } else if (targetId === 'sec-precios-gondola' && typeof window.initOrRefreshPreciosGondolaSection === 'function') {
           window.initOrRefreshPreciosGondolaSection();
         } else if (
-          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm') &&
+          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm' || targetId === 'sec-ofertas-afinidad') &&
           typeof window.initOrRefreshOfertasModule === 'function'
         ) {
           window.initOrRefreshOfertasModule(targetId);
@@ -12668,10 +14827,18 @@ function initApp() {
     }
     if (
       targetId === 'sec-menu-carrito' ||
+      targetId === 'sec-carrito-gestion-compras' ||
+      targetId === 'sec-carrito-parametros-envios' ||
       targetId === 'sec-carrito-usuarios' ||
       targetId === 'sec-carrito-articulos'
     ) {
       Promise.all([loadCatalogDatabase(), loadClientesDatabase()]).then(() => {
+        if (targetId === 'sec-carrito-gestion-compras' && typeof window.initOrRefreshCarritoGestionComprasSection === 'function') {
+          window.initOrRefreshCarritoGestionComprasSection();
+        }
+        if (targetId === 'sec-carrito-parametros-envios' && typeof window.initOrRefreshCarritoParametrosEnviosSection === 'function') {
+          window.initOrRefreshCarritoParametrosEnviosSection();
+        }
         if (targetId === 'sec-carrito-usuarios') {
           renderCarritoUsuariosSection();
         }
@@ -12961,10 +15128,34 @@ function initApp() {
       };
     }
 
-    // 1. Exact Barcode match (case-insensitive)
+    // 1. Exact Product Code match primero cuando el usuario ingresa un código interno corto (1 a 5 dígitos, ej. 807 -> 00807)
     const upper = clean.toUpperCase();
+    const isShortNumericCode = /^\d{1,5}$/.test(clean);
+    const padded = isShortNumericCode ? clean.padStart(5, '0') : upper;
+    const targetNumericCode = isShortNumericCode ? parseInt(clean, 10) : NaN;
+    const matchesExactArtCode = (a) => {
+      const cRaw = String(a?.c || '').trim();
+      const cUp = cRaw.toUpperCase();
+      if (cUp === padded || cUp === upper) return true;
+      if (isShortNumericCode && /^\d+$/.test(cRaw)) {
+        return cRaw.padStart(5, '0') === padded || parseInt(cRaw, 10) === targetNumericCode;
+      }
+      return false;
+    };
+
+    if (isShortNumericCode) {
+      const byShortCode = STATE.articulos.find((a) => Number(a.bl) !== 1 && matchesExactArtCode(a));
+      if (byShortCode) {
+        const ownBc = Array.isArray(byShortCode.bc)
+          ? byShortCode.bc.find((b) => String(b.c || '').trim().toUpperCase() === upper)
+          : null;
+        return { art: byShortCode, barcodeQty: ownBc && Number(ownBc.q) > 0 ? Number(ownBc.q) : 1 };
+      }
+    }
+
+    // 1b. Exact Barcode match (case-insensitive)
     for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
+      if (Number(art.bl) === 1) continue;
       if (Array.isArray(art.bc)) {
         const hitBc = art.bc.find((b) => String(b.c || '').trim().toUpperCase() === upper);
         if (hitBc) {
@@ -12973,11 +15164,11 @@ function initApp() {
       }
     }
 
-    // 1b. Equivalencia UPC-A (12 dígitos) <-> EAN-13 (13 dígitos con 0 inicial), UPC-E (8 dígitos) y prefijo 779 <-> 79
+    // 1c. Equivalencia UPC-A (12 dígitos) <-> EAN-13 (13 dígitos con 0 inicial), UPC-E (8 dígitos) y prefijo 779 <-> 79
     if (/^\d{8,18}$/.test(clean)) {
       const qKeys = buildErpBarcodeComparableKeys(clean);
       for (const art of STATE.articulos) {
-        if (art.bl === 1 || !Array.isArray(art.bc) || art.bc.length === 0) continue;
+        if (Number(art.bl) === 1 || !Array.isArray(art.bc) || art.bc.length === 0) continue;
         const hitEq = art.bc.find((b) => {
           const bKeys = buildErpBarcodeComparableKeys(b.c || '');
           for (const k of bKeys) {
@@ -12997,7 +15188,7 @@ function initApp() {
           : '';
       if (altPref) {
         for (const art of STATE.articulos) {
-          if (art.bl === 1 || !Array.isArray(art.bc)) continue;
+          if (Number(art.bl) === 1 || !Array.isArray(art.bc)) continue;
           const hitPref = art.bc.find((b) => sanitizeScannerBarcode(b.c || '') === altPref);
           if (hitPref) {
             return { art, barcodeQty: Number(hitPref.q) > 0 ? Number(hitPref.q) : 1 };
@@ -13006,19 +15197,14 @@ function initApp() {
       }
     }
 
-    // 2. Exact Product Code match (00001 to 99999, with or without leading zeros)
-    const padded = /^\d+$/.test(clean) && clean.length <= 5 ? clean.padStart(5, '0') : clean.toUpperCase();
-    const byCode = STATE.articulos.find(
-      (a) => a.bl !== 1 && (String(a.c).toUpperCase() === padded || String(a.c).toUpperCase() === upper)
-    );
+    // 2. Exact Product Code match (códigos alfanuméricos o de >5 caracteres)
+    const byCode = STATE.articulos.find((a) => Number(a.bl) !== 1 && matchesExactArtCode(a));
     if (byCode) {
       return { art: byCode, barcodeQty: 1 };
     }
 
     // 3. Fallback including articles in baja if explicitly typed by exact code
-    const anyByCode = STATE.articulos.find(
-      (a) => String(a.c).toUpperCase() === padded || String(a.c).toUpperCase() === upper
-    );
+    const anyByCode = STATE.articulos.find((a) => matchesExactArtCode(a));
     if (anyByCode) {
       return { art: anyByCode, barcodeQty: 1 };
     }
@@ -13248,47 +15434,63 @@ function initApp() {
     }
   }
 
-  function updateInvoiceTotalsDOM() {
+  function updateInvoiceTotalsDOM(payMethodOverride = null, combElecOverride = null) {
+    const calc =
+      typeof window.computePosTotalsWithAffinity === 'function'
+        ? window.computePosTotalsWithAffinity(payMethodOverride, combElecOverride)
+        : null;
+
     let subTotal = 0;
-    STATE.factItems.forEach((item) => {
-      const lineGross = calcFactItemGross(item);
-      const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
-      subTotal = round2(subTotal + lineTotal);
-    });
-
-    const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
-    const factorGlobal = 1 + dtoPje / 100;
-    const dtoImp = round2(subTotal * (dtoPje / 100));
-    const totalComprobante = Math.max(0, round2(subTotal + dtoImp));
-
+    let dtoImp = 0;
     let totalGravado = 0;
     let totalIva = 0;
     let totalExento = 0;
+    let totalComprobante = 0;
 
-    STATE.factItems.forEach((item) => {
-      const lineGross = calcFactItemGross(item);
-      const lineAfterItemDesc = lineGross * (1 - (Number(item.descPct) || 0) / 100);
-      const lineAdjusted = lineAfterItemDesc * factorGlobal;
-      const ivaRate = Number(item.ivaPct ?? 21);
+    if (calc) {
+      subTotal = calc.subTotal;
+      dtoImp = round2(calc.dtoImpGlobal - calc.afinidadDescuentoImp);
+      totalGravado = calc.totalGravado;
+      totalIva = calc.totalIva;
+      totalExento = calc.totalExento;
+      totalComprobante = calc.totalComprobante;
+    } else {
+      STATE.factItems.forEach((item) => {
+        const lineGross = calcFactItemGross(item);
+        const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+        subTotal = round2(subTotal + lineTotal);
+      });
 
-      if (ivaRate > 0) {
-        const neto = lineAdjusted / (1 + ivaRate / 100);
-        const iva = lineAdjusted - neto;
-        totalGravado += neto;
-        totalIva += iva;
-      } else {
-        totalExento += lineAdjusted;
-      }
-    });
+      const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
+      const factorGlobal = 1 + dtoPje / 100;
+      dtoImp = round2(subTotal * (dtoPje / 100));
+      totalComprobante = round2(subTotal + dtoImp);
 
-    totalGravado = round2(totalGravado);
-    totalIva = round2(totalIva);
-    totalExento = round2(totalExento);
+      STATE.factItems.forEach((item) => {
+        const lineGross = calcFactItemGross(item);
+        const lineAfterItemDesc = lineGross * (1 - (Number(item.descPct) || 0) / 100);
+        const lineAdjusted = lineAfterItemDesc * factorGlobal;
+        const ivaRate = Number(item.ivaPct ?? 21);
 
-    if (STATE.factItems.length > 0 && totalGravado > 0) {
-      const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
-      if (Math.abs(diff) <= 0.05) {
-        totalIva = round2(totalIva + diff);
+        if (ivaRate > 0) {
+          const neto = lineAdjusted / (1 + ivaRate / 100);
+          const iva = lineAdjusted - neto;
+          totalGravado += neto;
+          totalIva += iva;
+        } else {
+          totalExento += lineAdjusted;
+        }
+      });
+
+      totalGravado = round2(totalGravado);
+      totalIva = round2(totalIva);
+      totalExento = round2(totalExento);
+
+      if (STATE.factItems.length > 0 && totalGravado > 0) {
+        const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
+        if (Math.abs(diff) <= 0.05) {
+          totalIva = round2(totalIva + diff);
+        }
       }
     }
 
@@ -13305,7 +15507,17 @@ function initApp() {
     const statusItems = document.getElementById('fact-status-items');
     const statusLista = document.getElementById('fact-status-lista');
     const statusVendedor = document.getElementById('fact-status-vendedor');
-    if (statusItems) statusItems.textContent = `Items: ${STATE.factItems.length}`;
+    if (statusItems) {
+      let itemsTxt = `Items: ${STATE.factItems.length}`;
+      if (calc && calc.afinidadGroup) {
+        if (calc.afinidadApplied && calc.afinidadDescuentoImp > 0) {
+          itemsTxt += ` · 👥 ${calc.afinidadGroup.nombre} (-${calc.afinidadPct}%: -$ ${formatArs(calc.afinidadDescuentoImp)}${calc.afinidadExcluidosOferta > 0 ? `, ${calc.afinidadExcluidosOferta} oferta excl.` : ''})`;
+        } else if (calc.afinidadReason) {
+          itemsTxt += ` · 👥 ${calc.afinidadGroup.nombre}: ${calc.afinidadReason}`;
+        }
+      }
+      statusItems.textContent = itemsTxt;
+    }
     if (statusLista) {
       const l = document.getElementById('fact-lista-precio')?.value || 'MINORISTA';
       statusLista.textContent = `VENTA ${l}`;
@@ -13314,6 +15526,7 @@ function initApp() {
       statusVendedor.textContent = document.getElementById('fact-vendedor')?.value || 'ADMINISTRADOR';
     }
     updatePosFidelizacionStrip();
+    return calc;
   }
 
   function renderFactItemsAndTotals() {
@@ -13352,9 +15565,14 @@ function initApp() {
       const refreshRowAndTotals = () => {
         const lineTotal = calcRowLineTotal();
         tdTotal.innerHTML = `<span class="price-final-val">${formatArs(lineTotal)}</span>`;
-        const hasStock = isGeneric ? true : Number(item.stock) >= item.cantidad;
+        const isServiceItem = Boolean(item.isService || item.itemType === 'service');
+        const hasStock = isGeneric || isServiceItem ? true : Number(item.stock) >= item.cantidad;
         dot.className = 'fact-stock-dot ' + (hasStock ? 'fact-stock-dot--ok' : 'fact-stock-dot--low');
-        dot.title = isGeneric ? 'Artículo de carga manual' : `Existencia en depósito: ${item.stock}`;
+        dot.title = isServiceItem
+          ? 'Servicio (sin stock físico)'
+          : isGeneric
+            ? 'Artículo de carga manual'
+            : `Existencia en depósito: ${item.stock}`;
         dot.textContent = hasStock ? '✓' : '↓';
         updateInvoiceTotalsDOM();
       };
@@ -13596,18 +15814,62 @@ function initApp() {
     return val;
   }
 
+  function normalizePosRespIvaOption(rawVal) {
+    const u = String(rawVal || '').trim().toUpperCase();
+    if (!u || u === 'CONSUMIDOR FINAL' || u === 'CF') return 'Consumidor Final';
+    if (u.includes('MONOTRIBUTO') || u === 'MO') return 'MONOTRIBUTO';
+    if (u.includes('NO INSCRIPTO') || u === 'NI') return 'NO CATEGORIZADO';
+    if (u.includes('NO CATEGORIZADO') || u === 'NC') return 'NO CATEGORIZADO';
+    if (u.includes('NO ALCANZADO') || u === 'NR') return 'EXENTO';
+    if (u.includes('EXENTO') || u === 'RE') return 'EXENTO';
+    if (u.includes('INSCRIPTO') || u === 'RI') return 'INSCRIPTO';
+    return 'Consumidor Final';
+  }
+
+  function setFactCliRespIvaValue(rawVal, allowEdit = false) {
+    const el = document.getElementById('fact-cli-respiva');
+    if (!el) return;
+    const normalized = normalizePosRespIvaOption(rawVal);
+    if (el.tagName === 'SELECT') {
+      const hasOpt = Array.from(el.options).some((o) => o.value === normalized);
+      if (!hasOpt) {
+        const opt = document.createElement('option');
+        opt.value = normalized;
+        opt.textContent = normalized;
+        el.appendChild(opt);
+      }
+      el.value = normalized;
+      el.disabled = !allowEdit;
+    } else {
+      el.value = normalized;
+      el.readOnly = !allowEdit;
+    }
+    el.classList.toggle('fact-readonly-box', !allowEdit);
+  }
+
+  function doesRespIvaEmitFacturaA(rawRespIva) {
+    const u = String(rawRespIva || '').trim().toUpperCase();
+    if (!u) return false;
+    if (u.includes('NO INSCRIPTO') || u.includes('NO CATEGORIZADO')) return false;
+    return u.includes('INSCRIPTO') || u.includes('MONOTRIBUTO');
+  }
+
   function updateFactLetraAndNumber() {
     const pv = document.getElementById('pos-select-pv')?.value || '0004';
     const tipoComp = document.getElementById('pos-tipo-comp')?.value || 'Factura';
     const respIva = (document.getElementById('fact-cli-respiva')?.value || 'Consumidor Final').toUpperCase();
 
     const isInternalPv = pv === '0099' || pv === '0100' || pv === '0101' || tipoComp === 'Comprobante Interno';
-    const isRespInsc = respIva.includes('INSCRIPTO') && !respIva.includes('NO INSCRIPTO');
+    const isRespInsc = doesRespIvaEmitFacturaA(respIva);
     const letra = isRespInsc ? 'A' : 'B';
     let subCode = 'Cód. ARCA 006';
 
     if (isInternalPv) {
-      subCode = `Comprobante Interno ${letra}`;
+      subCode = tipoComp === 'Nota de Crédito'
+        ? `Nota de Crédito Interna ${letra}`
+        : tipoComp === 'Nota de Débito'
+          ? `Nota de Débito Interna ${letra}`
+          : `Comprobante Interno ${letra}`;
     } else if (isRespInsc) {
       subCode = tipoComp === 'Nota de Crédito' ? 'Cód. ARCA 003' : tipoComp === 'Nota de Débito' ? 'Cód. ARCA 002' : 'Cód. ARCA 001';
     } else {
@@ -13664,10 +15926,11 @@ function initApp() {
   }
 
   function getActiveFactClientObj() {
+    if (STATE.factIsOccasionalClient) return null;
     const byId = STATE.clientes.find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
     if (byId) return byId;
     const rawCode = String(document.getElementById('fact-cli-codigo')?.value || '').trim();
-    if (rawCode && rawCode !== '1') {
+    if (rawCode && rawCode !== '1' && rawCode !== '2') {
       return STATE.clientes.find((c) => String(c.codigo) === rawCode) || null;
     }
     return null;
@@ -13784,16 +16047,292 @@ function initApp() {
     }
   });
 
+  function setOccasionalStatusMsg(htmlOrText, tone = 'info', asHtml = false) {
+    const plain = String(htmlOrText || '').replace(/<[^>]+>/g, '').trim();
+    if (tone === 'danger' && plain && typeof showToast === 'function') {
+      showToast(plain);
+    }
+  }
+
+  function activateOccasionalClientMode(opts = {}) {
+    const initialDocRaw = String(opts.initialDoc || '').trim();
+    const initialDigits = initialDocRaw.replace(/\D/g, '');
+    const initialName = String(opts.initialName || '').trim().toUpperCase();
+    const focusField = opts.focusField || 'doc';
+    const autoLookup = opts.autoLookup !== false;
+
+    STATE.factIsOccasionalClient = true;
+    STATE.factSelectedClientId = 2;
+    STATE.factOccasionalMeta = { localidad: '', provincia: '', cp: '' };
+
+    const codeInp = document.getElementById('fact-cli-codigo');
+    const nameInp = document.getElementById('pos-cliente-input');
+    const tipoDocInp = document.getElementById('fact-cli-tipodoc');
+    const nroDocInp = document.getElementById('fact-cli-nrodoc');
+    const calleInp = document.getElementById('fact-cli-calle');
+    const locInp = document.getElementById('fact-cli-localidad-ocasional');
+    const nroCalleInp = document.getElementById('fact-cli-nro');
+    const ocasionalPanel = document.getElementById('fact-ocasional-panel');
+    const btnOcasional = document.getElementById('btn-fact-cliente-ocasional');
+    const cliDrop = document.getElementById('fact-cli-dropdown');
+
+    if (codeInp) codeInp.value = '2';
+    if (nameInp) {
+      nameInp.value = initialName || '';
+      nameInp.placeholder = 'RAZÓN SOCIAL / NOMBRE CLIENTE OCASIONAL...';
+    }
+    if (tipoDocInp) {
+      tipoDocInp.value = initialDigits.length >= 7 && initialDigits.length <= 8 ? 'DNI' : 'CUIT';
+    }
+    if (nroDocInp) {
+      nroDocInp.classList.remove('is-invalid');
+      nroDocInp.dataset.lastPosLookupDigits = '';
+      nroDocInp.value = initialDigits.length === 11 ? formatCuitString(initialDigits) : (initialDigits || '');
+    }
+    setFactCliRespIvaValue(opts.initialRespIva || 'Consumidor Final', true);
+
+    if (calleInp) calleInp.value = '';
+    if (locInp) locInp.value = '';
+    if (nroCalleInp) nroCalleInp.value = '';
+    if (ocasionalPanel) ocasionalPanel.hidden = true;
+    if (btnOcasional) btnOcasional.classList.add('is-active');
+    if (cliDrop) cliDrop.hidden = true;
+
+    setOccasionalStatusMsg(
+      '⚡ <strong>Cliente Ocasional (#2)</strong>: ingresá el CUIT (11 dígitos) o DNI y presioná <strong>Enter</strong> o <strong>🔍</strong> para tomar Razón Social, Condición IVA y Domicilio sin crearlo en Clientes.',
+      'info',
+      true
+    );
+
+    const listaSel = document.getElementById('fact-lista-precio');
+    if (listaSel) {
+      const prevList = listaSel.value;
+      listaSel.value = 'MINORISTA';
+      listaSel.disabled = true;
+      if (prevList !== 'MINORISTA' || STATE.factItems.length > 0) {
+        STATE.factItems.forEach((it) => {
+          if (it.isGeneric || it.isService || it.itemType === 'service' || isGenericArticleCode(it.codigo)) return;
+          const art = STATE.articulos.find((a) => a.id === it.artId);
+          if (art) it.precioFinal = getArticleUnitPriceForActiveList(art);
+        });
+      }
+    }
+
+    syncFactFormaPagoControl(null, true);
+
+    const chkFid = document.getElementById('pos-fid-acreditar-chk');
+    if (chkFid) chkFid.checked = false;
+
+    updateFactLetraAndNumber();
+    renderFactItemsAndTotals();
+    if (typeof updatePosFidelizacionPreview === 'function') {
+      updatePosFidelizacionPreview();
+    }
+
+    if (autoLookup && initialDigits.length >= 7 && !/^0+$/.test(initialDigits)) {
+      lookupPosOccasionalCuit(initialDigits, { focusItemsOnSuccess: true });
+      return;
+    }
+
+    if (focusField === 'doc' && nroDocInp) {
+      nroDocInp.focus();
+      nroDocInp.select();
+    } else if (focusField === 'name' && nameInp) {
+      nameInp.focus();
+      nameInp.select();
+    } else if (focusField === 'items') {
+      focusFirstCodeInput();
+    }
+  }
+
+  async function lookupPosOccasionalCuit(rawValInput, opts = {}) {
+    const nroDocInp = document.getElementById('fact-cli-nrodoc');
+    const tipoDocInp = document.getElementById('fact-cli-tipodoc');
+    const nameInp = document.getElementById('pos-cliente-input');
+    const calleInp = document.getElementById('fact-cli-calle');
+    const locInp = document.getElementById('fact-cli-localidad-ocasional');
+    const btnLupa = document.getElementById('btn-fact-lookup-cuit');
+
+    const rawStr = String(rawValInput !== undefined ? rawValInput : (nroDocInp?.value || '')).trim();
+    const digits = rawStr.replace(/\D/g, '');
+
+    if (!digits || /^0+$/.test(digits) || digits.length < 7) {
+      if (!STATE.factIsOccasionalClient) {
+        activateOccasionalClientMode({ focusField: 'doc', autoLookup: false });
+      } else {
+        setOccasionalStatusMsg('⚠️ Ingresá un CUIT válido de 11 dígitos (ej: 30-50279317-5) o un DNI de 7/8 dígitos para consultar en ARCA.', 'danger');
+        nroDocInp?.focus();
+      }
+      return;
+    }
+
+    // Si el cajero NO estaba en modo Cliente Ocasional y el CUIT/DNI ya pertenece a un cliente registrado, seleccionarlo directamente
+    if (!STATE.factIsOccasionalClient && !opts.forceOccasional) {
+      const existingCli = STATE.clientes.find((c) => {
+        if (isSystemConfigClient(c)) return false;
+        const cd = String(c.nroDoc || '').replace(/\D/g, '');
+        if (!cd || /^0+$/.test(cd)) return false;
+        return cd === digits || (digits.length >= 7 && digits.length <= 8 && cd.length === 11 && cd.slice(2, 10) === digits.padStart(8, '0'));
+      });
+      if (existingCli) {
+        selectClientForInvoice(existingCli);
+        return;
+      }
+    }
+
+    // Asegurar modo Cliente Ocasional (#2) sin guardar en clientes_db
+    if (!STATE.factIsOccasionalClient) {
+      activateOccasionalClientMode({ initialDoc: digits, focusField: 'none', autoLookup: false });
+    }
+
+    const isCuit11 = digits.length === 11;
+    if (isCuit11 && !validateCuitMod11(digits)) {
+      nroDocInp?.classList.add('is-invalid');
+      setOccasionalStatusMsg('⛔ CUIT inválido: el dígito verificador no coincide con Módulo 11 de ARCA / AFIP.', 'danger');
+      nroDocInp?.focus();
+      return;
+    }
+
+    nroDocInp?.classList.remove('is-invalid');
+    const formatted = isCuit11 ? formatCuitString(digits) : digits;
+    if (nroDocInp) {
+      nroDocInp.value = formatted;
+      nroDocInp.dataset.lastPosLookupDigits = digits;
+    }
+    if (tipoDocInp) {
+      tipoDocInp.value = isCuit11 ? 'CUIT' : 'DNI';
+    }
+
+    if (btnLupa) {
+      btnLupa.disabled = true;
+      btnLupa.classList.add('is-loading');
+    }
+    setOccasionalStatusMsg(`⏳ Consultando ${isCuit11 ? 'CUIT' : 'DNI'} ${formatted} en Padrón ARCA...`, 'info');
+
+    let data = null;
+    try {
+      const res = await fetch(`api/padron_arca.php?cuit=${encodeURIComponent(digits)}&_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        data = await res.json();
+      }
+    } catch {}
+
+    if (btnLupa) {
+      btnLupa.disabled = false;
+      btnLupa.classList.remove('is-loading');
+    }
+
+    // Descartar si el usuario ya cambió el documento mientras respondía el servidor
+    const currentDigitsNow = String(nroDocInp?.value || '').replace(/\D/g, '');
+    if (currentDigitsNow && currentDigitsNow !== digits) {
+      return;
+    }
+
+    const contrib = (data && data.contribuyente) || {};
+    const razon = String(data?.razonSocial || contrib.razonSocial || data?.nombre || contrib.nombre || '').trim().toUpperCase();
+
+    if (razon) {
+      const resolvedCuit = String(data?.formattedCuit || contrib.cuit || formatted).trim();
+      const resolvedDigits = resolvedCuit.replace(/\D/g, '');
+      if (nroDocInp && resolvedDigits.length === 11) {
+        nroDocInp.value = formatCuitString(resolvedDigits);
+        nroDocInp.dataset.lastPosLookupDigits = resolvedDigits;
+        if (tipoDocInp) tipoDocInp.value = 'CUIT';
+      }
+
+      const rawRespIva =
+        data?.respIva ||
+        data?.condicionIva ||
+        contrib.condicionIva ||
+        (/^(30|33|34)/.test(resolvedDigits || digits) ? 'INSCRIPTO' : 'Consumidor Final');
+      setFactCliRespIvaValue(rawRespIva, true);
+
+      if (nameInp) nameInp.value = razon;
+
+      const calleStr = String(data?.domicilio || [data?.calle, data?.numero && data?.numero !== 'S/N' ? data.numero : ''].filter(Boolean).join(' ') || contrib.domicilio || '').trim().toUpperCase();
+      const locStr = String(data?.localidad || contrib.localidad || '').trim().toUpperCase();
+      const provStr = String(data?.provincia || contrib.provincia || '').trim().toUpperCase();
+      const locDisplay = [locStr, provStr].filter(Boolean).join(', ');
+
+      if (calleInp && calleStr && calleStr !== 'S/D') calleInp.value = calleStr;
+      if (locInp && locDisplay) locInp.value = locDisplay;
+      STATE.factOccasionalMeta = {
+        localidad: locStr,
+        provincia: provStr,
+        cp: String(data?.cp || contrib.cp || '')
+      };
+
+      updateFactLetraAndNumber();
+      const letraNow = document.getElementById('fact-letra-box')?.textContent || 'B';
+      const normIvaLabel = normalizePosRespIvaOption(rawRespIva);
+      setOccasionalStatusMsg(
+        `✓ ARCA: ${razon} · IVA: ${normIvaLabel} → Factura "${letraNow}"${locDisplay ? ` · ${locDisplay}` : ''} (Cliente Ocasional · sin alta en Clientes)`,
+        'success'
+      );
+
+      const alertEl = document.getElementById('fact-alert-msg');
+      if (alertEl) alertEl.hidden = true;
+
+      if (opts.focusItemsOnSuccess) {
+        focusFirstCodeInput();
+      }
+      return;
+    }
+
+    // Si no hubo coincidencia en padrón público, dejar listo para tipear Razón Social rápido
+    if (isCuit11 && /^(30|33|34)/.test(digits)) {
+      setFactCliRespIvaValue('INSCRIPTO', true);
+    }
+    updateFactLetraAndNumber();
+    setOccasionalStatusMsg(
+      `✓ ${isCuit11 ? 'CUIT' : 'DNI'} ${formatted} válido. Escribí la Razón Social / Nombre y verificá la condición IVA para facturar sin crear el cliente.`,
+      'info'
+    );
+    if (nameInp && !nameInp.value.trim()) {
+      nameInp.focus();
+    } else if (opts.focusItemsOnSuccess) {
+      focusFirstCodeInput();
+    }
+  }
+
   function selectClientForInvoice(cli) {
     if (!cli) return;
+    const isOccasionalRecord =
+      String(cli.codigo ?? '') === '2' ||
+      String(cli.nombre || '').trim().toUpperCase() === 'CLIENTE OCASIONAL';
+    if (isOccasionalRecord) {
+      activateOccasionalClientMode({ focusField: 'doc', autoLookup: false });
+      return;
+    }
+
+    STATE.factIsOccasionalClient = false;
+    STATE.factOccasionalMeta = null;
     STATE.factSelectedClientId = cli.id;
+
+    const ocasionalPanel = document.getElementById('fact-ocasional-panel');
+    if (ocasionalPanel) ocasionalPanel.hidden = true;
+    document.getElementById('btn-fact-cliente-ocasional')?.classList.remove('is-active');
+
+    const nameInp = document.getElementById('pos-cliente-input');
+    if (nameInp) nameInp.placeholder = 'BUSCAR CLIENTE POR NOMBRE O CUIT...';
+
+    const nroDocInp = document.getElementById('fact-cli-nrodoc');
+    if (nroDocInp) {
+      nroDocInp.classList.remove('is-invalid');
+      nroDocInp.dataset.lastPosLookupDigits = '';
+    }
+
     document.getElementById('fact-cli-codigo').value = String(cli.codigo ?? 1);
     document.getElementById('pos-cliente-input').value = String(cli.nombre || 'CONSUMIDOR FINAL').toUpperCase();
     document.getElementById('fact-cli-tipodoc').value = String(cli.tipoDoc || 'OTRO').toUpperCase();
     document.getElementById('fact-cli-nrodoc').value = String(cli.nroDoc || '00.000.000');
-    document.getElementById('fact-cli-respiva').value = String(cli.respIva || 'Consumidor Final');
+    setFactCliRespIvaValue(cli.respIva || 'Consumidor Final', false);
     document.getElementById('fact-cli-calle').value = String(cli.calle || '...');
     document.getElementById('fact-cli-nro').value = String(cli.numero || '0');
+    const locOcInp = document.getElementById('fact-cli-localidad-ocasional');
+    if (locOcInp) locOcInp.value = '';
 
     const genericRule = getGenericSystemClientRule(cli);
     const listaSel = document.getElementById('fact-lista-precio');
@@ -13809,7 +16348,7 @@ function initApp() {
       if (prevList !== targetList || STATE.factItems.length > 0) {
         // Recalcular precios de ítems según la lista del cliente (excepto Artículo Genérico 00020)
         STATE.factItems.forEach((it) => {
-          if (it.isGeneric || isGenericArticleCode(it.codigo)) return;
+          if (it.isGeneric || it.isService || it.itemType === 'service' || isGenericArticleCode(it.codigo)) return;
           const art = STATE.articulos.find((a) => a.id === it.artId);
           if (art) it.precioFinal = getArticleUnitPriceForActiveList(art);
         });
@@ -13872,6 +16411,7 @@ function initApp() {
 
   function resetInvoiceToDefaults() {
     STATE.factItems = [];
+    STATE.pendingNcSourceRecord = null;
     setFactMultiplier(1);
     const tipoCompEl = document.getElementById('pos-tipo-comp');
     if (tipoCompEl) tipoCompEl.value = 'Factura';
@@ -13882,6 +16422,11 @@ function initApp() {
     }
     const dtoPjeEl = document.getElementById('fact-dto-pje');
     if (dtoPjeEl) dtoPjeEl.value = '0.00';
+    const afSelEl = document.getElementById('fact-grupo-afinidad');
+    if (afSelEl) afSelEl.value = '';
+    const payAfSelEl = document.getElementById('pos-pay-grupo-afinidad');
+    if (payAfSelEl) payAfSelEl.value = '';
+    STATE.factAfinidadGrupoId = '';
     STATE.factActivePremio = null;
     const premioInp = document.getElementById('fact-premio-codigo');
     if (premioInp) {
@@ -14165,23 +16710,13 @@ function initApp() {
     }, 60);
   }
 
-  function requireCajaAperturaBeforeOperar(cajaIdParam) {
-    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
-    if (!['caja1', 'caja2', 'caja3'].includes(cajaId)) return true;
+  function showCajaAperturaBlockedAlert(cajaId, anyOpenAp) {
     const cfg = CAJAS_CONFIG[cajaId];
-    const activeAp = typeof getActiveShiftAperturaForCaja === 'function'
-      ? getActiveShiftAperturaForCaja(cajaId, true)
-      : null;
-    if (activeAp) return true;
-
     const userInfo = getActiveUserClosureInfo();
-    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
-      ? getActiveShiftAperturaForCaja(cajaId, false)
-      : null;
     if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
 
     if (anyOpenAp && anyOpenAp.usuario) {
-      window.alert(
+      showBrandAlertDialog(
         `⛔ UN SOLO USUARIO POR CAJA (${cfg ? cfg.nombre.toUpperCase() : cajaId.toUpperCase()})\n\n` +
         `Por caja puede haber un solo usuario con "Apertura de Caja".\n` +
         `Actualmente ${cfg ? cfg.nombre : cajaId} ya tiene una Apertura de Caja activa a nombre de:\n` +
@@ -14191,7 +16726,7 @@ function initApp() {
       return false;
     }
 
-    window.alert(
+    showBrandAlertDialog(
       `🔒 APERTURA DE CAJA OBLIGATORIA (${cfg ? cfg.nombre.toUpperCase() : cajaId.toUpperCase()})\n\n` +
       `No existe una Apertura de Caja activa en ${cfg ? cfg.nombre : cajaId} luego del último Cierre de Caja.\n` +
       `El usuario (${userInfo.displayName}) debe confirmar primero la Apertura de Caja y el stock de dinero dejado en el cierre anterior antes de operar.`
@@ -14201,12 +16736,54 @@ function initApp() {
     return false;
   }
 
-  function openCajaPos(cajaId, skipClubPrevio = false) {
+  function requireCajaAperturaBeforeOperar(cajaIdParam) {
+    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
+    if (!getAllPosCajaIds().includes(cajaId)) return true;
+    const activeAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (activeAp) return true;
+
+    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, false)
+      : null;
+    return showCajaAperturaBlockedAlert(cajaId, anyOpenAp);
+  }
+
+  async function ensureCajaAperturaOrPrompt(cajaIdParam) {
+    const cajaId = cajaIdParam || STATE.activeCajaId || 'caja1';
+    if (!getAllPosCajaIds().includes(cajaId)) return true;
+    // Fast path: si localmente ya figura abierta a nombre del usuario actual, pasar al instante
+    const localActiveAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (localActiveAp) return true;
+
+    // Antes de mostrar cualquier cartel de apertura faltante, consultar SIEMPRE el estado vivo en Supabase
+    if (typeof syncCierresCajaFromServer === 'function') {
+      try {
+        await syncCierresCajaFromServer();
+      } catch {}
+    }
+
+    const freshActiveAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, true)
+      : null;
+    if (freshActiveAp) return true;
+
+    const anyOpenAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? getActiveShiftAperturaForCaja(cajaId, false)
+      : null;
+    return showCajaAperturaBlockedAlert(cajaId, anyOpenAp);
+  }
+
+  async function openCajaPos(cajaId, skipClubPrevio = false) {
     const cfg = CAJAS_CONFIG[cajaId];
     if (!cfg) return;
     STATE.activeCajaId = cajaId;
 
-    if (!requireCajaAperturaBeforeOperar(cajaId)) {
+    const okApertura = await ensureCajaAperturaOrPrompt(cajaId);
+    if (!okApertura) {
       return;
     }
 
@@ -14250,6 +16827,9 @@ function initApp() {
     updateFactLetraAndNumber();
     renderCajaPosView();
     renderFactItemsAndTotals();
+    if (typeof window.refreshPosWebOrderUiState === 'function') {
+      window.refreshPosWebOrderUiState();
+    }
 
     if (!skipClubPrevio) {
       openClubPrevioScreen(cajaId);
@@ -14257,6 +16837,478 @@ function initApp() {
       switchSection('sec-caja-pos');
       focusFirstCodeInput();
     }
+  }
+
+  // Puentes públicos de integración para Módulo de Gestión de Servicios (sin duplicar Clientes, POS ARCA ni Cta. Cte.)
+  window.__MS_OPEN_CLIENT_MODAL__ = function (clientId) {
+    if (typeof openClientModal === 'function') {
+      openClientModal(clientId || null);
+    }
+  };
+
+  window.__MS_OPEN_ERP_SECTION__ = function (secId) {
+    if (secId && typeof switchSection === 'function') {
+      switchSection(secId);
+    }
+  };
+
+  window.__MS_ENSURE_CTACTE_ORIGEN_FILTER__ = function () {
+    const rolSel = document.getElementById('ctacte-filter-rol');
+    if (!rolSel || document.getElementById('ctacte-filter-origen')) return;
+    const parent = rolSel.closest('.toolbar-filter') || rolSel.parentElement;
+    if (!parent || !parent.parentElement) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'toolbar-filter';
+    wrap.innerHTML =
+      '<label for="ctacte-filter-origen" class="toolbar-label">Origen</label>' +
+      '<select id="ctacte-filter-origen" class="form-select">' +
+      '<option value="todos" selected>Todos (Comercio + Servicios)</option>' +
+      '<option value="SERVICIOS">Servicios</option>' +
+      '<option value="MIXTA">Mixta (Productos + Servicios)</option>' +
+      '<option value="VENTA">Comercio (Ventas)</option>' +
+      '<option value="COMPRA">Compras / Proveedores</option>' +
+      '</select>';
+    parent.parentElement.insertBefore(wrap, parent.nextSibling);
+    wrap.querySelector('#ctacte-filter-origen')?.addEventListener('change', () => {
+      if (typeof renderCuentasCorrientesSection === 'function') {
+        renderCuentasCorrientesSection();
+      }
+    });
+  };
+
+  window.__MS_OPEN_CTACTE_ORIGIN__ = function (originVal) {
+    window.__MS_ENSURE_CTACTE_ORIGEN_FILTER__();
+    const sel = document.getElementById('ctacte-filter-origen');
+    if (sel && originVal) sel.value = originVal;
+    switchSection('sec-cuentas-corrientes');
+    if (typeof renderCuentasCorrientesSection === 'function') {
+      renderCuentasCorrientesSection();
+    }
+  };
+
+  window.__MS_LOAD_SERVICES_INTO_POS__ = async function (payload) {
+    if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return false;
+    await loadClientesDatabase(true);
+    await loadCatalogDatabase();
+    await loadVentasDatabase();
+
+    // Elegir caja abierta o Caja 3 (A4 ideal para facturas de servicios)
+    const preferredCaja =
+      payload.cajaId ||
+      (STATE.currentUser && STATE.currentUser.cajaAbierta) ||
+      'caja3';
+
+    // Ocultar secciones de servicios antes de abrir el facturador nativo
+    const srvMenu = document.getElementById('sec-menu-servicios');
+    const srvWs = document.getElementById('sec-servicios-workspace');
+    if (srvMenu) srvMenu.hidden = true;
+    if (srvWs) srvWs.hidden = true;
+
+    const applyPayloadItems = () => {
+      if (!payload.appendToExisting) {
+        STATE.factItems = [];
+      }
+      if (payload.billingClientId) {
+        const cli = (STATE.clientes || []).find(
+          (c) => Number(c.id) === Number(payload.billingClientId)
+        );
+        if (cli) selectClientForInvoice(cli);
+      }
+      if (payload.tipoComp) {
+        const tipoCompEl = document.getElementById('pos-tipo-comp');
+        if (tipoCompEl) tipoCompEl.value = payload.tipoComp;
+      }
+      payload.items.forEach((it) => {
+        STATE.factItems.push({
+          uid: Date.now() + Math.random(),
+          artId: 0,
+          codigo: String(it.codigo || 'SRV').toUpperCase(),
+          nombre: String(it.nombre || 'SERVICIO PRESTADO'),
+          isGeneric: true,
+          isService: true,
+          itemType: 'service',
+          isScaleTicket: false,
+          scaleBarcode: null,
+          cantidad: Math.max(0.001, Number(it.cantidad) || 1),
+          precioFinal: Math.max(0, Number(it.precioFinal) || 0),
+          descPct: Math.min(100, Math.max(0, Number(it.descPct) || 0)),
+          ivaPct: Number.isFinite(Number(it.ivaPct)) ? Number(it.ivaPct) : 21,
+          stock: 999999,
+          unidadMedida: String(it.unidadMedida || 'Unidad'),
+          serviceLink: it.serviceLink || null
+        });
+      });
+      STATE.pendingServiceBillingContext = payload.context || null;
+      const obsEl = document.getElementById('fact-obs') || document.getElementById('pos-observacion');
+      if (obsEl && payload.observacion) {
+        obsEl.value = String(payload.observacion);
+      }
+      updateFactLetraAndNumber();
+      renderFactItemsAndTotals();
+    };
+
+    openCajaPos(preferredCaja, true);
+    applyPayloadItems();
+    return true;
+  };
+
+  function isComprobanteReciboRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    return (
+      String(rec.entryType || '').toLowerCase() === 'recibo' ||
+      /recibo/i.test(String(rec.tipo || rec.tipoBase || ''))
+    );
+  }
+
+  function canEmitNotaCreditoForRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    if (isComprobanteReciboRecord(rec)) return false;
+    if (String(rec.entryType || '').toLowerCase() === 'retiro' || /retiro/i.test(String(rec.tipo || rec.tipoBase || ''))) {
+      return false;
+    }
+    if (/cr[eé]dito|\bnc\b/i.test(String(rec.tipo || rec.tipoBase || ''))) {
+      return false;
+    }
+    return true;
+  }
+
+  async function deleteReciboDePagoRecord(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    const pvStr = String(rec.pv || '0099').replace(/\D/g, '').padStart(4, '0');
+    const nroStr = String(rec.nro || 0).padStart(8, '0');
+    const nroComp = String(rec.numeroCompleto || `${pvStr}-${nroStr}`).trim().toUpperCase();
+    const cliNombre = String(rec.cliente || 'CLIENTE').trim();
+    const importe = round2(Number(rec.importe) || 0);
+    const medioTxt = String(rec.medioPago || 'Efectivo').trim();
+
+    const confirmed = await showBrandConfirmDialog(
+      `¿Eliminar el Recibo de Pago ${nroComp} de ${cliNombre} por $ ${formatArs(importe)} (${medioTxt})?\n\n` +
+      `Esta acción:\n` +
+      `• Eliminará el recibo de la caja y de Comprobantes Emitidos.\n` +
+      `• Restaurará el saldo correspondiente en la Cuenta Corriente del cliente.\n` +
+      `• Eliminará cualquier ingreso vinculado en Caja Central o Bancos.`
+    );
+    if (!confirmed) return false;
+
+    const matchRecLocal = (x) => {
+      if (!x || typeof x !== 'object') return false;
+      if (!isComprobanteReciboRecord(x)) return false;
+      if (rec.uid && x.uid && String(x.uid).trim() === String(rec.uid).trim()) return true;
+      if (rec.id && x.id && String(x.id).trim() === String(rec.id).trim()) return true;
+      const xPv = String(x.pv || '0099').replace(/\D/g, '').padStart(4, '0');
+      const xNro = String(x.nro || 0).padStart(8, '0');
+      const xComp = String(x.numeroCompleto || `${xPv}-${xNro}`).trim().toUpperCase();
+      return Boolean(nroComp && xComp === nroComp);
+    };
+
+    // 1. Eliminar en backend de ventas (evento atómico en erp_pos_events)
+    try {
+      await fetch('api/ventas.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_caja_recibo',
+          uid: rec.uid || '',
+          id: rec.id || '',
+          numeroCompleto: nroComp,
+          cajaId: rec.cajaId || ''
+        })
+      });
+    } catch {}
+
+    // 2. Revertir movimiento en Cuenta Corriente del cliente en backend
+    let ctaCteResData = null;
+    const cliObjLocal = (STATE.clientes || []).find((c) => {
+      if (!c) return false;
+      if (rec.clienteCodigo && String(rec.clienteCodigo) !== '1' && String(rec.clienteCodigo) !== '2') {
+        if (String(c.codigo) === String(rec.clienteCodigo)) return true;
+      }
+      return String(c.nombre || '').trim().toUpperCase() === cliNombre.toUpperCase();
+    }) || null;
+
+    try {
+      const rCli = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_ctacte_recibo',
+          cId: cliObjLocal ? cliObjLocal.id : 0,
+          clienteCodigo: rec.clienteCodigo || '',
+          clienteNombre: cliNombre,
+          numeroCompleto: nroComp,
+          importe,
+          fechaIso: rec.fechaIso || ''
+        })
+      });
+      ctaCteResData = await rCli.json().catch(() => null);
+    } catch {}
+
+    // 3. Limpiar en estado local de Cajas y Ventas
+    const allCajaKeys = [...getAllPosCajaIds(), 'caja_central'];
+    allCajaKeys.forEach((ck) => {
+      if (Array.isArray(STATE.turnosCajas?.[ck])) {
+        STATE.turnosCajas[ck] = STATE.turnosCajas[ck].filter((x) => !matchRecLocal(x));
+      }
+      if (Array.isArray(STATE.ventasDb?.comprobantesPorCaja?.[ck])) {
+        STATE.ventasDb.comprobantesPorCaja[ck] = STATE.ventasDb.comprobantesPorCaja[ck].filter((x) => !matchRecLocal(x));
+      }
+    });
+    if (Array.isArray(STATE.ventasDb?.comprobantesEmitidos)) {
+      STATE.ventasDb.comprobantesEmitidos = STATE.ventasDb.comprobantesEmitidos.filter((x) => !matchRecLocal(x));
+    }
+    if (Array.isArray(STATE.ventasDb?.cajaCentral)) {
+      STATE.ventasDb.cajaCentral = STATE.ventasDb.cajaCentral.filter((x) => !matchRecLocal(x));
+    }
+    if (Array.isArray(STATE.ventasDb?.lastEmitidosDetalle)) {
+      STATE.ventasDb.lastEmitidosDetalle = STATE.ventasDb.lastEmitidosDetalle.filter((x) => !matchRecLocal(x));
+    }
+    STATE.estDatasetCache = null;
+    saveCajasState();
+
+    // 4. Sincronizar Cuenta Corriente local del cliente
+    const resolvedCid = Number(ctaCteResData?.cId || cliObjLocal?.id || 0);
+    if (resolvedCid > 0) {
+      const cliKey = String(resolvedCid);
+      if (ctaCteResData?.client && Array.isArray(STATE.clientes)) {
+        const cIdx = STATE.clientes.findIndex((c) => Number(c.id) === resolvedCid);
+        if (cIdx >= 0) {
+          STATE.clientes[cIdx] = { ...STATE.clientes[cIdx], ...ctaCteResData.client };
+        }
+      }
+      if (Array.isArray(ctaCteResData?.movimientos)) {
+        STATE.movimientosPorCliente[cliKey] = ctaCteResData.movimientos.map((m) => ({
+          id: m.id,
+          fecha: m.f || m.fecha || '',
+          hora: m.hora || '',
+          vencimiento: m.v || m.vencimiento || m.f || '',
+          tipoComp: m.tcn || m.tipoComp || 'MOVIMIENTO',
+          comprobante: `${m.tca || ''} ${m.l || ''} ${m.n || ''}`.trim(),
+          debe: round2(Number(m.d ?? (Number(m.dh) === 1 ? m.imp : 0)) || 0),
+          haber: round2(Number(m.h ?? (Number(m.dh) === -1 ? m.imp : 0)) || 0),
+          importe: round2(Number(m.imp ?? m.importe ?? 0) || 0),
+          cancelado: round2(Number(m.canc ?? m.cancelado ?? 0) || 0),
+          pendiente: round2(Number(m.pend ?? m.pendiente ?? 0) || 0),
+          dh: Number(m.dh || 1),
+          obs: m.obs || '',
+          origen: m.origen || 'VENTA'
+        }));
+      } else if (Array.isArray(STATE.movimientosPorCliente?.[cliKey])) {
+        const beforeLen = STATE.movimientosPorCliente[cliKey].length;
+        STATE.movimientosPorCliente[cliKey] = STATE.movimientosPorCliente[cliKey].filter((m) => {
+          const mComp = String(m.comprobante || '').toUpperCase();
+          return !(Number(m.dh) === -1 && mComp.includes(nroComp));
+        });
+        if (STATE.movimientosPorCliente[cliKey].length !== beforeLen && cliObjLocal) {
+          cliObjLocal.totalHaber = round2(Math.max(0, (Number(cliObjLocal.totalHaber) || 0) - importe));
+          cliObjLocal.saldoActual = round2((Number(cliObjLocal.saldoActual) || 0) + importe);
+        }
+      }
+      if (typeof loadClientesDatabase === 'function') {
+        loadClientesDatabase(true).catch(() => {});
+      }
+    }
+
+    // 5. Eliminar cualquier movimiento asociado en Fondos (Bancos / Caja Central)
+    try {
+      let fondosChanged = false;
+      const refKey = `TRANSF-COMP-${rec.uid || nroComp}`;
+      if (Array.isArray(FONDOS_STATE?.movimientosBancarios)) {
+        const prevLen = FONDOS_STATE.movimientosBancarios.length;
+        FONDOS_STATE.movimientosBancarios = FONDOS_STATE.movimientosBancarios.filter(
+          (m) => !(m && (m.cierreRefKey === refKey || (String(m.comprobante || '').toUpperCase() === nroComp && String(m.cierreRefKey || '').startsWith('TRANSF-COMP-'))))
+        );
+        if (FONDOS_STATE.movimientosBancarios.length !== prevLen) fondosChanged = true;
+      }
+      if (Array.isArray(FONDOS_STATE?.movimientosCaja)) {
+        const prevLenC = FONDOS_STATE.movimientosCaja.length;
+        FONDOS_STATE.movimientosCaja = FONDOS_STATE.movimientosCaja.filter(
+          (m) => !(m && m.origenReciboCajaCentral && String(m.comprobante || '').toUpperCase().includes(nroComp))
+        );
+        if (FONDOS_STATE.movimientosCaja.length !== prevLenC) fondosChanged = true;
+      }
+      if (fondosChanged && typeof saveFondosState === 'function') {
+        saveFondosState(true);
+        if (typeof renderAllFondosPanels === 'function') renderAllFondosPanels();
+        if (typeof renderCajaTesoreriaSection === 'function') renderCajaTesoreriaSection();
+      }
+    } catch {}
+
+    // 6. Refrescar vistas abiertas
+    if (typeof renderComprobantesEmitidosView === 'function') renderComprobantesEmitidosView();
+    if (typeof renderCajaPosView === 'function') renderCajaPosView();
+    if (typeof renderCajaReciboHistoryTable === 'function') renderCajaReciboHistoryTable(STATE.activeCajaId || rec.cajaId || 'caja1');
+    if (typeof updateClientesKpis === 'function') updateClientesKpis();
+    if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+    if (CAJA_RECIBO_STATE?.selectedClient && Number(CAJA_RECIBO_STATE.selectedClient.id) === resolvedCid) {
+      const updatedSel = (STATE.clientes || []).find((c) => Number(c.id) === resolvedCid);
+      if (updatedSel && typeof selectClientForCajaReciboPago === 'function') {
+        selectClientForCajaReciboPago(updatedSel);
+      }
+    }
+
+    showBrandAlertDialog(`✅ Recibo de Pago ${nroComp} eliminado correctamente.\nSe restauró la Cuenta Corriente de ${cliNombre}.`);
+    return true;
+  }
+
+  async function openNotaCreditoFromComprobante(v) {
+    if (!v || typeof v !== 'object') return false;
+    if (!canEmitNotaCreditoForRecord(v)) return false;
+
+    if (typeof loadClientesDatabase === 'function' && (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0)) {
+      await loadClientesDatabase(false);
+    }
+    if (typeof loadCatalogDatabase === 'function' && (!Array.isArray(STATE.articulos) || STATE.articulos.length === 0)) {
+      await loadCatalogDatabase();
+    }
+
+    const origPv = String(v.pv || '0002').replace(/\D/g, '').padStart(4, '0');
+    const origNro = `${origPv}-${String(v.nro || 0).padStart(8, '0')}`;
+    const origCajaId = v.cajaId || inferCajaIdFromPv(origPv) || 'caja1';
+    const origIsFiscal = typeof v.isFiscal === 'boolean'
+      ? v.isFiscal
+      : (origPv === '0002' || origPv === '0003' || origPv === '0004' || !/interno/i.test(String(v.tipo || v.tipoBase || '')));
+
+    // Preferir la caja del comprobante si está abierta por el usuario; si no, la caja abierta del usuario; si no, la del comprobante
+    let targetCajaId = origCajaId;
+    const origHasMyAp = typeof getActiveShiftAperturaForCaja === 'function'
+      ? Boolean(getActiveShiftAperturaForCaja(origCajaId, true))
+      : false;
+    if (!origHasMyAp) {
+      const userOpenCaja = getAllPosCajaIds().find((cid) =>
+        typeof getActiveShiftAperturaForCaja === 'function' && Boolean(getActiveShiftAperturaForCaja(cid, true))
+      );
+      if (userOpenCaja) {
+        targetCajaId = userOpenCaja;
+      }
+    }
+    if (!CAJAS_CONFIG[targetCajaId]) targetCajaId = 'caja1';
+
+    openCajaPos(targetCajaId, true);
+    resetInvoiceToDefaults();
+
+    const cfg = CAJAS_CONFIG[targetCajaId];
+
+    // 1. Seleccionar el cliente original
+    const origCliCod = String(v.clienteCodigo || '').trim();
+    const origCliDocDigits = String(v.clienteDoc || '').replace(/\D/g, '');
+    const origCliName = String(v.cliente || '').trim().toUpperCase();
+    let matchedCli = null;
+    if (origCliCod && origCliCod !== '1' && origCliCod !== '2') {
+      matchedCli = (STATE.clientes || []).find((c) => c && String(c.codigo) === origCliCod) || null;
+    }
+    if (!matchedCli && origCliDocDigits && !/^0+$/.test(origCliDocDigits)) {
+      matchedCli = (STATE.clientes || []).find((c) => {
+        if (!c || isSystemConfigClient(c)) return false;
+        return String(c.nroDoc || '').replace(/\D/g, '') === origCliDocDigits;
+      }) || null;
+    }
+    if (!matchedCli && origCliName && origCliName !== 'CONSUMIDOR FINAL' && origCliName !== 'CLIENTE OCASIONAL') {
+      matchedCli = (STATE.clientes || []).find((c) => c && String(c.nombre || '').trim().toUpperCase() === origCliName) || null;
+    }
+
+    if (matchedCli) {
+      selectClientForInvoice(matchedCli);
+    } else if (origCliName && origCliName !== 'CONSUMIDOR FINAL') {
+      activateOccasionalClientMode({ focusField: 'items', autoLookup: false });
+      const nameInp = document.getElementById('pos-cliente-input');
+      const docInp = document.getElementById('fact-cli-nrodoc');
+      if (nameInp) nameInp.value = origCliName;
+      if (docInp && v.clienteDoc) docInp.value = String(v.clienteDoc);
+      if (v.clienteRespIva) setFactCliRespIvaValue(v.clienteRespIva, true);
+    }
+
+    // 2. Configurar tipo = Nota de Crédito y Punto de Venta (Fiscal ARCA vs Interno)
+    const pvSel = document.getElementById('pos-select-pv');
+    const tipoSel = document.getElementById('pos-tipo-comp');
+    if (tipoSel) tipoSel.value = 'Nota de Crédito';
+    if (pvSel && cfg) {
+      pvSel.value = origIsFiscal ? cfg.pvFiscal : cfg.pvInterno;
+    }
+
+    // Si el comprobante original fue en Cuenta Corriente y el cliente lo permite, preseleccionar Cuenta Corriente
+    const origWasCtaCte = String(v.payment?.method || '').toLowerCase() === 'ctacte' || /cuenta\s*corriente/i.test(String(v.medioPago || ''));
+    const medioSel = document.getElementById('pos-medio-pago');
+    if (medioSel) {
+      if (origWasCtaCte && matchedCli && doesClientAllowCtaCte(matchedCli)) {
+        medioSel.value = 'Cuenta Corriente';
+      } else {
+        medioSel.value = 'Contado';
+      }
+    }
+
+    // 3. Precargar ítems del comprobante original para restaurar stock al emitir la NC
+    const rawItems = Array.isArray(v.items) ? v.items : [];
+    const loadedItems = [];
+    rawItems.forEach((it) => {
+      if (!it || typeof it !== 'object') return;
+      const rawArtId = Number(it.artId || it.id || 0);
+      const rawCode = String(it.c || it.codigo || '').trim();
+      let liveArt = rawArtId > 0 ? (STATE.articulos || []).find((a) => Number(a.id) === rawArtId) : null;
+      if (!liveArt && rawCode) {
+        liveArt = (STATE.articulos || []).find((a) => String(a.c || '').trim().toUpperCase() === rawCode.toUpperCase()) || null;
+      }
+      const qty = Number(it.qty ?? it.cantidad ?? 1) || 1;
+      const unitPrice = Number(it.unitPrice ?? it.precioFinal ?? it.precio ?? (qty > 0 && it.subtotal ? Number(it.subtotal) / qty : 0)) || 0;
+      loadedItems.push({
+        uid: Date.now() + Math.random(),
+        artId: liveArt ? Number(liveArt.id) : rawArtId,
+        codigo: rawCode || (liveArt ? String(liveArt.c || '') : ''),
+        nombre: String(it.n || it.descripcion || it.nombre || liveArt?.n || 'ARTÍCULO'),
+        isGeneric: Boolean(it.isGeneric || isGenericArticleCode(rawCode) || (!liveArt && !rawArtId)),
+        isService: Boolean(it.isService || it.itemType === 'service'),
+        itemType: it.itemType || undefined,
+        isScaleTicket: Boolean(it.isScaleTicket || (qty % 1 !== 0)),
+        scaleBarcode: null,
+        cantidad: qty > 0 ? qty : 1,
+        precioFinal: unitPrice >= 0 ? unitPrice : 0,
+        descPct: Number(it.descPct || 0) || 0,
+        ivaPct: Number(it.ivaPct ?? it.iva ?? liveArt?.iva ?? 21) || 21,
+        stock: liveArt ? Number(liveArt.sf || 0) : 0
+      });
+    });
+
+    STATE.factItems = loadedItems;
+    const dtoPjeEl = document.getElementById('fact-dto-pje');
+    if (dtoPjeEl) dtoPjeEl.value = (Number(v.dtoPje || 0) || 0).toFixed(2);
+    const obsEl = document.getElementById('fact-observacion-txt');
+    if (obsEl) obsEl.value = `NC REF. ${String(v.tipo || v.tipoBase || 'COMPROBANTE').toUpperCase()} ${origNro}`;
+
+    STATE.pendingNcSourceRecord = {
+      uid: v.uid || '',
+      pv: origPv,
+      nro: Number(v.nro || 0),
+      numeroCompleto: origNro,
+      tipo: v.tipo || 'Factura B',
+      tipoBase: v.tipoBase || 'Factura',
+      letra: v.letra || 'B',
+      isFiscal: origIsFiscal,
+      medioPago: v.medioPago || 'Efectivo',
+      payment: v.payment || null
+    };
+
+    updateFactLetraAndNumber();
+    renderFactItemsAndTotals();
+
+    const alertEl = document.getElementById('fact-alert-msg');
+    if (alertEl) {
+      alertEl.hidden = false;
+      if (loadedItems.length > 0) {
+        alertEl.textContent =
+          `↩️ Nota de Crédito (${origIsFiscal ? 'ARCA' : 'Interna'}) precargada desde ${v.tipo || 'Comprobante'} ${origNro} con ${loadedItems.length} artículo(s). ` +
+          `Al confirmar la emisión se restaurará automáticamente el stock de los ítems incluidos (podés quitar o modificar cantidades si es parcial).`;
+      } else {
+        alertEl.textContent =
+          `↩️ Nota de Crédito (${origIsFiscal ? 'ARCA' : 'Interna'}) para ${v.tipo || 'Comprobante'} ${origNro}. ` +
+          `Este comprobante histórico no tenía detalle de ítems guardado: cargá los artículos a devolver para emitir la Nota de Crédito y restaurar el stock.`;
+      }
+    }
+    return true;
+  }
+
+  function formatTipoCompCorto(rawTipo) {
+    const s = String(rawTipo || '').trim();
+    if (!s) return '';
+    return s.replace(/Comprobante\s+Interno/gi, 'Comp. Int.');
   }
 
   function renderCajaPosView() {
@@ -14268,18 +17320,35 @@ function initApp() {
     let totalTurno = 0;
     let totalFiscal = 0;
     let totalInterno = 0;
+    let salesTurnoCount = 0;
+    let recibosTurnoCount = 0;
 
     turnoItems.forEach((item) => {
-      const imp = Number(item.importe) || 0;
-      totalTurno += imp;
-      if (item.pv === cfg.pvFiscal) totalFiscal += imp;
-      else totalInterno += imp;
+      if (isComprobanteReciboRecord(item)) {
+        recibosTurnoCount++;
+        return;
+      }
+      const entryType = String(item.entryType || '').toLowerCase();
+      if (entryType === 'retiro' || entryType === 'movimiento') return;
+      const tipoStr = String(item.tipo || item.tipoBase || '');
+      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return;
+
+      salesTurnoCount++;
+      const isNc = /cr[eé]dito|\bnc\b/i.test(tipoStr) || Number(item.tc) === 6;
+      const signedImp = (isNc ? -1 : 1) * Math.abs(Number(item.importe) || 0);
+      totalTurno += signedImp;
+      if (item.pv === cfg.pvFiscal) totalFiscal += signedImp;
+      else totalInterno += signedImp;
     });
 
     const kpiTotEl = document.getElementById('pos-kpi-total');
     if (kpiTotEl) kpiTotEl.textContent = `$ ${formatArs(totalTurno)}`;
     const kpiCntEl = document.getElementById('pos-kpi-count');
-    if (kpiCntEl) kpiCntEl.textContent = `${turnoItems.length} comprobante(s) en el turno actual`;
+    if (kpiCntEl) {
+      kpiCntEl.textContent = recibosTurnoCount > 0
+        ? `${salesTurnoCount} comprobante(s) de venta (+ ${recibosTurnoCount} recibo(s) de pago excluidos)`
+        : `${salesTurnoCount} comprobante(s) en el turno actual`;
+    }
     const kpiFiscEl = document.getElementById('pos-kpi-fiscal');
     if (kpiFiscEl) kpiFiscEl.textContent = `$ ${formatArs(totalFiscal)}`;
     const kpiIntEl = document.getElementById('pos-kpi-interno');
@@ -14303,6 +17372,19 @@ function initApp() {
     turnoItems.forEach((v) => {
       const tr = document.createElement('tr');
 
+      const tdFecha = document.createElement('td');
+      tdFecha.style.whiteSpace = 'nowrap';
+      tdFecha.textContent = v.fechaHora;
+      tr.appendChild(tdFecha);
+
+      const tdTipo = document.createElement('td');
+      tdTipo.style.whiteSpace = 'nowrap';
+      const rawTipoTurno = String(v.tipo || '');
+      const shortTipoTurno = formatTipoCompCorto(rawTipoTurno);
+      tdTipo.textContent = shortTipoTurno;
+      if (shortTipoTurno !== rawTipoTurno) tdTipo.title = rawTipoTurno;
+      tr.appendChild(tdTipo);
+
       const th = document.createElement('th');
       th.scope = 'row';
       th.style.minWidth = '135px';
@@ -14310,15 +17392,6 @@ function initApp() {
       th.style.whiteSpace = 'nowrap';
       th.innerHTML = `<span class="art-code-pill">${v.pv}-${String(v.nro).padStart(8, '0')}</span>`;
       tr.appendChild(th);
-
-      const tdFecha = document.createElement('td');
-      tdFecha.style.whiteSpace = 'nowrap';
-      tdFecha.textContent = v.fechaHora;
-      tr.appendChild(tdFecha);
-
-      const tdTipo = document.createElement('td');
-      tdTipo.textContent = v.tipo;
-      tr.appendChild(tdTipo);
 
       const tdCliente = document.createElement('td');
       tdCliente.textContent = v.cliente;
@@ -14339,7 +17412,23 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
-      impSpan.textContent = `$ ${formatArs(v.importe)}`;
+      impSpan.style.display = 'inline-block';
+      impSpan.style.minWidth = '118px';
+      impSpan.style.textAlign = 'right';
+      impSpan.style.fontVariantNumeric = 'tabular-nums';
+      const rowIsRecibo = isComprobanteReciboRecord(v);
+      const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
+      const rowAbsImp = Math.abs(Number(v.importe) || 0);
+      if (rowIsRecibo) {
+        impSpan.style.color = 'var(--silver-muted, #64748b)';
+        impSpan.title = 'Recibo de Pago: no suma al total de ventas (pago sobre comprobantes ya contabilizados)';
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      } else if (rowIsNc) {
+        impSpan.style.color = '#dc2626';
+        impSpan.textContent = `- $ ${formatArs(rowAbsImp)}`;
+      } else {
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      }
       impWrap.appendChild(impSpan);
       const btnActionsWrap = document.createElement('div');
       btnActionsWrap.style.display = 'flex';
@@ -14349,9 +17438,10 @@ function initApp() {
 
       const btnEditPago = document.createElement('button');
       btnEditPago.type = 'button';
-      btnEditPago.className = 'btn-edit-row';
-      btnEditPago.style.padding = '0.22rem 0.6rem';
+      btnEditPago.className = 'btn-secondary btn-sm';
+      btnEditPago.style.padding = '0.28rem 0.6rem';
       btnEditPago.style.fontSize = '0.75rem';
+      btnEditPago.style.minHeight = '30px';
       btnEditPago.style.width = 'auto';
       btnEditPago.style.whiteSpace = 'nowrap';
       btnEditPago.title = 'Editar forma de pago del comprobante';
@@ -14363,11 +17453,48 @@ function initApp() {
       });
       btnActionsWrap.appendChild(btnEditPago);
 
+      if (isComprobanteReciboRecord(v)) {
+        const btnDelRec = document.createElement('button');
+        btnDelRec.type = 'button';
+        btnDelRec.className = 'btn-secondary btn-sm';
+        btnDelRec.style.padding = '0.28rem 0.6rem';
+        btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.minHeight = '30px';
+        btnDelRec.style.width = 'auto';
+        btnDelRec.style.whiteSpace = 'nowrap';
+        btnDelRec.style.borderColor = '#ef4444';
+        btnDelRec.style.color = '#b91c1c';
+        btnDelRec.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+        btnDelRec.textContent = '🗑️ Eliminar';
+        btnDelRec.addEventListener('click', () => {
+          deleteReciboDePagoRecord(v);
+        });
+        btnActionsWrap.appendChild(btnDelRec);
+      } else if (canEmitNotaCreditoForRecord(v)) {
+        const btnNc = document.createElement('button');
+        btnNc.type = 'button';
+        btnNc.className = 'btn-secondary btn-sm';
+        btnNc.style.padding = '0.28rem 0.6rem';
+        btnNc.style.fontSize = '0.75rem';
+        btnNc.style.minHeight = '30px';
+        btnNc.style.width = 'auto';
+        btnNc.style.whiteSpace = 'nowrap';
+        btnNc.style.borderColor = '#d97706';
+        btnNc.style.color = '#92400e';
+        btnNc.title = 'Abrir Facturador en modo Nota de Crédito con los artículos del comprobante para restaurar stock';
+        btnNc.textContent = '↩️ Nota de Crédito';
+        btnNc.addEventListener('click', () => {
+          openNotaCreditoFromComprobante(v);
+        });
+        btnActionsWrap.appendChild(btnNc);
+      }
+
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
       btnReprint.className = 'btn-secondary btn-sm';
-      btnReprint.style.padding = '0.22rem 0.55rem';
+      btnReprint.style.padding = '0.28rem 0.6rem';
       btnReprint.style.fontSize = '0.75rem';
+      btnReprint.style.minHeight = '30px';
       btnReprint.style.width = 'auto';
       btnReprint.style.whiteSpace = 'nowrap';
       btnReprint.title = 'Ver o reimprimir Ticket / Comprobante';
@@ -14428,6 +17555,7 @@ function initApp() {
 
     const addRecord = (raw, defaultCajaId) => {
       if (!raw || typeof raw !== 'object') return;
+      if (raw.anulado === true || raw.eliminado === true) return;
       const pv = String(raw.pv || '0002').replace(/\D/g, '').padStart(4, '0');
       const nro = Number(raw.nro) || 0;
       if (nro <= 0) return;
@@ -14461,13 +17589,13 @@ function initApp() {
       }
     };
 
-    ['caja1', 'caja2', 'caja3'].forEach((ck) => {
+    getAllPosCajaIds().forEach((ck) => {
       const localArr = Array.isArray(STATE.turnosCajas?.[ck]) ? STATE.turnosCajas[ck] : [];
       localArr.forEach((v) => addRecord(v, ck));
     });
 
     if (STATE.ventasDb?.comprobantesPorCaja && typeof STATE.ventasDb.comprobantesPorCaja === 'object') {
-      ['caja1', 'caja2', 'caja3'].forEach((ck) => {
+      getAllPosCajaIds().forEach((ck) => {
         const srvArr = Array.isArray(STATE.ventasDb.comprobantesPorCaja[ck]) ? STATE.ventasDb.comprobantesPorCaja[ck] : [];
         srvArr.forEach((v) => addRecord(v, ck));
       });
@@ -14562,10 +17690,28 @@ function initApp() {
       return (Number(b.nro) || 0) - (Number(a.nro) || 0);
     });
 
+    const isNonSaleCashMovement = (v) => {
+      if (isComprobanteReciboRecord(v)) return true;
+      const entryType = String(v.entryType || '').toLowerCase();
+      if (entryType === 'retiro' || entryType === 'movimiento') return true;
+      const tipoStr = String(v.tipo || v.tipoBase || '');
+      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return true;
+      return false;
+    };
+
     let totalImporte = 0;
+    let salesCompCount = 0;
+    let recibosCount = 0;
     filtered.forEach((v) => {
-      const dh = /cr[eé]dito/i.test(v.tipo || '') ? -1 : 1;
-      totalImporte += (Number(v.importe) || 0) * dh;
+      if (isComprobanteReciboRecord(v)) {
+        recibosCount++;
+        return;
+      }
+      if (isNonSaleCashMovement(v)) return;
+      salesCompCount++;
+      const isNc = /cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6;
+      const absImp = Math.abs(Number(v.importe) || 0);
+      totalImporte += isNc ? -absImp : absImp;
     });
 
     const fmtIso = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
@@ -14585,7 +17731,10 @@ function initApp() {
         : '';
 
     if (statusEl) {
-      statusEl.textContent = `${filtered.length} comprobante(s) emitido(s) · Período: ${periodoLabel} · ${pvOptionText}${medioOptionText}`;
+      const countText = recibosCount > 0
+        ? `${salesCompCount} comprobante(s) de venta (+ ${recibosCount} recibo(s) de pago excluidos del total)`
+        : `${salesCompCount} comprobante(s) emitido(s)`;
+      statusEl.textContent = countText;
     }
     if (totalBadgeEl) {
       totalBadgeEl.textContent = `Total: $ ${formatArs(totalImporte)}`;
@@ -14615,6 +17764,19 @@ function initApp() {
     pageItems.forEach((v) => {
       const tr = document.createElement('tr');
 
+      const tdFecha = document.createElement('td');
+      tdFecha.style.whiteSpace = 'nowrap';
+      tdFecha.textContent = v.fechaHora || fmtIso(v.fechaIso);
+      tr.appendChild(tdFecha);
+
+      const tdTipo = document.createElement('td');
+      tdTipo.style.whiteSpace = 'nowrap';
+      const rawTipoEmit = String(v.tipo || 'Factura B');
+      const shortTipoEmit = formatTipoCompCorto(rawTipoEmit);
+      tdTipo.textContent = shortTipoEmit;
+      if (shortTipoEmit !== rawTipoEmit) tdTipo.title = rawTipoEmit;
+      tr.appendChild(tdTipo);
+
       const th = document.createElement('th');
       th.scope = 'row';
       th.style.minWidth = '135px';
@@ -14622,15 +17784,6 @@ function initApp() {
       th.style.whiteSpace = 'nowrap';
       th.innerHTML = `<span class="art-code-pill">${escapeHtml(v.pv)}-${String(v.nro).padStart(8, '0')}</span>`;
       tr.appendChild(th);
-
-      const tdFecha = document.createElement('td');
-      tdFecha.style.whiteSpace = 'nowrap';
-      tdFecha.textContent = v.fechaHora || fmtIso(v.fechaIso);
-      tr.appendChild(tdFecha);
-
-      const tdTipo = document.createElement('td');
-      tdTipo.textContent = v.tipo || 'Factura B';
-      tr.appendChild(tdTipo);
 
       const tdCliente = document.createElement('td');
       tdCliente.textContent = v.cliente || 'CONSUMIDOR FINAL';
@@ -14651,7 +17804,23 @@ function initApp() {
       const impSpan = document.createElement('span');
       impSpan.className = 'price-final-val';
       impSpan.style.whiteSpace = 'nowrap';
-      impSpan.textContent = `$ ${formatArs(v.importe)}`;
+      impSpan.style.display = 'inline-block';
+      impSpan.style.minWidth = '118px';
+      impSpan.style.textAlign = 'right';
+      impSpan.style.fontVariantNumeric = 'tabular-nums';
+      const rowIsRecibo = isComprobanteReciboRecord(v);
+      const rowIsNc = !rowIsRecibo && (/cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6);
+      const rowAbsImp = Math.abs(Number(v.importe) || 0);
+      if (rowIsRecibo) {
+        impSpan.style.color = 'var(--silver-muted, #64748b)';
+        impSpan.title = 'Recibo de Pago: no suma al total de ventas (pago sobre comprobantes ya contabilizados)';
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      } else if (rowIsNc) {
+        impSpan.style.color = '#dc2626';
+        impSpan.textContent = `- $ ${formatArs(rowAbsImp)}`;
+      } else {
+        impSpan.textContent = `$ ${formatArs(rowAbsImp)}`;
+      }
       impWrap.appendChild(impSpan);
 
       const btnActionsWrap = document.createElement('div');
@@ -14662,9 +17831,10 @@ function initApp() {
 
       const btnEditPago = document.createElement('button');
       btnEditPago.type = 'button';
-      btnEditPago.className = 'btn-edit-row';
-      btnEditPago.style.padding = '0.22rem 0.6rem';
+      btnEditPago.className = 'btn-secondary btn-sm';
+      btnEditPago.style.padding = '0.28rem 0.6rem';
       btnEditPago.style.fontSize = '0.75rem';
+      btnEditPago.style.minHeight = '30px';
       btnEditPago.style.width = 'auto';
       btnEditPago.style.whiteSpace = 'nowrap';
       btnEditPago.title = 'Editar forma de pago del comprobante';
@@ -14676,11 +17846,48 @@ function initApp() {
       });
       btnActionsWrap.appendChild(btnEditPago);
 
+      if (isComprobanteReciboRecord(v)) {
+        const btnDelRec = document.createElement('button');
+        btnDelRec.type = 'button';
+        btnDelRec.className = 'btn-secondary btn-sm';
+        btnDelRec.style.padding = '0.28rem 0.6rem';
+        btnDelRec.style.fontSize = '0.75rem';
+        btnDelRec.style.minHeight = '30px';
+        btnDelRec.style.width = 'auto';
+        btnDelRec.style.whiteSpace = 'nowrap';
+        btnDelRec.style.borderColor = '#ef4444';
+        btnDelRec.style.color = '#b91c1c';
+        btnDelRec.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+        btnDelRec.textContent = '🗑️ Eliminar';
+        btnDelRec.addEventListener('click', () => {
+          deleteReciboDePagoRecord(v);
+        });
+        btnActionsWrap.appendChild(btnDelRec);
+      } else if (canEmitNotaCreditoForRecord(v)) {
+        const btnNc = document.createElement('button');
+        btnNc.type = 'button';
+        btnNc.className = 'btn-secondary btn-sm';
+        btnNc.style.padding = '0.28rem 0.6rem';
+        btnNc.style.fontSize = '0.75rem';
+        btnNc.style.minHeight = '30px';
+        btnNc.style.width = 'auto';
+        btnNc.style.whiteSpace = 'nowrap';
+        btnNc.style.borderColor = '#d97706';
+        btnNc.style.color = '#92400e';
+        btnNc.title = 'Abrir Facturador en modo Nota de Crédito con los artículos del comprobante para restaurar stock';
+        btnNc.textContent = '↩️ Nota de Crédito';
+        btnNc.addEventListener('click', () => {
+          openNotaCreditoFromComprobante(v);
+        });
+        btnActionsWrap.appendChild(btnNc);
+      }
+
       const btnReprint = document.createElement('button');
       btnReprint.type = 'button';
       btnReprint.className = 'btn-secondary btn-sm';
-      btnReprint.style.padding = '0.22rem 0.55rem';
+      btnReprint.style.padding = '0.28rem 0.6rem';
       btnReprint.style.fontSize = '0.75rem';
+      btnReprint.style.minHeight = '30px';
       btnReprint.style.width = 'auto';
       btnReprint.style.whiteSpace = 'nowrap';
       btnReprint.title = 'Ver o reimprimir Ticket / Comprobante';
@@ -14778,8 +17985,18 @@ function initApp() {
     });
   }
 
-  function renderCajaCentralView() {
+  function renderCajaCentralView(pageParam = null) {
     const cierres = Array.isArray(STATE.cierresCajaCentral) ? STATE.cierresCajaCentral : [];
+    const CIERRES_PAGE_SIZE = 10;
+    const totalCierres = cierres.length;
+    const totalCierrePages = Math.max(1, Math.ceil(totalCierres / CIERRES_PAGE_SIZE));
+    STATE.centralCierresPage = Math.min(
+      Math.max(1, Number(pageParam ?? STATE.centralCierresPage) || 1),
+      totalCierrePages
+    );
+    const cierresStartIdx = (STATE.centralCierresPage - 1) * CIERRES_PAGE_SIZE;
+    const pageCierres = cierres.slice(cierresStartIdx, cierresStartIdx + CIERRES_PAGE_SIZE);
+
     let totalGeneral = 0;
     let totalCaja1 = 0;
     let totalCaja2 = 0;
@@ -14824,7 +18041,7 @@ function initApp() {
     if (!tbody) return;
     tbody.textContent = '';
 
-    if (cierres.length === 0) {
+    if (pageCierres.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 8;
@@ -14833,7 +18050,7 @@ function initApp() {
       tr.appendChild(td);
       tbody.appendChild(tr);
     } else {
-      cierres.forEach((c) => {
+      pageCierres.forEach((c) => {
       const tr = document.createElement('tr');
 
       const planillaNum = c.numeroPlanilla
@@ -14988,6 +18205,16 @@ function initApp() {
       tbody.appendChild(tr);
       });
     }
+
+    const cierresPagOpts = {
+      totalItems: totalCierres,
+      pageSize: CIERRES_PAGE_SIZE,
+      currentPage: STATE.centralCierresPage,
+      itemLabel: 'cierres',
+      onPageChange: (nextPage) => renderCajaCentralView(nextPage)
+    };
+    renderTenByTenPaginationBar({ ...cierresPagOpts, containerId: 'central-cierres-pagination-top' });
+    renderTenByTenPaginationBar({ ...cierresPagOpts, containerId: 'central-cierres-pagination-bottom' });
 
     // Renderizar Control de Aperturas de Caja e Informe de Diferencias en Caja Central (10 en 10)
     renderCentralAperturasTable();
@@ -15264,11 +18491,11 @@ function initApp() {
 
   const cardSubCajaRecibo = document.getElementById('card-sub-caja-recibo');
   if (cardSubCajaRecibo) {
-    const goRecibo = () => {
+    const goRecibo = async () => {
       if (STATE.activeCajaId === 'caja_central') {
         STATE.activeCajaId = STATE.prevPosCajaIdBeforeFondosRecibo || 'caja1';
       }
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       STATE.reciboOriginSection = 'sec-submenu-caja';
@@ -15301,8 +18528,8 @@ function initApp() {
 
   const cardSubCajaRetiro = document.getElementById('card-sub-caja-retiro');
   if (cardSubCajaRetiro) {
-    const goRetiro = () => {
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+    const goRetiro = async () => {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       switchSection('sec-caja-retiro');
@@ -15313,8 +18540,8 @@ function initApp() {
 
   const cardSubCajaFactMovil = document.getElementById('card-sub-caja-facturador-movil');
   if (cardSubCajaFactMovil) {
-    const goFactMovil = () => {
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+    const goFactMovil = async () => {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       switchSection('sec-caja-facturador-movil');
@@ -15934,23 +19161,7 @@ function initApp() {
       return lastApertura;
     }
 
-    const apTs =
-      Date.parse(lastApertura.openedAtIso || lastApertura.createdAtIso || '') ||
-      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastApertura, 'AP') : 0);
-    const ciTs =
-      Date.parse(lastShiftCierre.closedAtIso || lastShiftCierre.createdAt || '') ||
-      (typeof extractRecordTimestampMs === 'function' ? extractRecordTimestampMs(lastShiftCierre, 'CC') : 0);
-    if (Number.isFinite(apTs) && Number.isFinite(ciTs) && apTs > 0 && ciTs > 0) {
-      return apTs > ciTs ? lastApertura : null;
-    }
-
-    const lastPlanNum = Number(lastShiftCierre.numeroPlanilla || lastShiftCierre.id || 0);
-    const apPrevPlanNum = Number(lastApertura.cierreAnteriorPlanilla || 0);
-    if (lastPlanNum > 0 && apPrevPlanNum === lastPlanNum) {
-      return lastApertura;
-    }
-
-    return null;
+    return isAperturaClosedByShiftCierre(lastApertura, lastShiftCierre) ? null : lastApertura;
   }
 
   function applyCajaAperturaTurnoLockState(cajaIdParam, { preserveAlert = false } = {}) {
@@ -15998,7 +19209,7 @@ function initApp() {
     if (isLocked && alertBox && !preserveAlert) {
       const isAdminUser = isErpAdminUser(STATE.currentUser);
       const adminEditBtnHtml = isAdminUser
-        ? `<button type="button" id="btn-apertura-admin-edit" class="btn-secondary btn-sm" style="width:auto; white-space:nowrap; font-weight:800;">✏️ Editar Apertura (Admin)</button>`
+        ? `<button type="button" id="btn-apertura-admin-edit" class="btn-secondary btn-sm" style="width:auto; white-space:nowrap; font-weight:800;">✏️ Editar Apertura (Admin)</button><button type="button" id="btn-apertura-admin-release" class="btn-secondary btn-sm" style="width:auto; white-space:nowrap; font-weight:800; border-color:#dc2626; color:#b91c1c;">🔓 Liberar Caja (Admin)</button>`
         : '';
       alertBox.hidden = false;
       if (isSameUser) {
@@ -16040,6 +19251,45 @@ function initApp() {
         if (typeof window.openAdminEditAperturaDialog === 'function') {
           window.openAdminEditAperturaDialog(activeAp);
         }
+      });
+      document.getElementById('btn-apertura-admin-release')?.addEventListener('click', async () => {
+        const ok = await showBrandConfirmDialog(
+          `¿Deseás liberar la Apertura activa de ${cfg.nombre} registrada por ${activeAp.usuario || activeAp.username || 'Cajero'}?\n\nEsto dejará la caja disponible de inmediato para un nuevo turno.`
+        );
+        if (!ok) return;
+        if (Array.isArray(STATE.aperturasCajaCentral)) {
+          STATE.aperturasCajaCentral.forEach((ap) => {
+            if (ap && ap.cajaId === cajaId && ap.cerradaEnTurno !== true) {
+              ap.cerradaEnTurno = true;
+            }
+          });
+        }
+        normalizeClientAperturasState();
+        notifyServerActiveCaja(null, { closedCajaId: cajaId });
+        saveCajasState();
+        loadAperturaBaselineFromPreviousCierre(cajaId);
+        renderCajaAperturaBilletesTable();
+        applyCajaAperturaTurnoLockState(cajaId);
+        if (typeof renderCajaSubmenuView === 'function') renderCajaSubmenuView(cajaId);
+        fetch('api/ventas.php', {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'force_close_apertura_caja',
+            cajaId,
+            usuario: STATE.currentUser?.username || 'admin'
+          })
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((res) => {
+            if (res && Array.isArray(res.aperturasCajaCentral)) {
+              STATE.aperturasCajaCentral = res.aperturasCajaCentral;
+              normalizeClientAperturasState();
+              saveCajasState();
+            }
+          })
+          .catch(() => {});
       });
     }
   }
@@ -16569,16 +19819,17 @@ function initApp() {
         }
         applyCajaAperturaTurnoLockState(curCajaId, { preserveAlert: true });
 
-        fetch('api/ventas.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        postPosWithOutbox(
+          'api/ventas.php',
+          {
             action: 'save_apertura_caja',
             cajaId: curCajaId,
             apertura: nuevaApertura
-          })
-        })
-          .then((r) => r.json().catch(() => null))
+          },
+          `apertura:${nuevaApertura.uid || `${curCajaId}:${nuevaApertura.fechaHora || Date.now()}`}`,
+          `Apertura ${curCajaId}`
+        )
+          .then((outboxRes) => outboxRes?.data || null)
           .then((res) => {
             if (res && Array.isArray(res.aperturasCajaCentral)) {
               STATE.aperturasCajaCentral = res.aperturasCajaCentral;
@@ -16892,25 +20143,52 @@ function initApp() {
         const allComp = buildClientCtaCteComposition(client);
         const openDebe = round2(allComp.reduce((acc, r) => acc + (r.debe > 0 ? r.pendiente : 0), 0));
         const openHaber = round2(allComp.reduce((acc, r) => acc + (r.haber > 0 ? r.pendiente : 0), 0));
+        const openHaberCompras = round2(
+          allComp.reduce((acc, r) => acc + (r.haber > 0 && String(r.origen || '').toUpperCase() === 'COMPRA' ? r.pendiente : 0), 0)
+        );
+        const openHaberCreditos = round2(Math.max(0, openHaber - openHaberCompras));
         const compensable = round2(Math.min(openDebe, openHaber));
         if (compensable > 0.009) {
           const isCobroDir = openDebe >= openHaber;
           const nuevoNeto = round2(openDebe - openHaber);
           if (compTitleCaja) {
-            compTitleCaja.textContent = isCobroDir
-              ? `Este cliente registra compras como Proveedor por $ ${formatArs(openHaber)} para imputar a su deuda más vieja`
-              : `Este proveedor registra deuda como Cliente por $ ${formatArs(openDebe)} para imputar a la compra más vieja`;
+            if (!isCobroDir) {
+              compTitleCaja.textContent = `Este proveedor registra deuda como Cliente por $ ${formatArs(openDebe)} para imputar a la compra más vieja`;
+            } else if (openHaberCompras > 0.009 && openHaberCreditos <= 0.009) {
+              compTitleCaja.textContent = `Este cliente registra compras como Proveedor por $ ${formatArs(openHaber)} para imputar a su deuda más vieja`;
+            } else if (openHaberCreditos > 0.009 && openHaberCompras <= 0.009) {
+              compTitleCaja.textContent = `Este cliente registra recibos/créditos a favor sin imputar por $ ${formatArs(openHaber)} para aplicar a su deuda más vieja`;
+            } else {
+              compTitleCaja.textContent = `Este cliente registra créditos y compras como Proveedor sin imputar por $ ${formatArs(openHaber)} para aplicar a su deuda más vieja`;
+            }
           }
           if (compDescCaja) {
-            compDescCaja.innerHTML = `Deuda como Cliente: <strong>$ ${formatArs(openDebe)}</strong> · Compras/Créditos como Proveedor: <strong>$ ${formatArs(openHaber)}</strong> · Monto a compensar: <strong>$ ${formatArs(compensable)}</strong> · Saldo Neto resultante: <strong>$ ${formatArs(nuevoNeto)}</strong>.`;
+            const haberLabel =
+              openHaberCompras > 0.009 && openHaberCreditos <= 0.009
+                ? 'Compras/Créditos como Proveedor'
+                : openHaberCreditos > 0.009 && openHaberCompras <= 0.009
+                ? 'Recibos/Créditos a favor sin imputar'
+                : 'Compras como Proveedor + Recibos/Créditos sin imputar';
+            compDescCaja.innerHTML = `Deuda como Cliente: <strong>$ ${formatArs(openDebe)}</strong> · ${haberLabel}: <strong>$ ${formatArs(openHaber)}</strong> · Monto a compensar: <strong>$ ${formatArs(compensable)}</strong> · Saldo Neto resultante: <strong>$ ${formatArs(nuevoNeto)}</strong>.`;
           }
           if (btnCompCaja) {
+            btnCompCaja.disabled = false;
             btnCompCaja.textContent = `⚖️ Compensar $ ${formatArs(compensable)} y Emitir Recibo`;
-            btnCompCaja.onclick = () => {
-              imputeExistingCreditsForClient(client.id).then(() => {
+            btnCompCaja.onclick = async () => {
+              if (btnCompCaja.disabled) return;
+              btnCompCaja.disabled = true;
+              const prevTxt = btnCompCaja.textContent;
+              btnCompCaja.textContent = '⏳ Compensando...';
+              try {
+                await imputeExistingCreditsForClient(client.id);
                 const refreshed = STATE.clientes.find((c) => Number(c.id) === Number(client.id));
                 if (refreshed) selectClientForCajaReciboPago(refreshed);
-              });
+              } finally {
+                btnCompCaja.disabled = false;
+                if (btnCompCaja.textContent === '⏳ Compensando...') {
+                  btnCompCaja.textContent = prevTxt;
+                }
+              }
             };
           }
           compBannerCaja.hidden = false;
@@ -17029,9 +20307,9 @@ function initApp() {
       tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(item.fechaAr)}</strong><span class="art-sub-meta">Vto: ${escapeHtml(item.vencimientoAr)}</span></div>`;
       tr.appendChild(tdFecha);
 
-      // 4. Tipo y N° de Comprobante
+      // 4. N° de Comprobante
       const tdComp = document.createElement('td');
-      tdComp.innerHTML = `<div class="price-cell-stack"><div><span class="badge badge--gold" style="margin-right:0.35rem;">${escapeHtml(item.tipoComp)}</span><span class="art-code-pill">${escapeHtml(item.comprobante)}</span></div>${item.obs ? `<span class="art-sub-meta">${escapeHtml(item.obs)}</span>` : ''}</div>`;
+      tdComp.innerHTML = `<div class="price-cell-stack"><div><span class="art-code-pill">${escapeHtml(item.comprobante)}</span></div>${item.obs ? `<span class="art-sub-meta">${escapeHtml(item.obs)}</span>` : ''}</div>`;
       tr.appendChild(tdComp);
 
       // 5. Importe Original
@@ -17186,6 +20464,22 @@ function initApp() {
       });
       wrap.appendChild(btnEditPago);
 
+      const btnDelRecHist = document.createElement('button');
+      btnDelRecHist.type = 'button';
+      btnDelRecHist.className = 'btn-secondary btn-sm';
+      btnDelRecHist.style.width = 'auto';
+      btnDelRecHist.style.padding = '0.2rem 0.5rem';
+      btnDelRecHist.style.fontSize = '0.75rem';
+      btnDelRecHist.style.whiteSpace = 'nowrap';
+      btnDelRecHist.style.borderColor = '#ef4444';
+      btnDelRecHist.style.color = '#b91c1c';
+      btnDelRecHist.title = 'Eliminar Recibo de Pago y restaurar Cuenta Corriente';
+      btnDelRecHist.textContent = '🗑️ Eliminar';
+      btnDelRecHist.addEventListener('click', () => {
+        deleteReciboDePagoRecord(rec);
+      });
+      wrap.appendChild(btnDelRecHist);
+
       const btnTicket = document.createElement('button');
       btnTicket.type = 'button';
       btnTicket.className = 'btn-secondary btn-sm';
@@ -17214,14 +20508,14 @@ function initApp() {
     const backBtnRecibo = document.querySelector('#sec-caja-recibo-pago .btn-back-home');
     if (backBtnRecibo) {
       backBtnRecibo.setAttribute('data-open-section', isFromFondos ? 'sec-menu-fondos' : 'sec-submenu-caja');
-      backBtnRecibo.textContent = isFromFondos ? '← Volver a Fondos' : '← Volver a Caja';
+      backBtnRecibo.textContent = isFromFondos ? '← Volver a Caja y Bancos' : '← Volver a Caja';
     }
     const breadCaja = document.getElementById('recibo-caja-breadcrumb-caja');
-    if (breadCaja) breadCaja.textContent = isFromFondos ? 'Fondos · Caja Central' : cfg.nombre;
+    if (breadCaja) breadCaja.textContent = isFromFondos ? 'Caja y Bancos · Caja Central' : cfg.nombre;
     const headingEl = document.getElementById('recibo-caja-heading');
     if (headingEl) {
       headingEl.textContent = isFromFondos
-        ? 'Caja Central (Fondos) · Recibo de Pago (Cobro a Caja Central)'
+        ? 'Caja Central (Caja y Bancos) · Recibo de Pago (Cobro a Caja Central)'
         : `${cfg.nombre} · Recibo de Pago (Cobro de Cuenta Corriente)`;
     }
     const userBadge = document.getElementById('recibo-caja-user-badge');
@@ -17253,10 +20547,28 @@ function initApp() {
       const posnetWrap = document.getElementById('recibo-caja-posnet-wrap');
       const formEl = document.getElementById('recibo-caja-form');
 
+      let reciboSearchMatches = [];
+      let reciboSearchActiveIdx = -1;
+
+      const updateReciboDropdownHighlight = (scrollIntoView = true) => {
+        if (!dropEl) return;
+        const items = dropEl.querySelectorAll('.fact-autocomplete-item[role="option"]');
+        items.forEach((el, idx) => {
+          const isAct = idx === reciboSearchActiveIdx;
+          el.classList.toggle('is-highlighted', isAct);
+          el.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          if (isAct && scrollIntoView) {
+            el.scrollIntoView({ block: 'nearest' });
+          }
+        });
+      };
+
       const renderReciboClientSearchDropdown = () => {
         if (!dropEl || !searchInp) return;
         const q = normalizeSearchText(searchInp.value);
         if (!q) {
+          reciboSearchMatches = [];
+          reciboSearchActiveIdx = -1;
           dropEl.hidden = true;
           return;
         }
@@ -17275,6 +20587,8 @@ function initApp() {
           .slice(0, 25)
           .map((item) => item.c);
 
+        reciboSearchMatches = matches;
+        reciboSearchActiveIdx = matches.length > 0 ? 0 : -1;
         dropEl.textContent = '';
         if (matches.length === 0) {
           const emptyDiv = document.createElement('div');
@@ -17286,12 +20600,18 @@ function initApp() {
           dropEl.hidden = false;
           return;
         }
-        matches.forEach((cli) => {
+        matches.forEach((cli, idx) => {
           const div = document.createElement('div');
           div.className = 'fact-autocomplete-item';
           div.setAttribute('role', 'option');
+          div.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+          if (idx === 0) div.classList.add('is-highlighted');
           const saldo = round2(Number(cli.saldoActual) || 0);
-          div.innerHTML = `<div><strong>${escapeHtml(cli.nombre)}</strong> <span class="art-sub-meta">(#${cli.codigo} · ${escapeHtml(cli.tipoDoc || 'DNI')}: ${escapeHtml(cli.nroDoc || 'S/D')})</span></div><strong style="color:${saldo > 0.009 ? 'var(--danger)' : 'var(--success)'};">$ ${formatArs(saldo)}</strong>`;
+          div.innerHTML = `<div><strong>${escapeHtml(cli.nombre)}</strong> <span class="art-sub-meta">(#${cli.codigo} · ${escapeHtml(cli.tipoDoc || 'DNI')}: ${escapeHtml(cli.nroDoc || 'S/D')})</span></div><strong style="color:${saldo > 0.009 ? 'var(--danger)' : 'var(--success)'}; white-space:nowrap;">$ ${formatArs(saldo)}</strong>`;
+          div.addEventListener('mouseenter', () => {
+            reciboSearchActiveIdx = idx;
+            updateReciboDropdownHighlight(false);
+          });
           div.addEventListener('click', () => {
             selectClientForCajaReciboPago(cli);
           });
@@ -17313,6 +20633,8 @@ function initApp() {
 
       searchInp?.addEventListener('search', () => {
         if (!searchInp.value.trim()) {
+          reciboSearchMatches = [];
+          reciboSearchActiveIdx = -1;
           if (dropEl) dropEl.hidden = true;
           if (CAJA_RECIBO_STATE.clientId) {
             selectClientForCajaReciboPago(null);
@@ -17325,8 +20647,36 @@ function initApp() {
           if (dropEl) dropEl.hidden = true;
           return;
         }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (dropEl?.hidden && searchInp.value.trim()) {
+            renderReciboClientSearchDropdown();
+          }
+          if (!reciboSearchMatches.length) return;
+          if (e.key === 'ArrowDown') {
+            reciboSearchActiveIdx =
+              reciboSearchActiveIdx < 0
+                ? 0
+                : (reciboSearchActiveIdx + 1) % reciboSearchMatches.length;
+          } else {
+            reciboSearchActiveIdx =
+              reciboSearchActiveIdx <= 0
+                ? reciboSearchMatches.length - 1
+                : reciboSearchActiveIdx - 1;
+          }
+          updateReciboDropdownHighlight(true);
+          return;
+        }
         if (e.key === 'Enter') {
           e.preventDefault();
+          if (dropEl && !dropEl.hidden && reciboSearchMatches.length > 0) {
+            const chosen =
+              reciboSearchMatches[reciboSearchActiveIdx >= 0 ? reciboSearchActiveIdx : 0];
+            if (chosen) {
+              selectClientForCajaReciboPago(chosen);
+              return;
+            }
+          }
           const q = normalizeSearchText(searchInp.value);
           if (!q) return;
           const exactOrFirst = STATE.clientes.find(
@@ -18008,32 +21358,65 @@ function initApp() {
             origen: 'VENTA'
           });
 
-          try {
-            await fetch('api/clientes.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'add_ctacte_movement',
-                movement: {
-                  cId: client.id,
-                  imp: monto,
-                  dh: -1,
-                  tc: 10,
-                  tcn: 'RECIBO DE PAGO',
-                  tca: 'RE',
-                  l: 'X',
-                  n: nroReciboStr,
-                  f: fechaStr,
-                  fi: fechaIso,
-                  v: fechaStr,
-                  obs: fullObs,
-                  origen: 'VENTA',
-                  imputaciones: imputacionesPayload,
-                  strictImputaciones: imputacionesPayload.length > 0
+          if (!CAJA_RECIBO_STATE.inFlightSeq) CAJA_RECIBO_STATE.inFlightSeq = {};
+          const syncSeq = (CAJA_RECIBO_STATE.inFlightSeq[cliKey] || 0) + 1;
+          CAJA_RECIBO_STATE.inFlightSeq[cliKey] = syncSeq;
+
+          const ctacteBody = JSON.stringify({
+            action: 'add_ctacte_movement',
+            movement: {
+              cId: client.id,
+              imp: monto,
+              dh: -1,
+              tc: 10,
+              tcn: 'RECIBO DE PAGO',
+              tca: 'RE',
+              l: 'X',
+              n: nroReciboStr,
+              f: fechaStr,
+              fi: fechaIso,
+              v: fechaStr,
+              obs: fullObs,
+              origen: 'VENTA',
+              imputaciones: imputacionesPayload,
+              strictImputaciones: imputacionesPayload.length > 0
+            }
+          });
+
+          // Persistir en Cuenta Corriente en segundo plano (sin bloquear la apertura del Recibo) con reintento automático
+          (async () => {
+            let persisted = false;
+            for (let attempt = 0; attempt < 2 && !persisted; attempt++) {
+              try {
+                const recRes = await fetch('api/clientes.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: ctacteBody
+                });
+                const recJson = await recRes.json().catch(() => null);
+                if (recRes.ok && recJson && recJson.ok) {
+                  persisted = true;
+                  if (CAJA_RECIBO_STATE.inFlightSeq[cliKey] === syncSeq) {
+                    if (recJson.client) {
+                      const normCli = normalizeClientRecord(recJson.client, STATE.clientesCatalogs);
+                      const idx = STATE.clientes.findIndex((c) => Number(c.id) === Number(normCli.id));
+                      if (idx >= 0) Object.assign(STATE.clientes[idx], normCli);
+                    }
+                    if (Array.isArray(recJson.movimientos)) {
+                      STATE.movimientosPorCliente[cliKey] = recJson.movimientos.map(normalizeMovimientoRecord);
+                    }
+                    if (Number(CAJA_RECIBO_STATE.clientId) === Number(client.id)) {
+                      const updatedCli = STATE.clientes.find((c) => Number(c.id) === Number(client.id));
+                      if (updatedCli) selectClientForCajaReciboPago(updatedCli);
+                    }
+                  }
                 }
-              })
-            });
-          } catch {}
+              } catch {}
+            }
+            if (!persisted && typeof showToast === 'function') {
+              showToast(`⚠️ Recibo ${nroReciboStr}: no se pudo confirmar en Cuenta Corriente del servidor. Verificá tu conexión.`, 'warning');
+            }
+          })();
 
           const reciboCuentaBancariaId = document.getElementById('recibo-pay-banco-select')?.value || '';
           const builtPay = buildNormalizedPaymentData({
@@ -18153,26 +21536,32 @@ function initApp() {
             }
           }
 
-          fetch('api/ventas.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          postPosWithOutbox(
+            'api/ventas.php',
+            {
               action: 'record_caja_recibo',
               cajaId: activeCaja,
               movement: reciboRecord
-            })
-          }).catch(() => {});
+            },
+            `recibo:${activeCaja}:${reciboRecord.uid || reciboRecord.numeroCompleto || Date.now()}`,
+            `Recibo ${reciboRecord.numeroCompleto || activeCaja}`
+          ).catch(() => {});
 
           const obsInp = document.getElementById('recibo-caja-obs');
           if (obsInp) obsInp.value = '';
 
-          selectClientForCajaReciboPago(client);
-          CAJA_RECIBO_STATE.historyPage = 1;
-          renderCajaReciboHistoryTable(activeCaja);
-          updateClientesKpis();
-          renderCuentasCorrientesSection();
-
+          // Abrir el Recibo de inmediato sin bloquear por re-renders pesados del fondo
           openPosTicketDialog(reciboRecord, { goToNextSaleOnClose: false });
+
+          setTimeout(() => {
+            selectClientForCajaReciboPago(client);
+            CAJA_RECIBO_STATE.historyPage = 1;
+            renderCajaReciboHistoryTable(activeCaja);
+            updateClientesKpis();
+            if (!document.getElementById('sec-cuentas-corrientes')?.hidden) {
+              renderCuentasCorrientesSection();
+            }
+          }, 0);
         };
 
         const mpCajaNow = MP_POINT_STATE.cajas[activeCaja];
@@ -18312,7 +21701,7 @@ function initApp() {
   function updateTransferenciaSummaryBox(summaryEl, cuenta, amount) {
     if (!summaryEl) return;
     if (!cuenta) {
-      summaryEl.innerHTML = `🏦 Transferencia de <strong>$ ${formatArs(amount)}</strong>. Podés administrar las cuentas en <strong>Fondos → Bancos</strong>.`;
+      summaryEl.innerHTML = `🏦 Transferencia de <strong>$ ${formatArs(amount)}</strong>. Podés administrar las cuentas en <strong>Caja y Bancos → Bancos</strong>.`;
       return;
     }
     const banco = escapeHtml(cuenta.banco || 'BANCO');
@@ -19084,7 +22473,7 @@ function initApp() {
             };
           }
 
-          ['caja1', 'caja2', 'caja3'].forEach((cid) => {
+          getAllPosCajaIds().forEach((cid) => {
             if (Array.isArray(STATE.turnosCajas?.[cid])) {
               STATE.turnosCajas[cid].forEach((it) => {
                 if (matchRecord(it)) {
@@ -19698,15 +23087,16 @@ function initApp() {
         STATE.turnosCajas[activeCaja].unshift(retiroRecord);
         saveCajasState();
 
-        fetch('api/ventas.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        postPosWithOutbox(
+          'api/ventas.php',
+          {
             action: 'record_caja_retiro',
             cajaId: activeCaja,
             movement: retiroRecord
-          })
-        }).catch(() => {});
+          },
+          `retiro:${activeCaja}:${retiroRecord.uid || retiroRecord.numeroCompleto || Date.now()}`,
+          `Retiro ${retiroRecord.numeroCompleto || activeCaja}`
+        ).catch(() => {});
 
         if (impactarCtaCte && entity.id) {
           const isProv = Boolean(entity.esProveedor);
@@ -19752,7 +23142,43 @@ function initApp() {
     renderCajaRetiroKpisAndHistory(cajaId);
   }
 
-  // Caja 1, Caja 2, Caja 3 Cards inside Facturación module -> Abren los 4 Submódulos antes del Club Cachita
+  // Inyectar tarjetas dinámicas de Caja 4..N si el comercio tiene más de 3 cajas contratadas
+  (function mountDynamicCajaCards() {
+    const menuGrid = document.querySelector('#sec-menu-facturacion .modules-grid');
+    if (!menuGrid) return;
+    let anchor = menuGrid.querySelector('[data-open-caja="caja3"]');
+    getAllPosCajaIds().forEach((cid) => {
+      const num = Number(cid.replace('caja', ''));
+      if (num <= 3) return;
+      if (!STATE.turnosCajas[cid]) STATE.turnosCajas[cid] = [];
+      if (STATE.efectivoInicialPorCaja[cid] === undefined) STATE.efectivoInicialPorCaja[cid] = 0;
+      if (menuGrid.querySelector(`[data-open-caja="${cid}"]`)) return;
+      const card = document.createElement('article');
+      card.className = 'module-card';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('data-open-caja', cid);
+      card.innerHTML =
+        '<div class="module-icon" aria-hidden="true">' +
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+            '<rect x="2" y="4" width="20" height="16" rx="2"></rect>' +
+            '<line x1="6" y1="8" x2="18" y2="8"></line>' +
+            '<line x1="6" y1="12" x2="14" y2="12"></line>' +
+            '<line x1="6" y1="16" x2="10" y2="16"></line>' +
+          '</svg>' +
+        '</div>' +
+        `<h3>Caja ${num}</h3>` +
+        `<span id="badge-menu-caja-${cid}" class="badge" style="font-size:0.72rem;" hidden></span>`;
+      if (anchor && anchor.parentNode === menuGrid) {
+        anchor.insertAdjacentElement('afterend', card);
+        anchor = card;
+      } else {
+        menuGrid.appendChild(card);
+      }
+    });
+  })();
+
+  // Caja 1..N Cards inside Facturación module -> Abren los Submódulos de Caja
   document.querySelectorAll('[data-open-caja]').forEach((el) => {
     const openCaja = () => {
       const cajaId = el.getAttribute('data-open-caja');
@@ -20017,38 +23443,14 @@ function initApp() {
     const missingCode = String(lastMissingBarcodeState.code || '').trim();
     const sc = lastMissingBarcodeState.scaleInfo;
     const q = String(rawQuery || '').trim().toLowerCase();
-    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const paddedTerm = /^\d+$/.test(q) && q.length <= 5 ? q.padStart(5, '0') : '';
-
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (tokens.length > 0) {
-        if (paddedTerm && art.c === paddedTerm) {
-          matches.unshift(art);
-          continue;
-        }
-        const codeStr = String(art.c || '').toLowerCase();
-        const nameStr = String(art.n || '').toLowerCase();
-        const cfStr = String(art.cf || '').toLowerCase();
-        const bcJoined = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c).toLowerCase()).join(' ') : '';
+    const matches = searchRankedActiveArticles(rawQuery, {
+      limit: 40,
+      extraHaystackFn: (art) => {
         const rubroObj = STATE.rubrosMap.get(Number(art.r));
         const provObj = STATE.proveedoresMap.get(Number(art.p));
-        const rubName = rubroObj ? String(rubroObj.nombre || '').toLowerCase() : '';
-        const provName = provObj ? String(provObj.nombre || '').toLowerCase() : '';
-        const haystack = `${codeStr} ${nameStr} ${cfStr} ${bcJoined} ${rubName} ${provName}`;
-        let allMatch = true;
-        for (const tk of tokens) {
-          if (!haystack.includes(tk)) {
-            allMatch = false;
-            break;
-          }
-        }
-        if (!allMatch) continue;
+        return `${rubroObj ? rubroObj.nombre || '' : ''} ${provObj ? provObj.nombre || '' : ''}`;
       }
-      matches.push(art);
-      if (matches.length >= 40) break;
-    }
+    });
 
     if (statusEl) {
       statusEl.textContent = q
@@ -20264,28 +23666,12 @@ function initApp() {
     const scaleMatchedArt =
       scaleSugInfo && scaleSugInfo.art && scaleSugInfo.isFractionableArt ? scaleSugInfo.art : null;
 
-    const tokens = term.split(/\s+/).filter(Boolean);
-    const paddedTerm = /^\d+$/.test(cleanRaw) && cleanRaw.length <= 5
-      ? cleanRaw.padStart(5, '0')
-      : '';
-
-    factSugMatches = STATE.articulos
-      .filter((a) => {
-        if (a.bl === 1) return false;
-        if (scaleMatchedArt && a.id === scaleMatchedArt.id) return true;
-        if (paddedTerm && a.c === paddedTerm) return true;
-        const bcStr = Array.isArray(a.bc) ? a.bc.map((b) => b.c).join(' ') : '';
-        const hay = normalizeStr(`${a.c} ${a.n} ${bcStr} ${a.cf || ''}`);
-        return tokens.every((tk) => hay.includes(tk));
-      })
-      .slice(0, 20);
-
-    // Put scale barcode or exact code match first
-    if (scaleMatchedArt) {
-      factSugMatches.sort((a, b) => (a.id === scaleMatchedArt.id ? -1 : b.id === scaleMatchedArt.id ? 1 : 0));
-    } else if (paddedTerm) {
-      factSugMatches.sort((a, b) => (a.c === paddedTerm ? -1 : b.c === paddedTerm ? 1 : 0));
-    }
+    // Evaluar relevancia sobre todo el catálogo antes de limitar a 20 resultados
+    // (evita que artículos recién creados al final del catálogo queden fuera del slice antes del sort)
+    factSugMatches = searchRankedActiveArticles(cleanRaw, {
+      limit: 20,
+      scaleMatchedArt
+    });
 
     if (factSugMatches.length === 0) {
       factSuggestionsBox.hidden = true;
@@ -20705,19 +24091,37 @@ function initApp() {
       if (event.key === 'Enter') {
         event.preventDefault();
         if (event.isComposing || event.keyCode === 229) return;
-        const found = resolveFactClientByCodeOrQr(factCliCodeInp.value);
+        const trimmedCode = String(factCliCodeInp.value || '').trim();
+        if (trimmedCode === '2') {
+          activateOccasionalClientMode({ focusField: 'doc', autoLookup: false });
+          return;
+        }
+        const found = resolveFactClientByCodeOrQr(trimmedCode);
         if (found) {
           selectClientForInvoice(found);
+        } else if (trimmedCode.replace(/\D/g, '').length === 11) {
+          activateOccasionalClientMode({ initialDoc: trimmedCode, autoLookup: true });
         }
       }
     });
     factCliCodeInp.addEventListener('blur', () => {
-      const found = resolveFactClientByCodeOrQr(factCliCodeInp.value);
+      const trimmedCode = String(factCliCodeInp.value || '').trim();
+      if (trimmedCode === '2') {
+        if (!STATE.factIsOccasionalClient) {
+          activateOccasionalClientMode({ focusField: 'none', autoLookup: false });
+        }
+        return;
+      }
+      const found = resolveFactClientByCodeOrQr(trimmedCode);
       if (found) {
         selectClientForInvoice(found);
-      } else if (!String(factCliCodeInp.value || '').trim()) {
-        const activeCli = getActiveFactClientObj();
-        factCliCodeInp.value = String(activeCli?.codigo ?? 1);
+      } else if (!trimmedCode) {
+        if (STATE.factIsOccasionalClient) {
+          factCliCodeInp.value = '2';
+        } else {
+          const activeCli = getActiveFactClientObj();
+          factCliCodeInp.value = String(activeCli?.codigo ?? 1);
+        }
       }
     });
   }
@@ -20727,6 +24131,12 @@ function initApp() {
     let factCliSugIndex = -1;
 
     const renderFactClientSuggestions = (rawVal) => {
+      if (STATE.factIsOccasionalClient) {
+        factCliDropdown.hidden = true;
+        factCliSugMatches = [];
+        factCliSugIndex = -1;
+        return;
+      }
       const q = normalizeStr(rawVal);
       if (!q || q === 'CONSUMIDOR FINAL') {
         factCliDropdown.hidden = true;
@@ -20740,15 +24150,19 @@ function initApp() {
           ? findClientsMatchingDniOrName(rawVal)
           : STATE.clientes
               .filter((c) => {
+                if (String(c.codigo) === '2' && String(c.nombre || '').toUpperCase() === 'CLIENTE OCASIONAL') return false;
                 const aliasStr = Array.isArray(c.aliasCodigos) ? c.aliasCodigos.join(' ') : '';
                 return normalizeStr(`${c.codigo} ${aliasStr} ${c.nombre} ${c.razonSocial || ''} ${c.nroDoc || ''}`).includes(q);
               })
               .slice(0, 25);
 
+      const rawDigitsSearch = String(rawVal || '').replace(/\D/g, '');
+      const canOfferOccasionalCuit = rawDigitsSearch.length >= 7 && !/^0+$/.test(rawDigitsSearch);
+
       factCliSugMatches = matches;
       factCliSugIndex = matches.length > 0 ? 0 : -1;
 
-      if (matches.length === 0) {
+      if (matches.length === 0 && !canOfferOccasionalCuit) {
         factCliDropdown.hidden = true;
         return;
       }
@@ -20782,6 +24196,28 @@ function initApp() {
 
       const listEl = document.createElement('div');
       listEl.className = 'fact-sug-modal-list';
+
+      if (canOfferOccasionalCuit) {
+        const occBtn = document.createElement('button');
+        occBtn.type = 'button';
+        occBtn.className = 'fact-sug-item' + (matches.length === 0 ? ' is-highlighted' : '');
+        occBtn.style.background = '#fffbeb';
+        occBtn.style.borderBottom = '1.5px solid rgba(217,119,6,0.35)';
+        const fmtDocSearch = rawDigitsSearch.length === 11 ? formatCuitString(rawDigitsSearch) : rawDigitsSearch;
+        occBtn.innerHTML = `
+          <div style="display:flex;align-items:center;gap:0.55rem;">
+            <span class="art-code-pill" style="background:#fef3c7;color:#92400e;border-color:#f59e0b;">⚡ #2</span>
+            <strong>Facturar como Cliente Ocasional (${escapeHtml(fmtDocSearch)})</strong>
+          </div>
+          <div style="font-size:0.76rem;font-weight:700;color:#b45309;">Consultar ARCA sin dar de alta en Clientes →</div>
+        `;
+        occBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          factCliDropdown.hidden = true;
+          activateOccasionalClientMode({ initialDoc: rawDigitsSearch, autoLookup: true });
+        });
+        listEl.appendChild(occBtn);
+      }
 
       matches.forEach((cli, idx) => {
         const btn = document.createElement('button');
@@ -20877,6 +24313,11 @@ function initApp() {
       if (event.key === 'Enter') {
         if (event.isComposing || event.keyCode === 229) return;
         const rawVal = factCliNameInp.value.trim();
+        if (STATE.factIsOccasionalClient) {
+          event.preventDefault();
+          focusFirstCodeInput();
+          return;
+        }
         const upper = rawVal.toUpperCase();
         if (upper.includes('CCN') || upper.includes('CPA') || upper.includes('FIDEL') || upper.includes('CACHITA') || upper.includes('PASEO')) {
           event.preventDefault();
@@ -20894,6 +24335,13 @@ function initApp() {
           selectClientForInvoice(chosen);
           return;
         }
+        const rawDigitsEnter = rawVal.replace(/\D/g, '');
+        if (rawDigitsEnter.length >= 7 && !/^0+$/.test(rawDigitsEnter)) {
+          event.preventDefault();
+          factCliDropdown.hidden = true;
+          activateOccasionalClientMode({ initialDoc: rawDigitsEnter, autoLookup: true });
+          return;
+        }
       }
     });
 
@@ -20901,8 +24349,12 @@ function initApp() {
       setTimeout(() => {
         factCliDropdown.hidden = true;
         if (!String(factCliNameInp.value || '').trim()) {
-          const activeCli = getActiveFactClientObj();
-          factCliNameInp.value = String(activeCli?.nombre || 'CONSUMIDOR FINAL').toUpperCase();
+          if (STATE.factIsOccasionalClient) {
+            factCliNameInp.value = 'CLIENTE OCASIONAL';
+          } else {
+            const activeCli = getActiveFactClientObj();
+            factCliNameInp.value = String(activeCli?.nombre || 'CONSUMIDOR FINAL').toUpperCase();
+          }
         }
       }, 160);
     });
@@ -20915,6 +24367,88 @@ function initApp() {
       }
     });
   }
+
+  // Controles de Cliente Ocasional y consulta directa de CUIT en cabecera POS (estilo Oliver Informática)
+  const factCliNroDocInp = document.getElementById('fact-cli-nrodoc');
+  const factCliRespIvaSel = document.getElementById('fact-cli-respiva');
+  if (factCliNroDocInp) {
+    factCliNroDocInp.addEventListener('focus', () => {
+      const clean = String(factCliNroDocInp.value || '').replace(/\D/g, '');
+      if (!clean || /^0+$/.test(clean)) {
+        factCliNroDocInp.value = '';
+      } else {
+        factCliNroDocInp.select();
+      }
+    });
+    factCliNroDocInp.addEventListener('input', () => {
+      const digits = String(factCliNroDocInp.value || '').replace(/\D/g, '');
+      if (digits.length < 11) {
+        factCliNroDocInp.dataset.lastPosLookupDigits = '';
+        factCliNroDocInp.classList.remove('is-invalid');
+      }
+      if (digits.length === 11 && !/^0+$/.test(digits)) {
+        if (validateCuitMod11(digits)) {
+          if (factCliNroDocInp.dataset.lastPosLookupDigits !== digits) {
+            lookupPosOccasionalCuit(digits, { focusItemsOnSuccess: false });
+          }
+        } else {
+          factCliNroDocInp.classList.add('is-invalid');
+          if (STATE.factIsOccasionalClient) {
+            setOccasionalStatusMsg('⛔ CUIT inválido: el dígito verificador no coincide con Módulo 11 de ARCA.', 'danger');
+          }
+        }
+      }
+    });
+    factCliNroDocInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (e.isComposing || e.keyCode === 229) return;
+        lookupPosOccasionalCuit(factCliNroDocInp.value, { focusItemsOnSuccess: true });
+      }
+    });
+    factCliNroDocInp.addEventListener('blur', () => {
+      const clean = String(factCliNroDocInp.value || '').replace(/\D/g, '');
+      if (!clean && !STATE.factIsOccasionalClient) {
+        const activeCli = getActiveFactClientObj();
+        factCliNroDocInp.value = String(activeCli?.nroDoc || '00.000.000');
+      }
+    });
+  }
+
+  document.getElementById('btn-fact-lookup-cuit')?.addEventListener('click', () => {
+    lookupPosOccasionalCuit(factCliNroDocInp?.value || '', { focusItemsOnSuccess: true });
+  });
+
+  factCliRespIvaSel?.addEventListener('change', () => {
+    updateFactLetraAndNumber();
+    if (STATE.factIsOccasionalClient) {
+      const letraNow = document.getElementById('fact-letra-box')?.textContent || 'B';
+      const razonNow = document.getElementById('pos-cliente-input')?.value.trim() || 'CLIENTE OCASIONAL';
+      setOccasionalStatusMsg(
+        `⚡ Cliente Ocasional: ${razonNow} · IVA: ${factCliRespIvaSel.value} → Comprobante Clase "${letraNow}" (sin alta en Clientes)`,
+        'info'
+      );
+    }
+  });
+
+  document.getElementById('btn-fact-cliente-ocasional')?.addEventListener('click', () => {
+    const currentDocDigits = String(factCliNroDocInp?.value || '').replace(/\D/g, '');
+    const preloadDoc = currentDocDigits && !/^0+$/.test(currentDocDigits) ? currentDocDigits : '';
+    activateOccasionalClientMode({ initialDoc: preloadDoc, focusField: 'doc', autoLookup: Boolean(preloadDoc) });
+  });
+
+  document.getElementById('btn-club-continue-ocasional')?.addEventListener('click', () => {
+    const typedClubDoc = String(document.getElementById('club-previo-dni-input')?.value || '').trim();
+    const digits = typedClubDoc.replace(/\D/g, '');
+    proceedFromClubToCajaPos(null);
+    setTimeout(() => {
+      activateOccasionalClientMode({
+        initialDoc: digits.length >= 7 ? digits : '',
+        focusField: 'doc',
+        autoLookup: digits.length >= 7
+      });
+    }, 80);
+  });
 
   document.getElementById('btn-fact-new-client')?.addEventListener('click', () => {
     openClientModal(null);
@@ -20937,6 +24471,7 @@ function initApp() {
       }
     }
     updateFactLetraAndNumber();
+    updatePosFidelizacionStrip();
     focusFirstCodeInput();
   });
   document.getElementById('pos-tipo-comp')?.addEventListener('change', () => {
@@ -20946,11 +24481,12 @@ function initApp() {
     if (cfg && pvSel) {
       if (tipoVal === 'Comprobante Interno') {
         pvSel.value = cfg.pvInterno;
-      } else if (pvSel.value === cfg.pvInterno) {
+      } else if (tipoVal === 'Factura' && pvSel.value === cfg.pvInterno) {
         pvSel.value = cfg.pvFiscal;
       }
     }
     updateFactLetraAndNumber();
+    updatePosFidelizacionStrip();
     focusFirstCodeInput();
   });
   document.getElementById('fact-lista-precio')?.addEventListener('change', () => {
@@ -21323,15 +24859,6 @@ function initApp() {
       modeBadge.style.background = isPdv ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.2)';
       modeBadge.style.color = isPdv ? '#4ade80' : '#fbbf24';
     }
-
-    const manualBypass = Boolean(document.getElementById('pos-mp-manual-bypass-chk')?.checked);
-    if (posnetSummary) {
-      if (manualBypass) {
-        posnetSummary.textContent = `📝 Cobro manual seleccionado: tipeá $ ${formatArs(amountToSend)} en el Posnet y confirmá.`;
-      } else {
-        posnetSummary.textContent = `📲 Integrado en vivo: se enviarán $ ${formatArs(amountToSend)} (${elecLabel}) directo a la pantalla del Posnet S/N ...${mpCaja.serial_short}.`;
-      }
-    }
   }
 
   function buildPredictiveCashSuggestions(total) {
@@ -21378,7 +24905,7 @@ function initApp() {
     const cfg = CAJAS_CONFIG[cajaId];
     if (!cfg) return;
     const respIva = (document.getElementById('fact-cli-respiva')?.value || 'Consumidor Final').toUpperCase();
-    const isRespInsc = respIva.includes('INSCRIPTO') && !respIva.includes('NO INSCRIPTO');
+    const isRespInsc = doesRespIvaEmitFacturaA(respIva);
     const letra = isRespInsc ? 'A' : 'B';
     const tipoComp = document.getElementById('pos-tipo-comp')?.value || 'Factura';
     const tipoFiscal = (!tipoComp || tipoComp === 'Comprobante Interno') ? 'Factura' : tipoComp;
@@ -21414,7 +24941,6 @@ function initApp() {
   }
 
   function refreshPosPaymentModalUI(reRenderBills = false) {
-    const total = round2(document.getElementById('pos-importe-input')?.value || 0);
     let method = getSelectedPosPayMethod();
     if (method === 'ctacte' && !doesClientAllowCtaCte(getActiveFactClientObj())) {
       const radEf = document.getElementById('pos-pay-method-efectivo');
@@ -21423,6 +24949,22 @@ function initApp() {
     }
     const posnet = getSelectedPosPayPosnet();
     const combElec = getSelectedPosPayCombElec();
+
+    const prevTotal = round2(document.getElementById('pos-importe-input')?.value || 0);
+    const affCalc = updateInvoiceTotalsDOM(method, combElec);
+    const total = round2(document.getElementById('pos-importe-input')?.value || 0);
+    const totalEl = document.getElementById('pos-pay-total-amount');
+    if (totalEl) totalEl.textContent = `$ ${formatArs(total)}`;
+    if (typeof window.renderPosPayAfinidadStatus === 'function') {
+      window.renderPosPayAfinidadStatus(affCalc);
+    }
+    const entregaInpPre = document.getElementById('pos-pay-entrega-input');
+    if (Math.abs(total - prevTotal) >= 0.01) {
+      reRenderBills = true;
+      if (method === 'efectivo' && entregaInpPre) {
+        entregaInpPre.value = formatArs(total);
+      }
+    }
 
     const cashPanel = document.getElementById('pos-pay-cash-panel');
     const cashLegend = document.getElementById('pos-pay-cash-legend');
@@ -21467,27 +25009,7 @@ function initApp() {
       const billsWrap = document.getElementById('pos-pay-quick-bills');
       if (billsWrap) {
         billsWrap.textContent = '';
-        if (method === 'efectivo') {
-          const suggestions = buildPredictiveCashSuggestions(total);
-          suggestions.forEach((amt) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'pos-pay-bill-chip';
-            const isExact = Math.abs(amt - total) < 0.01;
-            const diff = round2(amt - total);
-            btn.textContent = isExact
-              ? `Exacto ($ ${formatArs(amt)})`
-              : `$ ${formatArs(amt)} (Vuelto $ ${formatArs(diff)})`;
-            btn.addEventListener('click', () => {
-              if (entregaInp) {
-                entregaInp.value = formatArs(amt);
-                refreshPosPaymentModalUI(false);
-                entregaInp.focus();
-              }
-            });
-            billsWrap.appendChild(btn);
-          });
-        }
+        billsWrap.hidden = true;
       }
     }
 
@@ -21550,7 +25072,13 @@ function initApp() {
     const emisionMode = document.querySelector('input[name="pos_pay_emision"]:checked')?.value || 'arca';
     const tipoCompNow = document.getElementById('pos-tipo-comp')?.value || 'Factura';
     const tipoFiscalNow = (!tipoCompNow || tipoCompNow === 'Comprobante Interno') ? 'Factura' : tipoCompNow;
-    const emisionShort = emisionMode === 'interno' ? 'Comprobante Interno' : `${tipoFiscalNow} ARCA`;
+    const emisionShort = emisionMode === 'interno'
+      ? (tipoCompNow === 'Nota de Crédito'
+          ? 'Nota de Crédito Interna'
+          : tipoCompNow === 'Nota de Débito'
+            ? 'Nota de Débito Interna'
+            : 'Comprobante Interno')
+      : `${tipoFiscalNow} ARCA`;
     const activeCajaIdNow = STATE.activeCajaId || 'caja1';
     const mpElecCode = method === 'combinado' ? combElec : method;
     const mpAmountToSend = method === 'combinado'
@@ -21620,6 +25148,28 @@ function initApp() {
       return;
     }
 
+    // Validar CUIT obligatorio de 11 dígitos cuando se emite Comprobante Clase A (Inscripto / Monotributo)
+    const checkRespIvaPre = document.getElementById('fact-cli-respiva')?.value || 'Consumidor Final';
+    const checkPvPre = document.getElementById('pos-select-pv')?.value || cfg.pvFiscal;
+    const checkIsFiscalPre = checkPvPre !== cfg.pvInterno && document.getElementById('pos-tipo-comp')?.value !== 'Comprobante Interno';
+    if (checkIsFiscalPre && doesRespIvaEmitFacturaA(checkRespIvaPre)) {
+      const checkDocDigits = String(document.getElementById('fact-cli-nrodoc')?.value || '').replace(/\D/g, '');
+      if (checkDocDigits.length !== 11 || /^0+$/.test(checkDocDigits) || !validateCuitMod11(checkDocDigits)) {
+        if (alertEl) {
+          alertEl.textContent = '⚠️ Para emitir Factura Electrónica "A" ingresá un CUIT válido de 11 dígitos en el campo Doc./CUIT.';
+          alertEl.hidden = false;
+        }
+        document.getElementById('fact-cli-nrodoc')?.focus();
+        return;
+      }
+    }
+    if (STATE.factIsOccasionalClient) {
+      const occNameVal = String(document.getElementById('pos-cliente-input')?.value || '').trim();
+      if (!occNameVal) {
+        document.getElementById('pos-cliente-input').value = 'CLIENTE OCASIONAL';
+      }
+    }
+
     const dlg = document.getElementById('pos-payment-dialog');
     if (!dlg) return;
 
@@ -21661,7 +25211,11 @@ function initApp() {
     // Preseleccionar método de pago predictivo según lo que haya elegido el cajero (Contado vs Cuenta Corriente)
     const radEfectivo = document.getElementById('pos-pay-method-efectivo');
     const radCtaCte = document.getElementById('pos-pay-method-ctacte');
-    if (allowCtaCte && formaPagoPos === 'Cuenta Corriente' && radCtaCte) {
+    const ncSrcPayMethod = String(STATE.pendingNcSourceRecord?.payment?.method || '').toLowerCase();
+    const ncSrcWasCtaCte =
+      ncSrcPayMethod === 'ctacte' ||
+      /cuenta\s*corriente/i.test(String(STATE.pendingNcSourceRecord?.medioPago || ''));
+    if (allowCtaCte && (formaPagoPos === 'Cuenta Corriente' || ncSrcWasCtaCte) && radCtaCte) {
       radCtaCte.checked = true;
     } else if (radEfectivo) {
       radEfectivo.checked = true;
@@ -21677,10 +25231,30 @@ function initApp() {
     const posBancoSel = document.getElementById('pos-pay-banco-select');
     if (posBancoSel) populateTransferenciaBankSelect(posBancoSel);
 
+    // Sincronizar selector de Grupo de Afinidad en el modal de cobro
+    if (typeof window.populatePosAfinidadSelects === 'function') {
+      window.populatePosAfinidadSelects();
+    }
+    const factAfSel = document.getElementById('fact-grupo-afinidad');
+    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
+    const payAfBox = document.getElementById('pos-pay-afinidad-box');
+    const selectedAfId = String(factAfSel?.value || STATE.factAfinidadGrupoId || '');
+    if (payAfSel) payAfSel.value = selectedAfId;
+    if (payAfBox) {
+      const hasAnyActiveAf =
+        typeof window.hasActiveGruposAfinidad === 'function' ? window.hasActiveGruposAfinidad() : false;
+      payAfBox.hidden = !hasAnyActiveAf && !selectedAfId;
+    }
+
+    // Recalcular importe exacto con el método preseleccionado antes de precargar efectivo recibido
+    updateInvoiceTotalsDOM(getSelectedPosPayMethod(), getSelectedPosPayCombElec());
+    const importeFinalModal = round2(document.getElementById('pos-importe-input')?.value || importe);
+    if (totalEl) totalEl.textContent = `$ ${formatArs(importeFinalModal)}`;
+
     // Precargar importe exacto en Efectivo recibido
     const entregaInp = document.getElementById('pos-pay-entrega-input');
     if (entregaInp) {
-      entregaInp.value = formatArs(importe);
+      entregaInp.value = formatArs(importeFinalModal);
     }
     const obsInp = document.getElementById('pos-pay-obs');
     if (obsInp) obsInp.value = '';
@@ -22004,6 +25578,7 @@ function initApp() {
         <div style="font-size:10.5px;">
           <div><strong>${isRetiro ? 'DESTINATARIO' : isCompra ? 'PROVEEDOR' : 'CLIENTE'}:</strong> ${escapeHtml(sale.cliente)}</div>
           <div><strong>DOC/CUIT:</strong> ${escapeHtml(sale.clienteDoc || '00.000.000')} · <strong>IVA:</strong> ${escapeHtml(sale.clienteRespIva || 'Consumidor Final')}</div>
+          ${sale.afinidadGrupoNombre ? `<div><strong>GRUPO AFINIDAD:</strong> ${escapeHtml(sale.afinidadGrupoNombre)}${Number(sale.afinidadPct || 0) > 0 ? ` (${Number(sale.afinidadPct).toLocaleString('es-AR')}%)` : ''}</div>` : ''}
         </div>
 
         <div class="t78-divider"></div>
@@ -22011,6 +25586,8 @@ function initApp() {
         ${itemsHtml}
 
         ${Number(sale.dtoImp) !== 0 ? `<div class="t78-row"><span>Dto./Rec. (${Number(sale.dtoPje || 0).toFixed(2)}%):</span><span>$ ${formatArs(sale.dtoImp)}</span></div>` : ''}
+        ${Number(sale.afinidadDescuentoImp || 0) > 0 ? `<div class="t78-row"><span>Dto. Afinidad ${escapeHtml(sale.afinidadGrupoNombre || '')} (${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%):</span><span>-$ ${formatArs(sale.afinidadDescuentoImp)}</span></div>` : ''}
+        ${sale.afinidadGrupoNombre && Number(sale.afinidadExcluidosOferta || 0) > 0 ? `<div style="font-size:9px; opacity:0.85;">(* ${Number(sale.afinidadExcluidosOferta)} art. en oferta no acumulan desc. afinidad)</div>` : ''}
         ${fiscalTotalsHtml}
 
         <div class="t78-row t78-total-box">
@@ -22083,9 +25660,15 @@ function initApp() {
       })
       .join('');
 
+    const afinidadDescAmt = round2(Number(sale.afinidadDescuentoImp) || 0);
+    const totalDescA4 = round2(Math.abs(Number(sale.dtoImp) || 0) + afinidadDescAmt);
     const subtotalCol1 = isFacturaA ? formatArs(sale.totalGravado || 0) : formatArs(sale.subTotalBruto || sale.importe);
-    const descPctStr = (Number(sale.dtoPje) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const descValStr = formatArs(Math.abs(Number(sale.dtoImp) || 0));
+    const descPctNum = Number(sale.dtoPje) || 0;
+    const descHeaderLbl =
+      afinidadDescAmt > 0 && descPctNum === 0
+        ? `AFINIDAD %${(Number(sale.afinidadPct) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `DESC. %${descPctNum.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const descValStr = formatArs(totalDescA4);
     const subtotalCol3 = isFacturaA ? formatArs(sale.totalGravado || 0) : formatArs(sale.importe);
     const ivaCellStr = isFacturaA
       ? `%21,00: $ ${formatArs(sale.totalIva || 0)}`
@@ -22208,6 +25791,7 @@ function initApp() {
             <div class="a4-client-row a4-client-row--full">
               <div><span class="a4-lbl">CONDICION DE VENTA</span> ${escapeHtml(condVenta)}</div>
             </div>
+            ${sale.afinidadGrupoNombre ? `<div class="a4-client-row a4-client-row--full"><div><span class="a4-lbl">GRUPO AFINIDAD</span> ${escapeHtml(sale.afinidadGrupoNombre)}${Number(sale.afinidadPct || 0) > 0 ? ` (${Number(sale.afinidadPct).toLocaleString('es-AR')}% dto.)` : ''}${Number(sale.afinidadExcluidosOferta || 0) > 0 ? ` · ${Number(sale.afinidadExcluidosOferta)} art. en oferta excluidos` : ''}</div></div>` : ''}
           </div>
 
           <!-- TABLA DE ARTÍCULOS -->
@@ -22229,13 +25813,13 @@ function initApp() {
 
         <!-- PIE DE PÁGINA A4: SUBTOTALES, IVA, ARCA QR + CAE Y DETALLE DE VALORES DE CAJA -->
         <div class="a4-bottom-block">
-          <div class="a4-total-qty-line">Cantidad total de artículos: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.</div>
+          <div class="a4-total-qty-line">Cantidad total de artículos: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.${sale.afinidadGrupoNombre && afinidadDescAmt > 0 ? ` &nbsp;·&nbsp; <strong>Grupo Afinidad: ${escapeHtml(sale.afinidadGrupoNombre)} (-${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%: -$ ${formatArs(afinidadDescAmt)})</strong>` : ''}</div>
 
           <table class="a4-totals-table">
             <thead>
               <tr>
                 <th>SUBTOTAL</th>
-                <th>DESC. %${descPctStr}</th>
+                <th>${descHeaderLbl}</th>
                 <th>SUBTOTAL</th>
                 <th>I.V.A. INSC.</th>
                 <th>Imp. Interno</th>
@@ -22328,11 +25912,43 @@ function initApp() {
     if (!dlg.open) {
       dlg.showModal();
     }
+    // Precargar html2pdf en segundo plano mientras el usuario mira el comprobante para que Guardar PDF sea instantáneo
+    ensureHtml2PdfLibrary().catch(() => {});
     requestAnimationFrame(() => {
       document.getElementById('btn-print-pos-ticket')?.focus();
     });
   }
   window.openPosTicketDialog = openPosTicketDialog;
+
+  let _cachedPosTicketPrintCss = null;
+  function getCachedPosTicketPrintCss() {
+    if (_cachedPosTicketPrintCss !== null) return _cachedPosTicketPrintCss;
+    const collected = [];
+    const selectorRe = /\.(ticket-78mm|t78-|invoice-a4|a4-)/;
+    try {
+      const sheets = Array.from(document.styleSheets || []);
+      for (const sheet of sheets) {
+        let rules;
+        try {
+          rules = sheet.cssRules || sheet.rules;
+        } catch {
+          continue;
+        }
+        if (!rules) continue;
+        for (let i = 0; i < rules.length; i++) {
+          const rule = rules[i];
+          if (!rule) continue;
+          if (rule.selectorText && selectorRe.test(rule.selectorText)) {
+            collected.push(rule.cssText);
+          } else if (rule.cssText && rule.type === 4 && selectorRe.test(rule.cssText)) {
+            collected.push(rule.cssText);
+          }
+        }
+      }
+    } catch {}
+    _cachedPosTicketPrintCss = collected.length > 0 ? collected.join('\n') : '';
+    return _cachedPosTicketPrintCss;
+  }
 
   function printActivePosTicket() {
     const stage = document.getElementById('pos-ticket-preview-stage');
@@ -22387,7 +26003,12 @@ function initApp() {
       return;
     }
 
+    const inlinedTicketCss = getCachedPosTicketPrintCss();
     const stylesHref = document.querySelector('link[href*="assets/css/styles.css"]')?.href || `${baseHref}assets/css/styles.css`;
+    const styleHeadTag = inlinedTicketCss
+      ? `<style>${inlinedTicketCss}</style>`
+      : `<link rel="stylesheet" href="${stylesHref}">`;
+
     printWin.document.open();
     printWin.document.write(`<!DOCTYPE html>
       <html lang="es-AR">
@@ -22395,7 +26016,7 @@ function initApp() {
         <meta charset="UTF-8">
         <base href="${baseHref}">
         <title>${escapeHtml(activeTicketSaleRecord.tipo)} ${escapeHtml(activeTicketSaleRecord.pv)}-${String(activeTicketSaleRecord.nro).padStart(8, '0')}</title>
-        <link rel="stylesheet" href="${stylesHref}">
+        ${styleHeadTag}
         <style>
           ${pageRule}
           html, body {
@@ -22405,6 +26026,7 @@ function initApp() {
             height: auto !important;
             background: #ffffff !important;
             color: #000000 !important;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -22431,48 +26053,296 @@ function initApp() {
             }
             function waitAllImagesAndPrint() {
               var imgs = Array.prototype.slice.call(document.images || []);
-              if (imgs.length === 0) {
-                setTimeout(triggerPrintNow, 180);
+              var pending = imgs.filter(function (img) { return !(img.complete && img.naturalWidth > 0); });
+              if (pending.length === 0) {
+                requestAnimationFrame(function () { setTimeout(triggerPrintNow, 30); });
                 return;
               }
-              var remaining = imgs.length;
+              var remaining = pending.length;
               function onImgDone() {
                 remaining -= 1;
                 if (remaining <= 0) {
-                  setTimeout(triggerPrintNow, 220);
+                  requestAnimationFrame(function () { setTimeout(triggerPrintNow, 30); });
                 }
               }
-              imgs.forEach(function (img) {
-                if (img.complete) {
-                  if (typeof img.decode === 'function') {
-                    img.decode().then(onImgDone).catch(onImgDone);
-                  } else {
-                    onImgDone();
-                  }
-                } else {
-                  img.addEventListener('load', function () {
-                    if (typeof img.decode === 'function') {
-                      img.decode().then(onImgDone).catch(onImgDone);
-                    } else {
-                      onImgDone();
-                    }
-                  }, { once: true });
-                  img.addEventListener('error', onImgDone, { once: true });
-                }
+              pending.forEach(function (img) {
+                img.addEventListener('load', onImgDone, { once: true });
+                img.addEventListener('error', onImgDone, { once: true });
               });
-              setTimeout(triggerPrintNow, 1800);
+              setTimeout(triggerPrintNow, 700);
             }
-            if (document.readyState === 'complete') {
+            if (document.readyState === 'complete' || document.readyState === 'interactive') {
               waitAllImagesAndPrint();
             } else {
-              window.addEventListener('load', waitAllImagesAndPrint, { once: true });
-              setTimeout(triggerPrintNow, 2200);
+              window.addEventListener('DOMContentLoaded', waitAllImagesAndPrint, { once: true });
+              setTimeout(triggerPrintNow, 900);
             }
           })();
         <\/script>
       </body>
       </html>`);
     printWin.document.close();
+  }
+
+  async function ensureHtml2PdfLibrary() {
+    if (typeof window.html2pdf === 'function') return true;
+    try {
+      await Promise.race([
+        new Promise((resolve, reject) => {
+          const existing = document.querySelector('script[src*="html2pdf.bundle"]');
+          if (existing) {
+            if (typeof window.html2pdf === 'function') {
+              resolve();
+              return;
+            }
+            existing.addEventListener('load', () => resolve(), { once: true });
+            existing.addEventListener('error', reject, { once: true });
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+          script.onload = () => resolve();
+          script.onerror = reject;
+          document.head.appendChild(script);
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('html2pdf timeout')), 12000))
+      ]);
+    } catch (_err) {
+      return false;
+    }
+    return typeof window.html2pdf === 'function';
+  }
+
+  async function saveActivePosTicketPdf() {
+    if (!activeTicketSaleRecord) return;
+    const btnPdf = document.getElementById('btn-save-pos-ticket-pdf');
+    if (btnPdf?.disabled) return;
+
+    const fmt = document.querySelector('input[name="pos_ticket_format"]:checked')?.value || '78mm';
+    const isA4 = fmt === 'a4';
+    const tipoClean = String(activeTicketSaleRecord.tipo || 'Comprobante')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'Comprobante';
+    const letraClean = String(activeTicketSaleRecord.letra || '').replace(/[^a-zA-Z0-9]/g, '');
+    const tipoAlreadyHasLetra = Boolean(
+      letraClean && new RegExp(`_${letraClean}$`, 'i').test(tipoClean)
+    );
+    const letraSuffix = letraClean && !tipoAlreadyHasLetra ? `_${letraClean}` : '';
+    const pvClean = String(activeTicketSaleRecord.pv || '0000').replace(/[^0-9]/g, '').padStart(4, '0');
+    const nroClean = String(activeTicketSaleRecord.nro || '0').replace(/[^0-9]/g, '').padStart(8, '0');
+    const fileName = `${tipoClean}${letraSuffix}_${pvClean}-${nroClean}${isA4 ? '' : '_78mm'}.pdf`;
+
+    const prevLabel = btnPdf ? btnPdf.textContent : '';
+    if (btnPdf) {
+      btnPdf.disabled = true;
+      btnPdf.textContent = '⏳ Generando PDF...';
+    }
+
+    let tempContainer = null;
+    let pdfWorker = null;
+    try {
+      const ready = await ensureHtml2PdfLibrary();
+      if (!ready) {
+        if (typeof showToast === 'function') {
+          showToast('Sin acceso al generador PDF directo. Se abre vista de impresión para Guardar como PDF.', 'warning');
+        }
+        printActivePosTicket();
+        return;
+      }
+
+      tempContainer = document.createElement('div');
+      tempContainer.style.position = 'fixed';
+      tempContainer.style.left = '0px';
+      tempContainer.style.top = '0px';
+      tempContainer.style.margin = '0';
+      tempContainer.style.padding = '0';
+      tempContainer.style.background = '#ffffff';
+      tempContainer.style.opacity = '0';
+      tempContainer.style.pointerEvents = 'none';
+      tempContainer.style.zIndex = '-9999';
+      tempContainer.innerHTML = isA4
+        ? buildInvoiceA4Html(activeTicketSaleRecord)
+        : buildTicket78mmHtml(activeTicketSaleRecord);
+
+      const sheetEl = tempContainer.querySelector(isA4 ? '.invoice-a4-sheet' : '.ticket-78mm-sheet');
+      const targetWidthPx = isA4 ? 794 : 295;
+      tempContainer.style.width = `${targetWidthPx}px`;
+      tempContainer.style.minWidth = `${targetWidthPx}px`;
+      tempContainer.style.maxWidth = `${targetWidthPx}px`;
+      if (sheetEl) {
+        if (!isA4) {
+          sheetEl.querySelector('.t78-cutter-feed')?.remove();
+        }
+        sheetEl.style.width = `${targetWidthPx}px`;
+        sheetEl.style.minWidth = `${targetWidthPx}px`;
+        sheetEl.style.maxWidth = `${targetWidthPx}px`;
+        sheetEl.style.boxShadow = 'none';
+        sheetEl.style.margin = '0';
+      }
+
+      const waitImagesInRoot = async (rootNode) => {
+        const imgs = Array.from(rootNode.querySelectorAll('img'));
+        const pending = [];
+        imgs.forEach((img) => {
+          const src = img.getAttribute('src') || '';
+          if (/^https?:\/\//i.test(src)) {
+            img.crossOrigin = 'anonymous';
+          }
+          if (!(img.complete && img.naturalWidth > 0)) {
+            pending.push(img);
+          }
+        });
+        if (pending.length === 0) return;
+        await Promise.race([
+          Promise.all(
+            pending.map(
+              (img) =>
+                new Promise((resolve) => {
+                  img.addEventListener('load', resolve, { once: true });
+                  img.addEventListener('error', resolve, { once: true });
+                })
+            )
+          ),
+          new Promise((resolve) => setTimeout(resolve, 1200))
+        ]);
+      };
+
+      document.body.appendChild(tempContainer);
+      await waitImagesInRoot(tempContainer);
+
+      const targetEl = sheetEl || tempContainer;
+      const measuredRect = targetEl.getBoundingClientRect();
+      const adaptiveScale = measuredRect.height > 2200 ? 1.25 : 1.5;
+      const adaptiveQuality = measuredRect.height > 2200 ? 0.90 : 0.94;
+
+      // Evitar que html2canvas clone los 20.000 nodos del resto del ERP (acelera 10x-20x el guardado en PDF)
+      // IMPORTANTE: jamás omitir nodos de <head> (como <base href="/sistema/">, <link>, <style>) para no perder los estilos.
+      const ignoreNonPdfElements = (el) => {
+        if (!el || el.parentElement !== document.body) {
+          return false;
+        }
+        const overlay = pdfWorker?.prop?.overlay || null;
+        if (el === tempContainer || el === overlay || el === targetEl) return false;
+        if (overlay && (overlay.contains(el) || el.contains(overlay))) return false;
+        if (tempContainer && (tempContainer.contains(el) || el.contains(tempContainer))) return false;
+        return true;
+      };
+
+      const inlinedPdfCss = getCachedPosTicketPrintCss();
+      const fixClonedPdfLayout = (clonedDoc) => {
+        try {
+          if (inlinedPdfCss && clonedDoc.head) {
+            const st = clonedDoc.createElement('style');
+            st.textContent = inlinedPdfCss;
+            clonedDoc.head.appendChild(st);
+          }
+          clonedDoc.querySelectorAll('.html2pdf__overlay').forEach((el) => {
+            el.style.left = '0px';
+            el.style.top = '0px';
+            el.style.right = 'auto';
+            el.style.margin = '0';
+            el.style.width = `${targetWidthPx}px`;
+          });
+          clonedDoc.querySelectorAll('.html2pdf__container').forEach((el) => {
+            el.style.position = 'relative';
+            el.style.left = '0px';
+            el.style.top = '0px';
+            el.style.right = 'auto';
+            el.style.margin = '0';
+            el.style.width = `${targetWidthPx}px`;
+          });
+        } catch (_e) {}
+      };
+
+      let opt;
+      if (isA4) {
+        opt = {
+          margin: [0, 0, 0, 0],
+          filename: fileName,
+          image: { type: 'jpeg', quality: adaptiveQuality },
+          html2canvas: {
+            scale: adaptiveScale,
+            logging: false,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0,
+            width: targetWidthPx,
+            windowWidth: targetWidthPx,
+            ignoreElements: ignoreNonPdfElements,
+            onclone: fixClonedPdfLayout
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: ['tr', '.a4-totals-table', '.a4-arca-row', '.a4-caja-footer-box']
+          }
+        };
+      } else {
+        const heightMm = Math.max(80, Math.ceil((measuredRect.height * 25.4) / 96) + 6);
+        opt = {
+          margin: [2, 1, 2, 1],
+          filename: fileName,
+          image: { type: 'jpeg', quality: adaptiveQuality },
+          html2canvas: {
+            scale: adaptiveScale,
+            logging: false,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0,
+            width: targetWidthPx,
+            windowWidth: targetWidthPx,
+            ignoreElements: ignoreNonPdfElements,
+            onclone: fixClonedPdfLayout
+          },
+          jsPDF: { unit: 'mm', format: [80, heightMm], orientation: 'portrait' }
+        };
+      }
+
+      pdfWorker = window.html2pdf().set(opt).from(targetEl);
+      await pdfWorker.toContainer();
+      if (pdfWorker.prop && pdfWorker.prop.overlay) {
+        pdfWorker.prop.overlay.style.left = '0px';
+        pdfWorker.prop.overlay.style.top = '0px';
+        pdfWorker.prop.overlay.style.right = 'auto';
+        pdfWorker.prop.overlay.style.width = `${targetWidthPx}px`;
+      }
+      if (pdfWorker.prop && pdfWorker.prop.container) {
+        pdfWorker.prop.container.style.position = 'relative';
+        pdfWorker.prop.container.style.left = '0px';
+        pdfWorker.prop.container.style.right = 'auto';
+        pdfWorker.prop.container.style.top = '0px';
+        pdfWorker.prop.container.style.margin = '0';
+        pdfWorker.prop.container.style.width = `${targetWidthPx}px`;
+      }
+      await pdfWorker.save();
+      if (typeof showToast === 'function') {
+        showToast(`✅ PDF guardado (${fileName}).`);
+      }
+    } catch (err) {
+      console.warn('Error generando PDF directo, fallback a impresión:', err);
+      printActivePosTicket();
+    } finally {
+      if (pdfWorker?.prop?.overlay?.parentNode) {
+        pdfWorker.prop.overlay.parentNode.removeChild(pdfWorker.prop.overlay);
+      }
+      if (tempContainer && tempContainer.parentNode) {
+        tempContainer.parentNode.removeChild(tempContainer);
+      }
+      if (btnPdf) {
+        btnPdf.disabled = false;
+        btnPdf.textContent = prevLabel || '📄 Guardar PDF';
+      }
+    }
   }
 
   function closePosTicketAndContinue() {
@@ -22491,9 +26361,9 @@ function initApp() {
   // Emitir Comprobante: Al confirmar la compra en el POS, abrir primero el Detalle de Pago Predictivo
   const factForm = document.getElementById('facturacion-form');
   if (factForm) {
-    factForm.addEventListener('submit', (e) => {
+    factForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!requireCajaAperturaBeforeOperar(STATE.activeCajaId || 'caja1')) {
+      if (!(await ensureCajaAperturaOrPrompt(STATE.activeCajaId || 'caja1'))) {
         return;
       }
       openPosPaymentDialog();
@@ -22533,8 +26403,32 @@ function initApp() {
     refreshPosPaymentModalUI(false);
   });
 
+  document.getElementById('fact-grupo-afinidad')?.addEventListener('change', (e) => {
+    const val = String(e.target?.value || '');
+    STATE.factAfinidadGrupoId = val;
+    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
+    if (payAfSel) payAfSel.value = val;
+    updateInvoiceTotalsDOM();
+  });
+
+  document.getElementById('pos-pay-grupo-afinidad')?.addEventListener('change', (e) => {
+    const val = String(e.target?.value || '');
+    STATE.factAfinidadGrupoId = val;
+    const factAfSel = document.getElementById('fact-grupo-afinidad');
+    if (factAfSel) factAfSel.value = val;
+    refreshPosPaymentModalUI(true);
+    const entregaInp = document.getElementById('pos-pay-entrega-input');
+    const methodNow = getSelectedPosPayMethod();
+    const newTotal = round2(document.getElementById('pos-importe-input')?.value || 0);
+    if (methodNow === 'efectivo' && entregaInp) {
+      entregaInp.value = formatArs(newTotal);
+      refreshPosPaymentModalUI(true);
+    }
+  });
+
   document.querySelectorAll('input[name="pos_pay_method"]').forEach((rad) => {
     rad.addEventListener('change', () => {
+      updateInvoiceTotalsDOM(rad.value, getSelectedPosPayCombElec());
       const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
       const entregaInp = document.getElementById('pos-pay-entrega-input');
       if (rad.value === 'efectivo' && entregaInp) {
@@ -22655,6 +26549,7 @@ function initApp() {
       cancelActiveMpPointOrderOnServer(true);
     }
     document.getElementById('pos-payment-dialog')?.close();
+    updateInvoiceTotalsDOM();
     focusFirstCodeInput();
   });
 
@@ -22663,6 +26558,7 @@ function initApp() {
       cancelActiveMpPointOrderOnServer(true);
     }
     document.getElementById('pos-payment-dialog')?.close();
+    updateInvoiceTotalsDOM();
     focusFirstCodeInput();
   });
 
@@ -22830,10 +26726,12 @@ function initApp() {
     const cfg = CAJAS_CONFIG[cajaId];
     if (!cfg) return;
 
+    const method = getSelectedPosPayMethod();
+    const combElecPre = getSelectedPosPayCombElec();
+    const affCalcSubmit = updateInvoiceTotalsDOM(method, combElecPre);
     const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
     if (STATE.factItems.length === 0 || importe <= 0) return;
 
-    const method = getSelectedPosPayMethod();
     if (method === 'ctacte' && !doesClientAllowCtaCte(getActiveFactClientObj())) {
       if (payAlert) {
         payAlert.textContent =
@@ -22886,24 +26784,39 @@ function initApp() {
         if (pvSel) pvSel.value = pv;
 
         const respIvaRaw = document.getElementById('fact-cli-respiva')?.value || 'Consumidor Final';
-        const respIvaUpper = respIvaRaw.toUpperCase();
-        const isRespInscEmit = respIvaUpper.includes('INSCRIPTO') && !respIvaUpper.includes('NO INSCRIPTO');
+        const isRespInscEmit = doesRespIvaEmitFacturaA(respIvaRaw);
         const letra = isRespInscEmit ? 'A' : 'B';
 
         const rawTipoComp = document.getElementById('pos-tipo-comp')?.value || 'Factura';
-        const tipoBase = isFiscal
-          ? (rawTipoComp === 'Comprobante Interno' ? 'Factura' : rawTipoComp)
-          : 'Comprobante Interno';
-        const tipo = `${tipoBase} ${letra}`;
+        const tipoBase =
+          rawTipoComp === 'Nota de Crédito' || rawTipoComp === 'Nota de Débito'
+            ? rawTipoComp
+            : isFiscal
+              ? 'Factura'
+              : 'Comprobante Interno';
+        const tipo = isFiscal
+          ? `${tipoBase} ${letra}`
+          : (tipoBase === 'Nota de Crédito'
+              ? `Nota de Crédito Interna ${letra}`
+              : tipoBase === 'Nota de Débito'
+                ? `Nota de Débito Interna ${letra}`
+                : `${tipoBase} ${letra}`);
 
-        const cliente = document.getElementById('pos-cliente-input')?.value.trim().toUpperCase() || 'CONSUMIDOR FINAL';
+        const isOccasionalSale = Boolean(
+          STATE.factIsOccasionalClient ||
+          String(document.getElementById('fact-cli-codigo')?.value || '').trim() === '2'
+        );
+        const cliente =
+          document.getElementById('pos-cliente-input')?.value.trim().toUpperCase() ||
+          (isOccasionalSale ? 'CLIENTE OCASIONAL' : 'CONSUMIDOR FINAL');
         const selectedCliIdSnapshot = STATE.factSelectedClientId;
         const rawCliCodInput = String(document.getElementById('fact-cli-codigo')?.value || '').trim();
-        const selectedCliObj =
-          STATE.clientes.find((c) => Number(c.id) === Number(selectedCliIdSnapshot)) ||
-          (rawCliCodInput && rawCliCodInput !== '1'
-            ? STATE.clientes.find((c) => String(c.codigo) === rawCliCodInput)
-            : null);
+        const selectedCliObj = isOccasionalSale
+          ? null
+          : (STATE.clientes.find((c) => Number(c.id) === Number(selectedCliIdSnapshot)) ||
+            (rawCliCodInput && rawCliCodInput !== '1' && rawCliCodInput !== '2'
+              ? STATE.clientes.find((c) => String(c.codigo) === rawCliCodInput)
+              : null));
 
         // Construir resumen de Pago y línea de pie de Caja Diaria
         const cajaNum = getCajaDiariaNumber(cajaId);
@@ -22967,9 +26880,15 @@ function initApp() {
 
         const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
         const factorGlobal = 1 + dtoPje / 100;
+        const affAppliedEmit = Boolean(affCalcSubmit && affCalcSubmit.afinidadApplied && affCalcSubmit.afinidadGroup);
+        const affGroupEmit = affAppliedEmit ? affCalcSubmit.afinidadGroup : null;
+        const affPctEmit = affAppliedEmit ? Number(affCalcSubmit.afinidadPct || 0) : 0;
         let subTotalBruto = 0;
         let totalGravado = 0;
         let totalIva = 0;
+        let afinidadDescuentoImpEmit = 0;
+        let afinidadBaseElegibleEmit = 0;
+        let afinidadExcluidosOfertaEmit = 0;
 
         // Descontar stock de los artículos vendidos (permitiendo stock negativo < 0) y guardar detalle fiscal completo para el Ticket / A4
         const dhStockSale = tipoBase === 'Nota de Crédito' ? -1 : 1;
@@ -22997,10 +26916,26 @@ function initApp() {
           const lineFinalBeforeGlobal = round2(qty * unitAfterItemDesc);
           subTotalBruto = round2(subTotalBruto + lineFinalBeforeGlobal);
 
+          const isItemOfferExcluded =
+            typeof window.isPosItemExcludedFromAfinidad === 'function'
+              ? window.isPosItemExcludedFromAfinidad(it)
+              : Boolean(it.ofertaAutoApplied || Number(it.ofertaId || 0) > 0 || it.precioBaseSinOferta !== undefined);
+          let lineAffDesc = 0;
+          const lineAfterGlobal = lineFinalBeforeGlobal * factorGlobal;
+          if (affAppliedEmit && affPctEmit > 0) {
+            if (isItemOfferExcluded) {
+              afinidadExcluidosOfertaEmit += 1;
+            } else {
+              afinidadBaseElegibleEmit = round2(afinidadBaseElegibleEmit + lineAfterGlobal);
+              lineAffDesc = round2(lineAfterGlobal * (affPctEmit / 100));
+              afinidadDescuentoImpEmit = round2(afinidadDescuentoImpEmit + lineAffDesc);
+            }
+          }
+
           const ivaPct = Number(it.ivaPct ?? art?.iva ?? 21) || 21;
-          const unitAdjusted = unitAfterItemDesc * factorGlobal;
+          const lineAdjusted = Math.max(0, round2(lineAfterGlobal - lineAffDesc));
+          const unitAdjusted = qty > 0 ? lineAdjusted / qty : 0;
           const unitNeto = unitAdjusted / (1 + ivaPct / 100);
-          const lineAdjusted = qty * unitAdjusted;
           const lineNeto = round2(lineAdjusted / (1 + ivaPct / 100));
           const lineIva = round2(lineAdjusted - lineNeto);
 
@@ -23013,6 +26948,8 @@ function initApp() {
             c: it.codigo || art?.c || '',
             n: it.nombre || art?.n || 'ARTÍCULO',
             isGeneric: Boolean(it.isGeneric || isGenericArticleCode(it.codigo || art?.c || '')),
+            enOferta: Boolean(isItemOfferExcluded),
+            afinidadDescImp: lineAffDesc,
             rId: Number(art?.r) || Number(art?.rId) || 0,
             mId: Number(art?.mk) || Number(art?.mId) || 0,
             pId: Number(art?.p) || Number(art?.pId) || 0,
@@ -23034,14 +26971,24 @@ function initApp() {
         const dtoImp = round2(subTotalBruto * (dtoPje / 100));
 
         const cliDoc = document.getElementById('fact-cli-nrodoc')?.value.trim() || selectedCliObj?.nroDoc || '00.000.000';
-        const cliCalle = selectedCliObj?.calle || document.getElementById('fact-cli-calle')?.value.trim() || '';
-        const cliNro = selectedCliObj?.numero || document.getElementById('fact-cli-nro')?.value.trim() || '';
+        const cliCalle = isOccasionalSale
+          ? (document.getElementById('fact-cli-calle')?.value.trim().toUpperCase() || '')
+          : (selectedCliObj?.calle || document.getElementById('fact-cli-calle')?.value.trim() || '');
+        const cliNro = isOccasionalSale
+          ? ''
+          : (selectedCliObj?.numero || document.getElementById('fact-cli-nro')?.value.trim() || '');
         const cliDomicilio = cliCalle && cliCalle !== '...'
-          ? `${cliCalle}${cliNro ? ` NRO ${cliNro}` : ''}`
-          : 'CONSUMIDOR FINAL';
-        const cliLocalidad = selectedCliObj?.localidad
-          ? `${selectedCliObj.localidad}(${selectedCliObj.provincia || 'Córdoba'})`
-          : 'ALCIRA GIGENA(Córdoba)';
+          ? `${cliCalle}${cliNro && cliNro !== '0' && cliNro !== 'S/N' ? ` NRO ${cliNro}` : ''}`
+          : (isOccasionalSale ? 'S/D' : 'CONSUMIDOR FINAL');
+        const occLocTxt = document.getElementById('fact-cli-localidad-ocasional')?.value.trim().toUpperCase() || '';
+        const cliLocalidad = isOccasionalSale
+          ? (occLocTxt ||
+            (STATE.factOccasionalMeta?.localidad
+              ? `${STATE.factOccasionalMeta.localidad}(${STATE.factOccasionalMeta.provincia || 'Córdoba'})`
+              : `${ACTIVE_BRAND.defaultLocalidad || 'RÍO CUARTO'}(Córdoba)`))
+          : (selectedCliObj?.localidad
+            ? `${selectedCliObj.localidad}(${selectedCliObj.provincia || 'Córdoba'})`
+            : `${ACTIVE_BRAND.defaultLocalidad || 'ALCIRA GIGENA'}(Córdoba)`);
 
         const emitPendingArca =
           isFiscal &&
@@ -23092,6 +27039,18 @@ function initApp() {
           tipoBase,
           letra,
           tipo,
+          ...(tipoBase === 'Nota de Crédito' && STATE.pendingNcSourceRecord
+            ? {
+                comprobanteAsociado: {
+                  uid: STATE.pendingNcSourceRecord.uid || '',
+                  pv: STATE.pendingNcSourceRecord.pv || '',
+                  nro: STATE.pendingNcSourceRecord.nro || 0,
+                  numeroCompleto: STATE.pendingNcSourceRecord.numeroCompleto || '',
+                  tipo: STATE.pendingNcSourceRecord.tipo || '',
+                  letra: STATE.pendingNcSourceRecord.letra || 'B'
+                }
+              }
+            : {}),
           codArca: arcaMeta.codArca,
           cae: arcaMeta.cae,
           caeVto: arcaMeta.caeVto,
@@ -23109,10 +27068,17 @@ function initApp() {
           subTotalBruto,
           dtoPje,
           dtoImp,
+          afinidadGrupoId: affGroupEmit ? String(affGroupEmit.id || '') : '',
+          afinidadGrupoNombre: affGroupEmit ? String(affGroupEmit.nombre || '') : '',
+          afinidadPct: affGroupEmit ? affPctEmit : 0,
+          afinidadDescuentoImp: affGroupEmit ? afinidadDescuentoImpEmit : 0,
+          afinidadBaseElegible: affGroupEmit ? afinidadBaseElegibleEmit : 0,
+          afinidadExcluidosOferta: affGroupEmit ? afinidadExcluidosOfertaEmit : 0,
           totalGravado,
           totalIva,
           itemsCount: itemsSnapshot.length,
           items: itemsSnapshot,
+          ncSourceComprobante: STATE.pendingNcSourceRecord?.numeroCompleto || '',
           usuario: activeClosureUser.displayName,
           username: activeClosureUser.username,
           payment: {
@@ -23155,6 +27121,10 @@ function initApp() {
           canalPos !== 'NO_ENVIAR' &&
           (document.getElementById('pos-fid-auto-notify')?.checked === true || canalPos === 'WHATSAPP' || canalPos === 'EMAIL');
 
+        const ncSourceSnapshot = STATE.pendingNcSourceRecord
+          ? { ...STATE.pendingNcSourceRecord }
+          : null;
+
         saveCajasState();
         const pendingRedeemedPremio = STATE.factActivePremio ? { ...STATE.factActivePremio } : null;
         if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
@@ -23189,10 +27159,9 @@ function initApp() {
           '001'
         );
         const sellerUsername = String(STATE.currentUser?.username || 'sistema');
-        fetch('api/ventas.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        postPosWithOutbox(
+          'api/ventas.php',
+          {
             action: 'record_pos_sale',
             sale: {
               ...saleRecord,
@@ -23202,11 +27171,14 @@ function initApp() {
               usuario: saleRecord.usuario || sellerUsername,
               username: saleRecord.username || sellerUsername
             }
-          })
-        })
-          .then((resVenta) => (resVenta.ok ? resVenta.json() : null))
+          },
+          `sale:${saleRecord.cajaId || 'caja1'}:${saleRecord.uid || saleRecord.numeroCompleto || Date.now()}`,
+          `Venta ${saleRecord.numeroCompleto || ''}`
+        )
+          .then((outboxRes) => (outboxRes?.ok ? outboxRes.data : null))
           .then((ventaData) => {
             if (ventaData && ventaData.ok) {
+              saleRecord._inServerDailyRecords = true;
               if (Number(ventaData.assignedNro) > 0 && Number(ventaData.assignedNro) !== Number(saleRecord.nro)) {
                 saleRecord.nro = Number(ventaData.assignedNro);
                 saleRecord.numeroCompleto = `${saleRecord.pv}-${String(saleRecord.nro).padStart(8, '0')}`;
@@ -23241,6 +27213,12 @@ function initApp() {
           })
           .catch(() => {});
 
+        const hasServiceItems = itemsSnapshot.some((it) => Boolean(it && (it.isService || it.itemType === 'service')));
+        const hasProductItems = itemsSnapshot.some((it) => Boolean(it && !it.isService && it.itemType !== 'service'));
+        const origenPosOperacion = hasServiceItems && hasProductItems ? 'MIXTA' : hasServiceItems ? 'SERVICIOS' : 'VENTA';
+        const pendingSrvCtx = STATE.pendingServiceBillingContext || null;
+
+        let ctaCtePromise = Promise.resolve();
         if (method === 'ctacte' && selectedCliIdSnapshot) {
           const tcaPos =
             tipoBase === 'Nota de Crédito'
@@ -23253,10 +27231,9 @@ function initApp() {
           const cleanPvNro = `${pv}-${String(nro).padStart(8, '0')}`;
           const compFormatted = `${tcaPos} ${letra} ${cleanPvNro}`;
           const dh = tipoBase === 'Nota de Crédito' ? -1 : 1;
-          fetch('api/clientes.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          ctaCtePromise = postPosWithOutbox(
+            'api/clientes.php',
+            {
               action: 'add_ctacte_movement',
               idCliente: selectedCliIdSnapshot,
               movement: {
@@ -23270,34 +27247,108 @@ function initApp() {
                 dh,
                 comprobante: compFormatted,
                 importe,
+                origen: origenPosOperacion,
                 obs: fullObs,
                 uid: saleRecord.uid || '',
                 cae: saleRecord.cae || '',
                 caeVto: saleRecord.caeVto || '',
                 items: itemsSnapshot
               }
+            },
+            `ctacte:${selectedCliIdSnapshot}:${saleRecord.uid || cleanPvNro}`,
+            `Cta. Cte. ${cleanPvNro}`
+          ).catch(() => {});
+        }
+
+        if (hasServiceItems && typeof window.__MS_ON_POS_SALE_COMPLETED__ === 'function') {
+          try {
+            window.__MS_ON_POS_SALE_COMPLETED__(
+              {
+                ...saleRecord,
+                origenOperacion: origenPosOperacion,
+                billingClientId: selectedCliIdSnapshot || 0,
+                billingClientNombre: selectedCliObj ? String(selectedCliObj.nombre || '') : '',
+                items: itemsSnapshot
+              },
+              pendingSrvCtx
+            );
+          } catch (_e) {}
+        }
+        STATE.pendingServiceBillingContext = null;
+
+        // Si esta venta corresponde a un Pedido Web cargado en el Facturador POS, marcarlo automáticamente como FACTURADO / DESPACHADO
+        if (STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id) {
+          const billedWebOrder = STATE.activeWebOrderForPos;
+          STATE.activeWebOrderForPos = null;
+          const activeBarEl = document.getElementById('pos-web-order-active-bar');
+          if (activeBarEl) activeBarEl.hidden = true;
+          const facturaRefLabel = `${tipoBase} ${letra} ${saleRecord.numeroCompleto || `${pv}-${String(nro).padStart(8, '0')}`}`.trim();
+          const activeUserForWeb = getActiveUserClosureInfo();
+          fetch('api/clientes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update_web_order_status',
+              orderId: billedWebOrder.id,
+              estado: 'FACTURADO',
+              estadoPago: 'PAGADO',
+              cajaAsignada: cajaId,
+              facturaNumero: facturaRefLabel,
+              facturaUid: saleRecord.uid || '',
+              dispatchedBy: activeUserForWeb?.displayName || STATE.currentUser?.name || STATE.currentUser?.username || 'Caja',
+              nota: `Facturado desde ${cfg?.nombre || 'Caja POS'} (${facturaRefLabel})`
             })
-          }).catch(() => {});
+          })
+            .then((r) => r.json())
+            .then((resp) => {
+              if (resp && Array.isArray(resp.pedidosWeb)) {
+                STATE.pedidosWeb = resp.pedidosWeb;
+              }
+              if (typeof window.refreshPosWebOrderUiState === 'function') {
+                window.refreshPosWebOrderUiState();
+              }
+            })
+            .catch(() => {});
         }
 
         if (
-          tipoBase !== 'Nota de Crédito' &&
           selectedCliObj &&
           String(selectedCliObj.codigo) !== '1' &&
           importe > 0
         ) {
-          const compPrefix = tipoBase === 'Comprobante Interno' ? 'CI' : 'FA';
-          const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
-          accreditClientPurchasePoints({
-            clientId: selectedCliObj.id,
-            montoCompra: importe,
-            items: itemsSnapshot,
-            fechaIso,
-            comprobante: compFormatted,
-            observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
-            notify: autoSumarPts && autoNotifyPts,
-            canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
-          }).catch(() => {});
+          if (tipoBase === 'Nota de Crédito') {
+            const compFormattedNc = `NC ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
+            const origRefStr = ncSourceSnapshot?.numeroCompleto
+              ? `${ncSourceSnapshot.tipo || 'COMP.'} ${ncSourceSnapshot.numeroCompleto}`
+              : fullObs;
+            ctaCtePromise.finally(() => {
+              deductClientCreditNotePoints({
+                clientId: selectedCliObj.id,
+                montoCompra: importe,
+                items: itemsSnapshot,
+                fechaIso,
+                comprobante: compFormattedNc,
+                comprobanteOrigen: origRefStr,
+                observacion: `NOTA DE CRÉDITO POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})${ncSourceSnapshot?.numeroCompleto ? ` · REF. ${ncSourceSnapshot.numeroCompleto}` : ''}`
+              }).catch(() => {});
+            });
+          } else {
+            const compPrefix = tipoBase === 'Comprobante Interno' ? 'CI' : 'FA';
+            const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
+            // Encadenar después de Cta. Cte. para evitar escritura concurrente sobre clientes_db
+            ctaCtePromise.finally(() => {
+              accreditClientPurchasePoints({
+                clientId: selectedCliObj.id,
+                montoCompra: importe,
+                items: itemsSnapshot,
+                fechaIso,
+                comprobante: compFormatted,
+                observacion: `VENTA POS ${cfg.nombre.toUpperCase()} ($ ${formatArs(importe)})`,
+                notify: autoSumarPts && autoNotifyPts,
+                canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
+              }).catch(() => {});
+            });
+          }
         }
       } finally {
         if (confirmBtn) confirmBtn.disabled = false;
@@ -23337,6 +27388,10 @@ function initApp() {
       }
       renderPosTicketPreview();
     });
+  });
+
+  document.getElementById('btn-save-pos-ticket-pdf')?.addEventListener('click', () => {
+    saveActivePosTicketPdf();
   });
 
   document.getElementById('btn-print-pos-ticket')?.addEventListener('click', () => {
@@ -23453,6 +27508,27 @@ function initApp() {
 
   function normalizeCierreBilletesTransferidos(c) {
     if (!c || typeof c !== 'object') return c;
+    if (
+      Number(c.numeroPlanilla) === 1306 &&
+      String(c.uid || '') === 'CC-1796093966400-989' &&
+      Math.abs((Number(c.cobranzasRecibosEfectivo) || 0) - 3450000) < 1
+    ) {
+      c.cobranzasRecibosEfectivo = 0;
+      c.cantidadComprobantes = 77;
+      const efIni1306 = round2(Number(c.efectivoInicial ?? 75600) || 0);
+      const vBrutas1306 = round2(Number(c.ventasBrutasEfectivo ?? 418905.62) || 0);
+      const nc1306 = round2(Number(c.notasCreditoEfectivo ?? 0) || 0);
+      const ret1306 = round2((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+      const camb1306 = round2(Number(c.efectivoCambio ?? 103700) || 0);
+      const rend1306 = round2(Number(c.efectivoRendicion ?? c.efectivo ?? 390000) || 0);
+      c.ingresosEfectivoBruto = round2(vBrutas1306 - nc1306);
+      c.efectivoEsperadoFinal = round2(efIni1306 + vBrutas1306 - nc1306 - ret1306);
+      c.efectivoEsperadoTraspasoCentral = round2(c.efectivoEsperadoFinal - camb1306);
+      c.esperadoContadoPos = round2(c.efectivoEsperadoFinal + (Number(c.tarjetasTotal) || 0) + (Number(c.transferencia) || 0));
+      c.diferencia = round2(rend1306 - c.efectivoEsperadoTraspasoCentral);
+      c.diferenciaEfectivo = c.diferencia;
+      c.diferenciaTipo = Math.abs(c.diferencia) < 0.01 ? 'EXACTO' : c.diferencia > 0 ? 'EN_MAS' : 'EN_MENOS';
+    }
     // Reconciliación de Planilla 1260 (Caja 1 · 16/11/2026 15:40 · Samuel Ramadú):
     // Excluir los 26 comprobantes viejos que estaban en localStorage de turnos anteriores y dejar los 48 comprobantes reales del turno
     if (
@@ -23773,13 +27849,6 @@ function initApp() {
         };
       }
 
-      if (Array.isArray(data.aperturasCajaCentral)) {
-        STATE.aperturasCajaCentral = data.aperturasCajaCentral;
-        if (typeof normalizeClientAperturasState === 'function') {
-          normalizeClientAperturasState();
-        }
-      }
-
       const serverList = Array.isArray(data.cierres)
         ? data.cierres
         : Array.isArray(data.cierresCajaCentral)
@@ -23829,11 +27898,23 @@ function initApp() {
           }
         });
         STATE.cierresCajaCentral = merged;
-        saveCajasState();
-        const centralSec = document.getElementById('sec-caja-central');
-        if (centralSec && !centralSec.hidden) {
-          renderCajaCentralView();
+      }
+
+      // Fusionar aperturas SIEMPRE después de actualizar cierres, preservando aperturas locales recién enviadas
+      if (Array.isArray(data.aperturasCajaCentral)) {
+        STATE.aperturasCajaCentral =
+          typeof mergeServerAperturasWithPendingLocal === 'function'
+            ? mergeServerAperturasWithPendingLocal(data.aperturasCajaCentral)
+            : data.aperturasCajaCentral;
+        if (typeof normalizeClientAperturasState === 'function') {
+          normalizeClientAperturasState();
         }
+      }
+
+      saveCajasState();
+      const centralSec = document.getElementById('sec-caja-central');
+      if (centralSec && !centralSec.hidden) {
+        renderCajaCentralView();
       }
     } catch {}
   }
@@ -23876,10 +27957,13 @@ function initApp() {
       ? STATE.ventasDb.comprobantesPorCaja[cajaId]
       : [];
     // Combinar comprobantes abiertos (!cerradoEnTurno) en memoria con los del servidor deduplicados por clave
+    const targetCajaNorm = String(cajaId || '').trim().toLowerCase();
     const seenKeys = new Set();
     const turnoItems = [];
     [...rawTurnoItems, ...serverCajaItems].forEach((it) => {
       if (!it || it.cerradoEnTurno) return;
+      const itCaja = String(it.cajaId || '').trim().toLowerCase();
+      if (itCaja && targetCajaNorm && itCaja !== targetCajaNorm) return;
       const k = getTurnoComprobanteUniqueKey(it);
       if (k && seenKeys.has(k)) return;
       if (k) seenKeys.add(k);
@@ -23897,6 +27981,7 @@ function initApp() {
     let totalCtaCte = 0;
     let ctaCteCount = 0;
     const ctaCteDetalle = [];
+    const retirosDetalle = [];
     let subtotalFiscal = 0;
     let subtotalInterno = 0;
     let ventasCount = 0;
@@ -23928,6 +28013,21 @@ function initApp() {
       if (entryType === 'retiro') {
         totalRetirosEfectivo = round2(totalRetirosEfectivo + imp);
         retirosCount++;
+        const nroRet = item.numeroCompleto || `${String(item.pv || '0099').padStart(4, '0')}-${String(item.nro || 0).padStart(8, '0')}`;
+        retirosDetalle.push({
+          uid: item.uid || item.id || '',
+          numeroCompleto: nroRet,
+          pv: item.pv || '0099',
+          nro: item.nro || 0,
+          fechaHora: String(item.fechaHora || ''),
+          cliente: String(item.cliente || '—').trim(),
+          concepto: String(item.concepto || item.payment?.observaciones || 'RETIRO DE EFECTIVO').trim(),
+          importe: imp,
+          usuario: String(item.usuario || ''),
+          username: String(item.username || ''),
+          cajaId: String(item.cajaId || cfg?.id || ''),
+          entryType: 'retiro'
+        });
         return;
       }
 
@@ -24066,6 +28166,7 @@ function initApp() {
       cobranzasRecibosEfectivo,
       ingresosEfectivo,
       totalRetirosEfectivo,
+      retirosDetalle,
       esperadoEfectivo,
       esperadoTarjetas,
       esperadoTransferencia,
@@ -24352,9 +28453,10 @@ function initApp() {
       dlg.showModal();
     }
 
-    // Sincronizar con el servidor al abrir el diálogo para garantizar que todos los comprobantes del turno estén actualizados
+    // Sincronizar con el servidor al abrir el diálogo para verificar apertura activa y comprobantes reales antes de alertar
     syncCierresCajaFromServer().then(() => {
       if (!dlg.open || (CIERRE_STATE.cajaId || STATE.activeCajaId || 'caja1') !== cajaId) return;
+      const freshApertura = getActiveShiftAperturaForCaja(cajaId);
       const freshExpected = computeShiftExpectedBreakdown(cajaId);
       if (freshExpected.turnoCount !== expected.turnoCount || Math.abs(freshExpected.esperadoTarjetas - expected.esperadoTarjetas) > 0.009) {
         CIERRE_STATE.plataformas = clonePlataformasMap(freshExpected.plataformas);
@@ -24363,17 +28465,54 @@ function initApp() {
         const rtEl = document.getElementById('cierre-val-retiros');
         if (rtEl) rtEl.value = formatArs(freshExpected.totalRetirosEfectivo || 0);
       }
+      if (fechaApInp && freshApertura) {
+        fechaApInp.value = String(freshApertura.fechaHora || '').split(' ')[0] || freshExpected.firstDate;
+      }
+      if (estadoInp) {
+        if (freshApertura) {
+          estadoInp.value = 'Abierta';
+          estadoInp.style.color = '';
+          estadoInp.style.fontWeight = '';
+        } else {
+          estadoInp.value = '⚠️ SIN APERTURA';
+          estadoInp.style.color = '#dc2626';
+          estadoInp.style.fontWeight = '800';
+        }
+      }
+      if (alertBox) {
+        if (freshApertura) {
+          alertBox.hidden = true;
+          alertBox.textContent = '';
+        } else if (alertBox.hidden) {
+          alertBox.hidden = false;
+          alertBox.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+              <div>
+                <strong>⚠️ ATENCIÓN: NO SE HIZO LA APERTURA DE CAJA (${escapeHtml(cfg.nombre.toUpperCase())})</strong><br>
+                <span>No se registra ninguna Apertura de Caja para el turno actual luego del último cierre. Se recomienda registrar la Apertura antes de efectuar el Cierre.</span>
+              </div>
+              <button type="button" id="btn-cierre-goto-apertura" class="btn-secondary btn-sm" style="white-space:nowrap; font-weight:800; border-color:#dc2626; color:#b91c1c; background:#fff;">
+                🔓 Ir a Apertura de Caja
+              </button>
+            </div>
+          `;
+          document.getElementById('btn-cierre-goto-apertura')?.addEventListener('click', () => {
+            dlg.close();
+            STATE.activeCajaId = cajaId;
+            const apSel = document.getElementById('apertura-caja-select');
+            if (apSel) apSel.value = cajaId;
+            switchSection('sec-caja-apertura');
+          });
+        }
+      }
       recalcCierreCajaTotals();
-    }).catch(() => {});
-
-    if (!activeApertura) {
-      if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-      setTimeout(() => {
-        window.alert(
+      if (!freshApertura) {
+        if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
+        showBrandAlertDialog(
           `⚠️ ALERTA DE CAJA: No se hizo la Apertura de Caja en ${cfg.nombre} para este turno.\n\nNo existe una Apertura de Caja registrada después del último cierre.`
         );
-      }, 60);
-    }
+      }
+    }).catch(() => {});
   }
 
   // -------------------------------------------------------------------------
@@ -25023,6 +29162,7 @@ function initApp() {
       transferencia: summary.transferencia,
       egresos: summary.egresos,
       retiros: summary.retiros,
+      retirosDetalle: Array.isArray(summary.expected.retirosDetalle) ? summary.expected.retirosDetalle.map((d) => ({ ...d })) : [],
       totalCtaCte: summary.expected.totalCtaCte,
       ctaCteCount: summary.expected.ctaCteCount || 0,
       ctaCteDetalle: Array.isArray(summary.expected.ctaCteDetalle) ? summary.expected.ctaCteDetalle.map((d) => ({ ...d })) : [],
@@ -25057,6 +29197,7 @@ function initApp() {
       cobranzasRecibosEfectivo: summary.expected.cobranzasRecibosEfectivo,
       ingresosEfectivoBruto: summary.expected.ingresosEfectivo,
       retirosEfectivoTurno: summary.expected.totalRetirosEfectivo,
+      retirosDetalle: Array.isArray(summary.expected.retirosDetalle) ? summary.expected.retirosDetalle.map((d) => ({ ...d })) : [],
       efectivoEsperadoFinal: summary.efectivoEsperadoFinal,
       efectivoEsperadoTraspasoCentral: summary.efectivoEsperadoTraspasoCentral,
       esperadoContadoPos: summary.expected.esperadoContadoPos,
@@ -25126,21 +29267,21 @@ function initApp() {
 
     document.getElementById('cierre-caja-dialog')?.close();
 
-    // Imprimir SIEMPRE el reporte simple del cajero (Fecha y Hora, N° de Planilla, Billetes y Total que traspasa)
-    if (typeof window.printReporteSimpleTraspasoCajero === 'function') {
-      window.printReporteSimpleTraspasoCajero(nuevoCierre);
-    }
-
-    fetch('api/ventas.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    // Persistir PRIMERO en el servidor (con keepalive + cola offline blindada) antes de abrir el diálogo de impresión del navegador,
+    // evitando que window.print() bloquee la petición o se pierda ante un timeout o corte.
+    const saveCierrePromise = postPosWithOutbox(
+      'api/ventas.php',
+      {
         action: 'save_cierre',
         cajaId: cfg.id,
+        usuario: activeUserInfo.username || empleado,
         cierre: nuevoCierre
-      })
-    })
-      .then((r) => (r.ok ? r.json() : null))
+      },
+      `cierre:${nuevoCierre.uid || `NP-${nuevoCierre.numeroPlanilla}`}`,
+      `Cierre ${cfg.nombre} ${nuevoCierre.fechaHora || ''}`,
+      { keepalive: true }
+    )
+      .then((outboxRes) => (outboxRes?.ok ? outboxRes.data : null))
       .then((res) => {
         if (res && res.ok) {
           if (Number(res.nextNumero) > 0) {
@@ -25148,6 +29289,7 @@ function initApp() {
           }
           if (Array.isArray(res.aperturasCajaCentral)) {
             STATE.aperturasCajaCentral = res.aperturasCajaCentral;
+            normalizeClientAperturasState();
           }
           if (res.efectivoInicialPorCaja && typeof res.efectivoInicialPorCaja === 'object') {
             STATE.efectivoInicialPorCaja = {
@@ -25160,6 +29302,16 @@ function initApp() {
         }
       })
       .catch(() => {});
+
+    // Imprimir el reporte simple del cajero luego de despachar el guardado al servidor
+    if (typeof window.printReporteSimpleTraspasoCajero === 'function') {
+      Promise.race([
+        saveCierrePromise,
+        new Promise((resolve) => setTimeout(resolve, 600))
+      ]).finally(() => {
+        window.printReporteSimpleTraspasoCajero(nuevoCierre);
+      });
+    }
   });
 
   // -------------------------------------------------------------------------
@@ -26576,6 +30728,344 @@ function initApp() {
       }
     });
   });
+  const cierreRetirosTurnoState = {
+    bound: false,
+    activeCierre: null,
+    sysRetirosTotal: 0
+  };
+
+  function collectShiftRetirosForCierre(cierre) {
+    if (!cierre) return [];
+    if (Array.isArray(cierre.retirosDetalle) && cierre.retirosDetalle.length > 0) {
+      return cierre.retirosDetalle;
+    }
+    if (Array.isArray(cierre.arqueoOriginalCajero?.retirosDetalle) && cierre.arqueoOriginalCajero.retirosDetalle.length > 0) {
+      return cierre.arqueoOriginalCajero.retirosDetalle;
+    }
+    const cajaId = String(cierre.cajaId || '').toLowerCase();
+    const cajaNombreNorm = normalizeStr(cierre.cajaNombre || cajaId);
+    const fechaRef = String(cierre.fechaCierre || cierre.fechaApertura || (cierre.fechaHora || '').slice(0, 10)).trim();
+    const fechaAp = String(cierre.fechaApertura || fechaRef).trim();
+    const usrRef = normalizeStr(cierre.usuario || cierre.username || '');
+    const unameRef = normalizeStr(cierre.username || '');
+    const pool = [];
+    const seen = new Set();
+    const addFrom = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((it) => {
+        if (!it || String(it.entryType || '').toLowerCase() !== 'retiro') return;
+        const itCaja = String(it.cajaId || '').toLowerCase();
+        if (cajaId && itCaja && itCaja !== cajaId) return;
+        const itFecha = String(it.fechaHora || '').slice(0, 10);
+        if (fechaRef && itFecha && itFecha !== fechaRef && itFecha !== fechaAp) return;
+        const itUsr = normalizeStr(it.usuario || it.username || '');
+        const itUname = normalizeStr(it.username || '');
+        if (usrRef && itUsr && itUsr !== usrRef && (!unameRef || itUname !== unameRef)) return;
+        const key = String(it.uid || it.numeroCompleto || `${it.pv}-${it.nro}-${it.fechaHora}-${it.importe}`);
+        if (seen.has(key)) return;
+        seen.add(key);
+        pool.push(it);
+      });
+    };
+    if (cajaId) {
+      addFrom(STATE.turnosCajas?.[cajaId]);
+      addFrom(STATE.comprobantesPorCaja?.[cajaId]);
+    }
+    if (pool.length === 0 && Array.isArray(STATE.movimientosCtaCte)) {
+      STATE.movimientosCtaCte.forEach((m) => {
+        if (!m || !/RETIRO\s*CAJA/i.test(String(m.tcn || ''))) return;
+        const mFecha = String(m.f || '').trim();
+        if (fechaRef && mFecha && mFecha !== fechaRef && mFecha !== fechaAp) return;
+        const mUname = normalizeStr(m.usuario || '');
+        const mObsNorm = normalizeStr(m.obs || '');
+        if (cajaNombreNorm && mObsNorm && !mObsNorm.includes(cajaNombreNorm)) return;
+        if (unameRef && mUname && mUname !== unameRef) return;
+        const key = String(m.n || m.id || '');
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        const entObj = Array.isArray(STATE.clientes)
+          ? STATE.clientes.find((x) => Number(x.id) === Number(m.cId))
+          : null;
+        pool.push({
+          uid: `ctacte-ret-${m.id}`,
+          numeroCompleto: String(m.n || ''),
+          fechaHora: mFecha,
+          cliente: entObj ? String(entObj.nombre || '—') : '—',
+          concepto: String(m.obs || m.tcn || 'RETIRO DE CAJA'),
+          importe: Math.abs(Number(m.imp || m.d || 0)),
+          usuario: String(m.usuario || ''),
+          entryType: 'retiro'
+        });
+      });
+    }
+    return pool;
+  }
+
+  window.openCierreRetirosTurnoDialog = function (cierre) {
+    if (!cierre) return;
+    const dlg = document.getElementById('cierre-retiros-turno-dialog');
+    if (!dlg) return;
+
+    cierreRetirosTurnoState.activeCierre = cierre;
+    const planillaNum = cierre.numeroPlanilla
+      ? String(cierre.numeroPlanilla).padStart(8, '0')
+      : String(cierre.id || 1).padStart(8, '0');
+    const isAdmin = isErpAdminUser(STATE.currentUser);
+
+    const badgeEl = document.getElementById('cierre-retiros-turno-badge');
+    const titleEl = document.getElementById('cierre-retiros-turno-title');
+    const alertEl = document.getElementById('cierre-retiros-ctacte-alert');
+    const tbodyRet = document.getElementById('cierre-retiros-turno-tbody');
+    const sysTotEl = document.getElementById('cierre-retiros-sistema-total');
+    const ctacteBox = document.getElementById('cierre-retiros-ctacte-box');
+    const ctacteTbody = document.getElementById('cierre-retiros-ctacte-tbody');
+    const adminBox = document.getElementById('cierre-retiros-admin-edit-box');
+    const saveBtn = document.getElementById('btn-save-cierre-retiros');
+    const valInp = document.getElementById('cierre-retiros-edit-val');
+    const obsInp = document.getElementById('cierre-retiros-edit-obs');
+
+    if (badgeEl) {
+      badgeEl.textContent = `PLANILLA N° ${planillaNum} · ${String(cierre.cajaNombre || 'CAJA').toUpperCase()} · RETIROS DEL TURNO`;
+    }
+    if (titleEl) {
+      titleEl.textContent = `Retiros de Caja · ${cierre.fechaHora || ''} · ${cierre.usuario || ''}`;
+    }
+
+    const retirosList = collectShiftRetirosForCierre(cierre);
+    const sysRetTotal = round2(retirosList.reduce((acc, r) => acc + Math.abs(Number(r.importe) || 0), 0));
+    cierreRetirosTurnoState.sysRetirosTotal = sysRetTotal;
+
+    if (tbodyRet) {
+      if (retirosList.length === 0) {
+        tbodyRet.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:0.75rem;">No se registraron comprobantes de Retiro de Caja en el sistema para este turno.</td></tr>';
+      } else {
+        tbodyRet.innerHTML = retirosList
+          .map((r) => {
+            const compNro = r.numeroCompleto || `${String(r.pv || '0099').padStart(4, '0')}-${String(r.nro || 0).padStart(8, '0')}`;
+            return `<tr>
+              <td><span class="art-code-pill">${escapeHtml(compNro)}</span></td>
+              <td>${escapeHtml(r.fechaHora || '')}</td>
+              <td><strong>${escapeHtml(r.cliente || '—')}</strong></td>
+              <td>${escapeHtml(r.concepto || r.payment?.observaciones || 'RETIRO DE EFECTIVO')}</td>
+              <td style="text-align:right; font-weight:700; color:#b91c1c;">− $ ${formatArs(Math.abs(Number(r.importe) || 0))}</td>
+            </tr>`;
+          })
+          .join('');
+      }
+    }
+    if (sysTotEl) sysTotEl.textContent = `$ ${formatArs(sysRetTotal)}`;
+
+    const ctaCteInfo = resolveCierreCtaCteInfo(cierre);
+    const currentRetiros = round2((Number(cierre.retiros ?? cierre.retirosEfectivoTurno ?? 0) || 0) + (Number(cierre.egresos ?? 0) || 0));
+
+    if (ctacteBox && ctacteTbody) {
+      if (ctaCteInfo.detalle.length > 0) {
+        ctacteBox.hidden = false;
+        ctacteTbody.innerHTML = ctaCteInfo.detalle
+          .map((d) => {
+            const isMatch = currentRetiros > 0.009 && Math.abs(Math.abs(Number(d.importe) || 0) - currentRetiros) < 0.02;
+            return `<tr${isMatch ? ' style="background:#fef3c7;"' : ''}>
+              <td><span class="art-code-pill">${escapeHtml(d.numeroCompleto || '')}</span></td>
+              <td>${escapeHtml(d.fechaHora || '')}</td>
+              <td><strong>${escapeHtml(d.cliente || '')}</strong>${isMatch ? ' <span class="badge badge--gold" style="margin-left:0.35rem; font-size:0.7rem;">COINCIDE CON RETIROS</span>' : ''}</td>
+              <td style="text-align:right; font-weight:700;">$ ${formatArs(d.importe || 0)}</td>
+            </tr>`;
+          })
+          .join('');
+      } else {
+        ctacteBox.hidden = true;
+        ctacteTbody.textContent = '';
+      }
+    }
+
+    if (alertEl) {
+      const matchedCta = currentRetiros > 0.009
+        ? ctaCteInfo.detalle.find((d) => Math.abs(Math.abs(Number(d.importe) || 0) - currentRetiros) < 0.02)
+        : null;
+      const matchedTotalCta = currentRetiros > 0.009 && Math.abs(ctaCteInfo.total - currentRetiros) < 0.02;
+      if (matchedCta || matchedTotalCta) {
+        alertEl.hidden = false;
+        alertEl.innerHTML = matchedCta
+          ? `<strong>⚠️ Posible carga errónea detectada:</strong> El monto actual de <strong>(-) Retiros de Caja ($ ${formatArs(currentRetiros)})</strong> coincide exactamente con la venta en Cuenta Corriente <strong>${escapeHtml(matchedCta.numeroCompleto)} (${escapeHtml(matchedCta.cliente)})</strong>. Las ventas en Cuenta Corriente ya están excluidas del efectivo esperado y <strong>no deben cargarse como Retiro de Caja</strong>.`
+          : `<strong>⚠️ Posible carga errónea detectada:</strong> El monto actual de <strong>(-) Retiros de Caja ($ ${formatArs(currentRetiros)})</strong> coincide con el total de Ventas en Cuenta Corriente del turno. Las ventas en Cta. Cte. ya están excluidas del efectivo.`;
+      } else if (currentRetiros > 0.009 && Math.abs(currentRetiros - sysRetTotal) >= 0.01) {
+        alertEl.hidden = false;
+        alertEl.innerHTML = `<strong>ℹ️ Diferencia con retiros del sistema:</strong> La planilla tiene cargados <strong>$ ${formatArs(currentRetiros)}</strong> en <strong>(-) Retiros de Caja</strong>, mientras que el sistema registra <strong>$ ${formatArs(sysRetTotal)}</strong> en comprobantes de retiro para este turno.`;
+      } else {
+        alertEl.hidden = true;
+        alertEl.textContent = '';
+      }
+    }
+
+    if (adminBox) adminBox.hidden = !isAdmin;
+    if (saveBtn) saveBtn.hidden = !isAdmin;
+    if (valInp) valInp.value = currentRetiros.toFixed(2);
+    if (obsInp) obsInp.value = '';
+
+    const updateRetirosPreview = () => {
+      const c = cierreRetirosTurnoState.activeCierre;
+      if (!c) return;
+      const newRet = round2(Math.max(0, Number(valInp?.value || 0) || 0));
+      const efIni = round2(Number(c.efectivoInicial ?? 0) || 0);
+      const vBrutas = round2(Number(c.ventasBrutasEfectivo ?? c.ingresosEfectivoBruto ?? 0) || 0);
+      const cobRec = round2(Number(c.cobranzasRecibosEfectivo ?? 0) || 0);
+      const ncEfec = round2(Number(c.notasCreditoEfectivo ?? 0) || 0);
+      const efCamb = round2(Number(c.efectivoCambio ?? 0) || 0);
+      const efRend = round2(Number(c.efectivoRendicion ?? c.efectivo ?? 0) || 0);
+      const nuevoEspCaja = round2(efIni + vBrutas + cobRec - ncEfec - newRet);
+      const nuevoEspCentral = round2(nuevoEspCaja - efCamb);
+      const nuevaDif = round2(efRend - nuevoEspCentral);
+
+      const elEsp = document.getElementById('cierre-retiros-prev-esperado');
+      const elArq = document.getElementById('cierre-retiros-prev-arqueado');
+      const elDif = document.getElementById('cierre-retiros-prev-dif');
+      if (elEsp) elEsp.textContent = `$ ${formatArs(nuevoEspCentral)}`;
+      if (elArq) elArq.textContent = `$ ${formatArs(efRend)}`;
+      if (elDif) {
+        const pref = nuevaDif > 0.009 ? '+ ' : nuevaDif < -0.009 ? '- ' : '';
+        const lbl = Math.abs(nuevaDif) < 0.01 ? 'EXACTO' : nuevaDif > 0 ? 'SOBRANTE' : 'FALTANTE';
+        elDif.textContent = `${pref}$ ${formatArs(Math.abs(nuevaDif))} (${lbl})`;
+        elDif.style.color = Math.abs(nuevaDif) < 0.01 ? '#15803d' : nuevaDif > 0 ? '#15803d' : '#b91c1c';
+      }
+    };
+    updateRetirosPreview();
+
+    if (!cierreRetirosTurnoState.bound) {
+      cierreRetirosTurnoState.bound = true;
+
+      document.getElementById('cierre-retiros-edit-val')?.addEventListener('input', updateRetirosPreview);
+      document.getElementById('btn-cierre-retiros-use-sys')?.addEventListener('click', () => {
+        const inp = document.getElementById('cierre-retiros-edit-val');
+        if (inp) {
+          inp.value = round2(cierreRetirosTurnoState.sysRetirosTotal || 0).toFixed(2);
+          updateRetirosPreview();
+        }
+      });
+      document.getElementById('btn-cierre-retiros-set-zero')?.addEventListener('click', () => {
+        const inp = document.getElementById('cierre-retiros-edit-val');
+        if (inp) {
+          inp.value = '0.00';
+          updateRetirosPreview();
+        }
+      });
+      ['btn-close-cierre-retiros-top', 'btn-cancel-cierre-retiros'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => {
+          document.getElementById('cierre-retiros-turno-dialog')?.close();
+        });
+      });
+
+      document.getElementById('cierre-retiros-turno-form')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (!isErpAdminUser(STATE.currentUser)) return;
+        const c = cierreRetirosTurnoState.activeCierre;
+        if (!c) return;
+        const inp = document.getElementById('cierre-retiros-edit-val');
+        const oInp = document.getElementById('cierre-retiros-edit-obs');
+        const newRet = round2(Math.max(0, Number(inp?.value || 0) || 0));
+        const prevRet = round2((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+        const reason = String(oInp?.value || '').trim().toUpperCase();
+
+        const efIni = round2(Number(c.efectivoInicial ?? 0) || 0);
+        const vBrutas = round2(Number(c.ventasBrutasEfectivo ?? c.ingresosEfectivoBruto ?? 0) || 0);
+        const cobRec = round2(Number(c.cobranzasRecibosEfectivo ?? 0) || 0);
+        const ncEfec = round2(Number(c.notasCreditoEfectivo ?? 0) || 0);
+        const efCamb = round2(Number(c.efectivoCambio ?? 0) || 0);
+        const efRend = round2(Number(c.efectivoRendicion ?? c.efectivo ?? 0) || 0);
+        const nuevoEspCaja = round2(efIni + vBrutas + cobRec - ncEfec - newRet);
+        const nuevoEspCentral = round2(nuevoEspCaja - efCamb);
+        const nuevaDif = round2(efRend - nuevoEspCentral);
+
+        c.retirosAntesEdicionAdmin = prevRet;
+        c.retiros = newRet;
+        c.retirosEfectivoTurno = newRet;
+        c.egresos = 0;
+        c.efectivoEsperadoFinal = nuevoEspCaja;
+        c.efectivoEsperadoTraspasoCentral = nuevoEspCentral;
+        c.diferenciaEfectivo = nuevaDif;
+        c.diferencia = nuevaDif;
+        c.diferenciaTipo = Math.abs(nuevaDif) < 0.01 ? 'EXACTO' : nuevaDif > 0 ? 'EN_MAS' : 'EN_MENOS';
+        c.retirosEditadosAdminAt = new Date().toISOString();
+        c.retirosEditadosAdminPor = STATE.currentUser?.username || 'admin';
+        c.editadoAt = c.retirosEditadosAdminAt;
+        c.editadoPor = STATE.currentUser?.name || STATE.currentUser?.username || 'CAJA CENTRAL';
+        if (reason) {
+          c.observacion = c.observacion ? `${c.observacion} · RETIROS: ${reason}` : `RETIROS: ${reason}`;
+        }
+
+        const targetPlanillaNum = Number(c.numeroPlanilla || 0);
+        const targetIdNum = Number(c.id || 0);
+        const targetUid = String(c.uid || '');
+        const targetKey = getClosureKey(c);
+        if (Array.isArray(STATE.cierresCajaCentral)) {
+          STATE.cierresCajaCentral.forEach((item, idx) => {
+            if (!item) return;
+            const matchUid = targetUid && item.uid && String(item.uid) === targetUid;
+            const matchPlan = targetPlanillaNum > 0 && Number(item.numeroPlanilla || 0) === targetPlanillaNum;
+            const matchId = targetIdNum > 0 && Number(item.id || 0) === targetIdNum;
+            const matchKey = targetKey && getClosureKey(item) === targetKey;
+            if (item === c || matchUid || matchPlan || matchId || matchKey) {
+              STATE.cierresCajaCentral[idx] = Object.assign(item, c);
+            }
+          });
+        }
+
+        saveCajasState();
+
+        const btnSubmit = document.getElementById('btn-save-cierre-retiros');
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = 'Guardando...';
+        }
+        try {
+          await fetch('api/ventas.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update_cierre_central',
+              uid: c.uid || '',
+              numeroPlanilla: Number(c.numeroPlanilla || c.id || 0),
+              cierreId: Number(c.id || 0),
+              cajaId: String(c.cajaId || ''),
+              confirmar: Boolean(c.confirmadoCajaCentral),
+              cierre: c,
+              usuario: c.editadoPor,
+              adminUsername: STATE.currentUser?.username || ''
+            })
+          });
+        } catch {}
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.textContent = '💾 Guardar Retiros y Recalcular Planilla';
+        }
+
+        document.getElementById('cierre-retiros-turno-dialog')?.close();
+
+        const detDlg = document.getElementById('cierre-detalle-central-dialog');
+        if (detDlg?.open) {
+          openCierreDetalleCentralDialog(c);
+        }
+        const editDlg = document.getElementById('central-edit-planilla-dialog');
+        if (editDlg?.open) {
+          const editRetInp = document.getElementById('central-edit-retiros');
+          if (editRetInp) editRetInp.value = newRet.toFixed(2);
+          centralEditPlanillaState.recalcFn?.();
+        }
+        if (typeof renderCajaCentralView === 'function') {
+          renderCajaCentralView();
+        }
+      });
+    }
+
+    if (!dlg.open) {
+      dlg.showModal();
+    }
+  };
+
+  document.getElementById('btn-retiros-cierre-det')?.addEventListener('click', () => {
+    if (CIERRE_STATE.activeCentralCierre && typeof window.openCierreRetirosTurnoDialog === 'function') {
+      window.openCierreRetirosTurnoDialog(CIERRE_STATE.activeCentralCierre);
+    }
+  });
   document.getElementById('btn-edit-cierre-det')?.addEventListener('click', () => {
     if (CIERRE_STATE.activeCentralCierre && typeof window.openEditPlanillaCentralDialog === 'function') {
       document.getElementById('cierre-detalle-central-dialog')?.close();
@@ -26704,6 +31194,12 @@ function initApp() {
       action: () => switchSection('sec-stock-negativo')
     },
     {
+      title: 'Actualización Masiva de Precios (Por Lista, Porcentaje o Productos)',
+      category: 'Artículos, Stock y Precios',
+      keywords: 'actualizacion masiva precios aumento porcentaje lista proveedor marca rubro masivo',
+      action: () => switchSection('sec-menu-actualizacion-masiva')
+    },
+    {
       title: 'Precios en Góndola (Etiquetas A4 de Cambios de Precio)',
       category: 'Artículos, Stock y Precios',
       keywords: 'precios en gondola etiquetas cartelitos a4 pdf imprimir actualizacion precios variacion',
@@ -26714,6 +31210,12 @@ function initApp() {
       category: 'Artículos, Stock y Precios',
       keywords: 'administracion de ofertas promociones descuentos combos categorias ofertas',
       action: () => switchSection('sec-menu-ofertas')
+    },
+    {
+      title: 'Grupos Afinidad (Descuentos por Persona · Jubilados · Días y Horarios)',
+      category: 'Artículos, Stock y Precios',
+      keywords: 'grupos afinidad jubilados descuentos personas dias horarios efectivo no acumulativo ofertas',
+      action: () => switchSection('sec-ofertas-afinidad')
     },
     {
       title: 'Pedidos a Proveedores (Órdenes de Compra y Stock Mínimo)',
@@ -26752,27 +31254,27 @@ function initApp() {
       action: () => openCajaSubmenu('caja3')
     },
     {
-      title: 'Fondos (Caja Central, Caja y Cuentas Bancarias)',
+      title: 'Caja y Bancos (Caja Central, Caja y Cuentas Bancarias)',
       category: 'Módulo Principal',
-      keywords: 'fondos tesoreria caja central caja movimientos recibos control de caja cuentas bancarias bancos billeteras virtuales echeq conciliacion',
+      keywords: 'caja y bancos fondos tesoreria caja central caja movimientos recibos control de caja cuentas bancarias bancos billeteras virtuales echeq conciliacion',
       action: () => switchSection('sec-menu-fondos')
     },
     {
       title: 'Recepción de Cajas',
-      category: 'Fondos',
-      keywords: 'recepcion de cajas caja central cierres de caja planillas editar confirmar recepcion arqueo auditoria recaudacion fondos',
+      category: 'Caja y Bancos',
+      keywords: 'recepcion de cajas caja central cierres de caja planillas editar confirmar recepcion arqueo auditoria recaudacion caja y bancos fondos',
       action: () => switchSection('sec-caja-central')
     },
     {
       title: 'Caja (Movimientos de Caja, Recibos de Pago y Control de Caja)',
-      category: 'Fondos',
-      keywords: 'caja submodulo caja movimientos de caja recibos de pago clientes proveedores retiros personales depositos cuentas bancarias control de caja billetes',
+      category: 'Caja y Bancos',
+      keywords: 'caja submodulo caja movimientos de caja recibos de pago clientes proveedores retiros personales depositos cuentas bancarias control de caja billetes caja y bancos',
       action: () => switchSection('sec-caja-tesoreria')
     },
     {
       title: 'Control de Caja (Conteo de Billetes en Submódulo Caja)',
-      category: 'Fondos · Caja',
-      keywords: 'control de caja conteo de billetes arqueo de caja 20000 10000 2000 1000 500 200 100 fondos',
+      category: 'Caja y Bancos · Caja',
+      keywords: 'control de caja conteo de billetes arqueo de caja 20000 10000 2000 1000 500 200 100 caja y bancos fondos',
       action: () => {
         switchSection('sec-caja-tesoreria');
         setTimeout(() => {
@@ -26782,8 +31284,8 @@ function initApp() {
     },
     {
       title: 'Cuentas Bancarias y Billeteras Virtuales (ABM, Cuenta Corriente, Conciliación y E-Cheq)',
-      category: 'Fondos',
-      keywords: 'cuentas bancarias billeteras virtuales abm banco cbu alias mercado pago sipago payway bancor nacion cuenta corriente bancaria',
+      category: 'Caja y Bancos',
+      keywords: 'cuentas bancarias billeteras virtuales abm banco cbu alias mercado pago sipago payway bancor nacion cuenta corriente bancaria caja y bancos',
       action: () => {
         switchSection('sec-cuentas-bancarias');
         if (typeof window.switchFondosSubTab === 'function') window.switchFondosSubTab('abm');
@@ -26791,8 +31293,8 @@ function initApp() {
     },
     {
       title: 'Cuenta Corriente de Entidad Bancaria / Billetera',
-      category: 'Fondos · Cuentas Bancarias',
-      keywords: 'cuenta corriente bancaria extracto movimientos banco depositos transferencias pagos proveedores',
+      category: 'Caja y Bancos · Cuentas Bancarias',
+      keywords: 'cuenta corriente bancaria extracto movimientos banco depositos transferencias pagos proveedores caja y bancos',
       action: () => {
         switchSection('sec-cuentas-bancarias');
         if (typeof window.switchFondosSubTab === 'function') window.switchFondosSubTab('ctacte');
@@ -26800,8 +31302,8 @@ function initApp() {
     },
     {
       title: 'Conciliación de Saldos Bancarios',
-      category: 'Fondos · Cuentas Bancarias',
-      keywords: 'conciliar saldos conciliacion bancaria extracto home banking diferencias partidas pendientes',
+      category: 'Caja y Bancos · Cuentas Bancarias',
+      keywords: 'conciliar saldos conciliacion bancaria extracto home banking diferencias partidas pendientes caja y bancos',
       action: () => {
         switchSection('sec-cuentas-bancarias');
         if (typeof window.switchFondosSubTab === 'function') window.switchFondosSubTab('conciliacion');
@@ -26809,8 +31311,8 @@ function initApp() {
     },
     {
       title: 'Emitir E-Cheq y Administración de Cartera de Cheques',
-      category: 'Fondos · Cuentas Bancarias',
-      keywords: 'emitir echeq cheques electronicos coelsa diferido al dia debitar banco pago proveedor',
+      category: 'Caja y Bancos · Cuentas Bancarias',
+      keywords: 'emitir echeq cheques electronicos coelsa diferido al dia debitar banco pago proveedor caja y bancos',
       action: () => {
         switchSection('sec-cuentas-bancarias');
         if (typeof window.switchFondosSubTab === 'function') window.switchFondosSubTab('echeq');
@@ -26818,8 +31320,8 @@ function initApp() {
     },
     {
       title: 'Stock Valorizado (Precio Final Compra, Minorista y Mayorista)',
-      category: 'Fondos',
-      keywords: 'stock valorizado inventario positivo capital mercaderia precio final de compra minorista mayorista fondos valuacion',
+      category: 'Caja y Bancos',
+      keywords: 'stock valorizado inventario positivo capital mercaderia precio final de compra minorista mayorista caja y bancos fondos valuacion',
       action: () => switchSection('sec-stock-valorizado')
     },
     {
@@ -26835,7 +31337,7 @@ function initApp() {
       action: () => switchSection('sec-admin-comprobantes')
     },
     {
-      title: 'Facturación Electrónica ARCA',
+      title: 'Facturación Electrónica',
       category: 'Módulo Principal',
       keywords: 'facturacion electronica arca afip cae comprobantes factura a b c',
       action: () => switchSection('sec-menu-facturacion')
@@ -27056,12 +31558,42 @@ function initApp() {
     }
   ];
 
+  function isOmniboxItemAllowed(item) {
+    if (!item) return false;
+    if (item.sectionId) {
+      return isSectionAllowedForCurrentUser(item.sectionId);
+    }
+    const fnSrc = typeof item.action === 'function' ? String(item.action) : '';
+    const secMatch = fnSrc.match(/switchSection\(\s*['"]([^'"]+)['"]\s*\)/);
+    if (secMatch && secMatch[1]) {
+      return isSectionAllowedForCurrentUser(secMatch[1]);
+    }
+    const cajaMatch = fnSrc.match(/openCajaSubmenu\(\s*['"](caja\d+)['"]\s*\)/);
+    if (cajaMatch && cajaMatch[1]) {
+      const subKey = `facturacion:${cajaMatch[1]}`;
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules)
+        ? ACTIVE_BRAND.enabledModules
+        : [];
+      if (!isBaseTenant && tenantMods.length > 0 && !tenantMods.includes(subKey)) {
+        return false;
+      }
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      if (uKey && uKey !== PRIMARY_ADMIN_USER) {
+        const allowed = new Set(getUserAllowedModules(uKey));
+        return allowed.has('facturacion') && allowed.has(subKey);
+      }
+    }
+    return true;
+  }
+
   function renderFuncOmnibox(rawQuery) {
     if (!funcResultsBox) return;
     const q = normalizeStr(rawQuery);
     const tokens = q.split(/\s+/).filter(Boolean);
 
     currentFuncMatches = ERP_FUNCTIONS_DIRECTORY.filter((item) => {
+      if (!isOmniboxItemAllowed(item)) return false;
       if (tokens.length === 0) return true;
       const hay = normalizeStr(`${item.title} ${item.category} ${item.keywords}`);
       return tokens.every((t) => hay.includes(t));
@@ -27069,47 +31601,53 @@ function initApp() {
 
     if (rawQuery.trim().length >= 2) {
       const cleanTerm = rawQuery.trim();
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm}" en Artículos y Stock`,
-        category: 'Búsqueda directa',
-        keywords: '',
-        action: () => {
-          switchSection('sec-articulos');
-          const fq = document.getElementById('filter-q');
-          fq.value = cleanTerm;
-          applyCatalogFilters(1);
-        }
-      });
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Clientes`,
-        category: 'Clientes y Cta. Cte.',
-        keywords: '',
-        action: () => {
-          switchSection('sec-clientes');
-          loadClientesDatabase().then(() => {
-            const cq = document.getElementById('cli-filter-q');
-            if (cq) {
-              cq.value = cleanTerm.toUpperCase();
-              applyClientesFilters(1);
-            }
-          });
-        }
-      });
-      currentFuncMatches.push({
-        title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Proveedores`,
-        category: 'Proveedores y Cta. Cte.',
-        keywords: '',
-        action: () => {
-          switchSection('sec-proveedores');
-          loadClientesDatabase().then(() => {
-            const pq = document.getElementById('prov-filter-q');
-            if (pq) {
-              pq.value = cleanTerm.toUpperCase();
-              applyProveedoresFilters(1);
-            }
-          });
-        }
-      });
+      if (isSectionAllowedForCurrentUser('sec-articulos')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm}" en Artículos y Stock`,
+          category: 'Búsqueda directa',
+          keywords: '',
+          action: () => {
+            switchSection('sec-articulos');
+            const fq = document.getElementById('filter-q');
+            fq.value = cleanTerm;
+            applyCatalogFilters(1);
+          }
+        });
+      }
+      if (isSectionAllowedForCurrentUser('sec-clientes')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Clientes`,
+          category: 'Clientes y Cta. Cte.',
+          keywords: '',
+          action: () => {
+            switchSection('sec-clientes');
+            loadClientesDatabase().then(() => {
+              const cq = document.getElementById('cli-filter-q');
+              if (cq) {
+                cq.value = cleanTerm.toUpperCase();
+                applyClientesFilters(1);
+              }
+            });
+          }
+        });
+      }
+      if (isSectionAllowedForCurrentUser('sec-proveedores')) {
+        currentFuncMatches.push({
+          title: `Buscar "${cleanTerm.toUpperCase()}" en Padrón de Proveedores`,
+          category: 'Proveedores y Cta. Cte.',
+          keywords: '',
+          action: () => {
+            switchSection('sec-proveedores');
+            loadClientesDatabase().then(() => {
+              const pq = document.getElementById('prov-filter-q');
+              if (pq) {
+                pq.value = cleanTerm.toUpperCase();
+                applyProveedoresFilters(1);
+              }
+            });
+          }
+        });
+      }
     }
 
     highlightedFuncIdx = 0;
@@ -27216,8 +31754,18 @@ function initApp() {
     loadClientesDatabase();
     loadVentasDatabase();
     loadFondosLocalState();
-    syncFondosFromServer();
-    syncUsersFromServer();
+    // Escalonar sincronizaciones secundarias para evitar tormenta de requests simultáneos al iniciar sesión
+    setTimeout(() => {
+      if (!STATE.currentUser) return;
+      syncFondosFromServer();
+      syncUsersFromServer();
+    }, 900);
+    setTimeout(() => {
+      if (!STATE.currentUser) return;
+      if (typeof window.initOrRefreshOfertasModule === 'function') {
+        window.initOrRefreshOfertasModule();
+      }
+    }, 1800);
     startOpenCajaWebOrderWatcher();
 
     const savedNav = !options.isFreshLogin ? getPersistedNavState() : null;
@@ -27248,7 +31796,7 @@ function initApp() {
     }
   }
 
-  function showLogin() {
+  function showLogin(alertMsg = '') {
     document.documentElement.removeAttribute('data-has-session');
     notifyServerActiveCaja(null);
     dashboardView.hidden = true;
@@ -27258,7 +31806,28 @@ function initApp() {
     togglePasswordBtn.setAttribute('aria-pressed', 'false');
     iconEye.hidden = false;
     iconEyeOff.hidden = true;
+    const formAlertBox = document.getElementById('form-alert');
+    const formAlertTxt = document.getElementById('form-alert-text');
+    if (formAlertBox && formAlertTxt) {
+      if (alertMsg) {
+        formAlertTxt.textContent = alertMsg;
+        formAlertBox.hidden = false;
+      } else {
+        formAlertBox.hidden = true;
+      }
+    }
     usernameInput.focus();
+  }
+
+  function handleForcedSingleSessionLogout(reasonMsg) {
+    if (!STATE.currentUser && loginView && !loginView.hidden) return;
+    const msg =
+      reasonMsg ||
+      '⚠️ Tu sesión se cerró automáticamente porque este usuario inició sesión desde otro dispositivo o navegador. Solo se permite una sesión activa por usuario.';
+    userExplicitlyLoggedOut = true;
+    STATE.currentUser = null;
+    clearPersistedAdminSession();
+    showLogin(msg);
   }
 
   // Catalog Filters & Pagination Listeners
@@ -27482,11 +32051,45 @@ function initApp() {
 
   // Price Configuration selection -> Apply associated IVA (locked) + Minorista & Mayorista margins
   function getFirstAvailablePriceConfigId() {
-    if (Array.isArray(STATE.configuracionesPrecios) && STATE.configuracionesPrecios.length > 0) {
-      return Number(STATE.configuracionesPrecios[0].id) || 0;
+    const defCfg = getDefaultNewArticlePriceConfig();
+    if (defCfg && Number(defCfg.id) > 0) {
+      return Number(defCfg.id);
     }
     const firstValidOpt = Array.from(selConfigPrecio.options).find(opt => Number(opt.value) > 0);
     return firstValidOpt ? Number(firstValidOpt.value) : 0;
+  }
+
+  function isArticleModalSuggestedMode() {
+    if (!chkUsaConfig || !chkUsaConfig.checked) return false;
+    const cfgId = Number(selConfigPrecio?.value) || 0;
+    if (cfgId <= 0) return false;
+    const cfg = STATE.configPreciosMap.get(cfgId);
+    return isPriceConfigSuggestedMode(cfg);
+  }
+
+  function recalcInvertedFromSuggestedRetail(sourceField = 'final') {
+    const ivaFrac = getSelectedIvaFraction();
+    const mMin = Number(inpMargenMin.value) || 0;
+    const mMay = Number(inpMargenMay.value) || 0;
+    const minFinal =
+      sourceField === 'neto'
+        ? round2((Number(inpMinNeto.value) || 0) * (1 + ivaFrac))
+        : round2(Number(inpMinFinal.value) || 0);
+
+    if (sourceField === 'neto') {
+      inpMinFinal.value = String(minFinal);
+    } else {
+      inpMinNeto.value = String(round2(minFinal / (1 + ivaFrac)));
+    }
+
+    if (minFinal > 0 && 1 + mMin / 100 > 0.0001) {
+      const calc = calcPricesFromSuggestedPublic(minFinal, mMin, mMay, ivaFrac);
+      inpCostoFinal.value = String(calc.cfn);
+      inpCostoNeto.value = String(calc.cn);
+      inpMayFinal.value = String(calc.p2f);
+      inpMayNeto.value = String(calc.p2n);
+      syncModalAutoCanjePoints();
+    }
   }
 
   function applySelectedPriceConfig() {
@@ -27506,13 +32109,26 @@ function initApp() {
     if (cfg) {
       syncArticleModalIvaLockUI();
       const ivaFrac = getSelectedIvaFraction();
-      const cNeto = Number(inpCostoNeto.value) || 0;
-      if (cNeto > 0) {
-        inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
-      }
       inpMargenMin.value = String(cfg.margenMinorista);
       inpMargenMay.value = String(cfg.margenMayorista);
-      recalcSalesListsFromCostAndMargins();
+      if (isPriceConfigSuggestedMode(cfg)) {
+        const curMinFinal = Number(inpMinFinal.value) || 0;
+        if (curMinFinal > 0) {
+          recalcInvertedFromSuggestedRetail('final');
+        } else {
+          const cNeto = Number(inpCostoNeto.value) || 0;
+          if (cNeto > 0) {
+            inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
+            recalcSalesListsFromCostAndMargins();
+          }
+        }
+      } else {
+        const cNeto = Number(inpCostoNeto.value) || 0;
+        if (cNeto > 0) {
+          inpCostoFinal.value = String(round2(cNeto * (1 + ivaFrac)));
+        }
+        recalcSalesListsFromCostAndMargins();
+      }
     }
   }
 
@@ -27547,6 +32163,10 @@ function initApp() {
   document.getElementById('btn-cancel-price-config-dialog')?.addEventListener('click', () => {
     priceConfigDialog?.close();
   });
+  document.getElementById('new-cfg-modo-calculo')?.addEventListener('change', syncPriceConfigModalModoUI);
+  document.getElementById('new-cfg-margen-min')?.addEventListener('input', syncPriceConfigModalModoUI);
+  document.getElementById('new-cfg-margen-may')?.addEventListener('input', syncPriceConfigModalModoUI);
+
   document.getElementById('price-config-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const alertCfgEl = document.getElementById('price-config-form-alert');
@@ -27580,6 +32200,19 @@ function initApp() {
     const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
     const mMinNew = round2(document.getElementById('new-cfg-margen-min')?.value || 0);
     const mMayNew = round2(document.getElementById('new-cfg-margen-may')?.value || 0);
+    const modoCalculoNew =
+      document.getElementById('new-cfg-modo-calculo')?.value === 'precio_sugerido'
+        ? 'precio_sugerido'
+        : 'costo';
+    const isSuggestedNew = modoCalculoNew === 'precio_sugerido';
+
+    if (isSuggestedNew && 1 + mMinNew / 100 <= 0.0001) {
+      if (alertCfgEl) {
+        alertCfgEl.textContent = 'En modo Precios Sugeridos el % Margen Minorista debe ser mayor a -100%.';
+        alertCfgEl.hidden = false;
+      }
+      return;
+    }
 
     if (editId > 0) {
       const targetCfg = STATE.configuracionesPrecios.find((c) => Number(c.id) === editId);
@@ -27587,6 +32220,8 @@ function initApp() {
         targetCfg.nombre = rawName;
         targetCfg.margenMinorista = mMinNew;
         targetCfg.margenMayorista = mMayNew;
+        targetCfg.modoCalculo = modoCalculoNew;
+        targetCfg.esPrecioSugerido = isSuggestedNew;
         targetCfg.idAlicuotaIva = Number(chosenAlicObj.id);
         targetCfg.iva = newIvaPct;
         STATE.configPreciosMap.set(editId, targetCfg);
@@ -27598,7 +32233,26 @@ function initApp() {
             a.iva = targetCfg.iva;
             a.m1 = targetCfg.margenMinorista;
             a.m2 = targetCfg.margenMayorista;
-            if (Number(a.cn) > 0) {
+            if (isSuggestedNew) {
+              const anchorP1f =
+                Number(a.p1f) > 0
+                  ? Number(a.p1f)
+                  : Number(a.cn) > 0
+                    ? round2(Number(a.cn) * (1 + a.m1 / 100) * (1 + ivaFrac))
+                    : 0;
+              if (anchorP1f > 0) {
+                const calc = calcPricesFromSuggestedPublic(anchorP1f, a.m1, a.m2, ivaFrac);
+                a.cn = calc.cn;
+                a.cfn = calc.cfn;
+                a.p1n = calc.p1n;
+                a.p1f = calc.p1f;
+                a.p2n = calc.p2n;
+                a.p2f = calc.p2f;
+                if (Number(a.pfidManual) !== 1 && a.pfid !== undefined) {
+                  a.pfid = Math.max(1, Math.round(a.p1f * factorCanje));
+                }
+              }
+            } else if (Number(a.cn) > 0) {
               a.cfn = round2(Number(a.cn) * (1 + ivaFrac));
               a.p1n = round2(Number(a.cn) * (1 + a.m1 / 100));
               a.p1f = round2(a.p1n * (1 + ivaFrac));
@@ -27620,6 +32274,8 @@ function initApp() {
         nombre: rawName,
         margenMinorista: mMinNew,
         margenMayorista: mMayNew,
+        modoCalculo: modoCalculoNew,
+        esPrecioSugerido: isSuggestedNew,
         idAlicuotaIva: Number(chosenAlicObj.id),
         iva: newIvaPct
       };
@@ -27647,8 +32303,12 @@ function initApp() {
     priceConfigDialog?.close();
   });
 
-  // Minorista Margin -> Minorista Neto & Final
+  // Minorista Margin -> En modo Precios Sugeridos recalcula Costo y Mayorista desde Público; en modo normal recalcula Minorista desde Costo
   inpMargenMin.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode() && (Number(inpMinFinal.value) || 0) > 0) {
+      recalcInvertedFromSuggestedRetail('final');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const costoNeto = Number(inpCostoNeto.value) || 0;
     const mMin = Number(inpMargenMin.value) || 0;
@@ -27660,8 +32320,12 @@ function initApp() {
     }
   });
 
-  // Minorista Neto -> Minorista Final (& update Margin)
+  // Minorista Neto -> En modo Precios Sugeridos calcula Público Final, Costo y Mayorista; en modo normal actualiza Final y Margen
   inpMinNeto.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode()) {
+      recalcInvertedFromSuggestedRetail('neto');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const minNeto = Number(inpMinNeto.value) || 0;
     inpMinFinal.value = String(round2(minNeto * (1 + ivaFrac)));
@@ -27672,8 +32336,12 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Minorista Final -> Minorista Neto (& update Margin)
+  // Minorista Final -> En modo Precios Sugeridos calcula Costo (Público / (1+mMin)) y Mayorista (Costo * (1+mMay)); en modo normal actualiza Neto y Margen
   inpMinFinal.addEventListener('input', () => {
+    if (isArticleModalSuggestedMode()) {
+      recalcInvertedFromSuggestedRetail('final');
+      return;
+    }
     const ivaFrac = getSelectedIvaFraction();
     const minFinal = Number(inpMinFinal.value) || 0;
     const minNeto = round2(minFinal / (1 + ivaFrac));
@@ -27685,11 +32353,18 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Mayorista Margin -> Mayorista Neto & Final
+  // Mayorista Margin -> Mayorista Neto & Final (formato normal desde el Costo)
   inpMargenMay.addEventListener('input', () => {
     const ivaFrac = getSelectedIvaFraction();
-    const costoNeto = Number(inpCostoNeto.value) || 0;
     const mMay = Number(inpMargenMay.value) || 0;
+    if (isArticleModalSuggestedMode() && (Number(inpCostoFinal.value) || 0) > 0) {
+      const costoFinal = Number(inpCostoFinal.value) || 0;
+      const mayFinal = round2(costoFinal * (1 + mMay / 100));
+      inpMayFinal.value = String(mayFinal);
+      inpMayNeto.value = String(round2(mayFinal / (1 + ivaFrac)));
+      return;
+    }
+    const costoNeto = Number(inpCostoNeto.value) || 0;
     if (costoNeto > 0) {
       const mayNeto = round2(costoNeto * (1 + mMay / 100));
       inpMayNeto.value = String(mayNeto);
@@ -27845,9 +32520,12 @@ function initApp() {
         const json = await res.json();
         if (json.ok && json.imageUrl) {
           STATE.currentEditImage = json.imageUrl;
+          updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
         }
       }
-    } catch {}
+    } catch {} finally {
+      e.target.value = '';
+    }
   });
 
   // =========================================================================
@@ -28003,8 +32681,9 @@ function initApp() {
       q: isSaveFrac ? round2(Math.max(0.01, Number(b.q) || 1)) : Math.max(1, Math.round(Number(b.q) || 1))
     }));
 
+    const isNewArticle = !STATE.editingArticleId;
     const newArtObj = {
-      id: STATE.editingArticleId || (STATE.articulos.reduce((m, x) => Math.max(m, x.id), 0) + 1),
+      id: isNewArticle ? 0 : STATE.editingArticleId,
       c: formattedCode,
       n: nombre,
       cf: suppliersList[0] ? suppliersList[0].cf : '',
@@ -28034,11 +32713,18 @@ function initApp() {
       p1f: round2(inpMinFinal.value),
       p2n: round2(inpMayNeto.value),
       p2f: round2(inpMayFinal.value),
-      si: isSaveFrac ? round2(inpStockIni.value) : Math.round(Number(inpStockIni.value) || 0),
-      sc: isSaveFrac ? round2(inpStockComp.value) : Math.round(Number(inpStockComp.value) || 0),
-      sf: isSaveFrac
-        ? round2((Number(inpStockIni.value) || 0) + (Number(inpStockComp.value) || 0))
-        : Math.round((Math.round(Number(inpStockIni.value) || 0)) + (Math.round(Number(inpStockComp.value) || 0))),
+      ...(() => {
+        const stockIniVal = isSaveFrac ? round2(inpStockIni.value) : Math.round(Number(inpStockIni.value) || 0);
+        const stockCompVal = isSaveFrac ? round2(inpStockComp.value) : Math.round(Number(inpStockComp.value) || 0);
+        const consolidatedStock = isSaveFrac
+          ? round2(stockIniVal + stockCompVal)
+          : Math.round(stockIniVal + stockCompVal);
+        return {
+          si: consolidatedStock,
+          sc: 0,
+          sf: consolidatedStock
+        };
+      })(),
       sm: (() => {
         const inpSmEl = document.getElementById('art-stock-minimo');
         const rawSm = inpSmEl ? String(inpSmEl.value).trim() : '';
@@ -28051,45 +32737,114 @@ function initApp() {
       fup: prevArt?.fup || ''
     };
 
-    registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
-    saveLocalGondolaQueue();
-
     const saveBtn = document.getElementById('btn-save-article');
     saveBtn.disabled = true;
     saveBtn.textContent = 'Guardando...';
 
-    try {
-      const resSave = await fetch('api/catalog.php', {
+    const showArticleSaveError = (errMsg) => {
+      alertEl.textContent = `⚠️ ${errMsg}`;
+      alertEl.hidden = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 Guardar Artículo';
+      if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
+      window.alert(`⛔ ${errMsg}`);
+    };
+
+    const payloadBody = JSON.stringify({
+      action: 'save_article',
+      isNew: isNewArticle,
+      article: newArtObj
+    });
+
+    const postSaveArticleOnce = () =>
+      fetch('api/catalog.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'save_article',
-          article: newArtObj
-        })
+        body: payloadBody
       });
+
+    let codeReassignedFrom = '';
+    try {
+      let resSave;
+      try {
+        resSave = await postSaveArticleOnce();
+        if (resSave.status === 502 || resSave.status === 503 || resSave.status === 504) {
+          saveBtn.textContent = '⏳ Reintentando...';
+          await new Promise((r) => setTimeout(r, 650));
+          resSave = await postSaveArticleOnce();
+        }
+      } catch (_firstNetErr) {
+        saveBtn.textContent = '⏳ Reintentando...';
+        await new Promise((r) => setTimeout(r, 650));
+        resSave = await postSaveArticleOnce();
+      }
+
       if (!resSave.ok) {
-        let errMsg = 'No se pudo guardar el artículo porque presenta un código duplicado.';
+        let errMsg =
+          resSave.status === 504
+            ? 'El servidor tardó demasiado en responder (HTTP 504). Volvé a tocar "Guardar Artículo" en unos segundos.'
+            : `No se pudo guardar el artículo (error del servidor HTTP ${resSave.status}).`;
         try {
-          const errJson = await resSave.json();
-          if (errJson && errJson.message) errMsg = errJson.message;
+          const errText = await resSave.text();
+          if (errText) {
+            try {
+              const errJson = JSON.parse(errText);
+              if (errJson && (errJson.message || errJson.error)) {
+                errMsg = errJson.message || errJson.error;
+              }
+            } catch {
+              if (
+                resSave.status !== 504 &&
+                errText.length < 220 &&
+                !errText.trim().startsWith('<')
+              ) {
+                errMsg = `${errMsg} ${errText.trim()}`;
+              }
+            }
+          }
         } catch {}
-        alertEl.textContent = `⚠️ ${errMsg}`;
-        alertEl.hidden = false;
-        saveBtn.disabled = false;
-        saveBtn.textContent = '💾 Guardar Artículo';
-        if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-        window.alert(`⛔ ${errMsg}`);
+        showArticleSaveError(errMsg);
         return;
       }
-      const jsonSave = await resSave.json();
+
+      const jsonSave = await resSave.json().catch(() => null);
+      if (!jsonSave || jsonSave.ok !== true) {
+        showArticleSaveError(
+          (jsonSave && (jsonSave.message || jsonSave.error)) ||
+            'No se recibió confirmación válida del servidor al guardar el artículo.'
+        );
+        return;
+      }
+      if (jsonSave && jsonSave.article && typeof jsonSave.article === 'object') {
+        if (Number(jsonSave.article.id) > 0) newArtObj.id = Number(jsonSave.article.id);
+        if (jsonSave.article.c) newArtObj.c = String(jsonSave.article.c);
+        if (typeof jsonSave.article.im === 'string') newArtObj.im = jsonSave.article.im;
+        if (typeof jsonSave.article.ims === 'string') newArtObj.ims = jsonSave.article.ims;
+      }
+      if (!(Number(newArtObj.id) > 0)) {
+        showArticleSaveError('El servidor no devolvió un ID válido para el nuevo artículo. Intentá nuevamente.');
+        return;
+      }
+      if (jsonSave && jsonSave.codeReassignedFrom) {
+        codeReassignedFrom = String(jsonSave.codeReassignedFrom);
+      }
       if (jsonSave && jsonSave.gondolaQueue) {
         STATE.gondolaQueue = normalizeGondolaQueueMap(jsonSave.gondolaQueue);
         saveLocalGondolaQueue();
         updateGondolaMenuBadges();
       }
-    } catch {}
+    } catch (netErr) {
+      const detail = netErr && netErr.message ? ` (${netErr.message})` : '';
+      showArticleSaveError(
+        `No se pudo conectar con el servidor para guardar el artículo${detail}. Verificá la conexión y volvé a intentar.`
+      );
+      return;
+    }
 
-    const idx = STATE.articulos.findIndex((a) => a.id === newArtObj.id);
+    registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
+    saveLocalGondolaQueue();
+
+    const idx = STATE.articulos.findIndex((a) => Number(a.id) === Number(newArtObj.id));
     if (idx >= 0) {
       STATE.articulos[idx] = newArtObj;
     } else {
@@ -28107,7 +32862,10 @@ function initApp() {
     updateKpis();
     applyCatalogFilters(STATE.currentPage);
     if (typeof window.refreshFacturaProveedorViewsAfterArticleSave === 'function') {
-      window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj);
+      window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj, { isNew: isNewArticle });
+    }
+    if (codeReassignedFrom && typeof showToast === 'function') {
+      showToast(`Artículo creado con código #${newArtObj.c} (el #${codeReassignedFrom} ya había sido tomado por otro usuario).`, 'info');
     }
     if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
       window.refreshPedidosProveedoresAfterArticleSave(newArtObj);
@@ -28160,7 +32918,13 @@ function initApp() {
   document.getElementById('btn-login-online-reg')?.addEventListener('click', () => openOnlineRegModal());
   document.getElementById('btn-open-online-reg')?.addEventListener('click', () => openOnlineRegModal());
   document.getElementById('btn-new-client')?.addEventListener('click', () => openClientModal(null));
-  document.getElementById('btn-new-client-from-ctacte')?.addEventListener('click', () => openClientModal(null));
+  document.getElementById('btn-new-client-from-ctacte')?.addEventListener('click', () => {
+    if (STATE.ctacteContext === 'proveedores') {
+      openProveedorModal(null);
+    } else {
+      openClientModal(null);
+    }
+  });
   document.getElementById('btn-print-ctacte-unificadas')?.addEventListener('click', () => printCuentasCorrientesUnificadasReport());
   document.getElementById('btn-print-ctacte-unificadas-header')?.addEventListener('click', () => printCuentasCorrientesUnificadasReport());
 
@@ -28214,14 +32978,15 @@ function initApp() {
       ctaSugHighlightIdx = -1;
       return;
     }
-    const rol = document.getElementById('ctacte-filter-rol')?.value || 'todos';
-    const tokens = q.split(/\s+/).filter(Boolean);
+    const activeMode = STATE.ctacteContext === 'proveedores' ? 'proveedores' : 'clientes';
+    const rol = document.getElementById('ctacte-filter-rol')?.value || activeMode;
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const scored = [];
     for (const c of STATE.clientes) {
       if (isSystemConfigClient(c)) continue;
+      if (activeMode === 'proveedores' && !c.esProveedor) continue;
+      if (activeMode === 'clientes' && !c.esCliente) continue;
       if (rol === 'duales' && !(c.esCliente && c.esProveedor)) continue;
-      if (rol === 'clientes' && !c.esCliente) continue;
-      if (rol === 'proveedores' && !c.esProveedor) continue;
       const sc = scoreCtaCteEntityMatch(c, q, tokens);
       if (sc > 0) scored.push({ c, sc });
     }
@@ -28606,7 +33371,11 @@ function initApp() {
         cache: 'no-store'
       });
       if (res.ok) {
-        data = await res.json();
+        const rawJson = await res.json();
+        data =
+          rawJson && !rawJson.razonSocial && rawJson.contribuyente && typeof rawJson.contribuyente === 'object'
+            ? { ...rawJson, ...rawJson.contribuyente }
+            : rawJson;
       }
     } catch {}
 
@@ -28782,7 +33551,10 @@ function initApp() {
       }
 
       if (statusEl) {
-        const locParts = [data.localidad, data.provincia].filter(Boolean);
+        const addrLabel = cleanCalle
+          ? `${cleanCalle}${cleanNumero && cleanNumero !== 'S/N' ? ` ${cleanNumero}` : ''}`
+          : '';
+        const locParts = [addrLabel, data.localidad, data.provincia].filter(Boolean);
         const locSuffix = locParts.length ? ` · ${locParts.join(', ')}` : '';
         statusEl.textContent = `✓ Constancia ARCA cargada: ${cleanRazon}${data.respIva ? ` · IVA: ${data.respIva}` : ''}${locSuffix}`;
         statusEl.style.color = 'var(--success)';
@@ -29157,7 +33929,7 @@ function initApp() {
       telefono: document.getElementById('cli-telefono')?.value.trim().toUpperCase() || '',
       celular: getPhoneIntlField('cli-celular', 'cli-celular-cod-pais'),
       fechaNacimiento,
-      email: document.getElementById('cli-email')?.value.trim().toUpperCase() || '',
+      email: document.getElementById('cli-email')?.value.trim().toLowerCase() || '',
       contacto: '',
       categoria: document.getElementById('cli-categoria')?.value.toUpperCase() || existing?.categoria || 'DESCONOCIDO',
       subCat1: document.getElementById('cli-subcat1')?.value.toUpperCase() || existing?.subCat1 || '',
@@ -29303,11 +34075,11 @@ function initApp() {
   const cardProvCtaCte = document.getElementById('card-proveedores-ctacte');
   if (cardProvCtaCte) {
     const triggerProvCta = () => {
+      applyCtaCteContext('proveedores');
       switchSection('sec-cuentas-corrientes');
       loadClientesDatabase().then(() => {
-        const selRol = document.getElementById('ctacte-filter-rol');
-        if (selRol) selRol.value = 'todos';
-        renderCuentasCorrientesSection();
+        applyCtaCteContext('proveedores', { keepSelected: true });
+        renderCuentasCorrientesSection(1);
       });
     };
     cardProvCtaCte.addEventListener('click', triggerProvCta);
@@ -29614,7 +34386,7 @@ function initApp() {
       telefono: existing?.telefono || '',
       celular: getPhoneIntlField('prov-celular', 'prov-celular-cod-pais'),
       fechaNacimiento,
-      email: document.getElementById('prov-email').value.trim().toUpperCase(),
+      email: document.getElementById('prov-email').value.trim().toLowerCase(),
       contactoViajante: contactoVal,
       contacto: contactoVal,
       observacion: document.getElementById('prov-observacion').value.trim().toUpperCase(),
@@ -29754,10 +34526,10 @@ function initApp() {
   let cwUserDebounce = null;
   document.getElementById('cw-user-q')?.addEventListener('input', () => {
     clearTimeout(cwUserDebounce);
-    cwUserDebounce = setTimeout(() => renderCarritoUsuariosSection(), 100);
+    cwUserDebounce = setTimeout(() => renderCarritoUsuariosSection(1), 100);
   });
   ['cw-user-filter-acceso', 'cw-user-filter-orden'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => renderCarritoUsuariosSection());
+    document.getElementById(id)?.addEventListener('change', () => renderCarritoUsuariosSection(1));
   });
 
   let cwArtDebounce = null;
@@ -29893,9 +34665,19 @@ function initApp() {
       origen = 'COMPRA';
     }
 
-    const compStr =
-      document.getElementById('ctacte-new-comp').value.trim().toUpperCase() ||
-      `X 0099-${String(Date.now()).slice(-8)}`;
+    const rawCompStr = document.getElementById('ctacte-new-comp').value.trim().toUpperCase();
+    if (origen === 'COMPRA' && tipoCode !== 'ORDEN_PAGO' && rawCompStr) {
+      const okDupCtaCte = await confirmIfDuplicateSupplierInvoice({
+        provObj: client,
+        clientId: Number(client.id) || 0,
+        provName: client.razonSocial || client.nombre,
+        tipoComp,
+        nroComp: rawCompStr
+      });
+      if (!okDupCtaCte) return;
+    }
+
+    const compStr = rawCompStr || `X 0099-${String(Date.now()).slice(-8)}`;
 
     const btnSub = document.getElementById('btn-submit-ctacte-mov');
     btnSub.disabled = true;
@@ -30057,7 +34839,7 @@ function initApp() {
     const numero = sanitizeStreetNumberValue(document.getElementById('reg-numero').value) || 'S/N';
     const celular = getPhoneIntlField('reg-celular', 'reg-celular-cod-pais');
     const fechaNacimiento = document.getElementById('reg-fecha-nacimiento')?.value.trim() || '';
-    const email = document.getElementById('reg-email').value.trim().toUpperCase();
+    const email = document.getElementById('reg-email').value.trim().toLowerCase();
     const nroDoc = document.getElementById('reg-nro-doc').value.trim().toUpperCase();
     const uWeb = document.getElementById('reg-usuario-web').value.trim().toUpperCase().replace(/\s+/g, '');
     const pWeb1 = document.getElementById('reg-clave-web').value.trim().toUpperCase();
@@ -30581,7 +35363,7 @@ function initApp() {
     if (!client) return;
 
     const waVal = getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais');
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toUpperCase() || '';
+    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toLowerCase() || '';
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -30621,7 +35403,7 @@ function initApp() {
     const client = STATE.clientes.find((c) => Number(c.id) === Number(STATE.fidSelectedClientId));
     if (!client) return;
     const waVal = getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais') || client.celular || client.telefono || '';
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim() || client.email || '';
+    const emailVal = (document.getElementById('fid-cli-email')?.value.trim() || client.email || '').toLowerCase();
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -30659,7 +35441,7 @@ function initApp() {
     const waVal = document.getElementById('fid-cli-whatsapp')
       ? getPhoneIntlField('fid-cli-whatsapp', 'fid-cli-whatsapp-cod-pais')
       : undefined;
-    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toUpperCase();
+    const emailVal = document.getElementById('fid-cli-email')?.value.trim().toLowerCase();
     const checkedRadio =
       document.querySelector('input[name="fid_canal_pref"]:checked') ||
       document.querySelector('input[name="fid-canal-envio"]:checked');
@@ -31267,7 +36049,7 @@ function initApp() {
     const checkedCanalDef = document.querySelector('input[name="cfg_fid_canal_def"]:checked');
     const canalDefault = checkedCanalDef ? checkedCanalDef.value : 'whatsapp';
     const autoOpenWhatsapp = document.getElementById('cfg-fid-auto-wa')?.checked !== false;
-    const emailRemitente = document.getElementById('cfg-fid-email-remitente')?.value.trim() || 'fidelizacion@cn.com.ar';
+    const emailRemitente = (document.getElementById('cfg-fid-email-remitente')?.value.trim() || 'fidelizacion@cn.com.ar').toLowerCase();
     const whatsappWebhookUrl = document.getElementById('cfg-fid-webhook-wa')?.value.trim() || '';
     const twilioAccountSid = document.getElementById('cfg-fid-twilio-sid')?.value.trim() || '';
     const twilioAuthToken = document.getElementById('cfg-fid-twilio-token')?.value.trim() || '';
@@ -31452,12 +36234,16 @@ function initApp() {
     const saveBtn = document.getElementById('btn-abm-marca-save');
     if (saveBtn) saveBtn.disabled = true;
 
-    let savedMarca = {
-      id: effectiveEditId > 0 ? effectiveEditId : (STATE.marcas.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0) + 1),
+    const reqMarca = {
+      id: effectiveEditId > 0 ? effectiveEditId : 0,
       codigo: finalCode,
       nombre,
       bl,
       fb: bl === 1 ? todayFormatted() : null
+    };
+    let savedMarca = {
+      ...reqMarca,
+      id: effectiveEditId > 0 ? effectiveEditId : (STATE.marcas.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0) + 1)
     };
 
     try {
@@ -31466,24 +36252,30 @@ function initApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_marca',
-          marca: savedMarca
+          ...reqMarca,
+          marca: reqMarca
         })
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok === false) {
-          if (saveBtn) saveBtn.disabled = false;
-          if (alertEl) {
-            alertEl.textContent = json.message || 'No se pudo guardar la marca.';
-            alertEl.hidden = false;
-          }
-          return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (json && json.message) || `No se pudo guardar la marca en el servidor (HTTP ${res.status}).`;
+          alertEl.hidden = false;
         }
-        if (json && json.ok && json.marca) {
-          savedMarca = json.marca;
-        }
+        return;
       }
-    } catch {}
+      if (json.marca) {
+        savedMarca = json.marca;
+      }
+    } catch (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = `Error de conexión al guardar la marca: ${err?.message || 'reintentá en unos segundos'}.`;
+        alertEl.hidden = false;
+      }
+      return;
+    }
 
     const existingIdx = STATE.marcas.findIndex((m) => Number(m.id) === Number(savedMarca.id));
     if (existingIdx >= 0) {
@@ -31504,6 +36296,13 @@ function initApp() {
     applyCatalogFilters(STATE.currentPage);
 
     if (saveBtn) saveBtn.disabled = false;
+    if (STATE.returnToArticleDialogAfterAbmMarca && savedMarca && Number(savedMarca.bl) !== 1) {
+      STATE.lastSavedAbmMarcaId = Number(savedMarca.id);
+      const retBtn = document.getElementById('btn-return-to-article-modal');
+      if (retBtn) {
+        retBtn.textContent = `← Volver a la Ficha y Usar "${String(savedMarca.nombre || '').toUpperCase()}"`;
+      }
+    }
     if (okEl) {
       if (wasReactivatedFromBaja) {
         okEl.innerHTML = `<strong>¡Marca reactivada y habilitada!</strong> La marca <strong>#${savedMarca.codigo ?? savedMarca.id} — ${savedMarca.nombre}</strong> se encontraba en baja lógica y quedó nuevamente <strong>ACTIVA</strong> en todos los selectores de artículos.`;
@@ -31513,6 +36312,203 @@ function initApp() {
           : `<strong>¡Nueva Marca dada de alta!</strong> Se registró <strong>#${savedMarca.codigo ?? savedMarca.id} — ${savedMarca.nombre}</strong> y ya está disponible en todos los selectores de artículos.`;
       }
       okEl.hidden = false;
+    }
+  });
+
+  // --- MODAL EMERGENTE ABM DE MARCA DESDE FICHA / DUPLICAR PRODUCTO ---
+  const quickAbmMarcaDlg = document.getElementById('quick-abm-marca-dialog');
+  const closeQuickAbmMarcaDlg = () => {
+    if (quickAbmMarcaDlg && quickAbmMarcaDlg.open) {
+      quickAbmMarcaDlg.close();
+    }
+  };
+  document.getElementById('btn-close-quick-abm-marca')?.addEventListener('click', closeQuickAbmMarcaDlg);
+  document.getElementById('btn-cancel-quick-abm-marca')?.addEventListener('click', closeQuickAbmMarcaDlg);
+  quickAbmMarcaDlg?.addEventListener('click', (e) => {
+    if (e.target === quickAbmMarcaDlg) closeQuickAbmMarcaDlg();
+  });
+
+  document.getElementById('btn-quick-abm-marca-free-code')?.addEventListener('click', () => {
+    const codInp = document.getElementById('quick-abm-marca-codigo');
+    if (codInp) codInp.value = findNextFreeMarcaCode();
+  });
+
+  document.getElementById('quick-abm-marca-search')?.addEventListener('input', (e) => {
+    renderQuickAbmMarcasTable(e.target.value || '');
+  });
+
+  document.getElementById('quick-abm-marca-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById('quick-abm-marca-alert');
+    if (alertEl) alertEl.hidden = true;
+
+    const rawCode = document.getElementById('quick-abm-marca-codigo')?.value.trim().toUpperCase() || '';
+    const nombre = document.getElementById('quick-abm-marca-nombre')?.value.trim().toUpperCase() || '';
+
+    if (!nombre) {
+      if (alertEl) {
+        alertEl.textContent = 'EL NOMBRE DE LA MARCA ES OBLIGATORIO.';
+        alertEl.hidden = false;
+      }
+      document.getElementById('quick-abm-marca-nombre')?.focus();
+      return;
+    }
+
+    const prevVals = {
+      rubro: document.getElementById('art-rubro')?.value || '0',
+      alicuota: document.getElementById('art-alicuota')?.value || '5',
+      configPrecio: document.getElementById('art-config-precio')?.value || '0'
+    };
+
+    const dupName = STATE.marcas.find(
+      (m) => String(m.nombre || '').trim().toUpperCase() === nombre
+    );
+    if (dupName && Number(dupName.bl) !== 1) {
+      applySelectedMarcaToArticleModal(dupName, prevVals);
+      closeQuickAbmMarcaDlg();
+      if (typeof showToast === 'function') {
+        showToast(`La marca "${dupName.nombre}" ya existía y fue seleccionada automáticamente.`, 'info');
+      }
+      return;
+    }
+
+    const effectiveEditId = dupName ? Number(dupName.id) : 0;
+    const finalCode = dupName
+      ? String(dupName.codigo ?? dupName.id)
+      : (rawCode || findNextFreeMarcaCode());
+
+    const dupCode = STATE.marcas.find(
+      (m) => String(m.codigo ?? m.id).trim().toUpperCase() === finalCode && Number(m.id) !== effectiveEditId
+    );
+    if (dupCode) {
+      if (alertEl) {
+        alertEl.textContent = `EL CÓDIGO #${finalCode} YA ESTÁ ASIGNADO A "${dupCode.nombre}". USÁ "⚡ LIBRE".`;
+        alertEl.hidden = false;
+      }
+      document.getElementById('quick-abm-marca-codigo')?.focus();
+      return;
+    }
+
+    const saveBtn = document.getElementById('btn-save-quick-abm-marca');
+    if (saveBtn) saveBtn.disabled = true;
+
+    const reqMarca = {
+      id: effectiveEditId > 0 ? effectiveEditId : 0,
+      codigo: finalCode,
+      nombre,
+      bl: 0,
+      fb: null
+    };
+    let savedMarca = {
+      ...reqMarca,
+      id: effectiveEditId > 0
+        ? effectiveEditId
+        : (STATE.marcas.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0) + 1)
+    };
+
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_marca',
+          ...reqMarca,
+          marca: reqMarca
+        })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (json && json.message) || `No se pudo guardar la marca en el servidor (HTTP ${res.status}).`;
+          alertEl.hidden = false;
+        }
+        return;
+      }
+      if (json.marca) {
+        savedMarca = json.marca;
+      }
+    } catch (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = `Error de conexión al guardar la marca: ${err?.message || 'reintentá en unos segundos'}.`;
+        alertEl.hidden = false;
+      }
+      return;
+    }
+
+    const existingIdx = STATE.marcas.findIndex((m) => Number(m.id) === Number(savedMarca.id));
+    if (existingIdx >= 0) {
+      STATE.marcas[existingIdx] = Object.assign({}, STATE.marcas[existingIdx], savedMarca, { bl: 0 });
+      delete STATE.marcas[existingIdx].fb;
+      savedMarca = STATE.marcas[existingIdx];
+    } else {
+      savedMarca.bl = 0;
+      delete savedMarca.fb;
+      STATE.marcas.push(savedMarca);
+    }
+
+    applySelectedMarcaToArticleModal(savedMarca, prevVals);
+    if (saveBtn) saveBtn.disabled = false;
+    closeQuickAbmMarcaDlg();
+    requestAnimationFrame(() => {
+      document.getElementById('art-marca')?.focus();
+    });
+    if (typeof showToast === 'function') {
+      showToast(
+        dupName
+          ? `Marca "${savedMarca.nombre}" reactivada y seleccionada en el producto.`
+          : `Marca #${savedMarca.codigo ?? savedMarca.id} "${savedMarca.nombre}" creada y seleccionada.`,
+        'success'
+      );
+    }
+  });
+
+  document.getElementById('btn-quick-abm-marca-fullscreen')?.addEventListener('click', () => {
+    const artDlg = document.getElementById('article-dialog');
+    STATE.returnToArticleDialogAfterAbmMarca = Boolean(artDlg && artDlg.open);
+    STATE.lastSavedAbmMarcaId = null;
+    STATE.savedArtSelectsBeforeAbmMarca = {
+      rubro: document.getElementById('art-rubro')?.value || '0',
+      marca: document.getElementById('art-marca')?.value || '0',
+      alicuota: document.getElementById('art-alicuota')?.value || '5',
+      configPrecio: document.getElementById('art-config-precio')?.value || '0'
+    };
+    closeQuickAbmMarcaDlg();
+    if (artDlg && artDlg.open) {
+      artDlg.close();
+    }
+    if (typeof switchSection === 'function') {
+      switchSection('sec-abm-marcas');
+    }
+    const retBar = document.getElementById('abm-marca-return-to-art-bar');
+    const retBtn = document.getElementById('btn-return-to-article-modal');
+    if (retBtn) retBtn.textContent = '← Volver a la Ficha del Producto';
+    if (retBar) retBar.hidden = !STATE.returnToArticleDialogAfterAbmMarca;
+    resetAbmMarcaForm();
+    document.getElementById('abm-marca-nombre')?.focus();
+  });
+
+  document.getElementById('btn-return-to-article-modal')?.addEventListener('click', () => {
+    const retBar = document.getElementById('abm-marca-return-to-art-bar');
+    if (retBar) retBar.hidden = true;
+    const savedMarcaId = STATE.lastSavedAbmMarcaId;
+    const prevVals = STATE.savedArtSelectsBeforeAbmMarca || null;
+    STATE.returnToArticleDialogAfterAbmMarca = false;
+    STATE.lastSavedAbmMarcaId = null;
+
+    if (typeof switchSection === 'function') {
+      switchSection('sec-articulos');
+    }
+    const artDlg = document.getElementById('article-dialog');
+    if (artDlg && !artDlg.open) {
+      artDlg.showModal();
+    }
+    const targetMarca = savedMarcaId
+      ? STATE.marcas.find((m) => Number(m.id) === Number(savedMarcaId))
+      : (prevVals && prevVals.marca ? { id: prevVals.marca } : null);
+    if (prevVals || targetMarca) {
+      applySelectedMarcaToArticleModal(targetMarca, prevVals);
     }
   });
 
@@ -31611,24 +36607,30 @@ function initApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_marca',
+          ...savedMarca,
           marca: savedMarca
         })
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok === false) {
-          if (saveBtn) saveBtn.disabled = false;
-          if (alertEl) {
-            alertEl.textContent = json.message || 'No se pudo guardar la marca.';
-            alertEl.hidden = false;
-          }
-          return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (json && json.message) || `No se pudo guardar la marca en el servidor (HTTP ${res.status}).`;
+          alertEl.hidden = false;
         }
-        if (json && json.ok && json.marca) {
-          savedMarca = json.marca;
-        }
+        return;
       }
-    } catch {}
+      if (json.marca) {
+        savedMarca = json.marca;
+      }
+    } catch (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = `Error de conexión al guardar la marca: ${err?.message || 'reintentá en unos segundos'}.`;
+        alertEl.hidden = false;
+      }
+      return;
+    }
 
     const existingIdx = STATE.marcas.findIndex((m) => Number(m.id) === Number(savedMarca.id));
     if (existingIdx >= 0) {
@@ -31638,11 +36640,33 @@ function initApp() {
       }
     }
 
+    const artDlgOpen = Boolean(document.getElementById('article-dialog')?.open);
+    const prevArtVals = artDlgOpen
+      ? {
+          rubro: document.getElementById('art-rubro')?.value || '0',
+          marca: document.getElementById('art-marca')?.value || '0',
+          alicuota: document.getElementById('art-alicuota')?.value || '5',
+          configPrecio: document.getElementById('art-config-precio')?.value || '0'
+        }
+      : null;
+
     STATE.lastSavedMarcaId = Number(savedMarca.id);
     rebuildRubrosAndMarcasMaps();
     saveLocalAbmCatalogOverrides();
     populateMasterSelects();
     updateKpis();
+
+    if (prevArtVals) {
+      const rSel = document.getElementById('art-rubro');
+      const mSel = document.getElementById('art-marca');
+      const aSel = document.getElementById('art-alicuota');
+      const cSel = document.getElementById('art-config-precio');
+      if (rSel) rSel.value = prevArtVals.rubro;
+      if (mSel) mSel.value = prevArtVals.marca;
+      if (aSel) aSel.value = prevArtVals.alicuota;
+      if (cSel) cSel.value = prevArtVals.configPrecio;
+      syncArticleModalIvaLockUI();
+    }
 
     const topCodInp = document.getElementById('abm-marca-codigo');
     if (topCodInp && (!topCodInp.value.trim() || topCodInp.value.trim().toUpperCase() === finalCode)) {
@@ -31650,6 +36674,10 @@ function initApp() {
     }
 
     applyAbmMarcasFilters(STATE.abmMarcasPage || 1);
+    const qDlg = document.getElementById('quick-abm-marca-dialog');
+    if (qDlg && qDlg.open) {
+      renderQuickAbmMarcasTable(document.getElementById('quick-abm-marca-search')?.value || '');
+    }
     applyCatalogFilters(STATE.currentPage);
     setTimeout(() => {
       if (STATE.lastSavedMarcaId === Number(savedMarca.id)) {
@@ -31743,12 +36771,16 @@ function initApp() {
     const saveBtn = document.getElementById('btn-abm-rubro-save');
     if (saveBtn) saveBtn.disabled = true;
 
-    let savedRubro = {
-      id: editId > 0 ? editId : (STATE.rubros.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0) + 1),
+    const reqRubro = {
+      id: editId > 0 ? editId : 0,
       codigo: finalCodeNum,
       nombre,
       bl,
       fb: bl === 1 ? todayFormatted() : null
+    };
+    let savedRubro = {
+      ...reqRubro,
+      id: editId > 0 ? editId : (STATE.rubros.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0) + 1)
     };
 
     try {
@@ -31757,24 +36789,30 @@ function initApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_rubro',
-          rubro: savedRubro
+          ...reqRubro,
+          rubro: reqRubro
         })
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok === false) {
-          if (saveBtn) saveBtn.disabled = false;
-          if (alertEl) {
-            alertEl.textContent = json.message || 'No se pudo guardar el rubro.';
-            alertEl.hidden = false;
-          }
-          return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (json && json.message) || `No se pudo guardar el rubro en el servidor (HTTP ${res.status}).`;
+          alertEl.hidden = false;
         }
-        if (json && json.ok && json.rubro) {
-          savedRubro = json.rubro;
-        }
+        return;
       }
-    } catch {}
+      if (json.rubro) {
+        savedRubro = json.rubro;
+      }
+    } catch (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = `Error de conexión al guardar el rubro: ${err?.message || 'reintentá en unos segundos'}.`;
+        alertEl.hidden = false;
+      }
+      return;
+    }
 
     const existingIdx = STATE.rubros.findIndex((r) => Number(r.id) === Number(savedRubro.id));
     if (existingIdx >= 0) {
@@ -31885,24 +36923,30 @@ function initApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_rubro',
+          ...savedRubro,
           rubro: savedRubro
         })
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok === false) {
-          if (saveBtn) saveBtn.disabled = false;
-          if (alertEl) {
-            alertEl.textContent = json.message || 'No se pudo guardar el rubro.';
-            alertEl.hidden = false;
-          }
-          return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (json && json.message) || `No se pudo guardar el rubro en el servidor (HTTP ${res.status}).`;
+          alertEl.hidden = false;
         }
-        if (json && json.ok && json.rubro) {
-          savedRubro = json.rubro;
-        }
+        return;
       }
-    } catch {}
+      if (json.rubro) {
+        savedRubro = json.rubro;
+      }
+    } catch (err) {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = `Error de conexión al guardar el rubro: ${err?.message || 'reintentá en unos segundos'}.`;
+        alertEl.hidden = false;
+      }
+      return;
+    }
 
     const existingIdx = STATE.rubros.findIndex((r) => Number(r.id) === Number(savedRubro.id));
     if (existingIdx >= 0) {
@@ -32065,13 +37109,20 @@ function initApp() {
     const upper = clean.toUpperCase();
     const padded5 = /^\d{1,5}$/.test(clean) ? clean.padStart(5, '0') : null;
 
-    // 1. Coincidencia exacta por Código de Barras o Código Interno
+    // 1. Coincidencia exacta por Código Interno primero, luego Código de Barras
     for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (String(art.c).toUpperCase() === upper || (padded5 && String(art.c) === padded5)) {
+      if (Number(art.bl) === 1) continue;
+      const cRaw = String(art.c || '').trim();
+      if (
+        cRaw.toUpperCase() === upper ||
+        (padded5 && (/^\d+$/.test(cRaw) ? cRaw.padStart(5, '0') : cRaw) === padded5)
+      ) {
         return { art, scaleInfo: null };
       }
-      if (Array.isArray(art.bc) && art.bc.some((b) => String(b.c).trim().toUpperCase() === upper)) {
+    }
+    for (const art of STATE.articulos) {
+      if (Number(art.bl) === 1) continue;
+      if (Array.isArray(art.bc) && art.bc.some((b) => String(b.c || '').trim().toUpperCase() === upper)) {
         return { art, scaleInfo: null };
       }
     }
@@ -32183,14 +37234,7 @@ function initApp() {
         return;
       }
 
-      const tokens = normalizeStr(val).split(/\s+/).filter(Boolean);
-      const matches = STATE.articulos
-        .filter((art) => {
-          if (art.bl === 1) return false;
-          const hay = normalizeStr(`${art.c} ${art.n}`);
-          return tokens.every((t) => hay.includes(t));
-        })
-        .slice(0, 8);
+      const matches = searchRankedActiveArticles(val, { limit: 8 });
 
       if (matches.length === 0) {
         verificadorSugBox.hidden = true;
@@ -32692,7 +37736,34 @@ function initApp() {
     const branchesEl = document.createElement('div');
     branchesEl.className = 'admin-orgchart-branches';
 
-    ALL_SYSTEM_MODULES.forEach((mod) => {
+    const isBaseTenantNow = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+    const tenantEnabledRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+      ? ACTIVE_BRAND.enabledModules
+      : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+        ? window.__ERP_TENANT_BOOT__.enabledModules
+        : [];
+    const tenantEnabledSet = new Set(
+      tenantEnabledRaw.map((k) => String(k || '').trim().toLowerCase())
+    );
+    const hasTenantFilter = !isBaseTenantNow && tenantEnabledSet.size > 0;
+    const alwaysAllowedModKeys = new Set(['perfil', 'tema', 'ayuda', 'crm']);
+
+    const visibleSystemModules = ALL_SYSTEM_MODULES.filter((mod) => {
+      if (isBaseTenantNow) return true;
+      if (mod.adminOnlyBase) {
+        return (
+          tenantEnabledSet.has(mod.key) ||
+          (Array.isArray(mod.submodules) && mod.submodules.some((s) => tenantEnabledSet.has(s.key)))
+        );
+      }
+      if (!hasTenantFilter || alwaysAllowedModKeys.has(mod.key)) return true;
+      return (
+        tenantEnabledSet.has(mod.key) ||
+        (Array.isArray(mod.submodules) && mod.submodules.some((s) => tenantEnabledSet.has(s.key)))
+      );
+    });
+
+    visibleSystemModules.forEach((mod) => {
       const branch = document.createElement('div');
       branch.className = 'admin-orgchart-branch';
 
@@ -32829,9 +37900,10 @@ function initApp() {
     const subEl = document.getElementById('admin-edit-user-sub');
     const roleInp = document.getElementById('admin-edit-role');
 
+    const displayUsername = isCreatingNew ? '' : (rec.username || uKey);
     if (hiddenUserEl) hiddenUserEl.value = isCreatingNew ? '' : uKey;
     if (userInpEl) {
-      userInpEl.value = isCreatingNew ? '' : uKey;
+      userInpEl.value = displayUsername;
       userInpEl.readOnly = isTargetPrimary;
     }
 
@@ -32858,9 +37930,9 @@ function initApp() {
       document.getElementById('admin-edit-whatsapp').value = '';
       document.getElementById('admin-edit-branch').value = ACTIVE_BRAND.defaultBranch || 'Casa Central';
       setAdminEditorAvatarState('', 'U');
-      renderAdminModulesCheckboxes(DEFAULT_MODULE_KEYS, false);
+      renderAdminModulesCheckboxes(STANDARD_DEFAULT_MODULE_KEYS, false);
     } else {
-      if (headingEl) headingEl.textContent = `✏️ Editando a ${rec.name} (@${uKey})`;
+      if (headingEl) headingEl.textContent = `✏️ Editando a ${rec.name} (@${displayUsername})`;
       if (subEl) {
         subEl.textContent = isTargetPrimary
           ? 'Administrador Principal del Sistema (acceso total a todos los módulos y submódulos)'
@@ -32887,7 +37959,65 @@ function initApp() {
     }
   }
 
+  function computeLocalCommerceUsersCount() {
+    return Object.keys(ADMIN_DIRECTORY).filter((k) => k && k.toLowerCase() !== 'danielg').length;
+  }
+
+  function updateAdminUsersQuotaUI() {
+    const bar = document.getElementById('admin-users-quota-bar');
+    const newBtn = document.getElementById('btn-admin-new-user');
+    const q = STATE.tenantUsersQuota || {};
+    const maxUsers = Math.max(0, Math.round(Number(q.maxUsers || STATE.currentUser?.maxUsers || 0)));
+    const usedCount = computeLocalCommerceUsersCount();
+    const isGeneral = isErpGeneralAdminUser(STATE.currentUser);
+    const isLimitReached = maxUsers > 0 && usedCount >= maxUsers;
+
+    if (bar) {
+      if (maxUsers > 0) {
+        bar.hidden = false;
+        if (isLimitReached) {
+          bar.style.borderColor = '#dc2626';
+          bar.style.background = 'rgba(239,68,68,0.09)';
+          bar.innerHTML =
+            `<span>⚠️ <strong>Cupo de usuarios alcanzado: ${usedCount} / ${maxUsers}</strong> — Eliminá un usuario existente o contactá a MiniSistema para ampliar el límite.</span>` +
+            `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:800;">0 disponibles</span>`;
+        } else {
+          const rem = Math.max(0, maxUsers - usedCount);
+          bar.style.borderColor = 'rgba(17,45,58,0.22)';
+          bar.style.background = 'rgba(17,45,58,0.04)';
+          bar.innerHTML =
+            `<span>👥 <strong>Cupo de usuarios del sistema: ${usedCount} / ${maxUsers}</strong> utilizados</span>` +
+            `<span class="badge badge--green" style="font-weight:800;">${rem} ${rem === 1 ? 'disponible' : 'disponibles'}</span>`;
+        }
+      } else {
+        bar.hidden = true;
+      }
+    }
+
+    if (newBtn) {
+      const blockNew = !isGeneral && isLimitReached;
+      newBtn.disabled = blockNew;
+      newBtn.title = blockNew
+        ? `Límite máximo alcanzado (${usedCount}/${maxUsers} usuarios). Eliminá un usuario o solicitá ampliar el cupo.`
+        : '';
+    }
+  }
+  window.__UPDATE_ADMIN_USERS_QUOTA_UI__ = updateAdminUsersQuotaUI;
+
   document.getElementById('btn-admin-new-user')?.addEventListener('click', () => {
+    const q = STATE.tenantUsersQuota || {};
+    const maxUsers = Math.max(0, Math.round(Number(q.maxUsers || STATE.currentUser?.maxUsers || 0)));
+    const usedCount = computeLocalCommerceUsersCount();
+    if (!isErpGeneralAdminUser(STATE.currentUser) && maxUsers > 0 && usedCount >= maxUsers) {
+      const globalOk = document.getElementById('admin-users-global-success');
+      if (globalOk) {
+        globalOk.style.borderColor = '#dc2626';
+        globalOk.style.background = 'rgba(239,68,68,0.12)';
+        globalOk.textContent = `⚠️ Alcanzaste el límite máximo de ${maxUsers} usuarios habilitados para este sistema. Eliminá un usuario existente o contactá a MiniSistema para ampliar el cupo.`;
+        globalOk.hidden = false;
+      }
+      return;
+    }
     openAdminUserEditor(null);
   });
 
@@ -32971,8 +38101,14 @@ function initApp() {
       }
       tr.appendChild(tdMods);
 
-      // 6. Acciones
+      // 6. Acciones (Editar + Eliminar respetando jerarquía de roles)
       const tdAct = document.createElement('td');
+      const actWrap = document.createElement('div');
+      actWrap.style.display = 'inline-flex';
+      actWrap.style.alignItems = 'center';
+      actWrap.style.gap = '0.4rem';
+      actWrap.style.flexWrap = 'nowrap';
+
       const btnEdit = document.createElement('button');
       btnEdit.type = 'button';
       btnEdit.className = 'btn-edit-row';
@@ -32980,11 +38116,86 @@ function initApp() {
       btnEdit.addEventListener('click', () => {
         openAdminUserEditor(uKey);
       });
-      tdAct.appendChild(btnEdit);
+      actWrap.appendChild(btnEdit);
+
+      const currActorKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+      const canDeleteTarget =
+        uKey !== 'danielg' &&
+        uKey !== currActorKey &&
+        (viewerIsGeneral || (normalizeErpUserRole(STATE.currentUser?.role, currActorKey) === 'Administrador' && normRole === 'Usuario'));
+
+      if (canDeleteTarget) {
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'btn-edit-row';
+        btnDel.style.borderColor = 'rgba(220,38,38,0.45)';
+        btnDel.style.color = '#b91c1c';
+        btnDel.style.background = 'rgba(239,68,68,0.06)';
+        btnDel.textContent = '🗑️ Eliminar';
+        btnDel.addEventListener('click', async () => {
+          const okConfirm = window.confirm(
+            `¿Seguro que querés eliminar al usuario "${rec.name}" (@${uKey})?\n\nEsta acción le cerrará la sesión, le quitará el acceso al sistema y liberará su cupo de usuario.`
+          );
+          if (!okConfirm) return;
+          btnDel.disabled = true;
+          const globalOk = document.getElementById('admin-users-global-success');
+          try {
+            const delRes = await fetch('api/auth.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'delete_user',
+                targetUsername: uKey
+              })
+            });
+            const delJson = await delRes.json().catch(() => null);
+            if (!delRes.ok || !delJson || !delJson.ok) {
+              btnDel.disabled = false;
+              const errMsg = (delJson && delJson.message) || 'No se pudo eliminar el usuario.';
+              if (globalOk) {
+                globalOk.style.borderColor = '#dc2626';
+                globalOk.style.background = 'rgba(239,68,68,0.12)';
+                globalOk.textContent = `❌ ${errMsg}`;
+                globalOk.hidden = false;
+              } else {
+                window.alert(errMsg);
+              }
+              return;
+            }
+            removeOrRenameCustomUserKey(uKey);
+            if (typeof delJson.maxUsers === 'number' || typeof delJson.usedUsersCount === 'number') {
+              STATE.tenantUsersQuota = {
+                maxUsers: Number(delJson.maxUsers || 0),
+                usedUsersCount: Number(delJson.usedUsersCount || 0),
+                remainingUsers: delJson.remainingUsers !== undefined ? delJson.remainingUsers : null
+              };
+            }
+            const editCard = document.getElementById('admin-edit-user-card');
+            if (editCard && document.getElementById('admin-edit-username')?.value === uKey) {
+              editCard.hidden = true;
+            }
+            renderAdminUsersTable();
+            updateAdminUsersQuotaUI();
+            if (globalOk) {
+              globalOk.style.borderColor = 'var(--success)';
+              globalOk.style.background = 'rgba(49,196,141,0.14)';
+              globalOk.textContent = `✅ ${delJson.message || `Usuario @${uKey} eliminado correctamente.`}`;
+              globalOk.hidden = false;
+            }
+          } catch (_err) {
+            btnDel.disabled = false;
+            window.alert('Error de conexión al intentar eliminar el usuario.');
+          }
+        });
+        actWrap.appendChild(btnDel);
+      }
+
+      tdAct.appendChild(actWrap);
       tr.appendChild(tdAct);
 
       tbody.appendChild(tr);
     });
+    updateAdminUsersQuotaUI();
   }
 
   document.getElementById('admin-edit-user-form')?.addEventListener('submit', async (e) => {
@@ -32994,15 +38205,15 @@ function initApp() {
     if (alertEl) alertEl.hidden = true;
     if (globalOk) globalOk.hidden = true;
 
-    const existingUsername = (document.getElementById('admin-edit-username')?.value || '').trim().toLowerCase();
+    const existingUsernameRaw = (document.getElementById('admin-edit-username')?.value || '').trim();
+    const existingUsername = existingUsernameRaw.toLowerCase();
     const typedUsername = (document.getElementById('admin-edit-username-input')?.value || '')
       .trim()
-      .toLowerCase()
       .replace(/^@+/, '')
-      .replace(/[^a-z0-9._-]/g, '');
+      .replace(/[^A-Za-z0-9._-]/g, '');
     const isCreatingNew = !existingUsername;
     const isPrimaryTarget = existingUsername === PRIMARY_ADMIN_USER;
-    const targetUsername = isPrimaryTarget ? PRIMARY_ADMIN_USER : (typedUsername || existingUsername);
+    const targetUsername = isPrimaryTarget ? PRIMARY_ADMIN_USER : (typedUsername || existingUsernameRaw);
 
     if (!targetUsername || targetUsername.length < 3) {
       if (alertEl) {
@@ -33042,8 +38253,9 @@ function initApp() {
     const saveBtn = document.getElementById('btn-admin-save-user');
     if (saveBtn) saveBtn.disabled = true;
 
+    let serverSaveOk = false;
     try {
-      await fetch('api/auth.php', {
+      const saveRes = await fetch('api/auth.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -33060,14 +38272,33 @@ function initApp() {
           modules: finalModules
         })
       });
-    } catch {}
+      const saveJson = await saveRes.json().catch(() => null);
+      if (!saveRes.ok || !saveJson || !saveJson.ok) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (alertEl) {
+          alertEl.textContent = (saveJson && saveJson.message) || `No se pudo guardar el usuario (HTTP ${saveRes.status}).`;
+          alertEl.hidden = false;
+        }
+        return;
+      }
+      serverSaveOk = true;
+    } catch {
+      if (saveBtn) saveBtn.disabled = false;
+      if (alertEl) {
+        alertEl.textContent = 'Error de conexión al guardar el usuario. Intentá nuevamente.';
+        alertEl.hidden = false;
+      }
+      return;
+    }
+    if (!serverSaveOk) return;
 
-    if (existingUsername && existingUsername !== targetUsername) {
-      removeOrRenameCustomUserKey(existingUsername, targetUsername);
+    const targetUsernameKey = targetUsername.toLowerCase();
+    if (existingUsername && existingUsername !== targetUsernameKey) {
+      removeOrRenameCustomUserKey(existingUsername, targetUsernameKey);
     }
 
-    const newHash = await sha256Hex(`cn-erp-2026:${targetUsername}:${pass}`);
-    saveCustomUserOverride(targetUsername, {
+    const newHash = await sha256Hex(`cn-erp-2026:${targetUsernameKey}:${pass}`);
+    saveCustomUserOverride(targetUsernameKey, {
       username: targetUsername,
       name,
       role,
@@ -33080,8 +38311,9 @@ function initApp() {
       modules: finalModules
     });
 
-    if (STATE.currentUser && String(STATE.currentUser.username).toLowerCase() === targetUsername) {
+    if (STATE.currentUser && String(STATE.currentUser.username).toLowerCase() === targetUsernameKey) {
       STATE.currentUser = Object.assign({}, STATE.currentUser, {
+        username: targetUsername,
         name,
         role,
         whatsapp,
@@ -33109,163 +38341,1702 @@ function initApp() {
   });
 
   // =========================================================================
-  // NOTIFICACIONES DE VENTAS WEB AL WHATSAPP DEL USUARIO CON CAJA ABIERTA
+  // CIRCUITO DE VENTAS WEB: CAJA 1 / DERIVACIÓN A CAJA 2 Y 3 + GESTIÓN DE COMPRAS WEB
   // =========================================================================
   let openCajaWebWatcherTimer = null;
-  let lastSeenWebOrderId = null;
+  let lastSeenWebOrderSigByCaja = {};
   let activePendingDispatchOrder = null;
+  const pausedWebOrderIds = new Set();
 
-  function buildWhatsappDispatchUrlForOrder(order, userProfile) {
-    const rawWa = String(userProfile?.whatsapp || '').replace(/\D/g, '');
-    if (!rawWa) return null;
-    const intlPhone = rawWa.startsWith('54') ? rawWa : `549${rawWa.replace(/^0+/, '')}`;
-    const cajaCfg = CAJAS_CONFIG[STATE.activeCajaId || 'caja1'];
-    const itemsLines = Array.isArray(order.items)
-      ? order.items.map((it) => `• ${it.qty}x ${it.no} (#${it.co}) — $ ${formatArs(it.sub)}`)
-      : [];
+  function normalizeWaPhoneAr(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('0')) d = d.slice(1);
+    if (d.startsWith('549') && d.length >= 12) return d;
+    if (d.startsWith('54') && d.length >= 11) return `549${d.slice(2)}`;
+    if (d.length >= 10) return `549${d}`;
+    return d;
+  }
+
+  function formatWebOrderCode(order) {
+    if (!order) return 'WEB-00000';
+    if (order.numero) return String(order.numero);
+    const n = Number(order.nroPedido || order.id || 0);
+    return `WEB-${String(n).padStart(5, '0')}`;
+  }
+
+  function formatWebOrderDeliveryLabel(order) {
+    const mod = String(order?.modalidadEntrega || 'RETIRO_TIENDA').toUpperCase();
+    if (mod === 'ENVIO_DOMICILIO') {
+      const addr = String(order?.direccionEntrega || '').trim();
+      return addr ? `Envío a Domicilio (${addr})` : 'Envío a Domicilio';
+    }
+    return 'Retiro en Tienda';
+  }
+
+  function formatWebOrderPaymentLabel(order) {
+    return String(order?.formaPagoLabel || order?.medioPago || 'Efectivo / A coordinar').trim();
+  }
+
+  function getWebOrderAssignedCaja(order) {
+    const raw = String(order?.cajaAsignada || 'caja1').trim().toLowerCase();
+    if (/^caja\d+$/.test(raw)) return raw;
+    return 'caja1';
+  }
+
+  function formatWebOrderCajaLabel(cajaId) {
+    const cid = String(cajaId || 'caja1').trim().toLowerCase();
+    const m = /^caja(\d+)$/.exec(cid);
+    if (m) return `Caja ${m[1]}`;
+    return 'Caja 1';
+  }
+
+  function isWebOrderPendingDispatch(order) {
+    if (!order) return false;
+    const est = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
+    return est !== 'DESPACHADO' && est !== 'FACTURADO' && est !== 'CANCELADO';
+  }
+
+  function doesWebOrderRequirePrepaidConfirmation(order) {
+    const fp = String(order?.formaPago || '').toUpperCase();
+    return fp === 'MERCADO_PAGO' || fp === 'TRANSFERENCIA';
+  }
+
+  function isWebOrderPaymentBlocked(order) {
+    if (!order) return false;
+    if (!doesWebOrderRequirePrepaidConfirmation(order)) return false;
+    return String(order.estadoPago || 'PENDIENTE').toUpperCase() !== 'PAGADO';
+  }
+
+  async function verifyWebOrderMpPaymentLive(orderId, triggerBtn = null) {
+    if (!orderId) return null;
+    const origText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '⏳ Consultando MP...';
+    }
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_web_order_mp_payment',
+          orderId
+        })
+      });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (CW_STATE.activeDetailOrderId && String(CW_STATE.activeDetailOrderId) === String(orderId) && !document.getElementById('modal-cw-detail')?.hidden) {
+        openCwOrderDetailModal(orderId);
+      }
+      alert(data?.message || (data?.paid ? '✅ Pago acreditado en Mercado Pago.' : '⛔ Mercado Pago aún no registra el pago aprobado.'));
+      return data;
+    } catch {
+      alert('No se pudo consultar Mercado Pago en este momento.');
+      return null;
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+    }
+  }
+
+  async function confirmWebOrderManualPayment(orderId) {
+    const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
+    if (!order) return null;
+    const note = await showBrandPromptDialog(
+      `Confirmar que ingresó el cobro del pedido ${formatWebOrderCode(order)} ($ ${formatArs(order.total || 0)}).\nIngresá una referencia (ej: "Transferencia verificada en banco" o "Cobrado en caja"):`,
+      String(order.formaPago || '').toUpperCase() === 'TRANSFERENCIA'
+        ? 'Transferencia bancaria verificada en cuenta'
+        : 'Cobro verificado en caja / plataforma',
+      { title: 'Confirmar Cobro Recibido', acceptLabel: '✅ Confirmar Cobro' }
+    );
+    if (note === null) return null;
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'confirm_web_order_manual_payment',
+          orderId,
+          nota: String(note || '').trim() || 'Cobro verificado manualmente',
+          confirmedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
+        })
+      });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (CW_STATE.activeDetailOrderId && String(CW_STATE.activeDetailOrderId) === String(orderId) && !document.getElementById('modal-cw-detail')?.hidden) {
+        openCwOrderDetailModal(orderId);
+      }
+      if (data?.message) alert(data.message);
+      return data;
+    } catch {
+      alert('Error al confirmar el cobro.');
+      return null;
+    }
+  }
+
+  function isWebOrderAssignedToCaja(order, cajaId) {
+    const targetCaja = String(cajaId || 'caja1').trim().toLowerCase();
+    if (targetCaja !== 'caja1' && targetCaja !== 'caja2' && targetCaja !== 'caja3') return false;
+    return getWebOrderAssignedCaja(order) === targetCaja;
+  }
+
+  function getSortedWebOrders(list) {
+    return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+      const na = Math.max(Number(a?.nroPedido || 0), Number(a?.id || 0));
+      const nb = Math.max(Number(b?.nroPedido || 0), Number(b?.id || 0));
+      return nb - na;
+    });
+  }
+
+  function buildWhatsappClientUrlForOrder(order) {
+    const cli =
+      (Number(order?.cId || order?.clId || 0) > 0
+        ? (STATE.clientes || []).find((c) => Number(c.id) === Number(order.cId || order.clId))
+        : null) || null;
+    const intlPhone = normalizeWaPhoneAr(order?.clienteTel || cli?.celular || cli?.telefono || '');
+    if (!intlPhone) return null;
+    const est = String(order?.estado || 'PENDIENTE').toUpperCase();
+    const statusText =
+      est === 'FACTURADO' || est === 'DESPACHADO'
+        ? 'fue FACTURADO y DESPACHADO'
+        : est === 'LISTO_RETIRO'
+          ? 'esta LISTO PARA RETIRAR en sucursal'
+          : est === 'EN_CAMINO'
+            ? 'ya salio EN CAMINO a tu domicilio'
+            : est === 'EN_PREPARACION'
+              ? 'esta EN PREPARACION en caja'
+              : 'fue RECIBIDO correctamente';
     const text = [
-      `📦 *AVISO DE VENTA WEB #${order.id} — DESPACHAR DESDE ${(cajaCfg?.nombre || 'CAJA').toUpperCase()}*`,
-      `👤 *Cajero con Caja Abierta:* ${userProfile.name} (@${userProfile.username})`,
-      `🧑 *Cliente Web:* ${order.clNo || 'CLIENTE WEB'} (${order.lp || 'MINORISTA'})`,
-      `🕒 *Fecha/Hora:* ${order.fechaHora || todayFormatted()}`,
-      `🛒 *Artículos para preparar y despachar:*`,
-      ...itemsLines,
-      `💰 *Total del Pedido:* *$ ${formatArs(order.total || 0)}*`,
-      order.ob ? `📝 *Observaciones:* ${order.ob}` : ''
+      `Hola ${order.clNo || order.clienteNombre || ''}!`,
+      `Te avisamos desde *${ACTIVE_BRAND?.fullName || 'Casa Nueva Supermercado'}* que tu pedido web *${formatWebOrderCode(order)}* ${statusText}.`,
+      `*Entrega:* ${formatWebOrderDeliveryLabel(order)}`,
+      `*Forma de Pago:* ${formatWebOrderPaymentLabel(order)}`,
+      `*Total:* $ ${formatArs(order.total || 0)}`,
+      order.facturaNumero ? `*Comprobante:* ${order.facturaNumero}` : '',
+      'Muchas gracias por tu compra!'
     ]
       .filter(Boolean)
       .join('\n');
-    return `https://wa.me/${intlPhone}?text=${encodeURIComponent(text)}`;
+    return `https://api.whatsapp.com/send?phone=${intlPhone}&text=${encodeURIComponent(text)}`;
   }
 
-  function showPosWebDispatchBanner(order) {
+  function refreshPosWebOrderUiState() {
+    const banner = document.getElementById('pos-web-order-dispatch-banner');
+    const pausedPill = document.getElementById('pos-web-order-paused-pill');
+    const pausedText = document.getElementById('pos-web-paused-pill-text');
+    const activeBar = document.getElementById('pos-web-order-active-bar');
+    const activeTitle = document.getElementById('pos-web-active-title');
+    const activeMeta = document.getElementById('pos-web-active-meta');
+    const btnActiveCaja2 = document.getElementById('btn-pos-web-active-send-caja2');
+    const btnActiveCaja3 = document.getElementById('btn-pos-web-active-send-caja3');
+
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const isCaja1 = curCajaId === 'caja1';
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(
+      (o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId)
+    );
+    // Si otra Caja tomó o ya facturó el pedido que estaba cargado en esta Caja, quitarlo automáticamente de aquí
+    if (STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id) {
+      const latestMatch = (STATE.pedidosWeb || []).find(
+        (o) => String(o.id) === String(STATE.activeWebOrderForPos.id)
+      );
+      if (
+        latestMatch &&
+        (!isWebOrderPendingDispatch(latestMatch) || !isWebOrderAssignedToCaja(latestMatch, curCajaId))
+      ) {
+        STATE.activeWebOrderForPos = null;
+        if (!document.getElementById('sec-caja-pos')?.hidden) {
+          resetInvoiceToDefaults();
+        }
+      }
+    }
+
+    const activeId = STATE.activeWebOrderForPos?.id ? String(STATE.activeWebOrderForPos.id) : '';
+
+    if (activeBar) {
+      if (STATE.activeWebOrderForPos) {
+        const ord = STATE.activeWebOrderForPos;
+        if (activeTitle) {
+          activeTitle.textContent = `🧾 Facturando Pedido Web ${formatWebOrderCode(ord)} · ${ord.clNo || ord.clienteNombre || 'CLIENTE WEB'}`;
+        }
+        if (activeMeta) {
+          activeMeta.textContent = `${formatWebOrderDeliveryLabel(ord)} · Pago: ${formatWebOrderPaymentLabel(ord)} · Total estimado: $ ${formatArs(ord.total || 0)} (Al emitir el comprobante se marcará automáticamente como Despachado)`;
+        }
+        if (btnActiveCaja2) btnActiveCaja2.hidden = !isCaja1;
+        if (btnActiveCaja3) btnActiveCaja3.hidden = !isCaja1;
+        activeBar.hidden = false;
+      } else {
+        activeBar.hidden = true;
+      }
+    }
+
+    const otherPending = pendingOrders.filter((o) => String(o.id) !== activeId);
+    const unpausedPending = otherPending.filter((o) => !pausedWebOrderIds.has(String(o.id)));
+    const pausedPending = otherPending.filter((o) => pausedWebOrderIds.has(String(o.id)));
+
+    if (unpausedPending.length > 0 && !STATE.activeWebOrderForPos) {
+      showPosWebDispatchBanner(unpausedPending[0], otherPending.length);
+    } else if (banner) {
+      banner.hidden = true;
+      activePendingDispatchOrder = unpausedPending[0] || pausedPending[0] || null;
+    }
+
+    if (pausedPill) {
+      const waitingCount = STATE.activeWebOrderForPos ? otherPending.length : pausedPending.length;
+      if (waitingCount > 0) {
+        if (pausedText) {
+          const nextOrd = pausedPending[0] || otherPending[0];
+          pausedText.textContent =
+            waitingCount === 1
+              ? `📦 Pedido Web ${formatWebOrderCode(nextOrd)} (${nextOrd.clNo || 'Cliente'}) en espera en ${formatWebOrderCajaLabel(curCajaId)} · Prioridad presencial activa.`
+              : `📦 Tenés ${waitingCount} pedidos web en espera en ${formatWebOrderCajaLabel(curCajaId)} para retomar cuando liberes la caja.`;
+        }
+        pausedPill.hidden = false;
+      } else {
+        pausedPill.hidden = true;
+      }
+    }
+  }
+  window.refreshPosWebOrderUiState = refreshPosWebOrderUiState;
+
+  function showPosWebDispatchBanner(order, totalPendingCount = 1) {
     const banner = document.getElementById('pos-web-order-dispatch-banner');
     const titleEl = document.getElementById('pos-web-dispatch-title');
-    const detailEl = document.getElementById('pos-web-dispatch-detail');
+    const metaEl = document.getElementById('pos-web-dispatch-meta');
+    const btnVerifyMp = document.getElementById('btn-pos-web-verify-mp');
+    const btnMarkDispatched = document.getElementById('btn-pos-web-mark-dispatched');
+    const btnSendCaja2 = document.getElementById('btn-pos-web-send-caja2');
+    const btnSendCaja3 = document.getElementById('btn-pos-web-send-caja3');
+    const btnReturnCaja1 = document.getElementById('btn-pos-web-return-caja1');
     if (!banner || !order) return;
 
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const isCaja1 = curCajaId === 'caja1';
+    const isDerivada = !isCaja1 && String(order.derivadoDesdeCaja || '').trim();
+    const payBlocked = isWebOrderPaymentBlocked(order);
+    const isMpOrder = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+    const isPaid = String(order.estadoPago || '').toUpperCase() === 'PAGADO';
+
     activePendingDispatchOrder = order;
-    const profile = getActiveUserProfile();
-    const waText = profile?.whatsapp ? ` · Enviado a tu WhatsApp (${profile.whatsapp})` : '';
-    const itemCount = Array.isArray(order.items) ? order.items.reduce((acc, i) => acc + (Number(i.qty) || 1), 0) : 0;
+    const extraCountTxt = totalPendingCount > 1 ? ` · (+${totalPendingCount - 1} pendiente/s más)` : '';
 
     if (titleEl) {
-      titleEl.textContent = `📦 ¡Nueva Venta Web #${order.id} para Despachar! (${order.clNo || 'CLIENTE WEB'})${waText}`;
+      const prefix = isDerivada
+        ? `📥 Pedido Web Derivado desde ${formatWebOrderCajaLabel(order.derivadoDesdeCaja)} · `
+        : '📦 Nueva Compra Web ';
+      titleEl.textContent = `${prefix}${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE WEB'}${extraCountTxt}`;
     }
-    if (detailEl) {
-      detailEl.textContent = `${itemCount} unidad(es) · Total: $ ${formatArs(order.total || 0)} · Lista: ${order.lp || 'MINORISTA'}. Prepará el pedido desde tu Caja abierta.`;
+    if (metaEl) {
+      const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
+      const paidTag = isPaid
+        ? `  |  ✅ PAGADO${order.mpPaymentId ? ` (MP #${order.mpPaymentId})` : ''}`
+        : payBlocked
+          ? `  |  ⛔ PAGO NO ACREDITADO`
+          : '';
+      metaEl.textContent = `${entregaIcon} ${formatWebOrderDeliveryLabel(order)}  |  💳 ${formatWebOrderPaymentLabel(order)}${paidTag}`;
     }
+    if (payBlocked) {
+      banner.style.borderColor = '#ef4444';
+      banner.style.background = '#fef2f2';
+    } else {
+      banner.style.borderColor = '';
+      banner.style.background = '';
+    }
+    if (btnVerifyMp) {
+      btnVerifyMp.hidden = !(isMpOrder && !isPaid);
+    }
+    if (btnMarkDispatched) {
+      btnMarkDispatched.disabled = payBlocked;
+      btnMarkDispatched.title = payBlocked
+        ? 'Bloqueado: el pago online todavía no ingresó. Verificá el pago primero.'
+        : 'Marcar pedido como despachado';
+      btnMarkDispatched.textContent = payBlocked ? '🔒 Esperando Pago' : '✅ Marcar Despachado';
+      btnMarkDispatched.style.opacity = payBlocked ? '0.6' : '';
+    }
+    if (btnSendCaja2) btnSendCaja2.hidden = !isCaja1;
+    if (btnSendCaja3) btnSendCaja3.hidden = !isCaja1;
+    if (btnReturnCaja1) btnReturnCaja1.hidden = isCaja1;
     banner.hidden = false;
   }
 
-  document.getElementById('btn-pos-web-open-wa')?.addEventListener('click', () => {
-    const profile = getActiveUserProfile();
-    if (!profile) return;
-    if (!profile.whatsapp) {
-      switchSection('sec-perfil-usuario');
-      document.getElementById('perfil-whatsapp')?.focus();
-      return;
+  async function assignWebOrderToCaja(order, targetCajaId, options = {}) {
+    if (!order || !order.id) return false;
+    const cleanTarget = String(targetCajaId || '').trim().toLowerCase();
+    if (cleanTarget !== 'caja1' && cleanTarget !== 'caja2' && cleanTarget !== 'caja3') return false;
+    const fromCajaId = String(options.fromCajaId || STATE.activeCajaId || getWebOrderAssignedCaja(order) || 'caja1').trim().toLowerCase();
+    const actorName = STATE.currentUser?.name || STATE.currentUser?.username || 'Caja';
+
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'assign_web_order_caja',
+          orderId: order.id,
+          cajaAsignada: cleanTarget,
+          derivadoDesdeCaja: fromCajaId,
+          derivadoPor: actorName,
+          dispatchedBy: actorName,
+          nota: `Derivado desde ${formatWebOrderCajaLabel(fromCajaId)} a ${formatWebOrderCajaLabel(cleanTarget)} para envío y facturación`
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data || !data.ok) {
+        alert((data && (data.message || data.error)) || `No se pudo enviar el pedido a ${formatWebOrderCajaLabel(cleanTarget)}.`);
+        return false;
+      }
+      if (Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      pausedWebOrderIds.delete(String(order.id));
+      if (options.clearActivePos && STATE.activeWebOrderForPos && String(STATE.activeWebOrderForPos.id) === String(order.id)) {
+        STATE.activeWebOrderForPos = null;
+        resetInvoiceToDefaults();
+      }
+      if (activePendingDispatchOrder && String(activePendingDispatchOrder.id) === String(order.id)) {
+        activePendingDispatchOrder = null;
+      }
+      refreshPosWebOrderUiState();
+      if (typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (!options.silent) {
+        alert(
+          `✅ Pedido Web ${formatWebOrderCode(order)} enviado a ${formatWebOrderCajaLabel(cleanTarget)} para envío y facturación.\n\nYa aparece automáticamente en la pantalla de ${formatWebOrderCajaLabel(cleanTarget)}.`
+        );
+      }
+      return true;
+    } catch {
+      alert(`Error de conexión al enviar el pedido a ${formatWebOrderCajaLabel(cleanTarget)}.`);
+      return false;
     }
-    const order = activePendingDispatchOrder || {
-      id: (STATE.pedidosWeb?.length || 1),
-      clNo: 'CLIENTE CARRITO WEB',
-      lp: 'MINORISTA',
-      fechaHora: todayFormatted(),
-      total: 15400,
-      items: [{ qty: 2, co: '00001', no: 'PRODUCTO PEDIDO WEB', sub: 15400 }]
-    };
-    const waUrl = buildWhatsappDispatchUrlForOrder(order, profile);
-    if (waUrl) {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  async function takeWebOrderIntoPosBilling(order, targetCajaId = null) {
+    if (!order) return;
+
+    // Control de pago online antes de facturar / despachar
+    if (isWebOrderPaymentBlocked(order)) {
+      const fpLbl = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia Bancaria';
+      const allowManual = await showBrandConfirmDialog(
+        `El pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago todavía no ingresó.\n• Si el cliente aún no pagó: tocá Cancelar y usá "Verificar Pago en MP" (no despaches la mercadería).\n• Si abona presencialmente ahora en Caja: tocá Aceptar para facturar.`,
+        {
+          title: '⛔ Atención — Pago No Acreditado',
+          acceptLabel: '✅ Aceptar',
+          cancelLabel: 'Cancelar',
+          focusCancel: true
+        }
+      );
+      if (!allowManual) return;
+    }
+
+    await Promise.all([loadCatalogDatabase(), loadClientesDatabase()]);
+
+    // Proteger venta presencial en curso antes de reemplazar el carrito del POS
+    const posHasItems = Array.isArray(STATE.factItems) && STATE.factItems.length > 0;
+    const sameActiveOrder =
+      STATE.activeWebOrderForPos && String(STATE.activeWebOrderForPos.id) === String(order.id);
+    if (posHasItems && !sameActiveOrder) {
+      const okReplace = await showBrandConfirmDialog(
+        `Tenés ${STATE.factItems.length} ítem(s) cargados en el Facturador (posible cliente presencial).\n¿Querés reemplazarlos para cargar el Pedido Web ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'})?\nSi preferís terminar primero con el cliente presencial, tocá Cancelar y usá "Seguir luego".`,
+        {
+          title: 'Reemplazar Facturador en Curso',
+          acceptLabel: '✅ Reemplazar y Cargar',
+          cancelLabel: 'Cancelar',
+          focusCancel: true
+        }
+      );
+      if (!okReplace) return;
+    }
+
+    const prevAssignedCaja = getWebOrderAssignedCaja(order);
+    const normalizedTarget = String(targetCajaId || '').trim().toLowerCase();
+    const cajaId = /^caja\d+$/.test(normalizedTarget)
+      ? normalizedTarget
+      : (STATE.activeCajaId || prevAssignedCaja || 'caja1');
+    const changedCaja = cajaId !== prevAssignedCaja;
+    STATE.activeCajaId = cajaId;
+    const activeUserInfo = getActiveUserClosureInfo();
+
+    // Actualizar localmente la caja asignada para sacarlo de inmediato de la caja anterior
+    order.cajaAsignada = cajaId;
+    if (changedCaja) {
+      order.derivadoDesdeCaja = prevAssignedCaja;
+    }
+    const existingIdx = (STATE.pedidosWeb || []).findIndex((o) => String(o.id) === String(order.id));
+    if (existingIdx >= 0) {
+      STATE.pedidosWeb[existingIdx] = { ...STATE.pedidosWeb[existingIdx], cajaAsignada: cajaId };
+    }
+
+    // Abrir Facturador POS saltando Club Previo y limpiar renglones anteriores
+    openCajaPos(cajaId, true);
+    resetInvoiceToDefaults();
+
+    // Seleccionar Cliente del Pedido Web
+    const orderCid = Number(order.cId ?? order.clienteId ?? order.clId ?? 0);
+    const orderCod = String(order.clienteCodigo ?? order.clCod ?? '').trim();
+    const orderNameUpper = String(order.clNo || order.clienteNombre || '').trim().toUpperCase();
+    const targetCli =
+      (orderCid > 0 ? STATE.clientes.find((c) => Number(c.id) === orderCid) : null) ||
+      (orderCod ? STATE.clientes.find((c) => String(c.codigo) === orderCod) : null) ||
+      (orderNameUpper
+        ? STATE.clientes.find((c) => String(c.nombre || '').trim().toUpperCase() === orderNameUpper)
+        : null);
+
+    const chkFid = document.getElementById('pos-fid-acreditar-chk');
+    if (targetCli && String(targetCli.codigo) !== '1') {
+      if (chkFid) chkFid.checked = true;
+      selectClientForInvoice(targetCli);
+    } else if (chkFid) {
+      chkFid.checked = false;
+    }
+
+    // Respetar lista de precios del pedido web (Mayorista vs Minorista)
+    const lpSel = document.getElementById('fact-lista-precio');
+    if (lpSel && order.lp) {
+      const wantsMay = String(order.lp).toUpperCase().includes('MAYOR');
+      const targetLpVal = wantsMay ? '2' : '1';
+      if (Array.from(lpSel.options).some((opt) => opt.value === targetLpVal)) {
+        lpSel.value = targetLpVal;
+      }
+    }
+
+    // Cargar todos los artículos del Pedido Web en el Facturador POS (idéntico a Facturador Móvil)
+    STATE.factItems = [];
+    const items = Array.isArray(order.items) ? order.items : [];
+    for (const it of items) {
+      const rawCode = String(it.co || it.c || it.codigo || '').trim();
+      const paddedCode = rawCode ? rawCode.padStart(5, '0') : '';
+      const art =
+        STATE.articulos.find((a) => Number(a.id) > 0 && Number(a.id) === Number(it.artId || it.id)) ||
+        (paddedCode
+          ? STATE.articulos.find(
+              (a) =>
+                String(a.c || '').trim().padStart(5, '0') === paddedCode ||
+                String(a.c || '').trim() === rawCode
+            )
+          : null);
+      const rawQty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+      const qty = Math.round((rawQty > 0 ? rawQty : 1) * 1000) / 1000;
+      if (art) {
+        addArticleToInvoice(art, qty, { skipEnvasePrompt: true });
+      } else {
+        STATE.factItems.push({
+          uid: Date.now() + Math.random(),
+          artId: Number(it.artId || it.id) || 0,
+          codigo: paddedCode || '00020',
+          nombre: it.no || it.n || it.nombre || 'ARTÍCULO COMPRA WEB',
+          isGeneric: false,
+          isScaleTicket: false,
+          scaleBarcode: null,
+          cantidad: qty,
+          precioFinal: Number(it.pu ?? it.p ?? it.precioFinal ?? 0) || 0,
+          descPct: 0,
+          ivaPct: 21,
+          stock: 100
+        });
+      }
+    }
+
+    // Si el pedido web tiene costo de envío a domicilio > 0, agregar el renglón automáticamente al Facturador POS
+    const orderShippingCost = Number(order.costoEnvio || 0);
+    if (
+      String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' &&
+      orderShippingCost > 0
+    ) {
+      STATE.factItems.push({
+        uid: Date.now() + Math.random(),
+        artId: 0,
+        codigo: '00020',
+        nombre: 'ENVÍO A DOMICILIO (COMPRA WEB)',
+        isGeneric: true,
+        isScaleTicket: false,
+        scaleBarcode: null,
+        cantidad: 1,
+        precioFinal: orderShippingCost,
+        descPct: 0,
+        ivaPct: 21,
+        stock: 999
+      });
+    }
+
+    // Pre-cargar observación con datos de entrega y pago
+    const obsTxt = document.getElementById('fact-observacion-txt');
+    if (obsTxt) {
+      obsTxt.value = `COMPRA WEB ${formatWebOrderCode(order)} · ${formatWebOrderDeliveryLabel(order).toUpperCase()} · PAGO: ${formatWebOrderPaymentLabel(order).toUpperCase()}${order.ob ? ` · ${order.ob}` : ''}`;
+    }
+
+    // Preseleccionar medio de pago sugerido por el cliente en POS
+    const paySelPos = document.getElementById('pos-medio-pago');
+    if (paySelPos && order.formaPago) {
+      const fp = String(order.formaPago).toUpperCase();
+      const mapPay = {
+        EFECTIVO: 'efectivo',
+        TARJETA: 'debito',
+        MERCADO_PAGO: 'mercadopago',
+        TRANSFERENCIA: 'transferencia',
+        CUENTA_CORRIENTE: 'ctacte'
+      };
+      const desired = mapPay[fp];
+      if (desired && Array.from(paySelPos.options).some((o) => o.value === desired)) {
+        paySelPos.value = desired;
+        paySelPos.dispatchEvent(new Event('change'));
+      }
+    }
+
+    STATE.activeWebOrderForPos = order;
+    pausedWebOrderIds.delete(String(order.id));
+    renderFactItemsAndTotals();
+    updatePosFidelizacionStrip();
+    refreshPosWebOrderUiState();
+
+    // Marcar como EN_PREPARACION y persistir la caja que tomó el pedido (sacándolo automáticamente de la caja anteriormente asignada)
+    const curEstadoUpper = String(order.estado || 'PENDIENTE').toUpperCase();
+    const shouldSyncServer = curEstadoUpper === 'PENDIENTE' || changedCaja;
+    if (shouldSyncServer) {
+      const nextEstadoSync = curEstadoUpper === 'PENDIENTE' ? 'EN_PREPARACION' : curEstadoUpper;
+      const actorDisp = activeUserInfo?.displayName || STATE.currentUser?.name || 'Caja';
+      const notaSync = changedCaja
+        ? `Tomado en ${formatWebOrderCajaLabel(cajaId)} para facturar (quitado automáticamente de ${formatWebOrderCajaLabel(prevAssignedCaja)})`
+        : `Tomado en ${(CAJAS_CONFIG[cajaId]?.nombre || formatWebOrderCajaLabel(cajaId))} para facturar`;
+      fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_web_order_status',
+          orderId: order.id,
+          estado: nextEstadoSync,
+          cajaAsignada: cajaId,
+          derivadoDesdeCaja: changedCaja ? prevAssignedCaja : undefined,
+          derivadoPor: changedCaja ? actorDisp : undefined,
+          dispatchedBy: actorDisp,
+          nota: notaSync
+        })
+      })
+        .then((r) => r.json())
+        .then((resp) => {
+          if (resp && Array.isArray(resp.pedidosWeb)) {
+            STATE.pedidosWeb = getSortedWebOrders(resp.pedidosWeb);
+          }
+          if (typeof renderCarritoGestionComprasTable === 'function') {
+            renderCarritoGestionComprasTable();
+          }
+          refreshPosWebOrderUiState();
+        })
+        .catch(() => {});
+    }
+
+    focusFirstCodeInput();
+  }
+  window.takeWebOrderIntoPosBilling = takeWebOrderIntoPosBilling;
+
+  document.getElementById('btn-pos-web-load-facturador')?.addEventListener('click', () => {
+    if (activePendingDispatchOrder) {
+      takeWebOrderIntoPosBilling(activePendingDispatchOrder);
+    }
+  });
+
+  document.getElementById('btn-pos-web-send-caja2')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja2', { fromCajaId: 'caja1' });
+  });
+
+  document.getElementById('btn-pos-web-send-caja3')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja3', { fromCajaId: 'caja1' });
+  });
+
+  document.getElementById('btn-pos-web-return-caja1')?.addEventListener('click', async () => {
+    if (!activePendingDispatchOrder) return;
+    await assignWebOrderToCaja(activePendingDispatchOrder, 'caja1', {
+      fromCajaId: STATE.activeCajaId || 'caja2'
+    });
+  });
+
+  document.getElementById('btn-pos-web-active-send-caja2')?.addEventListener('click', async () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (!activeOrd) return;
+    await assignWebOrderToCaja(activeOrd, 'caja2', { fromCajaId: 'caja1', clearActivePos: true });
+    focusFirstCodeInput();
+  });
+
+  document.getElementById('btn-pos-web-active-send-caja3')?.addEventListener('click', async () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (!activeOrd) return;
+    await assignWebOrderToCaja(activeOrd, 'caja3', { fromCajaId: 'caja1', clearActivePos: true });
+    focusFirstCodeInput();
+  });
+
+  document.getElementById('btn-pos-web-defer')?.addEventListener('click', () => {
+    if (activePendingDispatchOrder?.id) {
+      pausedWebOrderIds.add(String(activePendingDispatchOrder.id));
+    }
+    refreshPosWebOrderUiState();
+  });
+
+  document.getElementById('btn-pos-web-pause-active')?.addEventListener('click', () => {
+    const activeOrd = STATE.activeWebOrderForPos;
+    if (activeOrd?.id) {
+      pausedWebOrderIds.add(String(activeOrd.id));
+    }
+    STATE.activeWebOrderForPos = null;
+    resetInvoiceToDefaults();
+    refreshPosWebOrderUiState();
+    focusFirstCodeInput();
+  });
+
+  document.getElementById('btn-pos-web-resume-paused')?.addEventListener('click', () => {
+    const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+    const pendingOrders = getSortedWebOrders(STATE.pedidosWeb || []).filter(
+      (o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId)
+    );
+    const nextOrd =
+      pendingOrders.find((o) => pausedWebOrderIds.has(String(o.id))) || pendingOrders[0];
+    if (nextOrd) {
+      takeWebOrderIntoPosBilling(nextOrd);
+    }
+  });
+
+  document.getElementById('btn-pos-web-open-gestion')?.addEventListener('click', () => {
+    switchSection('sec-carrito-gestion-compras');
+  });
+
+  document.getElementById('btn-pos-web-verify-mp')?.addEventListener('click', (ev) => {
+    if (activePendingDispatchOrder?.id) {
+      verifyWebOrderMpPaymentLive(activePendingDispatchOrder.id, ev.currentTarget);
     }
   });
 
   document.getElementById('btn-pos-web-mark-dispatched')?.addEventListener('click', async () => {
-    const banner = document.getElementById('pos-web-order-dispatch-banner');
-    if (banner) banner.hidden = true;
-    if (activePendingDispatchOrder?.id) {
-      try {
-        await fetch('api/clientes.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'mark_web_order_dispatched',
-            orderId: activePendingDispatchOrder.id,
-            username: STATE.currentUser?.username || ''
-          })
-        });
-      } catch {}
-    }
-    activePendingDispatchOrder = null;
-  });
-
-  document.getElementById('btn-perfil-test-wa-dispatch')?.addEventListener('click', () => {
-    const alertEl = document.getElementById('perfil-datos-alert');
-    if (alertEl) alertEl.hidden = true;
-    const rawWa = (document.getElementById('perfil-whatsapp')?.value || '').trim();
-    if (!rawWa) {
-      if (alertEl) {
-        alertEl.textContent = 'Ingresá primero tu número de WhatsApp para probar el aviso de despacho de Venta Web.';
-        alertEl.hidden = false;
-      }
-      document.getElementById('perfil-whatsapp')?.focus();
+    const targetOrder = activePendingDispatchOrder;
+    if (!targetOrder?.id) return;
+    if (isWebOrderPaymentBlocked(targetOrder)) {
+      alert(`⛔ No se puede despachar el pedido ${formatWebOrderCode(targetOrder)}: el pago online todavía NO ingresó. Usá "Verificar Pago en MP" o confirmá el cobro primero.`);
       return;
     }
-    const profile = Object.assign({}, getActiveUserProfile() || {}, { whatsapp: rawWa });
-    const sampleOrder = {
-      id: (STATE.pedidosWeb?.length || 0) + 1,
-      clNo: 'CLIENTE DEMO CARRITO WEB',
-      lp: 'MINORISTA',
-      fechaHora: `${todayFormatted()} ${new Date().toTimeString().slice(0, 5)}`,
-      total: 18500,
-      items: [
-        { qty: 2, co: '00105', no: 'ARTÍCULO DE PRUEBA VENTA WEB', sub: 18500 }
-      ],
-      ob: 'PRUEBA DE NOTIFICACIÓN CON CAJA ABIERTA PARA DESPACHO'
-    };
-    const waUrl = buildWhatsappDispatchUrlForOrder(sampleOrder, profile);
-    if (waUrl) {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-    }
+    const banner = document.getElementById('pos-web-order-dispatch-banner');
+    if (banner) banner.hidden = true;
+    activePendingDispatchOrder = null;
+    pausedWebOrderIds.delete(String(targetOrder.id));
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_web_order_status',
+          orderId: targetOrder.id,
+          estado: 'DESPACHADO',
+          dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Caja'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        alert(data?.message || 'No se pudo marcar como despachado.');
+      }
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = data.pedidosWeb;
+      }
+    } catch {}
+    refreshPosWebOrderUiState();
   });
+
+  async function pollOpenCajaWebOrdersOnce() {
+    const posOpen =
+      !document.getElementById('sec-caja-pos')?.hidden ||
+      !document.getElementById('sec-club-previo')?.hidden;
+    const gestionOpen = !document.getElementById('sec-carrito-gestion-compras')?.hidden;
+    if ((!posOpen && !gestionOpen) || !STATE.currentUser) return;
+    try {
+      const res = await fetch(`api/clientes.php?action=web_orders&t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const orders = getSortedWebOrders(data?.pedidosWeb || []);
+      STATE.pedidosWeb = orders;
+
+      if (gestionOpen && typeof renderCarritoGestionComprasTable === 'function') {
+        renderCarritoGestionComprasTable();
+      }
+      if (!posOpen) return;
+
+      const curCajaId = String(STATE.activeCajaId || 'caja1').trim().toLowerCase();
+      const myPending = orders.filter((o) => isWebOrderPendingDispatch(o) && isWebOrderAssignedToCaja(o, curCajaId));
+      const sig = myPending.map((o) => `${o.id}:${o.derivadoAt || ''}`).join('|');
+      const prevSig = lastSeenWebOrderSigByCaja[curCajaId];
+      if (prevSig === undefined) {
+        lastSeenWebOrderSigByCaja[curCajaId] = sig;
+      } else if (sig !== prevSig) {
+        lastSeenWebOrderSigByCaja[curCajaId] = sig;
+        // Nuevo pedido recibido o derivado a esta caja: asegurarnos de mostrarlo sin estar pausado
+        if (myPending[0]?.id) pausedWebOrderIds.delete(String(myPending[0].id));
+      }
+      refreshPosWebOrderUiState();
+    } catch {}
+  }
 
   function startOpenCajaWebOrderWatcher() {
     if (openCajaWebWatcherTimer) clearInterval(openCajaWebWatcherTimer);
-    openCajaWebWatcherTimer = setInterval(async () => {
-      const posOpen = !document.getElementById('sec-caja-pos')?.hidden || !document.getElementById('sec-club-previo')?.hidden;
-      if (!posOpen || !STATE.currentUser) return;
-      try {
-        const res = await fetch(`api/clientes.php?action=all&t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        const orders = Array.isArray(data?.pedidosWeb) ? data.pedidosWeb : [];
-        if (orders.length === 0) return;
-        const latest = orders[orders.length - 1];
-        const latestId = Number(latest.id) || orders.length;
-        if (lastSeenWebOrderId === null) {
-          lastSeenWebOrderId = latestId;
-          if (latest.estadoDespacho !== 'DESPACHADO') {
-            showPosWebDispatchBanner(latest);
-          }
-          return;
-        }
-        if (latestId > lastSeenWebOrderId) {
-          lastSeenWebOrderId = latestId;
-          STATE.pedidosWeb = orders;
-          showPosWebDispatchBanner(latest);
-          const profile = getActiveUserProfile();
-          if (profile?.whatsapp) {
-            const waUrl = buildWhatsappDispatchUrlForOrder(latest, profile);
-            if (waUrl) {
-              try {
-                window.open(waUrl, '_blank', 'noopener,noreferrer');
-              } catch {}
-            }
-          }
-        }
-      } catch {}
-    }, 10000);
+    pollOpenCajaWebOrdersOnce();
+    openCajaWebWatcherTimer = setInterval(pollOpenCajaWebOrdersOnce, 10000);
   }
+
+  // =========================================================================
+  // SUBMÓDULO CARRITO WEB: GESTIÓN DE COMPRAS WEB (RECIBIDOS Y DESPACHADOS)
+  // =========================================================================
+  const CW_STATE = {
+    bound: false,
+    activeDetailOrderId: null
+  };
+
+  function getCwStatusBadgeHtml(rawEstado) {
+    const est = String(rawEstado || 'PENDIENTE').toUpperCase();
+    if (est === 'FACTURADO') {
+      return '<span class="badge" style="background:#dcfce7; color:#166534; font-weight:800;">🟢 Facturado y Despachado</span>';
+    }
+    if (est === 'DESPACHADO') {
+      return '<span class="badge" style="background:#dcfce7; color:#166534; font-weight:800;">🟢 Despachado</span>';
+    }
+    if (est === 'EN_PREPARACION') {
+      return '<span class="badge" style="background:#dbeafe; color:#1d4ed8; font-weight:800;">🔵 En Preparación</span>';
+    }
+    if (est === 'LISTO_RETIRO') {
+      return '<span class="badge" style="background:#f3e8ff; color:#7e22ce; font-weight:800;">🟣 Listo p/ Retirar</span>';
+    }
+    if (est === 'EN_CAMINO') {
+      return '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:800;">🚚 En Camino</span>';
+    }
+    if (est === 'CANCELADO') {
+      return '<span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:800;">🔴 Cancelado</span>';
+    }
+    return '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:800;">🟠 Recibido / Pendiente</span>';
+  }
+
+  function renderCarritoGestionComprasTable() {
+    const tbody = document.getElementById('cw-orders-tbody');
+    if (!tbody) return;
+
+    const allOrders = getSortedWebOrders(STATE.pedidosWeb || []);
+    const q = (document.getElementById('cw-filter-search')?.value || '').trim().toUpperCase();
+    const fEstado = (document.getElementById('cw-filter-estado')?.value || 'TODOS').toUpperCase();
+    const fEntrega = (document.getElementById('cw-filter-entrega')?.value || 'TODOS').toUpperCase();
+    const fPago = (document.getElementById('cw-filter-pago')?.value || 'TODOS').toUpperCase();
+
+    // KPIs globales
+    let cntPend = 0;
+    let cntPrep = 0;
+    let cntDesp = 0;
+    let sumMonto = 0;
+    allOrders.forEach((o) => {
+      const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+      if (est === 'PENDIENTE') cntPend++;
+      else if (est === 'EN_PREPARACION' || est === 'LISTO_RETIRO' || est === 'EN_CAMINO') cntPrep++;
+      else if (est === 'DESPACHADO' || est === 'FACTURADO') cntDesp++;
+      if (est !== 'CANCELADO') sumMonto += Number(o.total || 0);
+    });
+
+    const elTot = document.getElementById('cw-kpi-total');
+    const elPend = document.getElementById('cw-kpi-pendientes');
+    const elPrep = document.getElementById('cw-kpi-preparacion');
+    const elDesp = document.getElementById('cw-kpi-despachados');
+    const elMonto = document.getElementById('cw-kpi-monto');
+    if (elTot) elTot.textContent = String(allOrders.length);
+    if (elPend) elPend.textContent = String(cntPend);
+    if (elPrep) elPrep.textContent = String(cntPrep);
+    if (elDesp) elDesp.textContent = String(cntDesp);
+    if (elMonto) elMonto.textContent = `$ ${formatArs(sumMonto)}`;
+
+    const filtered = allOrders.filter((o) => {
+      const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+      const mod = String(o.modalidadEntrega || 'RETIRO_TIENDA').toUpperCase();
+      const fp = String(o.formaPago || 'EFECTIVO').toUpperCase();
+      if (fEstado === 'RECIBIDOS' && !isWebOrderPendingDispatch(o)) return false;
+      if (fEstado === 'PENDIENTE' && est !== 'PENDIENTE') return false;
+      if (fEstado === 'EN_PREPARACION' && !['EN_PREPARACION', 'LISTO_RETIRO', 'EN_CAMINO'].includes(est)) return false;
+      if (fEstado === 'DESPACHADOS' && !['DESPACHADO', 'FACTURADO'].includes(est)) return false;
+      if (fEstado === 'CANCELADO' && est !== 'CANCELADO') return false;
+      if (fEntrega !== 'TODOS' && mod !== fEntrega) return false;
+      if (fPago !== 'TODOS' && fp !== fPago) return false;
+      if (q) {
+        const hay = [
+          formatWebOrderCode(o),
+          o.clNo,
+          o.clienteNombre,
+          o.clienteCodigo,
+          o.direccionEntrega,
+          o.formaPagoLabel,
+          o.medioPago,
+          o.facturaNumero,
+          o.ob
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toUpperCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align:center; padding:1.75rem; color:#64748b;">
+            No se encontraron pedidos web con los filtros actuales.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((o) => {
+        const code = formatWebOrderCode(o);
+        const est = String(o.estado || o.estadoDespacho || 'PENDIENTE').toUpperCase();
+        const isPending = isWebOrderPendingDispatch(o);
+        const itemsArr = Array.isArray(o.items) ? o.items : [];
+        const units = itemsArr.reduce((acc, it) => acc + (Number(it.qty ?? it.q ?? it.cantidad) || 1), 0);
+        const isEnvio = String(o.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO';
+        const envioCostNum = Number(o.costoEnvio || 0);
+        const envioBadgeHtml = isEnvio
+          ? o.envioBonificado100 || envioCostNum <= 0
+            ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#00a650; background:#ecfdf5; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✓ Envío Gratis · Bonificado 100%</span>`
+            : `<br><small style="color:#0f766e; font-weight:700;">Costo envío: $ ${formatArs(envioCostNum)}</small>`
+          : '';
+        const entregaHtml = isEnvio
+          ? `<strong>🚚 Envío a Domicilio</strong><br><small style="color:#64748b;">${escapeHtml(o.direccionEntrega || 'Sin dirección')}</small>${envioBadgeHtml}`
+          : `<strong>🏪 Retiro en Tienda</strong>`;
+        const waClientUrl = buildWhatsappClientUrlForOrder(o);
+
+        return `
+          <tr>
+            <td>
+              <strong style="color:#0f172a;">${escapeHtml(code)}</strong>
+              <br><small style="color:#64748b;">${escapeHtml(o.fechaHora || o.fecha || '')}</small>
+              ${o.facturaNumero ? `<br><small style="color:#15803d; font-weight:700;">🧾 ${escapeHtml(o.facturaNumero)}</small>` : ''}
+            </td>
+            <td>
+              <strong>${escapeHtml(o.clNo || o.clienteNombre || 'CLIENTE WEB')}</strong>
+              <br><small style="color:#64748b;">${o.clienteCodigo ? `Cód. #${escapeHtml(o.clienteCodigo)} · ` : ''}${escapeHtml(o.lp || 'MINORISTA')}</small>
+            </td>
+            <td>${entregaHtml}</td>
+            <td>
+              <strong>${escapeHtml(formatWebOrderPaymentLabel(o))}</strong>
+              ${
+                String(o.estadoPago || '').toUpperCase() === 'PAGADO'
+                  ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✅ PAGADO${o.mpPaymentId ? ` · MP #${escapeHtml(o.mpPaymentId)}` : ''}</span>`
+                  : isWebOrderPaymentBlocked(o)
+                    ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#991b1b; background:#fee2e2; border:1px solid #f87171; padding:1px 6px; border-radius:999px;">⛔ ${String(o.estadoPago || '').toUpperCase() === 'RECHAZADO' ? 'PAGO RECHAZADO' : 'PAGO NO INGRESADO'}</span>`
+                    : ''
+              }
+              ${o.ob ? `<br><small style="color:#475569;">📝 ${escapeHtml(String(o.ob).slice(0, 60))}</small>` : ''}
+            </td>
+            <td style="text-align:right; font-family:var(--font-mono);">
+              <strong style="color:#15803d;">$ ${formatArs(o.total || 0)}</strong>
+              <br><small style="color:#64748b;">${itemsArr.length} art. (${units} u.)</small>
+            </td>
+            <td>
+              ${getCwStatusBadgeHtml(est)}
+              <br><span style="display:inline-block; margin-top:3px; font-size:0.71rem; font-weight:800; color:#0f172a; background:#e2e8f0; padding:1px 7px; border-radius:999px;">🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(o)))}</span>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <div class="cw-actions-group">
+                <button type="button" class="btn-secondary btn-sm cw-action-btn" data-cw-action="detail" data-cw-id="${escapeHtml(String(o.id))}" title="Ver detalle y cambiar estado">
+                  👁️ Ver
+                </button>
+                ${
+                  isPending && isWebOrderPaymentBlocked(o) && String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
+                    ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe;" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo a Mercado Pago si el pago ya ingresó">
+                        🔄 Verificar MP
+                      </button>`
+                    : ''
+                }
+                ${
+                  isPending
+                    ? `<button type="button" class="btn-primary btn-sm cw-action-btn" style="background:#0f766e; border-color:#0f766e; color:#fff;" data-cw-action="load_pos" data-cw-id="${escapeHtml(String(o.id))}" title="Elegir cualquier Caja para tomar y facturar este pedido (se quita automáticamente de la caja asignada)">
+                        🧾 Facturar en Caja
+                      </button>`
+                    : ''
+                }
+                ${
+                  isPending
+                    ? isWebOrderPaymentBlocked(o)
+                      ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" disabled style="opacity:0.6; cursor:not-allowed;" title="Bloqueado: el pago online todavía no ingresó">
+                          🔒 Sin Pago
+                        </button>`
+                      : `<button type="button" class="btn-secondary btn-sm cw-action-btn" data-cw-action="mark_dispatched" data-cw-id="${escapeHtml(String(o.id))}" title="Marcar pedido como despachado">
+                          ✅ Despachar
+                        </button>`
+                    : ''
+                }
+                ${
+                  waClientUrl
+                    ? `<a href="${waClientUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm cw-action-btn cw-action-btn--icon" style="text-decoration:none; border-color:#16a34a; color:#15803d;" title="Notificar por WhatsApp al cliente">📲</a>`
+                    : ''
+                }
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join('');
+  }
+
+  function openCwOrderDetailModal(orderId) {
+    const modal = document.getElementById('modal-cw-detail');
+    const titleEl = document.getElementById('cw-detail-title');
+    const bodyEl = document.getElementById('cw-detail-body');
+    const statusSel = document.getElementById('cw-detail-status-select');
+    const cajaSel = document.getElementById('cw-detail-caja-select');
+    const waBtn = document.getElementById('btn-cw-detail-wa-client');
+    const verifyMpBtn = document.getElementById('btn-cw-detail-verify-mp');
+    const confirmPayBtn = document.getElementById('btn-cw-detail-confirm-pay');
+    const loadPosBtn = document.getElementById('btn-cw-detail-load-pos');
+    if (!modal || !bodyEl) return;
+
+    const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
+    if (!order) return;
+
+    CW_STATE.activeDetailOrderId = String(order.id);
+    const payBlocked = isWebOrderPaymentBlocked(order);
+    const isMp = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+    if (titleEl) {
+      titleEl.textContent = `📦 Pedido Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE'}`;
+    }
+    if (statusSel) {
+      statusSel.value = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
+    }
+    if (cajaSel) {
+      cajaSel.value = getWebOrderAssignedCaja(order);
+    }
+    if (waBtn) {
+      const waUrl = buildWhatsappClientUrlForOrder(order);
+      if (waUrl) {
+        waBtn.href = waUrl;
+        waBtn.hidden = false;
+      } else {
+        waBtn.hidden = true;
+      }
+    }
+    if (verifyMpBtn) {
+      verifyMpBtn.hidden = !(payBlocked && isMp);
+    }
+    if (confirmPayBtn) {
+      confirmPayBtn.hidden = !(payBlocked && isWebOrderPendingDispatch(order));
+    }
+    if (loadPosBtn) {
+      loadPosBtn.hidden = !isWebOrderPendingDispatch(order);
+    }
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemsRows = items
+      .map((it) => {
+        const qty = Number(it.qty ?? it.q ?? it.cantidad ?? 1);
+        const name = it.no || it.n || it.nombre || 'ARTÍCULO';
+        const code = it.co || it.c || '';
+        const pu = Number(it.pu ?? it.p ?? 0);
+        const sub = Number(it.sub ?? it.subtotal ?? qty * pu);
+        return `
+          <tr>
+            <td>${escapeHtml(code || '—')}</td>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td style="text-align:center;">${qty}</td>
+            <td style="text-align:right; font-family:var(--font-mono);">$ ${formatArs(pu)}</td>
+            <td style="text-align:right; font-family:var(--font-mono);"><strong>$ ${formatArs(sub)}</strong></td>
+          </tr>`;
+      })
+      .join('');
+
+    const hist = Array.isArray(order.historialEstados) ? order.historialEstados : [];
+    const histHtml = hist.length
+      ? `<div style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #e2e8f0;">
+          <strong style="font-size:0.82rem; color:#475569;">Historial de Estados:</strong>
+          <ul style="margin:0.35rem 0 0; padding-left:1.1rem; font-size:0.8rem; color:#334155;">
+            ${hist.map((h) => `<li><strong>${escapeHtml(h.estado || '')}</strong> · ${escapeHtml(h.fechaHora || '')} ${h.por ? `(${escapeHtml(h.por)})` : ''} ${h.nota ? `— ${escapeHtml(h.nota)}` : ''}</li>`).join('')}
+          </ul>
+        </div>`
+      : '';
+
+    bodyEl.innerHTML = `
+      ${
+        payBlocked
+          ? `<div style="margin-bottom:0.8rem; padding:0.65rem 0.85rem; border-radius:9px; background:#fee2e2; border:1.5px solid #ef4444; color:#991b1b; font-size:0.84rem; font-weight:800;">
+              ⛔ PAGO NO ACREDITADO: Este pedido requiere confirmación de cobro (${escapeHtml(formatWebOrderPaymentLabel(order))}) antes de poder despacharse. Usá "Verificar Pago MP" o "Confirmar Cobro Recibido" cuando el dinero haya ingresado.
+            </div>`
+          : ''
+      }
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.65rem; padding:0.75rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:0.85rem; font-size:0.86rem;">
+        <div><span style="color:#64748b;">Cliente:</span><br><strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong>${order.clienteCodigo ? ` (Cód. #${escapeHtml(order.clienteCodigo)})` : ''}</div>
+        <div><span style="color:#64748b;">Fecha / Hora:</span><br><strong>${escapeHtml(order.fechaHora || order.fecha || '')}</strong> · ${escapeHtml(order.lp || 'MINORISTA')}</div>
+        <div><span style="color:#64748b;">Modalidad de Entrega:</span><br><strong>${escapeHtml(formatWebOrderDeliveryLabel(order))}</strong></div>
+        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong>${String(order.estadoPago || '').toUpperCase() === 'PAGADO' ? ` <span style="color:#166534; font-weight:800;">(✅ PAGADO${order.mpPaymentId ? ` · MP #${escapeHtml(order.mpPaymentId)}` : ''})</span>` : ''}</div>
+        ${order.facturaNumero ? `<div><span style="color:#64748b;">Comprobante Asociado:</span><br><strong style="color:#15803d;">🧾 ${escapeHtml(order.facturaNumero)}</strong></div>` : ''}
+        <div><span style="color:#64748b;">Caja Asignada:</span><br><strong>🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(order)))}</strong>${order.derivadoDesdeCaja ? ` <small style="color:#475569;">(desde ${escapeHtml(formatWebOrderCajaLabel(order.derivadoDesdeCaja))})</small>` : ''}</div>
+        <div><span style="color:#64748b;">Estado Actual:</span><br>${getCwStatusBadgeHtml(order.estado || order.estadoDespacho)}</div>
+      </div>
+      ${order.ob ? `<div style="margin-bottom:0.8rem; padding:0.55rem 0.75rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; font-size:0.84rem;"><strong>📝 Observaciones del cliente:</strong> ${escapeHtml(order.ob)}</div>` : ''}
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Cód.</th>
+            <th>Artículo</th>
+            <th style="text-align:center;">Cant.</th>
+            <th style="text-align:right;">Unit.</th>
+            <th style="text-align:right;">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>${itemsRows || '<tr><td colspan="5" style="text-align:center; color:#64748b;">Sin artículos detallados.</td></tr>'}</tbody>
+        <tfoot>
+          ${
+            String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO'
+              ? `<tr>
+                  <td colspan="4" style="text-align:right; font-weight:700; color:#475569;">ENVÍO A DOMICILIO ${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? '<span style="color:#00a650;">(BONIFICADO 100%)</span>' : ''}</td>
+                  <td style="text-align:right; font-family:var(--font-mono); font-weight:800; color:${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? '#00a650' : '#0f172a'};">${order.envioBonificado100 || Number(order.costoEnvio || 0) <= 0 ? 'GRATIS' : `$ ${formatArs(order.costoEnvio || 0)}`}</td>
+                </tr>`
+              : ''
+          }
+          <tr>
+            <td colspan="4" style="text-align:right; font-weight:800;">TOTAL ESTIMADO</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:900; color:#15803d; font-size:1rem;">$ ${formatArs(order.total || 0)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      ${histHtml}
+    `;
+    modal.hidden = false;
+  }
+
+  function getAvailableCajasForWebBilling() {
+    const allKeys = Object.keys(CAJAS_CONFIG || {})
+      .filter((k) => /^caja\d+$/i.test(k))
+      .sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')));
+    const baseList = allKeys.length > 0 ? allKeys : ['caja1', 'caja2', 'caja3'];
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      const allowed = baseList.filter((cid) =>
+        window.__MS_HAS_MODULE_ACCESS__('facturacion', `facturacion:${cid}`)
+      );
+      if (allowed.length > 0) return allowed;
+    }
+    return baseList;
+  }
+
+  function closeCwPickCajaModal() {
+    const modal = document.getElementById('modal-cw-pick-caja');
+    if (modal) {
+      if (typeof modal.close === 'function' && modal.open) {
+        modal.close();
+      } else {
+        modal.hidden = true;
+      }
+    }
+    CW_STATE.pendingPickCajaOrder = null;
+  }
+
+  async function openCwPickCajaModal(order) {
+    if (!order) return;
+    const availableCajas = getAvailableCajasForWebBilling();
+    if (availableCajas.length === 1) {
+      await takeWebOrderIntoPosBilling(order, availableCajas[0]);
+      return;
+    }
+    const modal = document.getElementById('modal-cw-pick-caja');
+    const titleEl = document.getElementById('cw-pick-caja-title');
+    const subEl = document.getElementById('cw-pick-caja-subtitle');
+    const gridEl = document.getElementById('cw-pick-caja-grid');
+    if (!modal || !gridEl) {
+      await takeWebOrderIntoPosBilling(order, STATE.activeCajaId || getWebOrderAssignedCaja(order));
+      return;
+    }
+
+    const assignedCaja = getWebOrderAssignedCaja(order);
+    CW_STATE.pendingPickCajaOrder = order;
+    if (titleEl) {
+      titleEl.textContent = `🧾 Facturar ${formatWebOrderCode(order)} en Caja`;
+    }
+    if (subEl) {
+      subEl.innerHTML = `Cliente: <strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong> · Asignado a <strong>${escapeHtml(formatWebOrderCajaLabel(assignedCaja))}</strong>`;
+    }
+
+    gridEl.textContent = '';
+    availableCajas.forEach((cid) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isCurrent = cid === assignedCaja;
+      btn.className = `cw-pick-caja-btn${isCurrent ? ' is-current-assigned' : ''}`;
+      const cajaName = CAJAS_CONFIG?.[cid]?.nombre || formatWebOrderCajaLabel(cid);
+      const subText = isCurrent
+        ? 'Asignada'
+        : `Quitar de ${formatWebOrderCajaLabel(assignedCaja)}`;
+      btn.innerHTML = `<span>🖥️ ${escapeHtml(cajaName)}</span><small>${escapeHtml(subText)}</small>`;
+      btn.addEventListener('click', async () => {
+        const ordRef = CW_STATE.pendingPickCajaOrder || order;
+        closeCwPickCajaModal();
+        await takeWebOrderIntoPosBilling(ordRef, cid);
+      });
+      gridEl.appendChild(btn);
+    });
+
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.hidden = false;
+    }
+  }
+
+  async function updateWebOrderStatusFromGestion(orderId, nextEstado, nextCajaId = '') {
+    try {
+      const payloadBody = {
+        action: 'update_web_order_status',
+        orderId,
+        estado: nextEstado,
+        dispatchedBy: STATE.currentUser?.name || STATE.currentUser?.username || 'Admin'
+      };
+      if (/^caja\d+$/i.test(String(nextCajaId || '').trim())) {
+        payloadBody.cajaAsignada = String(nextCajaId).trim().toLowerCase();
+      }
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payloadBody)
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        alert(data?.message || 'No se pudo actualizar el estado del pedido web.');
+        return data;
+      }
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+      renderCarritoGestionComprasTable();
+      refreshPosWebOrderUiState();
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  async function initOrRefreshCarritoGestionComprasSection() {
+    if (!CW_STATE.bound) {
+      CW_STATE.bound = true;
+      document.getElementById('btn-cw-pick-caja-close')?.addEventListener('click', closeCwPickCajaModal);
+      document.getElementById('btn-cw-pick-caja-cancel')?.addEventListener('click', closeCwPickCajaModal);
+      document.getElementById('modal-cw-pick-caja')?.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.id === 'modal-cw-pick-caja') closeCwPickCajaModal();
+      });
+      document.getElementById('btn-cw-refresh')?.addEventListener('click', () => {
+        initOrRefreshCarritoGestionComprasSection();
+      });
+      ['cw-filter-search', 'cw-filter-estado', 'cw-filter-entrega', 'cw-filter-pago'].forEach((id) => {
+        const el = document.getElementById(id);
+        el?.addEventListener(id === 'cw-filter-search' ? 'input' : 'change', () => {
+          renderCarritoGestionComprasTable();
+        });
+      });
+      document.getElementById('cw-orders-tbody')?.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('button[data-cw-action]');
+        if (!btn) return;
+        const action = btn.dataset.cwAction;
+        const id = btn.dataset.cwId;
+        const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(id));
+        if (!order) return;
+        if (action === 'detail') {
+          openCwOrderDetailModal(id);
+        } else if (action === 'verify_mp') {
+          await verifyWebOrderMpPaymentLive(id, btn);
+        } else if (action === 'load_pos') {
+          await openCwPickCajaModal(order);
+        } else if (action === 'mark_dispatched') {
+          if (isWebOrderPaymentBlocked(order)) {
+            alert(`⛔ No se puede despachar el pedido ${formatWebOrderCode(order)}: el pago online todavía NO ingresó.`);
+            return;
+          }
+          btn.disabled = true;
+          await updateWebOrderStatusFromGestion(id, 'DESPACHADO');
+          btn.disabled = false;
+        }
+      });
+      document.getElementById('btn-cw-detail-verify-mp')?.addEventListener('click', (ev) => {
+        if (CW_STATE.activeDetailOrderId) {
+          verifyWebOrderMpPaymentLive(CW_STATE.activeDetailOrderId, ev.currentTarget);
+        }
+      });
+      document.getElementById('btn-cw-detail-confirm-pay')?.addEventListener('click', () => {
+        if (CW_STATE.activeDetailOrderId) {
+          confirmWebOrderManualPayment(CW_STATE.activeDetailOrderId);
+        }
+      });
+      document.getElementById('btn-cw-detail-close')?.addEventListener('click', () => {
+        const modal = document.getElementById('modal-cw-detail');
+        if (modal) modal.hidden = true;
+      });
+      document.getElementById('btn-cw-detail-load-pos')?.addEventListener('click', async () => {
+        const order = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(CW_STATE.activeDetailOrderId));
+        const modal = document.getElementById('modal-cw-detail');
+        if (modal) modal.hidden = true;
+        if (order) {
+          await openCwPickCajaModal(order);
+        }
+      });
+      document.getElementById('btn-cw-detail-save-status')?.addEventListener('click', async () => {
+        const st = document.getElementById('cw-detail-status-select')?.value || 'PENDIENTE';
+        const cj = document.getElementById('cw-detail-caja-select')?.value || '';
+        const btn = document.getElementById('btn-cw-detail-save-status');
+        if (btn) btn.disabled = true;
+        await updateWebOrderStatusFromGestion(CW_STATE.activeDetailOrderId, st, cj);
+        if (btn) btn.disabled = false;
+        openCwOrderDetailModal(CW_STATE.activeDetailOrderId);
+      });
+    }
+
+    try {
+      const res = await fetch(`api/clientes.php?action=web_orders&t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && Array.isArray(data.pedidosWeb)) {
+        STATE.pedidosWeb = getSortedWebOrders(data.pedidosWeb);
+      }
+    } catch {}
+    renderCarritoGestionComprasTable();
+  }
+  window.initOrRefreshCarritoGestionComprasSection = initOrRefreshCarritoGestionComprasSection;
+
+  // =========================================================================
+  // SUBMÓDULO CARRITO WEB: PARÁMETROS DE ENVÍOS (COSTOS Y BONIFICACIONES)
+  // =========================================================================
+  const PE_STATE = {
+    bound: false,
+    config: null
+  };
+
+  function parsePeMoney(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    let s = String(raw ?? '').trim().replace(/\$/g, '').replace(/\s+/g, '');
+    if (!s) return 0;
+    if (s.includes(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+      s = s.replace(/\./g, '');
+    } else {
+      const dotCount = (s.match(/\./g) || []).length;
+      if (dotCount > 1) s = s.replace(/\./g, '');
+    }
+    const n = Number(s);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  }
+
+  function formatPeMoneyValue(val) {
+    const n = parsePeMoney(val);
+    const hasDecimals = Math.abs(n - Math.round(n)) > 1e-6;
+    return n.toLocaleString('es-AR', {
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function formatPeMoneyLiveInput(el) {
+    if (!el) return;
+    const raw = String(el.value || '');
+    const caret = el.selectionStart ?? raw.length;
+    const leftRaw = raw.slice(0, caret);
+    const digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
+
+    let cleaned = raw.replace(/[^0-9,]/g, '');
+    const commaIdx = cleaned.indexOf(',');
+    let intPart = commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned;
+    const decPart = commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
+
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    const formattedInt = intPart ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (commaIdx >= 0 ? '0' : '');
+    const nextVal = decPart !== null ? `${formattedInt},${decPart}` : formattedInt;
+
+    if (el.value !== nextVal) {
+      el.value = nextVal;
+      if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
+        let seen = 0;
+        let nextPos = nextVal.length;
+        for (let i = 0; i < nextVal.length; i++) {
+          if (seen >= digitsBeforeCaret) {
+            nextPos = i;
+            break;
+          }
+          if (/[0-9,]/.test(nextVal[i])) seen++;
+        }
+        try { el.setSelectionRange(nextPos, nextPos); } catch {}
+      }
+    }
+  }
+
+  function attachPeMoneyListeners(inp) {
+    if (!inp || inp.dataset.peMoneyBound === '1') return;
+    inp.dataset.peMoneyBound = '1';
+    inp.value = formatPeMoneyValue(inp.value);
+    inp.addEventListener('input', () => formatPeMoneyLiveInput(inp));
+    inp.addEventListener('blur', () => {
+      inp.value = formatPeMoneyValue(inp.value);
+      updateParametrosEnviosSimulator();
+    });
+  }
+
+  function syncPeMontoReglasDeleteButtons() {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return;
+    const rows = Array.from(list.querySelectorAll('.pe-tier-row'));
+    rows.forEach((row) => {
+      const delBtn = row.querySelector('.pe-tier-del');
+      if (delBtn) delBtn.disabled = rows.length <= 1;
+    });
+  }
+
+  function createPeMontoReglaRow(montoMinimo = 0, bonifPct = 100) {
+    const row = document.createElement('div');
+    row.className = 'pe-tier-row';
+
+    const montoInp = document.createElement('input');
+    montoInp.type = 'text';
+    montoInp.inputMode = 'decimal';
+    montoInp.autocomplete = 'off';
+    montoInp.className = 'form-input pe-money-input pe-tier-monto';
+    montoInp.dataset.peMoney = '1';
+    montoInp.placeholder = 'EJ: 25.000';
+    montoInp.value = formatPeMoneyValue(montoMinimo);
+    attachPeMoneyListeners(montoInp);
+
+    const pctInp = document.createElement('input');
+    pctInp.type = 'number';
+    pctInp.className = 'form-input pe-tier-pct';
+    pctInp.style.textAlign = 'right';
+    pctInp.style.fontVariantNumeric = 'tabular-nums';
+    pctInp.min = '1';
+    pctInp.max = '100';
+    pctInp.step = '1';
+    pctInp.value = String(Math.min(100, Math.max(1, Math.round(Number(bonifPct || 100) || 100))));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-secondary pe-tier-del';
+    delBtn.title = 'Quitar regla';
+    delBtn.setAttribute('aria-label', 'Quitar regla');
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', () => {
+      const list = document.getElementById('pe-monto-reglas-list');
+      if (!list || list.querySelectorAll('.pe-tier-row').length <= 1) return;
+      row.remove();
+      syncPeMontoReglasDeleteButtons();
+      updateParametrosEnviosSimulator();
+    });
+
+    row.appendChild(montoInp);
+    row.appendChild(pctInp);
+    row.appendChild(delBtn);
+    return row;
+  }
+
+  function renderPeMontoReglasList(reglas) {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const items = Array.isArray(reglas) && reglas.length > 0
+      ? reglas
+      : [{ montoMinimo: 0, bonifPct: 100 }];
+    items.forEach((r) => {
+      list.appendChild(createPeMontoReglaRow(r.montoMinimo ?? 0, r.bonifPct ?? 100));
+    });
+    syncPeMontoReglasDeleteButtons();
+  }
+
+  function readPeMontoReglasFromForm() {
+    const list = document.getElementById('pe-monto-reglas-list');
+    if (!list) return [];
+    const byMonto = new Map();
+    list.querySelectorAll('.pe-tier-row').forEach((row) => {
+      const m = parsePeMoney(row.querySelector('.pe-tier-monto')?.value);
+      const p = Math.min(100, Math.max(1, Math.round(Number(row.querySelector('.pe-tier-pct')?.value || 100) || 100)));
+      if (m > 0 && p > 0) {
+        const prev = byMonto.get(m) || 0;
+        if (p > prev) byMonto.set(m, p);
+      }
+    });
+    return Array.from(byMonto.entries())
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, 12)
+      .map(([montoMinimo, bonifPct]) => ({ montoMinimo, bonifPct }));
+  }
+
+  function readParametrosEnviosForm() {
+    const dias = Array.from(document.querySelectorAll('input[name="pe_dia"]:checked'))
+      .map((cb) => Number(cb.value))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    const bonifMontoReglas = readPeMontoReglasFromForm();
+    const freeTier = bonifMontoReglas.find((r) => r.bonifPct >= 100);
+    const primaryTier = freeTier || bonifMontoReglas[bonifMontoReglas.length - 1] || null;
+    return {
+      habilitado: Boolean(document.getElementById('pe-habilitado')?.checked ?? true),
+      costoBase: parsePeMoney(document.getElementById('pe-costo-base')?.value),
+      notaEnvio: String(document.getElementById('pe-nota')?.value || '').trim(),
+      bonifMontoActiva: Boolean(document.getElementById('pe-bonif-monto-activa')?.checked),
+      bonifMontoReglas,
+      montoMinimoBonif: primaryTier ? primaryTier.montoMinimo : 0,
+      bonifMontoPct: primaryTier ? primaryTier.bonifPct : 100,
+      bonifDiasActiva: Boolean(document.getElementById('pe-bonif-dias-activa')?.checked),
+      diasBonificados: dias,
+      bonifDiasPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-dias-pct')?.value || 100) || 100))),
+      bonifDiasMontoMinimo: parsePeMoney(document.getElementById('pe-bonif-dias-min')?.value),
+      bonifVigenciaActiva: Boolean(document.getElementById('pe-bonif-vigencia-activa')?.checked),
+      vigenciaDesde: String(document.getElementById('pe-vigencia-desde')?.value || '').trim(),
+      vigenciaDuracionDias: Math.max(0, Math.round(Number(document.getElementById('pe-vigencia-duracion')?.value || 0) || 0)),
+      vigenciaHasta: String(document.getElementById('pe-vigencia-hasta')?.value || '').trim(),
+      bonifVigenciaPct: Math.min(100, Math.max(1, Math.round(Number(document.getElementById('pe-bonif-vigencia-pct')?.value || 100) || 100))),
+      vigenciaEtiqueta: String(document.getElementById('pe-vigencia-etiqueta')?.value || '').trim()
+    };
+  }
+
+  function evaluateShippingQuoteClientPreview(cfg, subtotal) {
+    const base = Math.max(0, Number(cfg.costoBase || 0));
+    const sub = Math.max(0, Number(subtotal || 0));
+    if (base <= 0) {
+      return { costoBase: 0, costoFinal: 0, bonifPct: 100, bonificado100: true, motivo: 'Envío sin cargo', faltante: 0, nextPct: 0 };
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const todayIso = `${y}-${m}-${d}`;
+    const dow = now.getDay();
+    const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    let bestPct = 0;
+    let bestMotivo = '';
+
+    const montoReglas = Array.isArray(cfg.bonifMontoReglas) && cfg.bonifMontoReglas.length > 0
+      ? cfg.bonifMontoReglas
+      : (Number(cfg.montoMinimoBonif || 0) > 0
+          ? [{ montoMinimo: Number(cfg.montoMinimoBonif), bonifPct: Number(cfg.bonifMontoPct || 100) }]
+          : []);
+
+    if (cfg.bonifMontoActiva && montoReglas.length > 0) {
+      for (const rule of montoReglas) {
+        const rMin = Number(rule.montoMinimo || 0);
+        const rPct = Number(rule.bonifPct || 0);
+        if (rMin > 0 && rPct > 0 && sub >= rMin && rPct >= bestPct) {
+          bestPct = rPct;
+          bestMotivo = `Superaste $ ${formatPeMoneyValue(rMin)}`;
+        }
+      }
+    }
+    if (
+      cfg.bonifDiasActiva &&
+      Array.isArray(cfg.diasBonificados) &&
+      cfg.diasBonificados.includes(dow) &&
+      sub >= Number(cfg.bonifDiasMontoMinimo || 0)
+    ) {
+      const p = Number(cfg.bonifDiasPct || 100);
+      if (p > bestPct) {
+        bestPct = p;
+        bestMotivo = `Beneficio día ${dayNames[dow]}`;
+      }
+    }
+    if (cfg.bonifVigenciaActiva) {
+      const okD = !cfg.vigenciaDesde || todayIso >= cfg.vigenciaDesde;
+      const okH = !cfg.vigenciaHasta || todayIso <= cfg.vigenciaHasta;
+      if (okD && okH) {
+        const p = Number(cfg.bonifVigenciaPct || 100);
+        if (p > bestPct) {
+          bestPct = p;
+          bestMotivo = cfg.vigenciaEtiqueta || 'Promoción vigente';
+        }
+      }
+    }
+    const costoFinal = bestPct >= 100 ? 0 : Math.round(base * (1 - bestPct / 100) * 100) / 100;
+    const bonificado100 = bestPct >= 100 || costoFinal <= 0;
+    const nextRule = !bonificado100 && cfg.bonifMontoActiva
+      ? montoReglas.find((r) => Number(r.montoMinimo || 0) > sub && Number(r.bonifPct || 0) > bestPct)
+      : null;
+    const faltante = nextRule ? Math.round((Number(nextRule.montoMinimo) - sub) * 100) / 100 : 0;
+    const nextPct = nextRule ? Number(nextRule.bonifPct || 0) : 0;
+    return { costoBase: base, costoFinal, bonifPct: bestPct, bonificado100, motivo: bestMotivo, faltante, nextPct };
+  }
+
+  function updateParametrosEnviosSimulator() {
+    const outEl = document.getElementById('pe-sim-result');
+    if (!outEl) return;
+    const cfg = readParametrosEnviosForm();
+    const sub = parsePeMoney(document.getElementById('pe-sim-subtotal')?.value);
+    if (!cfg.habilitado) {
+      outEl.innerHTML = '<span style="color:#b91c1c;">Envío a domicilio deshabilitado</span>';
+      return;
+    }
+    const q = evaluateShippingQuoteClientPreview(cfg, sub);
+    const nextHint = q.faltante > 0
+      ? (q.nextPct >= 100
+          ? ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para Envío Gratis</small>`
+          : ` <small style="color:#00a650; font-weight:700;">· Faltan $ ${formatArs(q.faltante)} para ${q.nextPct}% OFF en envío</small>`)
+      : '';
+    if (q.bonificado100) {
+      const strike = q.costoBase > 0 ? `<s style="color:#94a3b8; font-weight:600; margin-right:6px;">$ ${formatArs(q.costoBase)}</s>` : '';
+      outEl.innerHTML = `${strike}<span style="color:#00a650; background:#ecfdf5; border:1px solid #86efac; padding:3px 10px; border-radius:999px;">✓ Envío Gratis · Bonificado 100%</span>${q.motivo ? ` <small style="color:#475569; font-weight:600;">(${escapeHtml(q.motivo)})</small>` : ''}`;
+    } else if (q.bonifPct > 0) {
+      outEl.innerHTML = `<s style="color:#94a3b8; margin-right:6px;">$ ${formatArs(q.costoBase)}</s><span style="color:#0f766e;">$ ${formatArs(q.costoFinal)}</span> <span style="color:#00a650; font-size:0.8rem;">(${q.bonifPct}% bonificado · ${escapeHtml(q.motivo)})</span>${nextHint}`;
+    } else {
+      outEl.innerHTML = `<span style="color:#0f172a;">Costo envío: <strong>$ ${formatArs(q.costoFinal)}</strong></span>${nextHint}`;
+    }
+  }
+
+  function fillParametrosEnviosForm(cfg) {
+    const c = cfg || {};
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val ?? '';
+    };
+    const setChk = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(val);
+    };
+    setChk('pe-habilitado', c.habilitado !== false);
+    setVal('pe-costo-base', formatPeMoneyValue(c.costoBase || 0));
+    setVal('pe-nota', c.notaEnvio || '');
+    setChk('pe-bonif-monto-activa', Boolean(c.bonifMontoActiva));
+    const reglas = Array.isArray(c.bonifMontoReglas) && c.bonifMontoReglas.length > 0
+      ? c.bonifMontoReglas
+      : (Number(c.montoMinimoBonif || 0) > 0
+          ? [{ montoMinimo: Number(c.montoMinimoBonif), bonifPct: Number(c.bonifMontoPct || 100) }]
+          : [{ montoMinimo: 0, bonifPct: 100 }]);
+    renderPeMontoReglasList(reglas);
+    setChk('pe-bonif-dias-activa', Boolean(c.bonifDiasActiva));
+    const diasSet = new Set((Array.isArray(c.diasBonificados) ? c.diasBonificados : []).map(Number));
+    document.querySelectorAll('input[name="pe_dia"]').forEach((cb) => {
+      cb.checked = diasSet.has(Number(cb.value));
+    });
+    setVal('pe-bonif-dias-pct', Number(c.bonifDiasPct || 100));
+    setVal('pe-bonif-dias-min', formatPeMoneyValue(c.bonifDiasMontoMinimo || 0));
+    setChk('pe-bonif-vigencia-activa', Boolean(c.bonifVigenciaActiva));
+    setVal('pe-vigencia-desde', c.vigenciaDesde || '');
+    setVal('pe-vigencia-duracion', Number(c.vigenciaDuracionDias || 0));
+    setVal('pe-vigencia-hasta', c.vigenciaHasta || '');
+    setVal('pe-bonif-vigencia-pct', Number(c.bonifVigenciaPct || 100));
+    setVal('pe-vigencia-etiqueta', c.vigenciaEtiqueta || '');
+    const simSubEl = document.getElementById('pe-sim-subtotal');
+    if (simSubEl) simSubEl.value = formatPeMoneyValue(simSubEl.value || 15000);
+    updateParametrosEnviosSimulator();
+  }
+
+  async function saveParametrosEnviosConfig() {
+    const alertEl = document.getElementById('pe-feedback-alert');
+    const btns = [document.getElementById('btn-pe-save-top'), document.getElementById('btn-pe-save-bottom')].filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      const cfg = readParametrosEnviosForm();
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_shipping_config',
+          enviosConfig: cfg
+        })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error(data?.message || 'No se pudieron guardar los parámetros.');
+      PE_STATE.config = data.enviosConfig || cfg;
+      fillParametrosEnviosForm(PE_STATE.config);
+      if (alertEl) alertEl.hidden = true;
+      await showBrandAlertDialog(
+        'Parámetros de Envíos guardados y aplicados automáticamente en el Carrito Web.',
+        {
+          title: 'Parámetros de Envíos',
+          acceptLabel: 'Aceptar'
+        }
+      );
+    } catch (err) {
+      if (alertEl) alertEl.hidden = true;
+      await showBrandAlertDialog(
+        err.message || 'Error al guardar Parámetros de Envíos.',
+        {
+          title: 'Error al Guardar',
+          acceptLabel: 'Aceptar',
+          danger: true
+        }
+      );
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  async function initOrRefreshCarritoParametrosEnviosSection() {
+    const alertEl = document.getElementById('pe-feedback-alert');
+    if (alertEl) alertEl.hidden = true;
+
+    if (!PE_STATE.bound) {
+      PE_STATE.bound = true;
+      document.getElementById('btn-pe-save-top')?.addEventListener('click', saveParametrosEnviosConfig);
+      document.getElementById('btn-pe-save-bottom')?.addEventListener('click', saveParametrosEnviosConfig);
+
+      // Auto-calcular Fecha Hasta cuando cambia Fecha Desde o Duración en días
+      const recalcVigenciaHasta = () => {
+        const desdeInp = document.getElementById('pe-vigencia-desde');
+        const durInp = document.getElementById('pe-vigencia-duracion');
+        const hastaInp = document.getElementById('pe-vigencia-hasta');
+        const dur = Math.max(0, Math.round(Number(durInp?.value || 0) || 0));
+        if (dur > 0 && hastaInp) {
+          let baseStr = (desdeInp?.value || '').trim();
+          if (!baseStr) {
+            const now = new Date();
+            baseStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            if (desdeInp) desdeInp.value = baseStr;
+          }
+          const parts = baseStr.split('-').map(Number);
+          if (parts.length === 3) {
+            const target = new Date(parts[0], parts[1] - 1, parts[2] + (dur - 1));
+            hastaInp.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+          }
+        }
+        updateParametrosEnviosSimulator();
+      };
+      document.getElementById('pe-vigencia-duracion')?.addEventListener('input', recalcVigenciaHasta);
+      document.getElementById('pe-vigencia-desde')?.addEventListener('change', recalcVigenciaHasta);
+
+      document.getElementById('btn-pe-add-monto-regla')?.addEventListener('click', () => {
+        const list = document.getElementById('pe-monto-reglas-list');
+        if (!list) return;
+        const rows = list.querySelectorAll('.pe-tier-row');
+        if (rows.length >= 12) return;
+        const newRow = createPeMontoReglaRow(0, 100);
+        list.appendChild(newRow);
+        syncPeMontoReglasDeleteButtons();
+        newRow.querySelector('.pe-tier-monto')?.focus();
+        updateParametrosEnviosSimulator();
+      });
+
+      const sec = document.getElementById('sec-carrito-parametros-envios');
+      sec?.querySelectorAll('input[data-pe-money="1"]').forEach((inp) => {
+        attachPeMoneyListeners(inp);
+      });
+      if (!document.querySelector('#pe-monto-reglas-list .pe-tier-row')) {
+        renderPeMontoReglasList([{ montoMinimo: 0, bonifPct: 100 }]);
+      }
+      sec?.addEventListener('input', updateParametrosEnviosSimulator);
+      sec?.addEventListener('change', updateParametrosEnviosSimulator);
+    }
+
+    try {
+      const res = await fetch(`api/clientes.php?action=shipping_config&t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && data.enviosConfig) {
+        PE_STATE.config = data.enviosConfig;
+        fillParametrosEnviosForm(PE_STATE.config);
+      }
+    } catch {
+      updateParametrosEnviosSimulator();
+    }
+  }
+  window.initOrRefreshCarritoParametrosEnviosSection = initOrRefreshCarritoParametrosEnviosSection;
 
   // =========================================================================
   // MÓDULO: ATAJOS DE TECLADO (TODOS EN FORMATO CTRL + TECLA X)
@@ -33326,7 +40097,7 @@ function initApp() {
       modulo: 'FACTURACIÓN Y CAJAS'
     },
     'nav:sec-menu-facturacion': {
-      nombre: 'ABRIR SUBMENÚ DE FACTURACIÓN ELECTRÓNICA ARCA',
+      nombre: 'ABRIR SUBMENÚ DE FACTURACIÓN ELECTRÓNICA',
       modulo: 'FACTURACIÓN Y CAJAS'
     },
     'pos:emitir': {
@@ -34116,8 +40887,14 @@ function initApp() {
   }
 
   loadAtajosStore();
-  syncGlobalAtajosFromServer();
-  setInterval(syncGlobalAtajosFromServer, 20000);
+  if (STATE.currentUser) {
+    syncGlobalAtajosFromServer();
+  }
+  setInterval(() => {
+    if (STATE.currentUser && !document.hidden) {
+      syncGlobalAtajosFromServer();
+    }
+  }, 60000);
   STATE.editingAtajoId = null;
 
   function executeAtajoAction(accionCode, shortcutObj = null) {
@@ -34723,7 +41500,125 @@ function initApp() {
     '0100': 'PV 0100 (Caja 2 · Interno)',
     '0101': 'PV 0101 (Caja 3 · Interno)'
   };
-  const EST_MEDIOS_LIST = ['Efectivo', 'Débito', 'Crédito', 'QR', 'Cuenta Corriente'];
+  const EST_MEDIOS_LIST = ['Efectivo', 'Débito', 'Crédito', 'QR', 'Transferencia', 'Cuenta Corriente'];
+
+  function normalizeEstMedioPago(rawMp, paymentObj = null) {
+    if (paymentObj && typeof paymentObj === 'object') {
+      const m = String(paymentObj.method || '').trim().toLowerCase();
+      if (m === 'efectivo') return 'Efectivo';
+      if (m === 'debito' || m === 'tarjeta_debito') return 'Débito';
+      if (m === 'credito' || m === 'tarjeta_credito') return 'Crédito';
+      if (m === 'qr' || m === 'pago_qr') return 'QR';
+      if (m === 'transferencia') return 'Transferencia';
+      if (m === 'ctacte' || m === 'cuenta_corriente') return 'Cuenta Corriente';
+      if (m === 'combinado') {
+        const ef = Math.abs(Number(paymentObj.efectivoAplicado) || 0);
+        const el = Math.abs(Number(paymentObj.electronicoImporte) || 0);
+        if (ef <= 0.01 && el > 0) {
+          return normalizeEstMedioPago(paymentObj.electronicoTipo || paymentObj.combinadoElectronico || '');
+        }
+      }
+    }
+    const norm = String(rawMp || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (!norm) return 'Efectivo';
+    if (
+      norm.includes('cuenta corriente') ||
+      norm.includes('cta cte') ||
+      norm.includes('cta. cte') ||
+      norm.includes('ctacte')
+    ) {
+      return 'Cuenta Corriente';
+    }
+    if (norm.includes('transfer') || norm.includes('cbu') || norm.includes('caja de ahorro')) {
+      return 'Transferencia';
+    }
+    if (norm.includes('qr')) return 'QR';
+    if (norm.includes('debito') || norm.includes('debit')) return 'Débito';
+    if (norm.includes('credito') || norm.includes('credit')) return 'Crédito';
+    if (norm.includes('efectivo') || norm.includes('contado') || norm.includes('cash')) return 'Efectivo';
+    return 'Efectivo';
+  }
+
+  function parseArsAmountToken(str) {
+    const clean = String(str || '').replace(/\s+/g, '').replace(/\./g, '').replace(',', '.');
+    const n = parseFloat(clean);
+    return Number.isFinite(n) ? round2(n) : 0;
+  }
+
+  function expandEstPaymentSplits(rawMp, importe, costoTotal, tickets, paymentObj = null) {
+    const sign = importe < 0 ? -1 : 1;
+    const absImp = Math.abs(round2(importe));
+    const absCost = Math.abs(round2(costoTotal));
+    const tk = Math.max(1, Number(tickets) || 1);
+
+    // 1. Pago combinado con objeto payment exacto
+    if (paymentObj && typeof paymentObj === 'object' && String(paymentObj.method || '').toLowerCase() === 'combinado') {
+      const ef = Math.max(0, round2(Number(paymentObj.efectivoAplicado) || 0));
+      const el = Math.max(0, round2(Number(paymentObj.electronicoImporte) || 0));
+      const elMedio = normalizeEstMedioPago(
+        paymentObj.electronicoTipo || paymentObj.combinadoElectronico || rawMp || 'QR'
+      );
+      if (ef > 0.01 && el > 0.01 && elMedio !== 'Efectivo') {
+        const sum = ef + el;
+        const efRatio = sum > 0 ? ef / sum : 0.5;
+        const efImp = round2(absImp * efRatio) * sign;
+        const elImp = round2(importe - efImp);
+        const efCost = round2(absCost * efRatio) * sign;
+        const elCost = round2(costoTotal - efCost);
+        return [
+          { medioPago: 'Efectivo', importe: efImp, costoTotal: efCost, tickets: tk },
+          { medioPago: elMedio, importe: elImp, costoTotal: elCost, tickets: 0 }
+        ];
+      }
+      if (el > 0.01 && ef <= 0.01) {
+        return [{ medioPago: elMedio, importe, costoTotal, tickets: tk }];
+      }
+    }
+
+    // 2. Texto combinado con "+" (ej: "Efectivo + Pago QR (Mercado Pago)" o "Efectivo ($ 145.314,51) + T. Débito PayWay ($ 145.314,50)")
+    const rawStr = String(rawMp || '');
+    if (rawStr.includes('+')) {
+      const parts = rawStr.split('+').map((s) => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        const m0 = normalizeEstMedioPago(parts[0]);
+        const m1 = normalizeEstMedioPago(parts.slice(1).join(' '));
+        if (m0 !== m1) {
+          const amtMatches = [...rawStr.matchAll(/\$\s*([\d.]+,\d{2}|\d+(?:\.\d+)?)/g)];
+          if (amtMatches.length >= 2) {
+            const a0 = parseArsAmountToken(amtMatches[0][1]);
+            const a1 = parseArsAmountToken(amtMatches[1][1]);
+            const sum = a0 + a1;
+            if (sum > 0) {
+              const r0 = a0 / sum;
+              const imp0 = round2(absImp * r0) * sign;
+              const imp1 = round2(importe - imp0);
+              const c0 = round2(absCost * r0) * sign;
+              const c1 = round2(costoTotal - c0);
+              return [
+                { medioPago: m0, importe: imp0, costoTotal: c0, tickets: tk },
+                { medioPago: m1, importe: imp1, costoTotal: c1, tickets: 0 }
+              ];
+            }
+          }
+          // Si no había montos explícitos ni objeto payment, repartir 50/50 entre ambos medios
+          const halfImp = round2(absImp / 2) * sign;
+          const restImp = round2(importe - halfImp);
+          const halfCost = round2(absCost / 2) * sign;
+          const restCost = round2(costoTotal - halfCost);
+          return [
+            { medioPago: m0, importe: halfImp, costoTotal: halfCost, tickets: tk },
+            { medioPago: m1, importe: restImp, costoTotal: restCost, tickets: 0 }
+          ];
+        }
+      }
+    }
+
+    return [{ medioPago: normalizeEstMedioPago(rawMp, paymentObj), importe, costoTotal, tickets: tk }];
+  }
   const EST_CHART_PALETTE = [
     '#d97706',
     '#2563eb',
@@ -35141,8 +42036,10 @@ function initApp() {
     if (STATE.ventasDb) {
       if (df.mode === 'rango' && df.from >= '2026-10-01' && Array.isArray(STATE.ventasDb.artRecentDaily)) {
         for (const row of STATE.ventasDb.artRecentDaily) {
-          if (!pvs.has(String(row.pv))) continue;
-          if (row.f < df.from || row.f > df.to) continue;
+          const rowPv = row.pv ? String(row.pv).replace(/\D/g, '').padStart(4, '0') : '';
+          if (rowPv && !pvs.has(rowPv)) continue;
+          const rowFecha = String(row.f || row.d || '');
+          if (!rowFecha || rowFecha < df.from || rowFecha > df.to) continue;
           const art = artById[row.a];
           if (isGenericStatisticArticle({ a: row.a, c: art?.c, n: art?.n }, artById)) continue;
           out.push({
@@ -35304,9 +42201,15 @@ function initApp() {
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
+    if (!canvas.dataset.baseHeight) {
+      canvas.dataset.baseHeight = String(Number(canvas.getAttribute('height')) || 300);
+    }
+    const baseCssHeight = Math.max(230, Number(canvas.dataset.baseHeight) || 300);
     const rect = canvas.getBoundingClientRect();
-    const cssWidth = Math.max(320, rect.width || canvas.width || 680);
-    const cssHeight = Math.max(230, rect.height || canvas.height || 300);
+    const wrapInnerWidth = canvas.parentElement ? Math.max(0, canvas.parentElement.clientWidth - 24) : 0;
+    const cssWidth = Math.max(320, rect.width || wrapInnerWidth || canvas.width || 680);
+    const cssHeight = Math.max(230, Math.round(rect.height) >= 230 ? Math.min(340, baseCssHeight) : baseCssHeight);
+    canvas.style.height = `${cssHeight}px`;
 
     canvas.width = Math.round(cssWidth * dpr);
     canvas.height = Math.round(cssHeight * dpr);
@@ -35979,11 +42882,11 @@ function initApp() {
           return `
             <tr>
               <td><span class="badge badge--gold">${escapeHtml(EST_PV_LABELS[p.pv] || `PV ${p.pv}`)}</span></td>
-              <td class="text-right">${p.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(p.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(avgPvDay)}</td>
-              <td class="text-right" style="color: var(--gold-light); font-weight: 700;">$ ${formatArs(proyPvMes)}</td>
-              <td class="text-right">${pct}%</td>
+              <td class="num-col text-right">${p.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(p.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(avgPvDay)}</td>
+              <td class="num-col text-right" style="color: var(--gold-light); font-weight: 700;">$ ${formatArs(proyPvMes)}</td>
+              <td class="num-col text-right">${pct}%</td>
             </tr>
           `;
         })
@@ -36002,10 +42905,10 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(g.label)}</strong></td>
-              <td class="text-right">${g.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(g.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(promDia)}</td>
-              <td class="text-right">$ ${formatArs(ticketProm)}</td>
+              <td class="num-col text-right">${g.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(g.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(promDia)}</td>
+              <td class="num-col text-right">$ ${formatArs(ticketProm)}</td>
             </tr>
           `;
         })
@@ -36154,12 +43057,12 @@ function initApp() {
               <td>${badgeHtml}</td>
               <td><strong>${escapeHtml(p.n)}</strong></td>
               <td><div class="price-cell-stack"><span>${escapeHtml(rubroName)}</span><span class="price-neto-val">${escapeHtml(marcaName)}</span></div></td>
-              <td class="text-right"><strong>${p.unidades.toLocaleString('es-AR')}</strong></td>
-              <td class="text-right">${promDiarioUnid.toLocaleString('es-AR')} / día</td>
-              <td class="text-right"><strong>$ ${formatArs(p.facturado)}</strong></td>
-              <td class="text-right">$ ${formatArs(p.costo)}</td>
-              <td class="text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(p.ganancia)}</td>
-              <td class="text-right">${partPct}</td>
+              <td class="num-col text-right"><strong>${p.unidades.toLocaleString('es-AR')}</strong></td>
+              <td class="num-col text-right">${promDiarioUnid.toLocaleString('es-AR')} / día</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(p.facturado)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(p.costo)}</td>
+              <td class="num-col text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(p.ganancia)}</td>
+              <td class="num-col text-right">${partPct}</td>
             </tr>
           `;
         })
@@ -36179,8 +43082,9 @@ function initApp() {
     });
 
     records.forEach((r) => {
-      const m = EST_MEDIOS_LIST.includes(r.medioPago) ? r.medioPago : 'Efectivo';
-      mediosMap[m].comps += Number(r.tickets) || 1;
+      const m = normalizeEstMedioPago(r.medioPago);
+      if (!mediosMap[m]) mediosMap[m] = { medio: m, comps: 0, total: 0 };
+      mediosMap[m].comps += Number(r.tickets) || 0;
       mediosMap[m].total = round2(mediosMap[m].total + r.importe);
     });
 
@@ -36190,14 +43094,15 @@ function initApp() {
     const setMedioKpi = (idVal, idPct, mObj) => {
       const elV = document.getElementById(idVal);
       const elP = document.getElementById(idPct);
-      if (elV) elV.textContent = `$ ${formatArs(mObj.total)}`;
-      if (elP) elP.textContent = `${pctStr(mObj.total)} (${mObj.comps} op.)`;
+      if (elV) elV.textContent = `$ ${formatArs(mObj?.total || 0)}`;
+      if (elP) elP.textContent = `${pctStr(mObj?.total || 0)} (${mObj?.comps || 0} op.)`;
     };
 
     setMedioKpi('est-kpi-mp-efectivo', 'est-kpi-mp-efectivo-sub', mediosMap['Efectivo']);
     setMedioKpi('est-kpi-mp-debito', 'est-kpi-mp-debito-sub', mediosMap['Débito']);
     setMedioKpi('est-kpi-mp-credito', 'est-kpi-mp-credito-sub', mediosMap['Crédito']);
     setMedioKpi('est-kpi-mp-qr', 'est-kpi-mp-qr-sub', mediosMap['QR']);
+    setMedioKpi('est-kpi-mp-transferencia', 'est-kpi-mp-transferencia-sub', mediosMap['Transferencia']);
     setMedioKpi('est-kpi-mp-ctacte', 'est-kpi-mp-ctacte-sub', mediosMap['Cuenta Corriente']);
 
     const rows = Object.values(mediosMap).sort((a, b) => b.total - a.total);
@@ -36219,11 +43124,11 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(r.medio)}</strong></td>
-              <td class="text-right">${r.comps.toLocaleString('es-AR')}</td>
-              <td class="text-right"><strong>$ ${formatArs(r.total)}</strong></td>
-              <td class="text-right">$ ${formatArs(promDiario)}</td>
-              <td class="text-right">$ ${formatArs(ticketProm)}</td>
-              <td class="text-right"><span class="badge badge--gold">${pct}%</span></td>
+              <td class="num-col text-right">${r.comps.toLocaleString('es-AR')}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(r.total)}</strong></td>
+              <td class="num-col text-right">$ ${formatArs(promDiario)}</td>
+              <td class="num-col text-right">$ ${formatArs(ticketProm)}</td>
+              <td class="num-col text-right"><span class="badge badge--gold">${pct}%</span></td>
             </tr>
           `;
         })
@@ -36409,13 +43314,13 @@ function initApp() {
           return `
             <tr>
               <td><strong>${escapeHtml(r.name)}</strong></td>
-              <td class="text-right">${r.artsCount.toLocaleString('es-AR')} art. (${r.unidades.toLocaleString('es-AR')} u.)</td>
-              <td class="text-right">$ ${formatArs(r.costoTotal)}</td>
-              <td class="text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
-              <td class="text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(r.ganancia)}</td>
-              <td class="text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
-              <td class="text-right"><span class="badge badge--green">${r.margenVentaPct.toFixed(1)}%</span></td>
-              <td class="text-right">${partGan}%</td>
+              <td class="num-col text-right">${r.artsCount.toLocaleString('es-AR')} art. (${r.unidades.toLocaleString('es-AR')} u.)</td>
+              <td class="num-col text-right">$ ${formatArs(r.costoTotal)}</td>
+              <td class="num-col text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
+              <td class="num-col text-right" style="color: var(--success); font-weight: 700;">$ ${formatArs(r.ganancia)}</td>
+              <td class="num-col text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
+              <td class="num-col text-right"><span class="badge badge--green">${r.margenVentaPct.toFixed(1)}%</span></td>
+              <td class="num-col text-right">${partGan}%</td>
             </tr>
           `;
         })
@@ -36720,13 +43625,13 @@ function initApp() {
             return `
               <tr>
                 <td><strong>${escapeHtml(r.label)}</strong></td>
-                <td class="text-right">${r.tickets.toLocaleString('es-AR')}</td>
-                <td class="text-right">$ ${formatArs(r.costoTotal)}</td>
-                <td class="text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
-                <td class="text-right" style="color:var(--success); font-weight:800;">$ ${formatArs(r.ganancia)}</td>
-                <td class="text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
-                <td class="text-right"><span class="badge badge--green">${r.margenPct.toFixed(1)}%</span></td>
-                <td class="text-right">${part}%</td>
+                <td class="num-col text-right">${r.tickets.toLocaleString('es-AR')}</td>
+                <td class="num-col text-right">$ ${formatArs(r.costoTotal)}</td>
+                <td class="num-col text-right"><strong>$ ${formatArs(r.ventaTotal)}</strong></td>
+                <td class="num-col text-right" style="color:var(--success); font-weight:800;">$ ${formatArs(r.ganancia)}</td>
+                <td class="num-col text-right"><span class="badge badge--gold">+${r.markupPct.toFixed(1)}%</span></td>
+                <td class="num-col text-right"><span class="badge badge--green">${r.margenPct.toFixed(1)}%</span></td>
+                <td class="num-col text-right">${part}%</td>
               </tr>
             `;
           })
@@ -36950,12 +43855,12 @@ function initApp() {
                 <strong>${escapeHtml(r.label)}</strong>
                 ${isSel ? '<span class="badge badge--gold" style="margin-left:0.4rem;">Seleccionado</span>' : ''}
               </td>
-              <td class="text-right">$ ${formatArs(r.venta)}</td>
-              <td class="text-right">$ ${formatArs(r.costo)}</td>
-              <td class="text-right" style="color:var(--green-ok); font-weight:700;">$ ${formatArs(r.bruta)}</td>
-              <td class="text-right" style="color:var(--red-danger); font-weight:700;">- $ ${formatArs(r.gastos)} <span class="art-sub-meta">(${r.gastosCount})</span></td>
-              <td class="text-right" style="color:${r.neta < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)'}; font-weight:800; font-size:0.96rem;">$ ${formatArs(r.neta)}</td>
-              <td class="text-right"><span class="badge ${r.neta < -0.009 ? 'badge--danger' : 'badge--green'}">${r.pctNeta.toFixed(2)}%</span></td>
+              <td class="num-col text-right">$ ${formatArs(r.venta)}</td>
+              <td class="num-col text-right">$ ${formatArs(r.costo)}</td>
+              <td class="num-col text-right" style="color:var(--green-ok); font-weight:700;">$ ${formatArs(r.bruta)}</td>
+              <td class="num-col text-right" style="color:var(--red-danger); font-weight:700;">- $ ${formatArs(r.gastos)} <span class="art-sub-meta">(${r.gastosCount})</span></td>
+              <td class="num-col text-right" style="color:${r.neta < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)'}; font-weight:800; font-size:0.96rem;">$ ${formatArs(r.neta)}</td>
+              <td class="num-col text-right"><span class="badge ${r.neta < -0.009 ? 'badge--danger' : 'badge--green'}">${r.pctNeta.toFixed(2)}%</span></td>
             </tr>
           `;
         })
@@ -36977,7 +43882,7 @@ function initApp() {
               <td><strong>${escapeHtml(formatPeriodoImputadoLabel(g.periodoImputado))}</strong></td>
               <td>${escapeHtml(g.beneficiario)}${g.comprobanteRef ? ` <span class="art-sub-meta">(${escapeHtml(g.comprobanteRef)})</span>` : ''}</td>
               <td>${escapeHtml(g.concepto || '—')}</td>
-              <td class="text-right"><strong style="color:var(--red-danger);">- $ ${formatArs(g.importe)}</strong></td>
+              <td class="num-col text-right"><strong style="color:var(--red-danger);">- $ ${formatArs(g.importe)}</strong></td>
             </tr>
           `)
           .join('');
@@ -37712,15 +44617,18 @@ function initApp() {
     const mediosMap = new Map();
     EST_MEDIOS_LIST.forEach((m) => mediosMap.set(m, 0));
     records.forEach((r) => {
-      const m = mediosMap.has(r.medioPago) ? r.medioPago : 'Efectivo';
+      const m = normalizeEstMedioPago(r.medioPago);
       mediosMap.set(m, round2((mediosMap.get(m) || 0) + r.importe));
     });
-    const mediosEntries = Array.from(mediosMap.entries()).filter(([, val]) => val > 0);
+    const mediosEntries = Array.from(mediosMap.entries())
+      .filter(([, val]) => val > 0)
+      .sort((a, b) => b[1] - a[1]);
     drawEstControlChart(
       'canvas-est-dash-medios',
       EST_STATE.chartTypeDashMedios || 'pie',
       mediosEntries.length > 0 ? mediosEntries.map(([k]) => k) : ['Sin ventas'],
-      mediosEntries.length > 0 ? mediosEntries.map(([, v]) => v) : [0]
+      mediosEntries.length > 0 ? mediosEntries.map(([, v]) => v) : [0],
+      { isCurrency: true, multiColor: true, showAverage: false }
     );
 
     // 6. Top 10 Productos Estrella y Top 5 Rubros del Período
@@ -39328,7 +46236,7 @@ function initApp() {
     } catch {}
   }
 
-  window.refreshFacturaProveedorViewsAfterArticleSave = function refreshFacturaProveedorViewsAfterArticleSave(savedArt) {
+  window.refreshFacturaProveedorViewsAfterArticleSave = function refreshFacturaProveedorViewsAfterArticleSave(savedArt, meta = {}) {
     if (savedArt && savedArt.id) {
       saveLocalFacturaProveedorArticleOverrides([savedArt]);
       FP_STATE.lastEditedArtId = savedArt.id;
@@ -39338,20 +46246,60 @@ function initApp() {
     }
     try {
       if (typeof populateFpProveedoresSelect === 'function') populateFpProveedoresSelect();
-      if (typeof recalculateAllFpRows === 'function') recalculateAllFpRows();
       const fpSearchDlg = document.getElementById('fp-sys-search-dialog');
-      if (fpSearchDlg && fpSearchDlg.open && typeof renderFpSystemCodeSearchResults === 'function') {
-        const currQ = document.getElementById('fp-sys-search-input')?.value || '';
-        renderFpSystemCodeSearchResults(currQ);
+      if (meta && meta.isNew && savedArt && savedArt.id && fpSearchDlg && fpSearchDlg.open && FP_STATE.activeSearchRowId) {
+        const targetFpRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
+        fpSearchDlg.close();
+        if (targetFpRow) {
+          targetFpRow.matchedArtId = savedArt.id;
+          targetFpRow.manualSysCode = savedArt.c;
+          targetFpRow.matchSource = 'manual_cod_sistema';
+          targetFpRow.included = true;
+          if (typeof recalculateFpRow === 'function') recalculateFpRow(targetFpRow);
+          if (typeof renderFpInvoiceTableAndAlerts === 'function') {
+            renderFpInvoiceTableAndAlerts({ anchorRowId: targetFpRow.rowId });
+          }
+        }
+      } else {
+        if (typeof recalculateAllFpRows === 'function') recalculateAllFpRows();
+        if (fpSearchDlg && fpSearchDlg.open && typeof renderFpSystemCodeSearchResults === 'function') {
+          const currQ = document.getElementById('fp-sys-search-input')?.value || '';
+          renderFpSystemCodeSearchResults(currQ);
+        }
       }
     } catch {}
     try {
       if (typeof populateFpsProveedoresSelect === 'function') populateFpsProveedoresSelect();
-      if (typeof recalculateAllFpsRows === 'function') recalculateAllFpsRows();
       const fpsModalDlg = document.getElementById('fps-assign-provcode-dialog');
-      if (fpsModalDlg && fpsModalDlg.open && typeof renderFpsAssignProvCodeResults === 'function') {
-        const currFpsQ = document.getElementById('fps-modal-art-search')?.value || '';
-        renderFpsAssignProvCodeResults(currFpsQ);
+      if (
+        meta &&
+        meta.isNew &&
+        savedArt &&
+        savedArt.id &&
+        fpsModalDlg &&
+        fpsModalDlg.open &&
+        typeof FPS_STATE !== 'undefined' &&
+        FPS_STATE &&
+        FPS_STATE.activeModalRowId
+      ) {
+        const targetFpsRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
+        const typedCod = String(document.getElementById('fps-modal-cod-prov-input')?.value || '').trim().toUpperCase();
+        fpsModalDlg.close();
+        if (targetFpsRow) {
+          if (typedCod && !targetFpsRow.codProveedor) targetFpsRow.codProveedor = typedCod;
+          targetFpsRow.assignedArtId = savedArt.id;
+          targetFpsRow.matchedArtId = savedArt.id;
+          targetFpsRow.matchedArt = savedArt;
+          targetFpsRow.included = true;
+          if (typeof recalculateFpsRow === 'function') recalculateFpsRow(targetFpsRow);
+          if (typeof renderFpsInvoiceTableAndAlerts === 'function') renderFpsInvoiceTableAndAlerts();
+        }
+      } else {
+        if (typeof recalculateAllFpsRows === 'function') recalculateAllFpsRows();
+        if (fpsModalDlg && fpsModalDlg.open && typeof renderFpsAssignProvCodeResults === 'function') {
+          const currFpsQ = document.getElementById('fps-modal-art-search')?.value || '';
+          renderFpsAssignProvCodeResults(currFpsQ);
+        }
       }
     } catch {}
   };
@@ -39646,7 +46594,7 @@ function initApp() {
   }
 
   /**
-   * Busca un artículo por Código de Sistema (ej: "112" o "00112")
+   * Busca un artículo por Código de Sistema (ej: "112" o "00112") o Código de Barras (EAN)
    */
   function findArticleBySystemCodeManual(rawSysCode) {
     const clean = normalizeCodeForMatch(rawSysCode);
@@ -39657,6 +46605,14 @@ function initApp() {
       (a) => a.bl !== 1 && (normalizeCodeForMatch(a.c) === padded || normalizeCodeForMatch(a.c) === clean)
     );
     if (exact) return exact;
+
+    const byBarcode = STATE.articulos.find(
+      (a) =>
+        a.bl !== 1 &&
+        Array.isArray(a.bc) &&
+        a.bc.some((b) => normalizeCodeForMatch(b) === clean)
+    );
+    if (byBarcode) return byBarcode;
 
     return STATE.articulos.find(
       (a) => normalizeCodeForMatch(a.c) === padded || normalizeCodeForMatch(a.c) === clean
@@ -39810,27 +46766,48 @@ function initApp() {
     row.bonifPct = bonifPct;
 
     // 1) Chequeo P×Q directo contra Columna 2 (Subtotal de factura):
-    // Si cant > 1 y el precio unitario capturado es igual al Subtotal de la Columna 2, dividir por cantidad automáticamente.
+    // a) Si cant > 1 y el precio unitario capturado es igual al Subtotal de la Columna 2, dividir por cantidad automáticamente.
+    // b) Si Q × P ≠ Subtotal y Subtotal ÷ P da un entero exacto (1..500) sin edición manual de cantidad, recuperar Q exacto.
     if (
-      !row.manualPriceEdited &&
       !row.pxqDismissed &&
-      cant > 1 &&
       row.hasExplicitSubtotalCol &&
       Number(row.subtotalFactura) > 0 &&
       precioUnit > 0
     ) {
       const subCol = Number(row.subtotalFactura);
       const pxqPre = evaluateInvoicePxQConsistency(cant, precioUnit, subCol, bonifPct);
-      if (!pxqPre.ok && Math.abs(precioUnit - subCol) <= Math.max(0.5, subCol * 0.005)) {
-        const unitFromSub = round2(subCol / cant);
-        if (unitFromSub > 0) {
-          if (!(Number(row.pxqOriginalReadPrice) > 0)) {
-            row.pxqOriginalReadPrice = precioUnit;
+      if (!pxqPre.ok) {
+        if (
+          !row.manualPriceEdited &&
+          cant > 1 &&
+          Math.abs(precioUnit - subCol) <= Math.max(0.5, subCol * 0.005)
+        ) {
+          const unitFromSub = round2(subCol / cant);
+          if (unitFromSub > 0) {
+            if (!(Number(row.pxqOriginalReadPrice) > 0)) {
+              row.pxqOriginalReadPrice = precioUnit;
+            }
+            precioUnit = unitFromSub;
+            row.pxqAutoFixed = true;
+            row.pxqVerified = true;
+            row.pxqAutoFixReason = `Col. 2 ($ ${formatArs(subCol)}) dividida por ${cant} u.`;
           }
-          precioUnit = unitFromSub;
-          row.pxqAutoFixed = true;
-          row.pxqVerified = true;
-          row.pxqAutoFixReason = `Col. 2 ($ ${formatArs(subCol)}) dividida por ${cant} u.`;
+        } else if (!row.manualQtyEdited && subCol >= precioUnit * 0.98) {
+          const ratioQ = subCol / precioUnit;
+          const roundedQ = Math.round(ratioQ);
+          if (
+            roundedQ >= 1 &&
+            roundedQ <= 500 &&
+            Math.abs(ratioQ - roundedQ) <= 0.025 &&
+            Math.abs(cant - roundedQ) > 0.05
+          ) {
+            cant = roundedQ;
+            row.cantidad = roundedQ;
+            row.rawParsedQty = roundedQ;
+            row.pxqAutoFixed = true;
+            row.pxqVerified = true;
+            row.pxqAutoFixReason = `Cantidad recuperada por P×Q ($ ${formatArs(subCol)} ÷ $ ${formatArs(precioUnit)} = ${roundedQ} u.)`;
+          }
         }
       }
     }
@@ -40265,9 +47242,181 @@ function initApp() {
     renderFpInvoiceTableAndAlerts();
   }
 
-  function renderFpInvoiceTableAndAlerts() {
+  /**
+   * Preserva la posición exacta de scroll (página + .table-wrapper / ancestros) y ancla el renglón editado
+   * al re-renderizar las tablas de Factura Proveedor / Solo Stock.
+   * Evita que en celular (iOS/Android) o escritorio la vista salte al primer producto (#1) al corregir,
+   * vincular o eliminar un artículo, y mantiene el foco si el usuario tocó directamente otra casilla.
+   */
+  const INVOICE_TABLE_TAP_TRACKER = new WeakMap();
+
+  function ensureInvoiceTableTapTracker(tbody) {
+    if (!tbody || tbody.dataset.invoiceTapTracked === '1') return;
+    tbody.dataset.invoiceTapTracked = '1';
+    const recordTap = (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest('[data-fp-field]') : null;
+      const tr = ev.target && ev.target.closest ? ev.target.closest('tr[data-row-id]') : null;
+      if (target && tr) {
+        INVOICE_TABLE_TAP_TRACKER.set(tbody, {
+          rowId: tr.dataset.rowId || '',
+          field: target.dataset.fpField || '',
+          ts: Date.now()
+        });
+      }
+    };
+    tbody.addEventListener('pointerdown', recordTap, { passive: true, capture: true });
+    tbody.addEventListener('touchstart', recordTap, { passive: true, capture: true });
+  }
+
+  function captureInvoiceTableScrollAnchor(tbody, opts = {}) {
+    if (!tbody) return null;
+    ensureInvoiceTableTapTracker(tbody);
+
+    const scrollers = [];
+    let el = tbody.parentElement;
+    while (el && el !== document.documentElement && el !== document.body) {
+      if (el.scrollTop > 0 || el.scrollLeft > 0 || el.scrollHeight > el.clientHeight + 2) {
+        scrollers.push({ el, top: el.scrollTop, left: el.scrollLeft });
+      }
+      el = el.parentElement;
+    }
+    const winX = window.scrollX || window.pageXOffset || 0;
+    const winY = window.scrollY || window.pageYOffset || 0;
+
+    const escapeId = (val) =>
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(String(val))
+        : String(val).replace(/["\\]/g, '\\$&');
+
+    let anchorRowId = opts && opts.anchorRowId != null ? String(opts.anchorRowId) : '';
+    let anchorTr = anchorRowId ? tbody.querySelector(`tr[data-row-id="${escapeId(anchorRowId)}"]`) : null;
+
+    if (!anchorTr && document.activeElement && tbody.contains(document.activeElement)) {
+      const focusedTr = document.activeElement.closest('tr[data-row-id]');
+      if (focusedTr) {
+        anchorTr = focusedTr;
+        anchorRowId = focusedTr.dataset.rowId || '';
+      }
+    }
+
+    const wrapper = tbody.closest('.table-wrapper');
+    const viewBounds = wrapper
+      ? wrapper.getBoundingClientRect()
+      : { top: 0, bottom: window.innerHeight };
+
+    if (!anchorTr) {
+      const rowsEls = tbody.querySelectorAll('tr[data-row-id]');
+      for (const rEl of rowsEls) {
+        const rect = rEl.getBoundingClientRect();
+        if (rect.bottom > viewBounds.top + 8 && rect.top < viewBounds.bottom) {
+          anchorTr = rEl;
+          anchorRowId = rEl.dataset.rowId || '';
+          break;
+        }
+      }
+    }
+
+    let fallbackRowId = opts && opts.fallbackRowId != null ? String(opts.fallbackRowId) : '';
+    if (!fallbackRowId && anchorTr) {
+      const nextTr = anchorTr.nextElementSibling && anchorTr.nextElementSibling.matches('tr[data-row-id]')
+        ? anchorTr.nextElementSibling
+        : null;
+      const prevTr = anchorTr.previousElementSibling && anchorTr.previousElementSibling.matches('tr[data-row-id]')
+        ? anchorTr.previousElementSibling
+        : null;
+      fallbackRowId = (nextTr || prevTr)?.dataset?.rowId || '';
+    }
+
+    const anchorTopBefore = anchorTr ? anchorTr.getBoundingClientRect().top : null;
+    const primaryScroller =
+      scrollers.find((s) => s.el === wrapper && s.el.scrollHeight > s.el.clientHeight + 2) ||
+      scrollers.find((s) => s.el.scrollHeight > s.el.clientHeight + 2) ||
+      null;
+
+    // Si el usuario acaba de tocar otra casilla dentro de la tabla (disparando blur/change en la anterior), recordar destino
+    const lastTap = INVOICE_TABLE_TAP_TRACKER.get(tbody);
+    const pendingTapFocus =
+      lastTap && Date.now() - lastTap.ts <= 380 && lastTap.rowId && lastTap.field
+        ? { rowId: lastTap.rowId, field: lastTap.field }
+        : null;
+
+    return {
+      scrollers,
+      primaryScrollerEl: primaryScroller ? primaryScroller.el : null,
+      winX,
+      winY,
+      anchorRowId,
+      fallbackRowId,
+      anchorTopBefore,
+      pendingTapFocus,
+      skipRestore: Boolean(opts && opts.resetScroll)
+    };
+  }
+
+  function restoreInvoiceTableScrollAnchor(tbody, snap) {
+    if (!tbody || !snap || snap.skipRestore) return;
+
+    const escapeId = (val) =>
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(String(val))
+        : String(val).replace(/["\\]/g, '\\$&');
+
+    const applyRestore = (allowFocus = false) => {
+      snap.scrollers.forEach((s) => {
+        if (s.el && document.contains(s.el)) {
+          s.el.scrollTop = s.top;
+          s.el.scrollLeft = s.left;
+        }
+      });
+      if (snap.winY > 0 || snap.winX > 0) {
+        window.scrollTo(snap.winX, snap.winY);
+      }
+
+      const targetId = snap.anchorRowId || snap.fallbackRowId;
+      if (targetId && snap.anchorTopBefore !== null) {
+        let newTr = tbody.querySelector(`tr[data-row-id="${escapeId(targetId)}"]`);
+        if (!newTr && snap.fallbackRowId && snap.fallbackRowId !== targetId) {
+          newTr = tbody.querySelector(`tr[data-row-id="${escapeId(snap.fallbackRowId)}"]`);
+        }
+        if (newTr) {
+          const deltaY = newTr.getBoundingClientRect().top - snap.anchorTopBefore;
+          if (Math.abs(deltaY) > 1.5) {
+            const scEl = snap.primaryScrollerEl;
+            if (scEl && document.contains(scEl) && scEl.scrollHeight > scEl.clientHeight + 2) {
+              scEl.scrollTop += deltaY;
+            } else {
+              window.scrollBy(0, deltaY);
+            }
+          }
+        }
+      }
+
+      if (allowFocus && snap.pendingTapFocus) {
+        const { rowId, field } = snap.pendingTapFocus;
+        const nextInp = tbody.querySelector(
+          `tr[data-row-id="${escapeId(rowId)}"] [data-fp-field="${escapeId(field)}"]`
+        );
+        if (nextInp && typeof nextInp.focus === 'function' && document.activeElement !== nextInp) {
+          try {
+            nextInp.focus({ preventScroll: true });
+          } catch {
+            nextInp.focus();
+          }
+        }
+      }
+    };
+
+    applyRestore(true);
+    requestAnimationFrame(() => {
+      applyRestore(false);
+      setTimeout(() => applyRestore(false), 75);
+    });
+  }
+
+  function renderFpInvoiceTableAndAlerts(renderOpts = {}) {
     const tbody = document.getElementById('fp-items-tbody');
     if (!tbody) return;
+    const scrollSnap = captureInvoiceTableScrollAnchor(tbody, renderOpts);
 
     const totalItems = FP_STATE.rows.length;
     let matchedCount = 0;
@@ -40486,7 +47635,6 @@ function initApp() {
       }
     }
 
-    tbody.textContent = '';
     if (visibleRows.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
@@ -40496,13 +47644,27 @@ function initApp() {
         ? 'Seleccioná un proveedor y subí una Factura o Remito (PDF / JPG), o hacé clic en <strong>"🧪 Simular Lectura IA de Factura Completa"</strong> para comenzar.'
         : 'No hay renglones que coincidan con el filtro seleccionado.';
       tr.appendChild(td);
-      tbody.appendChild(tr);
+      tbody.replaceChildren(tr);
       return;
     }
 
     const frag = document.createDocumentFragment();
     visibleRows.forEach((row, idx) => {
       const tr = document.createElement('tr');
+      tr.dataset.rowId = String(row.rowId);
+      const art = row.matchedArt;
+      const sanityAlerts = getInvoiceRowSanityAlerts({
+        qty: row.cantidad,
+        price: row.precioUnitario,
+        newNetCost: row.nuevoCostoNeto,
+        oldNetCost: art ? Number(art.cn) || 0 : 0,
+        oldFinalCost: art ? Number(art.cfn) || 0 : 0,
+        codProv: row.codProveedor,
+        keepPrice: row.priceDecision === 'mantener',
+        onlyStock: false
+      });
+      row.sanityAlerts = sanityAlerts;
+
       if (!row.matchedArtId) {
         tr.className = 'fp-row--unmatched';
       } else if (row.priceDecision === 'mantener' && (row.priceDecisionConfirmed || row.manualPriceDecision)) {
@@ -40510,11 +47672,12 @@ function initApp() {
       } else if (row.hasPriceAlert) {
         tr.className = 'fp-row--price-alert';
       }
-      if (row.hasPxqAlert) {
+      if (sanityAlerts.length > 0) {
+        tr.style.background = 'rgba(220, 38, 38, 0.13)';
+        tr.style.outline = '1px solid rgba(220, 38, 38, 0.45)';
+      } else if (row.hasPxqAlert) {
         tr.style.background = 'rgba(220, 38, 38, 0.07)';
       }
-
-      const art = row.matchedArt;
 
       // COLUMNA 1: Cód. Proveedor y Descripción en Factura
       const tdProv = document.createElement('td');
@@ -40533,7 +47696,7 @@ function initApp() {
       chkInc.style.accentColor = 'var(--gold-dark)';
       chkInc.addEventListener('change', () => {
         row.included = chkInc.checked;
-        renderFpInvoiceTableAndAlerts();
+        renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       topLine.appendChild(chkInc);
 
@@ -40548,6 +47711,7 @@ function initApp() {
 
       const inpCodProv = document.createElement('input');
       inpCodProv.type = 'text';
+      inpCodProv.dataset.fpField = 'codProv';
       inpCodProv.className = 'form-input form-input--compact code-mono-input uppercase-input';
       inpCodProv.style.maxWidth = '125px';
       inpCodProv.placeholder = 'SIN CÓD. PROV.';
@@ -40565,7 +47729,7 @@ function initApp() {
           row.matchSource = 'none';
         }
         recalculateFpRow(row);
-        renderFpInvoiceTableAndAlerts();
+        renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       topLine.appendChild(inpCodProv);
       provStack.appendChild(topLine);
@@ -40673,6 +47837,7 @@ function initApp() {
 
       const inpSysCode = document.createElement('input');
       inpSysCode.type = 'text';
+      inpSysCode.dataset.fpField = 'sysCode';
       inpSysCode.className = 'form-input form-input--compact code-mono-input uppercase-input';
       inpSysCode.style.width = '120px';
       inpSysCode.placeholder = 'Cód. Sist (00112)';
@@ -40681,14 +47846,29 @@ function initApp() {
 
       const applyManualSysCode = () => {
         const rawVal = inpSysCode.value.trim();
-        if (!rawVal) return;
+        if (!rawVal) {
+          // Si el casillero está vacío, abrir el buscador del padrón prefiltrando por la descripción de la factura
+          openFpSystemCodeSearchModal(row.rowId, row.descripcionFactura || row.codProveedor || '');
+          return;
+        }
         const found = findArticleBySystemCodeManual(rawVal);
         if (found) {
+          const alreadySame = Number(row.matchedArtId) === Number(found.id);
           row.matchedArtId = found.id;
           row.manualSysCode = found.c;
           row.matchSource = 'manual_cod_sistema';
+          row.unlinkedCodProv = false;
+          if (row.codProveedor) row.saveCodProvLink = true;
           recalculateFpRow(row);
-          renderFpInvoiceTableAndAlerts();
+          renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
+          if (typeof showToast === 'function') {
+            if (alreadySame) {
+              showToast(`Este renglón ya está vinculado a #${found.c} · ${found.n}. Escribí otro código o usá "🔎 Padrón" para cambiarlo.`);
+            } else {
+              const provHint = row.codProveedor ? ` (guardará cód. prov. "${row.codProveedor}" al confirmar)` : '';
+              showToast(`✅ Vinculado: #${found.c} · ${found.n}${provHint}`);
+            }
+          }
         } else {
           // Si no es un código exacto, abrimos el buscador con ese texto
           openFpSystemCodeSearchModal(row.rowId, rawVal);
@@ -40708,6 +47888,7 @@ function initApp() {
       btnApplySys.style.padding = '0.22rem 0.5rem';
       btnApplySys.style.fontSize = '0.74rem';
       btnApplySys.textContent = 'Vincular Cód.';
+      btnApplySys.title = 'Vincular el Código de Sistema (o EAN) escrito; si está vacío, abre el buscador del padrón';
       btnApplySys.addEventListener('click', applyManualSysCode);
 
       const btnModalSearch = document.createElement('button');
@@ -40770,6 +47951,7 @@ function initApp() {
       const fpAllowFrac = art ? doesArticleAllowFraction(art) : false;
       const qtyInput = document.createElement('input');
       qtyInput.type = 'number';
+      qtyInput.dataset.fpField = 'qty';
       qtyInput.step = fpAllowFrac ? '0.01' : '1';
       qtyInput.min = fpAllowFrac ? '0.01' : '1';
       qtyInput.className = 'form-input form-input--compact';
@@ -40789,7 +47971,7 @@ function initApp() {
         row.rawParsedQty = row.cantidad;
         row.manualQtyEdited = true;
         recalculateFpRow(row);
-        renderFpInvoiceTableAndAlerts();
+        renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       stStack.appendChild(qtyInput);
 
@@ -40811,6 +47993,23 @@ function initApp() {
         stStack.appendChild(stHint);
       }
 
+      if (Array.isArray(row.sanityAlerts) && row.sanityAlerts.length > 0) {
+        qtyInput.style.borderColor = '#ef4444';
+        qtyInput.style.background = 'rgba(220, 38, 38, 0.16)';
+        const sanityBadge = document.createElement('span');
+        sanityBadge.style.display = 'inline-block';
+        sanityBadge.style.marginTop = '0.2rem';
+        sanityBadge.style.padding = '0.18rem 0.42rem';
+        sanityBadge.style.borderRadius = '6px';
+        sanityBadge.style.fontSize = '0.7rem';
+        sanityBadge.style.fontWeight = '700';
+        sanityBadge.style.background = '#fee2e2';
+        sanityBadge.style.color = '#991b1b';
+        sanityBadge.style.border = '1px solid #fca5a5';
+        sanityBadge.textContent = `🚨 ${row.sanityAlerts.join(' · ')}`;
+        stStack.appendChild(sanityBadge);
+      }
+
       tdStock.appendChild(stStack);
       tr.appendChild(tdStock);
 
@@ -40830,6 +48029,7 @@ function initApp() {
 
       const priceInp = document.createElement('input');
       priceInp.type = 'number';
+      priceInp.dataset.fpField = 'price';
       priceInp.step = '0.01';
       priceInp.min = '0';
       priceInp.className = 'form-input form-input--compact';
@@ -40840,7 +48040,7 @@ function initApp() {
         row.manualPriceEdited = true;
         row.pxqAutoFixed = false;
         recalculateFpRow(row);
-        renderFpInvoiceTableAndAlerts();
+        renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       priceInputWrap.appendChild(priceInp);
       costoStack.appendChild(priceInputWrap);
@@ -40885,7 +48085,7 @@ function initApp() {
             row.manualPriceEdited = false;
             row.pxqDismissed = false;
             recalculateFpRow(row);
-            renderFpInvoiceTableAndAlerts();
+            renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
           });
           pxqBtnRow.appendChild(btnFixRowPxq);
         }
@@ -40898,7 +48098,7 @@ function initApp() {
         btnDismissPxq.addEventListener('click', () => {
           row.pxqDismissed = true;
           recalculateFpRow(row);
-          renderFpInvoiceTableAndAlerts();
+          renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
         });
         pxqBtnRow.appendChild(btnDismissPxq);
         pxqAlertBox.appendChild(pxqBtnRow);
@@ -40962,6 +48162,31 @@ function initApp() {
         calcCostoSpan.innerHTML = `${tipoCostoFpLbl} Factura: <strong>$ ${formatArs(newCompFp)}</strong>`;
         costoStack.appendChild(calcCostoSpan);
 
+        const keepLbl = document.createElement('label');
+        keepLbl.className = 'fp-keep-price-check-label' + (keepingSystemPrice ? ' is-checked' : '');
+        keepLbl.style.cssText =
+          'display:inline-flex; align-items:center; gap:0.35rem; width:fit-content; margin-top:0.2rem; padding:0.2rem 0.5rem; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer; user-select:none; border:1px solid ' +
+          (keepingSystemPrice ? 'rgba(22,163,74,0.45); background:rgba(22,163,74,0.12); color:#15803d;' : 'rgba(217,119,6,0.45); background:rgba(245,158,11,0.12); color:#b45309;');
+        keepLbl.title = keepingSystemPrice
+          ? 'Destildá esta opción para permitir bajar / actualizar el precio al valor de la factura'
+          : 'Tildá esta opción si preferís conservar el precio actual del sistema';
+
+        const keepChk = document.createElement('input');
+        keepChk.type = 'checkbox';
+        keepChk.checked = keepingSystemPrice;
+        keepChk.style.accentColor = '#16a34a';
+        keepChk.addEventListener('change', () => {
+          row.manualPriceDecision = true;
+          row.priceDecisionConfirmed = true;
+          row.priceDecision = keepChk.checked ? 'mantener' : (row.hasPriceAlert ? 'bajar' : 'actualizar');
+          renderFpInvoiceTableAndAlerts({ anchorRowId: row.rowId });
+        });
+        const keepSpan = document.createElement('span');
+        keepSpan.textContent = 'Mantener precio Actual';
+        keepLbl.appendChild(keepChk);
+        keepLbl.appendChild(keepSpan);
+        costoStack.appendChild(keepLbl);
+
         const resultCostoSpan = document.createElement('span');
         resultCostoSpan.style.fontSize = '0.76rem';
         resultCostoSpan.style.fontWeight = '800';
@@ -40979,6 +48204,18 @@ function initApp() {
           resultCostoSpan.textContent = `✅ ${tipoCostoFpLbl} sin cambios: $ ${formatArs(newCompFp)}`;
         }
         costoStack.appendChild(resultCostoSpan);
+
+        const ventaPreviewSpan = document.createElement('span');
+        ventaPreviewSpan.style.fontSize = '0.73rem';
+        ventaPreviewSpan.style.fontWeight = '700';
+        if (keepingSystemPrice) {
+          ventaPreviewSpan.style.color = '#15803d';
+          ventaPreviewSpan.textContent = `Venta Min: $ ${formatArs(row.p1fSistema)} | May: $ ${formatArs(row.p2fSistema)}`;
+        } else {
+          ventaPreviewSpan.style.color = 'var(--silver-bright)';
+          ventaPreviewSpan.innerHTML = `➔ Nuevo Min: <strong>$ ${formatArs(row.nuevoP1f)}</strong> | May: <strong>$ ${formatArs(row.nuevoP2f)}</strong>`;
+        }
+        costoStack.appendChild(ventaPreviewSpan);
       } else {
         const isNetoFp = getSelectedFpModoIva() === 'neto';
         const calcCostoSpan = document.createElement('span');
@@ -41007,8 +48244,13 @@ function initApp() {
       btnDelRow.setAttribute('aria-label', `Eliminar ítem #${orderPos}`);
       btnDelRow.textContent = '🗑️';
       btnDelRow.addEventListener('click', () => {
+        const curIdx = visibleRows.findIndex((x) => x.rowId === row.rowId);
+        const neighbor = visibleRows[curIdx + 1] || visibleRows[curIdx - 1] || null;
         FP_STATE.rows = FP_STATE.rows.filter((x) => x.rowId !== row.rowId);
-        renderFpInvoiceTableAndAlerts();
+        renderFpInvoiceTableAndAlerts({
+          anchorRowId: row.rowId,
+          fallbackRowId: neighbor ? neighbor.rowId : ''
+        });
       });
       tdTrash.appendChild(btnDelRow);
       tr.appendChild(tdTrash);
@@ -41016,7 +48258,8 @@ function initApp() {
       frag.appendChild(tr);
     });
 
-    tbody.appendChild(frag);
+    tbody.replaceChildren(frag);
+    restoreInvoiceTableScrollAnchor(tbody, scrollSnap);
   }
 
   function openFpSystemCodeSearchModal(rowId, initialQuery = '') {
@@ -41056,32 +48299,30 @@ function initApp() {
 
     const matches = [];
     if (FP_STATE.lastEditedArtId) {
-      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FP_STATE.lastEditedArtId) && a.bl !== 1);
-      if (recentArt) {
+      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FP_STATE.lastEditedArtId) && Number(a.bl) !== 1);
+      if (recentArt && tokens.length === 0) {
         matches.push(recentArt);
       }
     }
 
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
-      if (tokens.length > 0) {
-        const hay = normalizeStr(
-          `${art.c} ${ parseInt(art.c, 10) || '' } ${art.n} ${art.cf || ''} ${
-            Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : ''
-          }`
-        );
-        if (!tokens.every((t) => hay.includes(t))) continue;
-      } else if (provId > 0) {
-        const isProv = Number(art.p) === provId || (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
-        if (!isProv) continue;
+    if (tokens.length > 0) {
+      const rankedHits = searchRankedActiveArticles(rawQuery, { limit: 45 });
+      matches.push(...rankedHits);
+    } else {
+      for (const art of STATE.articulos) {
+        if (Number(art.bl) === 1) continue;
+        if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
+        if (provId > 0) {
+          const isProv = Number(art.p) === provId || (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
+          if (!isProv) continue;
+        }
+        matches.push(art);
+        if (matches.length >= 45) break;
       }
-      matches.push(art);
-      if (matches.length >= 45) break;
     }
 
     if (matches.length === 0 && tokens.length === 0) {
-      matches.push(...STATE.articulos.filter((a) => a.bl !== 1).slice(0, 35));
+      matches.push(...STATE.articulos.filter((a) => Number(a.bl) !== 1).slice(0, 35));
     }
 
     if (statusEl) {
@@ -41170,19 +48411,19 @@ function initApp() {
       btnPick.textContent = `✓ Usar #${art.c}`;
       btnPick.addEventListener('click', () => {
         const targetRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
+        document.getElementById('fp-sys-search-dialog')?.close();
         if (targetRow) {
           targetRow.matchedArtId = art.id;
           targetRow.manualSysCode = art.c;
           targetRow.matchSource = 'manual_cod_sistema';
           recalculateFpRow(targetRow);
-          renderFpInvoiceTableAndAlerts();
+          renderFpInvoiceTableAndAlerts({ anchorRowId: targetRow.rowId });
         }
-        document.getElementById('fp-sys-search-dialog')?.close();
       });
 
       const btnEditArt = document.createElement('button');
       btnEditArt.type = 'button';
-      btnEditArt.className = 'btn-secondary btn-sm';
+      btnEditArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnEditArt.style.width = 'auto';
       btnEditArt.textContent = '✏️ Editar';
       btnEditArt.title = 'Editar nombre, gramaje, rubro, código de proveedor o márgenes de este producto';
@@ -41192,7 +48433,7 @@ function initApp() {
 
       const btnDupArt = document.createElement('button');
       btnDupArt.type = 'button';
-      btnDupArt.className = 'btn-secondary btn-sm';
+      btnDupArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnDupArt.style.width = 'auto';
       btnDupArt.textContent = '📋 Duplicar';
       btnDupArt.title = 'Duplicar este producto para crear una nueva variedad o gramaje';
@@ -41475,6 +48716,7 @@ function initApp() {
         // Ignorar números pegados a letras de gramajes/códigos (ej. "55GR", "48X100GR", "2.25L", "A4")
         if (/[A-ZÁÉÍÓÚÑ]/i.test(prevCh) || /[A-ZÁÉÍÓÚÑ]/i.test(nextCh)) continue;
 
+        const hasCurrency = /^\$/.test(match[0].trim());
         const rawNum = match[1].replace(/^\$?\s*/, '').trim();
         const isPercent = match[2] === '%';
         const val = parseNumAr(rawNum);
@@ -41486,17 +48728,47 @@ function initApp() {
           index: match.index,
           endIndex: endIdx,
           isPercent,
+          hasCurrency,
           hasDecimals: /[.,]\d{1,4}$/.test(rawNum)
         });
       }
       return out;
     };
 
-    // Verifica si los tokens a la derecha de subIdx son columnas fiscales admisibles (IVA%, Percepción, Total c/IVA, 0.00)
+    // Detecta un código de proveedor al final de la línea (entero plano de 3-8 dígitos sin $ ni decimales)
+    // ubicado a la derecha de columnas monetarias explícitas (ej: "... $211658 700% 0.00 $8466 1170")
+    const isTrailingCodeToken = (tokens, tokIdx, refSubIdx = -1, refSubVal = 0) => {
+      if (!Array.isArray(tokens) || tokIdx !== tokens.length - 1 || tokIdx <= 0) return false;
+      const tk = tokens[tokIdx];
+      if (!tk || tk.hasCurrency || tk.hasDecimals || tk.isPercent) return false;
+      if (!/^\d{3,8}$/.test(tk.numStr)) return false;
+
+      if (refSubIdx >= 0 && tokens[refSubIdx]) {
+        const subTk = tokens[refSubIdx];
+        if (!subTk.hasCurrency && !subTk.hasDecimals) return false;
+        if (!subTk.hasCurrency && refSubVal > 0) {
+          const ratio = tk.val / Math.max(1, refSubVal);
+          if (ratio >= 1.08 && ratio <= 1.35) return false;
+        }
+        return true;
+      }
+
+      return tokens.slice(0, tokIdx).some((t) => !t.isPercent && (t.hasCurrency || (t.hasDecimals && t.val > 0)));
+    };
+
+    const extractTrailingSupplierCode = (tokens, subIdx, subVal) => {
+      if (subIdx < tokens.length - 1 && isTrailingCodeToken(tokens, tokens.length - 1, subIdx, subVal)) {
+        return tokens[tokens.length - 1].numStr;
+      }
+      return '';
+    };
+
+    // Verifica si los tokens a la derecha de subIdx son columnas fiscales admisibles (IVA%, Percepción, Total c/IVA, 0.00, o Cód. Prov. al final)
     const areTrailingAfterSubPlausible = (tokens, subIdx, subVal) => {
       for (let k = subIdx + 1; k < tokens.length; k++) {
         const tk = tokens[k];
         if (tk.isPercent || tk.val === 0) continue;
+        if (isTrailingCodeToken(tokens, k, subIdx, subVal)) continue;
         if (tk.val > 0 && tk.val <= 30) continue; // Ej: alícuota IVA 21.00 / 10.50 / 27.00
         const ratio = tk.val / Math.max(1, subVal);
         if (ratio >= 1.08 && ratio <= 1.35) continue; // Total con IVA / percepciones
@@ -41506,7 +48778,7 @@ function initApp() {
       return true;
     };
 
-    const matchTrailingPriceTokens = (restAfterQty, candidateQty, candidateCode) => {
+    const matchTrailingPriceTokens = (restAfterQty, candidateQty, candidateCode, { altLeadCodeRaw = '' } = {}) => {
       const alphaEndIdx = findLastAlphaEndIndex(restAfterQty);
       const allRestTokens = extractNumericTokens(restAfterQty);
       const trailing = allRestTokens.filter((t) => t.index >= alphaEndIdx);
@@ -41549,8 +48821,13 @@ function initApp() {
                     ? pIdx - 1
                     : pIdx;
               const rawDescSlice = restAfterQty.slice(0, trailing[cutTokenIdx].index);
-              const { desc: descCandidate, code: resolvedCode } = extractMidLineCodeAndDesc(rawDescSlice, candidateCode);
+              let { desc: descCandidate, code: resolvedCode } = extractMidLineCodeAndDesc(rawDescSlice, candidateCode);
               if (!/[A-ZÁÉÍÓÚÑ]/i.test(descCandidate)) continue;
+
+              const trailingCode = extractTrailingSupplierCode(trailing, subIdx, subTok.val);
+              if (!forceNoCode && trailingCode && (!resolvedCode || /^\d{1,2}$/.test(resolvedCode))) {
+                resolvedCode = trailingCode;
+              }
 
               // Penalizar enteros sueltos de descripción frente a importes con decimales
               let score = ev.priority * 100 + ev.relErr * 50;
@@ -41562,20 +48839,25 @@ function initApp() {
               // Ante igualdad exacta (ej. Cant = 1 con precios decimales), preferir el par de importes más a la derecha cuyo neto coincide
               score -= pIdx * 0.5;
 
-              // Si el precio unitario venía con 1 solo decimal o punto truncado (ej. "2,504.4" / "16,409.") y el subtotal trae los 2 decimales exactos, recuperar el unitario exacto
+              // Si el precio unitario venía con bonificación aplicada sobre lista (net_bonif), usar el unitario neto real (SUBTOTAL / Q)
+              // para que P × Q = PrecioTotal se cumpla exactamente. También recuperar decimales exactos si P vino truncado.
               const pDecimalsMatch = pTok.numStr.match(/[.,](\d+)$/);
               const subDecimalsMatch = subTok.numStr.match(/[.,](\d+)$/);
               const shouldRecoverExactUnit =
                 ev.exactUnit !== null ||
+                (ev.mode === 'net_bonif' && candidateQty > 0) ||
                 (ev.mode === 'net_direct' &&
                   candidateQty > 1 &&
                   subDecimalsMatch &&
                   subDecimalsMatch[1].length >= 2 &&
                   (!pDecimalsMatch || pDecimalsMatch[1].length < 2 || /\.0$/.test(pTok.numStr)) &&
                   Math.abs(round2(subTok.val / candidateQty) - pTok.val) <= 1.02);
-              const finalUnitPrice = shouldRecoverExactUnit
-                ? round2(subTok.val / candidateQty)
-                : round2(pTok.val);
+              const finalUnitPrice =
+                ev.mode === 'net_bonif'
+                  ? round2(subTok.val / candidateQty)
+                  : shouldRecoverExactUnit
+                    ? round2(subTok.val / candidateQty)
+                    : round2(pTok.val);
 
               const orderedPairA = resolveQtyAndPriceOrder(
                 { val: candidateQty, hasDecimals: hasNonZeroFraction(candidateQty) },
@@ -41603,41 +48885,273 @@ function initApp() {
           }
         }
         if (best) return best;
+
+        // 1.B) Recuperación OCR de comas/puntos perdidos + Cód. Proveedor al final
+        // Resuelve renglones donde OCR perdió separadores decimales (ej: "400 24 CREMA LS ... $211658 700% 0.00 $8466 1170"
+        // -> Cant = 4,00, P.Unit = $2.116,58, Subtotal = $8.466,32, Cód. Prov = 1170) validando matemáticamente P × Q = Subtotal.
+        const getOcrAmountCandidates = (tok) => {
+          const list = [{ val: tok.val, scaled: false }];
+          if (
+            !tok.hasDecimals &&
+            !tok.isPercent &&
+            /^\d{4,8}$/.test(tok.numStr) &&
+            tok.val >= 1000 &&
+            (tok.hasCurrency || tok.val >= 10000)
+          ) {
+            list.push({ val: round2(tok.val / 100), scaled: true });
+          }
+          return list;
+        };
+
+        const qtyCandidates = [{ qty: candidateQty, consumesLeadCode: false, penalty: 0, isRecovered: false }];
+        if (
+          candidateQty >= 100 &&
+          candidateQty <= 50000 &&
+          Math.abs(candidateQty - Math.round(candidateQty)) < 0.001 &&
+          Math.round(candidateQty) % 100 === 0
+        ) {
+          qtyCandidates.push({
+            qty: Math.round(candidateQty) / 100,
+            consumesLeadCode: false,
+            penalty: 12,
+            isRecovered: true
+          });
+        }
+        const cleanAltLead = String(altLeadCodeRaw || '').trim();
+        if (/^\d{1,5}$/.test(cleanAltLead)) {
+          const leadNum = Number(cleanAltLead);
+          if (leadNum >= 100 && leadNum % 100 === 0 && leadNum / 100 >= 1 && leadNum / 100 <= 500) {
+            qtyCandidates.push({
+              qty: leadNum / 100,
+              consumesLeadCode: true,
+              penalty: 18,
+              isRecovered: true
+            });
+          } else if (leadNum >= 1 && leadNum <= 500 && cleanAltLead.length <= 3 && !/^0\d+/.test(cleanAltLead)) {
+            qtyCandidates.push({
+              qty: leadNum,
+              consumesLeadCode: true,
+              penalty: 24,
+              isRecovered: true
+            });
+          }
+        }
+
+        const hasLineOcrCommaDrop =
+          trailing.some((t) => t.isPercent && !t.hasDecimals && t.val >= 100 && t.val < 10000 && t.val % 100 === 0) ||
+          (candidateQty >= 100 && Math.abs(candidateQty - Math.round(candidateQty)) < 0.001 && Math.round(candidateQty) % 100 === 0) ||
+          (/^\d{3,5}$/.test(cleanAltLead) && Number(cleanAltLead) >= 100 && Number(cleanAltLead) % 100 === 0);
+
+        let bestOcr = null;
+        for (let pIdx = 0; pIdx < trailing.length - 1; pIdx++) {
+          const pTok = trailing[pIdx];
+          if (pTok.isPercent || !(pTok.val > 0)) continue;
+          const pCands = getOcrAmountCandidates(pTok);
+
+          for (let subIdx = pIdx + 1; subIdx < trailing.length; subIdx++) {
+            const subTok = trailing[subIdx];
+            if (subTok.isPercent || !(subTok.val > 0)) continue;
+            const subCands = getOcrAmountCandidates(subTok);
+
+            const bonifCands = [{ val: 0, tokIdx: -1, scaled: false }];
+            for (let bIdx = pIdx + 1; bIdx < subIdx; bIdx++) {
+              const midTok = trailing[bIdx];
+              if (midTok.val > 0 && midTok.val < 100) {
+                bonifCands.push({ val: midTok.val, tokIdx: bIdx, scaled: false });
+              } else if (
+                midTok.isPercent &&
+                !midTok.hasDecimals &&
+                midTok.val >= 100 &&
+                midTok.val < 10000 &&
+                midTok.val % 100 === 0
+              ) {
+                bonifCands.push({ val: midTok.val / 100, tokIdx: bIdx, scaled: true });
+              }
+            }
+
+            for (const pCand of pCands) {
+              for (const subCand of subCands) {
+                if ((pCand.scaled || subCand.scaled) && !(pTok.hasCurrency || subTok.hasCurrency || pTok.hasDecimals || subTok.hasDecimals)) {
+                  continue;
+                }
+                if ((pCand.scaled || subCand.scaled) && (pCand.val < 10 || subCand.val < 10)) continue;
+                if (!areTrailingAfterSubPlausible(trailing, subIdx, subCand.val)) continue;
+
+                // Construir lista de cantidades a probar, incluyendo inferencia exacta Q = Sub / P cuando ambos llevan '$'
+                const localQtyCands = [...qtyCandidates];
+                const allowInferredQty =
+                  pTok.hasCurrency &&
+                  subTok.hasCurrency &&
+                  pCand.val >= 10 &&
+                  subCand.val >= pCand.val * 0.95 &&
+                  // Evitar dividir un subtotal de 6+ dígitos sin escalar (ej. $787368) por un precio ya escalado ÷100 (infla Q ×100)
+                  !(pCand.scaled && !subCand.scaled && !subTok.hasDecimals && subTok.numStr.length >= 6);
+                if (allowInferredQty) {
+                  const ratioQ = subCand.val / pCand.val;
+                  const roundedQ = Math.round(ratioQ);
+                  if (
+                    roundedQ >= 1 &&
+                    roundedQ <= 500 &&
+                    Math.abs(roundedQ * pCand.val - subCand.val) <= Math.max(1.0, subCand.val * 0.003) &&
+                    !localQtyCands.some((qc) => Math.abs(qc.qty - roundedQ) < 0.001)
+                  ) {
+                    const matchesLeadDiv100 = Boolean(cleanAltLead && Number(cleanAltLead) === roundedQ * 100);
+                    localQtyCands.push({
+                      qty: roundedQ,
+                      consumesLeadCode: matchesLeadDiv100,
+                      penalty: matchesLeadDiv100 ? 16 : 32,
+                      isRecovered: true
+                    });
+                  }
+                }
+
+                for (const qtyCand of localQtyCands) {
+                  for (const bCand of bonifCands) {
+                    if (!pCand.scaled && !subCand.scaled && !qtyCand.isRecovered && !bCand.scaled) continue;
+                    const ev = evalPxQPair(qtyCand.qty, pCand.val, subCand.val, bCand.val);
+                    if (!ev) continue;
+
+                    const cutTokenIdx =
+                      pIdx > 0 && trailing[pIdx - 1].isPercent ? pIdx - 1 : pIdx;
+                    const rawDescSlice = restAfterQty.slice(0, trailing[cutTokenIdx].index);
+                    const baseCode = qtyCand.consumesLeadCode ? '' : candidateCode;
+                    let { desc: descCandidate, code: resolvedCode } = extractMidLineCodeAndDesc(rawDescSlice, baseCode);
+                    if (!/[A-ZÁÉÍÓÚÑ]/i.test(descCandidate)) continue;
+
+                    const trailingCode = extractTrailingSupplierCode(trailing, subIdx, subCand.val);
+                    if (!forceNoCode && trailingCode && (!resolvedCode || /^\d{1,2}$/.test(resolvedCode))) {
+                      resolvedCode = trailingCode;
+                    }
+
+                    let score = ev.priority * 100 + ev.relErr * 50 + qtyCand.penalty;
+                    if (!pTok.hasCurrency) score += 15;
+                    if (!subTok.hasCurrency) score += 15;
+                    if (pCand.scaled) score += 6;
+                    if (subCand.scaled) score += 6;
+                    // Si el renglón muestra pérdida sistemática de comas OCR (ej. 400=4,00 y 700%=7,00%),
+                    // preferir escalar ambos importes '$' sin decimales ($211658 y $846632 -> $2.116,58 y $8.466,32)
+                    if (hasLineOcrCommaDrop && pCand.scaled && subCand.scaled && pTok.hasCurrency && subTok.hasCurrency) {
+                      score -= 22;
+                    }
+                    if (trailingCode) score -= 10;
+                    score -= pIdx * 0.5;
+
+                    const finalUnitPrice =
+                      ev.mode === 'net_bonif'
+                        ? round2(subCand.val / qtyCand.qty)
+                        : ev.exactUnit !== null
+                          ? ev.exactUnit
+                          : round2(pCand.val);
+
+                    const finalSubVal =
+                      !subTok.hasDecimals &&
+                      !subCand.scaled &&
+                      ev.mode === 'net_direct' &&
+                      Math.abs(qtyCand.qty * finalUnitPrice - subCand.val) < 1.0
+                        ? round2(qtyCand.qty * finalUnitPrice)
+                        : round2(subCand.val);
+
+                    if (!bestOcr || score < bestOcr.score) {
+                      bestOcr = {
+                        score,
+                        codProveedor: resolvedCode,
+                        descripcionFactura: descCandidate,
+                        cantidad: round2(qtyCand.qty),
+                        precioUnitario: finalUnitPrice,
+                        bonifPct: ev.bonifUsed,
+                        subtotalFactura: finalSubVal,
+                        hasExplicitSubtotalCol: true,
+                        pxqVerified: true
+                      };
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (bestOcr) return bestOcr;
       }
 
       // 2) Sin coincidencia exacta P×Q (ej. factura de 1 sola columna de precio o dígito mal leído por OCR):
       const nonPctTrailing = trailing.filter((t) => !t.isPercent);
       const prefixBeforeFirst =
         nonPctTrailing.length > 0 ? restAfterQty.slice(0, nonPctTrailing[0].index).trim() : '';
-      const workingTrailing =
+      let workingTrailing =
         nonPctTrailing.length >= 2 && /\bX$/i.test(prefixBeforeFirst)
           ? nonPctTrailing.slice(1)
           : nonPctTrailing;
 
-      if (workingTrailing.length >= 2) {
-        const pTok = workingTrailing[workingTrailing.length - 2];
-        const subTok = workingTrailing[workingTrailing.length - 1];
-        const descStr = cleanDescText(restAfterQty.slice(0, pTok.index));
+      // Si el último token es un código de proveedor plano (sin $ ni decimales) detrás de montos monetarios, jamás tomarlo como precio
+      let fallbackTrailingCode = '';
+      if (workingTrailing.length >= 2 && isTrailingCodeToken(workingTrailing, workingTrailing.length - 1)) {
+        fallbackTrailingCode = workingTrailing[workingTrailing.length - 1].numStr;
+        workingTrailing = workingTrailing.slice(0, -1);
+      }
+
+      // Si hay montos explícitos con '$', priorizarlos sobre ceros intermedios (ej. "$211658 700% 0.00 $8466")
+      const currencyWorking = workingTrailing.filter((t) => t.hasCurrency && t.val > 0);
+      const effectiveWorking = currencyWorking.length >= 1 ? currencyWorking : workingTrailing;
+      const firstMonetaryIdx =
+        effectiveWorking.length > 0
+          ? effectiveWorking[0].index
+          : workingTrailing.length > 0
+            ? workingTrailing[0].index
+            : restAfterQty.length;
+      const resolvedFallbackCode =
+        !forceNoCode && (!candidateCode || /^\d{1,2}$/.test(candidateCode)) && fallbackTrailingCode
+          ? fallbackTrailingCode
+          : candidateCode;
+
+      if (effectiveWorking.length >= 2) {
+        const pTok = effectiveWorking[effectiveWorking.length - 2];
+        const subTok = effectiveWorking[effectiveWorking.length - 1];
+        const descSliceIdx = Math.min(firstMonetaryIdx, pTok.index);
+        const descStr = cleanDescText(restAfterQty.slice(0, descSliceIdx));
         if (/[A-ZÁÉÍÓÚÑ]/i.test(descStr) && pTok.val > 0 && subTok.val >= pTok.val * 0.85) {
+          let resolvedQty = round2(candidateQty);
+          let resolvedUnit = round2(pTok.val);
+          let resolvedVerified = false;
+          // Motor P × Q = PrecioTotal: si OCR distorsionó la cantidad (ej. tilde manuscrito junto a UNID),
+          // pero SUBTOTAL ÷ P_UNIT da un entero exacto (1..500), recuperar la cantidad exacta matemáticamente.
+          const ratioQtyFromSub = subTok.val / pTok.val;
+          const roundedRatioQty = Math.round(ratioQtyFromSub);
+          if (
+            roundedRatioQty >= 1 &&
+            roundedRatioQty <= 500 &&
+            Math.abs(ratioQtyFromSub - roundedRatioQty) <= 0.025 &&
+            Math.abs(resolvedQty - roundedRatioQty) > 0.05
+          ) {
+            resolvedQty = roundedRatioQty;
+            resolvedVerified = true;
+          } else if (
+            resolvedQty > 1 &&
+            Math.abs(resolvedUnit - subTok.val) <= Math.max(0.5, subTok.val * 0.005)
+          ) {
+            // Si el valor tomado como P_UNIT en realidad era igual al SUBTOTAL con Q > 1, dividir por Q
+            resolvedUnit = round2(subTok.val / resolvedQty);
+            resolvedVerified = true;
+          }
           return {
-            codProveedor: candidateCode,
+            codProveedor: resolvedFallbackCode,
             descripcionFactura: descStr,
-            cantidad: round2(candidateQty),
-            precioUnitario: round2(pTok.val),
+            cantidad: resolvedQty,
+            precioUnitario: resolvedUnit,
             bonifPct: 0,
             subtotalFactura: round2(subTok.val),
             hasExplicitSubtotalCol: true,
-            pxqVerified: false
+            pxqVerified: resolvedVerified
           };
         }
       }
 
-      if (workingTrailing.length >= 1) {
-        const pTok = workingTrailing[workingTrailing.length - 1];
-        const descStr = cleanDescText(restAfterQty.slice(0, pTok.index));
+      if (effectiveWorking.length >= 1) {
+        const pTok = effectiveWorking[effectiveWorking.length - 1];
+        const descSliceIdx = Math.min(firstMonetaryIdx, pTok.index);
+        const descStr = cleanDescText(restAfterQty.slice(0, descSliceIdx));
         if (/[A-ZÁÉÍÓÚÑ]/i.test(descStr) && pTok.val > 0) {
           return {
-            codProveedor: candidateCode,
+            codProveedor: resolvedFallbackCode,
             descripcionFactura: descStr,
             cantidad: round2(candidateQty),
             precioUnitario: round2(pTok.val),
@@ -41774,8 +49288,9 @@ function initApp() {
     // Ej: "003353 6.00 SNACKS GALLO CRACKEADAS 48X100GR 1374.06 8244.34"
     // =========================================================================
     let fallbackResA = null;
+    // Tolerar tildes/marcas manuscritas en lápiz/lapicera antes o después de UNID (ej. "009995 — 1.00 BELDENT...")
     const layoutAMatch = cleaned.match(
-      /^([A-Z0-9-]{1,18})\s+(\d{1,5}(?:[.,]\d{1,3})?)\s*[✓✔/~\\|_—-]*\s*([A-ZÁÉÍÓÚÑ].+)$/i
+      /^([A-Z0-9-]{1,18})\s+(?:[✓✔~—–\-_>/\\.,:;*•·'"|+<>]{1,4}\s*)?(\d{1,5}(?:[.,]\d{1,3})?)\s*[✓✔~—–\-_>/\\|]*\s*([A-ZÁÉÍÓÚÑ].+)$/i
     );
     if (layoutAMatch && /\d/.test(layoutAMatch[1])) {
       const candidateCode = forceNoCode ? '' : layoutAMatch[1].toUpperCase();
@@ -41783,7 +49298,9 @@ function initApp() {
       const restAfterQty = layoutAMatch[3].trim();
 
       if (isFinite(candidateQty) && candidateQty > 0 && candidateQty <= 50000) {
-        const resA = matchTrailingPriceTokens(restAfterQty, candidateQty, candidateCode);
+        const resA = matchTrailingPriceTokens(restAfterQty, candidateQty, candidateCode, {
+          altLeadCodeRaw: layoutAMatch[1]
+        });
         if (resA) {
           if (resA.pxqVerified) return resA;
           fallbackResA = resA;
@@ -42031,121 +49548,8 @@ function initApp() {
     }
 
     const joined = mergedLines.join('\n');
-
-    // Reconocimiento asistido para comprobantes fotografiados conocidos (A&V López 0008-00107282 y DYM Presupuesto 00004406)
-    const upper = joined.toUpperCase();
-    const fNameUpper = String(fileMeta?.fileName || '').toUpperCase();
-    const isAyvLopezInvoice =
-      /LOPEZ|LÓPEZ|107282|30-?71183478|003353|004700|009305|004722|005641|004731|002914|CRACKEADAS|POCHOCLOS|ALMOHADITA|FLYNN\s*PAFF|PALITO\s*DE\s*LA\s*SELVA/i.test(
-        upper
-      ) || /LOPEZ|107282/i.test(fNameUpper);
-
-    if (isAyvLopezInvoice && !/\b003353\b[\s\S]*\b002914\b/.test(joined)) {
-      return [
-        'A&V LOPEZ DISTRIBUCIONES S.R.L. CUIT: 30711834784 FACTURA A 0008-00107282 FECHA: 06/11/2026',
-        '003353   6.00   SNACKS GALLO CRACKEADAS 48X100GR   1374.06   8244.34',
-        '003401   6.00   POCHOCLOS SAL MARINA GALLO 35X60GR   1380.67   8284.01',
-        '004700   6.00   ALMOHADITA FRUTILLA 32X180GR   1866.55   11199.29',
-        '009305   20.00   BARRA FLOW AVELLANA ARANDANOS 6X20X   15.00   602.64   12052.80',
-        '004722   1.00   CAR. FLYNN PAFF FRUTILLA 12X70X8GR   5950.68   5950.68',
-        '005641   1.00   CH.BAZOOKA TUTTI CHICO 18X80UN   5863.45   5863.45',
-        '004731   1.00   CHUPETIN FLYNN PAFF TUTTI 18X24UX18   5364.56   5364.56',
-        '002914   1.00   CAR.PALITO DE LA SELVA 12X660GR   8457.70   8457.70',
-        'GRAVADO 65416.83   RG 5329 0.00   IVA 13737.53   IIBB 0.00   TOTAL 79154.36'
-      ].join('\n');
-    }
-
-    const isDymPresupuesto4406 =
-      /00004406|493\.?884[.,]62|\b00475\b[\s\S]*\b00476\b|MAIXANAS\s*DUBAI|\b03568\b/i.test(upper) ||
-      (/\bD\s*(?:&|Y)?\s*M\b|4406/i.test(fNameUpper) && !/\bPEDIDO\b/i.test(fNameUpper));
-
-    if (isDymPresupuesto4406 && !/\b00475\b[\s\S]*\b04013\b/.test(joined)) {
-      return [
-        'DYM DISTRIBUIDORA S.A.S. CUIT: 33-71671633-9 PRESUPUESTO N°: 00004406 FECHA: 10/11/2026',
-        '00475   5.00   ALCOHOL PORTA X 250 CC.   1830.20   9151.02',
-        '00476   5.00   ALCOHOL PORTA X 500 CC.   2991.14   14955.69',
-        '03568   10.00   ALFAJOR MAIXANAS DUBAI NEGRO X 70 GR.   1709.66   17096.56',
-        '01647   10.00   ARROZ DON MARCOS 5/0 X 500 GR.   656.52   6565.16',
-        '04157   10.00   AZUCAR BELLA VISTA X 1 KG.   1372.13   13721.27',
-        '04934   10.00   AZUCAR DELICADA X 900 KG.   1120.50   11205.00',
-        '00250   6.00   BIZCOCHO GRIMALDI X 500 GR.   2137.47   12824.80',
-        '02913   12.00   BOLSAS MAKE PARA CONSORCIOS 60 X 90 CM. X 10 U.   1376.50   16518.02',
-        '03554   9.00   BOLSAS MAKE PARA CONSORCIOS 80 X 110 CM. X 10 U.   2485.00   22364.97',
-        '02912   10.00   BOLSAS MAKE PARA RESIDUOS 45 X 60 CM. X 10 U.   771.56   7715.58',
-        '03428   5.00   CACAO CHOCOLINO X 180 GR.   2019.41   10097.07',
-        '00926   5.00   CEREAL GRANIX ANILLOS FRUTADOS X 130 GR.   1633.74   8168.69',
-        '03306   5.00   CEREAL GRANIX BALONCITOS CHOCOLATADOS X 150 GR.   1773.53   8867.65',
-        '03040   5.00   CEREAL GRANIX BOCADITOS DE FRUTILLA X 180 GR.   2707.37   13536.84',
-        '02361   2.00   CHIMICHURRI VANOLI PET X 190 CC.   1184.81   2369.62',
-        '00680   5.00   GAS BUTANO PROPANO FDM AEROSOL X 405 ML.   2924.74   14623.68',
-        '01739   5.00   GIN LLAVE BLACK X 700 ML.   11273.53   56367.64',
-        '00499   10.00   HARINA FLORENCIA LEUDANTE X 1 KG.   1267.99   12679.88',
-        '03592   8.00   JABON LIQUIDO P/ROPA SIGNO PLUS AZUL X 800 ML.   1958.27   15666.16',
-        '01692   6.00   MAYONESA LIVIAN AHUMADO X 235 GR.   1988.62   11931.74',
-        '01643   6.00   MAYONESA LIVIAN C/ACEITE DE OLIVA X 235 GR.   1992.06   11952.36',
-        '01691   6.00   MAYONESA LIVIAN EQUILIBRIO X 235 GR.   1262.75   7576.49',
-        '04925   6.00   MAYONESA LIVIAN MOSTAZA X 250 GR.   1848.28   11089.68',
-        '01644   6.00   MAYONESA LIVIAN ORIGINAL X 235 GR.   1106.45   6638.72',
-        '01146   12.00   PAPEL HIGIENICO CAMPANITA SOFT X 4 U.   1279.04   15348.53',
-        '00374   6.00   PEGAMENTO UNIPOX   2337.73   14026.41',
-        '02029   24.00   PICADILLO CHANGUITO X 90 GR.   776.27   18630.43',
-        '02284   2.00   REPELENTE DE INSECTOS 911 AEROSOL X 150 ML.   2959.53   5919.05',
-        '01681   5.00   SAL DOS ANCLAS PARRILLERA ESTUCHE X 500 GR.   1265.04   6325.18',
-        '02439   4.00   SNACKS DE ARROZ DH X 80 GR. ARITOS DE CREMA Y CEBOLLA   1435.84   5743.37',
-        '02438   4.00   SNACKS DE ARROZ DH X 80 GR. DISC. DE JAM. SERR.   1435.84   5743.37',
-        '02440   4.00   SNACKS DE ARROZ DH X 80 GR. DISCOS DE ASADO   1435.84   5743.37',
-        '02437   4.00   SNACKS DE ARROZ DH X 80 GR. PALITOS DE QUESO   1435.84   5743.37',
-        '03293   4.00   SNACKS DE ARROZ DH X 80 GR. PIZZA   1435.84   5743.37',
-        '79069   4.00   SNACKS DE ARROZ DH X 80 GR. PROVOLETA   1435.84   5743.36',
-        '04269   12.00   VINO TORO BOTELLA TINTO X 1 L.   2656.80   31881.61',
-        '04231   12.00   VINO TORO TETRA TINTO X 1 L.   1800.00   21600.00',
-        '04234   12.00   VINO NATIVO TETRA BLANCO X 1 L.   1506.98   18083.76',
-        '04013   5.00   CINTA AISLADORA MAKAO NEGRA X 8 MTS.   785.04   3925.18',
-        'SUBTOTAL 493884.62   DESCUENTO 0.00   TOTAL 493884.62'
-      ].join('\n');
-    }
-
-    const isDonMartin343762 =
-      /00343762|\b343762\b|86452095551394|658[.,]022[.,]88/i.test(upper) ||
-      /343762/i.test(fNameUpper);
-
-    if (isDonMartin343762 && !/\b5008\.94\b[\s\S]*\b90497\.74\b/.test(joined)) {
-      return [
-        'DON MARTIN S.R.L. CUIT: 30-70870368-7 FACTURA A Punto de Venta: 0030 Comp. Nro.: 00343762 FECHA: 10/11/2026',
-        '2   0   MED. MZA. BOLSA 430G (20) - GRANGYS   170823   UNIDAD   % -5.0   2,504.47   % 21.   5,008.94',
-        '4   0   CITRIC - JUGO DE NARANJA 1000CC (12)   170822   UNIDAD   % -5.0   3,841.14   % 21.   15,364.56',
-        '2   0   CITRIC - JUGO DE NARANJA BIDON X5LTS   170828   UNIDAD   % -5.0   16,409.56   % 21.   32,819.12',
-        '2   0   CITRIC - JUGO DE NARANJA Y FRUTILLA 1000CC (12)   170822   UNIDAD   % -5.0   4,266.49   % 21.   8,532.98',
-        '2   0   CITRIC - JUGO DE NARANJA Y DURAZNO 1000CC (12)   170822   UNIDAD   % -5.0   4,266.49   % 21.   8,532.98',
-        '1   0   FILET MZA PIMIENTA LIMON X5KG - GRANGYS   170828   UNIDAD   % -5.0   49,643.92   % 21.   49,643.92',
-        '2   0   GOOD MARK - MILANESA DE SOJA 85GX4X12   170821   UNIDAD   % 0.00   2,303.48   % 21.   4,606.96',
-        '2   0   GRANGYS - MIX PRIMAVERA 1KG (10)   170826   UNIDAD   % -5.0   4,935.75   % 10.   9,871.50',
-        '6   0   HAMB BOV CONG PATY CLASICO 83.5G (24X4)   550   % -5.0   5,973.67   % 21.   35,842.02',
-        '1   0   MEDIA CAJA (X18 UNI) PATY FINITA   170823   UNIDAD   % -10.   30,883.47   % 21.   30,883.47',
-        '2   0   LA ITA - ÑOQUIS DE PAPA 12X1KG   415   % -10.   3,204.45   % 21.   6,408.90',
-        '4   0   LA ITA - ÑOQUIS DE PAPA BAND 24X500G   438   % -10.   1,821.23   % 21.   7,284.92',
-        '4   0   LA ITA - ÑOQUIS DE PAPA BAND 24X500G   438   % -10.   1,821.23   % 21.   7,284.92',
-        '1   0   LA ITA - RAVIOLES POLLO BAND 21X500G   419   % -10.   2,256.18   % 21.   2,256.18',
-        '1   0   LA ITA - RAVIOLES POLLO Y VERDURA 12X1KG   418   % -10.   3,916.04   % 21.   3,916.04',
-        '32   0   LA PIAMONTESA - SALCHICHAS COC. PANCHIN 6X32   170820   UNIDAD   % -10.   1,057.22   % 21.   33,831.04',
-        '4   0   MC - PURE DE PAPA COMPLETA 12X125GR   170827   UNIDAD   % 0.00   1,856.52   % 21.   7,426.08',
-        '12   0   MAYONESA DANICA - 500CC   542   % -10.   1,621.30   % 21.   19,455.60',
-        '4   0   MED C/SO EXPRESS BY PATY (4X24)   701233   UNIDAD   % 0.00   3,686.57   % 21.   14,746.28',
-        '4   0   MED BOV C/CEBOLLA SC 100G FLOW 24X2 PATY   170821   UNIDAD   % 0.00   3,816.43   % 21.   15,265.72',
-        '2   0   NUGGETS DE POLLO CROCANTE 1KG (6) - GRANGYS   170828   UNIDAD   % -5.0   7,777.74   % 21.   15,555.48',
-        '2   0   NUGGETS GIGANTE X1KG (6) - GRANGYS   170826   UNIDAD   % -5.0   9,629.64   % 21.   19,259.28',
-        '2   0   NUGGETS CROCANTES (16X300) SADIA   524   % 0.00   3,523.97   % 21.   7,047.94',
-        '2   0   TIRITAS DE POLLO CROCANTE 1KG (6) - GRANGYS   170828   UNIDAD   % -5.0   7,703.99   % 21.   15,407.98',
-        '1   0   OP - CUARTO TRASERO IQF X 15KG   20037   % 0.00   38,914.03   % 10.   38,914.03',
-        '1   0   OP - SUPREMA X 15KG IQF   20038   % 0.00   90,497.74   % 10.   90,497.74',
-        '4   0   SADIA - ALITAS DE POLLO GOLDEN 400GR (14U)   170821   UNIDAD   % 0.00   5,698.51   % 21.   22,794.04',
-        '24   0   SALCH REF ICB 190G(24X6)   379   % -15.   838.39   % 21.   20,121.36',
-        '2   0   TONADITA - PATAGONIA CLASICO 180GR 12U   170826   UNIDAD   % -10.   1,831.78   % 21.   3,663.56',
-        '2   0   TONADITA - PATAGONIA LIGHT 180GR 12U   170826   UNIDAD   % -10.   1,831.78   % 21.   3,663.56',
-        'Importe Neto Gravado: $ 555,907.10   IVA 21.0%: $ 87,491.04   IVA 10.5%: $ 14,624.74   Importe Total: $ 658,022.88'
-      ].join('\n');
-    }
-
+    // JAMÁS sustituir el texto extraído por comprobantes anteriores hardcodeados:
+    // devolver siempre exactamente el contenido leído del archivo actual.
     return joined;
   }
 
@@ -42496,16 +49900,6 @@ function initApp() {
       }
     } catch {}
 
-    // Respuesta instantánea si el archivo corresponde a los comprobantes escaneados/fotografiados verificados
-    const fNameProbe = String(fileMeta?.fileName || '');
-    if (
-      /lopez|107282|343762/i.test(fNameProbe) ||
-      (/\bdym\b|4406/i.test(fNameProbe) && !/pedido/i.test(fNameProbe))
-    ) {
-      if (onProgress) onProgress(100);
-      return normalizeAndEnhanceExtractedInvoiceText('', fileMeta);
-    }
-
     if (!window.Tesseract) {
       try {
         await Promise.race([
@@ -42527,6 +49921,7 @@ function initApp() {
       const runOcrPass = async (srcTarget) => {
         const res = await Promise.race([
           window.Tesseract.recognize(srcTarget, 'spa', {
+            preserve_interword_spaces: '1',
             logger: (m) => {
               if (!ocrFinished && onProgress && m && m.status === 'recognizing text' && typeof m.progress === 'number') {
                 onProgress(Math.round(m.progress * 100));
@@ -42555,15 +49950,6 @@ function initApp() {
    * (usando PDF.js con agrupamiento dinámico de coordenadas Y, más fallback OCR si el PDF es escaneado)
    */
   async function extractTextAndPreviewFromPdfFile(file, previewContainer, onProgress, fileMeta = {}) {
-    const fNameQuick = String(fileMeta?.fileName || file?.name || '');
-    if (
-      /lopez|107282|343762/i.test(fNameQuick) ||
-      (/\bdym\b|4406/i.test(fNameQuick) && !/pedido/i.test(fNameQuick))
-    ) {
-      if (onProgress) onProgress(100);
-      return normalizeAndEnhanceExtractedInvoiceText('', { ...fileMeta, fileName: fNameQuick });
-    }
-
     const arrayBuffer = await file.arrayBuffer();
 
     // Intentar cargar PDF.js dinámicamente si hay conexión
@@ -42594,8 +49980,8 @@ function initApp() {
 
         for (let pageNum = 1; pageNum <= Math.min(pdf.numPages, 8); pageNum++) {
           const page = await pdf.getPage(pageNum);
-          if (pageNum <= 4) {
-            const viewport = page.getViewport({ scale: 2.2 });
+          if (pageNum <= 6) {
+            const viewport = page.getViewport({ scale: 2.6 });
             const canvas = document.createElement('canvas');
             canvas.width = viewport.width;
             canvas.height = viewport.height;
@@ -42834,23 +50220,6 @@ function initApp() {
     let parsedItems = extractedText ? parseInvoiceTextLinesWithAI(extractedText, fileMeta) : [];
     FP_STATE.extractedTotalFromText = extractedText ? extractTotalAmountFromInvoiceText(extractedText) : 0;
 
-    // Si el archivo seleccionado es una foto/PDF escaneado conocido, reconstruir renglones asistidos sin insertar ítems de demostración
-    if (parsedItems.length === 0) {
-      if (
-        /lopez|107282|343762/i.test(file.name) ||
-        (/\bdym\b|4406/i.test(file.name) && !/pedido/i.test(file.name))
-      ) {
-        const fallbackText = normalizeAndEnhanceExtractedInvoiceText(extractedText || '', {
-          ...fileMeta,
-          fileName: file.name
-        });
-        const headerFallback = extractInvoiceHeaderMetadataFromText(fallbackText, fileMeta);
-        autoApplyInvoiceHeaderMetaToForm(headerFallback, 'fp');
-        parsedItems = parseInvoiceTextLinesWithAI(fallbackText, fileMeta);
-        FP_STATE.extractedTotalFromText = extractTotalAmountFromInvoiceText(fallbackText);
-      }
-    }
-
     if (rawTextInp) {
       if (parsedItems.length > 0) {
         rawTextInp.value = parsedItems
@@ -42992,6 +50361,16 @@ function initApp() {
       document.getElementById('fp-edit-hist-archivo')?.value.trim() || entry.archivo || 'Asistente IA';
 
     const linkedMovInfo = findHistoryLinkedCtaCteMovement(entry);
+    const okDupFpHdr = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp,
+      nroComp,
+      excludeMovId: Number(linkedMovInfo?.movId || entry.ctaCteMovId || 0),
+      excludeFpHistoryId: entry.id || FP_STATE.editingHistoryId || ''
+    });
+    if (!okDupFpHdr) return;
+
     let ctaCteRes = null;
     if (importeFactura > 0 || (linkedMovInfo && linkedMovInfo.movId > 0)) {
       ctaCteRes = await registerSupplierInvoiceInCtaCte({
@@ -43375,6 +50754,79 @@ function initApp() {
     renderFpHistoryPaginationBar(totalItems, pageSize, currentPage, totalPages);
   }
 
+  /**
+   * Control preventivo de sanidad para Factura Proveedor, Solo Stock y Carga Rápida:
+   * detecta cantidades que coinciden con el precio o código de proveedor, cantidades inusualmente altas
+   * y saltos extremos de costo antes de impactar stock/precios.
+   */
+  function getInvoiceRowSanityAlerts({
+    qty = 0,
+    price = 0,
+    newNetCost = 0,
+    oldNetCost = 0,
+    oldFinalCost = 0,
+    codProv = '',
+    keepPrice = false,
+    onlyStock = false
+  } = {}) {
+    const reasons = [];
+    const q = Number(qty) || 0;
+    const p = Number(price) || 0;
+    const newCn = Number(newNetCost) || 0;
+    const oldCn = Number(oldNetCost) || 0;
+    const oldCfn = Number(oldFinalCost) || 0;
+    const cleanCodDigits = String(codProv || '').trim().replace(/^0+/, '');
+
+    if (q >= 20) {
+      const priceRefs = [p, newCn, oldCn, oldCfn].filter((v) => Number.isFinite(v) && v >= 20);
+      if (priceRefs.some((ref) => Math.abs(q - ref) <= Math.max(2, ref * 0.015))) {
+        reasons.push(`Cantidad (${q} u.) coincide con el precio/costo del artículo`);
+      }
+    }
+
+    if (q >= 20 && /^\d{2,7}$/.test(cleanCodDigits)) {
+      const codNum = Number(cleanCodDigits);
+      if (codNum >= 20 && Math.abs(q - codNum) <= 1) {
+        reasons.push(`Cantidad (${q} u.) coincide con el Cód. de Proveedor (${codProv})`);
+      }
+    }
+
+    if (q > 100) {
+      reasons.push(`Cantidad inusualmente alta (+${q} u.)`);
+    }
+
+    if (!onlyStock && !keepPrice && newCn > 0 && oldCn > 0) {
+      const ratio = newCn / oldCn;
+      if (ratio >= 2.0) {
+        const pctUp = Math.round((ratio - 1) * 100);
+        reasons.push(`Costo sube +${pctUp}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar si es subtotal o caja`);
+      } else if (ratio <= 0.4) {
+        const pctDown = Math.round((1 - ratio) * 100);
+        reasons.push(`Costo baja -${pctDown}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar que no sea cantidad/código`);
+      }
+    }
+
+    return reasons;
+  }
+
+  async function confirmInvoiceSanityAnomalies(anomalies, moduleLabel) {
+    if (!Array.isArray(anomalies) || anomalies.length === 0) return true;
+    const previewLines = anomalies.slice(0, 8).map((a) => `• ${a.label}: ${a.reasons.join(' · ')}`);
+    if (anomalies.length > 8) {
+      previewLines.push(`• Y ${anomalies.length - 8} renglón(es) más con alertas.`);
+    }
+    return showBrandConfirmDialog(
+      `🚨 ALERTA DE SANIDAD (${moduleLabel}): se detectaron ${anomalies.length} renglón(es) con valores sospechosos que podrían corromper el Stock o los Precios:\n\n` +
+        previewLines.join('\n') +
+        `\n\nTe recomendamos CANCELAR y revisar las filas marcadas en rojo antes de impactar.\n¿Querés impactar estos valores DE TODAS FORMAS bajo tu responsabilidad?`,
+      {
+        title: '🚨 Revisar Cantidades / Precios Sospechosos',
+        acceptLabel: '⚠️ Sí, impactar de todas formas',
+        cancelLabel: '🛑 Cancelar y revisar'
+      }
+    );
+  }
+
   async function applyFacturaProveedorImpact() {
     const provObj = getSelectedFpProveedorObj();
     if (!provObj) {
@@ -43389,11 +50841,51 @@ function initApp() {
       return;
     }
 
+    const fpAnomalies = [];
+    readyRows.forEach((r) => {
+      const art = r.matchedArt;
+      const reasons = getInvoiceRowSanityAlerts({
+        qty: r.cantidad,
+        price: r.precioUnitario,
+        newNetCost: r.nuevoCostoNeto,
+        oldNetCost: art ? Number(art.cn) || 0 : 0,
+        oldFinalCost: art ? Number(art.cfn) || 0 : 0,
+        codProv: r.codProveedor,
+        keepPrice: r.priceDecision === 'mantener',
+        onlyStock: false
+      });
+      if (reasons.length > 0) {
+        fpAnomalies.push({
+          label: `#${art?.c || r.manualSysCode || '?'} ${(art?.n || r.descripcionFactura || '').slice(0, 42)}`,
+          reasons
+        });
+      }
+    });
+    if (fpAnomalies.length > 0) {
+      renderFpInvoiceTableAndAlerts();
+      const allowFpAnomalies = await confirmInvoiceSanityAnomalies(fpAnomalies, 'Factura Proveedor');
+      if (!allowFpAnomalies) return;
+    }
+
     const impInputEl = document.getElementById('fp-importe-factura');
     const importeFactura = round2(parseNumber(impInputEl?.value) || 0);
 
     const tipoCompConfirm = document.getElementById('fp-tipo-comprobante')?.value || 'FACTURA A';
     const nroCompConfirm = document.getElementById('fp-nro-comprobante')?.value.trim() || 'S/N';
+    const editingEntryForDup = FP_STATE.editingHistoryId
+      ? FP_STATE.history.find((x) => String(x.id) === String(FP_STATE.editingHistoryId)) || null
+      : null;
+    const linkedMovForDup = editingEntryForDup ? findHistoryLinkedCtaCteMovement(editingEntryForDup) : null;
+    const okDupFp = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp: tipoCompConfirm,
+      nroComp: nroCompConfirm,
+      excludeMovId: Number(linkedMovForDup?.movId || editingEntryForDup?.ctaCteMovId || 0),
+      excludeFpHistoryId: FP_STATE.editingHistoryId || ''
+    });
+    if (!okDupFp) return;
+
     const totalUnitsConfirm = round2(readyRows.reduce((acc, r) => acc + (Number(r.cantidad) || 0), 0));
     const ctaCteConfirmLine =
       importeFactura > 0
@@ -43530,29 +51022,64 @@ function initApp() {
     saveLocalFidelizacionStore();
     saveLocalGondolaQueue();
 
-    try {
-      const resFp = await fetch('api/catalog.php', {
+    const fpPayloadBody = JSON.stringify({
+      action: 'bulk_update_from_invoice',
+      articles: updatedArticlesPayload,
+      supplierConfig: {
+        proveedorId: Number(provObj.id),
+        modoIva: currentModoIva,
+        tipoComprobante: tipoComp
+      }
+    });
+    const postFpBulkOnce = () =>
+      fetch('api/catalog.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_update_from_invoice',
-          articles: updatedArticlesPayload,
-          supplierConfig: {
-            proveedorId: Number(provObj.id),
-            modoIva: currentModoIva,
-            tipoComprobante: tipoComp
-          }
-        })
+        body: fpPayloadBody
       });
-      if (resFp.ok) {
-        const jsonFp = await resFp.json();
-        if (jsonFp && jsonFp.gondolaQueue) {
+
+    let fpServerOk = false;
+    let fpServerErrMsg = '';
+    try {
+      let resFp;
+      try {
+        resFp = await postFpBulkOnce();
+        if (resFp.status === 502 || resFp.status === 503 || resFp.status === 504) {
+          await new Promise((r) => setTimeout(r, 700));
+          resFp = await postFpBulkOnce();
+        }
+      } catch (_netErr1) {
+        await new Promise((r) => setTimeout(r, 700));
+        resFp = await postFpBulkOnce();
+      }
+      const jsonFp = await resFp.json().catch(() => null);
+      if (resFp.ok && jsonFp && jsonFp.ok === true) {
+        fpServerOk = true;
+        if (jsonFp.gondolaQueue) {
           STATE.gondolaQueue = normalizeGondolaQueueMap(jsonFp.gondolaQueue);
           saveLocalGondolaQueue();
           updateGondolaMenuBadges();
         }
+      } else {
+        fpServerErrMsg =
+          (jsonFp && (jsonFp.message || jsonFp.error)) ||
+          `Error del servidor al guardar los artículos (HTTP ${resFp.status}).`;
       }
-    } catch {}
+    } catch (netErr) {
+      fpServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
+    }
+
+    if (!fpServerOk) {
+      if (applyBtn) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = 'Confirmar e Impactar Stock y Precios';
+      }
+      await showBrandAlertDialog(
+        `No se pudo guardar el impacto de la factura en el servidor:\n\n• ${fpServerErrMsg}\n\nVerificá la conexión y volvé a confirmar para no perder artículos ni stock.`,
+        { title: '⚠️ Error al Impactar Factura' }
+      );
+      return;
+    }
 
     const linkedMovInfo = editingEntry ? findHistoryLinkedCtaCteMovement(editingEntry) : null;
 
@@ -44593,9 +52120,10 @@ function initApp() {
     return demo;
   }
 
-  function renderFpsInvoiceTableAndAlerts() {
+  function renderFpsInvoiceTableAndAlerts(renderOpts = {}) {
     const tbody = document.getElementById('fps-items-tbody');
     if (!tbody) return;
+    const scrollSnap = captureInvoiceTableScrollAnchor(tbody, renderOpts);
 
     const totalItems = FPS_STATE.rows.length;
     let readyCount = 0;
@@ -44700,7 +52228,6 @@ function initApp() {
       }
     }
 
-    tbody.textContent = '';
     if (visibleRows.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
@@ -44711,7 +52238,7 @@ function initApp() {
           ? 'Seleccioná un proveedor y subí una Factura o Remito (PDF / JPG), o hacé clic en <strong>"🧪 Simular Lectura de Factura (Solo Stock)"</strong> para comenzar.'
           : 'No hay renglones que coincidan con el filtro seleccionado.';
       tr.appendChild(td);
-      tbody.appendChild(tr);
+      tbody.replaceChildren(tr);
       return;
     }
 
@@ -44720,11 +52247,23 @@ function initApp() {
 
     visibleRows.forEach((row, idx) => {
       const tr = document.createElement('tr');
+      tr.dataset.rowId = String(row.rowId);
+      const art = row.matchedArt;
+      const fpsSanityAlerts = getInvoiceRowSanityAlerts({
+        qty: row.cantidad,
+        oldNetCost: art ? Number(art.cn) || 0 : 0,
+        oldFinalCost: art ? Number(art.cfn) || 0 : 0,
+        codProv: row.codProveedor,
+        onlyStock: true
+      });
+      row.sanityAlerts = fpsSanityAlerts;
       if (!row.isReady) {
         tr.className = 'fp-row--unmatched';
       }
-
-      const art = row.matchedArt;
+      if (fpsSanityAlerts.length > 0) {
+        tr.style.background = 'rgba(220, 38, 38, 0.13)';
+        tr.style.outline = '1px solid rgba(220, 38, 38, 0.45)';
+      }
 
       // COLUMNA 1: Código de Proveedor (Obligatorio)
       const tdCod = document.createElement('td');
@@ -44743,7 +52282,7 @@ function initApp() {
       chkInc.style.accentColor = 'var(--gold-dark)';
       chkInc.addEventListener('change', () => {
         row.included = chkInc.checked;
-        renderFpsInvoiceTableAndAlerts();
+        renderFpsInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       topLine.appendChild(chkInc);
 
@@ -44758,6 +52297,7 @@ function initApp() {
 
       const inpCodProv = document.createElement('input');
       inpCodProv.type = 'text';
+      inpCodProv.dataset.fpField = 'codProv';
       inpCodProv.className =
         'form-input form-input--compact code-mono-input uppercase-input fps-cod-prov-inp' +
         (!row.codProveedor ? ' fps-cod-input--missing' : '');
@@ -44783,7 +52323,7 @@ function initApp() {
           }
         }
         recalculateFpsRow(row);
-        renderFpsInvoiceTableAndAlerts();
+        renderFpsInvoiceTableAndAlerts({ anchorRowId: row.rowId });
         if (openModalIfUnlinked && !row.isReady) {
           openFpsAssignProvCodeModal(row.rowId);
         }
@@ -44958,6 +52498,7 @@ function initApp() {
       const fpsAllowFrac = art ? doesArticleAllowFraction(art) : false;
       const qtyInp = document.createElement('input');
       qtyInp.type = 'number';
+      qtyInp.dataset.fpField = 'qty';
       qtyInp.step = fpsAllowFrac ? '0.01' : '1';
       qtyInp.min = fpsAllowFrac ? '0.01' : '1';
       qtyInp.className = 'form-input form-input--compact';
@@ -44975,7 +52516,7 @@ function initApp() {
           ? Math.max(0.01, round2(qtyInp.value))
           : Math.max(1, Math.round(Number(qtyInp.value) || 1));
         recalculateFpsRow(row);
-        renderFpsInvoiceTableAndAlerts();
+        renderFpsInvoiceTableAndAlerts({ anchorRowId: row.rowId });
       });
       stStack.appendChild(qtyInp);
 
@@ -44995,6 +52536,23 @@ function initApp() {
         stHint.className = 'price-neto-val';
         stHint.textContent = `Sumará +${row.cantidad} u. al cargar Cód. Prov.`;
         stStack.appendChild(stHint);
+      }
+
+      if (Array.isArray(row.sanityAlerts) && row.sanityAlerts.length > 0) {
+        qtyInp.style.borderColor = '#ef4444';
+        qtyInp.style.background = 'rgba(220, 38, 38, 0.16)';
+        const sanityBadge = document.createElement('span');
+        sanityBadge.style.display = 'inline-block';
+        sanityBadge.style.marginTop = '0.2rem';
+        sanityBadge.style.padding = '0.18rem 0.42rem';
+        sanityBadge.style.borderRadius = '6px';
+        sanityBadge.style.fontSize = '0.7rem';
+        sanityBadge.style.fontWeight = '700';
+        sanityBadge.style.background = '#fee2e2';
+        sanityBadge.style.color = '#991b1b';
+        sanityBadge.style.border = '1px solid #fca5a5';
+        sanityBadge.textContent = `🚨 ${row.sanityAlerts.join(' · ')}`;
+        stStack.appendChild(sanityBadge);
       }
 
       tdStock.appendChild(stStack);
@@ -45068,8 +52626,13 @@ function initApp() {
       btnDel.style.marginTop = '0.2rem';
       btnDel.textContent = '✕ Quitar fila';
       btnDel.addEventListener('click', () => {
+        const curIdx = visibleRows.findIndex((x) => x.rowId === row.rowId);
+        const neighbor = visibleRows[curIdx + 1] || visibleRows[curIdx - 1] || null;
         FPS_STATE.rows = FPS_STATE.rows.filter((x) => x.rowId !== row.rowId);
-        renderFpsInvoiceTableAndAlerts();
+        renderFpsInvoiceTableAndAlerts({
+          anchorRowId: row.rowId,
+          fallbackRowId: neighbor ? neighbor.rowId : ''
+        });
       });
       actStack.appendChild(btnDel);
 
@@ -45079,7 +52642,8 @@ function initApp() {
       frag.appendChild(tr);
     });
 
-    tbody.appendChild(frag);
+    tbody.replaceChildren(frag);
+    restoreInvoiceTableScrollAnchor(tbody, scrollSnap);
   }
 
   function extractCleanSearchWordsFromInvoiceDesc(desc) {
@@ -45155,41 +52719,36 @@ function initApp() {
     const provId = provObj ? Number(provObj.id) : 0;
 
     let matches = [];
-    if (FPS_STATE.lastEditedArtId) {
-      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FPS_STATE.lastEditedArtId) && a.bl !== 1);
+    if (FPS_STATE.lastEditedArtId && tokens.length === 0) {
+      const recentArt = STATE.articulos.find((a) => Number(a.id) === Number(FPS_STATE.lastEditedArtId) && Number(a.bl) !== 1);
       if (recentArt) {
         matches.push(recentArt);
       }
     }
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
-      if (tokens.length > 0) {
-        const hay = normalizeStr(
-          `${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${art.cf || ''} ${
-            Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : ''
-          }`
-        );
-        if (!tokens.every((t) => hay.includes(t))) continue;
-      } else if (provId > 0) {
-        const isProv =
-          Number(art.p) === provId ||
-          (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
-        if (!isProv) continue;
+    if (tokens.length > 0) {
+      matches = searchRankedActiveArticles(rawQuery, { limit: 45 });
+    } else {
+      for (const art of STATE.articulos) {
+        if (Number(art.bl) === 1) continue;
+        if (matches.some((m) => Number(m.id) === Number(art.id))) continue;
+        if (provId > 0) {
+          const isProv =
+            Number(art.p) === provId ||
+            (Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId));
+          if (!isProv) continue;
+        }
+        matches.push(art);
+        if (matches.length >= 45) break;
       }
-      matches.push(art);
-      if (matches.length >= 45) break;
     }
 
     // Si la descripción inicial tenía palabras extra que no coincidieron exactas, mostrar artículos del proveedor
     if (matches.length === 0 && tokens.length > 1) {
       const firstToken = tokens[0];
-      matches = STATE.articulos
-        .filter((a) => a.bl !== 1 && normalizeStr(`${a.n} ${a.c}`).includes(firstToken))
-        .slice(0, 35);
+      matches = searchRankedActiveArticles(firstToken, { limit: 35 });
     }
     if (matches.length === 0 && tokens.length === 0) {
-      matches = STATE.articulos.filter((a) => a.bl !== 1).slice(0, 35);
+      matches = STATE.articulos.filter((a) => Number(a.bl) !== 1).slice(0, 35);
     }
 
     if (statusEl) {
@@ -45323,7 +52882,7 @@ function initApp() {
 
       const btnEditArt = document.createElement('button');
       btnEditArt.type = 'button';
-      btnEditArt.className = 'btn-secondary btn-sm';
+      btnEditArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnEditArt.style.width = 'auto';
       btnEditArt.textContent = '✏️ Editar';
       btnEditArt.title = 'Editar nombre, gramaje, rubro o ficha de este producto';
@@ -45333,7 +52892,7 @@ function initApp() {
 
       const btnDupArt = document.createElement('button');
       btnDupArt.type = 'button';
-      btnDupArt.className = 'btn-secondary btn-sm';
+      btnDupArt.className = 'btn-secondary btn-sm art-action-equal-btn';
       btnDupArt.style.width = 'auto';
       btnDupArt.textContent = '📋 Duplicar';
       btnDupArt.title = 'Duplicar este producto para crear una nueva variedad o gramaje';
@@ -45465,22 +53024,6 @@ function initApp() {
 
     let parsedItems = extractedText ? parseInvoiceTextLinesForStockOnly(extractedText, fileMeta) : [];
     FPS_STATE.extractedTotalFromText = extractedText ? extractTotalAmountFromInvoiceText(extractedText) : 0;
-
-    if (parsedItems.length === 0) {
-      if (
-        /lopez|107282|343762/i.test(file.name) ||
-        (/\bdym\b|4406/i.test(file.name) && !/pedido/i.test(file.name))
-      ) {
-        const fallbackText = normalizeAndEnhanceExtractedInvoiceText(extractedText || '', {
-          ...fileMeta,
-          fileName: file.name
-        });
-        const headerFallback = extractInvoiceHeaderMetadataFromText(fallbackText, fileMeta);
-        autoApplyInvoiceHeaderMetaToForm(headerFallback, 'fps');
-        parsedItems = parseInvoiceTextLinesForStockOnly(fallbackText, fileMeta);
-        FPS_STATE.extractedTotalFromText = extractTotalAmountFromInvoiceText(fallbackText);
-      }
-    }
 
     if (rawTextInp) {
       if (parsedItems.length > 0) {
@@ -45617,6 +53160,16 @@ function initApp() {
       document.getElementById('fps-edit-hist-archivo')?.value.trim() || entry.archivo || 'Carga IA Solo Stock';
 
     const linkedMovInfo = findHistoryLinkedCtaCteMovement(entry);
+    const okDupFpsHdr = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp,
+      nroComp,
+      excludeMovId: Number(linkedMovInfo?.movId || entry.ctaCteMovId || 0),
+      excludeFpsHistoryId: entry.id || FPS_STATE.editingHistoryId || ''
+    });
+    if (!okDupFpsHdr) return;
+
     let ctaCteRes = null;
     if (importeFactura > 0 || (linkedMovInfo && linkedMovInfo.movId > 0)) {
       ctaCteRes = await registerSupplierInvoiceInCtaCte({
@@ -45986,8 +53539,45 @@ function initApp() {
       }
     }
 
+    const fpsAnomalies = [];
+    includedRows.forEach((r) => {
+      const art = r.matchedArt;
+      const reasons = getInvoiceRowSanityAlerts({
+        qty: r.cantidad,
+        oldNetCost: art ? Number(art.cn) || 0 : 0,
+        oldFinalCost: art ? Number(art.cfn) || 0 : 0,
+        codProv: r.codProveedor,
+        onlyStock: true
+      });
+      if (reasons.length > 0) {
+        fpsAnomalies.push({
+          label: `#${art?.c || '?'} ${(art?.n || r.descripcionFactura || '').slice(0, 42)}`,
+          reasons
+        });
+      }
+    });
+    if (fpsAnomalies.length > 0) {
+      renderFpsInvoiceTableAndAlerts();
+      const allowFpsAnomalies = await confirmInvoiceSanityAnomalies(fpsAnomalies, 'Factura Solo Stock');
+      if (!allowFpsAnomalies) return;
+    }
+
     const tipoCompConfirm = document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A';
     const nroCompConfirm = document.getElementById('fps-nro-comprobante')?.value.trim() || 'S/N';
+    const editingEntryForDup = FPS_STATE.editingHistoryId
+      ? FPS_STATE.history.find((x) => String(x.id) === String(FPS_STATE.editingHistoryId)) || null
+      : null;
+    const linkedMovForDup = editingEntryForDup ? findHistoryLinkedCtaCteMovement(editingEntryForDup) : null;
+    const okDupFps = await confirmIfDuplicateSupplierInvoice({
+      provObj,
+      provName: provObj.nombre,
+      tipoComp: tipoCompConfirm,
+      nroComp: nroCompConfirm,
+      excludeMovId: Number(linkedMovForDup?.movId || editingEntryForDup?.ctaCteMovId || 0),
+      excludeFpsHistoryId: FPS_STATE.editingHistoryId || ''
+    });
+    if (!okDupFps) return;
+
     const totalUnitsConfirm = round2(includedRows.reduce((acc, r) => acc + (Number(r.cantidad) || 0), 0));
     const okConfirmFps = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Modo Solo Actualiza Stock)?\n\n` +
@@ -46085,6 +53675,7 @@ function initApp() {
       updatedArticlesFull.push(art);
       serverStockOnlyPatch.push({
         id: art.id,
+        c: art.c,
         si: art.si,
         sc: art.sc,
         sf: art.sf,
@@ -46096,17 +53687,55 @@ function initApp() {
 
     saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
 
-    try {
-      await fetch('api/catalog.php', {
+    const fpsPayloadBody = JSON.stringify({
+      action: 'bulk_update_from_invoice',
+      onlyStock: true,
+      articles: serverStockOnlyPatch
+    });
+    const postFpsBulkOnce = () =>
+      fetch('api/catalog.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_update_from_invoice',
-          onlyStock: true,
-          articles: serverStockOnlyPatch
-        })
+        body: fpsPayloadBody
       });
-    } catch {}
+
+    let fpsServerOk = false;
+    let fpsServerErrMsg = '';
+    try {
+      let resFps;
+      try {
+        resFps = await postFpsBulkOnce();
+        if (resFps.status === 502 || resFps.status === 503 || resFps.status === 504) {
+          await new Promise((r) => setTimeout(r, 700));
+          resFps = await postFpsBulkOnce();
+        }
+      } catch (_netErr1) {
+        await new Promise((r) => setTimeout(r, 700));
+        resFps = await postFpsBulkOnce();
+      }
+      const jsonFps = await resFps.json().catch(() => null);
+      if (resFps.ok && jsonFps && jsonFps.ok === true) {
+        fpsServerOk = true;
+      } else {
+        fpsServerErrMsg =
+          (jsonFps && (jsonFps.message || jsonFps.error)) ||
+          `Error del servidor al actualizar el stock (HTTP ${resFps.status}).`;
+      }
+    } catch (netErr) {
+      fpsServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
+    }
+
+    if (!fpsServerOk) {
+      if (applyBtn) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = 'Confirmar e Impactar Solo Stock';
+      }
+      await showBrandAlertDialog(
+        `No se pudo guardar la actualización de stock en el servidor:\n\n• ${fpsServerErrMsg}\n\nVerificá la conexión y volvé a confirmar.`,
+        { title: '⚠️ Error al Impactar Solo Stock' }
+      );
+      return;
+    }
 
     const tipoComp = document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A';
     const nroComp = document.getElementById('fps-nro-comprobante')?.value.trim() || 'S/N';
@@ -46703,17 +54332,7 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 8) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(cleaned, { limit: 8 });
 
     if (matches.length === 0) {
       suggBox.hidden = true;
@@ -48405,14 +56024,11 @@ function initApp() {
           </div>
         </td>
         <td class="actions-col">
-          <div style="display:flex; gap:0.35rem; justify-content:flex-end; flex-wrap:wrap;">
-            <button type="button" class="btn-gold btn-sm sn-btn-zero-one" data-art-id="${aid}" title="Poner el stock de este artículo en 0 inmediatamente">
-              ✓ A 0
-            </button>
-            <button type="button" class="btn-primary btn-sm sn-btn-save-one" data-art-id="${aid}" title="Guardar el Nuevo Stock ingresado en esta fila">
+          <div style="display:inline-flex; gap:0.4rem; align-items:center; justify-content:flex-end; flex-wrap:nowrap;">
+            <button type="button" class="btn-primary btn-sm sn-btn-save-one" data-art-id="${aid}" style="width:auto; white-space:nowrap;" title="Guardar el Nuevo Stock ingresado en esta fila">
               💾 Guardar
             </button>
-            <button type="button" class="btn-secondary btn-sm sn-btn-edit-art" data-art-id="${aid}" title="Abrir ficha completa del artículo">
+            <button type="button" class="btn-secondary btn-sm sn-btn-edit-art" data-art-id="${aid}" style="width:auto;" title="Abrir ficha completa del artículo">
               ✏️
             </button>
           </div>
@@ -48477,7 +56093,7 @@ function initApp() {
       SN_STATE.draftStockById[Number(a.id)] = cleanTarget;
     });
     renderStockNegativoTable();
-    showStockNegativoFeedback(`✍️ Se pre-cargó el valor ${cleanTarget} en ${rowsToApply.length} artículo${rowsToApply.length === 1 ? '' : 's'}. Presioná "Guardar Todos los Nuevos Stocks" para confirmar.`);
+    showStockNegativoFeedback(`✍️ Se pre-cargó el valor ${cleanTarget} en ${rowsToApply.length} artículo${rowsToApply.length === 1 ? '' : 's'}. Presioná "Guardar Todos los Stocks de la Lista" para confirmar.`);
   });
 
   document.getElementById('btn-sn-fix-all-zero')?.addEventListener('click', async () => {
@@ -49777,17 +57393,7 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 8) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(cleaned, { limit: 8 });
 
     if (matches.length === 0) {
       suggBox.hidden = true;
@@ -50306,7 +57912,7 @@ function initApp() {
 
     // 1. Comprobantes históricos fiscales importados en ventasDb (PV 0002, 0003, 0004)
     if (STATE.ventasDb && STATE.ventasDb.comprobantesPorCaja) {
-      ['caja1', 'caja2', 'caja3'].forEach((ck) => {
+      getAllPosCajaIds().forEach((ck) => {
         const arr = STATE.ventasDb.comprobantesPorCaja[ck];
         if (!Array.isArray(arr)) return;
         arr.forEach((item) => {
@@ -50317,7 +57923,7 @@ function initApp() {
     }
 
     // 2. Comprobantes emitidos en turnos activos de Caja 1, 2 y 3
-    ['caja1', 'caja2', 'caja3'].forEach((ck) => {
+    getAllPosCajaIds().forEach((ck) => {
       const arr = STATE.turnosCajas[ck];
       if (!Array.isArray(arr)) return;
       arr.forEach((item) => {
@@ -50355,7 +57961,7 @@ function initApp() {
     });
 
     let changed = false;
-    ['caja1', 'caja2', 'caja3'].forEach((ck) => {
+    getAllPosCajaIds().forEach((ck) => {
       const arr = STATE.turnosCajas[ck];
       if (!Array.isArray(arr)) return;
       arr.forEach((sale) => {
@@ -50434,7 +58040,28 @@ function initApp() {
         if (json && json.ok) {
           if (json.servicioArcaEstado) STATE.arcaServicioEstado = json.servicioArcaEstado;
           if (json.certificado) aceCertificado = json.certificado;
-          if (Array.isArray(json.comprobantes)) aceServerComprobantes = json.comprobantes;
+          if (Array.isArray(json.comprobantes)) {
+            const serverList = json.comprobantes;
+            const serverUids = new Set(serverList.map((c) => c && (c.uid || c.numeroCompleto)).filter(Boolean));
+            const localUnsynced = (aceServerComprobantes || []).filter((lc) => {
+              if (!lc) return false;
+              const lk = lc.uid || lc.numeroCompleto;
+              if (!lk || serverUids.has(lk)) return false;
+              backupRescueItem('arca_local_only', lk, lc);
+              enqueuePosSyncJob(
+                'api/arca_comprobantes.php',
+                {
+                  action: 'register_comprobante',
+                  usuario: lc.usuario || 'Rescate',
+                  comprobante: lc
+                },
+                `arca:${lk}`,
+                `ARCA ${lc.numeroCompleto || lk}`
+              );
+              return true;
+            });
+            aceServerComprobantes = [...localUnsynced, ...serverList];
+          }
           if (Array.isArray(json.auditoria)) aceAuditoriaLog = json.auditoria;
           syncLocalTurnosWithUpdatedArcaComprobantes(aceServerComprobantes);
           saveLocalAceCache();
@@ -50461,22 +58088,21 @@ function initApp() {
     refreshArcaMenuPendingBadge();
 
     try {
-      const res = await fetch('api/arca_comprobantes.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const outboxRes = await postPosWithOutbox(
+        'api/arca_comprobantes.php',
+        {
           action: 'register_comprobante',
           usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'Cajero',
           comprobante: norm
-        })
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok && json.comprobante) {
-          const idx2 = aceServerComprobantes.findIndex((c) => c.uid === norm.uid);
-          if (idx2 >= 0) aceServerComprobantes[idx2] = json.comprobante;
-          saveLocalAceCache();
-        }
+        },
+        `arca:${norm.uid || norm.numeroCompleto}`,
+        `ARCA ${norm.numeroCompleto || norm.uid}`
+      );
+      const json = outboxRes?.data;
+      if (json && json.ok && json.comprobante) {
+        const idx2 = aceServerComprobantes.findIndex((c) => c.uid === norm.uid);
+        if (idx2 >= 0) aceServerComprobantes[idx2] = json.comprobante;
+        saveLocalAceCache();
       }
     } catch {}
   }
@@ -50617,7 +58243,10 @@ function initApp() {
 
       // 3. Tipo de Comprobante
       const tdTipo = document.createElement('td');
-      tdTipo.innerHTML = `<strong>${escapeHtml(comp.tipo)}</strong> <span class="price-neto-val">(Cód. ${escapeHtml(comp.codArca)})</span>`;
+      tdTipo.style.whiteSpace = 'nowrap';
+      const shortTipoAce = formatTipoCompCorto(comp.tipo);
+      tdTipo.innerHTML = `<strong>${escapeHtml(shortTipoAce)}</strong> <span class="price-neto-val">(Cód. ${escapeHtml(comp.codArca)})</span>`;
+      if (shortTipoAce !== String(comp.tipo || '')) tdTipo.title = String(comp.tipo || '');
       tr.appendChild(tdTipo);
 
       // 4. Número
@@ -51364,11 +58993,15 @@ function initApp() {
     }
   };
 
+  const AFINIDAD_STORAGE_KEY = `cn_erp_afinidad_store_v1_${window.location.host || 'default'}`;
+
   const OF_STATE = {
     loaded: false,
     ofertas: [],
+    gruposAfinidad: [],
     activeSubmoduleTipo: 'a_por_b',
     editingOfertaId: null,
+    editingAfinidadId: null,
     selectedArtIds: [],
     selectedArtBId: null,
     currentStep: 1
@@ -51392,11 +59025,23 @@ function initApp() {
         }
       }
     } catch {}
+    try {
+      const rawAf = localStorage.getItem(AFINIDAD_STORAGE_KEY);
+      if (rawAf) {
+        const parsedAf = JSON.parse(rawAf);
+        if (Array.isArray(parsedAf)) {
+          OF_STATE.gruposAfinidad = parsedAf;
+        }
+      }
+    } catch {}
   }
 
   function saveLocalOfertasCache() {
     try {
       localStorage.setItem(OFERTAS_STORAGE_KEY, JSON.stringify(OF_STATE.ofertas));
+    } catch {}
+    try {
+      localStorage.setItem(AFINIDAD_STORAGE_KEY, JSON.stringify(OF_STATE.gruposAfinidad || []));
     } catch {}
   }
 
@@ -51406,15 +59051,21 @@ function initApp() {
       const res = await fetch(`api/ofertas.php?_t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
-        if (json && json.ok && Array.isArray(json.ofertas)) {
-          if (json.ofertas.length > 0 || OF_STATE.ofertas.length === 0) {
+        if (json && json.ok) {
+          if (Array.isArray(json.ofertas) && (json.ofertas.length > 0 || OF_STATE.ofertas.length === 0)) {
             OF_STATE.ofertas = json.ofertas;
-            saveLocalOfertasCache();
           }
+          if (Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+          }
+          saveLocalOfertasCache();
         }
       }
     } catch {}
     OF_STATE.loaded = true;
+    if (typeof window.populatePosAfinidadSelects === 'function') {
+      window.populatePosAfinidadSelects();
+    }
     return OF_STATE.ofertas;
   }
 
@@ -51517,8 +59168,28 @@ function initApp() {
     Object.keys(OFERTA_TYPES_META).forEach((tipoKey) => {
       const count = nonDeleted.filter((o) => o.tipo === tipoKey).length;
       document.querySelectorAll(`[data-oferta-count="${tipoKey}"]`).forEach((badge) => {
-        badge.textContent = `${count} oferta${count === 1 ? '' : 's'}`;
+        if (count > 0) {
+          badge.textContent = `${count} oferta${count === 1 ? '' : 's'}`;
+          badge.hidden = false;
+          badge.style.display = '';
+        } else {
+          badge.textContent = '';
+          badge.hidden = true;
+          badge.style.display = 'none';
+        }
       });
+    });
+    const afinidadCount = (OF_STATE.gruposAfinidad || []).filter((g) => g && g.activa !== false).length;
+    document.querySelectorAll('[data-oferta-count="grupos_afinidad"]').forEach((badge) => {
+      if (afinidadCount > 0) {
+        badge.textContent = `${afinidadCount} grupo${afinidadCount === 1 ? '' : 's'}`;
+        badge.hidden = false;
+        badge.style.display = '';
+      } else {
+        badge.textContent = '';
+        badge.hidden = true;
+        badge.style.display = 'none';
+      }
     });
   }
 
@@ -52277,18 +59948,7 @@ function initApp() {
       suggBox.textContent = '';
       return;
     }
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const matches = [];
-    for (const art of STATE.articulos) {
-      if (!art || art.bl === 1) continue;
-      const bcs = Array.isArray(art.bc) ? art.bc.map((b) => b.c).join(' ') : '';
-      const provCfs = Array.isArray(art.pr) ? art.pr.map((p) => p.cf || '').join(' ') : '';
-      const hay = normalizeStr(`${art.c} ${parseInt(art.c, 10) || ''} ${art.n} ${art.cf || ''} ${provCfs} ${bcs}`);
-      if (tokens.every((t) => hay.includes(t))) {
-        matches.push(art);
-        if (matches.length >= 25) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(rawQuery, { limit: 25 });
     if (matches.length === 0) {
       suggBox.hidden = true;
       return;
@@ -52536,16 +60196,594 @@ function initApp() {
       });
   };
 
-  window.initOrRefreshOfertasModule = async function initOrRefreshOfertasModule(targetId) {
-    await loadOfertasFromServer();
-    updateOfertasMenuKpis();
-    if (targetId === 'sec-ofertas-abm') {
-      renderOfertasAbmTable();
+  // =========================================================================
+  // GRUPOS DE AFINIDAD (Descuentos por Persona · No acumulativos)
+  // =========================================================================
+  const AF_DAY_LABELS = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 0: 'Dom' };
+  const AF_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  const AF_MEDIO_LABELS = {
+    efectivo: 'Efectivo',
+    qr: 'Pago QR',
+    debito: 'Débito',
+    credito: 'Crédito',
+    transferencia: 'Transferencia',
+    ctacte: 'Cuenta Corriente'
+  };
+
+  function formatAfinidadDiasLabel(diasArr) {
+    const set = new Set((Array.isArray(diasArr) ? diasArr : []).map(Number).filter((d) => d >= 0 && d <= 6));
+    if (set.size === 0 || set.size === 7) return 'Todos los días';
+    if (set.size === 4 && [1, 2, 3, 4].every((d) => set.has(d))) return 'Lun a Jue';
+    if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return 'Lun a Vie';
+    if (set.size === 6 && [1, 2, 3, 4, 5, 6].every((d) => set.has(d))) return 'Lun a Sáb';
+    return AF_DAY_ORDER.filter((d) => set.has(d)).map((d) => AF_DAY_LABELS[d]).join(', ');
+  }
+
+  function formatAfinidadHorarioLabel(g) {
+    if (!g || g.todoElDia || (!g.horaDesde && !g.horaHasta)) return 'Todo el día';
+    const d = String(g.horaDesde || '00:00').slice(0, 5);
+    const h = String(g.horaHasta || '23:59').slice(0, 5);
+    return `${d} a ${h} hs.`;
+  }
+
+  function formatAfinidadMediosLabel(mediosArr) {
+    const list = (Array.isArray(mediosArr) ? mediosArr : [])
+      .map((m) => String(m || '').toLowerCase())
+      .filter((m) => Boolean(AF_MEDIO_LABELS[m]));
+    if (list.length === 0 || list.length >= Object.keys(AF_MEDIO_LABELS).length) return 'Todos los medios';
+    if (list.length === 1 && list[0] === 'efectivo') return 'Solo Efectivo';
+    return list.map((m) => AF_MEDIO_LABELS[m]).join(', ');
+  }
+
+  function isTimeWithinAfinidadRange(horaDesde, horaHasta, refDate = new Date()) {
+    const dStr = String(horaDesde || '').trim().slice(0, 5);
+    const hStr = String(horaHasta || '').trim().slice(0, 5);
+    if (!dStr && !hStr) return true;
+    const toMin = (hhmm, fallback) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+      if (!m) return fallback;
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+    const nowMin = refDate.getHours() * 60 + refDate.getMinutes();
+    const startMin = toMin(dStr, 0);
+    const endMin = toMin(hStr, 23 * 60 + 59);
+    if (startMin <= endMin) {
+      return nowMin >= startMin && nowMin <= endMin;
+    }
+    return nowMin >= startMin || nowMin <= endMin;
+  }
+
+  function evaluateGrupoAfinidad(group, payMethod = null, combElec = null, refDate = new Date()) {
+    if (!group) return { valid: false, reason: '' };
+    if (group.activa === false) {
+      return { valid: false, reason: 'Grupo inactivo' };
+    }
+    const dias = Array.isArray(group.dias) ? group.dias.map(Number).filter((d) => d >= 0 && d <= 6) : [];
+    const dow = refDate.getDay();
+    if (dias.length > 0 && !dias.includes(dow)) {
+      return { valid: false, reason: `Solo aplica ${formatAfinidadDiasLabel(dias)}` };
+    }
+    if (!group.todoElDia && (group.horaDesde || group.horaHasta)) {
+      if (!isTimeWithinAfinidadRange(group.horaDesde, group.horaHasta, refDate)) {
+        return { valid: false, reason: `Fuera de horario (${formatAfinidadHorarioLabel(group)})` };
+      }
+    }
+    const medios = Array.isArray(group.mediosPago)
+      ? group.mediosPago.map((m) => String(m || '').toLowerCase()).filter(Boolean)
+      : [];
+    if (medios.length > 0) {
+      if (payMethod) {
+        const pm = String(payMethod).toLowerCase();
+        if (pm === 'combinado') {
+          const elec = String(combElec || 'qr').toLowerCase();
+          if (!medios.includes('efectivo') || !medios.includes(elec)) {
+            return {
+              valid: false,
+              reason:
+                medios.length === 1 && medios[0] === 'efectivo'
+                  ? 'Solo aplica pagando 100% en Efectivo'
+                  : `No habilitado para pago combinado (${formatAfinidadMediosLabel(medios)})`
+            };
+          }
+        } else if (!medios.includes(pm)) {
+          return {
+            valid: false,
+            reason: `Solo aplica con ${formatAfinidadMediosLabel(medios)}`
+          };
+        }
+      } else {
+        // Vista previa en pantalla de POS antes de abrir el modal de cobro
+        const formaPos = String(document.getElementById('pos-medio-pago')?.value || 'Contado');
+        if (formaPos === 'Cuenta Corriente' && !medios.includes('ctacte')) {
+          return { valid: false, reason: `Solo aplica con ${formatAfinidadMediosLabel(medios)}` };
+        }
+        if (formaPos !== 'Cuenta Corriente' && medios.length === 1 && medios[0] === 'ctacte') {
+          return { valid: false, reason: 'Solo aplica en Cuenta Corriente' };
+        }
+      }
+    }
+    return { valid: true, reason: '' };
+  }
+
+  window.isPosItemExcludedFromAfinidad = function isPosItemExcludedFromAfinidad(item) {
+    if (!item) return false;
+    if (item.ofertaAutoApplied || Number(item.ofertaId || 0) > 0 || item.precioBaseSinOferta !== undefined) {
+      return true;
+    }
+    const artId = Number(item.artId || 0);
+    if (artId > 0) {
+      const todayIso = getTodayIsoLocal();
+      const inAnyVigenteOffer = (OF_STATE.ofertas || []).some((o) => {
+        if (!isOfertaVigenteHoy(o, todayIso)) return false;
+        const ids = Array.isArray(o.artIds) ? o.artIds.map(Number) : [];
+        if (ids.includes(artId)) return true;
+        if (Number(o.config?.ambArtBId || 0) === artId) return true;
+        return false;
+      });
+      if (inAnyVigenteOffer) return true;
+      const art = (STATE.articulos || []).find((a) => Number(a.id) === artId);
+      if (art && (art.enOferta || art.esOferta || art.webOferta)) return true;
+    }
+    return false;
+  };
+
+  window.getSelectedGrupoAfinidad = function getSelectedGrupoAfinidad() {
+    const selVal = String(
+      document.getElementById('fact-grupo-afinidad')?.value || STATE.factAfinidadGrupoId || ''
+    ).trim();
+    if (!selVal) return null;
+    return (OF_STATE.gruposAfinidad || []).find((g) => String(g.id) === selVal) || null;
+  };
+
+  window.hasActiveGruposAfinidad = function hasActiveGruposAfinidad() {
+    return (OF_STATE.gruposAfinidad || []).some((g) => g && g.activa !== false);
+  };
+
+  window.computePosTotalsWithAffinity = function computePosTotalsWithAffinity(payMethodOverride = null, combElecOverride = null) {
+    let subTotal = 0;
+    STATE.factItems.forEach((item) => {
+      const lineGross = calcFactItemGross(item);
+      const lineTotal = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+      subTotal = round2(subTotal + lineTotal);
+    });
+
+    const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
+    const factorGlobal = 1 + dtoPje / 100;
+    const dtoImpGlobal = round2(subTotal * (dtoPje / 100));
+
+    const afinidadGroup = window.getSelectedGrupoAfinidad();
+    const evalRes = afinidadGroup
+      ? evaluateGrupoAfinidad(afinidadGroup, payMethodOverride, combElecOverride)
+      : { valid: false, reason: '' };
+    const afinidadApplied = Boolean(afinidadGroup && evalRes.valid);
+    const afinidadPct = afinidadApplied ? round2(Number(afinidadGroup.porcentaje) || 0) : 0;
+
+    let afinidadBaseElegible = 0;
+    let afinidadDescuentoImp = 0;
+    let afinidadExcluidosOferta = 0;
+    let totalGravado = 0;
+    let totalIva = 0;
+    let totalExento = 0;
+
+    STATE.factItems.forEach((item) => {
+      const lineGross = calcFactItemGross(item);
+      const lineAfterItemDesc = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
+      const lineAfterGlobal = lineAfterItemDesc * factorGlobal;
+
+      let lineAffDesc = 0;
+      if (afinidadApplied && afinidadPct > 0) {
+        if (window.isPosItemExcludedFromAfinidad(item)) {
+          afinidadExcluidosOferta += 1;
+        } else {
+          afinidadBaseElegible = round2(afinidadBaseElegible + lineAfterGlobal);
+          lineAffDesc = round2(lineAfterGlobal * (afinidadPct / 100));
+          afinidadDescuentoImp = round2(afinidadDescuentoImp + lineAffDesc);
+        }
+      }
+
+      const lineFinal = Math.max(0, lineAfterGlobal - lineAffDesc);
+      const ivaRate = Number(item.ivaPct ?? 21);
+      if (ivaRate > 0) {
+        const neto = lineFinal / (1 + ivaRate / 100);
+        const iva = lineFinal - neto;
+        totalGravado += neto;
+        totalIva += iva;
+      } else {
+        totalExento += lineFinal;
+      }
+    });
+
+    const totalComprobante = Math.max(0, round2(subTotal + dtoImpGlobal - afinidadDescuentoImp));
+    totalGravado = round2(totalGravado);
+    totalIva = round2(totalIva);
+    totalExento = round2(totalExento);
+
+    if (STATE.factItems.length > 0 && totalGravado > 0) {
+      const diff = round2(totalComprobante - (totalGravado + totalIva + totalExento));
+      if (Math.abs(diff) <= 0.08) {
+        totalIva = round2(totalIva + diff);
+      }
+    }
+
+    return {
+      subTotal,
+      dtoPje,
+      dtoImpGlobal,
+      afinidadGroup,
+      afinidadApplied,
+      afinidadReason: evalRes.reason || '',
+      afinidadPct,
+      afinidadBaseElegible,
+      afinidadDescuentoImp,
+      afinidadExcluidosOferta,
+      totalGravado,
+      totalIva,
+      totalExento,
+      totalComprobante
+    };
+  };
+
+  window.renderPosPayAfinidadStatus = function renderPosPayAfinidadStatus(calc) {
+    const statusEl = document.getElementById('pos-pay-afinidad-status');
+    if (!statusEl) return;
+    if (!calc || !calc.afinidadGroup) {
+      statusEl.textContent = 'Sin descuento por afinidad';
+      statusEl.style.color = '#64748b';
+      return;
+    }
+    const g = calc.afinidadGroup;
+    if (calc.afinidadApplied) {
+      if (calc.afinidadDescuentoImp > 0) {
+        statusEl.textContent = `✅ -${calc.afinidadPct}% aplicado (-$ ${formatArs(calc.afinidadDescuentoImp)})${calc.afinidadExcluidosOferta > 0 ? ` · ${calc.afinidadExcluidosOferta} art. en oferta excl.` : ''}`;
+        statusEl.style.color = '#059669';
+      } else if (calc.afinidadExcluidosOferta > 0) {
+        statusEl.textContent = `ℹ️ ${g.nombre}: todos los productos están en oferta (no acumulativo)`;
+        statusEl.style.color = '#b45309';
+      } else {
+        statusEl.textContent = `✅ ${g.nombre} (${calc.afinidadPct}%)`;
+        statusEl.style.color = '#059669';
+      }
+    } else {
+      statusEl.textContent = `⚠️ No aplica: ${calc.afinidadReason || 'Condición no cumplida'}`;
+      statusEl.style.color = '#b45309';
     }
   };
 
-  // Inicializar carga de ofertas en segundo plano al iniciar sesión para que las Cajas POS ya las tengan activas
-  loadOfertasFromServer().then(() => updateOfertasMenuKpis());
+  window.populatePosAfinidadSelects = function populatePosAfinidadSelects() {
+    const groups = (OF_STATE.gruposAfinidad || []).filter((g) => g && g.activa !== false);
+    const currentId = String(
+      STATE.factAfinidadGrupoId || document.getElementById('fact-grupo-afinidad')?.value || ''
+    );
+    ['fact-grupo-afinidad', 'pos-pay-grupo-afinidad'].forEach((selId) => {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      sel.textContent = '';
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = 'Sin Grupo de Afinidad';
+      sel.appendChild(emptyOpt);
+
+      groups.forEach((g) => {
+        const opt = document.createElement('option');
+        opt.value = String(g.id);
+        const nowEval = evaluateGrupoAfinidad(g, null, null);
+        const tag = nowEval.valid ? '✓' : '⏳';
+        const mpTxt = formatAfinidadMediosLabel(g.mediosPago);
+        opt.textContent = `${tag} ${g.nombre} (-${Number(g.porcentaje || 0)}% · ${mpTxt})`;
+        sel.appendChild(opt);
+      });
+
+      if (currentId && groups.some((g) => String(g.id) === currentId)) {
+        sel.value = currentId;
+      } else {
+        sel.value = '';
+      }
+    });
+  };
+
+  function setAfinidadFormAlert(msg, isError = true) {
+    const el = document.getElementById('afinidad-form-alert');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)';
+    el.style.color = isError ? '#b91c1c' : '#065f46';
+    el.style.borderColor = isError ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)';
+  }
+
+  function syncAfinidadTimeInputsDisabled() {
+    const allDay = Boolean(document.getElementById('afinidad-todo-el-dia')?.checked);
+    const hDesde = document.getElementById('afinidad-hora-desde');
+    const hHasta = document.getElementById('afinidad-hora-hasta');
+    if (hDesde) hDesde.disabled = allDay;
+    if (hHasta) hHasta.disabled = allDay;
+  }
+
+  function openAfinidadForm(group = null) {
+    const card = document.getElementById('afinidad-form-card');
+    if (!card) return;
+    setAfinidadFormAlert('');
+    OF_STATE.editingAfinidadId = group ? Number(group.id) : null;
+
+    const heading = document.getElementById('afinidad-form-heading');
+    if (heading) {
+      heading.textContent = group ? `✏️ Editar Grupo de Afinidad · ${group.nombre}` : '➕ Nuevo Grupo de Afinidad';
+    }
+    const idInp = document.getElementById('afinidad-edit-id');
+    const nomInp = document.getElementById('afinidad-nombre');
+    const pctInp = document.getElementById('afinidad-porcentaje');
+    const actInp = document.getElementById('afinidad-activa');
+    const hDesde = document.getElementById('afinidad-hora-desde');
+    const hHasta = document.getElementById('afinidad-hora-hasta');
+    const todoDia = document.getElementById('afinidad-todo-el-dia');
+
+    if (idInp) idInp.value = group ? String(group.id) : '';
+    if (nomInp) nomInp.value = group ? String(group.nombre || '') : '';
+    if (pctInp) pctInp.value = group ? String(group.porcentaje || 10) : '10';
+    if (actInp) actInp.checked = group ? group.activa !== false : true;
+
+    const diasSel = new Set(
+      group && Array.isArray(group.dias) ? group.dias.map(Number) : [1, 2, 3, 4]
+    );
+    document.querySelectorAll('input[name="af_dia"]').forEach((chk) => {
+      chk.checked = diasSel.has(Number(chk.value));
+    });
+
+    const isAllDay = group ? Boolean(group.todoElDia) : false;
+    if (todoDia) todoDia.checked = isAllDay;
+    if (hDesde) hDesde.value = group ? String(group.horaDesde || '09:00') : '09:00';
+    if (hHasta) hHasta.value = group ? String(group.horaHasta || '11:00') : '11:00';
+    syncAfinidadTimeInputsDisabled();
+
+    const mediosSel = new Set(
+      group && Array.isArray(group.mediosPago) && group.mediosPago.length > 0
+        ? group.mediosPago.map((m) => String(m).toLowerCase())
+        : ['efectivo']
+    );
+    document.querySelectorAll('input[name="af_medio"]').forEach((chk) => {
+      chk.checked = mediosSel.has(String(chk.value).toLowerCase());
+    });
+
+    if (typeof card.showModal === 'function') {
+      if (!card.open) card.showModal();
+    } else {
+      card.hidden = false;
+    }
+    setTimeout(() => nomInp?.focus(), 40);
+  }
+
+  function closeAfinidadForm() {
+    const card = document.getElementById('afinidad-form-card');
+    if (card) {
+      if (typeof card.close === 'function') {
+        if (card.open) card.close();
+      } else {
+        card.hidden = true;
+      }
+    }
+    OF_STATE.editingAfinidadId = null;
+    setAfinidadFormAlert('');
+  }
+
+  function renderGruposAfinidadTable() {
+    const tbody = document.getElementById('afinidad-abm-tbody');
+    const statusEl = document.getElementById('afinidad-table-status');
+    if (!tbody) return;
+    const list = Array.isArray(OF_STATE.gruposAfinidad) ? OF_STATE.gruposAfinidad : [];
+    if (statusEl) {
+      statusEl.textContent = `${list.length} grupo${list.length === 1 ? '' : 's'} de afinidad registrado${list.length === 1 ? '' : 's'}`;
+    }
+    tbody.textContent = '';
+
+    if (list.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="7" style="text-align:center; padding:1.25rem; opacity:0.75;">Todavía no creaste Grupos de Afinidad. Hacé clic en "➕ Nuevo Grupo de Afinidad" para agregar el primero (ej: Jubilados, Lun a Jue de 09:00 a 11:00, Solo Efectivo, 10%).</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const nowDate = new Date();
+    list.forEach((g) => {
+      const tr = document.createElement('tr');
+      const evalNow = evaluateGrupoAfinidad(g, null, null, nowDate);
+      let badgeHtml = '';
+      if (g.activa === false) {
+        badgeHtml = '<span class="badge" style="background:rgba(100,116,139,0.16); color:#475569;">⛔ Pausado</span>';
+      } else if (evalNow.valid) {
+        badgeHtml = '<span class="badge" style="background:rgba(16,185,129,0.16); color:#047857;">🟢 Vigente ahora</span>';
+      } else {
+        badgeHtml = `<span class="badge badge--gold" title="${escapeHtml(evalNow.reason)}">🟡 Activo (${escapeHtml(evalNow.reason)})</span>`;
+      }
+
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(g.nombre || '')}</strong></td>
+        <td>${escapeHtml(formatAfinidadDiasLabel(g.dias))}</td>
+        <td>${escapeHtml(formatAfinidadHorarioLabel(g))}</td>
+        <td>${escapeHtml(formatAfinidadMediosLabel(g.mediosPago))}</td>
+        <td style="text-align:right; font-weight:800; color:#047857;">${Number(g.porcentaje || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%</td>
+        <td>${badgeHtml}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button type="button" class="btn-secondary btn-sm" data-af-edit="${g.id}" style="width:auto; margin-inline-end:0.3rem;">✏️ Editar</button>
+          <button type="button" class="btn-secondary btn-sm" data-af-toggle="${g.id}" style="width:auto; margin-inline-end:0.3rem;">${g.activa === false ? '▶️ Activar' : '⏸️ Pausar'}</button>
+          <button type="button" class="btn-secondary btn-sm" data-af-delete="${g.id}" style="width:auto; color:#b91c1c;">🗑️</button>
+        </td>
+      `;
+
+      tr.querySelector(`[data-af-edit="${g.id}"]`)?.addEventListener('click', () => openAfinidadForm(g));
+      tr.querySelector(`[data-af-toggle="${g.id}"]`)?.addEventListener('click', async () => {
+        try {
+          const res = await fetch('api/ofertas.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'toggle_grupo_afinidad',
+              id: g.id,
+              activa: g.activa === false,
+              usuario: STATE.currentUser?.username || 'sistema'
+            })
+          });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+            saveLocalOfertasCache();
+            renderGruposAfinidadTable();
+            window.populatePosAfinidadSelects();
+          }
+        } catch {}
+      });
+      tr.querySelector(`[data-af-delete="${g.id}"]`)?.addEventListener('click', async () => {
+        const ok = await showBrandConfirmDialog(`¿Eliminar el Grupo de Afinidad "${g.nombre}"?`);
+        if (!ok) return;
+        try {
+          const res = await fetch('api/ofertas.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'delete_grupo_afinidad',
+              id: g.id,
+              usuario: STATE.currentUser?.username || 'sistema'
+            })
+          });
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.gruposAfinidad)) {
+            OF_STATE.gruposAfinidad = json.gruposAfinidad;
+            saveLocalOfertasCache();
+            renderGruposAfinidadTable();
+            window.populatePosAfinidadSelects();
+          }
+        } catch {}
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById('btn-nuevo-grupo-afinidad')?.addEventListener('click', () => openAfinidadForm(null));
+  document.getElementById('btn-afinidad-close-form')?.addEventListener('click', closeAfinidadForm);
+  document.getElementById('btn-afinidad-cancel')?.addEventListener('click', closeAfinidadForm);
+  document.getElementById('afinidad-todo-el-dia')?.addEventListener('change', syncAfinidadTimeInputsDisabled);
+
+  document.getElementById('btn-af-dias-lun-jue')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = [1, 2, 3, 4].includes(Number(c.value));
+    });
+  });
+  document.getElementById('btn-af-dias-lun-vie')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = [1, 2, 3, 4, 5].includes(Number(c.value));
+    });
+  });
+  document.getElementById('btn-af-dias-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_dia"]').forEach((c) => {
+      c.checked = true;
+    });
+  });
+  document.getElementById('btn-af-mp-efectivo')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_medio"]').forEach((c) => {
+      c.checked = c.value === 'efectivo';
+    });
+  });
+  document.getElementById('btn-af-mp-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="af_medio"]').forEach((c) => {
+      c.checked = true;
+    });
+  });
+
+  document.getElementById('afinidad-abm-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setAfinidadFormAlert('');
+    const nombre = String(document.getElementById('afinidad-nombre')?.value || '').trim();
+    const porcentaje = round2(Number(document.getElementById('afinidad-porcentaje')?.value || 0));
+    const activa = Boolean(document.getElementById('afinidad-activa')?.checked);
+    const todoElDia = Boolean(document.getElementById('afinidad-todo-el-dia')?.checked);
+    const horaDesde = todoElDia ? '' : String(document.getElementById('afinidad-hora-desde')?.value || '').trim();
+    const horaHasta = todoElDia ? '' : String(document.getElementById('afinidad-hora-hasta')?.value || '').trim();
+    const dias = Array.from(document.querySelectorAll('input[name="af_dia"]:checked')).map((c) => Number(c.value));
+    const mediosPago = Array.from(document.querySelectorAll('input[name="af_medio"]:checked')).map((c) => String(c.value));
+
+    if (!nombre) {
+      setAfinidadFormAlert('Ingresá el nombre del Grupo de Afinidad (ej: Jubilados).');
+      return;
+    }
+    if (!Number.isFinite(porcentaje) || porcentaje <= 0 || porcentaje > 100) {
+      setAfinidadFormAlert('Ingresá un porcentaje de descuento válido entre 0,01% y 100%.');
+      return;
+    }
+    if (dias.length === 0) {
+      setAfinidadFormAlert('Seleccioná al menos un día de vigencia.');
+      return;
+    }
+    if (!todoElDia && (!horaDesde || !horaHasta)) {
+      setAfinidadFormAlert('Ingresá Hora Desde y Hora Hasta, o marcá "Todo el día".');
+      return;
+    }
+    if (mediosPago.length === 0) {
+      setAfinidadFormAlert('Seleccioná al menos un medio de pago habilitado.');
+      return;
+    }
+
+    const saveBtn = document.getElementById('btn-afinidad-save');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const editId = Number(document.getElementById('afinidad-edit-id')?.value || 0);
+      const res = await fetch('api/ofertas.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_grupo_afinidad',
+          grupo: {
+            id: editId > 0 ? editId : undefined,
+            nombre,
+            porcentaje,
+            dias,
+            todoElDia,
+            horaDesde,
+            horaHasta,
+            mediosPago,
+            activa
+          },
+          usuario: STATE.currentUser?.username || 'sistema'
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json || !json.ok) {
+        setAfinidadFormAlert(json?.message || 'No se pudo guardar el Grupo de Afinidad.');
+        return;
+      }
+      if (Array.isArray(json.gruposAfinidad)) {
+        OF_STATE.gruposAfinidad = json.gruposAfinidad;
+        saveLocalOfertasCache();
+      }
+      renderGruposAfinidadTable();
+      window.populatePosAfinidadSelects();
+      closeAfinidadForm();
+    } catch {
+      setAfinidadFormAlert('Error de conexión al guardar el Grupo de Afinidad.');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
+
+  window.initOrRefreshOfertasModule = async function initOrRefreshOfertasModule(targetId) {
+    await loadOfertasFromServer();
+    updateOfertasMenuKpis();
+    window.populatePosAfinidadSelects();
+    if (targetId === 'sec-ofertas-abm') {
+      renderOfertasAbmTable();
+    } else if (targetId === 'sec-ofertas-afinidad') {
+      renderGruposAfinidadTable();
+    }
+  };
+
+  // Inicializar carga de ofertas solo cuando ya existe sesión activa (evitar pegarle a Postgres desde la pantalla de login)
+  if (STATE.currentUser) {
+    loadOfertasFromServer().then(() => updateOfertasMenuKpis());
+  }
 
   // Eventos de las 7 tarjetas de Submódulos de Ofertas
   document.querySelectorAll('[data-open-oferta-tipo]').forEach((card) => {
@@ -52969,10 +61207,14 @@ function initApp() {
       if (parsed && parsed.username) {
         restoredFromSessionStorage = true;
         showDashboard(parsed, { isFreshLogin: false });
-        // Re-sincronizar sesión en PHP silenciosamente por si el servidor recicló cookies/tmp
+        // Re-sincronizar sesión en PHP silenciosamente y validar sesión única activa
         fetch('api/auth.php', { method: 'GET', cache: 'no-store' })
-          .then((r) => (r.ok ? r.json() : null))
+          .then((r) => r.json().catch(() => null))
           .then((srvData) => {
+            if (srvData && srvData.sessionReplaced) {
+              handleForcedSingleSessionLogout(srvData.message);
+              return;
+            }
             if (!srvData || !srvData.ok) {
               fetch('api/auth.php', {
                 method: 'POST',
@@ -52982,7 +61224,14 @@ function initApp() {
                   username: parsed.username,
                   loginAt: parsed.loginAt || new Date().toISOString()
                 })
-              }).catch(() => {});
+              })
+                .then((r2) => r2.json().catch(() => null))
+                .then((restData) => {
+                  if (restData && restData.sessionReplaced) {
+                    handleForcedSingleSessionLogout(restData.message);
+                  }
+                })
+                .catch(() => {});
             }
           })
           .catch(() => {});
@@ -53154,14 +61403,48 @@ function initApp() {
     crm_reportes_db: null
   };
   let dbStatusPollInFlight = false;
+  let dbStatusConsecutiveFailures = 0;
+  let lastDbStatusCheckAt = 0;
+  const DB_STATUS_POLL_INTERVAL_MS = 30000;
+  const DB_STATUS_FOCUS_COOLDOWN_MS = 8000;
 
   async function checkAndSyncDatabaseRevisions(forceEvenIfHidden = false) {
-    if (dbStatusPollInFlight || (document.hidden && !forceEvenIfHidden)) return;
+    if (dbStatusPollInFlight || !STATE.currentUser) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (window.MS_OFFLINE_POS && typeof window.MS_OFFLINE_POS.markOffline === 'function') {
+        window.MS_OFFLINE_POS.markOffline('Sin conexión a internet');
+      }
+      return;
+    }
+    if (document.hidden && !forceEvenIfHidden) return;
+    const nowMs = Date.now();
+    if (!forceEvenIfHidden && nowMs - lastDbStatusCheckAt < DB_STATUS_POLL_INTERVAL_MS - 1000) return;
+    if (forceEvenIfHidden && nowMs - lastDbStatusCheckAt < DB_STATUS_FOCUS_COOLDOWN_MS) return;
+
     dbStatusPollInFlight = true;
+    lastDbStatusCheckAt = nowMs;
     try {
       const res = await origFetch(`api/db_status.php?_t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status >= 500) {
+          dbStatusConsecutiveFailures++;
+          if (dbStatusConsecutiveFailures >= 2 && window.MS_OFFLINE_POS && typeof window.MS_OFFLINE_POS.markOffline === 'function') {
+            window.MS_OFFLINE_POS.markOffline(`Servidor no disponible (HTTP ${res.status})`);
+          }
+        }
+        return;
+      }
+      dbStatusConsecutiveFailures = 0;
+      if (window.MS_OFFLINE_POS && typeof window.MS_OFFLINE_POS.markOnline === 'function') {
+        window.MS_OFFLINE_POS.markOnline();
+      }
       const payload = await res.json();
+      if (payload && payload.sessionReplaced && STATE.currentUser) {
+        handleForcedSingleSessionLogout(
+          '⚠️ Tu sesión se cerró automáticamente porque este usuario inició sesión desde otro dispositivo o navegador. Solo se permite una sesión activa por usuario.'
+        );
+        return;
+      }
       if (payload && payload.appVersion) {
         window.__LAST_DETECTED_SERVER_APP_VERSION__ = String(payload.appVersion);
         if (typeof window.__notifyServerAppVersion === 'function') {
@@ -53175,9 +61458,15 @@ function initApp() {
       if (dbs.catalog_db) {
         const rev = `${dbs.catalog_db.rev}:${dbs.catalog_db.mtime}:${dbs.catalog_db.size}`;
         if (dbRevisionsKnown.catalog_db !== null && dbRevisionsKnown.catalog_db !== rev && STATE.loaded) {
-          await loadCatalogDatabase(true);
+          try {
+            await loadCatalogDatabase(true);
+            dbRevisionsKnown.catalog_db = rev;
+          } catch {
+            // Si falla transitoriamente la recarga en segundo plano, conservar STATE.articulos actual y reintentar en el próximo ciclo
+          }
+        } else {
+          dbRevisionsKnown.catalog_db = rev;
         }
-        dbRevisionsKnown.catalog_db = rev;
       }
 
       // 2. Clientes, Proveedores, Cuentas Corrientes y Club Cachita
@@ -53230,7 +61519,7 @@ function initApp() {
         const rev = `${crmDbStat.rev}:${crmDbStat.mtime}:${crmDbStat.size}`;
         if (dbRevisionsKnown.crm_reportes_db !== null && dbRevisionsKnown.crm_reportes_db !== rev) {
           if (typeof window.refreshCrmPendingBadge === 'function') {
-            window.refreshCrmPendingBadge();
+            window.refreshCrmPendingBadge(true);
           }
           if (!document.getElementById('sec-crm')?.hidden && typeof window.initOrRefreshCrmSection === 'function') {
             window.initOrRefreshCrmSection();
@@ -53245,17 +61534,39 @@ function initApp() {
         dbRevisionsKnown.crm_reportes_db = rev;
       }
     } catch {
-      // Ignorar fallos transitorios de red
+      // Un único fallo transitorio de red/focus no debe disparar el cartel de contingencia offline:
+      // exigir 2 fallos seguidos (o navigator.onLine === false) para evitar falsos positivos en caja.
+      dbStatusConsecutiveFailures++;
+      if (
+        (dbStatusConsecutiveFailures >= 2 || (typeof navigator !== 'undefined' && navigator.onLine === false)) &&
+        window.MS_OFFLINE_POS &&
+        typeof window.MS_OFFLINE_POS.markOffline === 'function'
+      ) {
+        window.MS_OFFLINE_POS.markOffline('Sin respuesta del servidor');
+      }
     } finally {
       dbStatusPollInFlight = false;
     }
   }
 
-  checkAndSyncDatabaseRevisions();
-  setInterval(() => checkAndSyncDatabaseRevisions(false), 4000);
-  window.addEventListener('focus', () => checkAndSyncDatabaseRevisions(true));
+  if (STATE.currentUser) {
+    checkAndSyncDatabaseRevisions();
+  }
+  // Polling optimizado: cada 30s solo con pestaña visible y con internet (reduce ~75% la carga sobre Supabase)
+  setInterval(() => {
+    if (!document.hidden && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      checkAndSyncDatabaseRevisions(false);
+    }
+  }, DB_STATUS_POLL_INTERVAL_MS);
+  window.addEventListener('focus', () => {
+    if (!document.hidden) checkAndSyncDatabaseRevisions(true);
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkAndSyncDatabaseRevisions(true);
+  });
+  window.addEventListener('online', () => {
+    lastDbStatusCheckAt = 0;
+    checkAndSyncDatabaseRevisions(true);
   });
 
   // =========================================================================
@@ -54304,7 +62615,10 @@ function initApp() {
       if (typeof renderActiveCtaCteModalContent === 'function' && Number(STATE.activeCtaCteClientId) === Number(clientId)) {
         renderActiveCtaCteModalContent();
       }
-      if (typeof renderCajaReciboPagoItemsAndKpis === 'function') {
+      if (typeof selectClientForCajaReciboPago === 'function' && Number(CAJA_RECIBO_STATE.clientId) === Number(clientId)) {
+        const refreshedCli = STATE.clientes.find((c) => Number(c.id) === Number(clientId));
+        if (refreshedCli) selectClientForCajaReciboPago(refreshedCli);
+      } else if (typeof renderCajaReciboPagoItemsAndKpis === 'function') {
         renderCajaReciboPagoItemsAndKpis();
       }
       if (typeof applyProveedoresFilters === 'function') {
@@ -54325,7 +62639,6 @@ function initApp() {
   function renderDetalleCtaCteView() {
     const tbody = document.getElementById('det-ctacte-tbody');
     const tfoot = document.getElementById('det-ctacte-tfoot');
-    const statusEl = document.getElementById('det-ctacte-status-msg');
     const btnImputarCreditos = document.getElementById('btn-det-ctacte-imputar-creditos');
     if (!tbody) return;
 
@@ -54339,7 +62652,7 @@ function initApp() {
       if (detCompBanner) detCompBanner.hidden = true;
       if (btnEditFichaKpi) btnEditFichaKpi.hidden = true;
       if (btnEditFichaToolbar) btnEditFichaToolbar.hidden = true;
-      tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Seleccioná un cliente del padrón para consultar su Detalle de Cuenta Corriente.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">Seleccioná un cliente del padrón para consultar su Detalle de Cuenta Corriente.</td></tr>';
       if (tfoot) tfoot.textContent = '';
       const elCliNom = document.getElementById('det-kpi-cli-nombre');
       const elCliMeta = document.getElementById('det-kpi-cli-meta');
@@ -54364,7 +62677,6 @@ function initApp() {
         elPend.style.color = '';
       }
       if (elPendSub) elPendSub.textContent = 'Saldo total actual del cliente: $ 0,00';
-      if (statusEl) statusEl.textContent = 'Seleccioná un cliente para visualizar la composición de su cuenta corriente.';
       DET_CTACTE_STATE.lastRenderedRows = [];
       DET_CTACTE_STATE.lastSummary = null;
       return;
@@ -54517,10 +62829,6 @@ function initApp() {
         ? `Período: ${desdeIso ? formatMovDateToAr(desdeIso) : 'Inicio'} al ${hastaIso ? formatMovDateToAr(hastaIso) : 'Hoy'}`
         : 'Período: Histórico completo';
 
-    if (statusEl) {
-      statusEl.textContent = `${isHist ? 'Detalle Cta. Cte. Histórico (Imputación de Pagos)' : 'Detalle Cta. Cte. Actual (Adeudados y por Imputar)'} · ${client.nombre} · ${rangeLabel} · Mostrando ${displayRows.length} de ${allComposition.length} comprobante(s)`;
-    }
-
     DET_CTACTE_STATE.lastRenderedRows = displayRows;
     DET_CTACTE_STATE.lastSummary = {
       client,
@@ -54542,7 +62850,7 @@ function initApp() {
     if (displayRows.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 9;
+      td.colSpan = 8;
       td.className = 'table-loading-cell';
       td.textContent = isHist
         ? 'No se encontraron comprobantes (cancelados ni por cancelar) para este cliente en el rango de fechas seleccionado.'
@@ -54553,6 +62861,18 @@ function initApp() {
       return;
     }
 
+    const styleDetInlineBtn = (btn) => {
+      btn.style.padding = '0.16rem 0.5rem';
+      btn.style.fontSize = '0.7rem';
+      btn.style.minHeight = '24px';
+      btn.style.minWidth = '92px';
+      btn.style.width = 'auto';
+      btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.justifyContent = 'center';
+      btn.style.whiteSpace = 'nowrap';
+    };
+
     const frag = document.createDocumentFragment();
     displayRows.forEach((r) => {
       const tr = document.createElement('tr');
@@ -54562,14 +62882,7 @@ function initApp() {
       tdFecha.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(r.fechaAr)}</strong>${r.hora ? `<span class="art-sub-meta">${escapeHtml(r.hora)}</span>` : ''}</div>`;
       tr.appendChild(tdFecha);
 
-      // 2. Tipo de Comprobante
-      const tdTipo = document.createElement('td');
-      const isHaber = r.haber > 0;
-      const origBadge = r.esCompensacion ? '⚖️ COMPENSACIÓN' : r.origen === 'COMPRA' ? '🚚 COMPRA' : '🛒 VENTA';
-      tdTipo.innerHTML = `<div class="price-cell-stack"><span class="badge ${r.esCompensacion || isHaber ? 'badge--green' : 'badge--gold'}" style="width:fit-content;">${escapeHtml(r.tipoComp)}</span><span class="art-sub-meta">${origBadge}</span></div>`;
-      tr.appendChild(tdTipo);
-
-      // 3. N° Comprobante + Detalle de Imputación
+      // 2. N° Comprobante + Detalle de Imputación
       const tdComp = document.createElement('th');
       tdComp.scope = 'row';
       const compStack = document.createElement('div');
@@ -54594,9 +62907,7 @@ function initApp() {
       const btnViewComp = document.createElement('button');
       btnViewComp.type = 'button';
       btnViewComp.className = 'btn-edit-row';
-      btnViewComp.style.padding = '0.14rem 0.48rem';
-      btnViewComp.style.fontSize = '0.7rem';
-      btnViewComp.style.width = 'auto';
+      styleDetInlineBtn(btnViewComp);
       btnViewComp.title = r.esCompensacion
         ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
         : 'Visualizar e imprimir comprobante';
@@ -54614,9 +62925,7 @@ function initApp() {
         const btnEditMp = document.createElement('button');
         btnEditMp.type = 'button';
         btnEditMp.className = 'btn-edit-row';
-        btnEditMp.style.padding = '0.14rem 0.45rem';
-        btnEditMp.style.fontSize = '0.7rem';
-        btnEditMp.style.width = 'auto';
+        styleDetInlineBtn(btnEditMp);
         btnEditMp.title = 'Editar forma de pago de este comprobante';
         btnEditMp.textContent = '✏️ Editar Pago';
         btnEditMp.addEventListener('click', (ev) => {
@@ -54630,9 +62939,7 @@ function initApp() {
         const btnEditComp = document.createElement('button');
         btnEditComp.type = 'button';
         btnEditComp.className = 'btn-edit-row';
-        btnEditComp.style.padding = '0.14rem 0.45rem';
-        btnEditComp.style.fontSize = '0.7rem';
-        btnEditComp.style.width = 'auto';
+        styleDetInlineBtn(btnEditComp);
         btnEditComp.title = 'Editar importe de este comprobante de proveedor';
         btnEditComp.textContent = '✏️ Editar Importe';
         btnEditComp.addEventListener('click', (ev) => {
@@ -54647,9 +62954,7 @@ function initApp() {
         const btnImpRow = document.createElement('button');
         btnImpRow.type = 'button';
         btnImpRow.className = 'btn-edit-row';
-        btnImpRow.style.padding = '0.14rem 0.45rem';
-        btnImpRow.style.fontSize = '0.7rem';
-        btnImpRow.style.width = 'auto';
+        styleDetInlineBtn(btnImpRow);
         btnImpRow.style.color = 'var(--success, #16a34a)';
         btnImpRow.title = 'Compensar este comprobante a favor sobre la deuda más antigua';
         btnImpRow.textContent = '⚖️ Compensar';
@@ -54662,9 +62967,7 @@ function initApp() {
         const btnImpDebe = document.createElement('button');
         btnImpDebe.type = 'button';
         btnImpDebe.className = 'btn-edit-row';
-        btnImpDebe.style.padding = '0.14rem 0.45rem';
-        btnImpDebe.style.fontSize = '0.7rem';
-        btnImpDebe.style.width = 'auto';
+        styleDetInlineBtn(btnImpDebe);
         btnImpDebe.style.color = 'var(--success, #16a34a)';
         btnImpDebe.title = 'Compensar esta deuda con los comprobantes de proveedor / a favor más antiguos';
         btnImpDebe.textContent = '⚖️ Compensar';
@@ -54761,7 +63064,7 @@ function initApp() {
     if (tfoot) {
       tfoot.innerHTML = `
         <tr style="font-weight:800; background:rgba(183, 139, 30, 0.08);">
-          <td colspan="4">TOTALES DEL PERÍODO (${displayRows.length} COMPROBANTE/S)</td>
+          <td colspan="3">TOTALES DEL PERÍODO (${displayRows.length} COMPROBANTE/S)</td>
           <td class="num-col">$ ${formatArs(sumDebe)}</td>
           <td class="num-col" style="color:var(--success);">$ ${formatArs(sumHaber)}</td>
           <td class="num-col" style="color:var(--success);">$ ${formatArs(sumCancelado)}</td>
@@ -55081,10 +63384,28 @@ function initApp() {
 
     const titleStr = isHist
       ? 'DETALLE DE CUENTA CORRIENTE · VERSIÓN HISTÓRICA (IMPUTACIÓN DE PAGOS)'
-      : 'DETALLE DE CUENTA CORRIENTE · VERSIÓN ACTUAL (ADEUDADOS Y POR IMPUTAR)';
+      : 'DETALLE DE CUENTA CORRIENTE · VERSIÓN ACTUAL';
     const subTitleDesc = isHist
       ? 'Detalle cronológico de comprobantes y cómo se fueron imputando los pagos y créditos.'
-      : 'Comprobantes que quedan adeudados y comprobantes a favor pendientes por imputar.';
+      : 'Detalle de comprobantes pendientes en cuenta corriente.';
+
+    const cleanCtaCteObsForReport = (rawObs) => {
+      const parts = String(rawObs || '')
+        .split('·')
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .filter((p) => {
+          if (/^FACTURA\s+CARGA\s+R[ÁA]PIDA\b/i.test(p)) return false;
+          if (/^FACTURA\s+PROVEEDOR\b/i.test(p)) return false;
+          if (/^STOCK\s+ACTUALIZADO\s*:/i.test(p)) return false;
+          if (/^PRECIOS?\s+ACTUALIZADOS?\s*:/i.test(p)) return false;
+          if (/^TOTAL\s+CON\s+IVA\s+INCLUIDO$/i.test(p)) return false;
+          if (/^ARCHIVO\s*:/i.test(p)) return false;
+          if (/^\d+\s*ART\.\s*\([+\-]?\d+(?:[.,]\d+)?\s*U(?:NID)?\.?\)$/i.test(p)) return false;
+          return true;
+        });
+      return parts.join(' · ');
+    };
 
     const trsHtml = rows
       .map((r) => {
@@ -55106,12 +63427,12 @@ function initApp() {
         const impDetailHtml = r.imputacionTexto
           ? `<div style="font-size:7.2pt; color:#15803d; margin-top:2px;">${escapeHtml(r.imputacionTexto)}</div>`
           : '';
-        const obsDetailHtml = r.obs
-          ? `<div style="font-size:7pt; color:#475569; margin-top:1px;">${escapeHtml(r.obs)}</div>`
+        const cleanObs = cleanCtaCteObsForReport(r.obs);
+        const obsDetailHtml = cleanObs
+          ? `<div style="font-size:7pt; color:#475569; margin-top:1px;">${escapeHtml(cleanObs)}</div>`
           : '';
         return `<tr>
           <td>${escapeHtml(r.fechaAr)}</td>
-          <td>${escapeHtml(r.tipoComp)}</td>
           <td><strong>${escapeHtml(r.comprobante)}</strong>${obsDetailHtml}${impDetailHtml}</td>
           <td>${escapeHtml(estadoTxt)}</td>
           <td style="text-align:right;">${r.debe > 0 ? `$ ${formatArs(r.debe)}` : '—'}</td>
@@ -55128,6 +63449,12 @@ function initApp() {
       window.print();
       return;
     }
+
+    const brandHeader = String(
+      window.__ERP_BOOTSTRAP__?.fantasyName ||
+        window.__ERP_BOOTSTRAP__?.businessName ||
+        'CASA NUEVA SUPER'
+    ).toUpperCase();
 
     printWin.document.open();
     printWin.document.write(`<!DOCTYPE html>
@@ -55151,7 +63478,7 @@ function initApp() {
       <body>
         <div class="hdr">
           <div>
-            <h1>CASA NUEVA SUPER · ${escapeHtml(titleStr)}</h1>
+            <h1>${escapeHtml(brandHeader)} · ${escapeHtml(titleStr)}</h1>
             <div class="hdr-sub">${escapeHtml(subTitleDesc)}</div>
             <div>${escapeHtml(rangeLabel)}</div>
           </div>
@@ -55174,7 +63501,6 @@ function initApp() {
           <thead>
             <tr>
               <th>Fecha</th>
-              <th>Tipo</th>
               <th>N° Comprobante / Imputación</th>
               <th>Estado</th>
               <th style="text-align:right;">Debe ($)</th>
@@ -55184,10 +63510,10 @@ function initApp() {
               <th style="text-align:right;">Saldo Acum. ($)</th>
             </tr>
           </thead>
-          <tbody>${trsHtml || '<tr><td colspan="9" style="text-align:center; padding:12px;">Sin comprobantes para mostrar en este período.</td></tr>'}</tbody>
+          <tbody>${trsHtml || '<tr><td colspan="8" style="text-align:center; padding:12px;">Sin comprobantes para mostrar en este período.</td></tr>'}</tbody>
           <tfoot>
             <tr>
-              <td colspan="4">TOTALES (${rows.length} COMPROBANTE/S)</td>
+              <td colspan="3">TOTALES (${rows.length} COMPROBANTE/S)</td>
               <td style="text-align:right;">$ ${formatArs(sumDebe)}</td>
               <td style="text-align:right;">$ ${formatArs(sumHaber)}</td>
               <td style="text-align:right;">$ ${formatArs(sumCancelado)}</td>
@@ -55271,22 +63597,30 @@ function initApp() {
     sessionStorage.setItem(DISMISSED_VERSION_SESSION_KEY, CLIENT_APP_VERSION);
   } catch {}
 
-  function extractErpVersionNumber(ver) {
-    const m = String(ver || '').match(/v(\d+(?:\.\d+)?)/i);
-    return m ? parseFloat(m[1]) : 0;
+  function parseErpVersionParts(ver) {
+    const m = String(ver || '').match(/v(\d+)(?:\.(\d+))?/i);
+    if (!m) return null;
+    return [parseInt(m[1], 10) || 0, parseInt(m[2] || '0', 10) || 0];
+  }
+
+  function compareErpNumericVersions(verA, verB) {
+    const a = parseErpVersionParts(verA);
+    const b = parseErpVersionParts(verB);
+    if (!a || !b) return 0;
+    if (a[0] !== b[0]) return a[0] - b[0];
+    return a[1] - b[1];
   }
 
   function isVersionAlreadyAcknowledged(ver) {
     if (!ver) return true;
     if (ver === CLIENT_APP_VERSION) return true;
-    const clientNum = extractErpVersionNumber(CLIENT_APP_VERSION);
-    const targetNum = extractErpVersionNumber(ver);
-    if (clientNum > 0 && targetNum > 0 && targetNum <= clientNum) return true;
+    // Solo ignorar versiones numéricamente MENORES (evita avisos de downgrade);
+    // si major.minor coinciden pero cambia el SHA de deploy (-abc1234 -> -def5678), SÍ es una nueva versión real.
+    if (compareErpNumericVersions(ver, CLIENT_APP_VERSION) < 0) return true;
     try {
       const ackVer = localStorage.getItem(ACK_VERSION_STORAGE_KEY);
       if (ackVer === ver) return true;
-      const ackNum = extractErpVersionNumber(ackVer);
-      if (ackNum > 0 && targetNum > 0 && targetNum <= ackNum) return true;
+      if (ackVer && compareErpNumericVersions(ver, ackVer) < 0) return true;
       if (sessionStorage.getItem(DISMISSED_VERSION_SESSION_KEY) === ver) return true;
     } catch {}
     return false;
@@ -56095,17 +64429,26 @@ function initApp() {
     const efecCambInp = document.getElementById('central-edit-efec-cambio');
     const efecAperturaWrap = document.getElementById('central-edit-apertura-admin-wrap');
     const efecAperturaInp = document.getElementById('central-edit-efec-apertura');
+    const retirosAdminWrap = document.getElementById('central-edit-retiros-admin-wrap');
+    const retirosAdminInp = document.getElementById('central-edit-retiros');
     const otrosInp = document.getElementById('central-edit-otros-valores');
     const transfInp = document.getElementById('central-edit-transferencia');
     const obsInp = document.getElementById('central-edit-observacion');
 
     const isAdminEditor = isErpAdminUser(STATE.currentUser);
     const initEfecApertura = roundMoney(cierre.efectivoInicial ?? 0);
+    const initRetirosEfec = roundMoney((Number(cierre.retiros ?? cierre.retirosEfectivoTurno ?? 0) || 0) + (Number(cierre.egresos ?? 0) || 0));
     if (efecAperturaWrap) {
       efecAperturaWrap.hidden = !isAdminEditor;
     }
     if (efecAperturaInp) {
       efecAperturaInp.value = initEfecApertura.toFixed(2);
+    }
+    if (retirosAdminWrap) {
+      retirosAdminWrap.hidden = !isAdminEditor;
+    }
+    if (retirosAdminInp) {
+      retirosAdminInp.value = initRetirosEfec.toFixed(2);
     }
 
     const initEfecRend = roundMoney(cierre.efectivoRendicion ?? cierre.efectivo ?? 0);
@@ -56123,15 +64466,23 @@ function initApp() {
       return roundMoney(c?.efectivoInicial ?? 0);
     };
 
+    const getEffectiveRetirosEfec = (c) => {
+      if (isAdminEditor && retirosAdminInp && retirosAdminInp.value !== '') {
+        return roundMoney(Math.max(0, Number(retirosAdminInp.value) || 0));
+      }
+      return roundMoney((Number(c?.retiros ?? c?.retirosEfectivoTurno ?? 0) || 0) + (Number(c?.egresos ?? 0) || 0));
+    };
+
     const computeCierreExpectedCash = (c) => {
       if (!c) return 0;
       const efIni = getEffectiveEfecApertura(c);
       const origEfIni = roundMoney(c.efectivoInicial ?? 0);
-      if (Math.abs(efIni - origEfIni) > 0.009) {
+      const retEfec = getEffectiveRetirosEfec(c);
+      const origRetEfec = roundMoney((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+      if (Math.abs(efIni - origEfIni) > 0.009 || Math.abs(retEfec - origRetEfec) > 0.009) {
         const vBrutas = roundMoney(c.ventasBrutasEfectivo ?? c.ingresosEfectivoBruto ?? 0);
         const ncEfec = roundMoney(c.notasCreditoEfectivo ?? 0);
         const cobRec = roundMoney(c.cobranzasRecibosEfectivo ?? 0);
-        const retEfec = roundMoney((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
         return roundMoney(efIni + vBrutas + cobRec - ncEfec - retEfec);
       }
       if (typeof c.efectivoEsperadoFinal === 'number') return roundMoney(c.efectivoEsperadoFinal);
@@ -56140,7 +64491,6 @@ function initApp() {
       const ncEfec = roundMoney(c.notasCreditoEfectivo ?? 0);
       const vNetas = typeof c.ventasNetasEfectivo === 'number' ? roundMoney(c.ventasNetasEfectivo) : roundMoney(vBrutas - ncEfec);
       const cobRec = roundMoney(c.cobranzasRecibosEfectivo ?? 0);
-      const retEfec = roundMoney((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
       const calc = roundMoney(efIni + vNetas + cobRec - retEfec);
       if (calc !== 0) return calc;
       const efFis = roundMoney((Number(c.efectivoRendicion ?? c.efectivo) || 0) + (Number(c.efectivoCambio) || 0));
@@ -56273,7 +64623,7 @@ function initApp() {
         const vBrutasForm = roundMoney(c.ventasBrutasEfectivo ?? c.ingresosEfectivoBruto ?? 0);
         const cobRecForm = roundMoney(c.cobranzasRecibosEfectivo ?? 0);
         const ncEfecForm = roundMoney(c.notasCreditoEfectivo ?? 0);
-        const retEfecForm = roundMoney((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+        const retEfecForm = getEffectiveRetirosEfec(c);
         const ctaCteForm = roundMoney(c.totalCtaCte ?? 0);
         elBannerFormula.textContent = `Dinero Traspasado a Central ($ ${formatArs(efecRend)}) − Esperado a Traspasar ($ ${formatArs(efecEspTraspasoCentral)} = (+) Apertura $ ${formatArs(efIniForm)} + (+) Facturas A+B Efec. $ ${formatArs(vBrutasForm)} + (+) Recibos de Pago $ ${formatArs(cobRecForm)} − (-) Notas Créd. $ ${formatArs(ncEfecForm)} − (-) Retiros $ ${formatArs(retEfecForm)} − (-) Cambio Caja $ ${formatArs(efecCamb)})${ctaCteForm > 0 ? ` · Ventas Cta. Cte. (sin mov. de efectivo): $ ${formatArs(ctaCteForm)}` : ''}`;
         if (Math.abs(difEfec) < 0.01) {
@@ -56520,6 +64870,18 @@ function initApp() {
           }
         }
       }
+      if (isAdminEditor && retirosAdminInp && retirosAdminInp.value !== '') {
+        const editedRet = roundMoney(Math.max(0, Number(retirosAdminInp.value) || 0));
+        const prevRet = roundMoney((Number(c.retiros ?? c.retirosEfectivoTurno ?? 0) || 0) + (Number(c.egresos ?? 0) || 0));
+        if (Math.abs(editedRet - prevRet) >= 0.01) {
+          c.retirosAntesEdicionAdmin = prevRet;
+          c.retiros = editedRet;
+          c.retirosEfectivoTurno = editedRet;
+          c.egresos = 0;
+          c.retirosEditadosAdminAt = new Date().toISOString();
+          c.retirosEditadosAdminPor = STATE.currentUser?.username || 'admin';
+        }
+      }
       c.efectivoEsperadoFinal = efecEsp;
       c.efectivoEsperadoTraspasoCentral = roundMoney(efecEsp - efecCamb);
       c.diferenciaEfectivo = difEfec;
@@ -56542,7 +64904,7 @@ function initApp() {
       c.editadoPor = STATE.currentUser?.name || STATE.currentUser?.username || 'CAJA CENTRAL';
 
       const cajaIdKey = String(c.cajaId || '').toLowerCase();
-      if (['caja1', 'caja2', 'caja3'].includes(cajaIdKey) && STATE.efectivoInicialPorCaja) {
+      if (getAllPosCajaIds().includes(cajaIdKey) && STATE.efectivoInicialPorCaja) {
         STATE.efectivoInicialPorCaja[cajaIdKey] = efecCamb;
       }
 
@@ -56621,7 +64983,7 @@ function initApp() {
     if (!centralEditPlanillaState.bound) {
       centralEditPlanillaState.bound = true;
 
-      ['central-edit-efec-rendicion', 'central-edit-efec-cambio', 'central-edit-efec-apertura', 'central-edit-otros-valores', 'central-edit-transferencia'].forEach((id) => {
+      ['central-edit-efec-rendicion', 'central-edit-efec-cambio', 'central-edit-efec-apertura', 'central-edit-retiros', 'central-edit-otros-valores', 'central-edit-transferencia'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', () => {
           centralEditPlanillaState.recalcFn?.();
         });
@@ -56631,6 +64993,13 @@ function initApp() {
         const curC = centralEditPlanillaState.activeCierre;
         if (curC && typeof window.openAdminEditAperturaDialogForCierre === 'function') {
           window.openAdminEditAperturaDialogForCierre(curC);
+        }
+      });
+
+      document.getElementById('btn-central-open-retiros-modal')?.addEventListener('click', () => {
+        const curC = centralEditPlanillaState.activeCierre;
+        if (curC && typeof window.openCierreRetirosTurnoDialog === 'function') {
+          window.openCierreRetirosTurnoDialog(curC);
         }
       });
 
@@ -58678,6 +67047,21 @@ function initApp() {
     renderOpProveedorState();
   }
 
+  function normalizeOpMedioPago(raw) {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'transferencia' || clean.includes('transfer')) return 'Transferencia';
+    if (clean === 'combinado' || clean.includes('combinad')) return 'Pago Combinado';
+    return 'Efectivo';
+  }
+
+  function normalizeOpSearchText(raw) {
+    return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toUpperCase();
+  }
+
   function updateOrdenPagoGastoLiveKpis() {
     const catId = String(document.getElementById('op-gasto-categoria-select')?.value || '');
     const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId) || null;
@@ -58685,7 +67069,7 @@ function initApp() {
     const anioVal = String(document.getElementById('op-gasto-anio-select')?.value || new Date().getFullYear());
     const periodoYm = `${anioVal}-${mesVal}`;
     const monto = roundMoney(Math.max(0, Number(document.getElementById('op-gasto-monto-input')?.value) || 0));
-    const medio = String(document.getElementById('op-gasto-medio-pago')?.value || 'Efectivo');
+    const medio = normalizeOpMedioPago(document.getElementById('op-gasto-medio-pago')?.value);
 
     const elCat = document.getElementById('op-gasto-kpi-cat');
     const elCatSub = document.getElementById('op-gasto-kpi-cat-sub');
@@ -58719,14 +67103,15 @@ function initApp() {
     const tbody = document.getElementById('op-historial-tbody');
     if (!tbody) return;
 
-    const fTipo = String(document.getElementById('op-hist-filter-tipo')?.value || 'TODOS');
+    const fTipoRaw = String(document.getElementById('op-hist-filter-tipo')?.value || 'TODOS').trim().toUpperCase();
+    const fTipo = fTipoRaw === 'GASTOS' ? 'GASTO' : fTipoRaw;
     const fPer = String(document.getElementById('op-hist-filter-periodo')?.value || '');
     const fQ = String(document.getElementById('op-hist-filter-q')?.value || '').trim().toUpperCase();
 
     const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
     const filtered = ops.filter((op) => {
       if (!op) return false;
-      if (fTipo !== 'TODOS' && op.tipoOrden !== fTipo) return false;
+      if (fTipo !== 'TODOS' && String(op.tipoOrden || '').toUpperCase() !== fTipo) return false;
       if (fPer) {
         const opPer = op.tipoOrden === 'GASTO'
           ? String(op.periodoImputado || '')
@@ -58792,22 +67177,81 @@ function initApp() {
       .join('');
   }
 
+  function findTerceroForOpBeneficiario(beneficiarioText, explicitId = null) {
+    const list = (Array.isArray(STATE.clientes) ? STATE.clientes : []).filter(
+      (c) => c && !c.baja && !isSystemConfigClient(c)
+    );
+    const numId = Number(explicitId || 0);
+    if (numId > 0) {
+      const byId = list.find((c) => Number(c.id) === numId);
+      if (byId) return byId;
+    }
+    const normBen = normalizeOpSearchText(beneficiarioText || '');
+    if (!normBen) return null;
+    // 1) Coincidencia exacta
+    const exact = list.find((c) => normalizeOpSearchText(c.nombre || '') === normBen);
+    if (exact) return exact;
+    // 2) Coincidencia exacta por conjunto de palabras (ej: "JIMENA ROJO" <-> "ROJO, JIMENA")
+    const tokenize = (str) =>
+      normalizeOpSearchText(str)
+        .replace(/[,.;:/\-]+/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2);
+    const benTokens = tokenize(normBen);
+    if (benTokens.length >= 2) {
+      const tokenMatch = list.find((c) => {
+        const cTokens = tokenize(c.nombre || '');
+        if (cTokens.length !== benTokens.length) return false;
+        return benTokens.every((t) => cTokens.includes(t));
+      });
+      if (tokenMatch) return tokenMatch;
+    }
+    return null;
+  }
+
+  function updateOpGastoCtaCteHint() {
+    const hintEl = document.getElementById('op-gasto-ctacte-hint');
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (!hintEl || !benInp) return;
+    const raw = String(benInp.value || '').trim();
+    if (!raw) {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+      hintEl.hidden = true;
+      hintEl.textContent = '';
+      return;
+    }
+    const matched = findTerceroForOpBeneficiario(raw, ORDEN_PAGO_UI.selectedGastoTerceroId);
+    if (matched) {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = Number(matched.id);
+      hintEl.hidden = false;
+      hintEl.style.color = '#15803d';
+      hintEl.textContent = `📒 Imputa en Cuenta Corriente: #${matched.codigo || matched.id} · ${matched.nombre}`;
+    } else {
+      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+      hintEl.hidden = false;
+      hintEl.style.color = 'var(--text-secondary)';
+      hintEl.textContent = 'ℹ️ Entidad externa (se registra en Caja Central / Bancos sin Cuenta Corriente)';
+    }
+  }
+
   let _reconcilingOpsIntoCtaCte = false;
   async function reconcileLocalOrdenesPagoIntoCtaCte() {
     if (_reconcilingOpsIntoCtaCte) return;
     const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
-    const mercOps = ops.filter((o) => o && o.tipoOrden === 'COMPRA_MERCADERIA' && roundMoney(o.importe) > 0);
-    if (mercOps.length === 0) return;
+    const candidateOps = ops.filter(
+      (o) => o && (o.tipoOrden === 'COMPRA_MERCADERIA' || o.tipoOrden === 'GASTO') && roundMoney(o.importe) > 0
+    );
+    if (candidateOps.length === 0) return;
 
     _reconcilingOpsIntoCtaCte = true;
+    let updatedAnyOp = false;
     try {
       await loadClientesDatabase();
-      for (const op of [...mercOps].reverse()) {
-        let prov = (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId));
-        if (!prov && op.proveedorNombre) {
-          const targetNom = String(op.proveedorNombre).trim().toUpperCase();
-          prov = (STATE.clientes || []).find((c) => c && String(c.nombre || '').trim().toUpperCase() === targetNom);
-        }
+      for (const op of [...candidateOps].reverse()) {
+        const prov =
+          op.tipoOrden === 'COMPRA_MERCADERIA'
+            ? findTerceroForOpBeneficiario(op.proveedorNombre, op.proveedorId)
+            : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, op.proveedorId);
         if (!prov) continue;
 
         const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
@@ -58816,36 +67260,177 @@ function initApp() {
         const existingMovs = STATE.movimientosPorCliente?.[String(prov.id)] || [];
         const alreadyInCtaCte = existingMovs.some((m) => {
           if (!m) return false;
+          if (op.ctacteMovId && Number(m.id) === Number(op.ctacteMovId)) return true;
           const compStr = String(m.comprobante || m.n || '').toUpperCase();
           return compStr.includes(cleanNro) && Number(m.dh) === 1;
         });
 
         if (!alreadyInCtaCte) {
+          const isGastoOp = op.tipoOrden === 'GASTO';
           const savedMov = await imputarMovimientoEnCuentaCorrienteTercero({
             terceroObj: prov,
             fechaIso: op.fechaIso || getTodayIsoLocal(),
-            tipoComp: 'ORDEN DE PAGO (COMPRA MERCADERÍA)',
+            tipoComp: isGastoOp
+              ? `ORDEN DE PAGO · GASTO (${op.categoriaNombre || 'GASTO'})`
+              : 'ORDEN DE PAGO (COMPRA MERCADERÍA)',
             numeroComp: op.numero || cleanNro,
             dh: 1,
             importe: roundMoney(op.importe),
-            obs: `CAJA CENTRAL · ${op.concepto || op.observacion || 'COMPRA DE MERCADERÍA'}`,
+            obs: `CAJA CENTRAL · ${op.concepto || op.observacion || (isGastoOp ? 'GASTO OPERATIVO' : 'COMPRA DE MERCADERÍA')}`,
             origen: 'COMPRA',
-            imputaciones: op.imputacionesDetalle || []
+            imputaciones: op.imputacionesDetalle || [],
+            silentAlert: true
           });
-          if (savedMov && savedMov.id) {
+          if (savedMov && savedMov._persistedToServer && savedMov.id) {
+            op.proveedorId = Number(prov.id);
+            op.proveedorNombre = String(prov.nombre || '').toUpperCase();
             op.ctacteMovId = Number(savedMov.id);
+            updatedAnyOp = true;
           }
         }
+      }
+      if (updatedAnyOp) {
+        saveFondosState(true);
       }
     } finally {
       _reconcilingOpsIntoCtaCte = false;
     }
   }
 
+  async function loadOpAsistenciaEmployeesOnce() {
+    if (ORDEN_PAGO_UI.asistenciaEmployeesLoaded || ORDEN_PAGO_UI.asistenciaEmployeesLoading) return;
+    ORDEN_PAGO_UI.asistenciaEmployeesLoading = true;
+    try {
+      const res = await fetch('/sistema/api/asistencia.php', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.employees)) {
+          ORDEN_PAGO_UI.asistenciaEmployees = data.employees;
+        }
+      }
+    } catch {}
+    ORDEN_PAGO_UI.asistenciaEmployeesLoaded = true;
+    ORDEN_PAGO_UI.asistenciaEmployeesLoading = false;
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (benInp && document.activeElement === benInp) {
+      renderOpGastoBeneficiarioSuggestions(true);
+    }
+  }
+
+  function buildOpGastoBeneficiarioCandidates() {
+    const seen = new Map();
+    const addCandidate = (nombreRaw, role, roleClass, meta, priority, extraHay, clientId = null) => {
+      const nombre = String(nombreRaw || '').trim();
+      const key = normalizeOpSearchText(nombre);
+      if (!key) return;
+      const existing = seen.get(key);
+      if (existing && existing.priority <= priority) return;
+      seen.set(key, {
+        nombre,
+        clientId: clientId ? Number(clientId) : null,
+        role,
+        roleClass,
+        meta: String(meta || '').trim(),
+        priority,
+        searchHay: normalizeOpSearchText(`${nombre} ${extraHay || ''} ${meta || ''} ${role}`)
+      });
+    };
+
+    const clientes = Array.isArray(STATE.clientes) ? STATE.clientes : [];
+    clientes.forEach((c) => {
+      if (!c || c.baja || isSystemConfigClient(c)) return;
+      const doc = c.nroDoc || c.cuit || '';
+      const metaParts = [];
+      if (c.codigo || c.id) metaParts.push(`Cód. #${c.codigo || c.id}`);
+      if (doc) metaParts.push(`CUIT/DNI: ${doc}`);
+      if (c.esProveedor) {
+        addCandidate(c.nombre, 'PROVEEDOR', 'pos-autocomplete-role--prov', metaParts.join(' · '), 1, `${c.codigo || ''} ${doc}`, c.id);
+      } else {
+        addCandidate(c.nombre, 'CLIENTE', 'pos-autocomplete-role--cli', metaParts.join(' · '), 3, `${c.codigo || ''} ${doc}`, c.id);
+      }
+    });
+
+    const empleados = Array.isArray(ORDEN_PAGO_UI.asistenciaEmployees) ? ORDEN_PAGO_UI.asistenciaEmployees : [];
+    empleados.forEach((e) => {
+      if (!e || e.active === false) return;
+      const p = e.profile || {};
+      const nombre = String(p.nombreCompleto || e.username || e.email || '').trim();
+      if (!nombre) return;
+      const metaParts = [];
+      if (p.dni || p.cuil) metaParts.push(`DNI/CUIL: ${p.dni || p.cuil}`);
+      if (p.puesto) metaParts.push(p.puesto);
+      addCandidate(nombre, 'EMPLEADO', 'pos-autocomplete-role--emp', metaParts.join(' · ') || 'Personal activo', 2, `${p.dni || ''} ${p.cuil || ''} ${p.puesto || ''}`);
+    });
+
+    const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
+    ops.forEach((o) => {
+      if (!o) return;
+      if (o.beneficiario) {
+        addCandidate(o.beneficiario, 'HISTORIAL', '', o.categoriaNombre ? `Último gasto: ${o.categoriaNombre}` : 'Destinatario previo OP', 4, o.categoriaNombre || '');
+      }
+      if (o.proveedorNombre) {
+        addCandidate(o.proveedorNombre, 'PROVEEDOR', 'pos-autocomplete-role--prov', o.proveedorDoc ? `CUIT: ${o.proveedorDoc}` : 'Destinatario previo OP', 4, o.proveedorDoc || '');
+      }
+    });
+
+    const movs = Array.isArray(FONDOS_STATE.movimientosCaja) ? FONDOS_STATE.movimientosCaja : [];
+    movs.slice(0, 200).forEach((m) => {
+      if (!m || !m.destinatario) return;
+      addCandidate(m.destinatario, 'HISTORIAL', '', 'Destinatario previo Caja', 5, '');
+    });
+
+    return Array.from(seen.values()).sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+    });
+  }
+
+  function renderOpGastoBeneficiarioSuggestions(forceOpen = false) {
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    const benSug = document.getElementById('op-gasto-beneficiario-suggestions');
+    if (!benInp || !benSug) return;
+
+    const q = normalizeOpSearchText(benInp.value || '');
+    if (!q && !forceOpen) {
+      benSug.hidden = true;
+      ORDEN_PAGO_UI.gastoBenMatches = [];
+      ORDEN_PAGO_UI.gastoBenHighlight = -1;
+      return;
+    }
+
+    const candidates = buildOpGastoBeneficiarioCandidates();
+    const matches = (q
+      ? candidates.filter((c) => c.searchHay.includes(q))
+      : candidates
+    ).slice(0, 25);
+
+    ORDEN_PAGO_UI.gastoBenMatches = matches;
+    ORDEN_PAGO_UI.gastoBenHighlight = matches.length > 0 ? 0 : -1;
+
+    if (matches.length === 0) {
+      benSug.hidden = true;
+      return;
+    }
+
+    benSug.innerHTML = matches
+      .map(
+        (c, idx) => `<div class="pos-autocomplete-item${idx === 0 ? ' is-highlighted' : ''}" data-op-ben-idx="${idx}">
+          <div class="pos-autocomplete-item-row">
+            <strong>${escapeHtml(c.nombre)}</strong>
+            <span class="pos-autocomplete-role ${escapeHtml(c.roleClass)}">${escapeHtml(c.role)}</span>
+          </div>
+          ${c.meta ? `<span style="font-size:0.76rem; color:var(--text-secondary);">${escapeHtml(c.meta)}</span>` : ''}
+        </div>`
+      )
+      .join('');
+    benSug.hidden = false;
+  }
+
   window.initOrRefreshFondosOrdenPagoSection = function () {
     loadFondosLocalState();
     updateOrdenPagoHeaderStatus();
     populateGastosCategorySelectors();
+    loadOpAsistenciaEmployeesOnce();
 
     // Inicializar selectores de fecha y mes imputado por defecto
     const now = new Date();
@@ -58885,6 +67470,10 @@ function initApp() {
       if (ORDEN_PAGO_UI.selectedProveedor) {
         renderOpProveedorState();
       }
+      const benInp = document.getElementById('op-gasto-beneficiario');
+      if (benInp && document.activeElement === benInp) {
+        renderOpGastoBeneficiarioSuggestions(true);
+      }
     });
 
     // Poblar bancos de transferencia
@@ -58919,23 +67508,25 @@ function initApp() {
         }
       });
 
-      // Buscador predictivo de proveedores
+      // Buscador predictivo de proveedores (Compra de Mercadería)
       const provSearch = document.getElementById('op-prov-search');
       const provSug = document.getElementById('op-prov-suggestions');
-      provSearch?.addEventListener('input', () => {
-        const q = String(provSearch.value || '').trim().toUpperCase();
-        if (!provSug) return;
-        if (!q) {
+      const renderOpProvSuggestions = (forceOpen = false) => {
+        if (!provSearch || !provSug) return;
+        const q = normalizeOpSearchText(provSearch.value || '');
+        if (!q && !forceOpen) {
           provSug.hidden = true;
           return;
         }
         const matches = (Array.isArray(STATE.clientes) ? STATE.clientes : [])
           .filter((c) => {
             if (!c || c.baja || !c.esProveedor || isSystemConfigClient(c)) return false;
-            const hay = `${c.nombre || ''} ${c.codigo || ''} ${c.nroDoc || ''} ${c.cuit || ''}`.toUpperCase();
+            if (!q) return true;
+            const hay = normalizeOpSearchText(`${c.nombre || ''} ${c.codigo || ''} ${c.nroDoc || ''} ${c.cuit || ''}`);
             return hay.includes(q);
           })
-          .slice(0, 20);
+          .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
+          .slice(0, 25);
         if (matches.length === 0) {
           provSug.hidden = true;
           return;
@@ -58943,20 +67534,102 @@ function initApp() {
         provSug.innerHTML = matches
           .map(
             (p) => `<div class="pos-autocomplete-item" data-op-prov-id="${escapeHtml(String(p.id))}">
-              <strong>${escapeHtml(p.nombre)}</strong>
+              <div class="pos-autocomplete-item-row">
+                <strong>${escapeHtml(p.nombre)}</strong>
+                <span class="pos-autocomplete-role pos-autocomplete-role--prov">PROVEEDOR</span>
+              </div>
               <span style="font-size:0.76rem; color:var(--text-secondary);">Cód. #${escapeHtml(String(p.codigo || p.id))} · CUIT: ${escapeHtml(p.nroDoc || p.cuit || 'S/D')}</span>
             </div>`
           )
           .join('');
         provSug.hidden = false;
-      });
+      };
+      provSearch?.addEventListener('input', () => renderOpProvSuggestions(false));
+      provSearch?.addEventListener('focus', () => renderOpProvSuggestions(true));
 
-      provSug?.addEventListener('click', (e) => {
+      const handleOpProvPick = (e) => {
         const item = e.target.closest('[data-op-prov-id]');
         if (!item) return;
+        e.preventDefault();
         const id = Number(item.getAttribute('data-op-prov-id'));
         const prov = (STATE.clientes || []).find((c) => Number(c.id) === id);
         if (prov) selectOpProveedor(prov);
+      };
+      provSug?.addEventListener('mousedown', handleOpProvPick);
+      provSug?.addEventListener('click', handleOpProvPick);
+
+      // Buscador predictivo de Beneficiario / Entidad / Destinatario (OP Gastos)
+      const benInp = document.getElementById('op-gasto-beneficiario');
+      const benSug = document.getElementById('op-gasto-beneficiario-suggestions');
+      const pickOpBeneficiarioByIdx = (idx) => {
+        const matches = Array.isArray(ORDEN_PAGO_UI.gastoBenMatches) ? ORDEN_PAGO_UI.gastoBenMatches : [];
+        const picked = matches[idx];
+        if (!picked || !benInp) return;
+        benInp.value = picked.nombre;
+        ORDEN_PAGO_UI.selectedGastoTerceroId = picked.clientId ? Number(picked.clientId) : null;
+        if (benSug) benSug.hidden = true;
+        updateOpGastoCtaCteHint();
+      };
+      benInp?.addEventListener('focus', () => {
+        if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
+          loadClientesDatabase().then(() => {
+            if (document.activeElement === benInp) renderOpGastoBeneficiarioSuggestions(true);
+            updateOpGastoCtaCteHint();
+          });
+        }
+        renderOpGastoBeneficiarioSuggestions(true);
+      });
+      benInp?.addEventListener('input', () => {
+        ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+        renderOpGastoBeneficiarioSuggestions(true);
+        updateOpGastoCtaCteHint();
+      });
+      benInp?.addEventListener('keydown', (e) => {
+        if (!benSug || benSug.hidden) return;
+        const matches = Array.isArray(ORDEN_PAGO_UI.gastoBenMatches) ? ORDEN_PAGO_UI.gastoBenMatches : [];
+        if (matches.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          ORDEN_PAGO_UI.gastoBenHighlight = ((ORDEN_PAGO_UI.gastoBenHighlight ?? -1) + 1) % matches.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          ORDEN_PAGO_UI.gastoBenHighlight = ((ORDEN_PAGO_UI.gastoBenHighlight ?? 0) - 1 + matches.length) % matches.length;
+        } else if (e.key === 'Enter') {
+          const idx = ORDEN_PAGO_UI.gastoBenHighlight ?? -1;
+          if (idx >= 0 && idx < matches.length) {
+            e.preventDefault();
+            pickOpBeneficiarioByIdx(idx);
+          }
+          return;
+        } else if (e.key === 'Escape') {
+          benSug.hidden = true;
+          return;
+        } else {
+          return;
+        }
+        const items = benSug.querySelectorAll('[data-op-ben-idx]');
+        items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ORDEN_PAGO_UI.gastoBenHighlight));
+        const activeEl = items[ORDEN_PAGO_UI.gastoBenHighlight];
+        if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+          activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      });
+      const handleOpBenPick = (e) => {
+        const item = e.target.closest('[data-op-ben-idx]');
+        if (!item) return;
+        e.preventDefault();
+        pickOpBeneficiarioByIdx(Number(item.getAttribute('data-op-ben-idx')));
+      };
+      benSug?.addEventListener('mousedown', handleOpBenPick);
+      benSug?.addEventListener('click', handleOpBenPick);
+
+      document.addEventListener('click', (e) => {
+        if (provSug && !provSug.hidden && e.target !== provSearch && !provSug.contains(e.target)) {
+          provSug.hidden = true;
+        }
+        if (benSug && !benSug.hidden && e.target !== benInp && !benSug.contains(e.target)) {
+          benSug.hidden = true;
+        }
       });
 
       document.getElementById('op-prov-quick-select')?.addEventListener('change', (e) => {
@@ -59005,7 +67678,7 @@ function initApp() {
       // Medio de pago en Compra de Mercadería
       const provMedioSel = document.getElementById('op-prov-medio-pago');
       provMedioSel?.addEventListener('change', () => {
-        const val = String(provMedioSel.value || 'Efectivo');
+        const val = normalizeOpMedioPago(provMedioSel.value);
         const bancoWrap = document.getElementById('op-prov-banco-wrap');
         const combWrap = document.getElementById('op-prov-combinado-wrap');
         if (bancoWrap) bancoWrap.hidden = val !== 'Transferencia' && val !== 'Pago Combinado';
@@ -59026,7 +67699,7 @@ function initApp() {
           return;
         }
 
-        const medioPago = String(document.getElementById('op-prov-medio-pago')?.value || 'Efectivo');
+        const medioPago = normalizeOpMedioPago(document.getElementById('op-prov-medio-pago')?.value);
         const obsUser = String(document.getElementById('op-prov-obs-input')?.value || '').trim().toUpperCase();
         let impEfectivo = montoTotal;
         let impBanco = 0;
@@ -59167,7 +67840,7 @@ function initApp() {
       ['op-gasto-categoria-select', 'op-gasto-mes-select', 'op-gasto-anio-select', 'op-gasto-medio-pago'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', () => {
           if (id === 'op-gasto-medio-pago') {
-            const medio = String(document.getElementById('op-gasto-medio-pago')?.value || 'Efectivo');
+            const medio = normalizeOpMedioPago(document.getElementById('op-gasto-medio-pago')?.value);
             const bWrap = document.getElementById('op-gasto-banco-wrap');
             if (bWrap) bWrap.hidden = medio !== 'Transferencia';
           }
@@ -59181,7 +67854,8 @@ function initApp() {
       });
 
       // Confirmar Orden de Pago por Gasto Operativo
-      document.getElementById('btn-op-confirmar-gasto')?.addEventListener('click', () => {
+      document.getElementById('btn-op-confirmar-gasto')?.addEventListener('click', async () => {
+        if (ORDEN_PAGO_UI.isSubmitting) return;
         const catId = String(document.getElementById('op-gasto-categoria-select')?.value || '');
         const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
         if (!catObj) {
@@ -59201,7 +67875,7 @@ function initApp() {
         const fechaIso = String(document.getElementById('op-gasto-fecha-pago')?.value || getTodayIsoLocal());
         const beneficiario = String(document.getElementById('op-gasto-beneficiario')?.value || '').trim().toUpperCase();
         const comprobanteRef = String(document.getElementById('op-gasto-comprobante-ref')?.value || '').trim().toUpperCase();
-        const medioPago = String(document.getElementById('op-gasto-medio-pago')?.value || 'Efectivo');
+        const medioPago = normalizeOpMedioPago(document.getElementById('op-gasto-medio-pago')?.value);
         const obsUser = String(document.getElementById('op-gasto-obs-input')?.value || '').trim().toUpperCase();
 
         const numeroOp = getNextOrdenPagoNumber();
@@ -59215,77 +67889,110 @@ function initApp() {
         const conceptoFinal = `GASTO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
         const movCajaId = `CAJA-GASTO-${Date.now()}`;
 
-        if (medioPago === 'Efectivo') {
-          FONDOS_STATE.movimientosCaja.unshift({
-            id: movCajaId,
-            fechaIso,
-            fechaHora,
-            tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
-            imputacion: 'GASTO',
-            categoriaGastoId: catObj.id,
-            categoriaGastoNombre: catObj.nombre,
-            periodoImputado,
-            comprobante: numeroOp,
-            destinatario: beneficiario || catObj.nombre,
-            concepto: conceptoFinal,
-            ingreso: 0,
-            egreso: monto,
-            usuario,
-            createdAt: now.toISOString()
-          });
-        } else {
-          const bancoId = String(document.getElementById('op-gasto-banco-select')?.value || '');
-          const cta = FONDOS_STATE.cuentasBancarias.find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
-          if (cta) {
-            FONDOS_STATE.movimientosBancarios.unshift({
-              id: `MOV-GASTO-${Date.now()}`,
-              cuentaId: cta.id,
+        ORDEN_PAGO_UI.isSubmitting = true;
+        try {
+          await loadClientesDatabase();
+          const matchedTercero = findTerceroForOpBeneficiario(
+            beneficiario,
+            ORDEN_PAGO_UI.selectedGastoTerceroId
+          );
+
+          // 1. Si el beneficiario está registrado en Clientes/Proveedores, imputar SIEMPRE en su Cuenta Corriente
+          let savedCtaMov = null;
+          if (matchedTercero) {
+            savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
+              terceroObj: matchedTercero,
               fechaIso,
-              tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
-              concepto: `${numeroOp} · ${conceptoFinal}`,
-              comprobante: numeroOp,
-              tercero: beneficiario || catObj.nombre,
-              debe: 0,
-              haber: monto,
-              conciliado: false,
-              createdAt: now.toISOString()
+              tipoComp: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              numeroComp: numeroOp,
+              dh: 1,
+              importe: monto,
+              obs: `CAJA CENTRAL · ${conceptoFinal}`,
+              origen: 'COMPRA',
+              imputaciones: []
             });
           }
+
+          if (medioPago === 'Efectivo') {
+            FONDOS_STATE.movimientosCaja.unshift({
+              id: movCajaId,
+              fechaIso,
+              fechaHora,
+              tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              imputacion: 'GASTO',
+              categoriaGastoId: catObj.id,
+              categoriaGastoNombre: catObj.nombre,
+              periodoImputado,
+              comprobante: numeroOp,
+              destinatario: beneficiario || catObj.nombre,
+              concepto: conceptoFinal,
+              ingreso: 0,
+              egreso: monto,
+              usuario,
+              createdAt: now.toISOString()
+            });
+          } else {
+            const bancoId = String(document.getElementById('op-gasto-banco-select')?.value || '');
+            const cta = FONDOS_STATE.cuentasBancarias.find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
+            if (cta) {
+              FONDOS_STATE.movimientosBancarios.unshift({
+                id: `MOV-GASTO-${Date.now()}`,
+                cuentaId: cta.id,
+                fechaIso,
+                tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+                concepto: `${numeroOp} · ${conceptoFinal}`,
+                comprobante: numeroOp,
+                tercero: beneficiario || catObj.nombre,
+                debe: 0,
+                haber: monto,
+                conciliado: false,
+                createdAt: now.toISOString()
+              });
+            }
+          }
+
+          const opRecord = {
+            id: `OP-GASTO-${Date.now()}`,
+            movCajaId,
+            ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
+            proveedorId: matchedTercero ? Number(matchedTercero.id) : 0,
+            proveedorNombre: matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '',
+            proveedorDoc: matchedTercero ? String(matchedTercero.nroDoc || matchedTercero.cuit || '') : '',
+            numero: numeroOp,
+            fechaIso,
+            fechaHora,
+            tipoOrden: 'GASTO',
+            categoriaId: catObj.id,
+            categoriaNombre: catObj.nombre,
+            periodoImputado,
+            beneficiario: beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : ''),
+            comprobanteRef,
+            medioPago,
+            importe: monto,
+            concepto: conceptoFinal,
+            observacion: obsUser,
+            usuario,
+            createdAt: now.toISOString()
+          };
+
+          FONDOS_STATE.ordenesPago.unshift(opRecord);
+          saveFondosState(true);
+
+          // Limpiar importe y campos opcionales
+          ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+          ['op-gasto-monto-input', 'op-gasto-beneficiario', 'op-gasto-comprobante-ref', 'op-gasto-obs-input'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+          updateOpGastoCtaCteHint();
+
+          updateOrdenPagoHeaderStatus();
+          updateOrdenPagoGastoLiveKpis();
+          renderOrdenPagoHistorialTable();
+          printOrdenPagoVoucher(opRecord);
+        } finally {
+          ORDEN_PAGO_UI.isSubmitting = false;
         }
-
-        const opRecord = {
-          id: `OP-GASTO-${Date.now()}`,
-          movCajaId,
-          numero: numeroOp,
-          fechaIso,
-          fechaHora,
-          tipoOrden: 'GASTO',
-          categoriaId: catObj.id,
-          categoriaNombre: catObj.nombre,
-          periodoImputado,
-          beneficiario,
-          comprobanteRef,
-          medioPago,
-          importe: monto,
-          concepto: conceptoFinal,
-          observacion: obsUser,
-          usuario,
-          createdAt: now.toISOString()
-        };
-
-        FONDOS_STATE.ordenesPago.unshift(opRecord);
-        saveFondosState(true);
-
-        // Limpiar importe y campos opcionales
-        ['op-gasto-monto-input', 'op-gasto-beneficiario', 'op-gasto-comprobante-ref', 'op-gasto-obs-input'].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.value = '';
-        });
-
-        updateOrdenPagoHeaderStatus();
-        updateOrdenPagoGastoLiveKpis();
-        renderOrdenPagoHistorialTable();
-        printOrdenPagoVoucher(opRecord);
       });
 
       // Filtros e interacciones del Historial de Órdenes de Pago
@@ -59320,9 +68027,13 @@ function initApp() {
             );
             if (bMovIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bMovIdx, 1);
 
-            // Si era Orden de Pago de Compra de Mercadería, anular también el movimiento en Cuenta Corriente del Proveedor
-            if (op.tipoOrden === 'COMPRA_MERCADERIA' && op.proveedorId) {
-              const cid = Number(op.proveedorId);
+            // Si la Orden de Pago (Compra de Mercadería o Gasto) estaba vinculada a Cuenta Corriente, anularla también allí
+            const linkedTercero =
+              op.proveedorId
+                ? (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId))
+                : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, 0);
+            if (linkedTercero && linkedTercero.id) {
+              const cid = Number(linkedTercero.id);
               const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
               const movsList = STATE.movimientosPorCliente?.[String(cid)] || [];
               const targetMov = movsList.find((m) => {
@@ -59662,7 +68373,7 @@ function initApp() {
     );
   }
 
-  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones }) {
+  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, silentAlert = false }) {
     if (!terceroObj || !(importe > 0)) return null;
     await loadClientesDatabase();
     const cid = Number(terceroObj.id);
@@ -59692,56 +68403,73 @@ function initApp() {
         })).filter((it) => it.movId > 0 && it.amount > 0)
       : [];
 
-    let savedMov = null;
-    try {
-      const res = await fetch('api/clientes.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'add_ctacte_movement',
-          clienteId: cid,
-          esProveedor: Boolean(cli.esProveedor),
-          movement: {
-            cId: cid,
-            imp: monto,
-            dh: dhVal,
-            tc: isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1),
-            tcn: tipoStr,
-            tca: tcaVal,
-            l: 'X',
-            n: cleanNro,
-            f: fechaAr,
-            fi: fechaIso,
-            v: fechaAr,
-            obs: obs || '',
-            origen: origenVal,
-            imputaciones: imputacionesPayload
-          }
-        })
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json && json.ok) {
-        if (json.client) {
-          const normCli = normalizeClientRecord(json.client, STATE.clientesCatalogs);
-          Object.assign(cli, normCli);
-        }
-        const cliKey = String(cid);
-        if (Array.isArray(json.movimientos)) {
-          STATE.movimientosPorCliente[cliKey] = json.movimientos.map(normalizeMovimientoRecord);
-          ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
-        } else if (json.movement) {
-          if (!Array.isArray(STATE.movimientosPorCliente[cliKey])) {
-            STATE.movimientosPorCliente[cliKey] = [];
-          }
-          savedMov = normalizeMovimientoRecord(json.movement);
-          STATE.movimientosPorCliente[cliKey].push(savedMov);
-          ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
-        }
-        if (json.movement) {
-          savedMov = normalizeMovimientoRecord(json.movement);
-        }
+    const reqBody = JSON.stringify({
+      action: 'add_ctacte_movement',
+      clienteId: cid,
+      esProveedor: Boolean(cli.esProveedor),
+      movement: {
+        cId: cid,
+        imp: monto,
+        dh: dhVal,
+        tc: isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1),
+        tcn: tipoStr,
+        tca: tcaVal,
+        l: 'X',
+        n: cleanNro,
+        f: fechaAr,
+        fi: fechaIso,
+        v: fechaAr,
+        obs: obs || '',
+        origen: origenVal,
+        imputaciones: imputacionesPayload
       }
-    } catch {}
+    });
+
+    let savedMov = null;
+    let persistedToServer = false;
+    for (let attempt = 0; attempt < 2 && !persistedToServer; attempt++) {
+      try {
+        const res = await fetch('api/clientes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: reqBody
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok) {
+          persistedToServer = true;
+          if (json.client) {
+            const normCli = normalizeClientRecord(json.client, STATE.clientesCatalogs);
+            Object.assign(cli, normCli);
+          }
+          const cliKey = String(cid);
+          if (Array.isArray(json.movimientos)) {
+            STATE.movimientosPorCliente[cliKey] = json.movimientos.map(normalizeMovimientoRecord);
+            ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
+          } else if (json.movement) {
+            if (!Array.isArray(STATE.movimientosPorCliente[cliKey])) {
+              STATE.movimientosPorCliente[cliKey] = [];
+            }
+            savedMov = normalizeMovimientoRecord(json.movement);
+            STATE.movimientosPorCliente[cliKey].push(savedMov);
+            ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[cliKey]);
+          }
+          if (json.movement) {
+            savedMov = normalizeMovimientoRecord(json.movement);
+          }
+        }
+      } catch {}
+    }
+
+    if (persistedToServer) {
+      if (savedMov) savedMov._persistedToServer = true;
+      if (typeof updateClientesKpis === 'function') updateClientesKpis();
+      if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+      if (typeof renderDetalleCtaCteView === 'function') renderDetalleCtaCteView();
+    } else if (!silentAlert) {
+      window.alert(
+        `⚠️ Atención: el comprobante ${numeroComp || cleanNro} no pudo grabarse en la Cuenta Corriente de ${cli.nombre} en el servidor. Verificá la conexión y volvé a abrir Orden de Pago para sincronizarlo automáticamente.`
+      );
+    }
 
     // Fallback local si hubo corte momentáneo de red
     if (!savedMov) {
@@ -63844,30 +72572,11 @@ function initApp() {
       return;
     }
 
-    const tokens = q.split(/\s+/).filter(Boolean);
     const provId = Number(ppState.selectedProvId) || 0;
-    const matches = [];
-    for (const art of (STATE.articulos || [])) {
-      if (!art || art.bl === 1) continue;
-      const codeStr = String(art.c || '').toLowerCase();
-      const nameStr = String(art.n || '').toLowerCase();
-      const cfStr = String(art.cf || '').toLowerCase();
-      const marcaStr = String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '').toLowerCase();
-      const bcStr = Array.isArray(art.bc) ? art.bc.map((b) => String(b.c || '').toLowerCase()).join(' ') : '';
-      const prCfStr = Array.isArray(art.pr) ? art.pr.map((p) => String(p.cf || '').toLowerCase()).join(' ') : '';
-      const hay = `${codeStr} ${nameStr} ${cfStr} ${marcaStr} ${bcStr} ${prCfStr}`;
-      let ok = true;
-      for (const tk of tokens) {
-        if (!hay.includes(tk)) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        matches.push(art);
-        if (matches.length >= 18) break;
-      }
-    }
+    const matches = searchRankedActiveArticles(q, {
+      limit: 18,
+      extraHaystackFn: (art) => String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '')
+    });
 
     dropdown.textContent = '';
     if (matches.length === 0) {
@@ -65010,17 +73719,124 @@ function initApp() {
     const FCR_STATE = {
       selectedProv: null,
       nroMode: 'con', // 'con' = XXXX-XXXXXXXX | 'sin' = S/N
+      cargaMode: 'completo', // 'completo' = Stock y Precios | 'solo_stock' = Solo Stock
       dropdownResults: [],
       activeDropdownIndex: -1,
       awaitingNewProveedor: false,
       submitting: false,
       editingMov: null, // { clientId, movId, originalMov, provNombre }
-      invoiceArticles: [], // [{ artId, art, ingreso, isAssigned }]
+      invoiceArticles: [], // [{ artId, art, ingreso, isAssigned, renglonNro }]
       artDropdownResults: [],
       activeArtDropdownIndex: -1,
-      histPage: 1
+      histPage: 1,
+      activeDraftId: null,
+      activeDraftSavedAtLabel: '',
+      drafts: [],
+      draftsSyncing: false
     };
     const FCR_HIST_PAGE_SIZE = 10;
+
+    function isFcrSoloStockMode() {
+      return FCR_STATE.cargaMode === 'solo_stock';
+    }
+
+    function ensureFcrItemRenglonNumbers(itemsList) {
+      const list = Array.isArray(itemsList) ? itemsList : FCR_STATE.invoiceArticles || [];
+      if (list.length === 0) return 0;
+      let maxNro = 0;
+      list.forEach((it) => {
+        const n = Number(it && it.renglonNro);
+        if (Number.isInteger(n) && n > maxNro) maxNro = n;
+      });
+      // Los ítems más recientes están al principio (unshift), así que asignamos de atrás hacia adelante a los que no tengan número
+      for (let i = list.length - 1; i >= 0; i--) {
+        const it = list[i];
+        if (!it) continue;
+        if (!Number.isInteger(Number(it.renglonNro)) || Number(it.renglonNro) <= 0) {
+          maxNro += 1;
+          it.renglonNro = maxNro;
+        }
+      }
+      return maxNro;
+    }
+
+    function getNextFcrRenglonNro() {
+      const maxNro = ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
+      return maxNro + 1;
+    }
+
+    function updateFcrRenglonIndicator() {
+      const indEl = document.getElementById('fcr-renglon-indicator');
+      if (!indEl) return;
+      const items = Array.isArray(FCR_STATE.invoiceArticles) ? FCR_STATE.invoiceArticles : [];
+      const maxNro = ensureFcrItemRenglonNumbers(items);
+      const nextNro = maxNro + 1;
+      const totalUnid = items.reduce((acc, it) => round2(acc + (Number(it.ingreso) || 0)), 0);
+      const lastItem = items.reduce((best, it) => {
+        if (!it) return best;
+        if (!best || (Number(it.renglonNro) || 0) > (Number(best.renglonNro) || 0)) return it;
+        return best;
+      }, null);
+
+      const draftTag = FCR_STATE.activeDraftId
+        ? `<span class="badge badge--gold" style="font-size:0.72rem;">⏸️ Guardado Parcial activo${
+            FCR_STATE.activeDraftSavedAtLabel ? ` (${escapeHtml(FCR_STATE.activeDraftSavedAtLabel)})` : ''
+          }</span>`
+        : '';
+
+      if (items.length === 0) {
+        indEl.innerHTML = `<span>📝 Sin renglones cargados aún · <strong>Próximo renglón a cargar: #1</strong></span>${draftTag}`;
+        return;
+      }
+
+      const lastName = String(lastItem?.art?.n || '').trim();
+      const lastLabel = lastItem
+        ? ` · Último: <strong>#${lastItem.renglonNro}</strong>${lastName ? ` (${escapeHtml(lastName.slice(0, 38))})` : ''}`
+        : '';
+      indEl.innerHTML = `<span>✅ <strong>${items.length}</strong> renglón(es) confirmado(s) (+${totalUnid} u.)${lastLabel} → <strong style="color:var(--gold-dark);">Próximo renglón a cargar: #${nextNro}</strong></span>${draftTag}`;
+    }
+
+    function setFcrCargaMode(mode, options = {}) {
+      const { persistAutoSave = true, skipRender = false } = options || {};
+      const nextMode = mode === 'solo_stock' ? 'solo_stock' : 'completo';
+      FCR_STATE.cargaMode = nextMode;
+      const isSolo = nextMode === 'solo_stock';
+
+      const radComp = document.getElementById('fcr-modo-carga-completo');
+      const radSolo = document.getElementById('fcr-modo-carga-solo-stock');
+      if (radComp) radComp.checked = !isSolo;
+      if (radSolo) radSolo.checked = isSolo;
+
+      const ivaControls = document.getElementById('fcr-modo-iva-controls');
+      if (ivaControls) ivaControls.hidden = isSolo;
+
+      const soloBanner = document.getElementById('fcr-solo-stock-banner');
+      if (soloBanner) soloBanner.hidden = !isSolo;
+
+      const thPrecio = document.getElementById('fcr-th-precio-costo');
+      if (thPrecio) thPrecio.hidden = isSolo;
+
+      const stepLabel = document.getElementById('fcr-articulos-step-label');
+      if (stepLabel) {
+        stepLabel.textContent = isSolo
+          ? 'Ítems de la Factura de Compra (Modo Solo Stock · Sin editar precios)'
+          : 'Ítems de la Factura de Compra (Ingreso a Stock y Actualización de Precio)';
+      }
+
+      const submitBtn = document.getElementById('btn-fcr-submit');
+      if (submitBtn && !FCR_STATE.submitting && !FCR_STATE.editingMov) {
+        submitBtn.textContent = isSolo
+          ? '✅ Cargar Factura (Solo Stock)'
+          : '✅ Cargar Factura y Actualizar Stock';
+      }
+
+      if (!skipRender) {
+        renderFcrSupplierArticlesTable();
+      }
+      if (persistAutoSave && typeof autoSaveActiveFcrSession === 'function') {
+        autoSaveActiveFcrSession();
+      }
+    }
 
     function ddMmYyyyToIso(fechaStr) {
       const m = String(fechaStr || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -65095,21 +73911,30 @@ function initApp() {
       const trimmed = String(raw || '').trim().toUpperCase();
       if (!trimmed) return '';
       if (trimmed === 'S/N' || trimmed === 'SN') return 'S/N';
-      const cleaned = trimmed.replace(/[^\d-]/g, '');
+      const cleaned = trimmed.replace(/\//g, '-').replace(/[^\d-]/g, '');
       if (cleaned.includes('-')) {
         const parts = cleaned.split('-');
         const p1 = (parts[0] || '').replace(/\D/g, '').slice(0, 4);
         const p2 = parts.slice(1).join('').replace(/\D/g, '').slice(0, 8);
-        if (p1 && p2) {
-          return `${p1.padStart(4, '0')}-${p2.padStart(8, '0')}`;
+        if (p2) {
+          return `${(p1 || '0').padStart(4, '0')}-${p2.padStart(8, '0')}`;
         }
-        return cleaned;
+        if (p1) {
+          return `${p1.padStart(4, '0')}-00000000`;
+        }
+        return '';
       }
       const digits = cleaned.replace(/\D/g, '');
+      if (!digits || /^0+$/.test(digits)) return '';
       if (digits.length === 12) {
         return `${digits.slice(0, 4)}-${digits.slice(4, 12)}`;
       }
-      return digits;
+      if (digits.length > 8) {
+        const pv = digits.slice(0, digits.length - 8).slice(-4);
+        const nro = digits.slice(-8);
+        return `${pv.padStart(4, '0')}-${nro.padStart(8, '0')}`;
+      }
+      return `0000-${digits.padStart(8, '0')}`;
     }
 
     function buildProveedoresDirectoryForFcr() {
@@ -65576,22 +74401,29 @@ function initApp() {
       if (!tbody) return;
       tbody.textContent = '';
 
+      const isSoloStock = isFcrSoloStockMode();
+      const thPrecio = document.getElementById('fcr-th-precio-costo');
+      if (thPrecio) thPrecio.hidden = isSoloStock;
+
       const modoIva = getSelectedFcrModoIva();
       const thModoLbl = document.getElementById('fcr-th-modo-iva-lbl');
       if (thModoLbl) {
         thModoLbl.textContent = modoIva === 'neto' ? 'Sin IVA' : 'Con IVA';
       }
 
+      ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
+      updateFcrRenglonIndicator();
       updateFcrArticlesSummaryBadge();
 
       const items = FCR_STATE.invoiceArticles || [];
       if (items.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 8;
+        td.colSpan = isSoloStock ? 8 : 9;
         td.className = 'table-loading-cell';
-        td.innerHTML =
-          'Aún no agregaste ítems a esta factura de compra. Buscá arriba por <strong>Código de Proveedor</strong> (o nombre/EAN) para ir agregando los productos comprados, o usá <strong>📋 Duplicar Producto</strong> / <strong>➕ Crear Producto Nuevo</strong>.';
+        td.innerHTML = isSoloStock
+          ? 'Modo <strong>Solo Stock</strong>: buscá arriba por <strong>Código de Proveedor</strong> (o nombre/EAN) y cargá únicamente las cantidades recibidas.'
+          : 'Aún no agregaste ítems a esta factura de compra. Buscá arriba por <strong>Código de Proveedor</strong> (o nombre/EAN) para ir agregando los productos comprados, o usá <strong>📋 Duplicar Producto</strong> / <strong>➕ Crear Producto Nuevo</strong>.';
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -65611,11 +74443,17 @@ function initApp() {
         const origAppliedQty = round2(Number(item.originalAppliedIngreso) || 0);
         const stockActual = round2(Number(art.sf ?? 0));
         const baseStockSinEstaFactura = round2(stockActual - origAppliedQty);
-        const hasPriceInput = round2(Number(item.precioFactura) || 0) > 0;
+        const hasPriceInput = !isSoloStock && round2(Number(item.precioFactura) || 0) > 0;
 
         if (ingresoVal > 0 || hasPriceInput) {
           tr.style.background = 'rgba(22, 163, 74, 0.08)';
         }
+
+        // COL 0: Renglón #
+        const tdReng = document.createElement('td');
+        tdReng.style.textAlign = 'center';
+        tdReng.innerHTML = `<span class="badge" style="font-size:0.74rem; font-weight:800;">#${escapeHtml(String(item.renglonNro || 1))}</span>`;
+        tr.appendChild(tdReng);
 
         // COL 1: Código de Sistema
         const tdCod = document.createElement('td');
@@ -65713,8 +74551,9 @@ function initApp() {
         renderNuevoCell(normalizedIngresoVal);
         tr.appendChild(tdNuevo);
 
-        // COL 7: Precio Costo Factura (Con o Sin IVA) y Venta
+        // COL 7: Precio Costo Factura (Con o Sin IVA) y Venta (se oculta en modo Solo Stock)
         const tdPrecio = document.createElement('td');
+        tdPrecio.hidden = isSoloStock;
         const precioStack = document.createElement('div');
         precioStack.className = 'price-cell-stack';
 
@@ -65838,8 +74677,10 @@ function initApp() {
           const parsedVal = parseFloat(String(inp.value || '').replace(',', '.')) || 0;
           const v = fcrAllowFrac ? round2(parsedVal) : Math.round(parsedVal);
           item.ingreso = v;
-          tr.style.background = v > 0 || round2(Number(item.precioFactura) || 0) > 0 ? 'rgba(22, 163, 74, 0.08)' : '';
+          const rowHasPrice = !isFcrSoloStockMode() && round2(Number(item.precioFactura) || 0) > 0;
+          tr.style.background = v > 0 || rowHasPrice ? 'rgba(22, 163, 74, 0.08)' : '';
           renderNuevoCell(v);
+          updateFcrRenglonIndicator();
           updateFcrArticlesSummaryBadge();
         });
         inp.addEventListener('keydown', (ev) => {
@@ -65847,8 +74688,16 @@ function initApp() {
           if (ev.key === 'Enter') {
             ev.preventDefault();
             ev.stopPropagation();
-            inpPrecio.focus();
-            inpPrecio.select?.();
+            if (isFcrSoloStockMode()) {
+              const searchInp = document.getElementById('fcr-add-art-search');
+              if (searchInp) {
+                searchInp.focus();
+                searchInp.select?.();
+              }
+            } else {
+              inpPrecio.focus();
+              inpPrecio.select?.();
+            }
           }
         });
 
@@ -65888,7 +74737,7 @@ function initApp() {
 
         const btnEditArt = document.createElement('button');
         btnEditArt.type = 'button';
-        btnEditArt.className = 'btn-edit-row';
+        btnEditArt.className = 'btn-edit-row art-action-equal-btn--sm';
         btnEditArt.style.width = 'auto';
         btnEditArt.style.padding = '0.2rem 0.45rem';
         btnEditArt.style.fontSize = '0.73rem';
@@ -65901,7 +74750,7 @@ function initApp() {
 
         const btnDupArt = document.createElement('button');
         btnDupArt.type = 'button';
-        btnDupArt.className = 'btn-edit-row';
+        btnDupArt.className = 'btn-edit-row art-action-equal-btn--sm';
         btnDupArt.style.width = 'auto';
         btnDupArt.style.padding = '0.2rem 0.45rem';
         btnDupArt.style.fontSize = '0.73rem';
@@ -65981,9 +74830,11 @@ function initApp() {
 
       const existing = (FCR_STATE.invoiceArticles || []).find((x) => Number(x.artId) === Number(art.id));
       if (!existing) {
+        const nextRenglon = getNextFcrRenglonNro();
         const newItem = {
           artId: Number(art.id),
           art,
+          renglonNro: nextRenglon,
           ingreso: 1,
           isAssigned: isAssignedToProv,
           codProv: assignCodProv || existingCodProv || '',
@@ -66351,6 +75202,12 @@ function initApp() {
       if (!provItem) {
         if (searchWrap) searchWrap.hidden = false;
         if (selBox) selBox.hidden = true;
+        const tipoSelReset = document.getElementById('fcr-tipo-comp');
+        if (tipoSelReset) tipoSelReset.value = 'FACTURA A';
+        const fechaInpReset = document.getElementById('fcr-fecha');
+        if (fechaInpReset && !FCR_STATE.editingMov) {
+          fechaInpReset.value = getLocalTodayIso();
+        }
         updateFcrSavedModoIvaBadgeUI('final', false);
         loadFcrSupplierArticles(null);
         return;
@@ -66580,6 +75437,13 @@ function initApp() {
         (Number(provItem.clientId) > 0 && nroKey ? localMap[`cli_${Number(provItem.clientId)}_${nroKey}`] : null) ||
         null;
 
+      const explicitCargaMode =
+        mov.fcrCargaMode === 'solo_stock' ||
+        /SOLO\s+STOCK/i.test(String(mov.obs || ''))
+          ? 'solo_stock'
+          : 'completo';
+      setFcrCargaMode(explicitCargaMode, { persistAutoSave: false, skipRender: true });
+
       const explicitModoIva =
         mov.fcrModoIva === 'neto' || mov.fcrModoIva === 'final'
           ? mov.fcrModoIva
@@ -66633,6 +75497,7 @@ function initApp() {
           const itemObj = {
             artId: Number(art.id),
             art,
+            renglonNro: Number(savedIt.renglonNro) > 0 ? Math.floor(Number(savedIt.renglonNro)) : 0,
             ingreso: qtyVal,
             originalAppliedIngreso: qtyVal,
             isAssigned,
@@ -67181,10 +76046,20 @@ function initApp() {
       tbody.appendChild(frag);
     }
 
-    function resetFacturaCargaRapidaForm(keepFecha = true, clearAutoSave = true) {
+    const FCR_STORAGE_PREFIX =
+      typeof ACTIVE_BRAND !== 'undefined' && ACTIVE_BRAND && ACTIVE_BRAND.storagePrefix
+        ? ACTIVE_BRAND.storagePrefix
+        : 'cn_';
+    const FCR_DRAFTS_STORAGE_KEY = `${FCR_STORAGE_PREFIX}erp_fcr_drafts_v1`;
+    const FCR_ACTIVE_AUTOSAVE_KEY = `${FCR_STORAGE_PREFIX}erp_fcr_active_autosave_v1`;
+    const FCR_LEGACY_DRAFTS_KEY = 'cn_erp_fcr_drafts_v1';
+    const FCR_LEGACY_AUTOSAVE_KEY = 'cn_erp_fcr_active_autosave_v1';
+
+    function resetFacturaCargaRapidaForm(keepFecha = false, clearAutoSave = true) {
       const wasEditing = Boolean(FCR_STATE.editingMov);
       FCR_STATE.editingMov = null;
       FCR_STATE.activeDraftId = null;
+      FCR_STATE.activeDraftSavedAtLabel = '';
 
       const searchInp = document.getElementById('fcr-prov-search');
       const fechaInp = document.getElementById('fcr-fecha');
@@ -67197,6 +76072,7 @@ function initApp() {
       const submitBtn = document.getElementById('btn-fcr-submit');
       const resetBtn = document.getElementById('btn-fcr-reset');
 
+      setFcrCargaMode('completo', { persistAutoSave: false, skipRender: true });
       if (submitBtn) submitBtn.textContent = '✅ Cargar Factura y Actualizar Stock';
       if (resetBtn) resetBtn.textContent = 'Limpiar formulario';
 
@@ -67218,7 +76094,10 @@ function initApp() {
       selectFcrProveedor(null, false);
       if (clearAutoSave) {
         try {
-          localStorage.removeItem('cn_erp_fcr_active_autosave_v1');
+          localStorage.removeItem(FCR_ACTIVE_AUTOSAVE_KEY);
+          if (FCR_ACTIVE_AUTOSAVE_KEY !== FCR_LEGACY_AUTOSAVE_KEY && (!ACTIVE_BRAND || ACTIVE_BRAND.isCasaNueva !== false)) {
+            localStorage.removeItem(FCR_LEGACY_AUTOSAVE_KEY);
+          }
         } catch {}
       }
       renderFcrDraftsPanel();
@@ -67227,16 +76106,16 @@ function initApp() {
       }
     }
 
-    const FCR_DRAFTS_STORAGE_KEY = 'cn_erp_fcr_drafts_v1';
-    const FCR_ACTIVE_AUTOSAVE_KEY = 'cn_erp_fcr_active_autosave_v1';
-
     function loadFcrDrafts() {
       try {
-        const raw = localStorage.getItem(FCR_DRAFTS_STORAGE_KEY);
+        let raw = localStorage.getItem(FCR_DRAFTS_STORAGE_KEY);
+        if (!raw && FCR_DRAFTS_STORAGE_KEY !== FCR_LEGACY_DRAFTS_KEY && (!ACTIVE_BRAND || ACTIVE_BRAND.isCasaNueva !== false)) {
+          raw = localStorage.getItem(FCR_LEGACY_DRAFTS_KEY);
+        }
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            FCR_STATE.drafts = parsed;
+            FCR_STATE.drafts = parsed.filter((d) => d && typeof d === 'object');
             return;
           }
         }
@@ -67253,6 +76132,123 @@ function initApp() {
       }
     }
 
+    function mergeFcrDraftLists(serverList, localList) {
+      const byId = new Map();
+      (Array.isArray(serverList) ? serverList : []).forEach((d) => {
+        if (!d || !d.id) return;
+        byId.set(String(d.id), { ...d, syncedServer: true });
+      });
+      (Array.isArray(localList) ? localList : []).forEach((d) => {
+        if (!d || !d.id) return;
+        const idKey = String(d.id);
+        const existing = byId.get(idKey);
+        if (!existing) {
+          // Conservar borradores locales que todavía no se subieron (ej: guardados sin conexión)
+          if (!d.syncedServer) {
+            byId.set(idKey, d);
+          }
+        } else if (String(d.savedAtIso || '') > String(existing.savedAtIso || '')) {
+          byId.set(idKey, { ...d, syncedServer: Boolean(d.syncedServer) });
+        }
+      });
+      return Array.from(byId.values())
+        .sort((a, b) => String(b.savedAtIso || '').localeCompare(String(a.savedAtIso || '')))
+        .slice(0, 50);
+    }
+
+    async function syncFcrDraftsFromServer() {
+      if (FCR_STATE.draftsSyncing) return;
+      FCR_STATE.draftsSyncing = true;
+      try {
+        loadFcrDrafts();
+        const localBefore = Array.isArray(FCR_STATE.drafts) ? FCR_STATE.drafts : [];
+        const res = await fetch('api/catalog.php?action=fcr_drafts', {
+          cache: 'no-store'
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok && Array.isArray(json.drafts)) {
+          FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, localBefore);
+          saveFcrDrafts(false);
+          renderFcrDraftsPanel(true);
+        }
+      } catch {
+        // Sin conexión: mantener copia local sin interrumpir
+      } finally {
+        FCR_STATE.draftsSyncing = false;
+      }
+    }
+
+    async function persistFcrDraftToServer(draftObj) {
+      try {
+        const res = await fetch('api/catalog.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_fcr_draft',
+            usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR',
+            draft: draftObj
+          })
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok) {
+          if (Array.isArray(json.drafts)) {
+            FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, []);
+            saveFcrDrafts(true);
+          }
+          return { ok: true, draft: json.draft || draftObj };
+        }
+      } catch {}
+      return { ok: false, draft: draftObj };
+    }
+
+    async function deleteFcrDraftFromServer(draftId, extra = {}) {
+      try {
+        const res = await fetch('api/catalog.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'delete_fcr_draft',
+            id: draftId || '',
+            clientId: Number(extra.clientId) || 0,
+            nroFactura: String(extra.nroFactura || '').trim(),
+            usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR'
+          })
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok && Array.isArray(json.drafts)) {
+          FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, []);
+          saveFcrDrafts(true);
+          renderFcrDraftsPanel(true);
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function getFcrDraftProgressMeta(d) {
+      const items = Array.isArray(d?.items) ? d.items : [];
+      const count = items.length;
+      const totalUnid = items.reduce((acc, it) => round2(acc + (Number(it?.ingreso) || 0)), 0);
+      let maxRenglon = Number(d?.lastRenglonNro) || 0;
+      let lastItem = null;
+      items.forEach((it, idx) => {
+        const rNro = Number(it?.renglonNro) > 0 ? Math.floor(Number(it.renglonNro)) : (count - idx);
+        if (rNro >= maxRenglon) {
+          maxRenglon = rNro;
+          lastItem = it;
+        }
+      });
+      if (count === 0) maxRenglon = 0;
+      const nextRenglon = Math.max(1, Number(d?.nextRenglonNro) || (maxRenglon + 1));
+      return {
+        count,
+        totalUnid,
+        lastRenglon: maxRenglon,
+        nextRenglon,
+        lastItemName: String(lastItem?.nombre || '').trim()
+      };
+    }
+
     function serializeCurrentFcrStateToDraftObject(forcedId = null) {
       if (!FCR_STATE.selectedProv) return null;
       const now = new Date();
@@ -67266,9 +76262,12 @@ function initApp() {
       const importeTotalNum = parseArsAmountInput(importeTotalRaw);
       const obs = String(document.getElementById('fcr-obs')?.value || '').trim();
       const modoIva = getSelectedFcrModoIva();
+      const cargaMode = isFcrSoloStockMode() ? 'solo_stock' : 'completo';
+      const lastRenglonNro = ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
 
       const items = (FCR_STATE.invoiceArticles || []).map((it) => ({
         artId: Number(it.artId || it.art?.id) || 0,
+        renglonNro: Number(it.renglonNro) || 0,
         codInterno: String(it.art?.c || ''),
         nombre: String(it.art?.n || ''),
         ingreso: round2(Number(it.ingreso) || 0),
@@ -67305,6 +76304,9 @@ function initApp() {
         importeTotalNum,
         obs,
         modoIva,
+        cargaMode,
+        lastRenglonNro,
+        nextRenglonNro: lastRenglonNro + 1,
         items
       };
     }
@@ -67322,20 +76324,26 @@ function initApp() {
       try {
         localStorage.setItem(FCR_ACTIVE_AUTOSAVE_KEY, JSON.stringify(snap));
       } catch {}
-      // Si la factura ya tenía un Guardado Parcial activo, mantenerlo sincronizado en tiempo real
+      // Si la factura ya tenía un Guardado Parcial activo, mantenerlo sincronizado en memoria local
       if (FCR_STATE.activeDraftId) {
         loadFcrDrafts();
         const idx = FCR_STATE.drafts.findIndex((d) => d && d.id === FCR_STATE.activeDraftId);
         if (idx >= 0) {
-          FCR_STATE.drafts[idx] = { ...snap, id: FCR_STATE.activeDraftId };
+          const prevSynced = Boolean(FCR_STATE.drafts[idx].syncedServer);
+          FCR_STATE.drafts[idx] = { ...snap, id: FCR_STATE.activeDraftId, syncedServer: prevSynced };
           saveFcrDrafts(false);
-          renderFcrDraftsPanel();
+          renderFcrDraftsPanel(true);
         }
       }
     }
 
-    function applyDraftSnapshotToFcrForm(draft, isExplicitResume = true) {
+    async function applyDraftSnapshotToFcrForm(draft, isExplicitResume = true) {
       if (!draft || !draft.prov) return;
+      if ((!Array.isArray(STATE.articulos) || STATE.articulos.length === 0) && typeof loadCatalogDatabase === 'function') {
+        try {
+          await loadCatalogDatabase();
+        } catch {}
+      }
       const allProvs = buildProveedoresDirectoryForFcr();
       const matchedProv =
         allProvs.find((p) => Number(p.clientId) > 0 && Number(p.clientId) === Number(draft.prov.clientId)) ||
@@ -67345,6 +76353,7 @@ function initApp() {
 
       FCR_STATE.editingMov = null;
       FCR_STATE.activeDraftId = draft.id && draft.id !== 'ACTIVE_SESSION' ? draft.id : null;
+      FCR_STATE.activeDraftSavedAtLabel = draft.savedAtLabel || '';
 
       selectFcrProveedor(matchedProv, false);
 
@@ -67369,9 +76378,13 @@ function initApp() {
         updateFcrSavedModoIvaBadgeUI('final', true);
       }
 
+      const restoredCargaMode = draft.cargaMode === 'solo_stock' ? 'solo_stock' : 'completo';
+      setFcrCargaMode(restoredCargaMode, { persistAutoSave: false, skipRender: true });
+
       const { provIdsSet } = getMatchingProvIdsForFcr(matchedProv);
+      const rawItems = Array.isArray(draft.items) ? draft.items : [];
       const restoredItems = [];
-      (draft.items || []).forEach((savedIt) => {
+      rawItems.forEach((savedIt, idx) => {
         const art =
           (STATE.articulos || []).find((a) => Number(a.id) === Number(savedIt.artId)) ||
           (savedIt.codInterno ? (STATE.articulos || []).find((a) => String(a.c) === String(savedIt.codInterno)) : null);
@@ -67379,9 +76392,11 @@ function initApp() {
         const isAssigned =
           provIdsSet.has(Number(art.p)) ||
           (Array.isArray(art.pr) && art.pr.some((x) => provIdsSet.has(Number(x && x.p))));
+        const fallbackRenglon = rawItems.length - idx;
         const itemObj = {
           artId: Number(art.id),
           art,
+          renglonNro: Number(savedIt.renglonNro) > 0 ? Math.floor(Number(savedIt.renglonNro)) : fallbackRenglon,
           ingreso: round2(Number(savedIt.ingreso) || 0),
           isAssigned,
           codProv: savedIt.codProv !== undefined ? String(savedIt.codProv) : getArtSupplierCodeForFcr(art, provIdsSet),
@@ -67395,22 +76410,31 @@ function initApp() {
       });
 
       FCR_STATE.invoiceArticles = restoredItems;
+      ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
       renderFcrSupplierArticlesTable();
       updateFcrProjectedBalance();
-      renderFcrDraftsPanel();
+      renderFcrDraftsPanel(true);
       autoSaveActiveFcrSession();
 
       if (isExplicitResume) {
+        const nextRenglon = getNextFcrRenglonNro();
+        const modoTxt = restoredCargaMode === 'solo_stock' ? ' · Modo Solo Stock' : '';
         showFcrAlert(
-          `▶️ Factura en curso retomada: "${matchedProv.nombre}" (${restoredItems.length} ítem(s) cargados). Podés continuar agregando productos o finalizar la carga.`,
+          `▶️ Factura retomada: "${matchedProv.nombre}"${modoTxt} (${restoredItems.length} renglón(es) confirmado(s) recuperado(s)). Continuá cargando desde el renglón #${nextRenglon}.`,
           true
         );
-        document.getElementById('fcr-add-art-search')?.focus();
+        const searchArtInp = document.getElementById('fcr-add-art-search');
+        if (searchArtInp) {
+          searchArtInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          searchArtInp.focus();
+        }
       }
     }
 
-    function renderFcrDraftsPanel() {
-      loadFcrDrafts();
+    function renderFcrDraftsPanel(skipReload = false) {
+      if (!skipReload) {
+        loadFcrDrafts();
+      }
       const panel = document.getElementById('fcr-drafts-panel');
       const tbody = document.getElementById('fcr-drafts-tbody');
       const badge = document.getElementById('fcr-drafts-count-badge');
@@ -67434,16 +76458,26 @@ function initApp() {
         if (isCurrent) {
           tr.style.background = 'rgba(212, 160, 23, 0.12)';
         }
-        const itemsCount = Array.isArray(d.items) ? d.items.length : 0;
-        const totalUnid = (d.items || []).reduce((acc, it) => round2(acc + (Number(it.ingreso) || 0)), 0);
+        const prog = getFcrDraftProgressMeta(d);
         const compLabel = `${d.tipoComp || 'FACTURA A'} ${d.nroFactura && d.nroFactura !== '0' ? d.nroFactura : 'S/N'}`;
         const fechaFmt = d.fechaIso ? isoToDdMmYyyy(d.fechaIso) : '—';
+        const isDraftSoloStock = d.cargaMode === 'solo_stock';
+        const modeBadge = isDraftSoloStock
+          ? '<span class="badge" style="font-size:0.68rem; background:rgba(22,163,74,0.14); color:#166534; border:1px solid rgba(22,163,74,0.35);">📦 SOLO STOCK</span>'
+          : '<span class="badge badge--gold" style="font-size:0.68rem;">💲 STOCK + PRECIOS</span>';
+        const syncBadge = d.syncedServer
+          ? '<span class="art-sub-meta" style="color:#15803d; font-weight:700;">☁️ Guardado en servidor</span>'
+          : '<span class="art-sub-meta" style="color:#b45309; font-weight:700;">💻 Solo local (pendiente sync)</span>';
+        const lastItemHint = prog.lastItemName
+          ? `<span class="art-sub-meta">Último (#${prog.lastRenglon}): ${escapeHtml(prog.lastItemName.slice(0, 34))}</span>`
+          : '';
 
         tr.innerHTML = `
           <td>
             <div class="price-cell-stack">
               <strong>${escapeHtml(d.savedAtLabel || '')}</strong>
               <span class="art-sub-meta">👤 ${escapeHtml(d.usuario || 'OPERADOR')}</span>
+              ${syncBadge}
             </div>
           </td>
           <td>
@@ -67454,18 +76488,25 @@ function initApp() {
           </td>
           <td>
             <div class="price-cell-stack">
-              <span class="art-code-pill">${escapeHtml(compLabel)}</span>
+              <div style="display:flex; align-items:center; gap:0.3rem; flex-wrap:wrap;">
+                <span class="art-code-pill">${escapeHtml(compLabel)}</span>
+                ${modeBadge}
+              </div>
               <span class="art-sub-meta">Fecha: ${escapeHtml(fechaFmt)}${d.obs ? ` · ${escapeHtml(d.obs)}` : ''}</span>
             </div>
           </td>
           <td class="num-col"><strong>$ ${formatArs(d.importeTotalNum || 0)}</strong></td>
           <td>
-            <span class="badge badge--gold">${itemsCount} ítem(s) · +${totalUnid} u.</span>
+            <div class="price-cell-stack">
+              <span class="badge badge--gold" style="width:fit-content;">${prog.count} renglón(es) · +${prog.totalUnid} u.</span>
+              <span class="art-sub-meta" style="font-weight:700; color:var(--gold-dark);">Siguiente: Renglón #${prog.nextRenglon}</span>
+              ${lastItemHint}
+            </div>
           </td>
           <td class="actions-col">
             <div style="display:flex; gap:0.35rem; justify-content:flex-end; flex-wrap:wrap;">
               <button type="button" class="btn-primary btn-sm" data-fcr-draft-resume="${escapeHtml(d.id)}" style="width:auto; font-weight:700;">
-                ${isCurrent ? '🔄 En pantalla (Recargar)' : '▶️ Retomar Carga'}
+                ${isCurrent ? '🔄 En pantalla' : `▶️ Retomar (#${prog.nextRenglon})`}
               </button>
               <button type="button" class="btn-secondary btn-sm" data-fcr-draft-del="${escapeHtml(d.id)}" style="width:auto; color:var(--danger, #dc2626);" title="Descartar este guardado parcial">
                 🗑️
@@ -67479,16 +76520,22 @@ function initApp() {
         });
         tr.querySelector(`[data-fcr-draft-del="${d.id}"]`)?.addEventListener('click', async () => {
           const ok = await showBrandConfirmDialog(
-            `¿Descartar el guardado parcial de "${d.prov?.nombre || 'Proveedor'}" (${compLabel})?`
+            `¿Descartar el guardado parcial de "${d.prov?.nombre || 'Proveedor'}" (${compLabel})?\n\nSe eliminará también del servidor.`
           );
           if (!ok) return;
           loadFcrDrafts();
           FCR_STATE.drafts = FCR_STATE.drafts.filter((x) => x && x.id !== d.id);
           if (FCR_STATE.activeDraftId === d.id) {
             FCR_STATE.activeDraftId = null;
+            FCR_STATE.activeDraftSavedAtLabel = '';
+            updateFcrRenglonIndicator();
           }
           saveFcrDrafts(true);
-          renderFcrDraftsPanel();
+          renderFcrDraftsPanel(true);
+          await deleteFcrDraftFromServer(d.id, {
+            clientId: d.prov?.clientId,
+            nroFactura: d.nroFactura
+          });
         });
 
         frag.appendChild(tr);
@@ -67497,49 +76544,76 @@ function initApp() {
       tbody.appendChild(frag);
     }
 
-    function saveCurrentFcrAsPartialDraft() {
+    async function saveCurrentFcrAsPartialDraft() {
       if (!FCR_STATE.selectedProv) {
         showFcrAlert('SELECCIONE UN PROVEEDOR ANTES DE REALIZAR EL GUARDADO PARCIAL.');
         document.getElementById('fcr-prov-search')?.focus();
         return;
       }
-      loadFcrDrafts();
-      const draftObj = serializeCurrentFcrStateToDraftObject(FCR_STATE.activeDraftId);
-      if (!draftObj) return;
+      const btnDraft = document.getElementById('btn-fcr-save-draft');
+      const prevBtnTxt = btnDraft ? btnDraft.textContent : '⏸️ Guardado Parcial';
+      if (btnDraft) {
+        btnDraft.disabled = true;
+        btnDraft.textContent = '⏳ Guardando parcial...';
+      }
+      try {
+        loadFcrDrafts();
+        const draftObj = serializeCurrentFcrStateToDraftObject(FCR_STATE.activeDraftId);
+        if (!draftObj) return;
 
-      // Buscar si ya existe por ID o mismo proveedor + número de factura
-      let existingIdx = FCR_STATE.drafts.findIndex((d) => d && d.id === draftObj.id);
-      if (existingIdx < 0 && draftObj.nroFactura && draftObj.nroFactura !== '0') {
-        existingIdx = FCR_STATE.drafts.findIndex(
-          (d) =>
-            d &&
-            Number(d.prov?.clientId) === Number(draftObj.prov.clientId) &&
-            String(d.nroFactura || '').trim().toUpperCase() === draftObj.nroFactura.toUpperCase()
-        );
+        // Buscar si ya existe por ID o mismo proveedor + número de factura
+        let existingIdx = FCR_STATE.drafts.findIndex((d) => d && d.id === draftObj.id);
+        if (existingIdx < 0 && draftObj.nroFactura && draftObj.nroFactura !== '0' && draftObj.nroFactura.toUpperCase() !== 'S/N') {
+          existingIdx = FCR_STATE.drafts.findIndex(
+            (d) =>
+              d &&
+              Number(d.prov?.clientId) === Number(draftObj.prov.clientId) &&
+              String(d.nroFactura || '').trim().toUpperCase() === draftObj.nroFactura.toUpperCase()
+          );
+          if (existingIdx >= 0) {
+            draftObj.id = FCR_STATE.drafts[existingIdx].id;
+          }
+        }
+
+        FCR_STATE.activeDraftId = draftObj.id;
+        FCR_STATE.activeDraftSavedAtLabel = draftObj.savedAtLabel || '';
         if (existingIdx >= 0) {
-          draftObj.id = FCR_STATE.drafts[existingIdx].id;
+          FCR_STATE.drafts[existingIdx] = { ...draftObj, syncedServer: false };
+        } else {
+          FCR_STATE.drafts.unshift({ ...draftObj, syncedServer: false });
+        }
+
+        saveFcrDrafts(true);
+        autoSaveActiveFcrSession();
+        renderFcrDraftsPanel(true);
+
+        const serverRes = await persistFcrDraftToServer(draftObj);
+        if (serverRes.ok && serverRes.draft?.id) {
+          FCR_STATE.activeDraftId = serverRes.draft.id;
+        }
+        renderFcrDraftsPanel(true);
+        updateFcrRenglonIndicator();
+
+        const nextRenglon = draftObj.nextRenglonNro || (draftObj.items.length + 1);
+        const modoTxt = draftObj.cargaMode === 'solo_stock' ? ' (Solo Stock)' : '';
+        const syncMsg = serverRes.ok
+          ? 'Sincronizado en el servidor: podés cerrar sesión o cambiar de PC y retomar'
+          : 'Guardado localmente (sin conexión al servidor): podés retomar en esta PC';
+        showFcrAlert(
+          `⏸️ Guardado Parcial registrado para "${draftObj.prov.nombre}"${modoTxt}: ${draftObj.items.length} renglón(es) confirmado(s). ${syncMsg} desde el renglón #${nextRenglon}.`,
+          true
+        );
+      } finally {
+        if (btnDraft) {
+          btnDraft.disabled = false;
+          btnDraft.textContent = prevBtnTxt || '⏸️ Guardado Parcial';
         }
       }
-
-      FCR_STATE.activeDraftId = draftObj.id;
-      if (existingIdx >= 0) {
-        FCR_STATE.drafts[existingIdx] = draftObj;
-      } else {
-        FCR_STATE.drafts.unshift(draftObj);
-      }
-
-      saveFcrDrafts(true);
-      autoSaveActiveFcrSession();
-      renderFcrDraftsPanel();
-
-      showFcrAlert(
-        `⏸️ Guardado Parcial registrado correctamente para "${draftObj.prov.nombre}" (${draftObj.items.length} ítem(s) resguardados). Podés hacer una pausa, ir a dar de alta un artículo o limpiar el formulario y retomar esta factura cuando quieras desde el cuadro superior.`,
-        true
-      );
     }
 
     window.onFcrDraftsUpdatedFromOtherWindow = function onFcrDraftsUpdatedFromOtherWindow() {
       renderFcrDraftsPanel();
+      syncFcrDraftsFromServer();
     };
 
     window.onCatalogUpdatedForFacturaCargaRapida = function onCatalogUpdatedForFacturaCargaRapida() {
@@ -67567,7 +76641,11 @@ function initApp() {
 
     window.initOrRefreshFacturaCargaRapidaSection = function initOrRefreshFacturaCargaRapidaSection() {
       const fechaInp = document.getElementById('fcr-fecha');
-      if (fechaInp && !fechaInp.value) {
+      const tipoSel = document.getElementById('fcr-tipo-comp');
+      if (!FCR_STATE.selectedProv && !FCR_STATE.editingMov) {
+        if (fechaInp) fechaInp.value = getLocalTodayIso();
+        if (tipoSel) tipoSel.value = 'FACTURA A';
+      } else if (fechaInp && !fechaInp.value) {
         fechaInp.value = getLocalTodayIso();
       }
       const provDrop = document.getElementById('fcr-prov-dropdown');
@@ -67575,9 +76653,13 @@ function initApp() {
         provDrop.hidden = true;
       }
       renderFcrDraftsPanel();
+      syncFcrDraftsFromServer();
       if (!FCR_STATE.selectedProv && !FCR_STATE.editingMov) {
         try {
-          const rawAuto = localStorage.getItem(FCR_ACTIVE_AUTOSAVE_KEY);
+          let rawAuto = localStorage.getItem(FCR_ACTIVE_AUTOSAVE_KEY);
+          if (!rawAuto && FCR_ACTIVE_AUTOSAVE_KEY !== FCR_LEGACY_AUTOSAVE_KEY && (!ACTIVE_BRAND || ACTIVE_BRAND.isCasaNueva !== false)) {
+            rawAuto = localStorage.getItem(FCR_LEGACY_AUTOSAVE_KEY);
+          }
           if (rawAuto) {
             const parsedAuto = JSON.parse(rawAuto);
             if (parsedAuto && parsedAuto.prov) {
@@ -67647,6 +76729,17 @@ function initApp() {
         addArticleToFcrInvoice(savedArt, { assignCodProv: pendingCf });
       }
     };
+
+    document.querySelectorAll('input[name="fcr_modo_carga"]').forEach((rad) => {
+      rad.addEventListener('change', () => {
+        if (!rad.checked) return;
+        setFcrCargaMode(rad.value, { persistAutoSave: true });
+      });
+    });
+
+    document.getElementById('btn-fcr-refresh-drafts')?.addEventListener('click', () => {
+      syncFcrDraftsFromServer();
+    });
 
     document.querySelectorAll('input[name="fcr_modo_iva"]').forEach((rad) => {
       rad.addEventListener('change', () => {
@@ -67804,8 +76897,7 @@ function initApp() {
     });
 
     document.getElementById('btn-fcr-go-ctacte')?.addEventListener('click', () => {
-      const rolSel = document.getElementById('ctacte-filter-rol');
-      if (rolSel) rolSel.value = 'proveedores';
+      applyCtaCteContext('proveedores');
       switchSection('sec-cuentas-corrientes');
     });
 
@@ -67837,6 +76929,7 @@ function initApp() {
         const padded = autoPadFacturaNumber(rawTrim);
         if (padded && padded !== 'S/N' && padded !== '0000-00000000') {
           nroInp.value = padded;
+          autoSaveActiveFcrSession();
         }
       });
     }
@@ -67846,6 +76939,9 @@ function initApp() {
       autoSaveActiveFcrSession();
     });
     document.getElementById('fcr-tipo-comp')?.addEventListener('change', () => {
+      if (FCR_STATE.selectedProv) {
+        persistFcrSupplierModoIvaPreference(FCR_STATE.selectedProv, getSelectedFcrModoIva());
+      }
       updateFcrProjectedBalance();
       autoSaveActiveFcrSession();
     });
@@ -67926,13 +77022,16 @@ function initApp() {
         }
       }
 
+      const isSoloStock = isFcrSoloStockMode();
       const impTotal = parseArsAmountInput(document.getElementById('fcr-importe-total')?.value || '');
       const itemsWithIngreso = (FCR_STATE.invoiceArticles || []).filter(
         (it) => round2(Number(it.ingreso) || 0) !== 0
       );
-      const itemsWithPriceUpdate = (FCR_STATE.invoiceArticles || []).filter(
-        (it) => round2(Number(it.precioFactura) || 0) > 0 && !it.keepCurrentPrice
-      );
+      const itemsWithPriceUpdate = isSoloStock
+        ? []
+        : (FCR_STATE.invoiceArticles || []).filter(
+            (it) => round2(Number(it.precioFactura) || 0) > 0 && !it.keepCurrentPrice
+          );
       const itemsWithCodProvUpdate = (FCR_STATE.invoiceArticles || []).filter(
         (it) => Boolean(it.codProvModified)
       );
@@ -67944,7 +77043,9 @@ function initApp() {
         itemsWithCodProvUpdate.length === 0
       ) {
         showFcrAlert(
-          'INGRESE UN IMPORTE TOTAL MAYOR A $ 0,00, O CARGUE AL MENOS UN INGRESO DE STOCK O ACTUALIZACIÓN DE PRECIO.'
+          isSoloStock
+            ? 'INGRESE UN IMPORTE TOTAL MAYOR A $ 0,00 O CARGUE AL MENOS UN INGRESO DE STOCK.'
+            : 'INGRESE UN IMPORTE TOTAL MAYOR A $ 0,00, O CARGUE AL MENOS UN INGRESO DE STOCK O ACTUALIZACIÓN DE PRECIO.'
         );
         document.getElementById('fcr-importe-total')?.focus();
         return;
@@ -67966,28 +77067,46 @@ function initApp() {
         : 'X';
       const tca = /REMITO/i.test(upperTipo) ? 'RM' : isNotaCredito ? 'NC' : 'FC';
 
-      // Control preventivo de factura duplicada para el mismo proveedor cuando lleva número distinto de 0 y S/N
+      // Control preventivo de comprobante duplicado para el mismo proveedor (Cta. Cte. + Historiales, normalizado y sincronizado con servidor)
       const selProv = FCR_STATE.selectedProv;
       const editingInfo = FCR_STATE.editingMov;
-      if (nroFinal !== '0' && nroFinal !== 'S/N' && selProv.clientId > 0) {
-        const existingMovs = STATE.movimientosPorCliente[String(selProv.clientId)] || [];
-        const dup = existingMovs.find(
-          (m) =>
-            m &&
-            (!editingInfo || Number(m.id) !== Number(editingInfo.movId)) &&
-            m.origen === 'COMPRA' &&
-            String(m.comprobante || '')
-              .toUpperCase()
-              .includes(nroFinal)
-        );
-        if (dup) {
-          const proceedDup = await showBrandConfirmDialog(
-            `Atención: el proveedor "${selProv.nombre}" ya registra un comprobante con número ${nroFinal} (${dup.comprobante} del ${dup.fecha} por $ ${formatArs(
-              dup.importe
-            )}).\n\n¿Desea cargarla igualmente?`
-          );
-          if (!proceedDup) return;
+      if (nroFinal && nroFinal !== '0' && nroFinal !== 'S/N') {
+        const proceedDup = await confirmIfDuplicateSupplierInvoice({
+          provObj: selProv,
+          clientId: Number(selProv.clientId) || 0,
+          provName: selProv.nombre,
+          tipoComp: upperTipo,
+          nroComp: nroFinal,
+          excludeMovId: editingInfo ? Number(editingInfo.movId) : 0
+        });
+        if (!proceedDup) return;
+      }
+
+      const fcrAnomalies = [];
+      (FCR_STATE.invoiceArticles || []).forEach((it) => {
+        const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(it.artId)) || it.art;
+        if (!art) return;
+        recalculateFcrItemPricing(it);
+        const reasons = getInvoiceRowSanityAlerts({
+          qty: it.ingreso,
+          price: isSoloStock ? 0 : it.precioFactura,
+          newNetCost: it.nuevoCostoNeto,
+          oldNetCost: Number(art.cn) || 0,
+          oldFinalCost: Number(art.cfn) || 0,
+          codProv: it.codProv,
+          keepPrice: isSoloStock || Boolean(it.keepCurrentPrice) || !(Number(it.precioFactura) > 0),
+          onlyStock: isSoloStock
+        });
+        if (reasons.length > 0) {
+          fcrAnomalies.push({
+            label: `#${art.c || '?'} ${(art.n || '').slice(0, 42)}`,
+            reasons
+          });
         }
+      });
+      if (fcrAnomalies.length > 0) {
+        const allowFcrAnomalies = await confirmInvoiceSanityAnomalies(fcrAnomalies, 'Factura Carga Rápida');
+        if (!allowFcrAnomalies) return;
       }
 
       const totalUnidadesIngresadas = itemsWithIngreso.reduce(
@@ -67999,9 +77118,10 @@ function initApp() {
         `¿Confirmás registrar los datos cargados en el sistema?\n\n` +
           `• Proveedor: ${selProv.nombre}\n` +
           `• Comprobante: ${upperTipo} ${nroFinal !== '0' ? nroFinal : 'S/N'} (${isoToDdMmYyyy(fechaIso)})\n` +
+          `• Modo de carga: ${isSoloStock ? 'Solo Stock (sin modificar precios)' : 'Stock y Precios'}\n` +
           `• Importe a Cuenta Corriente: $ ${formatArs(impTotal)}\n` +
           `• Stock a actualizar: ${itemsWithIngreso.length} artículo(s) (+${totalUnidadesIngresadas} u.)\n` +
-          `• Precios a actualizar: ${itemsWithPriceUpdate.length} artículo(s)`
+          `• Precios a actualizar: ${isSoloStock ? '0 (Sin cambios · Solo Stock)' : `${itemsWithPriceUpdate.length} artículo(s)`}`
       );
       if (!okConfirmFcr) return;
 
@@ -68009,14 +77129,16 @@ function initApp() {
         itemsWithIngreso.length > 0
           ? `STOCK ACTUALIZADO: ${itemsWithIngreso.length} ART. (+${totalUnidadesIngresadas} UNID.)`
           : '';
-      const priceDetailNote =
-        itemsWithPriceUpdate.length > 0
-          ? `PRECIOS ACTUALIZADOS: ${itemsWithPriceUpdate.length} ART.`
-          : '';
+      const priceDetailNote = isSoloStock
+        ? 'SOLO STOCK (PRECIOS SIN CAMBIOS)'
+        : itemsWithPriceUpdate.length > 0
+        ? `PRECIOS ACTUALIZADOS: ${itemsWithPriceUpdate.length} ART.`
+        : '';
 
       const userObs = String(document.getElementById('fcr-obs')?.value || '')
         .replace(/STOCK\s+ACTUALIZADO:\s*\d+\s*ART\.\s*\([+\-]?\d+(?:[.,]\d+)?\s*UNID\.\)\s*·?\s*/gi, '')
         .replace(/PRECIOS\s+ACTUALIZADOS:\s*\d+\s*ART\.\s*·?\s*/gi, '')
+        .replace(/SOLO\s+STOCK\s*\(PRECIOS\s+SIN\s+CAMBIOS\)\s*·?\s*/gi, '')
         .replace(/^·+|·+$/g, '')
         .trim()
         .toUpperCase();
@@ -68033,16 +77155,18 @@ function initApp() {
       const vencStr = addDaysToIsoAsDdMmYyyy(fechaIso, selProv.plazoDias || 0);
       const currentModoIva = getSelectedFcrModoIva();
 
+      ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
       const fcrItemsSnapshot = (FCR_STATE.invoiceArticles || []).map((it) => ({
         artId: Number(it.artId || it.art?.id) || 0,
+        renglonNro: Number(it.renglonNro) || 0,
         codInterno: String(it.art?.c || ''),
         nombre: String(it.art?.n || ''),
         codProv: String(it.codProv || ''),
         codProvModified: Boolean(it.codProvModified),
         ingreso: round2(Number(it.ingreso) || 0),
-        precioFactura: round2(Number(it.precioFactura) || 0),
-        keepCurrentPrice: Boolean(it.keepCurrentPrice),
-        manualKeepDecision: Boolean(it.manualKeepDecision),
+        precioFactura: isSoloStock ? 0 : round2(Number(it.precioFactura) || 0),
+        keepCurrentPrice: isSoloStock ? true : Boolean(it.keepCurrentPrice),
+        manualKeepDecision: isSoloStock ? true : Boolean(it.manualKeepDecision),
         modoIva: currentModoIva
       }));
 
@@ -68067,6 +77191,7 @@ function initApp() {
         v: vencStr,
         obs: obsStr,
         origen: 'COMPRA',
+        fcrCargaMode: isSoloStock ? 'solo_stock' : 'completo',
         fcrModoIva: currentModoIva,
         fcrItems: fcrItemsSnapshot
       };
@@ -68077,17 +77202,22 @@ function initApp() {
         submitBtn.disabled = true;
         submitBtn.textContent = editingInfo
           ? '⏳ Guardando cambios...'
+          : isSoloStock
+          ? '⏳ Guardando Factura (Solo Stock)...'
           : '⏳ Guardando Factura, Stock y Precios...';
       }
 
       try {
-        // 0) Persistir la configuración de precios (Con IVA / Sin IVA) elegida para este proveedor
-        persistFcrSupplierModoIvaPreference(selProv, getSelectedFcrModoIva());
+        // 0) Persistir la configuración de precios (Con IVA / Sin IVA) elegida para este proveedor (solo en modo completo)
+        if (!isSoloStock) {
+          persistFcrSupplierModoIvaPreference(selProv, getSelectedFcrModoIva());
+        }
 
-        // 1) Aplicar ingresos de stock, actualización de precios (Con o Sin IVA) y vinculación al proveedor
+        // 1) Aplicar ingresos de stock, actualización de precios (solo si no es Solo Stock) y vinculación al proveedor
         const { provIdsSet, primaryProvId } = getMatchingProvIdsForFcr(selProv);
         const factorCanje = Number(STATE.fidelizacionConfig?.factorCanje) || 1.12;
         const updatedArticlesFull = [];
+        const serverArticlesPayload = [];
         let anyPriceUpdated = false;
         const prevAppliedMap =
           editingInfo && editingInfo.prevAppliedIngresoByArtId instanceof Map
@@ -68112,7 +77242,7 @@ function initApp() {
             : 0;
           prevAppliedMap.delete(Number(art.id));
           const addQty = round2(enteredQty - prevQty);
-          const hasPriceToUpdate = round2(Number(it.precioFactura) || 0) > 0 && !it.keepCurrentPrice;
+          const hasPriceToUpdate = !isSoloStock && round2(Number(it.precioFactura) || 0) > 0 && !it.keepCurrentPrice;
           const hasCodProvChange = Boolean(it.codProvModified);
           const wasAddedManual = !it.isAssigned;
 
@@ -68177,6 +77307,20 @@ function initApp() {
           }
 
           updatedArticlesFull.push(art);
+          if (isSoloStock || !hasPriceToUpdate) {
+            serverArticlesPayload.push({
+              id: Number(art.id),
+              addStock: addQty,
+              pr: art.pr,
+              cf: art.cf,
+              p: art.p
+            });
+          } else {
+            serverArticlesPayload.push({
+              ...art,
+              addStock: addQty
+            });
+          }
         });
 
         // Si al editar una factura se quitó de la lista un artículo que tenía ingreso previo en esta factura, revertir su stock anterior
@@ -68190,6 +77334,10 @@ function initApp() {
             art.sf = round2((Number(art.si) || 0) + art.sc);
             if (!updatedArticlesFull.some((u) => Number(u.id) === Number(art.id))) {
               updatedArticlesFull.push(art);
+              serverArticlesPayload.push({
+                id: Number(art.id),
+                addStock: deltaRev
+              });
             }
           });
         }
@@ -68205,8 +77353,8 @@ function initApp() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'bulk_update_from_invoice',
-              onlyStock: !anyPriceUpdated,
-              articles: updatedArticlesFull
+              onlyStock: isSoloStock || !anyPriceUpdated,
+              articles: serverArticlesPayload
             })
           })
             .then((r) => (r.ok ? r.json() : null))
@@ -68316,7 +77464,7 @@ function initApp() {
         renderCuentasCorrientesSection();
         applyProveedoresFilters(STATE.proveedoresPage || 1);
 
-        // Si esta factura provenía de un Guardado Parcial, eliminarlo de la lista de pendientes al finalizarla
+        // Si esta factura provenía de un Guardado Parcial, eliminarlo de la lista de pendientes (local y servidor) al finalizarla
         loadFcrDrafts();
         const completedDraftId = FCR_STATE.activeDraftId;
         FCR_STATE.drafts = (FCR_STATE.drafts || []).filter((d) => {
@@ -68333,18 +77481,26 @@ function initApp() {
           return true;
         });
         saveFcrDrafts(true);
+        if (completedDraftId || (nroFinal && nroFinal !== '0' && nroFinal !== 'S/N')) {
+          deleteFcrDraftFromServer(completedDraftId || '', {
+            clientId: selProv.clientId,
+            nroFactura: nroFinal
+          });
+        }
 
-        resetFacturaCargaRapidaForm(true, true);
+        persistFcrSupplierModoIvaPreference(selProv, getSelectedFcrModoIva());
+        resetFacturaCargaRapidaForm(false, true);
         renderFcrHistorialTable();
 
         const stockMsgPart =
           itemsWithIngreso.length > 0
             ? ` Se sumó el ingreso de stock en ${itemsWithIngreso.length} artículo(s) (+${totalUnidadesIngresadas} unid.).`
             : '';
-        const priceMsgPart =
-          itemsWithPriceUpdate.length > 0
-            ? ` Se actualizaron precios en ${itemsWithPriceUpdate.length} artículo(s).`
-            : '';
+        const priceMsgPart = isSoloStock
+          ? ' Modo Solo Stock: precios de venta sin cambios.'
+          : itemsWithPriceUpdate.length > 0
+          ? ` Se actualizaron precios en ${itemsWithPriceUpdate.length} artículo(s).`
+          : '';
 
         if (savedMov && updatedClient) {
           showFcrAlert(
@@ -68376,6 +77532,8 @@ function initApp() {
           submitBtn.disabled = false;
           submitBtn.textContent = FCR_STATE.editingMov
             ? '💾 Guardar Cambios en Factura'
+            : isFcrSoloStockMode()
+            ? '✅ Cargar Factura (Solo Stock)'
             : '✅ Cargar Factura y Actualizar Stock';
         }
       }
@@ -69799,7 +78957,7 @@ function initApp() {
         id: 'UPD-CAJA-RECIBOS-1260',
         fecha: '16/11/2026',
         moduloKey: 'fondos',
-        moduloLabel: 'Facturación / Cajas y Fondos (Caja Central)',
+        moduloLabel: 'Facturación / Cajas y Caja y Bancos (Caja Central)',
         titulo: 'Nuevo ítem "(+) Recibos de Pago" en Movimiento de Caja y exclusión de Ventas en Cuenta Corriente del Efectivo',
         descripcion:
           'En la Ecuación del Cierre de Caja y en Recepción de Cajas (Caja Central) se desglosan por separado "(+) Facturas y Comp. Int. A+B Efectivo" y "(+) Recibos de Pago" (cobranzas en efectivo sobre Cuentas Corrientes). Las Ventas en Cuenta Corriente no se contabilizan como movimiento de efectivo y se informan al pie como "(i) Ventas en Cuenta Corriente del Turno (No es movimiento de efectivo)".',
@@ -69827,7 +78985,7 @@ function initApp() {
         id: 'UPD-ALERTA-BARCODE-BUSCAR-DUPLICAR',
         fecha: '16/11/2026',
         moduloKey: 'facturacion',
-        moduloLabel: 'Facturación Electrónica ARCA · Facturador POS',
+        moduloLabel: 'Facturación Electrónica · Facturador POS',
         titulo: 'Búsqueda y Duplicación directa desde la Alerta de Código de Barras No Encontrado',
         descripcion:
           'Cuando se escanea en Caja un código de barras que no figura en el catálogo, la ventana de Alerta de Facturación ahora ofrece tres acciones directas sin salir del proceso: Buscar Producto Existente, Duplicar Producto Existente (precargando el código escaneado) o Dar de Alta Artículo con ese código.',
@@ -69998,7 +79156,7 @@ function initApp() {
     const MANUAL_MODULES_CATALOG = [
       {
         key: 'facturacion',
-        title: '1. Facturación Electrónica ARCA y Cajas (Caja 1, Caja 2 y Caja 3)',
+        title: '1. Facturación Electrónica y Cajas (Caja 1, Caja 2 y Caja 3)',
         icon: '🧾',
         summary:
           'Gestión integral de Puntos de Venta Fiscales ARCA (0002, 0003 y 0004) e Internos (0099, 0100 y 0101), Apertura de Caja, Facturador POS, Recibos de Pago, Retiros, Cierre de Caja con ecuación auditable, Facturador Móvil y Administración de CAE.',
@@ -70012,7 +79170,7 @@ function initApp() {
             description:
               'Cada Caja física opera con su propio Punto de Venta Fiscal ARCA y su Punto de Venta Interno independiente para no pisar correlativos ni mezclar recaudaciones: Caja 1 (PV 0002 y 0099), Caja 2 (PV 0003 y 0100) y Caja 3 (PV 0004 y 0101).',
             steps: [
-              'Ingresar desde Pantalla Principal a "Facturación Electrónica ARCA" o presionar CTRL + 1 (Caja 1), CTRL + 2 (Caja 2) o CTRL + 3 (Caja 3).',
+              'Ingresar desde Pantalla Principal a "Facturación Electrónica" o presionar CTRL + 1 (Caja 1), CTRL + 2 (Caja 2) o CTRL + 3 (Caja 3).',
               'Verificar el cartel indicador en cada tarjeta de Caja que informa qué cajero tiene la Apertura de Caja activa en ese turno.',
               'Al ingresar a la Caja elegida, seleccionar el submódulo deseado: Apertura de Caja, Facturador, Recibo de Pago, Retiro de Caja o Cierre de Caja.'
             ],
@@ -70384,57 +79542,6 @@ function initApp() {
             sampleBtn: '💾 Guardar Marca / Rubro'
           },
           {
-            key: 'articulos:factura_prov',
-            title: 'Factura Proveedor PDF/JPG (Solo Stock o Stock y Precios con Lectura IA)',
-            openSection: 'sec-menu-factura-proveedor',
-            description:
-              'Permite subir el archivo PDF o foto JPG de la factura/remito del proveedor para que la Inteligencia Artificial extraiga los renglones, los vincule por Código de Proveedor y actualice el Stock y/o los Costos y Precios de Venta.',
-            steps: [
-              'Ingresar a "Factura Proveedor PDF/JPG" y elegir entre: 1) "Solo actualiza Stock" (sin tocar precios) o 2) "Actualiza Stock y Precios (Lectura IA)".',
-              'Seleccionar el Proveedor y adjuntar el archivo PDF o imagen JPG del comprobante.',
-              'Verificar la tabla de lectura donde cada renglón se vincula por Código de Proveedor (o asociar un artículo nuevo con el buscador integrado).',
-              'Confirmar la aplicación para sumar las unidades al inventario, actualizar costos y registrar el comprobante en la Cuenta Corriente del proveedor.'
-            ],
-            keyRules: 'Si un precio de venta cambia al procesar la factura, el artículo se agrega automáticamente a la cola de "Precios en Góndola" para imprimir su etiqueta.',
-            sampleBadge: 'LECTURA IA DE FACTURAS PDF/JPG',
-            sampleTitle: 'Carga Inteligente de Factura Proveedor',
-            kpi1: ['Modalidad 1', 'Solo actualiza Stock'],
-            kpi2: ['Modalidad 2', 'Stock + Precios IA'],
-            kpi3: ['Vinculación', 'Por Cód. Proveedor'],
-            sampleRows: [
-              ['① Subir PDF o Foto JPG de Factura', 'Extracción automática de ítems', 'IA Activa'],
-              ['② Cruce por Código de Fabricante', 'Detecta variaciones de costo', 'Verificado'],
-              ['③ Impacto en Stock, Precios y Cta.Cte.', 'Envía cambios a Precios en Góndola', 'Completo']
-            ],
-            sampleCallout: 'Ahorra horas de tipeo leyendo facturas PDF o fotos con IA',
-            sampleBtn: '🚀 Procesar Factura con IA'
-          },
-          {
-            key: 'articulos:carga_rapida',
-            title: 'Factura Carga Rápida (Proveedores · Cuenta Corriente)',
-            openSection: 'sec-factura-carga-rapida',
-            description:
-              'Permite registrar en segundos una factura o remito de proveedor en su Cuenta Corriente ingresando únicamente el Proveedor y el Importe Total (IVA incluido), sin necesidad de detallar artículos.',
-            steps: [
-              'Ingresar a "Factura carga rápida" desde Artículos o desde Proveedores.',
-              'Buscar y seleccionar el Proveedor, indicar fecha, tipo de comprobante e importe total final.',
-              'Pulsar Guardar para impactar la deuda en la Cuenta Corriente del proveedor.'
-            ],
-            keyRules: 'Ideal para facturas de servicios, fletes o compras rápidas cuyo stock ya fue ingresado por remito.',
-            sampleBadge: 'IMPUTACIÓN RÁPIDA EN CTA. CTE.',
-            sampleTitle: 'Factura Carga Rápida de Proveedor',
-            kpi1: ['Datos Requeridos', 'Proveedor + Total'],
-            kpi2: ['Sin Detalle Ítems', 'Carga en 10 seg.'],
-            kpi3: ['Impacto', 'Cta. Cte. Proveedor'],
-            sampleRows: [
-              ['① Selección de Proveedor', 'Búsqueda por nombre o CUIT', 'Rápido'],
-              ['② Importe Total IVA Incluido', 'Sin requerir desglose de artículos', 'Directo'],
-              ['③ Acreditación en Cuenta Corriente', 'Listo para pagar en Orden de Pago', 'Impactado']
-            ],
-            sampleCallout: 'Registra compras en Cuenta Corriente en menos de 10 segundos',
-            sampleBtn: '💾 Registrar Comprobante'
-          },
-          {
             key: 'articulos:control_stock',
             title: 'Control de Stock en Góndola (Con Lector o Cámara de Celular)',
             openSection: 'sec-control-stock',
@@ -70533,31 +79640,6 @@ function initApp() {
             ],
             sampleCallout: 'Publicación simultánea en Cajas POS y en Carrito Web',
             sampleBtn: '🔥 Activar Oferta'
-          },
-          {
-            key: 'articulos:pedidos',
-            title: 'Pedidos a Proveedores (Órdenes de Compra por Stock Mínimo)',
-            openSection: 'sec-pedidos-proveedores',
-            description:
-              'Analiza los artículos cuyo stock actual está por debajo del Stock Mínimo Sugerido y arma automáticamente la Orden de Compra por proveedor para enviar por WhatsApp o descargar en PDF.',
-            steps: [
-              'Ingresar a "Pedidos a Proveedores" y seleccionar el Proveedor.',
-              'El sistema lista los artículos con faltante (Stock Actual < Stock Mínimo) y sugiere la cantidad a pedir.',
-              'Ajustar cantidades si se desea, guardar el pedido y enviarlo por WhatsApp o imprimirlo en PDF.'
-            ],
-            keyRules: 'Permite cambiar el estado del pedido entre PENDIENTE, ENVIADO y RECIBIDO.',
-            sampleBadge: 'REPOSICIÓN AUTOMÁTICA DE STOCK',
-            sampleTitle: 'Pedidos a Proveedores por Faltantes',
-            kpi1: ['Criterio', 'Stock < Mínimo Sug.'],
-            kpi2: ['Envío Directo', 'WhatsApp / PDF A4'],
-            kpi3: ['Seguimiento', 'Pendiente → Recibido'],
-            sampleRows: [
-              ['① Filtro por Proveedor o Rubro', 'Detecta artículos bajo stock mínimo', 'Automático'],
-              ['② Cantidad Sugerida de Reposición', 'Editable por el encargado de compras', 'Editable'],
-              ['③ Envío de Orden de Compra', 'PDF formal o mensaje WhatsApp', '1 Clic']
-            ],
-            sampleCallout: 'Evita quiebres de stock alertando faltantes por proveedor',
-            sampleBtn: '📲 Enviar Pedido a Proveedor'
           }
         ]
       },
@@ -70609,7 +79691,7 @@ function initApp() {
               'Filtrar por clientes con saldo deudor o buscar un cliente específico.',
               'Hacer clic en el cliente para ver todos sus comprobantes, abrir la factura detallada en formato A4 o emitir un Recibo de Pago.'
             ],
-            keyRules: 'Cada vez que se emite un Recibo de Pago en Caja o en Fondos, el saldo de la Cuenta Corriente se descuenta en el acto.',
+            keyRules: 'Cada vez que se emite un Recibo de Pago en Caja o en Caja y Bancos, el saldo de la Cuenta Corriente se descuenta en el acto.',
             sampleBadge: 'ESTADO DE CUENTA Y SALDOS',
             sampleTitle: 'Cuentas Corrientes y Resumen A4',
             kpi1: ['Debe (Ventas)', 'Facturas Cta. Cte.'],
@@ -70644,7 +79726,7 @@ function initApp() {
               'Completar Razón Social, CUIT (con consulta en ARCA 🔍), rubro comercial, teléfono del viajante y condiciones de pago.',
               'Usar el filtro "Clientes que son Proveedores" para ver las cuentas corrientes unificadas.'
             ],
-            keyRules: 'Las facturas de compra incrementan el saldo acreedor del proveedor y se cancelan mediante Órdenes de Pago en el módulo Fondos.',
+            keyRules: 'Las facturas de compra incrementan el saldo acreedor del proveedor y se cancelan mediante Órdenes de Pago en el módulo Caja y Bancos.',
             sampleBadge: 'GESTIÓN DE PROVEEDORES',
             sampleTitle: 'Padrón de Proveedores y Cuentas Duales',
             kpi1: ['Alta con ARCA', 'Lupa CUIT 🔍'],
@@ -70653,16 +79735,92 @@ function initApp() {
             sampleRows: [
               ['① Ficha de Proveedor y Viajante', 'CUIT, teléfono y días de visita', 'Activo'],
               ['② Cuenta Corriente Unificada', 'Compensa ventas y compras', 'Automático'],
-              ['③ Acceso directo a Pedidos y Facturas', 'Integrado con Stock y Fondos', 'En línea']
+              ['③ Acceso directo a Pedidos y Facturas', 'Integrado con Stock y Caja y Bancos', 'En línea']
             ],
             sampleCallout: 'Unifica en una sola cuenta a los clientes que también son proveedores',
             sampleBtn: '🚚 Abrir Padrón de Proveedores'
+          },
+          {
+            key: 'proveedores:factura_prov',
+            title: 'Factura Proveedor PDF/JPG (Solo Stock o Stock y Precios con Lectura IA)',
+            openSection: 'sec-menu-factura-proveedor',
+            description:
+              'Permite subir el archivo PDF o foto JPG de la factura/remito del proveedor para que la Inteligencia Artificial extraiga los renglones, los vincule por Código de Proveedor y actualice el Stock y/o los Costos y Precios de Venta.',
+            steps: [
+              'Ingresar a "Proveedores y Ventas -> Factura Proveedor PDF/JPG" y elegir entre: 1) "Solo actualiza Stock" (sin tocar precios) o 2) "Actualiza Stock y Precios (Lectura IA)".',
+              'Seleccionar el Proveedor y adjuntar el archivo PDF o imagen JPG del comprobante.',
+              'Verificar la tabla de lectura donde cada renglón se vincula por Código de Proveedor (o asociar un artículo nuevo con el buscador integrado).',
+              'Confirmar la aplicación para sumar las unidades al inventario, actualizar costos y registrar el comprobante en la Cuenta Corriente del proveedor.'
+            ],
+            keyRules: 'Si un precio de venta cambia al procesar la factura, el artículo se agrega automáticamente a la cola de "Precios en Góndola" para imprimir su etiqueta.',
+            sampleBadge: 'LECTURA IA DE FACTURAS PDF/JPG',
+            sampleTitle: 'Carga Inteligente de Factura Proveedor',
+            kpi1: ['Modalidad 1', 'Solo actualiza Stock'],
+            kpi2: ['Modalidad 2', 'Stock + Precios IA'],
+            kpi3: ['Vinculación', 'Por Cód. Proveedor'],
+            sampleRows: [
+              ['① Subir PDF o Foto JPG de Factura', 'Extracción automática de ítems', 'IA Activa'],
+              ['② Cruce por Código de Fabricante', 'Detecta variaciones de costo', 'Verificado'],
+              ['③ Impacto en Stock, Precios y Cta.Cte.', 'Envía cambios a Precios en Góndola', 'Completo']
+            ],
+            sampleCallout: 'Ahorra horas de tipeo leyendo facturas PDF o fotos con IA',
+            sampleBtn: '🚀 Procesar Factura con IA'
+          },
+          {
+            key: 'proveedores:carga_rapida',
+            title: 'Factura Carga Rápida (Proveedores · Cuenta Corriente)',
+            openSection: 'sec-factura-carga-rapida',
+            description:
+              'Permite registrar en segundos una factura o remito de proveedor en su Cuenta Corriente ingresando únicamente el Proveedor y el Importe Total (IVA incluido), sin necesidad de detallar artículos.',
+            steps: [
+              'Ingresar a "Proveedores y Ventas -> Factura carga rápida".',
+              'Buscar y seleccionar el Proveedor, indicar fecha, tipo de comprobante e importe total final.',
+              'Pulsar Guardar para impactar la deuda en la Cuenta Corriente del proveedor.'
+            ],
+            keyRules: 'Ideal para facturas de servicios, fletes o compras rápidas cuyo stock ya fue ingresado por remito.',
+            sampleBadge: 'IMPUTACIÓN RÁPIDA EN CTA. CTE.',
+            sampleTitle: 'Factura Carga Rápida de Proveedor',
+            kpi1: ['Datos Requeridos', 'Proveedor + Total'],
+            kpi2: ['Sin Detalle Ítems', 'Carga en 10 seg.'],
+            kpi3: ['Impacto', 'Cta. Cte. Proveedor'],
+            sampleRows: [
+              ['① Selección de Proveedor', 'Búsqueda por nombre o CUIT', 'Rápido'],
+              ['② Importe Total IVA Incluido', 'Sin requerir desglose de artículos', 'Directo'],
+              ['③ Acreditación en Cuenta Corriente', 'Listo para pagar en Orden de Pago', 'Impactado']
+            ],
+            sampleCallout: 'Registra compras en Cuenta Corriente en menos de 10 segundos',
+            sampleBtn: '💾 Registrar Comprobante'
+          },
+          {
+            key: 'proveedores:pedidos',
+            title: 'Pedidos a Proveedores (Órdenes de Compra por Stock Mínimo)',
+            openSection: 'sec-pedidos-proveedores',
+            description:
+              'Analiza los artículos cuyo stock actual está por debajo del Stock Mínimo Sugerido y arma automáticamente la Orden de Compra por proveedor para enviar por WhatsApp o descargar en PDF.',
+            steps: [
+              'Ingresar a "Proveedores y Ventas -> Pedidos a Proveedores" y seleccionar el Proveedor.',
+              'El sistema lista los artículos con faltante (Stock Actual < Stock Mínimo) y sugiere la cantidad a pedir.',
+              'Ajustar cantidades si se desea, guardar el pedido y enviarlo por WhatsApp o imprimirlo en PDF.'
+            ],
+            keyRules: 'Permite cambiar el estado del pedido entre PENDIENTE, ENVIADO y RECIBIDO.',
+            sampleBadge: 'REPOSICIÓN AUTOMÁTICA DE STOCK',
+            sampleTitle: 'Pedidos a Proveedores por Faltantes',
+            kpi1: ['Criterio', 'Stock < Mínimo Sug.'],
+            kpi2: ['Envío Directo', 'WhatsApp / PDF A4'],
+            kpi3: ['Seguimiento', 'Pendiente → Recibido'],
+            sampleRows: [
+              ['① Filtro por Proveedor o Rubro', 'Detecta artículos bajo stock mínimo', 'Automático'],
+              ['② Cantidad Sugerida de Reposición', 'Editable por el encargado de compras', 'Editable'],
+              ['③ Envío de Orden de Compra', 'PDF formal o mensaje WhatsApp', '1 Clic']
+            ],
+            sampleCallout: 'Evita quiebres de stock alertando faltantes por proveedor',
+            sampleBtn: '📲 Enviar Pedido a Proveedor'
           }
         ]
       },
       {
         key: 'fondos',
-        title: '5. Fondos (Recepción de Cajas, Movimientos de Caja, Órdenes de Pago, Bancos y Stock Valorizado)',
+        title: '5. Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Órdenes de Pago, Bancos y Stock Valorizado)',
         icon: '🏦',
         summary:
           'Tesorería central del ERP: auditoría y recepción de cierres de Caja 1, 2 y 3 con ecuación completa (incluyendo (+) Recibos de Pago), libro de Caja Central, Órdenes de Pago a proveedores y gastos mensuales, Cuentas Bancarias / E-Cheq y Stock Valorizado.',
@@ -70675,7 +79833,7 @@ function initApp() {
             description:
               'Permite al responsable de Caja Central auditar cada planilla de cierre enviada desde Caja 1, Caja 2 y Caja 3, verificar la Ecuación de Cierre con el ítem "(+) Recibos de Pago" y el informativo de "Ventas en Cuenta Corriente", volver a contar los billetes recibidos y confirmar el ingreso de fondos.',
             steps: [
-              'Ingresar a "Fondos -> Recepción de Cajas".',
+              'Ingresar a "Caja y Bancos -> Recepción de Cajas".',
               'Hacer clic en "📋 Planilla" o "👁️ Ver Arqueo del Cajero" para auditar la Ecuación de Cierre de Caja: (+) Apertura + (+) Facturas Efectivo + (+) Recibos de Pago − (-) Notas de Crédito − (-) Retiros − (-) Cambio Caja = (=) Esperado a Traspasar a Central.',
               'Hacer clic en "💵 Recontar / Editar" (o "✅ Confirmar Cierre") para verificar los billetes físicamente entregados por el cajero.',
               'Confirmar la recepción definitiva: el efectivo se acredita automáticamente en Movimientos de Caja y los lotes electrónicos/transferencias en sus Cuentas Bancarias / Billeteras.'
@@ -70703,7 +79861,7 @@ function initApp() {
             description:
               'Registra todos los ingresos y egresos de efectivo de la Caja Central (recepciones de cajas diarias, depósitos bancarios, retiros personales, pagos en efectivo) y permite realizar el arqueo de billetes de Tesorería.',
             steps: [
-              'Ingresar a "Fondos -> Movimientos de Caja".',
+              'Ingresar a "Caja y Bancos -> Movimientos de Caja".',
               'Consultar el saldo actual en efectivo de Caja Central y el historial detallado de ingresos y egresos.',
               'Pulsar "💵 Control de Caja" para realizar el conteo físico de billetes de $ 20.000 a $ 100 en Tesorería.'
             ],
@@ -70728,7 +79886,7 @@ function initApp() {
             description:
               'Permite emitir Órdenes de Pago para cancelar facturas de proveedores o registrar Gastos Operativos (luz, alquiler, sueldos, impuestos, mantenimiento) imputados a un Mes Calendario específico para el cálculo de la Ganancia Neta.',
             steps: [
-              'Ingresar a "Fondos -> Orden de Pago".',
+              'Ingresar a "Caja y Bancos -> Orden de Pago".',
               'Elegir si el pago corresponde a "Compra de Mercadería (Proveedor)" o a "Gasto Operativo".',
               'Si es un Gasto, seleccionar el Tipo de Gasto y el Mes Calendario de Imputación (independientemente de la fecha de pago).',
               'Seleccionar cómo se abona (Efectivo de Caja Central, Transferencia Bancaria o emisión de E-Cheq) y confirmar la Orden de Pago.'
@@ -70754,7 +79912,7 @@ function initApp() {
             description:
               'Administra en 4 solapas todas las cuentas bancarias y billeteras virtuales (Mercado Pago, SiPago, PayWay, Bancos), sus extractos de movimientos, la conciliación de saldos contra Home Banking y la emisión/seguimiento de E-Cheqs.',
             steps: [
-              'Ingresar a "Fondos -> Cuentas Bancarias".',
+              'Ingresar a "Caja y Bancos -> Cuentas Bancarias".',
               'En la solapa "1. ABM Entidades", dar de alta o editar bancos y billeteras virtuales con su CBU y Alias.',
               'En "2. Cuenta Corriente Bancaria", consultar todos los créditos (cierres de lote QR/Tarjetas, transferencias) y débitos.',
               'En "3. Conciliación de Saldos", comparar el saldo contable con el saldo real bancario; y en "4. Emitir E-Cheq", administrar los cheques electrónicos emitidos.'
@@ -70780,7 +79938,7 @@ function initApp() {
             description:
               'Calcula en tiempo real el valor monetario total de todo el inventario positivo del supermercado valuado a Precio Final de Compra, a Lista Minorista y a Lista Mayorista.',
             steps: [
-              'Ingresar a "Fondos -> Stock Valorizado".',
+              'Ingresar a "Caja y Bancos -> Stock Valorizado".',
               'Filtrar por Rubro, Proveedor o Marca para analizar el capital inmovilizado en cada sector.',
               'Consultar los KPIs superiores con el Total de Unidades en Stock Positivo, Valor a Costo Final, Valor a Lista Minorista y Ganancia Potencial.'
             ],
@@ -72276,10 +81434,191 @@ function initApp() {
   // =========================================================================
   (function initReporteMejorasAndCrmModule() {
     const CRM_LOCAL_STORAGE_KEY = 'cn_erp_crm_reports_v1';
+    const CRM_PAGE_SIZE = 10;
+    const CRM_MAX_ATTACHMENTS = 8;
+    const CRM_MAX_PDF_BYTES = 3.5 * 1024 * 1024;
     let crmReportsList = [];
-    let currentDraftScreenshotBase64 = '';
+    let currentDraftAttachments = [];
+    let crmAdminPage = 1;
+    let crmMyReportsPage = 1;
     let crmEventsBound = false;
     let crmClockTimer = null;
+
+    function isMiniSistemaBaseInstance() {
+      return Boolean(ACTIVE_BRAND?.isBase) || String(ACTIVE_BRAND?.slug || '').toLowerCase() === 'minisistema';
+    }
+
+    function hasDelegatedCrmSubmodule(subKey) {
+      if (!isMiniSistemaBaseInstance()) return false;
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      if (uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey)) {
+        return true;
+      }
+      return false;
+    }
+
+    function isCrmMasterAdminUser() {
+      if (!isMiniSistemaBaseInstance()) return false;
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      return uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey);
+    }
+
+    function getReportAttachments(report) {
+      if (!report || typeof report !== 'object') return [];
+      const list = [];
+      if (Array.isArray(report.adjuntos)) {
+        report.adjuntos.forEach((att, idx) => {
+          if (!att || typeof att !== 'object') return;
+          const dataUrl = String(att.dataUrl || att.src || '').trim();
+          if (!dataUrl) return;
+          const mimeFromData = dataUrl.match(/^data:([^;]+);/i)?.[1] || '';
+          const mimeType = String(att.mimeType || mimeFromData || 'image/jpeg').toLowerCase();
+          const isPdf = mimeType === 'application/pdf';
+          list.push({
+            id: String(att.id || `att_${idx + 1}`),
+            name: String(att.name || (isPdf ? `documento_${idx + 1}.pdf` : `captura_${idx + 1}.jpg`)),
+            mimeType,
+            size: Number(att.size || Math.round(dataUrl.length * 0.75)),
+            dataUrl
+          });
+        });
+      }
+      if (list.length === 0 && report.capturaBase64) {
+        const src = String(report.capturaBase64).trim();
+        const mimeFromData = src.match(/^data:([^;]+);/i)?.[1] || 'image/jpeg';
+        const isPdf = mimeFromData.toLowerCase() === 'application/pdf';
+        list.push({
+          id: 'att_legacy_1',
+          name: isPdf ? 'documento_1.pdf' : 'captura_1.jpg',
+          mimeType: mimeFromData.toLowerCase(),
+          size: Math.round(src.length * 0.75),
+          dataUrl: src
+        });
+      }
+      return list;
+    }
+
+    function doesReportBelongToCurrentTeam(report) {
+      if (!report || typeof report !== 'object') return false;
+      const currentSlug = String(ACTIVE_BRAND?.slug || 'minisistema').trim().toLowerCase();
+      const repSlug = String(report.tenantSlug || '').trim().toLowerCase();
+      if (repSlug) {
+        return repSlug === currentSlug;
+      }
+      // Retrocompatibilidad para tickets cargados antes de guardar tenantSlug
+      const repMarca = normalizeSearchText(report.marca || '');
+      const repSuc = normalizeSearchText(report.sucursal || '');
+      const brandName = normalizeSearchText(ACTIVE_BRAND?.name || '');
+      if (currentSlug === 'casanueva') {
+        if (repMarca.includes('casa nueva') || repMarca === 'cn' || repSuc.includes('casa central') || repSuc.includes('casa nueva')) {
+          return true;
+        }
+        return !repMarca && !repSuc;
+      }
+      if (currentSlug === 'paseoalberdi') {
+        return repMarca.includes('paseo') || repSuc.includes('paseo');
+      }
+      if (currentSlug === 'minisistema') {
+        return repMarca.includes('minisistema') || repSuc.includes('minisistema');
+      }
+      return Boolean(brandName && (repMarca.includes(brandName) || repSuc.includes(brandName)));
+    }
+
+    function canCurrentUserViewReportModule(report) {
+      if (!report || typeof report !== 'object') return false;
+      const uKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+      if (!uKey) return false;
+      // El autor del reporte siempre puede ver su propio ticket
+      if (String(report.username || '').trim().toLowerCase() === uKey) return true;
+      // Administradores del comercio ven todos los módulos de su equipo
+      const roleNorm = normalizeErpUserRole(STATE.currentUser?.role, uKey);
+      if (uKey === PRIMARY_ADMIN_USER || roleNorm === 'Administrador' || roleNorm === 'Administrador General') {
+        return true;
+      }
+      const modKey = String(report.moduloKey || 'general').trim().toLowerCase();
+      if (!modKey || modKey === 'general' || modKey === 'ayuda' || modKey === 'perfil') {
+        return true;
+      }
+      const allowedList = typeof getUserAllowedModules === 'function' ? getUserAllowedModules(uKey) : [];
+      const allowedSet = new Set((Array.isArray(allowedList) ? allowedList : []).map((k) => String(k || '').toLowerCase()));
+      if (allowedSet.has(modKey)) return true;
+      for (const k of allowedSet) {
+        if (k.startsWith(`${modKey}:`)) return true;
+      }
+      return false;
+    }
+
+    function parseReportSortTimestamp(r) {
+      if (!r || typeof r !== 'object') return 0;
+      const iso = Date.parse(r.fechaIso || '');
+      if (!Number.isNaN(iso) && iso > 0) return iso;
+      const m = String(r.fechaHora || '').match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+      if (m) {
+        return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5])).getTime() || 0;
+      }
+      return Number(r.numero || 0);
+    }
+
+    // Orden CRM: activos (Pendiente / En Proceso) arriba del más nuevo al más viejo;
+    // Resueltos y Descartados abajo de abajo hacia arriba (Descartados al fondo, Resueltos arriba de ellos).
+    function sortCrmReportsForDisplay(list) {
+      const rankOf = (r) => {
+        const st = String(r?.estado || 'PENDIENTE').trim().toUpperCase();
+        if (st === 'PENDIENTE') return 0;
+        if (st === 'EN_PROCESO') return 1;
+        if (st === 'RESUELTO') return 2;
+        if (st === 'DESCARTADO') return 3;
+        return 0;
+      };
+      return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+        const ra = rankOf(a);
+        const rb = rankOf(b);
+        if (ra !== rb) return ra - rb;
+        const ta = parseReportSortTimestamp(a);
+        const tb = parseReportSortTimestamp(b);
+        if (tb !== ta) return tb - ta;
+        return Number(b?.numero || 0) - Number(a?.numero || 0);
+      });
+    }
+
+    function renderCrmPaginationBar(containerId, totalItems, currentPage, onPageChange) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const totalPages = Math.max(1, Math.ceil(totalItems / CRM_PAGE_SIZE));
+      if (totalItems <= CRM_PAGE_SIZE) {
+        el.style.display = 'none';
+        el.innerHTML = '';
+        return;
+      }
+      const safePage = Math.min(Math.max(1, currentPage), totalPages);
+      const startIdx = (safePage - 1) * CRM_PAGE_SIZE + 1;
+      const endIdx = Math.min(totalItems, safePage * CRM_PAGE_SIZE);
+      el.style.display = 'flex';
+      el.innerHTML = `
+        <span style="color:var(--text-secondary); font-weight:600;">
+          Mostrando <strong>${startIdx}–${endIdx}</strong> de <strong>${totalItems}</strong> reportes
+        </span>
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-sm crm-pg-first" ${safePage <= 1 ? 'disabled' : ''} style="width:auto;">« Primero</button>
+          <button type="button" class="btn-secondary btn-sm crm-pg-prev" ${safePage <= 1 ? 'disabled' : ''} style="width:auto;">‹ Anterior</button>
+          <span style="font-weight:700; padding:0 0.35rem;">Página ${safePage} de ${totalPages}</span>
+          <button type="button" class="btn-secondary btn-sm crm-pg-next" ${safePage >= totalPages ? 'disabled' : ''} style="width:auto;">Siguiente ›</button>
+          <button type="button" class="btn-secondary btn-sm crm-pg-last" ${safePage >= totalPages ? 'disabled' : ''} style="width:auto;">Último »</button>
+        </div>
+      `;
+      el.querySelector('.crm-pg-first')?.addEventListener('click', () => {
+        if (safePage > 1) onPageChange(1);
+      });
+      el.querySelector('.crm-pg-prev')?.addEventListener('click', () => {
+        if (safePage > 1) onPageChange(safePage - 1);
+      });
+      el.querySelector('.crm-pg-next')?.addEventListener('click', () => {
+        if (safePage < totalPages) onPageChange(safePage + 1);
+      });
+      el.querySelector('.crm-pg-last')?.addEventListener('click', () => {
+        if (safePage < totalPages) onPageChange(totalPages);
+      });
+    }
 
     const CRM_TIPO_META = {
       PROBLEMA: { label: '🛠️ Problema / Error', bg: 'rgba(239,68,68,0.14)', color: '#dc2626', border: 'rgba(239,68,68,0.35)' },
@@ -72307,19 +81646,35 @@ function initApp() {
       return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
+    function getScopedCrmStorageKey() {
+      const pfx = String(ACTIVE_BRAND?.storagePrefix || 'ms_minisistema_');
+      if (isCrmMasterAdminUser()) {
+        return `${pfx}cn_erp_crm_reports_master_v2`;
+      }
+      const uKey = String(STATE.currentUser?.username || 'user').trim().toLowerCase() || 'user';
+      return `${pfx}cn_erp_crm_reports_v2_${uKey}`;
+    }
+
     function loadLocalCrmReports() {
       const combined = [];
       try {
-        const candidateKeys = [
-          CRM_LOCAL_STORAGE_KEY,
-          `${ACTIVE_BRAND?.storagePrefix || ''}cn_erp_crm_reports_v1`,
-          'pa_cn_erp_crm_reports_v1',
-          'ms_minisistema_cn_erp_crm_reports_v1'
-        ];
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.toLowerCase().includes('crm_reports') && !candidateKeys.includes(k)) {
-            candidateKeys.push(k);
+        const isMaster = isCrmMasterAdminUser();
+        const scopedKey = getScopedCrmStorageKey();
+        const candidateKeys = isMaster
+          ? [
+              scopedKey,
+              CRM_LOCAL_STORAGE_KEY,
+              `${ACTIVE_BRAND?.storagePrefix || ''}cn_erp_crm_reports_v1`,
+              'pa_cn_erp_crm_reports_v1',
+              'ms_minisistema_cn_erp_crm_reports_v1'
+            ]
+          : [scopedKey];
+        if (isMaster) {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.toLowerCase().includes('crm_reports') && !candidateKeys.includes(k)) {
+              candidateKeys.push(k);
+            }
           }
         }
         candidateKeys.forEach((k) => {
@@ -72331,7 +81686,9 @@ function initApp() {
             if (Array.isArray(parsed)) {
               parsed.forEach((it) => {
                 if (it && typeof it === 'object' && (it.titulo || it.descripcion)) {
-                  combined.push(it);
+                  if (isMaster || doesReportBelongToCurrentTeam(it)) {
+                    combined.push(it);
+                  }
                 }
               });
             }
@@ -72342,14 +81699,28 @@ function initApp() {
     }
 
     function saveLocalCrmReports(list) {
-      const arr = Array.isArray(list) ? list : [];
+      const isMaster = isCrmMasterAdminUser();
+      const arr = (Array.isArray(list) ? list : []).filter((it) =>
+        isMaster ? true : doesReportBelongToCurrentTeam(it)
+      );
+      const storageKey = getScopedCrmStorageKey();
       try {
-        localStorage.setItem(CRM_LOCAL_STORAGE_KEY, JSON.stringify(arr));
+        localStorage.setItem(storageKey, JSON.stringify(arr));
       } catch {
         // Si supera la cuota de localStorage por las capturas en base64, guardar los metadatos livianos
         try {
-          const lite = arr.map((it) => (it && typeof it === 'object' ? { ...it, capturaBase64: '' } : it));
-          localStorage.setItem(CRM_LOCAL_STORAGE_KEY, JSON.stringify(lite));
+          const lite = arr.map((it) =>
+            it && typeof it === 'object'
+              ? {
+                  ...it,
+                  capturaBase64: '',
+                  adjuntos: Array.isArray(it.adjuntos)
+                    ? it.adjuntos.map((a) => ({ id: a.id, name: a.name, mimeType: a.mimeType, size: a.size }))
+                    : []
+                }
+              : it
+          );
+          localStorage.setItem(storageKey, JSON.stringify(lite));
         } catch {}
       }
     }
@@ -72405,6 +81776,7 @@ function initApp() {
     });
 
     function mountCasaNuevaCrmLocalBridgeIframes() {
+      if (!isCrmMasterAdminUser()) return;
       if (!window.location.hostname.includes('minisistema')) return;
       ['https://www.cn.com.ar', 'https://cn.com.ar'].forEach((originUrl, idx) => {
         const frameId = `cn-crm-local-bridge-frame-${idx}`;
@@ -72437,11 +81809,31 @@ function initApp() {
       return merged;
     }
 
-    async function fetchCrmReportsFromServer(allowTopBridgeRedirect = true) {
+    let crmFetchInFlight = null;
+    let crmLastFetchTs = 0;
+    let crmLastFetchUser = '';
+
+    async function fetchCrmReportsFromServer(allowTopBridgeRedirect = true, forceRefresh = false) {
+      if (!STATE.currentUser) {
+        return crmReportsList;
+      }
+      const curUserKey = `${ACTIVE_BRAND?.slug || 'minisistema'}:${String(STATE.currentUser?.username || '').toLowerCase()}`;
+      if (crmLastFetchUser && crmLastFetchUser !== curUserKey) {
+        crmReportsList = [];
+        crmLastFetchTs = 0;
+        forceRefresh = true;
+      }
+      if (crmFetchInFlight) {
+        return crmFetchInFlight;
+      }
+      if (!forceRefresh && crmLastFetchTs > 0 && Date.now() - crmLastFetchTs < 20000) {
+        return crmReportsList;
+      }
+      crmLastFetchUser = curUserKey;
+
+      crmFetchInFlight = (async () => {
       const localCached = loadLocalCrmReports();
       let serverList = null;
-
-      mountCasaNuevaCrmLocalBridgeIframes();
 
       try {
         const res = await fetch(`api/manual_ai.php?action=crm_reports&t=${Date.now()}`, { cache: 'no-store' });
@@ -72452,18 +81844,6 @@ function initApp() {
           }
         }
       } catch {}
-
-      if (window.location.hostname.includes('minisistema')) {
-        try {
-          const cnRes = await fetch(`https://www.cn.com.ar/sistema/api/manual_ai.php?action=crm_reports&_direct_cn=1&t=${Date.now()}`, { cache: 'no-store' });
-          if (cnRes.ok) {
-            const cnData = await cnRes.json().catch(() => null);
-            if (cnData && cnData.ok && Array.isArray(cnData.reports) && cnData.reports.length > 0) {
-              serverList = mergeCrmReportsLists(serverList || [], cnData.reports);
-            }
-          }
-        } catch {}
-      }
 
       // Si el servidor aún no tenía algún reporte que había quedado guardado en localStorage (ej: reporte previo de antoniog), subirlo y sincronizarlo con el servidor y con MiniSistema
       if (Array.isArray(localCached) && localCached.length > 0) {
@@ -72519,6 +81899,7 @@ function initApp() {
 
       // En MiniSistema: si aún no hay reportes sincronizados desde el navegador local de www.cn.com.ar, ejecutar puente top-level una vez por sesión para rescatar reportes guardados en localStorage de cn.com.ar
       if (
+        isCrmMasterAdminUser() &&
         allowTopBridgeRedirect &&
         window.location.hostname.includes('minisistema') &&
         crmReportsList.length === 0
@@ -72545,7 +81926,15 @@ function initApp() {
         window.__SUPERADMIN_REFRESH_CRM_BADGE__(crmReportsList);
       }
       checkAndShowPendingCrmUserNotification();
+      crmLastFetchTs = Date.now();
       return crmReportsList;
+      })();
+
+      try {
+        return await crmFetchInFlight;
+      } finally {
+        crmFetchInFlight = null;
+      }
     }
 
     const sessionConfirmedNotifKeys = new Set();
@@ -72586,6 +81975,8 @@ function initApp() {
 
       const estKey = String(report.estado || 'EN_PROCESO').toUpperCase();
       const estInfo = CRM_ESTADO_META[estKey] || CRM_ESTADO_META.EN_PROCESO;
+      const isProblema = String(report.tipo || '').trim().toUpperCase() === 'PROBLEMA';
+      const resolvedLabel = isProblema ? 'Reporte resuelto' : 'Reporte implementado';
 
       const queueBadge = document.getElementById('crm-res-queue-badge');
       if (queueBadge) {
@@ -72601,10 +81992,10 @@ function initApp() {
       if (titleEl) {
         titleEl.textContent =
           estKey === 'RESUELTO'
-            ? 'Tu reporte fue Resuelto / Implementado'
+            ? resolvedLabel
             : estKey === 'EN_PROCESO'
             ? 'Tu reporte está En Análisis / Desarrollo'
-            : 'Actualización sobre tu Reporte de Mejora';
+            : 'Actualización sobre tu Reporte';
       }
 
       const codeEl = document.getElementById('crm-res-ticket-code');
@@ -72620,7 +82011,7 @@ function initApp() {
       if (dateEl) dateEl.textContent = report.fechaHora || '—';
       if (modEl) modEl.textContent = report.moduloLabel || 'General';
       if (estBadge) {
-        estBadge.textContent = estInfo.label;
+        estBadge.textContent = estKey === 'RESUELTO' ? `🟢 ${resolvedLabel}` : estInfo.label;
         estBadge.style.background = estInfo.bg;
         estBadge.style.color = estInfo.color;
         estBadge.style.border = `1px solid ${estInfo.border}`;
@@ -72738,8 +82129,14 @@ function initApp() {
       }, 220);
     }
 
+    function getScopedCrmReportsForCurrentUser() {
+      if (isCrmMasterAdminUser()) return crmReportsList;
+      return crmReportsList.filter((r) => doesReportBelongToCurrentTeam(r) && canCurrentUserViewReportModule(r));
+    }
+
     function updateCrmPendingBadgeUI() {
-      const pendingCount = crmReportsList.filter((r) => (r.estado || 'PENDIENTE') === 'PENDIENTE').length;
+      const scoped = getScopedCrmReportsForCurrentUser();
+      const pendingCount = scoped.filter((r) => (r.estado || 'PENDIENTE') === 'PENDIENTE').length;
       const badgeText = pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}` : '';
       ['badge-inicio-crm-pendientes', 'badge-sa-crm-pendientes'].forEach((badgeId) => {
         const badge = document.getElementById(badgeId);
@@ -72769,9 +82166,28 @@ function initApp() {
       }
       const btnGoCrm = document.getElementById('btn-reporte-go-crm');
       if (btnGoCrm) {
-        const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-        btnGoCrm.hidden = !(uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey));
+        btnGoCrm.hidden = false;
+        btnGoCrm.textContent = isCrmMasterAdminUser()
+          ? '📋 Ir al Módulo CRM (Administrador General)'
+          : '📋 Ver Bandeja CRM del Equipo';
       }
+    }
+
+    function readPdfFileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) {
+          reject(new Error('Archivo PDF inválido.'));
+          return;
+        }
+        if (file.size > CRM_MAX_PDF_BYTES) {
+          reject(new Error(`El PDF "${file.name}" supera el máximo permitido de 3.5 MB.`));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(`No se pudo leer el PDF "${file.name}".`));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
     }
 
     function compressImageFileToDataUrl(file) {
@@ -72806,10 +82222,21 @@ function initApp() {
               resolve(String(reader.result || ''));
               return;
             }
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, w, h);
+            const isPng = String(file.type || '').toLowerCase() === 'image/png';
+            if (!isPng) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+            }
             ctx.drawImage(img, 0, 0, w, h);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            const dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82);
+            // Si el PNG comprimido quedó muy pesado (>900KB), pasar a JPEG de alta calidad
+            if (isPng && dataUrl.length > 1_200_000) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.84));
+              return;
+            }
             resolve(dataUrl);
           };
           img.src = String(reader.result || '');
@@ -72818,77 +82245,573 @@ function initApp() {
       });
     }
 
-    async function handleAttachScreenshotFile(file) {
-      if (!file) return;
-      try {
-        const dataUrl = await compressImageFileToDataUrl(file);
-        currentDraftScreenshotBase64 = dataUrl;
-        const wrap = document.getElementById('crm-rep-preview-wrap');
-        const img = document.getElementById('crm-rep-preview-img');
-        const info = document.getElementById('crm-rep-preview-info');
-        if (img) img.src = dataUrl;
-        if (wrap) wrap.hidden = false;
-        if (info) {
-          const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
-          info.textContent = `✅ Captura de pantalla incorporada (${kb} KB) · Clic en la imagen para ampliar`;
+    function renderDraftAttachmentsGrid() {
+      const wrap = document.getElementById('crm-rep-preview-wrap');
+      const grid = document.getElementById('crm-rep-attachments-grid');
+      const info = document.getElementById('crm-rep-preview-info');
+      if (!wrap || !grid) return;
+
+      if (currentDraftAttachments.length === 0) {
+        wrap.hidden = true;
+        grid.innerHTML = '';
+        if (info) info.textContent = '0 archivos adjuntos listos para enviar';
+        return;
+      }
+
+      wrap.hidden = false;
+      const totalKb = currentDraftAttachments.reduce((acc, a) => acc + Math.max(1, Math.round((a.size || 0) / 1024)), 0);
+      if (info) {
+        info.textContent = `✅ ${currentDraftAttachments.length} ${currentDraftAttachments.length === 1 ? 'archivo adjunto listo' : 'archivos adjuntos listos'} (${totalKb} KB · máx. ${CRM_MAX_ATTACHMENTS})`;
+      }
+
+      grid.innerHTML = currentDraftAttachments
+        .map((att, idx) => {
+          const isPdf = att.mimeType === 'application/pdf';
+          const kb = Math.max(1, Math.round((att.size || 0) / 1024));
+          return `
+            <div style="position:relative; border:1px solid var(--border-subtle); border-radius:8px; padding:0.45rem; background:var(--surface-elevated); display:flex; flex-direction:column; gap:0.35rem; align-items:center;">
+              <button type="button" class="btn-crm-draft-remove" data-att-idx="${idx}" title="Quitar archivo" style="position:absolute; top:4px; right:4px; width:22px; height:22px; border-radius:999px; border:0; background:rgba(220,38,38,0.92); color:#fff; font-size:0.72rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+              ${
+                isPdf
+                  ? `<div class="btn-crm-draft-open" data-att-idx="${idx}" style="width:100%; height:96px; border-radius:6px; background:#1e293b; color:#f8fafc; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.25rem; cursor:pointer;">
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                      <span style="font-size:0.7rem; font-weight:800; letter-spacing:0.04em; color:#fca5a5;">PDF</span>
+                    </div>`
+                  : `<img class="btn-crm-draft-open" data-att-idx="${idx}" src="${att.dataUrl}" alt="${escapeHtml(att.name)}" style="width:100%; height:96px; object-fit:cover; border-radius:6px; cursor:zoom-in; background:#0f172a;">`
+              }
+              <div style="width:100%; font-size:0.72rem; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left;" title="${escapeHtml(att.name)}">
+                ${escapeHtml(att.name)}
+              </div>
+              <div style="width:100%; font-size:0.68rem; color:var(--text-secondary); text-align:left;">
+                ${isPdf ? 'Documento PDF' : 'Imagen'} · ${kb} KB
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('.btn-crm-draft-remove').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = Number(btn.getAttribute('data-att-idx'));
+          if (!Number.isNaN(idx) && idx >= 0) {
+            currentDraftAttachments.splice(idx, 1);
+            renderDraftAttachmentsGrid();
+          }
+        });
+      });
+
+      grid.querySelectorAll('.btn-crm-draft-open').forEach((el) => {
+        el.addEventListener('click', () => {
+          const idx = Number(el.getAttribute('data-att-idx'));
+          const att = currentDraftAttachments[idx];
+          if (!att) return;
+          if (att.mimeType === 'application/pdf') {
+            openCrmScreenshotInNewTab(att.dataUrl);
+          } else {
+            const imgs = currentDraftAttachments.filter((a) => String(a.mimeType || '').startsWith('image/'));
+            const imgPos = imgs.findIndex((a) => a.id === att.id);
+            openCrmLightboxGallery(imgs, Math.max(0, imgPos), 'Vista previa');
+          }
+        });
+      });
+    }
+
+    async function handleAttachScreenshotFiles(fileList) {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (files.length === 0) return;
+      let addedCount = 0;
+      for (const file of files) {
+        if (currentDraftAttachments.length >= CRM_MAX_ATTACHMENTS) {
+          if (typeof showToast === 'function') {
+            showToast(`Máximo ${CRM_MAX_ATTACHMENTS} archivos adjuntos por ticket.`, 'warning');
+          }
+          break;
         }
-        if (typeof showToast === 'function') {
-          showToast('📷 Captura de pantalla adjuntada al reporte');
+        const mime = String(file.type || '').toLowerCase();
+        const lowerName = String(file.name || '').toLowerCase();
+        const isPdf = mime === 'application/pdf' || lowerName.endsWith('.pdf');
+        const isImg = mime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(lowerName);
+        if (!isPdf && !isImg) {
+          if (typeof showToast === 'function') {
+            showToast(`Formato no permitido (${file.name || 'archivo'}). Usá JPG, PNG o PDF.`, 'warning');
+          }
+          continue;
         }
-      } catch (err) {
-        if (typeof showToast === 'function') {
-          showToast(err?.message || 'No se pudo adjuntar la captura de pantalla', 'error');
+        try {
+          const dataUrl = isPdf ? await readPdfFileToDataUrl(file) : await compressImageFileToDataUrl(file);
+          const resolvedMime = isPdf ? 'application/pdf' : (dataUrl.match(/^data:([^;]+);/i)?.[1] || 'image/jpeg').toLowerCase();
+          const defaultExt = isPdf ? 'pdf' : resolvedMime.includes('png') ? 'png' : 'jpg';
+          const cleanName = file.name && file.name !== 'image.png'
+            ? file.name
+            : `${isPdf ? 'documento' : 'captura'}_${currentDraftAttachments.length + 1}.${defaultExt}`;
+          currentDraftAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: cleanName,
+            mimeType: resolvedMime,
+            size: Math.round(dataUrl.length * 0.75),
+            dataUrl
+          });
+          addedCount++;
+        } catch (err) {
+          if (typeof showToast === 'function') {
+            showToast(err?.message || 'No se pudo adjuntar uno de los archivos', 'error');
+          }
         }
+      }
+      renderDraftAttachmentsGrid();
+      const fileInp = document.getElementById('crm-rep-file-input');
+      if (fileInp) fileInp.value = '';
+      if (addedCount > 0 && typeof showToast === 'function') {
+        showToast(`📎 ${addedCount === 1 ? 'Archivo adjuntado' : addedCount + ' archivos adjuntados'} al reporte (${currentDraftAttachments.length} en total)`);
       }
     }
 
     function clearDraftScreenshot() {
-      currentDraftScreenshotBase64 = '';
-      const wrap = document.getElementById('crm-rep-preview-wrap');
-      const img = document.getElementById('crm-rep-preview-img');
+      currentDraftAttachments = [];
       const fileInp = document.getElementById('crm-rep-file-input');
-      if (img) img.src = '';
-      if (wrap) wrap.hidden = true;
       if (fileInp) fileInp.value = '';
+      renderDraftAttachmentsGrid();
     }
 
-    function openCrmReportModal(report) {
+    let activeCrmDialogReportId = null;
+    let activeCrmDialogReport = null;
+    let activeCrmDialogImages = [];
+    let activeCrmDialogImageIndex = 0;
+    let activeCrmLightboxImages = [];
+    let activeCrmLightboxIndex = 0;
+    let activeCrmLightboxTitlePrefix = 'Captura de Pantalla';
+    let activeCrmBlobUrl = null;
+    let crmLightboxZoom = 0; // 0 = fit, >0 = factor (1, 1.5, 2, 2.5, 3)
+
+    function crmDataUrlToBlobUrl(dataUrl) {
+      if (!dataUrl || typeof dataUrl !== 'string') return '';
+      if (!dataUrl.startsWith('data:')) return dataUrl;
+      try {
+        const parts = dataUrl.split(',');
+        if (parts.length < 2) return dataUrl;
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+        const binStr = atob(parts[1]);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: mime });
+        if (activeCrmBlobUrl) {
+          try { URL.revokeObjectURL(activeCrmBlobUrl); } catch (_e) {}
+        }
+        activeCrmBlobUrl = URL.createObjectURL(blob);
+        return activeCrmBlobUrl;
+      } catch (_e) {
+        return dataUrl;
+      }
+    }
+
+    function openCrmScreenshotInNewTab(src) {
+      if (!src) return;
+      const targetUrl = crmDataUrlToBlobUrl(src);
+      if (!targetUrl) return;
+      const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      if (!win && typeof showToast === 'function') {
+        showToast('El navegador bloqueó la pestaña emergente. Usá "Ampliar" o "Descargar".', 'warning');
+      }
+    }
+
+    function downloadCrmScreenshot(src, code, customFileName = '') {
+      if (!src) return;
+      let ext = 'png';
+      const mimeMatch = typeof src === 'string' ? src.match(/^data:([^;]+);/i) : null;
+      if (mimeMatch && mimeMatch[1]) {
+        const m = mimeMatch[1].toLowerCase();
+        if (m === 'application/pdf') ext = 'pdf';
+        else if (m.includes('/')) ext = m.split('/')[1].replace('jpeg', 'jpg');
+      }
+      const safeCode = String(code || 'adjunto-crm').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const a = document.createElement('a');
+      a.href = crmDataUrlToBlobUrl(src) || src;
+      a.download = customFileName || `${safeCode}_adjunto.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 120);
+    }
+
+    function applyCrmLightboxZoom() {
+      const lbImg = document.getElementById('crm-lightbox-img');
+      const lbStage = document.getElementById('crm-lightbox-stage');
+      const lbLabel = document.getElementById('crm-lb-zoom-label');
+      if (!lbImg) return;
+      if (!crmLightboxZoom || crmLightboxZoom <= 0) {
+        lbImg.style.maxWidth = '100%';
+        lbImg.style.maxHeight = '100%';
+        lbImg.style.width = 'auto';
+        lbImg.style.height = 'auto';
+        lbImg.style.cursor = 'zoom-in';
+        if (lbStage) {
+          lbStage.style.alignItems = 'center';
+          lbStage.style.justifyContent = 'center';
+        }
+        if (lbLabel) lbLabel.textContent = 'Ajustar';
+      } else {
+        const natW = lbImg.naturalWidth || 1200;
+        lbImg.style.maxWidth = 'none';
+        lbImg.style.maxHeight = 'none';
+        lbImg.style.width = `${Math.round(natW * crmLightboxZoom)}px`;
+        lbImg.style.height = 'auto';
+        lbImg.style.cursor = crmLightboxZoom >= 2.5 ? 'zoom-out' : 'zoom-in';
+        if (lbStage) {
+          lbStage.style.alignItems = 'flex-start';
+          lbStage.style.justifyContent = 'flex-start';
+        }
+        if (lbLabel) lbLabel.textContent = `${Math.round(crmLightboxZoom * 100)}%`;
+      }
+    }
+
+    function renderActiveLightboxSlide() {
+      const lbImg = document.getElementById('crm-lightbox-img');
+      const lbTitle = document.getElementById('crm-lightbox-title');
+      const btnPrev = document.getElementById('btn-crm-lb-prev');
+      const btnNext = document.getElementById('btn-crm-lb-next');
+      const counter = document.getElementById('crm-lb-counter');
+      const item = activeCrmLightboxImages[activeCrmLightboxIndex];
+      if (!lbImg || !item) return;
+      crmLightboxZoom = 0;
+      lbImg.src = item.dataUrl;
+      if (lbTitle) {
+        lbTitle.textContent = item.name ? `${activeCrmLightboxTitlePrefix} · ${item.name}` : activeCrmLightboxTitlePrefix;
+      }
+      const multi = activeCrmLightboxImages.length > 1;
+      if (btnPrev) btnPrev.hidden = !multi;
+      if (btnNext) btnNext.hidden = !multi;
+      if (counter) {
+        counter.hidden = !multi;
+        counter.textContent = `${activeCrmLightboxIndex + 1} / ${activeCrmLightboxImages.length}`;
+      }
+      applyCrmLightboxZoom();
+    }
+
+    function openCrmLightboxGallery(images, startIndex = 0, titlePrefix = 'Captura de Pantalla') {
+      const lbDlg = document.getElementById('crm-lightbox-dialog');
+      if (!lbDlg || !Array.isArray(images) || images.length === 0) return;
+      activeCrmLightboxImages = images;
+      activeCrmLightboxIndex = Math.min(Math.max(0, startIndex), images.length - 1);
+      activeCrmLightboxTitlePrefix = titlePrefix || 'Captura de Pantalla';
+      renderActiveLightboxSlide();
+      if (typeof lbDlg.showModal === 'function') {
+        if (!lbDlg.open) lbDlg.showModal();
+      } else {
+        lbDlg.setAttribute('open', 'open');
+      }
+    }
+
+    function openCrmLightbox(src, titleText) {
+      if (!src) return;
+      openCrmLightboxGallery([{ dataUrl: src, name: '' }], 0, titleText || 'Captura de Pantalla');
+    }
+
+    function selectCrmDialogImageIndex(idx) {
+      const img = document.getElementById('crm-dialog-img');
+      const caption = document.getElementById('crm-dialog-img-caption');
+      const thumbs = document.getElementById('crm-dialog-thumbs');
+      if (!activeCrmDialogImages.length || !img) return;
+      activeCrmDialogImageIndex = Math.min(Math.max(0, idx), activeCrmDialogImages.length - 1);
+      const cur = activeCrmDialogImages[activeCrmDialogImageIndex];
+      img.src = cur.dataUrl;
+      if (caption) {
+        caption.textContent =
+          activeCrmDialogImages.length > 1
+            ? `Imagen ${activeCrmDialogImageIndex + 1} de ${activeCrmDialogImages.length} (${cur.name}) · Clic sobre la imagen para ampliar`
+            : `${cur.name || 'Captura adjunta'} · Hacé clic sobre la captura para verla en pantalla completa con zoom`;
+      }
+      if (thumbs) {
+        thumbs.querySelectorAll('.crm-dlg-thumb').forEach((el, i) => {
+          el.style.borderColor = i === activeCrmDialogImageIndex ? 'var(--brand-gold, #56D7A1)' : 'rgba(148,163,184,0.35)';
+          el.style.opacity = i === activeCrmDialogImageIndex ? '1' : '0.72';
+        });
+      }
+    }
+
+    function buildAntigravityPromptForReport(report) {
+      if (!report) return '';
+      const atts = getReportAttachments(report);
+      return [
+        `Resolver ticket CRM ${report.codigo || report.id}: ${report.titulo || 'Sin título'}`,
+        `Sistema / Comercio: ${report.marca || report.sucursal || (window.ERP_BRAND && window.ERP_BRAND.name) || 'MiniSistema'}`,
+        `Módulo: ${report.moduloLabel || 'General'} (${report.moduloKey || 'general'})`,
+        `Reportado por: ${report.usuario || 'Usuario'} (@${report.username || '—'}) · ${report.fechaHora || '—'}`,
+        `Tipo: ${report.tipo || 'MEJORA'} · Prioridad: ${report.prioridad || 'NORMAL'} · Estado actual: ${report.estado || 'PENDIENTE'}`,
+        `Descripción del problema / mejora:\n${report.descripcion || 'Sin descripción adicional.'}`,
+        atts.length > 0
+          ? `Archivos adjuntos: ${atts.length} (${atts.map((a) => a.name).join(', ')}) — disponibles en /sistema/api/manual_ai.php?action=antigravity_queue.`
+          : 'Archivos adjuntos: NO.'
+      ].join('\n');
+    }
+
+    async function copyTextToClipboardSafe(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    function openCrmReportModal(report, options = {}) {
       const dlg = document.getElementById('crm-screenshot-dialog');
       if (!dlg || !report) return;
+      const isAdminManage = Boolean(options && options.adminManage);
+      activeCrmDialogReportId = isAdminManage ? String(report.id || '') : null;
+      activeCrmDialogReport = report;
+
       const badge = document.getElementById('crm-dialog-badge');
       const title = document.getElementById('crm-screenshot-dialog-title');
       const meta = document.getElementById('crm-dialog-meta');
       const desc = document.getElementById('crm-dialog-desc');
       const imgWrap = document.getElementById('crm-dialog-img-wrap');
+      const noImg = document.getElementById('crm-dialog-no-img');
       const img = document.getElementById('crm-dialog-img');
+      const adminPanel = document.getElementById('crm-dialog-admin-panel');
+      const estadoSel = document.getElementById('crm-dialog-estado-sel');
+      const respInp = document.getElementById('crm-dialog-resp-inp');
+      const confirmStatus = document.getElementById('crm-dialog-confirm-status');
+      const agStatus = document.getElementById('crm-dialog-ag-status');
+      const btnSave = document.getElementById('btn-crm-dialog-save');
+      const btnDelete = document.getElementById('btn-crm-dialog-delete');
+      const btnAntigravity = document.getElementById('btn-crm-dialog-antigravity');
 
       const tipoInfo = CRM_TIPO_META[report.tipo] || CRM_TIPO_META.MEJORA;
+      const prioInfo = CRM_PRIORIDAD_META[report.prioridad] || CRM_PRIORIDAD_META.NORMAL;
       const estInfo = CRM_ESTADO_META[report.estado] || CRM_ESTADO_META.PENDIENTE;
       if (badge) badge.textContent = report.codigo || report.id || 'CRM';
       if (title) title.textContent = report.titulo || 'Detalle de Reporte CRM';
       if (meta) {
-        meta.innerHTML = `<strong>Fecha y Hora:</strong> ${escapeHtml(report.fechaHora || '—')} · <strong>Usuario:</strong> ${escapeHtml(report.usuario || '—')} (@${escapeHtml(report.username || '—')}) · <strong>Módulo:</strong> ${escapeHtml(report.moduloLabel || 'General')} · <strong>Tipo:</strong> ${escapeHtml(tipoInfo.label)} · <strong>Estado:</strong> ${escapeHtml(estInfo.label)}`;
+        meta.innerHTML =
+          `<span><strong>Fecha y Hora:</strong> ${escapeHtml(report.fechaHora || '—')}</span>` +
+          `<span><strong>Usuario:</strong> ${escapeHtml(report.usuario || '—')} (@${escapeHtml(report.username || '—')}${report.sucursal ? ' · ' + escapeHtml(report.sucursal) : ''})</span>` +
+          `<span><strong>Módulo:</strong> ${escapeHtml(report.moduloLabel || 'General')}</span>` +
+          `<span class="badge" style="background:${tipoInfo.bg}; color:${tipoInfo.color}; border:1px solid ${tipoInfo.border}; font-size:0.74rem;">${escapeHtml(tipoInfo.label)}</span>` +
+          `<span class="badge" style="background:${prioInfo.bg}; color:${prioInfo.color}; font-size:0.74rem;">${escapeHtml(prioInfo.label)}</span>` +
+          `<span class="badge" style="background:${estInfo.bg}; color:${estInfo.color}; border:1px solid ${estInfo.border}; font-size:0.74rem;">${escapeHtml(estInfo.label)}</span>`;
       }
       if (desc) {
-        let fullText = report.descripcion || '';
-        if (report.respuestaAdmin) {
+        let fullText = report.descripcion || 'Sin descripción adicional.';
+        if (!isAdminManage && report.respuestaAdmin) {
           fullText += `\n\n────────────────────────────────────────\n📌 RESPUESTA ADMINISTRADOR GENERAL:\n${report.respuestaAdmin}`;
         }
         desc.textContent = fullText;
       }
-      if (imgWrap && img) {
-        if (report.capturaBase64) {
-          img.src = report.capturaBase64;
+      const allAttachments = getReportAttachments(report);
+      const imgAttachments = allAttachments.filter((a) => String(a.mimeType || '').startsWith('image/'));
+      const pdfAttachments = allAttachments.filter((a) => String(a.mimeType || '').toLowerCase() === 'application/pdf');
+      activeCrmDialogImages = imgAttachments;
+      activeCrmDialogImageIndex = 0;
+
+      const attLabel = document.getElementById('crm-dialog-attachments-label');
+      const imgToolbar = document.getElementById('crm-dialog-img-toolbar');
+      const imgStage = document.getElementById('crm-dialog-img-stage');
+      const thumbsEl = document.getElementById('crm-dialog-thumbs');
+      const pdfListEl = document.getElementById('crm-dialog-pdf-list');
+
+      if (imgWrap) {
+        if (allAttachments.length > 0) {
           imgWrap.hidden = false;
+          imgWrap.style.display = 'flex';
+          if (attLabel) {
+            attLabel.textContent = `Capturas y Archivos Adjuntos (${allAttachments.length})`;
+          }
+          if (noImg) {
+            noImg.hidden = true;
+            noImg.style.display = 'none';
+          }
+          if (imgAttachments.length > 0) {
+            if (imgToolbar) imgToolbar.style.display = 'flex';
+            if (imgStage) imgStage.style.display = 'block';
+            if (thumbsEl) {
+              if (imgAttachments.length > 1) {
+                thumbsEl.hidden = false;
+                thumbsEl.style.display = 'flex';
+                thumbsEl.innerHTML = imgAttachments
+                  .map(
+                    (a, idx) =>
+                      `<button type="button" class="crm-dlg-thumb" data-img-idx="${idx}" title="${escapeHtml(a.name)}" style="padding:2px; border-radius:6px; border:2px solid rgba(148,163,184,0.35); background:#0f172a; cursor:pointer; width:64px; height:48px; overflow:hidden; flex-shrink:0;">
+                        <img src="${a.dataUrl}" alt="${escapeHtml(a.name)}" style="width:100%; height:100%; object-fit:cover; border-radius:3px;">
+                      </button>`
+                  )
+                  .join('');
+                thumbsEl.querySelectorAll('.crm-dlg-thumb').forEach((btn) => {
+                  btn.addEventListener('click', () => {
+                    selectCrmDialogImageIndex(Number(btn.getAttribute('data-img-idx')) || 0);
+                  });
+                });
+              } else {
+                thumbsEl.hidden = true;
+                thumbsEl.style.display = 'none';
+                thumbsEl.innerHTML = '';
+              }
+            }
+            selectCrmDialogImageIndex(0);
+          } else {
+            if (img) img.src = '';
+            if (imgToolbar) imgToolbar.style.display = 'none';
+            if (imgStage) imgStage.style.display = 'none';
+            if (thumbsEl) {
+              thumbsEl.hidden = true;
+              thumbsEl.style.display = 'none';
+              thumbsEl.innerHTML = '';
+            }
+          }
+
+          if (pdfListEl) {
+            if (pdfAttachments.length > 0) {
+              pdfListEl.hidden = false;
+              pdfListEl.style.display = 'flex';
+              pdfListEl.innerHTML = pdfAttachments
+                .map((p, idx) => {
+                  const kb = Math.max(1, Math.round((p.size || 0) / 1024));
+                  return `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; padding:0.55rem 0.8rem; border-radius:8px; background:var(--surface-elevated); border:1px solid var(--border-subtle);">
+                      <div style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
+                        <span style="display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:6px; background:rgba(220,38,38,0.12); color:#dc2626; font-weight:800; font-size:0.72rem; flex-shrink:0;">PDF</span>
+                        <div style="min-width:0;">
+                          <div style="font-size:0.82rem; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.name)}</div>
+                          <div style="font-size:0.72rem; color:var(--text-secondary);">Documento PDF · ${kb} KB</div>
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" class="btn-secondary btn-sm btn-crm-pdf-open" data-pdf-idx="${idx}" style="width:auto; font-weight:700;">Abrir PDF</button>
+                        <button type="button" class="btn-secondary btn-sm btn-crm-pdf-dl" data-pdf-idx="${idx}" style="width:auto; font-weight:700;">Descargar</button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('');
+              pdfListEl.querySelectorAll('.btn-crm-pdf-open').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  const p = pdfAttachments[Number(btn.getAttribute('data-pdf-idx')) || 0];
+                  if (p) openCrmScreenshotInNewTab(p.dataUrl);
+                });
+              });
+              pdfListEl.querySelectorAll('.btn-crm-pdf-dl').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  const p = pdfAttachments[Number(btn.getAttribute('data-pdf-idx')) || 0];
+                  if (p) downloadCrmScreenshot(p.dataUrl, report.codigo || 'crm', p.name);
+                });
+              });
+            } else {
+              pdfListEl.hidden = true;
+              pdfListEl.style.display = 'none';
+              pdfListEl.innerHTML = '';
+            }
+          }
         } else {
-          img.src = '';
+          if (img) img.src = '';
           imgWrap.hidden = true;
+          imgWrap.style.display = 'none';
+          if (noImg) {
+            noImg.hidden = !isAdminManage;
+            noImg.style.display = isAdminManage ? 'block' : 'none';
+          }
         }
       }
+
+      const isExclusiveDanielg = () => {
+        const uKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+        return uKey === PRIMARY_ADMIN_USER || uKey === 'danielg' || uKey === 'danielg@minisistema.com.ar';
+      };
+      const canEditCrmStatus = isAdminManage && hasDelegatedCrmSubmodule('crm:gestion');
+      const canQueueCrmAntigravity = isAdminManage && isExclusiveDanielg();
+      const canDeleteCrmTicket = isAdminManage && hasDelegatedCrmSubmodule('crm:eliminar');
+      const showAdminMgmtPanel = isAdminManage && (canEditCrmStatus || canQueueCrmAntigravity || canDeleteCrmTicket);
+
+      if (adminPanel) {
+        adminPanel.hidden = !showAdminMgmtPanel;
+        adminPanel.style.display = showAdminMgmtPanel ? 'flex' : 'none';
+      }
+      if (estadoSel) {
+        estadoSel.disabled = !canEditCrmStatus;
+      }
+      if (respInp) {
+        respInp.disabled = !canEditCrmStatus;
+      }
+      if (btnSave) {
+        btnSave.hidden = !canEditCrmStatus;
+        btnSave.style.display = canEditCrmStatus ? '' : 'none';
+      }
+      if (btnDelete) {
+        btnDelete.hidden = !canDeleteCrmTicket;
+        btnDelete.style.display = canDeleteCrmTicket ? '' : 'none';
+      }
+      if (btnAntigravity) {
+        btnAntigravity.hidden = !canQueueCrmAntigravity;
+        btnAntigravity.style.display = canQueueCrmAntigravity ? 'inline-flex' : 'none';
+      }
+
+      if (showAdminMgmtPanel) {
+        if (estadoSel) estadoSel.value = report.estado || 'PENDIENTE';
+        if (respInp) respInp.value = report.respuestaAdmin || '';
+        if (agStatus) {
+          const agSt = canQueueCrmAntigravity ? String(report.antigravityStatus || '').toUpperCase() : '';
+          if (agSt === 'QUEUED') {
+            agStatus.hidden = false;
+            agStatus.style.display = 'block';
+            agStatus.textContent = `⚡ En cola de Antigravity${report.antigravityQueuedAt ? ' · ' + report.antigravityQueuedAt : ''}`;
+          } else if (agSt === 'DONE') {
+            agStatus.hidden = false;
+            agStatus.style.display = 'block';
+            agStatus.textContent = `✅ Procesado por Antigravity${report.antigravityDoneAt ? ' · ' + report.antigravityDoneAt : ''}`;
+          } else {
+            agStatus.hidden = true;
+            agStatus.style.display = 'none';
+            agStatus.textContent = '';
+          }
+        }
+        if (confirmStatus) {
+          if (report.confirmadoPorUsuario) {
+            confirmStatus.hidden = false;
+            confirmStatus.style.display = 'block';
+            confirmStatus.style.color = '#15803d';
+            confirmStatus.style.background = 'rgba(22,163,74,0.12)';
+            confirmStatus.style.border = '1px solid rgba(22,163,74,0.35)';
+            confirmStatus.textContent = `✅ Confirmado por el usuario (${report.confirmadoFecha || ''})`;
+          } else if (report.notificacionPendiente) {
+            confirmStatus.hidden = false;
+            confirmStatus.style.display = 'block';
+            confirmStatus.style.color = '#b45309';
+            confirmStatus.style.background = 'rgba(217,119,6,0.12)';
+            confirmStatus.style.border = '1px solid rgba(217,119,6,0.35)';
+            confirmStatus.textContent = '⏳ Ventana emergente pendiente de confirmación por el usuario';
+          } else {
+            confirmStatus.hidden = true;
+            confirmStatus.style.display = 'none';
+            confirmStatus.textContent = '';
+          }
+        }
+      }
+
       if (typeof dlg.showModal === 'function') {
         if (!dlg.open) dlg.showModal();
       } else {
         dlg.setAttribute('open', 'open');
+      }
+    }
+
+    function openCrmReopenDialog(report) {
+      bindReporteMejorasAndCrmEvents();
+      if (typeof window.__openCrmReopenDialog === 'function') {
+        window.__openCrmReopenDialog(report);
       }
     }
 
@@ -72897,34 +82820,40 @@ function initApp() {
       const countBadge = document.getElementById('crm-my-reports-count-badge');
       if (!tbody) return;
 
-      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
-      const isGenAdmin = uKey === PRIMARY_ADMIN_USER || isErpGeneralAdminUser(STATE.currentUser || uKey);
-      const myReports = crmReportsList.filter((r) => {
-        if (isGenAdmin) return true;
-        return String(r.username || '').toLowerCase() === uKey;
-      });
+      // En el cliente (y en la vista de equipo): mostrar SOLO los reportes generados por su equipo,
+      // visibles para todos los usuarios del equipo respetando los módulos que cada usuario puede visualizar.
+      const teamReports = sortCrmReportsForDisplay(
+        crmReportsList.filter((r) => doesReportBelongToCurrentTeam(r) && canCurrentUserViewReportModule(r))
+      );
 
       if (countBadge) {
-        countBadge.textContent = `${myReports.length} ${myReports.length === 1 ? 'reporte' : 'reportes'}`;
+        countBadge.textContent = `${teamReports.length} ${teamReports.length === 1 ? 'reporte' : 'reportes'}`;
       }
 
-      if (myReports.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Todavía no hay reportes registrados para mostrar.</td></tr>`;
+      if (teamReports.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Todavía no hay reportes registrados por tu equipo para tus módulos habilitados.</td></tr>`;
+        renderCrmPaginationBar('crm-my-reports-pagination', 0, 1, () => {});
         return;
       }
 
-      tbody.innerHTML = myReports
+      const totalPages = Math.max(1, Math.ceil(teamReports.length / CRM_PAGE_SIZE));
+      if (crmMyReportsPage > totalPages) crmMyReportsPage = totalPages;
+      if (crmMyReportsPage < 1) crmMyReportsPage = 1;
+      const start = (crmMyReportsPage - 1) * CRM_PAGE_SIZE;
+      const pageItems = teamReports.slice(start, start + CRM_PAGE_SIZE);
+
+      tbody.innerHTML = pageItems
         .map((r) => {
           const tipoInfo = CRM_TIPO_META[r.tipo] || CRM_TIPO_META.MEJORA;
           const prioInfo = CRM_PRIORIDAD_META[r.prioridad] || CRM_PRIORIDAD_META.NORMAL;
           const estInfo = CRM_ESTADO_META[r.estado] || CRM_ESTADO_META.PENDIENTE;
-          const hasImg = Boolean(r.capturaBase64);
+          const atts = getReportAttachments(r);
           return `
             <tr>
               <td style="white-space:nowrap;">
                 <strong style="color:var(--brand-gold); font-size:0.88rem;">${escapeHtml(r.codigo || r.id)}</strong>
                 <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.15rem;">🕒 ${escapeHtml(r.fechaHora || '—')}</div>
-                <div style="font-size:0.74rem; color:var(--text-secondary);">👤 ${escapeHtml(r.usuario || r.username || '—')}</div>
+                <div style="font-size:0.74rem; color:var(--text-secondary);">👤 ${escapeHtml(r.usuario || r.username || '—')}${atts.length > 0 ? ` · 📎 ${atts.length}` : ''}</div>
               </td>
               <td>
                 <span class="badge" style="background:${tipoInfo.bg}; color:${tipoInfo.color}; border:1px solid ${tipoInfo.border}; font-size:0.74rem; display:inline-block; margin-bottom:0.25rem;">
@@ -72937,42 +82866,41 @@ function initApp() {
                 </div>
               </td>
               <td style="font-weight:700; font-size:0.83rem;">${escapeHtml(r.moduloLabel || 'General')}</td>
-              <td style="max-width:360px;">
-                <div style="font-weight:800; color:var(--text-primary); margin-bottom:0.2rem;">${escapeHtml(r.titulo || '—')}</div>
-                <div style="font-size:0.82rem; color:var(--text-secondary); white-space:pre-wrap; line-height:1.38;">${escapeHtml(r.descripcion || '')}</div>
+              <td>
+                <div style="font-weight:800; color:var(--text-primary);">${escapeHtml(r.titulo || '—')}</div>
               </td>
-              <td class="text-center">
-                ${
-                  hasImg
-                    ? `<button type="button" class="btn-secondary btn-sm btn-crm-view-ticket" data-crm-id="${escapeHtml(r.id)}" style="width:auto; padding:0.25rem 0.5rem;">
-                        📷 Ver Captura
-                      </button>`
-                    : `<span style="font-size:0.76rem; color:var(--text-secondary);">Sin captura</span>`
-                }
-              </td>
-              <td class="text-center">
+              <td class="text-center" style="white-space:nowrap;">
                 <span class="badge" style="background:${estInfo.bg}; color:${estInfo.color}; border:1px solid ${estInfo.border}; font-weight:800; font-size:0.76rem;">
-                  ${escapeHtml(estInfo.label)}
+                  ${escapeHtml(
+                    String(r.estado || '').toUpperCase() === 'RESUELTO'
+                      ? (String(r.tipo || '').toUpperCase() === 'PROBLEMA' ? '🟢 Reporte resuelto' : '🟢 Reporte implementado')
+                      : estInfo.label
+                  )}
                 </span>
+                ${
+                  r.reabierto
+                    ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:rgba(217,119,6,0.14); color:#b45309; border:1px solid rgba(217,119,6,0.35); font-size:0.7rem; font-weight:800;">🔄 Reabierto${Number(r.reabiertoCount) > 1 ? ` ×${Number(r.reabiertoCount)}` : ''}</span></div>`
+                    : ''
+                }
                 ${
                   r.updatedAt
                     ? `<div style="font-size:0.71rem; color:var(--text-secondary); margin-top:0.2rem;">Act: ${escapeHtml(r.updatedAt)}</div>`
                     : ''
                 }
               </td>
-              <td style="max-width:270px;">
-                ${
-                  r.respuestaAdmin
-                    ? `<div style="padding:0.45rem 0.6rem; border-radius:6px; background:rgba(212,160,23,0.1); border:1px solid rgba(212,160,23,0.35); font-size:0.81rem; white-space:pre-wrap;">${escapeHtml(r.respuestaAdmin)}</div>`
-                    : `<span style="font-size:0.78rem; color:var(--text-secondary); font-style:italic;">Aguardando revisión del Administrador General</span>`
-                }
-                ${
-                  r.confirmadoPorUsuario
-                    ? `<div style="margin-top:0.35rem; font-size:0.72rem; font-weight:700; color:#15803d;">✅ Lectura confirmada (${escapeHtml(r.confirmadoFecha || '')})</div>`
-                    : r.notificacionPendiente
-                    ? `<div style="margin-top:0.35rem; font-size:0.72rem; font-weight:700; color:#b45309;">📩 Informe pendiente de confirmación</div>`
-                    : ''
-                }
+              <td class="text-center" style="white-space:nowrap;">
+                <div class="crm-row-actions">
+                  <button type="button" class="btn-primary btn-sm btn-crm-view-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:800;">
+                    Ver Ficha
+                  </button>
+                  ${
+                    ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
+                      ? `<button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
+                          🔄 Reabrir
+                        </button>`
+                      : ''
+                  }
+                </div>
               </td>
             </tr>
           `;
@@ -72983,8 +82911,21 @@ function initApp() {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-crm-id');
           const found = crmReportsList.find((item) => String(item.id) === String(id));
-          if (found) openCrmReportModal(found);
+          if (found) openCrmReportModal(found, { adminManage: false });
         });
+      });
+
+      tbody.querySelectorAll('.btn-crm-reopen-ticket').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-crm-id');
+          const found = crmReportsList.find((item) => String(item.id) === String(id));
+          if (found) openCrmReopenDialog(found);
+        });
+      });
+
+      renderCrmPaginationBar('crm-my-reports-pagination', teamReports.length, crmMyReportsPage, (nextPage) => {
+        crmMyReportsPage = nextPage;
+        renderMyReportsTable();
       });
     }
 
@@ -72995,10 +82936,35 @@ function initApp() {
       const kpiRes = document.getElementById('crm-kpi-resueltos');
       const tbody = document.getElementById('crm-admin-tbody');
 
-      const total = crmReportsList.length;
-      const pendientes = crmReportsList.filter((r) => (r.estado || 'PENDIENTE') === 'PENDIENTE').length;
-      const enProceso = crmReportsList.filter((r) => r.estado === 'EN_PROCESO').length;
-      const resueltos = crmReportsList.filter((r) => r.estado === 'RESUELTO').length;
+      const canManageCrm = isCrmMasterAdminUser();
+      const scopedList = getScopedCrmReportsForCurrentUser();
+
+      const secCrmEl = document.getElementById('sec-crm');
+      if (secCrmEl) {
+        const h2 = secCrmEl.querySelector('.section-header-card h2');
+        if (h2) {
+          h2.textContent = canManageCrm
+            ? 'Módulo CRM · Administración General de Reportes, Problemas y Mejoras'
+            : `Módulo CRM · Seguimiento de Reportes de ${ACTIVE_BRAND?.name || 'tu Equipo'}`;
+        }
+        const bc = secCrmEl.querySelector('.module-breadcrumb strong');
+        if (bc) {
+          bc.textContent = canManageCrm
+            ? 'CRM · Bandeja de Reportes de Mejoras y Problemas (Administrador General)'
+            : 'CRM · Seguimiento de Reportes del Equipo';
+        }
+        const topbarInd = document.getElementById('topbar-caja-indicator');
+        if (topbarInd && !secCrmEl.hidden) {
+          topbarInd.textContent = canManageCrm
+            ? 'CRM · Reportes de Mejoras (Gestión General)'
+            : 'CRM · Reportes del Equipo';
+        }
+      }
+
+      const total = scopedList.length;
+      const pendientes = scopedList.filter((r) => (r.estado || 'PENDIENTE') === 'PENDIENTE').length;
+      const enProceso = scopedList.filter((r) => r.estado === 'EN_PROCESO').length;
+      const resueltos = scopedList.filter((r) => r.estado === 'RESUELTO').length;
 
       if (kpiTotal) kpiTotal.textContent = String(total);
       if (kpiPend) kpiPend.textContent = String(pendientes);
@@ -73013,113 +82979,100 @@ function initApp() {
       const fTipo = document.getElementById('crm-filter-tipo')?.value || 'TODOS';
       const fPrio = document.getElementById('crm-filter-prioridad')?.value || 'TODOS';
 
-      const filtered = crmReportsList.filter((r) => {
-        if (fEstado !== 'TODOS' && (r.estado || 'PENDIENTE') !== fEstado) return false;
-        if (fTipo !== 'TODOS' && (r.tipo || 'MEJORA') !== fTipo) return false;
-        if (fPrio !== 'TODOS' && (r.prioridad || 'NORMAL') !== fPrio) return false;
-        if (q) {
-          const hay = [
-            r.codigo,
-            r.id,
-            r.usuario,
-            r.username,
-            r.sucursal,
-            r.moduloLabel,
-            r.titulo,
-            r.descripcion,
-            r.respuestaAdmin
-          ]
-            .join(' ')
-            .toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
+      const filtered = sortCrmReportsForDisplay(
+        scopedList.filter((r) => {
+          if (fEstado !== 'TODOS' && (r.estado || 'PENDIENTE') !== fEstado) return false;
+          if (fTipo !== 'TODOS' && (r.tipo || 'MEJORA') !== fTipo) return false;
+          if (fPrio !== 'TODOS' && (r.prioridad || 'NORMAL') !== fPrio) return false;
+          if (q) {
+            const hay = [
+              r.codigo,
+              r.id,
+              r.usuario,
+              r.username,
+              r.sucursal,
+              r.marca,
+              r.moduloLabel,
+              r.titulo,
+              r.descripcion,
+              r.respuestaAdmin
+            ]
+              .join(' ')
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+      );
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No se encontraron reportes en el CRM con los filtros seleccionados.</td></tr>`;
+        renderCrmPaginationBar('crm-admin-pagination', 0, 1, () => {});
         return;
       }
 
-      tbody.innerHTML = filtered
+      const totalPages = Math.max(1, Math.ceil(filtered.length / CRM_PAGE_SIZE));
+      if (crmAdminPage > totalPages) crmAdminPage = totalPages;
+      if (crmAdminPage < 1) crmAdminPage = 1;
+      const start = (crmAdminPage - 1) * CRM_PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + CRM_PAGE_SIZE);
+
+      tbody.innerHTML = pageItems
         .map((r) => {
           const tipoInfo = CRM_TIPO_META[r.tipo] || CRM_TIPO_META.MEJORA;
           const prioInfo = CRM_PRIORIDAD_META[r.prioridad] || CRM_PRIORIDAD_META.NORMAL;
-          const est = r.estado || 'PENDIENTE';
-          const hasImg = Boolean(r.capturaBase64);
+          const estInfo = CRM_ESTADO_META[r.estado] || CRM_ESTADO_META.PENDIENTE;
+          const atts = getReportAttachments(r);
           return `
             <tr data-crm-row-id="${escapeHtml(r.id)}">
               <td style="white-space:nowrap;">
-                <strong style="color:var(--brand-gold); font-size:0.92rem;">${escapeHtml(r.codigo || r.id)}</strong>
-                <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.18rem;">🕒 ${escapeHtml(r.fechaHora || '—')}</div>
+                <strong style="color:var(--brand-gold); font-size:0.8rem;">${escapeHtml(r.codigo || r.id)}</strong>
+                ${atts.length > 0 ? `<div style="font-size:0.67rem; color:var(--text-secondary); margin-top:0.08rem;">📎 ${atts.length} ${atts.length === 1 ? 'adj.' : 'adjs.'}</div>` : ''}
+              </td>
+              <td style="white-space:nowrap;">
+                <div style="font-size:0.75rem; color:var(--text-secondary);">🕒 ${escapeHtml(r.fechaHora || '—')}</div>
               </td>
               <td>
-                <div style="font-weight:800; font-size:0.85rem;">${escapeHtml(r.usuario || 'Usuario')}</div>
-                <div style="font-size:0.76rem; color:var(--text-secondary);">@${escapeHtml(r.username || 'admin')} · ${escapeHtml(r.rol || 'Operador')}</div>
-                <div style="font-size:0.74rem; color:var(--text-secondary);">🏢 ${escapeHtml(r.sucursal || 'Casa Central')}</div>
+                <div style="font-weight:800; font-size:0.78rem; line-height:1.2;">${escapeHtml(r.usuario || 'Usuario')} <span style="font-weight:500; font-size:0.69rem; color:var(--text-secondary);">@${escapeHtml(r.username || 'admin')} · ${escapeHtml(r.rol || 'Operador')}</span></div>
+                <div style="font-size:0.69rem; color:var(--text-secondary); line-height:1.2; margin-top:0.1rem;">🏢 ${escapeHtml(r.marca || r.sucursal || 'Casa Central')}</div>
               </td>
-              <td>
-                <span class="badge" style="background:${tipoInfo.bg}; color:${tipoInfo.color}; border:1px solid ${tipoInfo.border}; font-size:0.74rem; display:inline-block; margin-bottom:0.3rem;">
+              <td style="white-space:nowrap;">
+                <span class="badge" style="background:${tipoInfo.bg}; color:${tipoInfo.color}; border:1px solid ${tipoInfo.border}; font-size:0.69rem; display:inline-block;">
                   ${escapeHtml(tipoInfo.label)}
                 </span>
-                <div>
-                  <span class="badge" style="background:${prioInfo.bg}; color:${prioInfo.color}; font-size:0.73rem;">
-                    ${escapeHtml(prioInfo.label)}
-                  </span>
-                </div>
               </td>
-              <td style="font-weight:700; font-size:0.83rem;">${escapeHtml(r.moduloLabel || 'General')}</td>
-              <td style="max-width:340px;">
-                <div style="font-weight:800; color:var(--text-primary); margin-bottom:0.25rem;">${escapeHtml(r.titulo || '—')}</div>
-                <div style="font-size:0.82rem; color:var(--text-secondary); white-space:pre-wrap; line-height:1.38;">${escapeHtml(r.descripcion || '')}</div>
+              <td style="white-space:nowrap;">
+                <span class="badge" style="background:${prioInfo.bg}; color:${prioInfo.color}; font-size:0.69rem; display:inline-block;">
+                  ${escapeHtml(prioInfo.label)}
+                </span>
               </td>
-              <td class="text-center">
+              <td style="font-weight:700; font-size:0.75rem; line-height:1.2;">${escapeHtml(r.moduloLabel || 'General')}</td>
+              <td style="white-space:nowrap;">
+                <span class="badge" style="background:${estInfo.bg}; color:${estInfo.color}; border:1px solid ${estInfo.border}; font-weight:800; font-size:0.69rem; display:inline-block;">
+                  ${escapeHtml(
+                    String(r.estado || '').toUpperCase() === 'RESUELTO'
+                      ? (String(r.tipo || '').toUpperCase() === 'PROBLEMA' ? '🟢 Reporte resuelto' : '🟢 Reporte implementado')
+                      : estInfo.label
+                  )}
+                </span>
                 ${
-                  hasImg
-                    ? `<div style="display:flex; flex-direction:column; align-items:center; gap:0.35rem;">
-                        <img src="${escapeHtml(r.capturaBase64)}" alt="Miniatura captura" class="btn-crm-admin-view-img" data-crm-id="${escapeHtml(r.id)}" style="width:76px; height:52px; object-fit:cover; border-radius:6px; border:1px solid var(--brand-gold); cursor:pointer;">
-                        <button type="button" class="btn-secondary btn-sm btn-crm-admin-view-img" data-crm-id="${escapeHtml(r.id)}" style="width:auto; font-size:0.72rem; padding:0.15rem 0.45rem;">
-                          🔍 Ampliar
-                        </button>
-                      </div>`
-                    : `<span style="font-size:0.75rem; color:var(--text-secondary);">Sin captura</span>`
+                  r.reabierto
+                    ? `<div style="margin-top:0.14rem;"><span class="badge" style="background:rgba(217,119,6,0.14); color:#b45309; border:1px solid rgba(217,119,6,0.35); font-size:0.64rem; font-weight:800;">🔄 Reabierto${Number(r.reabiertoCount) > 1 ? ` ×${Number(r.reabiertoCount)}` : ''}</span></div>`
+                    : ''
                 }
               </td>
-              <td style="min-width:240px;">
-                <div style="display:flex; flex-direction:column; gap:0.4rem;">
-                  <select class="form-select form-input--compact crm-admin-estado-sel" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; font-size:0.8rem;">
-                    <option value="PENDIENTE" ${est === 'PENDIENTE' ? 'selected' : ''}>🟠 PENDIENTE / NUEVO</option>
-                    <option value="EN_PROCESO" ${est === 'EN_PROCESO' ? 'selected' : ''}>🔵 EN ANÁLISIS / DESARROLLO</option>
-                    <option value="RESUELTO" ${est === 'RESUELTO' ? 'selected' : ''}>🟢 RESUELTO / IMPLEMENTADO</option>
-                    <option value="DESCARTADO" ${est === 'DESCARTADO' ? 'selected' : ''}>⚪ DESCARTADO / CERRADO</option>
-                  </select>
-                  <textarea
-                    class="form-input crm-admin-resp-inp"
-                    data-crm-id="${escapeHtml(r.id)}"
-                    rows="2"
-                    placeholder="Escribir respuesta o nota de resolución para el usuario..."
-                    style="font-size:0.79rem; padding:0.4rem 0.55rem;"
-                  >${escapeHtml(r.respuestaAdmin || '')}</textarea>
+              <td class="text-center" style="white-space:nowrap;">
+                <div class="crm-row-actions">
+                  <button type="button" class="btn-primary btn-sm btn-crm-admin-open-modal" data-crm-id="${escapeHtml(r.id)}" style="font-weight:800;">
+                    VER
+                  </button>
                   ${
-                    r.confirmadoPorUsuario
-                      ? `<div style="font-size:0.73rem; font-weight:700; color:#15803d; background:rgba(22,163,74,0.12); border:1px solid rgba(22,163,74,0.35); border-radius:6px; padding:0.22rem 0.45rem;">✅ Confirmado por el usuario (${escapeHtml(r.confirmadoFecha || '')})</div>`
-                      : r.notificacionPendiente
-                      ? `<div style="font-size:0.73rem; font-weight:700; color:#b45309; background:rgba(217,119,6,0.12); border:1px solid rgba(217,119,6,0.35); border-radius:6px; padding:0.22rem 0.45rem;">⏳ Ventana emergente pendiente de confirmación</div>`
+                    ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
+                      ? `<button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
+                          🔄 Reabrir
+                        </button>`
                       : ''
                   }
-                </div>
-              </td>
-              <td class="text-center" style="white-space:nowrap;">
-                <div style="display:flex; flex-direction:column; gap:0.35rem; align-items:center;">
-                  <button type="button" class="btn-primary btn-sm btn-crm-admin-save" data-crm-id="${escapeHtml(r.id)}" style="width:100%; font-size:0.76rem;">
-                    💾 Guardar
-                  </button>
-                  <button type="button" class="btn-secondary btn-sm btn-crm-admin-view-img" data-crm-id="${escapeHtml(r.id)}" style="width:100%; font-size:0.74rem;">
-                    👁️ Detalle
-                  </button>
-                  <button type="button" class="btn-danger btn-sm btn-crm-admin-delete" data-crm-id="${escapeHtml(r.id)}" style="width:100%; font-size:0.74rem;">
-                    🗑️ Eliminar
-                  </button>
                 </div>
               </td>
             </tr>
@@ -73127,107 +83080,25 @@ function initApp() {
         })
         .join('');
 
-      tbody.querySelectorAll('.btn-crm-admin-view-img').forEach((el) => {
+      tbody.querySelectorAll('.btn-crm-admin-open-modal').forEach((el) => {
         el.addEventListener('click', () => {
           const id = el.getAttribute('data-crm-id');
           const found = crmReportsList.find((item) => String(item.id) === String(id));
-          if (found) openCrmReportModal(found);
+          if (found) openCrmReportModal(found, { adminManage: isCrmMasterAdminUser() });
         });
       });
 
-      tbody.querySelectorAll('.btn-crm-admin-save').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.getAttribute('data-crm-id');
-          const row = tbody.querySelector(`tr[data-crm-row-id="${CSS.escape(id)}"]`);
-          const estSel = row?.querySelector('.crm-admin-estado-sel');
-          const respInp = row?.querySelector('.crm-admin-resp-inp');
-          const nuevoEstado = estSel?.value || 'PENDIENTE';
-          const nuevaResp = (respInp?.value || '').trim();
-
-          btn.disabled = true;
-          try {
-            const res = await fetch('api/manual_ai.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'update_crm_report',
-                id,
-                estado: nuevoEstado,
-                respuestaAdmin: nuevaResp,
-                resueltoPor: STATE.currentUser?.name || 'Administrador General'
-              })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data && data.ok && Array.isArray(data.reports)) {
-                crmReportsList = data.reports;
-                saveLocalCrmReports(crmReportsList);
-              }
-            } else {
-              crmReportsList = crmReportsList.map((item) =>
-                String(item.id) === String(id)
-                  ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
-                  : item
-              );
-              saveLocalCrmReports(crmReportsList);
-            }
-            if (typeof showToast === 'function') {
-              const willNotify = ['EN_PROCESO', 'RESUELTO', 'DESCARTADO'].includes(nuevoEstado) || Boolean(nuevaResp);
-              showToast(
-                willNotify
-                  ? '✅ Guardado · Se envió ventana emergente con el informe al usuario'
-                  : '✅ Ticket CRM actualizado correctamente'
-              );
-            }
-          } catch {
-            crmReportsList = crmReportsList.map((item) =>
-              String(item.id) === String(id)
-                ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
-                : item
-            );
-            saveLocalCrmReports(crmReportsList);
-            if (typeof showToast === 'function') {
-              showToast('✅ Ticket CRM actualizado');
-            }
-          } finally {
-            btn.disabled = false;
-            renderCrmAdminSection();
-            renderMyReportsTable();
-          }
-        });
-      });
-
-      tbody.querySelectorAll('.btn-crm-admin-delete').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.getAttribute('data-crm-id');
+      tbody.querySelectorAll('.btn-crm-reopen-ticket').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-crm-id');
           const found = crmReportsList.find((item) => String(item.id) === String(id));
-          if (!window.confirm(`¿Eliminar el reporte ${found?.codigo || id} del CRM?`)) return;
-          try {
-            const res = await fetch('api/manual_ai.php', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'delete_crm_report', id })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data && data.ok && Array.isArray(data.reports)) {
-                crmReportsList = data.reports;
-                saveLocalCrmReports(crmReportsList);
-              }
-            } else {
-              crmReportsList = crmReportsList.filter((item) => String(item.id) !== String(id));
-              saveLocalCrmReports(crmReportsList);
-            }
-          } catch {
-            crmReportsList = crmReportsList.filter((item) => String(item.id) !== String(id));
-            saveLocalCrmReports(crmReportsList);
-          }
-          renderCrmAdminSection();
-          renderMyReportsTable();
-          if (typeof showToast === 'function') {
-            showToast('🗑️ Reporte eliminado del CRM');
-          }
+          if (found) openCrmReopenDialog(found);
         });
+      });
+
+      renderCrmPaginationBar('crm-admin-pagination', filtered.length, crmAdminPage, (nextPage) => {
+        crmAdminPage = nextPage;
+        renderCrmAdminSection();
       });
     }
 
@@ -73247,26 +83118,11 @@ function initApp() {
 
       btnSelectImg?.addEventListener('click', () => fileInp?.click());
       fileInp?.addEventListener('change', () => {
-        const f = fileInp.files?.[0];
-        if (f) handleAttachScreenshotFile(f);
+        if (fileInp.files && fileInp.files.length > 0) {
+          handleAttachScreenshotFiles(fileInp.files);
+        }
       });
       btnClearImg?.addEventListener('click', clearDraftScreenshot);
-
-      previewImg?.addEventListener('click', () => {
-        if (!currentDraftScreenshotBase64) return;
-        openCrmReportModal({
-          codigo: 'VISTA PREVIA',
-          titulo: document.getElementById('crm-rep-titulo')?.value || 'Captura de Pantalla Adjunta',
-          fechaHora: formatNowDateTimeAr(),
-          usuario: STATE.currentUser?.name || 'Usuario',
-          username: STATE.currentUser?.username || 'admin',
-          moduloLabel: document.getElementById('crm-rep-modulo')?.selectedOptions?.[0]?.textContent || 'General',
-          tipo: document.getElementById('crm-rep-tipo')?.value || 'MEJORA',
-          estado: 'PENDIENTE',
-          descripcion: document.getElementById('crm-rep-descripcion')?.value || 'Vista previa de la captura de pantalla adjunta.',
-          capturaBase64: currentDraftScreenshotBase64
-        });
-      });
 
       if (dropzone) {
         dropzone.addEventListener('dragover', (e) => {
@@ -73279,8 +83135,9 @@ function initApp() {
         dropzone.addEventListener('drop', (e) => {
           e.preventDefault();
           dropzone.style.borderColor = 'var(--brand-gold)';
-          const f = e.dataTransfer?.files?.[0];
-          if (f) handleAttachScreenshotFile(f);
+          if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+            handleAttachScreenshotFiles(e.dataTransfer.files);
+          }
         });
       }
 
@@ -73289,15 +83146,16 @@ function initApp() {
         if (!secRep || secRep.hidden) return;
         const items = e.clipboardData?.items;
         if (!items) return;
+        const pastedFiles = [];
         for (const item of items) {
-          if (item.type && item.type.startsWith('image/')) {
+          if (item.type && (item.type.startsWith('image/') || item.type === 'application/pdf')) {
             const blob = item.getAsFile();
-            if (blob) {
-              e.preventDefault();
-              handleAttachScreenshotFile(blob);
-              break;
-            }
+            if (blob) pastedFiles.push(blob);
           }
+        }
+        if (pastedFiles.length > 0) {
+          e.preventDefault();
+          handleAttachScreenshotFiles(pastedFiles);
         }
       });
 
@@ -73312,27 +83170,284 @@ function initApp() {
 
       btnRefreshRep?.addEventListener('click', async () => {
         try { sessionStorage.removeItem(CN_CRM_TOP_BRIDGE_SESSION_KEY); } catch {}
-        await fetchCrmReportsFromServer(true);
+        await fetchCrmReportsFromServer(true, true);
         renderMyReportsTable();
         if (typeof showToast === 'function') showToast('🔄 Estado de reportes actualizado');
       });
 
       btnRefreshAdmin?.addEventListener('click', async () => {
         try { sessionStorage.removeItem(CN_CRM_TOP_BRIDGE_SESSION_KEY); } catch {}
-        await fetchCrmReportsFromServer(true);
+        await fetchCrmReportsFromServer(true, true);
         renderCrmAdminSection();
         if (typeof showToast === 'function') showToast('🔄 Bandeja CRM sincronizada');
       });
 
       ['crm-filter-q', 'crm-filter-estado', 'crm-filter-tipo', 'crm-filter-prioridad'].forEach((id) => {
         const el = document.getElementById(id);
-        el?.addEventListener('input', renderCrmAdminSection);
-        el?.addEventListener('change', renderCrmAdminSection);
+        const onFilterChange = () => {
+          crmAdminPage = 1;
+          renderCrmAdminSection();
+        };
+        el?.addEventListener('input', onFilterChange);
+        el?.addEventListener('change', onFilterChange);
       });
 
       const dlg = document.getElementById('crm-screenshot-dialog');
       document.getElementById('btn-close-crm-dialog')?.addEventListener('click', () => dlg?.close?.());
       document.getElementById('btn-close-crm-dialog-footer')?.addEventListener('click', () => dlg?.close?.());
+
+      // Visor Lightbox + Abrir en pestaña + Descargar captura adjunta (con soporte multi-imagen)
+      const getActiveDialogImage = () => {
+        if (activeCrmDialogImages.length > 0 && activeCrmDialogImages[activeCrmDialogImageIndex]) {
+          return activeCrmDialogImages[activeCrmDialogImageIndex];
+        }
+        const imgEl = document.getElementById('crm-dialog-img');
+        const src = (activeCrmDialogReport && activeCrmDialogReport.capturaBase64) || imgEl?.getAttribute('src') || '';
+        return src ? { dataUrl: src, name: '' } : null;
+      };
+      const getActiveScreenshotTitle = () => {
+        if (!activeCrmDialogReport) return 'Captura de Pantalla';
+        return `${activeCrmDialogReport.codigo || 'CRM'} · ${activeCrmDialogReport.titulo || 'Captura de Pantalla'}`;
+      };
+
+      document.getElementById('crm-dialog-img')?.addEventListener('click', () => {
+        if (activeCrmDialogImages.length > 0) {
+          openCrmLightboxGallery(activeCrmDialogImages, activeCrmDialogImageIndex, getActiveScreenshotTitle());
+        } else {
+          const cur = getActiveDialogImage();
+          if (cur) openCrmLightbox(cur.dataUrl, getActiveScreenshotTitle());
+        }
+      });
+      document.getElementById('btn-crm-img-zoom')?.addEventListener('click', () => {
+        if (activeCrmDialogImages.length > 0) {
+          openCrmLightboxGallery(activeCrmDialogImages, activeCrmDialogImageIndex, getActiveScreenshotTitle());
+        } else {
+          const cur = getActiveDialogImage();
+          if (cur) openCrmLightbox(cur.dataUrl, getActiveScreenshotTitle());
+        }
+      });
+      document.getElementById('btn-crm-img-open-tab')?.addEventListener('click', () => {
+        const cur = getActiveDialogImage();
+        if (cur) openCrmScreenshotInNewTab(cur.dataUrl);
+      });
+      document.getElementById('btn-crm-img-download')?.addEventListener('click', () => {
+        const cur = getActiveDialogImage();
+        if (cur) downloadCrmScreenshot(cur.dataUrl, activeCrmDialogReport?.codigo || 'captura-crm', cur.name);
+      });
+
+      const lbDlg = document.getElementById('crm-lightbox-dialog');
+      document.getElementById('btn-crm-lb-close')?.addEventListener('click', () => lbDlg?.close?.());
+      lbDlg?.addEventListener('click', (ev) => {
+        if (ev.target === lbDlg) lbDlg.close?.();
+      });
+      document.getElementById('btn-crm-lb-prev')?.addEventListener('click', () => {
+        if (activeCrmLightboxImages.length <= 1) return;
+        activeCrmLightboxIndex = (activeCrmLightboxIndex - 1 + activeCrmLightboxImages.length) % activeCrmLightboxImages.length;
+        renderActiveLightboxSlide();
+      });
+      document.getElementById('btn-crm-lb-next')?.addEventListener('click', () => {
+        if (activeCrmLightboxImages.length <= 1) return;
+        activeCrmLightboxIndex = (activeCrmLightboxIndex + 1) % activeCrmLightboxImages.length;
+        renderActiveLightboxSlide();
+      });
+      document.getElementById('crm-lightbox-img')?.addEventListener('click', () => {
+        crmLightboxZoom = crmLightboxZoom === 0 ? 1.5 : (crmLightboxZoom < 2.5 ? crmLightboxZoom + 0.5 : 0);
+        applyCrmLightboxZoom();
+      });
+      document.getElementById('btn-crm-lb-zoom-in')?.addEventListener('click', () => {
+        crmLightboxZoom = crmLightboxZoom <= 0 ? 1.25 : Math.min(3.5, +(crmLightboxZoom + 0.35).toFixed(2));
+        applyCrmLightboxZoom();
+      });
+      document.getElementById('btn-crm-lb-zoom-out')?.addEventListener('click', () => {
+        if (crmLightboxZoom <= 0.75) crmLightboxZoom = 0;
+        else crmLightboxZoom = Math.max(0.5, +(crmLightboxZoom - 0.35).toFixed(2));
+        applyCrmLightboxZoom();
+      });
+      document.getElementById('btn-crm-lb-reset')?.addEventListener('click', () => {
+        crmLightboxZoom = 0;
+        applyCrmLightboxZoom();
+      });
+      document.getElementById('btn-crm-lb-open-tab')?.addEventListener('click', () => {
+        const cur = activeCrmLightboxImages[activeCrmLightboxIndex] || getActiveDialogImage();
+        if (cur) openCrmScreenshotInNewTab(cur.dataUrl);
+      });
+      document.getElementById('btn-crm-lb-download')?.addEventListener('click', () => {
+        const cur = activeCrmLightboxImages[activeCrmLightboxIndex] || getActiveDialogImage();
+        if (cur) downloadCrmScreenshot(cur.dataUrl, activeCrmDialogReport?.codigo || 'captura-crm', cur.name);
+      });
+
+      // Botón "Enviar a Antigravity" (exclusivo del Administrador General @danielg)
+      document.getElementById('btn-crm-dialog-antigravity')?.addEventListener('click', async () => {
+        const uKeyAg = String(STATE.currentUser?.username || '').trim().toLowerCase();
+        if (uKeyAg !== PRIMARY_ADMIN_USER && uKeyAg !== 'danielg' && uKeyAg !== 'danielg@minisistema.com.ar') return;
+        const rep = activeCrmDialogReport;
+        const id = activeCrmDialogReportId || rep?.id;
+        if (!id || !rep) return;
+        const btnAg = document.getElementById('btn-crm-dialog-antigravity');
+        const agStatus = document.getElementById('crm-dialog-ag-status');
+        const estSel = document.getElementById('crm-dialog-estado-sel');
+        const prompt = buildAntigravityPromptForReport(rep);
+
+        if (btnAg) btnAg.disabled = true;
+        const copied = await copyTextToClipboardSafe(prompt);
+        let queuedOk = false;
+        let queuedAt = formatNowDateTimeAr();
+        try {
+          const res = await fetch('api/manual_ai.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'queue_antigravity',
+              id,
+              codigo: rep.codigo || '',
+              prompt,
+              autor: STATE.currentUser?.username || STATE.currentUser?.name || 'danielg'
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+              queuedOk = true;
+              if (data.report?.antigravityQueuedAt) queuedAt = data.report.antigravityQueuedAt;
+              if (Array.isArray(data.reports)) {
+                crmReportsList = data.reports;
+                saveLocalCrmReports(crmReportsList);
+              }
+              if (data.report) {
+                activeCrmDialogReport = data.report;
+              }
+            }
+          }
+        } catch (_e) {
+          // fallback silencioso si falla la red
+        } finally {
+          if (btnAg) btnAg.disabled = false;
+        }
+
+        if (queuedOk) {
+          if (estSel && estSel.value === 'PENDIENTE') {
+            estSel.value = 'EN_PROCESO';
+          }
+          if (agStatus) {
+            agStatus.hidden = false;
+            agStatus.style.display = 'block';
+            agStatus.textContent = `⚡ En cola de Antigravity · ${queuedAt}`;
+          }
+          renderCrmAdminSection();
+          renderMyReportsTable();
+        }
+
+        if (typeof showToast === 'function') {
+          if (queuedOk && copied) {
+            showToast(`⚡ ${rep.codigo || 'Ticket'} enviado a la cola de Antigravity y prompt copiado al portapapeles`);
+          } else if (queuedOk) {
+            showToast(`⚡ ${rep.codigo || 'Ticket'} enviado a la cola de Antigravity`);
+          } else if (copied) {
+            showToast(`📋 Prompt de ${rep.codigo || 'ticket'} copiado al portapapeles para pegar en Antigravity`, 'warning');
+          } else {
+            showToast('No se pudo encolar en Antigravity. Reintentá en unos segundos.', 'error');
+          }
+        }
+      });
+
+      document.getElementById('btn-crm-dialog-save')?.addEventListener('click', async () => {
+        if (!hasDelegatedCrmSubmodule('crm:gestion')) return;
+        const id = activeCrmDialogReportId;
+        if (!id) return;
+        const btnSave = document.getElementById('btn-crm-dialog-save');
+        const estSel = document.getElementById('crm-dialog-estado-sel');
+        const respInp = document.getElementById('crm-dialog-resp-inp');
+        const nuevoEstado = estSel?.value || 'PENDIENTE';
+        const nuevaResp = (respInp?.value || '').trim();
+
+        if (btnSave) btnSave.disabled = true;
+        try {
+          const res = await fetch('api/manual_ai.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update_crm_report',
+              id,
+              estado: nuevoEstado,
+              respuestaAdmin: nuevaResp,
+              resueltoPor: STATE.currentUser?.name || 'Administrador General'
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok && Array.isArray(data.reports)) {
+              crmReportsList = data.reports;
+              saveLocalCrmReports(crmReportsList);
+            }
+          } else {
+            crmReportsList = crmReportsList.map((item) =>
+              String(item.id) === String(id)
+                ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
+                : item
+            );
+            saveLocalCrmReports(crmReportsList);
+          }
+          if (typeof showToast === 'function') {
+            const willNotify = ['EN_PROCESO', 'RESUELTO', 'DESCARTADO'].includes(nuevoEstado) || Boolean(nuevaResp);
+            showToast(
+              willNotify
+                ? '✅ Guardado · Se envió ventana emergente con el informe al usuario'
+                : '✅ Ticket CRM actualizado correctamente'
+            );
+          }
+          dlg?.close?.();
+        } catch {
+          crmReportsList = crmReportsList.map((item) =>
+            String(item.id) === String(id)
+              ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
+              : item
+          );
+          saveLocalCrmReports(crmReportsList);
+          if (typeof showToast === 'function') {
+            showToast('✅ Ticket CRM actualizado');
+          }
+          dlg?.close?.();
+        } finally {
+          if (btnSave) btnSave.disabled = false;
+          renderCrmAdminSection();
+          renderMyReportsTable();
+        }
+      });
+
+      document.getElementById('btn-crm-dialog-delete')?.addEventListener('click', async () => {
+        if (!hasDelegatedCrmSubmodule('crm:eliminar')) return;
+        const id = activeCrmDialogReportId;
+        if (!id) return;
+        const found = crmReportsList.find((item) => String(item.id) === String(id));
+        if (!window.confirm(`¿Eliminar el reporte ${found?.codigo || id} del CRM?`)) return;
+        try {
+          const res = await fetch('api/manual_ai.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete_crm_report', id })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok && Array.isArray(data.reports)) {
+              crmReportsList = data.reports;
+              saveLocalCrmReports(crmReportsList);
+            }
+          } else {
+            crmReportsList = crmReportsList.filter((item) => String(item.id) !== String(id));
+            saveLocalCrmReports(crmReportsList);
+          }
+        } catch {
+          crmReportsList = crmReportsList.filter((item) => String(item.id) !== String(id));
+          saveLocalCrmReports(crmReportsList);
+        }
+        activeCrmDialogReportId = null;
+        dlg?.close?.();
+        renderCrmAdminSection();
+        renderMyReportsTable();
+        if (typeof showToast === 'function') {
+          showToast('🗑️ Reporte eliminado del CRM');
+        }
+      });
 
       const resDlg = document.getElementById('crm-user-resolution-dialog');
       if (resDlg) {
@@ -73343,6 +83458,92 @@ function initApp() {
       }
       document.getElementById('btn-crm-confirm-user-notif')?.addEventListener('click', () => {
         confirmActiveCrmUserNotification();
+      });
+
+      // Modal para Reabrir Ticket desde el CRM del Cliente
+      let activeReopenReport = null;
+      const reopenDlg = document.getElementById('crm-reopen-dialog');
+      const reopenForm = document.getElementById('crm-reopen-form');
+      const reopenMotivoInp = document.getElementById('crm-reopen-motivo');
+
+      window.__openCrmReopenDialog = function (report) {
+        if (!report || !reopenDlg) return;
+        activeReopenReport = report;
+        const codeEl = document.getElementById('crm-reopen-ticket-code');
+        const titleEl = document.getElementById('crm-reopen-ticket-title');
+        if (codeEl) codeEl.textContent = report.codigo || report.id || 'CRM';
+        if (titleEl) titleEl.textContent = report.titulo || '—';
+        if (reopenMotivoInp) reopenMotivoInp.value = '';
+        if (typeof reopenDlg.showModal === 'function') {
+          if (!reopenDlg.open) reopenDlg.showModal();
+        } else {
+          reopenDlg.setAttribute('open', 'open');
+        }
+        setTimeout(() => reopenMotivoInp?.focus?.(), 60);
+      };
+
+      const closeReopenDlg = () => {
+        activeReopenReport = null;
+        if (reopenDlg) {
+          if (typeof reopenDlg.close === 'function') reopenDlg.close();
+          else reopenDlg.removeAttribute('open');
+        }
+      };
+      document.getElementById('btn-close-crm-reopen')?.addEventListener('click', closeReopenDlg);
+      document.getElementById('btn-cancel-crm-reopen')?.addEventListener('click', closeReopenDlg);
+
+      reopenForm?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (!activeReopenReport) return;
+        const motivo = String(reopenMotivoInp?.value || '').trim();
+        if (!motivo) {
+          if (typeof showToast === 'function') {
+            showToast('Indicá el motivo por el cual solicitás reabrir el ticket.', 'warning');
+          }
+          reopenMotivoInp?.focus?.();
+          return;
+        }
+        const submitBtn = document.getElementById('btn-submit-crm-reopen');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const res = await fetch('api/manual_ai.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'reopen_crm_report',
+              id: activeReopenReport.id,
+              codigo: activeReopenReport.codigo || '',
+              motivo,
+              reabiertoPor: STATE.currentUser?.name || STATE.currentUser?.username || 'Usuario',
+              username: STATE.currentUser?.username || ''
+            })
+          });
+          if (res.ok) {
+            const data = await res.json().catch(() => null);
+            if (data && data.ok && Array.isArray(data.reports)) {
+              crmReportsList = data.reports;
+              saveLocalCrmReports(crmReportsList);
+            }
+            closeReopenDlg();
+            renderMyReportsTable();
+            renderCrmAdminSection();
+            updateCrmPendingBadgeUI();
+            if (typeof showToast === 'function') {
+              showToast('🔄 Ticket reabierto y enviado nuevamente a revisión');
+            }
+          } else {
+            const errData = await res.json().catch(() => null);
+            if (typeof showToast === 'function') {
+              showToast(errData?.message || 'No se pudo reabrir el ticket. Reintentá.', 'error');
+            }
+          }
+        } catch {
+          if (typeof showToast === 'function') {
+            showToast('Error de conexión al reabrir el ticket.', 'error');
+          }
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
 
       form?.addEventListener('submit', async (e) => {
@@ -73369,6 +83570,7 @@ function initApp() {
         const submitBtn = document.getElementById('btn-crm-rep-submit');
         if (submitBtn) submitBtn.disabled = true;
 
+        const firstDraftImg = currentDraftAttachments.find((a) => String(a.mimeType || '').startsWith('image/'));
         const payload = {
           action: 'save_crm_report',
           fechaHora: formatNowDateTimeAr(),
@@ -73377,27 +83579,24 @@ function initApp() {
           rol: STATE.currentUser?.role || 'Usuario',
           sucursal: STATE.currentUser?.branch || ACTIVE_BRAND?.defaultBranch || 'Casa Central',
           marca: ACTIVE_BRAND?.name || 'Casa Nueva',
+          tenantSlug: String(ACTIVE_BRAND?.slug || '').toLowerCase(),
           tipo,
           prioridad,
           moduloKey,
           moduloLabel,
           titulo,
           descripcion,
-          capturaBase64: currentDraftScreenshotBase64 || ''
+          capturaBase64: firstDraftImg?.dataUrl || '',
+          adjuntos: currentDraftAttachments.map((a) => ({
+            id: a.id,
+            name: a.name,
+            mimeType: a.mimeType,
+            size: a.size,
+            dataUrl: a.dataUrl
+          }))
         };
 
         try {
-          // Enviar también en simultáneo a la bandeja central CRM del Administrador General (@danielg) en MiniSistema
-          try {
-            if (!window.location.hostname.includes('minisistema')) {
-              fetch(MINISISTEMA_CRM_HUB_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-              }).catch(() => {});
-            }
-          } catch {}
-
           const res = await fetch('api/manual_ai.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -73479,7 +83678,7 @@ function initApp() {
       } else {
         renderMyReportsTable();
       }
-      await fetchCrmReportsFromServer();
+      await fetchCrmReportsFromServer(true, true);
       renderMyReportsTable();
     };
 
@@ -73499,25 +83698,652 @@ function initApp() {
       } else {
         renderCrmAdminSection();
       }
-      await fetchCrmReportsFromServer();
+      await fetchCrmReportsFromServer(true, true);
       renderCrmAdminSection();
     };
 
-    window.refreshCrmPendingBadge = function () {
-      fetchCrmReportsFromServer();
+    window.refreshCrmPendingBadge = function (forceRefresh = false) {
+      if (!STATE.currentUser) return;
+      fetchCrmReportsFromServer(false, Boolean(forceRefresh));
     };
 
     // Enlazar eventos y verificar de inmediato si showDashboard() ya había restaurado #sec-reporte-mejoras o #sec-crm (ej: tras F5 o actualización)
+    // También consultar reportes del usuario logueado en comercios hijos (Casa Nueva, Paseo Alberdi, etc.) para disparar la ventana emergente de finalización de ticket.
     bindReporteMejorasAndCrmEvents();
     if (!document.getElementById('sec-reporte-mejoras')?.hidden) {
       window.initOrRefreshReporteMejorasSection();
     } else if (!document.getElementById('sec-crm')?.hidden) {
       window.initOrRefreshCrmSection();
-    } else {
+    } else if (STATE.currentUser) {
       setTimeout(() => {
-        fetchCrmReportsFromServer();
-      }, 600);
+        fetchCrmReportsFromServer(false, false);
+      }, 3200);
     }
+  })();
+
+  // =========================================================================
+  // COMBOBOX BUSCABLE PARA SELECTORES DE PROVEEDORES (CRM-0001)
+  // Reemplaza el type-ahead de 1 letra del <select> nativo por búsqueda
+  // incremental real (prefijo, subcadena, multipalabra y CUIT) sin romper
+  // ningún listener ni población dinámica existente.
+  // =========================================================================
+  (function installSearchableProviderComboboxes() {
+    const TARGET_SELECT_IDS = [
+      'fp-proveedor-select',
+      'fps-proveedor-select',
+      'pp-proveedor-select',
+      'filter-proveedor',
+      'sv-filter-proveedor',
+      'sn-filter-proveedor',
+      'aml-proveedor-select',
+      'amp-proveedor-select',
+      'amg-proveedor-select',
+      'pg-filter-proveedor',
+      'cw-art-proveedor',
+      'est-rank-proveedor',
+      'est-margen-proveedor',
+    ];
+
+    const normText = (str) =>
+      String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+
+    function upgradeSelect(sel) {
+      if (!sel || sel.dataset.msComboUpgraded === '1') return;
+      sel.dataset.msComboUpgraded = '1';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ms-combobox-wrap';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'form-input ms-combobox-input';
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-expanded', 'false');
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('spellcheck', 'false');
+
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'ms-combobox-clear';
+      clearBtn.setAttribute('aria-label', 'Limpiar proveedor');
+      clearBtn.textContent = '✕';
+      clearBtn.hidden = true;
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'ms-combobox-toggle';
+      toggleBtn.setAttribute('tabindex', '-1');
+      toggleBtn.setAttribute('aria-label', 'Desplegar listado de proveedores');
+      toggleBtn.textContent = '▾';
+
+      const listEl = document.createElement('div');
+      listEl.className = 'ms-combobox-list';
+      listEl.setAttribute('role', 'listbox');
+      listEl.hidden = true;
+
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      wrap.appendChild(input);
+      wrap.appendChild(clearBtn);
+      wrap.appendChild(toggleBtn);
+      wrap.appendChild(listEl);
+
+      sel.classList.add('ms-combobox-native-hidden');
+      sel.setAttribute('tabindex', '-1');
+      sel.setAttribute('aria-hidden', 'true');
+
+      const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+      let isOpen = false;
+      let activeIdx = -1;
+      let currentMatches = [];
+      let suppressNextBlur = false;
+
+      const getNativeVal = () => (protoDesc && protoDesc.get ? protoDesc.get.call(sel) : sel.value);
+      const setNativeVal = (v) => {
+        if (protoDesc && protoDesc.set) protoDesc.set.call(sel, v);
+        else sel.value = v;
+      };
+
+      const getOptionItems = () =>
+        Array.from(sel.options).map((o) => ({
+          value: o.value,
+          label: o.textContent || '',
+          norm: normText(o.textContent || ''),
+        }));
+
+      const syncDisplayFromSelect = () => {
+        const opts = getOptionItems();
+        const curVal = getNativeVal();
+        const placeholderOpt = opts.find((o) => o.value === '' || o.value === 'ALL' || o.value === '0');
+        input.placeholder = placeholderOpt
+          ? `${placeholderOpt.label.replace(/^—\s*|\s*—$/g, '')} (escribí para buscar...)`
+          : 'Escribí para buscar proveedor...';
+
+        const selectedOpt = opts.find((o) => o.value === curVal);
+        const isPlaceholderSelected = !curVal || curVal === 'ALL' || curVal === '0';
+        if (selectedOpt && !isPlaceholderSelected) {
+          input.value = selectedOpt.label;
+          clearBtn.hidden = false;
+        } else {
+          input.value = '';
+          clearBtn.hidden = true;
+        }
+      };
+
+      Object.defineProperty(sel, 'value', {
+        configurable: true,
+        get() {
+          return getNativeVal();
+        },
+        set(v) {
+          setNativeVal(v);
+          if (!isOpen) syncDisplayFromSelect();
+        },
+      });
+
+      sel.focus = () => {
+        input.focus();
+      };
+
+      if (sel.id) {
+        document.querySelectorAll(`label[for="${CSS.escape(sel.id)}"]`).forEach((lbl) => {
+          lbl.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            input.focus();
+            openList('');
+          });
+        });
+      }
+
+      const closeList = (restore = true) => {
+        isOpen = false;
+        activeIdx = -1;
+        listEl.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        if (restore) syncDisplayFromSelect();
+      };
+
+      const selectOption = (opt) => {
+        const prev = getNativeVal();
+        setNativeVal(opt.value);
+        closeList(true);
+        if (prev !== opt.value) {
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      };
+
+      const renderList = (queryStr) => {
+        const allOpts = getOptionItems();
+        const qNorm = normText(queryStr);
+        const tokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+        const curVal = getNativeVal();
+
+        let filtered;
+        if (tokens.length === 0) {
+          filtered = allOpts;
+        } else {
+          filtered = allOpts
+            .filter((o) => o.value !== '' && tokens.every((tk) => o.norm.includes(tk)))
+            .sort((a, b) => {
+              const aStarts = a.norm.startsWith(qNorm) ? 0 : 1;
+              const bStarts = b.norm.startsWith(qNorm) ? 0 : 1;
+              if (aStarts !== bStarts) return aStarts - bStarts;
+              const aTokStart = a.norm.startsWith(tokens[0]) ? 0 : 1;
+              const bTokStart = b.norm.startsWith(tokens[0]) ? 0 : 1;
+              if (aTokStart !== bTokStart) return aTokStart - bTokStart;
+              return a.norm.localeCompare(b.norm);
+            });
+        }
+
+        currentMatches = filtered;
+        listEl.textContent = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'ms-combobox-empty';
+          empty.textContent = `Sin proveedores que coincidan con "${queryStr}"`;
+          listEl.appendChild(empty);
+          activeIdx = -1;
+          return;
+        }
+
+        activeIdx = tokens.length > 0 ? 0 : Math.max(0, filtered.findIndex((o) => o.value === curVal));
+
+        const frag = document.createDocumentFragment();
+        filtered.forEach((opt, idx) => {
+          const item = document.createElement('div');
+          item.className = 'ms-combobox-item';
+          if (opt.value === curVal) item.classList.add('is-selected');
+          if (idx === activeIdx) item.classList.add('is-active');
+          item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', opt.value === curVal ? 'true' : 'false');
+          item.dataset.idx = String(idx);
+          item.textContent = opt.label;
+          item.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            suppressNextBlur = true;
+            selectOption(opt);
+            setTimeout(() => {
+              suppressNextBlur = false;
+            }, 0);
+          });
+          frag.appendChild(item);
+        });
+        listEl.appendChild(frag);
+
+        const activeEl = listEl.querySelector('.ms-combobox-item.is-active');
+        if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+      };
+
+      const openList = (queryStr) => {
+        isOpen = true;
+        listEl.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        renderList(queryStr);
+      };
+
+      const moveHighlight = (delta) => {
+        if (!isOpen) {
+          openList(input.value);
+          return;
+        }
+        if (currentMatches.length === 0) return;
+        activeIdx = (activeIdx + delta + currentMatches.length) % currentMatches.length;
+        listEl.querySelectorAll('.ms-combobox-item').forEach((el, i) => {
+          const isAct = i === activeIdx;
+          el.classList.toggle('is-active', isAct);
+          if (isAct) el.scrollIntoView({ block: 'nearest' });
+        });
+      };
+
+      input.addEventListener('focus', () => {
+        if (input.value) {
+          try {
+            input.select();
+          } catch (_e) {}
+        }
+        openList('');
+      });
+
+      input.addEventListener('click', () => {
+        if (!isOpen) openList('');
+      });
+
+      input.addEventListener('input', () => {
+        clearBtn.hidden = !input.value;
+        openList(input.value);
+      });
+
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          moveHighlight(1);
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          moveHighlight(-1);
+        } else if (ev.key === 'Enter') {
+          if (isOpen && activeIdx >= 0 && currentMatches[activeIdx]) {
+            ev.preventDefault();
+            selectOption(currentMatches[activeIdx]);
+          }
+        } else if (ev.key === 'Escape') {
+          if (isOpen) {
+            ev.preventDefault();
+            closeList(true);
+          }
+        } else if (ev.key === 'Tab') {
+          if (isOpen) closeList(true);
+        }
+      });
+
+      input.addEventListener('blur', () => {
+        if (suppressNextBlur) return;
+        setTimeout(() => {
+          if (!wrap.contains(document.activeElement)) {
+            closeList(true);
+          }
+        }, 120);
+      });
+
+      toggleBtn.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        if (isOpen) {
+          closeList(true);
+        } else {
+          input.focus();
+          openList('');
+        }
+      });
+
+      clearBtn.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        const opts = getOptionItems();
+        const emptyOpt = opts.find((o) => o.value === '' || o.value === 'ALL' || o.value === '0');
+        if (emptyOpt) {
+          selectOption(emptyOpt);
+        } else {
+          input.value = '';
+          clearBtn.hidden = true;
+        }
+        input.focus();
+        openList('');
+      });
+
+      sel.addEventListener('change', () => {
+        if (!isOpen) syncDisplayFromSelect();
+      });
+
+      const observer = new MutationObserver(() => {
+        if (!isOpen) {
+          syncDisplayFromSelect();
+        } else {
+          renderList(input.value);
+        }
+      });
+      observer.observe(sel, { childList: true, subtree: true, characterData: true });
+
+      syncDisplayFromSelect();
+    }
+
+    TARGET_SELECT_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) upgradeSelect(el);
+    });
+  })();
+
+  // =========================================================================
+  // NORMALIZACIÓN GLOBAL DE INPUTS:
+  // 1) MAYÚSCULAS AUTOMÁTICAS EN TODOS LOS CAMPOS DE TEXTO EDITABLES (salvo
+  //    contraseñas, emails, URLs, usuarios de acceso y claves técnicas).
+  // 2) BORRADO AUTOMÁTICO DE EJEMPLOS (placeholders y valores de ejemplo/cero)
+  //    AL ENFOCAR CUALQUIER CAMPO, CON RESTAURACIÓN SI QUEDA VACÍO AL SALIR.
+  // =========================================================================
+  (function installGlobalInputEnhancements() {
+    if (window.__MS_GLOBAL_INPUT_ENHANCEMENTS_INSTALLED__) return;
+    window.__MS_GLOBAL_INPUT_ENHANCEMENTS_INSTALLED__ = true;
+
+    const NON_TEXT_INPUT_TYPES = new Set([
+      'password',
+      'email',
+      'url',
+      'number',
+      'date',
+      'time',
+      'datetime-local',
+      'month',
+      'week',
+      'color',
+      'file',
+      'hidden',
+      'checkbox',
+      'radio',
+      'range',
+      'tel',
+      'submit',
+      'button',
+      'reset'
+    ]);
+
+    const EMAIL_LOWERCASE_FIELD_RX =
+      /(email|e-mail|correo|(^|[-_\s])mail([-_\s]|$))/i;
+
+    const USER_OR_LOGIN_FIELD_RX =
+      /(username|user[-_]?name|usuario|login)/i;
+
+    const CASE_SENSITIVE_FIELD_RX =
+      /(username|user[-_]?name|login|usuario|password|passwd|contrasena|contraseña|(^|[-_\s])(user|pass|clave|pwd|url|link|webhook|token|secret|apikey|sid|twilio|slug|dominio|domain|host|raw[-_]?text)([-_\s]|$)|Pass$|Pwd$|User$|Login$)/i;
+
+    function isEditableInputOrTextarea(el) {
+      if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
+      if (el.readOnly || el.disabled) return false;
+      if (el.tagName === 'INPUT') {
+        const t = String(el.type || 'text').toLowerCase();
+        if (['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'file', 'color', 'range'].includes(t)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function shouldAutoLowercaseField(el) {
+      if (!isEditableInputOrTextarea(el)) return false;
+      if (
+        el.dataset.preserveCase === 'true' ||
+        el.classList.contains('preserve-case-input')
+      ) {
+        return false;
+      }
+      if (
+        el.dataset.lowercase === 'true' ||
+        el.classList.contains('lowercase-input')
+      ) {
+        return true;
+      }
+      const t = el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+      const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+      if (t === 'email' || ac === 'email') return true;
+      const key = `${el.id || ''} ${el.name || ''}`;
+      if (EMAIL_LOWERCASE_FIELD_RX.test(key) && !USER_OR_LOGIN_FIELD_RX.test(key)) {
+        return true;
+      }
+      return false;
+    }
+
+    function shouldPreserveExactCaseField(el) {
+      if (!isEditableInputOrTextarea(el)) return false;
+      if (shouldAutoLowercaseField(el)) return false;
+      if (
+        el.dataset.preserveCase === 'true' ||
+        el.classList.contains('preserve-case-input')
+      ) {
+        return true;
+      }
+      const t = el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+      const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+      if (t === 'password' || ['username', 'current-password', 'new-password'].includes(ac)) {
+        return true;
+      }
+      const key = `${el.id || ''} ${el.name || ''}`;
+      return CASE_SENSITIVE_FIELD_RX.test(key);
+    }
+
+    function shouldAutoUppercaseField(el) {
+      if (!isEditableInputOrTextarea(el)) return false;
+      if (shouldAutoLowercaseField(el) || shouldPreserveExactCaseField(el)) {
+        return false;
+      }
+      if (el.tagName === 'INPUT') {
+        const t = String(el.type || 'text').toLowerCase();
+        if (NON_TEXT_INPUT_TYPES.has(t)) return false;
+      }
+      return true;
+    }
+
+    function applyLowercasePreservingCaret(el) {
+      if (!shouldAutoLowercaseField(el)) return;
+      el.classList.remove('auto-upper-field', 'uppercase-input');
+      if (!el.classList.contains('auto-lower-field')) {
+        el.classList.add('auto-lower-field');
+      }
+      const val = String(el.value ?? '');
+      const lower = val.toLowerCase();
+      if (val !== lower) {
+        let start = null;
+        let end = null;
+        try {
+          start = el.selectionStart;
+          end = el.selectionEnd;
+        } catch {}
+        el.value = lower;
+        if (typeof start === 'number' && typeof end === 'number') {
+          try {
+            el.setSelectionRange(start, end);
+          } catch {}
+        }
+      }
+    }
+
+    function ensureExactCaseFieldAttrs(el) {
+      if (!shouldPreserveExactCaseField(el)) return;
+      el.classList.remove('auto-upper-field', 'uppercase-input', 'auto-lower-field', 'lowercase-input');
+      if (!el.classList.contains('preserve-case-input')) {
+        el.classList.add('preserve-case-input');
+      }
+      if (!el.hasAttribute('autocapitalize')) el.setAttribute('autocapitalize', 'off');
+      if (!el.hasAttribute('spellcheck')) el.setAttribute('spellcheck', 'false');
+    }
+
+    function applyUppercasePreservingCaret(el) {
+      if (shouldAutoLowercaseField(el)) {
+        applyLowercasePreservingCaret(el);
+        return;
+      }
+      if (shouldPreserveExactCaseField(el)) {
+        ensureExactCaseFieldAttrs(el);
+        return;
+      }
+      if (!shouldAutoUppercaseField(el)) return;
+      if (!el.classList.contains('auto-upper-field')) {
+        el.classList.add('auto-upper-field');
+      }
+      const val = String(el.value ?? '');
+      const upper = val.toUpperCase();
+      if (val !== upper) {
+        let start = null;
+        let end = null;
+        try {
+          start = el.selectionStart;
+          end = el.selectionEnd;
+        } catch {}
+        el.value = upper;
+        if (typeof start === 'number' && typeof end === 'number') {
+          try {
+            el.setSelectionRange(start, end);
+          } catch {}
+        }
+      }
+    }
+
+    // Marcar visualmente todos los campos editables ya presentes en el DOM
+    document.querySelectorAll('input, textarea').forEach((el) => {
+      if (shouldAutoLowercaseField(el)) {
+        applyLowercasePreservingCaret(el);
+      } else if (shouldPreserveExactCaseField(el)) {
+        ensureExactCaseFieldAttrs(el);
+      } else if (shouldAutoUppercaseField(el)) {
+        el.classList.add('auto-upper-field');
+      }
+    });
+
+    document.addEventListener(
+      'input',
+      (e) => {
+        if (e.isComposing) return;
+        const el = e.target;
+        applyUppercasePreservingCaret(el);
+      },
+      true
+    );
+
+    document.addEventListener(
+      'compositionend',
+      (e) => {
+        const el = e.target;
+        applyUppercasePreservingCaret(el);
+      },
+      true
+    );
+
+    document.addEventListener(
+      'change',
+      (e) => {
+        const el = e.target;
+        applyUppercasePreservingCaret(el);
+      },
+      true
+    );
+
+    // Borrado automático de ejemplos (placeholders + valores ejemplo/cero) al enfocar
+    document.addEventListener(
+      'focusin',
+      (e) => {
+        const el = e.target;
+        if (!isEditableInputOrTextarea(el)) return;
+
+        if (shouldAutoLowercaseField(el)) {
+          applyLowercasePreservingCaret(el);
+        } else if (shouldPreserveExactCaseField(el)) {
+          ensureExactCaseFieldAttrs(el);
+        } else if (shouldAutoUppercaseField(el)) {
+          el.classList.add('auto-upper-field');
+        }
+
+        // 1) Ocultar/borrar placeholder de ejemplo al enfocar (respaldado además por CSS)
+        if (el.hasAttribute('placeholder') && el.placeholder !== '') {
+          el.dataset.msSavedPlaceholder = el.placeholder;
+          el.placeholder = '';
+        }
+
+        // 2) Borrar automáticamente valores literales de ejemplo ("Ej: ...", "...", "00.000.000") o ceros por defecto ("0", "0.00", "0,00")
+        if (el.tagName === 'INPUT') {
+          const curVal = String(el.value ?? '');
+          const isNumericZeroField =
+            String(el.type || '').toLowerCase() === 'number' ||
+            el.classList.contains('price-input') ||
+            el.inputMode === 'decimal' ||
+            /^(?:0|0[.,]00)$/.test(curVal.trim());
+
+          if (/^\s*ej(?:emplo)?[:.\s]/i.test(curVal)) {
+            el.value = '';
+          } else if (/^\s*(?:\.{3}|00\.000\.000)\s*$/.test(curVal)) {
+            el.dataset.msRestoreDefaultVal = curVal;
+            el.value = '';
+          } else if (isNumericZeroField && /^\s*0(?:[.,]0+)?\s*$/.test(curVal)) {
+            el.dataset.msRestoreZeroVal = curVal;
+            el.value = '';
+          }
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      'focusout',
+      (e) => {
+        const el = e.target;
+        if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+
+        applyUppercasePreservingCaret(el);
+
+        if (el.dataset.msSavedPlaceholder !== undefined) {
+          if (el.placeholder === '') {
+            el.placeholder = el.dataset.msSavedPlaceholder;
+          }
+          delete el.dataset.msSavedPlaceholder;
+        }
+
+        if (el.dataset.msRestoreZeroVal !== undefined) {
+          if (String(el.value ?? '').trim() === '') {
+            el.value = el.dataset.msRestoreZeroVal;
+          }
+          delete el.dataset.msRestoreZeroVal;
+        }
+
+        if (el.dataset.msRestoreDefaultVal !== undefined) {
+          if (String(el.value ?? '').trim() === '') {
+            el.value = el.dataset.msRestoreDefaultVal;
+          }
+          delete el.dataset.msRestoreDefaultVal;
+        }
+      },
+      true
+    );
   })();
 
   // PWA Install button
@@ -73542,4 +84368,27 @@ function initApp() {
 document.addEventListener('DOMContentLoaded', initApp);
 
 window.__MS_GET_ACTIVE_USER__ = function() { return STATE.currentUser; };
+
+window.__ERP_AM_BRIDGE__ = {
+  getState: () => STATE,
+  round2: (v) => round2(v),
+  formatArs: (v) => formatArs(v),
+  escapeHtml: (s) => escapeHtml(s),
+  normalizeStr: (s) => normalizeStr(s),
+  todayFormatted: () => todayFormatted(),
+  resolveArticleEffectiveIva: (art) => resolveArticleEffectiveIva(art),
+  registerGondolaPriceUpdate: (art, oldSnap, origen) => registerGondolaPriceUpdate(art, oldSnap, origen),
+  saveLocalGondolaQueue: () => saveLocalGondolaQueue(),
+  saveLocalFacturaProveedorArticleOverrides: (arts) => saveLocalFacturaProveedorArticleOverrides(arts),
+  saveLocalFidelizacionStore: () => saveLocalFidelizacionStore(),
+  updateGondolaMenuBadges: () => updateGondolaMenuBadges(),
+  updateKpis: () => updateKpis(),
+  applyCatalogFilters: (page) => applyCatalogFilters(page),
+  loadCatalogDatabase: (force) => loadCatalogDatabase(force),
+  loadClientesDatabase: (force) => loadClientesDatabase(force),
+  showBrandConfirmDialog: (msg, opts) => showBrandConfirmDialog(msg, opts),
+  showToast: (msg, type) => (typeof showToast === 'function' ? showToast(msg, type) : undefined),
+  openArticleModal: (art, opts) => openArticleModal(art, opts),
+  normalizeGondolaQueueMap: (q) => normalizeGondolaQueueMap(q)
+};
 

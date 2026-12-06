@@ -1,24 +1,7 @@
-const CACHE_NAME = 'minisistema-erp-v326.1';
-const ASSETS_TO_CACHE = [
-  '/sistema/assets/js/brand.js?v=326.1',
-  '/sistema/assets/css/styles.css?v=326.1',
-  '/sistema/assets/css/brand-minisistema.css?v=326.1',
-  '/sistema/assets/js/zxing.min.js?v=326.1',
-  '/sistema/assets/js/app.js?v=326.1',
-  '/sistema/assets/js/superadmin-panel.js?v=326.1',
-  '/sistema/assets/js/cv-module.js?v=326.1',
-  '/sistema/assets/js/asistencia-module.js?v=326.1',
-  '/sistema/assets/js/personal-module.js?v=326.1',
-  '/sistema/assets/js/turnos-module.js?v=326.1',
-  '/sistema/assets/js/mi-contador-module.js?v=326.1',
-  '/sistema/assets/img/minisistema/logo-1x1.png',
-  '/sistema/assets/img/minisistema/logo-horizontal.png',
-  '/sistema/assets/img/minisistema/logo-symbol.png',
-  '/sistema/assets/img/minisistema/icon-512.png',
-  '/sistema/assets/img/minisistema/icon-192.png',
-  '/sistema/assets/img/minisistema/apple-touch-icon.png',
-  '/sistema/assets/img/minisistema/favicon-64.png'
-];
+const CACHE_NAME = 'minisistema-erp-v325.14';
+const SHELL_CACHE_NAME = 'minisistema-shell-v325.14';
+const ACTIVE_CACHES = [CACHE_NAME, SHELL_CACHE_NAME];
+const ASSETS_TO_CACHE = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,7 +17,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => !ACTIVE_CACHES.includes(key))
           .map((key) => caches.delete(key))
       )
     )
@@ -48,23 +31,98 @@ self.addEventListener('message', (event) => {
   }
 });
 
+function fetchWithTimeout(request, timeoutMs, extraInit) {
+  return new Promise((resolve, reject) => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => {
+      if (controller) {
+        try { controller.abort(); } catch (_e) {}
+      }
+      reject(new Error('SW_FETCH_TIMEOUT'));
+    }, timeoutMs);
+
+    const init = Object.assign({}, extraInit || {});
+    if (controller) init.signal = controller.signal;
+
+    fetch(request, init)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   if (!request.url.startsWith(self.location.origin)) return;
   if (request.url.includes('/api/')) return;
 
+  const url = new URL(request.url);
+  const isHtmlNav =
+    request.mode === 'navigate' ||
+    (request.headers.get('accept') || '').includes('text/html');
+
+  // 1. Navegación HTML del ERP (App Shell por ruta exacta en el mismo origen -> 100% aislado por tenant)
+  // Estrategia: Network-First con timeout de 5s -> fallback al HTML guardado en caché local
+  if (isHtmlNav) {
+    const shellKey = new Request(url.origin + url.pathname, { method: 'GET' });
+    event.respondWith(
+      fetchWithTimeout(request, 5000, { cache: 'no-store' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(SHELL_CACHE_NAME).then((cache) => {
+              cache.put(shellKey, clone).catch(() => {});
+            });
+            return networkResponse;
+          }
+          // Si el servidor devolvió 5xx, intentar servir el App Shell offline
+          if (networkResponse && networkResponse.status >= 500) {
+            return caches.open(SHELL_CACHE_NAME).then((cache) =>
+              cache.match(shellKey).then((cached) => cached || networkResponse)
+            );
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.open(SHELL_CACHE_NAME).then((cache) =>
+            cache
+              .match(shellKey)
+              .then((cached) => cached || cache.match(new Request(url.origin + '/sistema')))
+          )
+        )
+    );
+    return;
+  }
+
+  // 2. Recursos estáticos del ERP (JS, CSS, imágenes, fuentes): Network-First con timeout 6s -> fallback caché
   event.respondWith(
-    fetch(request, { cache: 'no-store' })
+    fetchWithTimeout(request, 6000, { cache: 'no-store' })
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseClone);
+            cache.put(request, responseClone).catch(() => {});
           });
+          return networkResponse;
+        }
+        if (networkResponse && networkResponse.status >= 500) {
+          return caches
+            .match(request)
+            .then((hit) => hit || caches.match(request, { ignoreSearch: true }))
+            .then((hit) => hit || networkResponse);
         }
         return networkResponse;
       })
-      .catch(() => caches.match(request))
+      .catch(() =>
+        caches
+          .match(request)
+          .then((hit) => hit || caches.match(request, { ignoreSearch: true }))
+      )
   );
 });
