@@ -554,6 +554,47 @@
     if (!dlg.open) dlg.showModal();
   }
 
+  function openNoticePopup(message, onCloseFocus) {
+    var hostParent = document.fullscreenElement || document.body;
+    var dlg = document.getElementById('ms-juegos-notice-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ms-juegos-notice-dialog';
+      dlg.className = 'erp-dialog';
+      dlg.style.maxWidth = '420px';
+      dlg.style.width = 'min(92vw, 420px)';
+    }
+    if (dlg.parentNode !== hostParent) {
+      hostParent.appendChild(dlg);
+    }
+
+    var boot = window.__ERP_TENANT_BOOT__ || {};
+    var brandLogo = boot.logoSymbolUrl || (boot.isBase ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+
+    dlg.innerHTML =
+      '<div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">' +
+        '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+          '<img src="' + esc(brandLogo) + '" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:7px;">' +
+          '<h3 style="margin:0;font-size:1.05rem;">Juegos y Sorteos</h3>' +
+        '</div>' +
+        '<button type="button" class="btn-icon-close" id="ms-jg-not-x" aria-label="Cerrar">✕</button>' +
+      '</div>' +
+      '<div class="dialog-body" style="padding:1.5rem 1.25rem;text-align:center;">' +
+        '<div style="font-size:1.2rem;font-weight:900;color:var(--text-primary);">' + esc(message) + '</div>' +
+      '</div>' +
+      '<div class="dialog-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:center;">' +
+        '<button type="button" class="btn-primary" id="ms-jg-not-ok" style="width:100%;max-width:220px;height:42px;justify-content:center;">Aceptar</button>' +
+      '</div>';
+
+    var closeFn = function () {
+      try { if (dlg.open) dlg.close(); } catch (_e) {}
+      if (typeof onCloseFocus === 'function') onCloseFocus();
+    };
+    dlg.querySelector('#ms-jg-not-x').addEventListener('click', closeFn);
+    dlg.querySelector('#ms-jg-not-ok').addEventListener('click', closeFn);
+    if (!dlg.open) dlg.showModal();
+  }
+
   function renderJugarView(db) {
     injectSlots3x3Styles();
     var accent = getAccentColor();
@@ -1209,9 +1250,15 @@
           spinBtn.textContent = 'JUGAR AHORA';
           if (dniInp) {
             dniInp.value = '';
-            dniInp.focus();
           }
-          showToast((resp && resp.message) || 'No se pudo completar la jugada.', true);
+          if (resp && resp.limitReached) {
+            openNoticePopup('Próxima posibilidad mañana', function () {
+              if (dniInp) dniInp.focus();
+            });
+          } else {
+            if (dniInp) dniInp.focus();
+            showToast((resp && resp.message) || 'No se pudo completar la jugada.', true);
+          }
           return;
         }
 

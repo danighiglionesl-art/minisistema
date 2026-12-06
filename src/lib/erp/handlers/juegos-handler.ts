@@ -1057,7 +1057,7 @@ export async function handleErpJuegos(
             limitReached: true,
             jugadasUsadasHoy: usedToday,
             jugadasRestantesHoy: 0,
-            message: "Este DNI ya participó hoy (1 jugada por día entre la App y el Salón). ¡Volvé mañana!",
+            message: "Próxima posibilidad mañana",
           },
           { status: 429 }
         );

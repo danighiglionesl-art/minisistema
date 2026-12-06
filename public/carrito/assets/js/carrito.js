@@ -5197,6 +5197,47 @@
     );
   };
 
+  const openNxNoticePopup = (message, onCloseFocus) => {
+    const hostParent = document.fullscreenElement || document.body;
+    let dlg = document.getElementById('nx-juegos-notice-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'nx-juegos-notice-dialog';
+      dlg.className = 'nx-juegos-winner-dialog';
+    }
+    if (dlg.parentNode !== hostParent) {
+      hostParent.appendChild(dlg);
+    }
+
+    const boot = window.__ERP_TENANT_BOOT__ || {};
+    const isCasaNueva = String(boot.slug || '').toLowerCase() === 'casanueva' || /cn\.com\.ar/i.test(window.location.hostname || '');
+    const brandLogo = boot.logoSymbolUrl || (isCasaNueva ? '/sistema/assets/img/casanueva/icon-192.png' : '/sistema/assets/img/minisistema/icon-192.png');
+
+    dlg.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;padding:0.9rem 1.15rem;border-bottom:1px solid #e5e7eb;background:#f9fafb;">
+        <div style="display:flex;align-items:center;gap:0.6rem;">
+          <img src="${escapeHtml(brandLogo)}" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:7px;" />
+          <strong style="font-size:1.05rem;color:#111827;">Juegos y Sorteos</strong>
+        </div>
+        <button type="button" id="nx-jg-not-x" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;border:1px solid #d1d5db;background:#ffffff;color:#111827;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:1.5rem 1.25rem;text-align:center;">
+        <div style="font-size:1.2rem;font-weight:900;color:#111827;">${escapeHtml(message)}</div>
+      </div>
+      <div style="padding:0.85rem 1.25rem;border-top:1px solid #e5e7eb;display:flex;justify-content:center;">
+        <button type="button" class="btn-primary-theme" id="nx-jg-not-ok" style="width:100%;max-width:220px;height:42px;justify-content:center;">Aceptar</button>
+      </div>
+    `;
+
+    const closeFn = () => {
+      try { if (dlg.open) dlg.close(); } catch (_e) {}
+      if (typeof onCloseFocus === 'function') onCloseFocus();
+    };
+    dlg.querySelector('#nx-jg-not-x')?.addEventListener('click', closeFn);
+    dlg.querySelector('#nx-jg-not-ok')?.addEventListener('click', closeFn);
+    if (!dlg.open) dlg.showModal();
+  };
+
   const renderJuegosUiFromData = (data) => {
     const titleEl = document.getElementById('nx-juegos-title');
     const gameTag = document.getElementById('nx-juegos-active-name');
@@ -5248,20 +5289,28 @@
     if (cabinet) cabinet.hidden = !activeOk;
 
     const isDemo = Boolean(data.isDemoDni);
+    const noTurns = !isKiosk && !isDemo && cliDni.length >= 6 && Number(data.jugadasRestantesHoy || 0) <= 0;
     if (turnsLbl) {
       if (isKiosk || isDemo) {
         turnsLbl.hidden = true;
       } else {
         const rem = Number(data.jugadasRestantesHoy || 0);
         turnsLbl.hidden = false;
-        turnsLbl.textContent = rem > 0 ? '1 jugada disponible hoy' : 'Ya participaste hoy';
+        turnsLbl.textContent = rem > 0 ? '1 jugada disponible hoy' : 'Próxima posibilidad mañana';
       }
     }
 
     if (spinBtn && !juegosState.spinning) {
-      const noTurns = !isKiosk && !isDemo && cliDni.length >= 6 && Number(data.jugadasRestantesHoy || 0) <= 0;
-      spinBtn.disabled = !activeOk || noTurns;
-      spinBtn.textContent = noTurns ? 'VOLVÉ MAÑANA' : 'JUGAR AHORA';
+      spinBtn.disabled = !activeOk;
+      spinBtn.textContent = 'JUGAR AHORA';
+    }
+
+    if (activeOk && noTurns && !juegosState.spinning && !juegosState.limitNoticeShown) {
+      const subview = document.getElementById('nx-subview-juegos-sorteos');
+      if (subview && !subview.hidden) {
+        juegosState.limitNoticeShown = true;
+        openNxNoticePopup('Próxima posibilidad mañana');
+      }
     }
 
     const premios = Array.isArray(data.juegoActivo?.premios) ? data.juegoActivo.premios : [];
@@ -5320,6 +5369,11 @@
       return;
     }
 
+    if (!isKiosk && !juegosState.data?.isDemoDni && juegosState.data && Number(juegosState.data.jugadasRestantesHoy || 0) <= 0) {
+      openNxNoticePopup('Próxima posibilidad mañana');
+      return;
+    }
+
     juegosState.spinning = true;
     if (spinBtn) {
       spinBtn.disabled = true;
@@ -5352,16 +5406,23 @@
 
     if (!respData || !respData.ok) {
       juegosState.spinning = false;
-      showToast(respData?.message || 'No se pudo completar la jugada.');
       if (juegosState.data && respData?.limitReached && !isKiosk) {
         juegosState.data.jugadasRestantesHoy = 0;
       }
       if (isKiosk && dniInp) {
         dniInp.value = '';
         delete dniInp.dataset.userTyped;
-        dniInp.focus();
       }
       renderJuegosUiFromData(juegosState.data);
+      if (respData?.limitReached) {
+        juegosState.limitNoticeShown = true;
+        openNxNoticePopup('Próxima posibilidad mañana', () => {
+          if (isKiosk && dniInp) dniInp.focus();
+        });
+      } else {
+        if (isKiosk && dniInp) dniInp.focus();
+        showToast(respData?.message || 'No se pudo completar la jugada.');
+      }
       return;
     }
 
@@ -5470,6 +5531,7 @@
       dniInp.focus();
     }
 
+    juegosState.limitNoticeShown = true;
     renderJuegosUiFromData(juegosState.data);
   };
 
@@ -5518,6 +5580,7 @@
         }
       });
     }
+    juegosState.limitNoticeShown = false;
     loadJuegosPublicState();
     if (isJuegosSalonMode() && dniInp) {
       dniInp.value = '';
