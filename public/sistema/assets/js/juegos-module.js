@@ -176,8 +176,10 @@
     var style = document.createElement('style');
     style.id = 'ms-slots-3x3-styles';
     style.textContent =
-      '.erp-slots-cabinet{--slot-cell:clamp(84px,13vw,122px);background:var(--bg-card);border:2px solid var(--slots-accent,#d4a017);border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.16);}' +
+      '.erp-slots-cabinet{--slot-cell:clamp(84px,13vw,122px);position:relative;background:var(--bg-card);border:2px solid var(--slots-accent,#d4a017);border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.16);}' +
       '.erp-slots-cabinet:fullscreen{--slot-cell:clamp(96px,15.5vh,148px);max-width:none;width:100vw;height:100dvh;border-radius:0;border:none;justify-content:center;padding:clamp(1rem,2.5vw,2rem);overflow-y:auto;background:var(--bg-page,#111827);}' +
+      '.erp-slots-topbar{width:100%;display:flex;align-items:center;justify-content:flex-end;gap:0.5rem;}' +
+      '.erp-slots-cabinet:fullscreen .erp-slots-topbar{position:fixed;top:1rem;right:1.25rem;width:auto;z-index:20;}' +
       '.erp-slots-controls{width:min(100%,calc(var(--slot-cell) * 3 + 36px));display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;box-sizing:border-box;}' +
       '.erp-slots-controls-field{display:flex;flex-direction:column;gap:0.35rem;min-width:0;}' +
       '.erp-slots-frame{position:relative;width:min(100%,calc(var(--slot-cell) * 3 + 36px));padding:10px;border-radius:18px;background:linear-gradient(180deg,#18181b 0%,#27272a 50%,#18181b 100%);border:3px solid var(--slots-accent,#d4a017);box-shadow:inset 0 0 24px rgba(0,0,0,0.65),0 10px 28px rgba(0,0,0,0.28);box-sizing:border-box;}' +
@@ -555,20 +557,14 @@
   function renderJugarView(db) {
     injectSlots3x3Styles();
     var accent = getAccentColor();
-    var game = (db.juegos && db.juegos[db.juegoVigente]) || db.juegos.slots;
 
     return (
       '<div id="erp-juegos-stage" class="erp-slots-cabinet" style="--slots-accent:' + accent + ';">' +
-        '<div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">' +
-          '<div style="display:flex;align-items:center;gap:0.6rem;">' +
-            '<strong style="font-size:1.2rem;color:var(--text-primary);">' + esc(db.tituloPublico || 'Juegos y Premios') + '</strong>' +
-            '<span class="badge badge--gold">' + esc(game.nombre || 'Slots') + '</span>' +
-          '</div>' +
-          '<div style="display:flex;align-items:center;gap:0.5rem;">' +
-            (isWindowsClient() ? '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' : '') +
-            '<a href="' + esc(getCarritoJuegosUrl(true)) + '" target="_blank" rel="noopener" class="btn-secondary" style="height:38px;padding:0 0.85rem;display:inline-flex;align-items:center;text-decoration:none;">Abrir Link Salón</a>' +
-          '</div>' +
-        '</div>' +
+        (isWindowsClient()
+          ? '<div class="erp-slots-topbar">' +
+              '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' +
+            '</div>'
+          : '') +
 
         '<div class="erp-slots-controls">' +
           '<div class="erp-slots-controls-field">' +
@@ -1165,13 +1161,23 @@
       var stage = body.querySelector('#erp-juegos-stage');
       var fsBtn = body.querySelector('#btn-erp-juegos-fs');
       if (fsBtn && stage) {
+        var syncFsLabel = function () {
+          fsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+        };
         fsBtn.addEventListener('click', async function () {
           try {
             if (document.fullscreenElement) await document.exitFullscreen();
             else if (typeof stage.requestFullscreen === 'function') await stage.requestFullscreen();
           } catch (_e) {}
-          fsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+          syncFsLabel();
         });
+        if (!window.__MS_ERP_JUEGOS_FS_BOUND__) {
+          window.__MS_ERP_JUEGOS_FS_BOUND__ = true;
+          document.addEventListener('fullscreenchange', function () {
+            var b = document.getElementById('btn-erp-juegos-fs');
+            if (b) b.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+          });
+        }
       }
 
       var dniInp = body.querySelector('#erp-slots-dni-input');
