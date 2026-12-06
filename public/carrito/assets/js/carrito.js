@@ -5183,6 +5183,16 @@
       .join('');
   };
 
+  const isJuegosSalonMode = () => {
+    const st = document.getElementById('nx-juegos-stage');
+    return Boolean(
+      state._juegosKioscoMode ||
+      document.documentElement.getAttribute('data-juegos-kiosco') === '1' ||
+      document.fullscreenElement ||
+      st?.classList.contains('is-juegos-fullscreen')
+    );
+  };
+
   const renderJuegosUiFromData = (data) => {
     const titleEl = document.getElementById('nx-juegos-title');
     const gameTag = document.getElementById('nx-juegos-active-name');
@@ -5191,6 +5201,8 @@
     const disabledEl = document.getElementById('nx-juegos-disabled-msg');
     const cabinet = document.getElementById('nx-slots-cabinet');
     const spinBtn = document.getElementById('nx-slots-spin-btn');
+    const dniBar = document.getElementById('nx-slots-dni-bar');
+    const dniField = document.getElementById('nx-slots-dni-field');
     const dniInp = document.getElementById('nx-slots-dni-input');
     const prizesStrip = document.getElementById('nx-slots-prizes-strip');
 
@@ -5199,17 +5211,25 @@
       syncJuegosFullscreenBtnLabel();
     }
 
-    const isKiosk = Boolean(
-      state._juegosKioscoMode ||
-      document.documentElement.getAttribute('data-juegos-kiosco') === '1'
-    );
-    const cliDni = cleanJuegosDni(state.client?.nroDoc || state.client?.nd || '');
+    const isKiosk = isJuegosSalonMode();
+    const rawCliDni = cleanJuegosDni(state.client?.nroDoc || state.client?.nd || '');
+    const cliDni = !isKiosk ? rawCliDni : '';
+    const autoUseAppDni = !isKiosk && cliDni.length >= 6;
+    if (dniField) {
+      dniField.hidden = autoUseAppDni;
+    }
+    if (dniBar) {
+      dniBar.classList.toggle('is-app-auto', autoUseAppDni);
+    }
     if (dniInp) {
-      if (!isKiosk && cliDni.length >= 6) {
+      if (autoUseAppDni) {
         dniInp.value = cliDni;
         dniInp.readOnly = true;
       } else {
         dniInp.readOnly = false;
+        if (isKiosk && rawCliDni && cleanJuegosDni(dniInp.value) === rawCliDni && !dniInp.dataset.userTyped) {
+          dniInp.value = '';
+        }
       }
     }
 
@@ -5262,16 +5282,17 @@
       juegosState.initializedCols = true;
     }
 
-    renderJuegosMyCodes(data.misCodigos);
+    renderJuegosMyCodes(isKiosk ? [] : data.misCodigos);
   };
 
   const loadJuegosPublicState = async () => {
     try {
-      const cli = state.client || {};
+      const isKiosk = isJuegosSalonMode();
+      const cli = !isKiosk ? (state.client || {}) : {};
       const dniInpVal = cleanJuegosDni(document.getElementById('nx-slots-dni-input')?.value || '');
-      const dni = cleanJuegosDni(cli.nroDoc || cli.nd || '') || dniInpVal;
+      const dni = !isKiosk ? (cleanJuegosDni(cli.nroDoc || cli.nd || '') || dniInpVal) : '';
       const qs = new URLSearchParams({ action: 'public_state' });
-      if (cli.id) qs.set('clienteId', String(cli.id));
+      if (!isKiosk && cli.id) qs.set('clienteId', String(cli.id));
       if (dni) qs.set('clienteDni', dni);
       const res = await fetch(`${JUEGOS_API_URL}?${qs.toString()}`, { cache: 'no-store' });
       const data = await res.json();
@@ -5292,16 +5313,12 @@
     const spinBtn = document.getElementById('nx-slots-spin-btn');
     const resultEl = document.getElementById('nx-slots-result');
     const dniInp = document.getElementById('nx-slots-dni-input');
-    const stage = document.getElementById('nx-juegos-stage');
-    const isKiosk = Boolean(
-      state._juegosKioscoMode ||
-      document.documentElement.getAttribute('data-juegos-kiosco') === '1' ||
-      document.fullscreenElement ||
-      stage?.classList.contains('is-juegos-fullscreen')
-    );
+    const isKiosk = isJuegosSalonMode();
 
     const cli = state.client || {};
-    const dniToPlay = cleanJuegosDni(dniInp?.value || '') || cleanJuegosDni(cli.nroDoc || cli.nd || '');
+    const dniToPlay = isKiosk
+      ? cleanJuegosDni(dniInp?.value || '')
+      : (cleanJuegosDni(cli.nroDoc || cli.nd || '') || cleanJuegosDni(dniInp?.value || ''));
     if (!dniToPlay || dniToPlay.length < 6) {
       if (resultEl) {
         resultEl.hidden = false;
@@ -5356,6 +5373,11 @@
       if (juegosState.data && respData?.limitReached && !isKiosk) {
         juegosState.data.jugadasRestantesHoy = 0;
       }
+      if (isKiosk && dniInp) {
+        dniInp.value = '';
+        delete dniInp.dataset.userTyped;
+        dniInp.focus();
+      }
       renderJuegosUiFromData(juegosState.data);
       return;
     }
@@ -5368,7 +5390,7 @@
       juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
       juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;
       juegosState.data.isDemoDni = Boolean(respData.esDemo);
-      if (respData.codigoRecord && !respData.esDemo) {
+      if (!isKiosk && respData.codigoRecord && !respData.esDemo) {
         juegosState.data.misCodigos = [respData.codigoRecord, ...(juegosState.data.misCodigos || [])];
       }
     }
@@ -5397,6 +5419,12 @@
       }
     }
 
+    if (isKiosk && dniInp) {
+      dniInp.value = '';
+      delete dniInp.dataset.userTyped;
+      dniInp.focus();
+    }
+
     renderJuegosUiFromData(juegosState.data);
   };
 
@@ -5404,11 +5432,27 @@
     const fsBtn = document.getElementById('nx-juegos-fs-btn');
     if (fsBtn && !fsBtn.dataset.bound) {
       fsBtn.dataset.bound = '1';
-      fsBtn.addEventListener('click', toggleJuegosFullscreen);
+      fsBtn.addEventListener('click', async () => {
+        await toggleJuegosFullscreen();
+        const dniEl = document.getElementById('nx-slots-dni-input');
+        if (isJuegosSalonMode() && dniEl) {
+          dniEl.value = '';
+          delete dniEl.dataset.userTyped;
+          dniEl.focus();
+        }
+        renderJuegosUiFromData(juegosState.data);
+      });
       document.addEventListener('fullscreenchange', () => {
         const st = document.getElementById('nx-juegos-stage');
         if (!document.fullscreenElement && st) st.classList.remove('is-juegos-fullscreen');
         syncJuegosFullscreenBtnLabel();
+        const dniEl = document.getElementById('nx-slots-dni-input');
+        if (isJuegosSalonMode() && dniEl) {
+          dniEl.value = '';
+          delete dniEl.dataset.userTyped;
+          dniEl.focus();
+        }
+        renderJuegosUiFromData(juegosState.data);
       });
     }
     const spinBtn = document.getElementById('nx-slots-spin-btn');
@@ -5419,6 +5463,9 @@
     const dniInp = document.getElementById('nx-slots-dni-input');
     if (dniInp && !dniInp.dataset.bound) {
       dniInp.dataset.bound = '1';
+      dniInp.addEventListener('input', () => {
+        dniInp.dataset.userTyped = '1';
+      });
       dniInp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -5427,6 +5474,10 @@
       });
     }
     loadJuegosPublicState();
+    if (isJuegosSalonMode() && dniInp) {
+      dniInp.value = '';
+      setTimeout(() => dniInp.focus(), 80);
+    }
   };
 
   // 1. SECCIÓN MI PERFIL
