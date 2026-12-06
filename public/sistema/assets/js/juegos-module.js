@@ -416,8 +416,8 @@
     var safePool = pool && pool.length > 0
       ? pool
       : [{ id: '_a', icono: '10%', nombre: '10% OFF' }, { id: '_b', icono: '20%', nombre: '20% OFF' }, { id: '_c', icono: '🍀', nombre: 'Siga Participando' }];
-    var counts = [14, 20, 26];
-    var durations = [1350, 1850, 2350];
+    var counts = [34, 48, 62];
+    var durations = [2900, 4100, 5300];
 
     return Promise.all([0, 1, 2].map(function (colIdx) {
       return new Promise(function (resolve) {

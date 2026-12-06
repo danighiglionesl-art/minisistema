@@ -717,50 +717,21 @@ function buildPublicPremioView(p: SlotPremioConfig) {
 }
 
 function pickNonWinningReels(pool: ReturnType<typeof buildPublicPremioView>[]) {
-  const effective =
-    pool.length >= 2
-      ? pool
-      : [
-          ...pool,
-          {
-            id: "_fallback_a",
-            nombre: "Siga Participando",
-            tipo: "siga_participando" as PremioTipo,
-            valor: 0,
-            articuloId: null,
-            articuloCodigo: "",
-            articuloNombre: "",
-            imagenUrl: "",
-            icono: "🍀",
-            colorHex: "#64748b",
-            disponible: true,
-          },
-          {
-            id: "_fallback_b",
-            nombre: "Suerte Próxima",
-            tipo: "siga_participando" as PremioTipo,
-            valor: 0,
-            articuloId: null,
-            articuloCodigo: "",
-            articuloNombre: "",
-            imagenUrl: "",
-            icono: "⭐",
-            colorHex: "#d4a017",
-            disponible: true,
-          },
-        ];
-
-  const pick = () => effective[Math.floor(Math.random() * effective.length)];
-  const r0 = pick();
-  const r1 = pick();
-  let r2 = pick();
-  if (r0.id === r1.id && r1.id === r2.id) {
-    const others = effective.filter((item) => item.id !== r0.id);
-    if (others.length > 0) {
-      r2 = others[Math.floor(Math.random() * others.length)];
-    }
-  }
-  return [r0, r1, r2];
+  const sigaItem =
+    pool.find((item) => item.tipo === "siga_participando") || {
+      id: "sl_siga",
+      nombre: "Siga Participando",
+      tipo: "siga_participando" as PremioTipo,
+      valor: 0,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      imagenUrl: "",
+      icono: "🍀",
+      colorHex: "#64748b",
+      disponible: true,
+    };
+  return [sigaItem, sigaItem, sigaItem];
 }
 
 function buildSummary(db: JuegosSorteosDb) {

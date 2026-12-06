@@ -5088,8 +5088,8 @@
     const safePool = Array.isArray(pool) && pool.length > 0
       ? pool
       : [{ id: '_a', icono: '10%', nombre: '10% OFF' }, { id: '_b', icono: '20%', nombre: '20% OFF' }, { id: '_c', icono: '🍀', nombre: 'Siga Participando' }];
-    const counts = [14, 20, 26];
-    const durations = [1350, 1850, 2350];
+    const counts = [34, 48, 62];
+    const durations = [2900, 4100, 5300];
 
     await Promise.all(
       [0, 1, 2].map(
