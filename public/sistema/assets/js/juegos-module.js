@@ -810,9 +810,8 @@
           (isTruco
             ? '<div style="width:100%;font-size:0.95rem;font-weight:900;color:var(--text-primary);">Premios Aleatorios · Truco</div>'
             : '') +
-          '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.6rem;width:min(100%, 620px);">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;width:min(100%, 380px);">' +
             '<button type="button" class="btn-primary" id="btn-jg-new-premio" style="width:100%;height:40px;justify-content:center;white-space:nowrap;">+ Nuevo Premio</button>' +
-            '<button type="button" class="btn-secondary" id="btn-jg-add-all-canje" style="width:100%;height:40px;justify-content:center;white-space:nowrap;">+ Agregar Todos</button>' +
             '<button type="button" class="btn-secondary" id="btn-jg-reset-slots" style="width:100%;height:40px;justify-content:center;white-space:nowrap;">Reiniciar Ciclo</button>' +
           '</div>' +
           '<span style="font-size:0.82rem;color:var(--text-muted);">Próximo código: <strong>' + esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0') + '</strong> · Histórico: <strong>' + fmtInt(game.totalParticipantes || 0) + '</strong></span>' +
@@ -1013,7 +1012,7 @@
           '<select id="jg-pm-cat-select" class="form-select" style="height:40px;"></select>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:2fr 1fr;gap:0.75rem;">' +
+        '<div id="jg-pm-name-row" style="display:grid;grid-template-columns:2fr 1fr;gap:0.75rem;">' +
           '<div>' +
             '<label class="form-label" for="jg-pm-nombre">Nombre del Premio</label>' +
             '<input type="text" id="jg-pm-nombre" class="form-input" value="' + esc(p.nombre) + '" placeholder="Ej: 10% de Descuento" style="height:40px;" required>' +
@@ -1024,7 +1023,7 @@
           '</div>' +
         '</div>' +
 
-        '<div style="display:flex;align-items:center;gap:0.85rem;padding:0.7rem;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-elevated);">' +
+        '<div id="jg-pm-img-box" style="display:flex;align-items:center;gap:0.85rem;padding:0.7rem;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-elevated);">' +
           '<div id="jg-pm-img-preview" style="width:68px;height:68px;border-radius:10px;border:1px solid var(--border-subtle);background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;"></div>' +
           '<div style="flex:1;display:flex;flex-direction:column;gap:0.4rem;">' +
             '<label class="form-label" style="margin:0;">Imagen 1:1 para los rodillos</label>' +
@@ -1044,11 +1043,11 @@
             '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;">' +
           '</div>' +
           '<div id="jg-pm-qty-col">' +
-            '<label class="form-label" for="jg-pm-qty">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
+            '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
             '<input type="number" id="jg-pm-qty" class="form-input" min="1" max="' + esc(Math.max(1, maxAllowedCycle)) + '" value="' + esc(initialQty) + '" style="height:40px;">' +
           '</div>' +
           '<div id="jg-pm-pct-col">' +
-            '<label class="form-label" for="jg-pm-pct">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
+            '<label class="form-label" id="jg-pm-pct-lbl" for="jg-pm-pct">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
             '<input type="text" id="jg-pm-pct" class="form-input" value="' + esc(fmtPct(initialQty, cycleTotal)) + '" readonly style="height:40px;font-weight:700;opacity:0.9;">' +
           '</div>' +
         '</div>' +
@@ -1063,6 +1062,8 @@
     var catWrap = dlg.querySelector('#jg-pm-cat-wrap');
     var catSearch = dlg.querySelector('#jg-pm-cat-search');
     var catSelect = dlg.querySelector('#jg-pm-cat-select');
+    var nameRow = dlg.querySelector('#jg-pm-name-row');
+    var imgBox = dlg.querySelector('#jg-pm-img-box');
     var nombreInp = dlg.querySelector('#jg-pm-nombre');
     var iconoInp = dlg.querySelector('#jg-pm-icono');
     var imgPreview = dlg.querySelector('#jg-pm-img-preview');
@@ -1072,9 +1073,14 @@
     var valCol = dlg.querySelector('#jg-pm-valor-col');
     var valLbl = dlg.querySelector('#jg-pm-valor-lbl');
     var valInp = dlg.querySelector('#jg-pm-valor');
+    var qtyLbl = dlg.querySelector('#jg-pm-qty-lbl');
     var qtyInp = dlg.querySelector('#jg-pm-qty');
+    var pctLbl = dlg.querySelector('#jg-pm-pct-lbl');
     var pctInp = dlg.querySelector('#jg-pm-pct');
     var submitBtn = dlg.querySelector('#jg-pm-submit');
+
+    var addAllSelected = false;
+    var maxPerProdAll = unlinkedCanjeArts.length > 0 ? Math.floor(maxAllowedCycle / unlinkedCanjeArts.length) : 0;
 
     var selectedArt = p.articuloId
       ? catalog.all.find(function (a) { return Number(a.id) === Number(p.articuloId); }) || {
@@ -1107,15 +1113,19 @@
         catSelect.innerHTML =
           '<option value="">' +
           (q
-            ? 'Sin coincidencias en Catálogo de Canjes'
-            : 'No hay productos del Catálogo de Canjes sin vincular') +
+            ? 'Sin coincidencias en Catálogo de Premios'
+            : 'No hay productos del Catálogo de Premios con stock sin vincular') +
           '</option>';
         return;
       }
+      var addAllOpt = !p.id && !q && unlinkedCanjeArts.length > 0
+        ? '<option value="__ALL__"' + (addAllSelected ? ' selected' : '') + '>Agregar todos los productos con stock (' + unlinkedCanjeArts.length + ')</option>'
+        : '';
       var html =
-        '<option value="">Seleccionar producto del Catálogo de Canjes (' + pool.length + ')...</option>' +
+        '<option value="">Seleccionar producto del Catálogo de Premios (' + pool.length + ')...</option>' +
+        addAllOpt +
         pool.map(function (a) {
-          var sel = selectedArt && Number(selectedArt.id) === Number(a.id) ? ' selected' : '';
+          var sel = !addAllSelected && selectedArt && Number(selectedArt.id) === Number(a.id) ? ' selected' : '';
           var priceTxt = Number(a.p1f) > 0 ? ' ($ ' + fmtArs(a.p1f) + ')' : '';
           return '<option value="' + esc(a.id) + '"' + sel + '>#' + esc(a.c) + ' · ' + esc(a.n) + priceTxt + '</option>';
         }).join('');
@@ -1125,12 +1135,22 @@
     function updatePctPreview() {
       if (!pctInp || !qtyInp) return;
       var qv = Math.max(0, parseInt(qtyInp.value || '0', 10) || 0);
-      pctInp.value = fmtPct(qv, cycleTotal);
+      if (addAllSelected && tipoSel.value === 'premio_catalogo') {
+        var tot = qv * unlinkedCanjeArts.length;
+        pctInp.value = fmtInt(tot) + ' (' + fmtPct(tot, cycleTotal) + ')';
+      } else {
+        pctInp.value = fmtPct(qv, cycleTotal);
+      }
     }
 
     function syncFieldsByTipo() {
       var t = tipoSel.value;
+      if (t !== 'premio_catalogo') addAllSelected = false;
+      var isBulk = t === 'premio_catalogo' && addAllSelected;
       catWrap.hidden = t !== 'premio_catalogo';
+      if (nameRow) nameRow.hidden = isBulk;
+      if (imgBox) imgBox.hidden = isBulk;
+      if (nombreInp) nombreInp.required = !isBulk;
       valWrap.hidden = t === 'siga_participando';
       valCol.hidden = (t === 'premio_catalogo' || t === 'siga_participando');
       if (t === 'descuento_pct') valLbl.textContent = 'Porcentaje (%)';
@@ -1138,6 +1158,24 @@
       if (t === 'siga_participando' && !nombreInp.value.trim()) {
         nombreInp.value = 'Siga Participando';
         iconoInp.value = '🍀';
+      }
+      if (qtyLbl && qtyInp) {
+        if (isBulk) {
+          qtyLbl.textContent = 'Cantidad c/u (máx. ' + fmtInt(maxPerProdAll) + ')';
+          qtyInp.max = String(Math.max(1, maxPerProdAll));
+          if (parseInt(qtyInp.value || '1', 10) > Math.max(1, maxPerProdAll)) {
+            qtyInp.value = '1';
+          }
+        } else {
+          qtyLbl.textContent = 'Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')';
+          qtyInp.max = String(Math.max(1, maxAllowedCycle));
+        }
+      }
+      if (pctLbl) {
+        pctLbl.textContent = isBulk ? 'Total a asignar' : ('% del ciclo (' + fmtInt(cycleTotal) + ')');
+      }
+      if (submitBtn) {
+        submitBtn.textContent = isBulk ? ('Agregar Todos (' + unlinkedCanjeArts.length + ')') : 'Guardar';
       }
       updatePctPreview();
       renderImgPreview();
@@ -1149,8 +1187,22 @@
     tipoSel.addEventListener('change', syncFieldsByTipo);
     iconoInp.addEventListener('input', renderImgPreview);
     if (qtyInp) qtyInp.addEventListener('input', updatePctPreview);
-    catSearch.addEventListener('input', function () { renderCatOptions(catSearch.value); });
+    catSearch.addEventListener('input', function () {
+      if (catSearch.value.trim()) {
+        addAllSelected = false;
+        syncFieldsByTipo();
+      }
+      renderCatOptions(catSearch.value);
+    });
     catSelect.addEventListener('change', function () {
+      if (catSelect.value === '__ALL__') {
+        addAllSelected = true;
+        selectedArt = null;
+        if (qtyInp) qtyInp.value = '1';
+        syncFieldsByTipo();
+        return;
+      }
+      addAllSelected = false;
       var aid = Number(catSelect.value) || 0;
       selectedArt =
         unlinkedCanjeArts.find(function (a) { return Number(a.id) === aid; }) ||
@@ -1161,7 +1213,7 @@
         iconoInp.value = '🎁';
         currentImageUrl = resolveArticleImageUrl(selectedArt);
       }
-      renderImgPreview();
+      syncFieldsByTipo();
     });
 
     imgFileInp.addEventListener('change', async function () {
@@ -1196,8 +1248,40 @@
     dlg.querySelector('#jg-pm-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       var t = tipoSel.value;
+      if (t === 'premio_catalogo' && addAllSelected) {
+        if (unlinkedCanjeArts.length === 0) {
+          showToast('No hay productos del Catálogo de Premios con stock positivo sin vincular.', true);
+          return;
+        }
+        var perProd = Math.max(1, parseInt((qtyInp && qtyInp.value) || '1', 10) || 1);
+        if (perProd * unlinkedCanjeArts.length > maxAllowedCycle) {
+          showToast(
+            'Supera el disponible en el ciclo (' + fmtInt(maxAllowedCycle) + ' de ' + fmtInt(cycleTotal) + ').',
+            true
+          );
+          if (qtyInp) qtyInp.focus();
+          return;
+        }
+        submitBtn.disabled = true;
+        var resAll = await apiJuegos('POST', {
+          action: 'add_all_canje_premios',
+          juegoKey: activeKey,
+          cantidadPorProducto: perProd
+        });
+        submitBtn.disabled = false;
+        if (!resAll.ok) {
+          showToast(resAll.message || 'No se pudieron agregar los productos.', true);
+          return;
+        }
+        JSTATE.db = resAll.db;
+        JSTATE.summary = resAll.summary;
+        dlg.close();
+        showToast('Se agregaron ' + (resAll.addedCount || unlinkedCanjeArts.length) + ' productos del Catálogo de Premios.');
+        renderWorkspace();
+        return;
+      }
       if (t === 'premio_catalogo' && !selectedArt) {
-        showToast('Seleccioná un producto del Catálogo de Canjes.', true);
+        showToast('Seleccioná un producto del Catálogo de Premios.', true);
         catSelect.focus();
         return;
       }
@@ -1236,116 +1320,6 @@
       JSTATE.summary = res.summary;
       dlg.close();
       showToast('Premio guardado.');
-      renderWorkspace();
-    });
-
-    if (!dlg.open) dlg.showModal();
-  }
-
-  async function openAddAllCanjeModal(gameKey) {
-    await ensureCatalogLoadedForPicker(true);
-    var activeKey = gameKey || 'slots';
-    var slotsGame = (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos[activeKey]) || {};
-    var cycleTotal = Math.max(10, Number(slotsGame.jugadasPorCiclo) || 1000);
-    var existingPremios = Array.isArray(slotsGame.premios) ? slotsGame.premios : [];
-    var usedArtIds = {};
-    var assignedWinning = 0;
-    existingPremios.forEach(function (ep) {
-      if (!ep) return;
-      if (ep.articuloId) usedArtIds[Number(ep.articuloId)] = true;
-      if (ep.activo && ep.tipo !== 'siga_participando') {
-        assignedWinning += Number(ep.cantidadPorCiclo) || 0;
-      }
-    });
-    var catalog = getCatalogArticlesForPicker();
-    var unlinked = catalog.cfid.filter(function (a) { return !usedArtIds[Number(a.id)]; });
-    if (unlinked.length === 0) {
-      showToast('No hay productos del Catálogo de Premios con stock positivo sin vincular.', true);
-      return;
-    }
-    var availableInCycle = Math.max(0, cycleTotal - assignedWinning);
-    var maxPerProd = Math.floor(availableInCycle / unlinked.length);
-    if (maxPerProd < 1) {
-      showToast(
-        'Hay ' + unlinked.length + ' productos con stock, pero solo quedan ' + fmtInt(availableInCycle) + ' jugadas libres en el ciclo de ' + fmtInt(cycleTotal) + '.',
-        true
-      );
-      return;
-    }
-
-    var dlg = document.getElementById('ms-juegos-addall-dialog');
-    if (!dlg) {
-      dlg = document.createElement('dialog');
-      dlg.id = 'ms-juegos-addall-dialog';
-      dlg.className = 'erp-dialog';
-      dlg.style.maxWidth = '480px';
-      dlg.style.width = 'min(94vw, 480px)';
-      document.body.appendChild(dlg);
-    }
-    var accent = getAccentColor();
-    var brandLogo = (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.logoSymbolUrl) || '';
-    dlg.innerHTML =
-      '<div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">' +
-        '<div style="display:flex;align-items:center;gap:0.6rem;">' +
-          (brandLogo ? '<img src="' + esc(brandLogo) + '" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:6px;">' : '') +
-          '<h3 style="margin:0;font-size:1rem;">Agregar Todos · Catálogo de Premios</h3>' +
-        '</div>' +
-        '<button type="button" class="btn-close-dialog" id="jg-aa-close" aria-label="Cerrar">✕</button>' +
-      '</div>' +
-      '<form id="jg-aa-form" style="padding:1.1rem 1.25rem;display:flex;flex-direction:column;gap:0.85rem;--slots-accent:' + accent + ';">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">' +
-          '<div class="jg-stat-rect" style="min-height:68px;padding:0.7rem 0.85rem;"><span class="jg-stat-rect-lbl">Productos con Stock</span><strong class="jg-stat-rect-val" style="font-size:1.25rem;">' + fmtInt(unlinked.length) + '</strong></div>' +
-          '<div class="jg-stat-rect" style="min-height:68px;padding:0.7rem 0.85rem;"><span class="jg-stat-rect-lbl">Disponible en Ciclo</span><strong class="jg-stat-rect-val" style="font-size:1.25rem;">' + fmtInt(availableInCycle) + '</strong></div>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">' +
-          '<div>' +
-            '<label class="form-label" for="jg-aa-qty">Cantidad c/u (máx. ' + fmtInt(maxPerProd) + ')</label>' +
-            '<input type="number" id="jg-aa-qty" class="form-input" min="1" max="' + esc(maxPerProd) + '" value="1" style="height:40px;" required>' +
-          '</div>' +
-          '<div>' +
-            '<label class="form-label" for="jg-aa-total">Total a asignar</label>' +
-            '<input type="text" id="jg-aa-total" class="form-input" value="' + esc(fmtInt(unlinked.length) + ' (' + fmtPct(unlinked.length, cycleTotal) + ')') + '" readonly style="height:40px;font-weight:700;opacity:0.9;">' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-top:0.2rem;">' +
-          '<button type="button" class="btn-secondary" id="jg-aa-cancel" style="width:100%;height:40px;justify-content:center;">Cancelar</button>' +
-          '<button type="submit" class="btn-primary" id="jg-aa-submit" style="width:100%;height:40px;justify-content:center;">Agregar Todos (' + unlinked.length + ')</button>' +
-        '</div>' +
-      '</form>';
-
-    var qtyInp = dlg.querySelector('#jg-aa-qty');
-    var totInp = dlg.querySelector('#jg-aa-total');
-    var submitBtn = dlg.querySelector('#jg-aa-submit');
-    qtyInp.addEventListener('input', function () {
-      var perProd = Math.max(0, parseInt(qtyInp.value || '0', 10) || 0);
-      var total = perProd * unlinked.length;
-      totInp.value = fmtInt(total) + ' (' + fmtPct(total, cycleTotal) + ')';
-    });
-    dlg.querySelector('#jg-aa-close').addEventListener('click', function () { dlg.close(); });
-    dlg.querySelector('#jg-aa-cancel').addEventListener('click', function () { dlg.close(); });
-    dlg.querySelector('#jg-aa-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var perProd = Math.max(1, parseInt(qtyInp.value || '1', 10) || 1);
-      if (perProd * unlinked.length > availableInCycle) {
-        showToast('Supera el disponible en el ciclo (' + fmtInt(availableInCycle) + ').', true);
-        qtyInp.focus();
-        return;
-      }
-      submitBtn.disabled = true;
-      var res = await apiJuegos('POST', {
-        action: 'add_all_canje_premios',
-        juegoKey: activeKey,
-        cantidadPorProducto: perProd
-      });
-      submitBtn.disabled = false;
-      if (!res.ok) {
-        showToast(res.message || 'No se pudieron agregar los productos.', true);
-        return;
-      }
-      JSTATE.db = res.db;
-      JSTATE.summary = res.summary;
-      dlg.close();
-      showToast('Se agregaron ' + (res.addedCount || unlinked.length) + ' productos del Catálogo de Premios.');
       renderWorkspace();
     });
 
@@ -1559,8 +1533,6 @@
       }
       var newBtn = body.querySelector('#btn-jg-new-premio');
       if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null, activeCfgKey); });
-      var addAllBtn = body.querySelector('#btn-jg-add-all-canje');
-      if (addAllBtn) addAllBtn.addEventListener('click', function () { openAddAllCanjeModal(activeCfgKey); });
       var playBtn = body.querySelector('#btn-jg-play-from-slots');
       if (playBtn) playBtn.addEventListener('click', function () { openJuegosSubmodule('jugar', { playGame: activeCfgKey }); });
       var rstBtn = body.querySelector('#btn-jg-reset-slots');
