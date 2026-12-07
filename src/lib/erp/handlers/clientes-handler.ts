@@ -1089,8 +1089,12 @@ function applyImputacionesOnAddMovement(
 
   // Determinar si este movimiento imputa contra el lado opuesto:
   // - Pago/Recibo/NC de Cliente (dh === -1, no es factura de compra) -> imputa contra DEBE abiertos
+  // - Gasto Devengado con autoCompensarDebe (dh === -1, tca GD) -> compensa contra DEBE abiertos (ej. compras/adelantos de empleado)
   // - Orden de Pago / Recibo de Proveedor (dh === 1, origen COMPRA, OP/RECIBO) -> imputa contra HABER abiertos
-  const isClientCreditOrPayment = !isDebe && !isMovCompraInvoiceServer(mov);
+  const isGastoDevengadoCompensable =
+    !isDebe && tcaUpper === "GD" && Boolean(mov.autoCompensarDebe);
+  const isClientCreditOrPayment =
+    !isDebe && (!isMovCompraInvoiceServer(mov) || isGastoDevengadoCompensable);
   const isProviderPayment =
     isDebe &&
     origenUpper === "COMPRA" &&
@@ -2291,6 +2295,9 @@ export async function handleErpClientes(
         pend: imp,
         obs: String(movIn.obs || movIn.observacion || payload.observacion || ""),
         origen: origenStr,
+        ...(movIn.autoCompensarDebe || payload.autoCompensarDebe
+          ? { autoCompensarDebe: true }
+          : {}),
         ...(Array.isArray(movIn.items) ? { items: movIn.items } : {}),
         ...(Array.isArray(movIn.fcrItems) ? { fcrItems: movIn.fcrItems } : {}),
         ...(movIn.fcrModoIva === "neto" || movIn.fcrModoIva === "final"
@@ -2363,6 +2370,9 @@ export async function handleErpClientes(
         pend: Math.max(0, round2(imp - Number(existing.canc || 0))),
         obs: String(movIn.obs ?? existing.obs ?? ""),
         origen: String(movIn.origen || existing.origen || "COMPRA"),
+        ...(movIn.autoCompensarDebe || payload.autoCompensarDebe
+          ? { autoCompensarDebe: true }
+          : {}),
         ...(Array.isArray(movIn.items) ? { items: movIn.items } : {}),
         ...(Array.isArray(movIn.fcrItems) ? { fcrItems: movIn.fcrItems } : {}),
         ...(movIn.fcrModoIva === "neto" || movIn.fcrModoIva === "final"

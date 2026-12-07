@@ -14436,6 +14436,7 @@ function initApp() {
     conciliacionesBancarias: [],
     categoriasGastos: [],
     ordenesPago: [],
+    gastosDevengados: [],
     editingCentralCierre: null,
     selectedCajaTercero: null,
     controlBilletesDraft: {}
@@ -44089,20 +44090,77 @@ function initApp() {
     const seenMovCajaIds = new Set();
     const seenNumeros = new Set();
 
+    // 1. Gastos Devengados (100% del gasto real en el mes imputado, independientemente del pago o compensación)
+    (FONDOS_STATE.gastosDevengados || []).forEach((g) => {
+      if (!g || g.anulado) return;
+      const imp = round2(Number(g.importe) || 0);
+      const comp = round2(Math.max(0, Number(g.montoCompensado) || 0));
+      const pag = round2(Math.max(0, Number(g.montoPagado) || 0));
+      const cancelado = round2(Math.min(imp, comp + pag));
+      const saldoPendiente = round2(Math.max(0, imp - cancelado));
+      const estadoDevengado =
+        saldoPendiente <= 0.01
+          ? (pag <= 0.01 && comp > 0.01 ? 'COMPENSADO' : 'PAGADO')
+          : (cancelado > 0.01 ? 'PARCIAL' : 'PENDIENTE');
+      const fIso = String(g.fechaIso || '').slice(0, 10);
+      const periodoImputado = String(g.periodoImputado || fIso.slice(0, 7) || '').slice(0, 7);
+      const pagosList = Array.isArray(g.pagosVinculados) ? g.pagosVinculados : [];
+      const paidEfectivo = round2(
+        pagosList
+          .filter((p) => p && !String(p.medioPago || '').toLowerCase().includes('transfer'))
+          .reduce((acc, p) => acc + round2(Number(p.importe) || 0), 0)
+      );
+      const paidBanco = round2(
+        pagosList
+          .filter((p) => p && String(p.medioPago || '').toLowerCase().includes('transfer'))
+          .reduce((acc, p) => acc + round2(Number(p.importe) || 0), 0)
+      );
+      out.push({
+        id: String(g.id || g.numero || ''),
+        source: 'gasto_devengado',
+        rawRef: g,
+        fechaPago: g.fecha || (fIso ? fIso.split('-').reverse().join('/') : ''),
+        fechaIso: fIso,
+        nroOrden: String(g.numero || 'GD').trim(),
+        categoriaId: g.categoriaId || 'GASTO_GRAL',
+        categoriaNombre: g.categoriaNombre || 'Otros Gastos',
+        periodoImputado,
+        beneficiario: g.beneficiario || g.proveedorNombre || '',
+        proveedorId: g.proveedorId ? Number(g.proveedorId) : 0,
+        comprobanteRef: g.comprobanteRef || '',
+        medioPago: estadoDevengado,
+        cuentaBancariaId: '',
+        concepto: g.concepto || g.observacion || '',
+        observacion: g.observacion || '',
+        importe: imp,
+        montoCompensado: comp,
+        montoPagado: pag,
+        paidEfectivo,
+        paidBanco,
+        saldoPendiente,
+        estadoDevengado
+      });
+    });
+
+    // 2. Órdenes de Pago de Gasto Directo (excluyendo las OPs que cancelan Gastos Devengados para no duplicar el gasto)
     (FONDOS_STATE.ordenesPago || []).forEach((op) => {
       if (!op || op.anulada) return;
-      const isGasto = op.tipoOrden === 'GASTO' || op.modo === 'gastos' || Boolean(op.esGasto);
-      if (!isGasto) return;
       const uid = String(op.id || op.numero || op.numeroCompleto || '');
       if (uid) seenIds.add(uid);
       if (op.movCajaId) seenMovCajaIds.add(String(op.movCajaId));
       const nroOp = String(op.numero || op.numeroCompleto || op.comprobante || '').trim();
       if (nroOp) seenNumeros.add(nroOp.toUpperCase());
+      if (op.esCancelacionGastoDevengado || op.tipoOrden === 'PAGO_GASTO_DEVENGADO') return;
+      const isGasto = op.tipoOrden === 'GASTO' || op.modo === 'gastos' || Boolean(op.esGasto);
+      if (!isGasto) return;
       const fIso = String(op.fechaIso || '').slice(0, 10);
       const periodoImputado = String(op.periodoImputado || fIso.slice(0, 7) || '').slice(0, 7);
       const linkedBankMov = (FONDOS_STATE.movimientosBancarios || []).find(
         (bm) => bm && ((op.movBancoId && bm.id === op.movBancoId) || (nroOp && bm.comprobante === nroOp))
       );
+      const imp = round2(Number(op.importe) || 0);
+      const medio = op.medioPago || (linkedBankMov ? 'Transferencia' : 'Efectivo');
+      const isTransf = String(medio).toLowerCase().includes('transfer');
       out.push({
         id: uid,
         source: 'orden_pago',
@@ -44116,16 +44174,22 @@ function initApp() {
         beneficiario: op.beneficiario || op.destinatario || op.proveedorNombre || '',
         proveedorId: op.proveedorId ? Number(op.proveedorId) : 0,
         comprobanteRef: op.comprobanteRef || '',
-        medioPago: op.medioPago || (linkedBankMov ? 'Transferencia' : 'Efectivo'),
+        medioPago: medio,
         cuentaBancariaId: op.cuentaBancariaId || (linkedBankMov ? linkedBankMov.cuentaId : ''),
         concepto: op.concepto || op.observacion || '',
         observacion: op.observacion || '',
-        importe: round2(Number(op.importe) || 0)
+        importe: imp,
+        montoCompensado: 0,
+        montoPagado: imp,
+        paidEfectivo: isTransf ? 0 : imp,
+        paidBanco: isTransf ? imp : 0,
+        saldoPendiente: 0,
+        estadoDevengado: 'PAGADO'
       });
     });
 
     (FONDOS_STATE.movimientosCaja || []).forEach((m) => {
-      if (!m || m.anulado) return;
+      if (!m || m.anulado || m.esCancelacionGastoDevengado) return;
       if (String(m.imputacion || '').toUpperCase() !== 'GASTO' && !m.esGasto) return;
       const refId = String(m.ordenPagoId || m.id || '');
       const compKey = String(m.comprobante || '').trim().toUpperCase();
@@ -44134,6 +44198,7 @@ function initApp() {
       if (compKey && seenNumeros.has(compKey)) return;
       const fIso = String(m.fechaIso || '').slice(0, 10);
       const periodoImputado = String(m.periodoImputado || fIso.slice(0, 7) || '').slice(0, 7);
+      const imp = round2(Number(m.egreso) || Number(m.importe) || 0);
       out.push({
         id: String(m.id || refId),
         source: 'movimiento_caja',
@@ -44151,7 +44216,13 @@ function initApp() {
         cuentaBancariaId: '',
         concepto: m.concepto || '',
         observacion: m.observacion || m.concepto || '',
-        importe: round2(Number(m.egreso) || Number(m.importe) || 0)
+        importe: imp,
+        montoCompensado: 0,
+        montoPagado: imp,
+        paidEfectivo: imp,
+        paidBanco: 0,
+        saldoPendiente: 0,
+        estadoDevengado: 'PAGADO'
       });
     });
 
@@ -64487,6 +64558,9 @@ function initApp() {
           if (Array.isArray(parsed.ordenesPago)) {
             FONDOS_STATE.ordenesPago = parsed.ordenesPago;
           }
+          if (Array.isArray(parsed.gastosDevengados)) {
+            FONDOS_STATE.gastosDevengados = parsed.gastosDevengados;
+          }
         }
       }
     } catch {}
@@ -64516,6 +64590,9 @@ function initApp() {
     if (!Array.isArray(FONDOS_STATE.ordenesPago)) {
       FONDOS_STATE.ordenesPago = [];
     }
+    if (!Array.isArray(FONDOS_STATE.gastosDevengados)) {
+      FONDOS_STATE.gastosDevengados = [];
+    }
   }
 
   function getFondosPayloadDb() {
@@ -64528,7 +64605,8 @@ function initApp() {
       echeqs: FONDOS_STATE.echeqs,
       conciliacionesBancarias: FONDOS_STATE.conciliacionesBancarias,
       categoriasGastos: Array.isArray(FONDOS_STATE.categoriasGastos) ? FONDOS_STATE.categoriasGastos : [],
-      ordenesPago: Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : []
+      ordenesPago: Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [],
+      gastosDevengados: Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : []
     };
   }
 
@@ -64643,6 +64721,14 @@ function initApp() {
               return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
             });
           }
+          if (Array.isArray(srv.gastosDevengados)) {
+            FONDOS_STATE.gastosDevengados = [...srv.gastosDevengados].sort((a, b) => {
+              const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
+              const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
+              if (tb !== ta) return tb - ta;
+              return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
+            });
+          }
 
           FONDOS_STATE.loadedFromServer = true;
 
@@ -64652,6 +64738,9 @@ function initApp() {
           // Actualizar siempre primero Historial y KPIs de Orden de Pago (aislado de cualquier otro panel)
           runSafe('renderOrdenPagoHistorialTable', () => {
             if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+          });
+          runSafe('renderOpGastosDevengadosPendientesTable', () => {
+            if (typeof renderOpGastosDevengadosPendientesTable === 'function') renderOpGastosDevengadosPendientesTable();
           });
           runSafe('updateOrdenPagoHeaderStatus', () => {
             if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
@@ -67260,6 +67349,7 @@ function initApp() {
     selectedProveedor: null,
     provPendingComprobantes: [],
     selectedCompIds: new Set(),
+    selectedGdIds: new Set(),
     manualSelectionMode: false,
     provMovementsCache: new Map(),
     isSubmitting: false
@@ -67292,9 +67382,515 @@ function initApp() {
     return `OP 0099-${String(maxNum + 1).padStart(8, '0')}`;
   }
 
+  function getNextGastoDevengadoNumber() {
+    let maxNum = 0;
+    const gds = Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : [];
+    gds.forEach((g) => {
+      const m = String(g?.numero || '').match(/(\d+)$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      }
+    });
+    return `GD 0099-${String(maxNum + 1).padStart(8, '0')}`;
+  }
+
+  function computeGastoDevengadoStatus(g) {
+    const importe = roundMoney(Number(g?.importe) || 0);
+    const compensado = roundMoney(Math.max(0, Number(g?.montoCompensado) || 0));
+    const pagado = roundMoney(Math.max(0, Number(g?.montoPagado) || 0));
+    const cancelado = roundMoney(Math.min(importe, compensado + pagado));
+    const saldoPendiente = roundMoney(Math.max(0, importe - cancelado));
+    const estado =
+      saldoPendiente <= 0.01
+        ? (pagado <= 0.01 && compensado > 0.01 ? 'COMPENSADO' : 'PAGADO')
+        : (cancelado > 0.01 ? 'PARCIAL' : 'PENDIENTE');
+    return { importe, compensado, pagado, cancelado, saldoPendiente, estado };
+  }
+
+  function computeTerceroOpenDebeAmount(cid) {
+    const numId = Number(cid || 0);
+    if (!(numId > 0)) return 0;
+    const movs = Array.isArray(STATE.movimientosPorCliente?.[String(numId)])
+      ? STATE.movimientosPorCliente[String(numId)]
+      : [];
+    let openDebe = 0;
+    movs.forEach((m) => {
+      if (!m || m.anulado || m.esCompensacion) return;
+      const isDebe = Number(m.dh) === 1 || Number(m.debe ?? m.d ?? 0) > 0.009;
+      if (!isDebe) return;
+      const base = roundMoney(Number(m.debe ?? m.d ?? m.importe ?? m.imp ?? 0) || 0);
+      const canc = roundMoney(Number(m.cancelado ?? m.canc ?? 0) || 0);
+      const pend = m.pendiente !== undefined && m.pendiente !== null
+        ? roundMoney(Math.max(0, Number(m.pendiente) || 0))
+        : (m.pend !== undefined && m.pend !== null
+          ? roundMoney(Math.max(0, Number(m.pend) || 0))
+          : roundMoney(Math.max(0, base - canc)));
+      if (pend > 0.009) openDebe = roundMoney(openDebe + pend);
+    });
+    return openDebe;
+  }
+
+  function renderOpGastosDevengadosPendientesTable() {
+    const wrap = document.getElementById('op-gastos-devengados-wrap');
+    const tbody = document.getElementById('op-gastos-devengados-tbody');
+    const countBadge = document.getElementById('op-gd-pendientes-count');
+    const banner = document.getElementById('op-gd-selected-banner');
+    const confirmBtn = document.getElementById('btn-op-confirmar-gasto');
+    const cardTitle = document.getElementById('op-gasto-card-title');
+    if (!wrap || !tbody) return;
+
+    const allPending = (Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : [])
+      .filter((g) => g && !g.anulado)
+      .map((g) => ({ gd: g, st: computeGastoDevengadoStatus(g) }))
+      .filter((x) => x.st.saldoPendiente > 0.01);
+
+    // Purgar IDs ya cancelados o eliminados de la selección activa
+    const pendingIdSet = new Set(allPending.map((x) => String(x.gd.id)));
+    Array.from(ORDEN_PAGO_UI.selectedGdIds).forEach((id) => {
+      if (!pendingIdSet.has(id)) ORDEN_PAGO_UI.selectedGdIds.delete(id);
+    });
+
+    if (allPending.length === 0) {
+      wrap.hidden = true;
+      tbody.textContent = '';
+      if (banner) banner.hidden = true;
+      if (cardTitle) cardTitle.textContent = 'Registrar Pago de Gasto desde Caja Central';
+      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Orden de Pago (Gasto)';
+      return;
+    }
+
+    const benFilter = normalizeOpSearchText(document.getElementById('op-gasto-beneficiario')?.value || '');
+    const matchingBen = benFilter
+      ? allPending.filter((x) => normalizeOpSearchText(x.gd.beneficiario || x.gd.proveedorNombre || '').includes(benFilter))
+      : allPending;
+    const rowsToShow = matchingBen.length > 0 ? matchingBen : allPending;
+
+    wrap.hidden = false;
+    if (countBadge) {
+      countBadge.textContent = `${rowsToShow.length} ${rowsToShow.length === 1 ? 'pendiente' : 'pendientes'}`;
+    }
+
+    tbody.innerHTML = rowsToShow
+      .map(({ gd, st }) => {
+        const isChecked = ORDEN_PAGO_UI.selectedGdIds.has(String(gd.id));
+        return `<tr style="${isChecked ? 'background:rgba(21,128,61,0.08);' : ''}">
+          <td style="text-align:center;">
+            <input type="checkbox" data-op-gd-chk="${escapeHtml(gd.id)}" ${isChecked ? 'checked' : ''} style="width:17px; height:17px; cursor:pointer;">
+          </td>
+          <td><span class="art-code-pill">${escapeHtml(gd.numero || 'GD')}</span></td>
+          <td><span class="badge badge--gold">${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</span></td>
+          <td><strong>${escapeHtml(gd.categoriaNombre || 'GASTO')}</strong></td>
+          <td>${escapeHtml(gd.beneficiario || '—')}</td>
+          <td class="num-col">$ ${formatArs(st.importe)}</td>
+          <td class="num-col" style="color:var(--text-secondary);">$ ${formatArs(st.cancelado)}</td>
+          <td class="num-col" style="font-weight:800; color:var(--red-danger);">$ ${formatArs(st.saldoPendiente)}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const selCount = ORDEN_PAGO_UI.selectedGdIds.size;
+    if (selCount > 0) {
+      const selSum = roundMoney(
+        allPending
+          .filter((x) => ORDEN_PAGO_UI.selectedGdIds.has(String(x.gd.id)))
+          .reduce((acc, x) => acc + x.st.saldoPendiente, 0)
+      );
+      if (banner) {
+        banner.hidden = false;
+        banner.textContent = `Cancelando ${selCount} gasto(s) devengado(s) (saldo pendiente: $ ${formatArs(selSum)}) · Solo mueve fondos y cancela Cta. Cte., sin duplicar el gasto en Resumen ni Ganancia Neta.`;
+      }
+      if (cardTitle) cardTitle.textContent = 'Pagar Gasto Devengado Pendiente';
+      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Pago de Gasto Devengado';
+    } else {
+      if (banner) banner.hidden = true;
+      if (cardTitle) cardTitle.textContent = 'Registrar Pago de Gasto desde Caja Central';
+      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Orden de Pago (Gasto)';
+    }
+  }
+
+  const DEVENGAR_GASTO_UI = {
+    bound: false,
+    benMatches: [],
+    benHighlight: -1,
+    selectedTerceroId: null,
+    selectedOpenDebe: 0,
+    isSubmitting: false
+  };
+
+  function updateDevengarGastoCompPreview() {
+    const box = document.getElementById('dg-ctacte-box');
+    const summaryEl = document.getElementById('dg-ctacte-summary');
+    const chkWrap = document.getElementById('dg-auto-compensar-wrap');
+    const chkEl = document.getElementById('dg-auto-compensar');
+    const previewEl = document.getElementById('dg-comp-preview');
+    if (!box || !summaryEl) return;
+
+    const benVal = String(document.getElementById('dg-beneficiario')?.value || '').trim();
+    const matched = benVal ? findTerceroForOpBeneficiario(benVal, DEVENGAR_GASTO_UI.selectedTerceroId) : null;
+    if (!matched) {
+      DEVENGAR_GASTO_UI.selectedTerceroId = null;
+      DEVENGAR_GASTO_UI.selectedOpenDebe = 0;
+      box.hidden = true;
+      return;
+    }
+
+    DEVENGAR_GASTO_UI.selectedTerceroId = Number(matched.id);
+    const openDebe = computeTerceroOpenDebeAmount(matched.id);
+    DEVENGAR_GASTO_UI.selectedOpenDebe = openDebe;
+    const imp = roundMoney(Math.max(0, Number(document.getElementById('dg-importe')?.value) || 0));
+
+    box.hidden = false;
+    summaryEl.textContent = `Cuenta Corriente vinculada: #${matched.codigo || matched.id} · ${matched.nombre}${openDebe > 0.01 ? ` · Comprobantes en DEBE pendientes: $ ${formatArs(openDebe)}` : ' · Sin comprobantes pendientes en DEBE'}`;
+
+    if (openDebe > 0.01) {
+      if (chkWrap) chkWrap.hidden = false;
+      const autoComp = Boolean(chkEl?.checked);
+      const compAmt = autoComp ? roundMoney(Math.min(imp, openDebe)) : 0;
+      const netPend = roundMoney(Math.max(0, imp - compAmt));
+      if (previewEl) {
+        previewEl.hidden = false;
+        previewEl.textContent = autoComp
+          ? `Compensa en Cta. Cte.: $ ${formatArs(compAmt)} · Saldo neto pendiente a pagar: $ ${formatArs(netPend)}`
+          : `Sin compensación automática · Quedará pendiente de pago por: $ ${formatArs(imp)}`;
+      }
+    } else {
+      if (chkWrap) chkWrap.hidden = true;
+      if (previewEl) {
+        previewEl.hidden = false;
+        previewEl.textContent = `Se acredita en HABER de Cuenta Corriente sin mover Caja ni Bancos.`;
+      }
+    }
+  }
+
+  function renderDgBeneficiarioSuggestions(forceOpen = false) {
+    const benInp = document.getElementById('dg-beneficiario');
+    const benSug = document.getElementById('dg-beneficiario-suggestions');
+    if (!benInp || !benSug) return;
+
+    const q = normalizeOpSearchText(benInp.value || '');
+    if (!q && !forceOpen) {
+      benSug.hidden = true;
+      DEVENGAR_GASTO_UI.benMatches = [];
+      DEVENGAR_GASTO_UI.benHighlight = -1;
+      return;
+    }
+
+    const candidates = buildOpGastoBeneficiarioCandidates();
+    const matches = (q ? candidates.filter((c) => c.searchHay.includes(q)) : candidates).slice(0, 20);
+    DEVENGAR_GASTO_UI.benMatches = matches;
+    DEVENGAR_GASTO_UI.benHighlight = matches.length > 0 ? 0 : -1;
+
+    if (matches.length === 0) {
+      benSug.hidden = true;
+      return;
+    }
+
+    benSug.innerHTML = matches
+      .map(
+        (c, idx) => `<div class="pos-autocomplete-item${idx === 0 ? ' is-highlighted' : ''}" data-dg-ben-idx="${idx}">
+          <div class="pos-autocomplete-item-row">
+            <strong>${escapeHtml(c.nombre)}</strong>
+            <span class="pos-autocomplete-role ${escapeHtml(c.roleClass)}">${escapeHtml(c.role)}</span>
+          </div>
+          ${c.meta ? `<span style="font-size:0.76rem; color:var(--text-secondary);">${escapeHtml(c.meta)}</span>` : ''}
+        </div>`
+      )
+      .join('');
+    benSug.hidden = false;
+  }
+
+  function bindDevengarGastoDialogEventsOnce() {
+    const dlg = document.getElementById('devengar-gasto-dialog');
+    if (!dlg || dlg.dataset.dgBound === '1') return;
+    dlg.dataset.dgBound = '1';
+
+    const closeDlg = () => {
+      if (dlg.open) dlg.close();
+    };
+    document.getElementById('btn-close-devengar-gasto')?.addEventListener('click', closeDlg);
+    document.getElementById('btn-dg-cancel')?.addEventListener('click', closeDlg);
+
+    const benInp = document.getElementById('dg-beneficiario');
+    const benSug = document.getElementById('dg-beneficiario-suggestions');
+    const pickDgBenByIdx = async (idx) => {
+      const picked = (DEVENGAR_GASTO_UI.benMatches || [])[idx];
+      if (!picked || !benInp) return;
+      benInp.value = picked.nombre;
+      DEVENGAR_GASTO_UI.selectedTerceroId = picked.clientId ? Number(picked.clientId) : null;
+      if (benSug) benSug.hidden = true;
+      if (DEVENGAR_GASTO_UI.selectedTerceroId) {
+        try {
+          const r = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(DEVENGAR_GASTO_UI.selectedTerceroId)}&_t=${Date.now()}`, { cache: 'no-store' });
+          if (r.ok) {
+            const j = await r.json();
+            if (Array.isArray(j.movimientos)) {
+              STATE.movimientosPorCliente[String(DEVENGAR_GASTO_UI.selectedTerceroId)] = j.movimientos.map(normalizeMovimientoRecord);
+            }
+          }
+        } catch {}
+      }
+      updateDevengarGastoCompPreview();
+    };
+
+    benInp?.addEventListener('focus', () => renderDgBeneficiarioSuggestions(true));
+    benInp?.addEventListener('input', () => {
+      DEVENGAR_GASTO_UI.selectedTerceroId = null;
+      renderDgBeneficiarioSuggestions(true);
+      updateDevengarGastoCompPreview();
+    });
+    benInp?.addEventListener('keydown', (e) => {
+      if (!benSug || benSug.hidden) return;
+      const matches = DEVENGAR_GASTO_UI.benMatches || [];
+      if (matches.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        DEVENGAR_GASTO_UI.benHighlight = ((DEVENGAR_GASTO_UI.benHighlight ?? -1) + 1) % matches.length;
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        DEVENGAR_GASTO_UI.benHighlight = ((DEVENGAR_GASTO_UI.benHighlight ?? 0) - 1 + matches.length) % matches.length;
+      } else if (e.key === 'Enter') {
+        const idx = DEVENGAR_GASTO_UI.benHighlight ?? -1;
+        if (idx >= 0 && idx < matches.length) {
+          e.preventDefault();
+          pickDgBenByIdx(idx);
+        }
+        return;
+      } else if (e.key === 'Escape') {
+        benSug.hidden = true;
+        return;
+      } else {
+        return;
+      }
+      benSug.querySelectorAll('[data-dg-ben-idx]').forEach((el, i) => el.classList.toggle('is-highlighted', i === DEVENGAR_GASTO_UI.benHighlight));
+    });
+    const handleDgBenPick = (e) => {
+      const item = e.target.closest('[data-dg-ben-idx]');
+      if (!item) return;
+      e.preventDefault();
+      pickDgBenByIdx(Number(item.getAttribute('data-dg-ben-idx')));
+    };
+    benSug?.addEventListener('mousedown', handleDgBenPick);
+    benSug?.addEventListener('click', handleDgBenPick);
+    document.addEventListener('click', (e) => {
+      if (benSug && !benSug.hidden && e.target !== benInp && !benSug.contains(e.target)) {
+        benSug.hidden = true;
+      }
+    });
+
+    document.getElementById('dg-importe')?.addEventListener('input', updateDevengarGastoCompPreview);
+    document.getElementById('dg-auto-compensar')?.addEventListener('change', updateDevengarGastoCompPreview);
+
+    document.getElementById('devengar-gasto-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (DEVENGAR_GASTO_UI.isSubmitting) return;
+
+      const catId = String(document.getElementById('dg-categoria')?.value || '').trim();
+      const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
+      if (!catObj) {
+        await showBrandAlertDialog('Seleccioná el rubro o categoría del gasto.');
+        return;
+      }
+      const monto = roundMoney(Math.max(0, Number(document.getElementById('dg-importe')?.value) || 0));
+      if (!(monto > 0)) {
+        await showBrandAlertDialog('Ingresá un importe válido mayor a $ 0,00.');
+        document.getElementById('dg-importe')?.focus();
+        return;
+      }
+
+      const mesVal = String(document.getElementById('dg-mes')?.value || '').padStart(2, '0');
+      const anioVal = String(document.getElementById('dg-anio')?.value || new Date().getFullYear());
+      const periodoImputado = `${anioVal}-${mesVal}`;
+      const fechaIso = String(document.getElementById('dg-fecha')?.value || getTodayIsoLocal());
+      const beneficiario = String(document.getElementById('dg-beneficiario')?.value || '').trim().toUpperCase();
+      const comprobanteRef = String(document.getElementById('dg-comp-ref')?.value || '').trim().toUpperCase();
+      const obsUser = String(document.getElementById('dg-obs')?.value || '').trim().toUpperCase();
+      const autoCompensar = Boolean(document.getElementById('dg-auto-compensar')?.checked);
+
+      const saveBtn = document.getElementById('btn-dg-save');
+      DEVENGAR_GASTO_UI.isSubmitting = true;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+      }
+
+      try {
+        await loadClientesDatabase();
+        const matchedTercero = findTerceroForOpBeneficiario(beneficiario, DEVENGAR_GASTO_UI.selectedTerceroId);
+        const numeroGd = getNextGastoDevengadoNumber();
+        const now = new Date();
+        const fParts = fechaIso.split('-');
+        const fechaAr = fParts.length === 3 ? `${fParts[2]}/${fParts[1]}/${fParts[0]}` : fechaIso;
+        const fechaHora = `${fechaAr} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR';
+        const periodoLabel = formatPeriodoImputadoLabel(periodoImputado).toUpperCase();
+        const conceptoFinal = `GASTO DEVENGADO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+
+        let savedCtaMov = null;
+        let montoCompensado = 0;
+        if (matchedTercero) {
+          savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
+            terceroObj: matchedTercero,
+            fechaIso,
+            tipoComp: `GASTO DEVENGADO · ${catObj.nombre}`,
+            numeroComp: numeroGd,
+            dh: -1,
+            importe: monto,
+            obs: conceptoFinal,
+            origen: 'COMPRA',
+            imputaciones: [],
+            tcaOverride: 'GD',
+            autoCompensarDebe: autoCompensar
+          });
+          if (savedCtaMov) {
+            montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
+          }
+        }
+
+        const gdRecord = {
+          id: `GD-${Date.now()}`,
+          numero: numeroGd,
+          fechaIso,
+          fechaHora,
+          periodoImputado,
+          categoriaId: catObj.id,
+          categoriaNombre: catObj.nombre,
+          beneficiario: beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : ''),
+          proveedorId: matchedTercero ? Number(matchedTercero.id) : 0,
+          proveedorNombre: matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '',
+          proveedorDoc: matchedTercero ? String(matchedTercero.nroDoc || matchedTercero.cuit || '') : '',
+          comprobanteRef,
+          observacion: obsUser,
+          concepto: conceptoFinal,
+          importe: monto,
+          montoCompensado,
+          montoPagado: 0,
+          pagosVinculados: [],
+          ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
+          usuario,
+          createdAt: now.toISOString()
+        };
+
+        if (!Array.isArray(FONDOS_STATE.gastosDevengados)) FONDOS_STATE.gastosDevengados = [];
+        FONDOS_STATE.gastosDevengados.unshift(gdRecord);
+
+        const srvRes = await saveFondosState(true);
+        if (srvRes && srvRes.ok === false) {
+          await showBrandAlertDialog(`Error al guardar el gasto devengado en el servidor: ${srvRes.error || 'Error de red'}`);
+          return;
+        }
+
+        closeDlg();
+        renderOpGastosDevengadosPendientesTable();
+        updateOrdenPagoGastoLiveKpis();
+        renderAbmGastosTable();
+        if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
+      } finally {
+        DEVENGAR_GASTO_UI.isSubmitting = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Devengar Gasto';
+        }
+      }
+    });
+  }
+
+  window.openDevengarGastoDialog = function (prefill = {}) {
+    const dlg = document.getElementById('devengar-gasto-dialog');
+    if (!dlg) return;
+    loadFondosLocalState();
+    loadOpAsistenciaEmployeesOnce();
+    if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
+      loadClientesDatabase();
+    }
+    bindDevengarGastoDialogEventsOnce();
+    applyBrandLogoToImg(document.getElementById('dg-brand-logo'));
+
+    const catSel = document.getElementById('dg-categoria');
+    if (catSel) {
+      const cats = (FONDOS_STATE.categoriasGastos || []).filter((c) => c && c.activa !== false);
+      catSel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
+      if (prefill.categoriaId && cats.some((c) => c.id === prefill.categoriaId)) {
+        catSel.value = prefill.categoriaId;
+      }
+    }
+
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const mesSel = document.getElementById('dg-mes');
+    const anioSel = document.getElementById('dg-anio');
+    if (mesSel) mesSel.value = prefill.mes || curMonth;
+    if (anioSel) {
+      const opts = [];
+      for (let y = curYear - 3; y <= curYear + 2; y++) {
+        opts.push(`<option value="${y}">${y}</option>`);
+      }
+      anioSel.innerHTML = opts.join('');
+      anioSel.value = prefill.anio || String(curYear);
+    }
+
+    const fechaInp = document.getElementById('dg-fecha');
+    if (fechaInp) fechaInp.value = prefill.fechaIso || getTodayIsoLocal();
+
+    const benInp = document.getElementById('dg-beneficiario');
+    if (benInp) benInp.value = prefill.beneficiario || '';
+    const compInp = document.getElementById('dg-comp-ref');
+    if (compInp) compInp.value = '';
+    const impInp = document.getElementById('dg-importe');
+    if (impInp) impInp.value = '';
+    const obsInp = document.getElementById('dg-obs');
+    if (obsInp) obsInp.value = '';
+    const autoChk = document.getElementById('dg-auto-compensar');
+    if (autoChk) autoChk.checked = true;
+    const benSug = document.getElementById('dg-beneficiario-suggestions');
+    if (benSug) benSug.hidden = true;
+
+    DEVENGAR_GASTO_UI.selectedTerceroId = prefill.terceroId ? Number(prefill.terceroId) : null;
+    updateDevengarGastoCompPreview();
+
+    if (!dlg.open) dlg.showModal();
+    requestAnimationFrame(() => document.getElementById('dg-beneficiario')?.focus());
+  };
+
+  function payGastoDevengadoInOrdenPago(gdId) {
+    const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && String(g.id) === String(gdId));
+    if (!gd) return;
+    const st = computeGastoDevengadoStatus(gd);
+    if (!(st.saldoPendiente > 0.01)) return;
+
+    ORDEN_PAGO_UI.modo = 'GASTO';
+    ORDEN_PAGO_UI.selectedGdIds.clear();
+    ORDEN_PAGO_UI.selectedGdIds.add(String(gd.id));
+    switchSection('sec-fondos-orden-pago');
+    applyOrdenPagoModeSwitch('GASTO');
+
+    const catSel = document.getElementById('op-gasto-categoria-select');
+    if (catSel && gd.categoriaId) catSel.value = gd.categoriaId;
+    const [pY, pM] = String(gd.periodoImputado || '').split('-');
+    const mesSel = document.getElementById('op-gasto-mes-select');
+    const anioSel = document.getElementById('op-gasto-anio-select');
+    if (mesSel && pM) mesSel.value = pM;
+    if (anioSel && pY) anioSel.value = pY;
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (benInp) benInp.value = gd.beneficiario || gd.proveedorNombre || '';
+    ORDEN_PAGO_UI.selectedGastoTerceroId = gd.proveedorId ? Number(gd.proveedorId) : null;
+    const refInp = document.getElementById('op-gasto-comprobante-ref');
+    if (refInp) refInp.value = gd.comprobanteRef || gd.numero || '';
+    const montoInp = document.getElementById('op-gasto-monto-input');
+    if (montoInp) montoInp.value = st.saldoPendiente.toFixed(2);
+    const obsInp = document.getElementById('op-gasto-obs-input');
+    if (obsInp) obsInp.value = gd.observacion || `Cancelación ${gd.numero || ''}`;
+
+    updateOpGastoCtaCteHint();
+    renderOpGastosDevengadosPendientesTable();
+    updateOrdenPagoGastoLiveKpis();
+    requestAnimationFrame(() => montoInp?.focus());
+  }
+
   function printOrdenPagoVoucher(op) {
     if (!op) return;
-    const isGasto = op.tipoOrden === 'GASTO';
+    const isGasto = op.tipoOrden === 'GASTO' || op.tipoOrden === 'PAGO_GASTO_DEVENGADO' || Boolean(op.esCancelacionGastoDevengado);
     const w = window.open('', '_blank', 'width=860,height=720');
     if (!w) return;
     const itemsRowsHtml = Array.isArray(op.imputacionesDetalle) && op.imputacionesDetalle.length > 0
@@ -67401,7 +67997,7 @@ function initApp() {
     const tbody = document.getElementById('abm-gastos-tbody');
     if (!tbody) return;
     const cats = Array.isArray(FONDOS_STATE.categoriasGastos) ? FONDOS_STATE.categoriasGastos : [];
-    const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
+    const allGastos = getAllFondosGastosRecords();
     if (cats.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="table-loading-cell">No hay categorías de gastos registradas.</td></tr>';
       return;
@@ -67409,9 +68005,9 @@ function initApp() {
     tbody.innerHTML = cats
       .map((cat) => {
         const totalHist = roundMoney(
-          ops
-            .filter((o) => o && o.tipoOrden === 'GASTO' && (o.categoriaId === cat.id || String(o.categoriaNombre || '').toUpperCase() === String(cat.nombre || '').toUpperCase()))
-            .reduce((acc, o) => acc + roundMoney(o.importe || 0), 0)
+          allGastos
+            .filter((g) => g && (g.categoriaId === cat.id || String(g.categoriaNombre || '').toUpperCase() === String(cat.nombre || '').toUpperCase()))
+            .reduce((acc, g) => acc + roundMoney(g.importe || 0), 0)
         );
         return `<tr>
           <td data-label="Rubro / Concepto"><strong>${escapeHtml(cat.nombre || '')}</strong></td>
@@ -67584,8 +68180,15 @@ function initApp() {
         cat.descripcion = descripcion;
         if (prevNombre && prevNombre !== nombre && Array.isArray(FONDOS_STATE.ordenesPago)) {
           FONDOS_STATE.ordenesPago.forEach((op) => {
-            if (op && op.tipoOrden === 'GASTO' && (op.categoriaId === cat.id || String(op.categoriaNombre || '').trim().toUpperCase() === prevNombre)) {
+            if (op && (op.tipoOrden === 'GASTO' || op.tipoOrden === 'PAGO_GASTO_DEVENGADO') && (op.categoriaId === cat.id || String(op.categoriaNombre || '').trim().toUpperCase() === prevNombre)) {
               op.categoriaNombre = nombre;
+            }
+          });
+        }
+        if (prevNombre && prevNombre !== nombre && Array.isArray(FONDOS_STATE.gastosDevengados)) {
+          FONDOS_STATE.gastosDevengados.forEach((gd) => {
+            if (gd && (gd.categoriaId === cat.id || String(gd.categoriaNombre || '').trim().toUpperCase() === prevNombre)) {
+              gd.categoriaNombre = nombre;
             }
           });
         }
@@ -67970,13 +68573,13 @@ function initApp() {
     if (elMonto) elMonto.textContent = `$ ${formatArs(monto)}`;
     if (elMedio) elMedio.textContent = `Descuenta de Caja Central (${medio})`;
 
-    // Calcular total de gastos ya imputados a ese mes calendario
+    // Calcular total de gastos ya imputados a ese mes calendario (devengados + pagos directos sin duplicar)
     let acumMes = 0;
     let countMes = 0;
-    const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
-    ops.forEach((o) => {
-      if (o && o.tipoOrden === 'GASTO' && String(o.periodoImputado || '') === periodoYm) {
-        acumMes = roundMoney(acumMes + roundMoney(o.importe || 0));
+    const allGastos = getAllFondosGastosRecords();
+    allGastos.forEach((g) => {
+      if (g && String(g.periodoImputado || '') === periodoYm) {
+        acumMes = roundMoney(acumMes + roundMoney(g.importe || 0));
         countMes += 1;
       }
     });
@@ -68003,9 +68606,12 @@ function initApp() {
       });
     const filtered = ops.filter((op) => {
       if (!op) return false;
-      if (fTipo !== 'TODOS' && String(op.tipoOrden || '').toUpperCase() !== fTipo) return false;
+      const opTipoNorm = op.esCancelacionGastoDevengado || op.tipoOrden === 'PAGO_GASTO_DEVENGADO'
+        ? 'GASTO'
+        : String(op.tipoOrden || '').toUpperCase();
+      if (fTipo !== 'TODOS' && opTipoNorm !== fTipo) return false;
       if (fPer) {
-        const opPer = op.tipoOrden === 'GASTO'
+        const opPer = opTipoNorm === 'GASTO'
           ? String(op.periodoImputado || '')
           : String(op.fechaIso || '').slice(0, 7);
         if (opPer !== fPer) return false;
@@ -68025,10 +68631,13 @@ function initApp() {
     tbody.innerHTML = filtered
       .slice(0, 120)
       .map((op) => {
-        const isGasto = op.tipoOrden === 'GASTO';
-        const badgeHtml = isGasto
-          ? '<span class="badge" style="background:#ffedd5;color:#c2410c;">🧾 GASTO</span>'
-          : '<span class="badge" style="background:#dbeafe;color:#1e40af;">📦 COMPRA MERCADERÍA</span>';
+        const isCancelGd = Boolean(op.esCancelacionGastoDevengado || op.tipoOrden === 'PAGO_GASTO_DEVENGADO');
+        const isGasto = op.tipoOrden === 'GASTO' || isCancelGd;
+        const badgeHtml = isCancelGd
+          ? '<span class="badge" style="background:#dcfce7;color:#166534;">🧾 PAGO GASTO DEVENG.</span>'
+          : isGasto
+            ? '<span class="badge" style="background:#ffedd5;color:#c2410c;">🧾 GASTO</span>'
+            : '<span class="badge" style="background:#dbeafe;color:#1e40af;">📦 COMPRA MERCADERÍA</span>';
         const destTitle = isGasto ? (op.categoriaNombre || 'GASTO') : (op.proveedorNombre || 'PROVEEDOR');
         const destSub = isGasto ? (op.beneficiario || '') : (op.proveedorDoc ? `CUIT: ${op.proveedorDoc}` : '');
         const periodoStr = isGasto
@@ -68588,6 +69197,7 @@ function initApp() {
 
     applyOrdenPagoModeSwitch(ORDEN_PAGO_UI.modo || 'COMPRA_MERCADERIA');
     renderOpProveedorState();
+    renderOpGastosDevengadosPendientesTable();
     updateOrdenPagoGastoLiveKpis();
     renderOrdenPagoHistorialTable();
 
@@ -68595,6 +69205,7 @@ function initApp() {
     if (typeof syncFondosFromServer === 'function') {
       syncFondosFromServer(true).then(() => {
         updateOrdenPagoHeaderStatus();
+        renderOpGastosDevengadosPendientesTable();
         updateOrdenPagoGastoLiveKpis();
         renderOrdenPagoHistorialTable();
       });
@@ -68976,7 +69587,63 @@ function initApp() {
         document.getElementById(id)?.addEventListener('click', () => window.openAbmGastosDialog());
       });
 
-      // Confirmar Orden de Pago por Gasto Operativo
+      document.getElementById('btn-op-devengar-gasto')?.addEventListener('click', () => {
+        window.openDevengarGastoDialog({
+          categoriaId: document.getElementById('op-gasto-categoria-select')?.value || '',
+          mes: document.getElementById('op-gasto-mes-select')?.value || '',
+          anio: document.getElementById('op-gasto-anio-select')?.value || '',
+          beneficiario: document.getElementById('op-gasto-beneficiario')?.value || '',
+          terceroId: ORDEN_PAGO_UI.selectedGastoTerceroId || null
+        });
+      });
+
+      document.getElementById('op-gasto-beneficiario')?.addEventListener('input', () => {
+        renderOpGastosDevengadosPendientesTable();
+      });
+
+      document.getElementById('op-gastos-devengados-tbody')?.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-op-gd-chk]');
+        if (!chk) return;
+        const gdId = String(chk.getAttribute('data-op-gd-chk') || '');
+        if (!gdId) return;
+        if (chk.checked) {
+          ORDEN_PAGO_UI.selectedGdIds.add(gdId);
+        } else {
+          ORDEN_PAGO_UI.selectedGdIds.delete(gdId);
+        }
+
+        const selectedGds = (FONDOS_STATE.gastosDevengados || [])
+          .filter((g) => g && !g.anulado && ORDEN_PAGO_UI.selectedGdIds.has(String(g.id)));
+        const montoInp = document.getElementById('op-gasto-monto-input');
+        if (selectedGds.length > 0) {
+          const totalPend = roundMoney(
+            selectedGds.reduce((acc, g) => acc + computeGastoDevengadoStatus(g).saldoPendiente, 0)
+          );
+          if (montoInp) montoInp.value = totalPend > 0 ? totalPend.toFixed(2) : '';
+          const first = selectedGds[0];
+          const catSel = document.getElementById('op-gasto-categoria-select');
+          if (catSel && first.categoriaId) catSel.value = first.categoriaId;
+          const [pY, pM] = String(first.periodoImputado || '').split('-');
+          const mesSel = document.getElementById('op-gasto-mes-select');
+          const anioSel = document.getElementById('op-gasto-anio-select');
+          if (mesSel && pM) mesSel.value = pM;
+          if (anioSel && pY) anioSel.value = pY;
+          const benInp = document.getElementById('op-gasto-beneficiario');
+          if (benInp && first.beneficiario) {
+            benInp.value = first.beneficiario;
+            ORDEN_PAGO_UI.selectedGastoTerceroId = first.proveedorId ? Number(first.proveedorId) : null;
+            updateOpGastoCtaCteHint();
+          }
+          const refInp = document.getElementById('op-gasto-comprobante-ref');
+          if (refInp) refInp.value = selectedGds.map((g) => g.numero).filter(Boolean).join(', ');
+        } else if (montoInp) {
+          montoInp.value = '';
+        }
+        renderOpGastosDevengadosPendientesTable();
+        updateOrdenPagoGastoLiveKpis();
+      });
+
+      // Confirmar Orden de Pago por Gasto Operativo (o Cancelación de Gasto Devengado)
       document.getElementById('btn-op-confirmar-gasto')?.addEventListener('click', async () => {
         if (ORDEN_PAGO_UI.isSubmitting) return;
         const catId = String(document.getElementById('op-gasto-categoria-select')?.value || '');
@@ -69001,6 +69668,11 @@ function initApp() {
         const medioPago = normalizeOpMedioPago(document.getElementById('op-gasto-medio-pago')?.value);
         const obsUser = String(document.getElementById('op-gasto-obs-input')?.value || '').trim().toUpperCase();
 
+        const selectedGds = (FONDOS_STATE.gastosDevengados || [])
+          .filter((g) => g && !g.anulado && ORDEN_PAGO_UI.selectedGdIds.has(String(g.id)))
+          .filter((g) => computeGastoDevengadoStatus(g).saldoPendiente > 0.01);
+        const isCancelacionGd = selectedGds.length > 0;
+
         const numeroOp = getNextOrdenPagoNumber();
         const now = new Date();
         const fParts = fechaIso.split('-');
@@ -69009,16 +69681,47 @@ function initApp() {
         const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR';
 
         const periodoLabel = formatPeriodoImputadoLabel(periodoImputado).toUpperCase();
-        const conceptoFinal = `GASTO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+        const gdNumbersStr = selectedGds.map((g) => g.numero).filter(Boolean).join(', ');
+        const conceptoFinal = isCancelacionGd
+          ? `PAGO GASTO DEVENGADO (${gdNumbersStr}): ${catObj.nombre} (IMPUTADO: ${periodoLabel})${obsUser ? ` · ${obsUser}` : ''}`
+          : `GASTO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
         const movCajaId = `CAJA-GASTO-${Date.now()}`;
+        const opId = `OP-GASTO-${Date.now()}`;
 
         ORDEN_PAGO_UI.isSubmitting = true;
         try {
           await loadClientesDatabase();
           const matchedTercero = findTerceroForOpBeneficiario(
             beneficiario,
-            ORDEN_PAGO_UI.selectedGastoTerceroId
+            ORDEN_PAGO_UI.selectedGastoTerceroId || (selectedGds[0]?.proveedorId || null)
           );
+
+          // Distribuir monto entre los Gastos Devengados seleccionados (si los hay)
+          const gastosDevengadosImputados = [];
+          const ctaCteImputaciones = [];
+          if (isCancelacionGd) {
+            let rem = monto;
+            selectedGds.forEach((gd) => {
+              if (rem <= 0.009) return;
+              const st = computeGastoDevengadoStatus(gd);
+              const aplica = roundMoney(Math.min(st.saldoPendiente, rem));
+              if (aplica > 0.009) {
+                gastosDevengadosImputados.push({
+                  gdId: gd.id,
+                  gdNumero: gd.numero || '',
+                  importeAplicado: aplica,
+                  ctacteMovId: Number(gd.ctacteMovId || 0)
+                });
+                if (Number(gd.ctacteMovId || 0) > 0) {
+                  ctaCteImputaciones.push({
+                    movId: Number(gd.ctacteMovId),
+                    amount: aplica
+                  });
+                }
+                rem = roundMoney(rem - aplica);
+              }
+            });
+          }
 
           // 1. Si el beneficiario está registrado en Clientes/Proveedores, imputar SIEMPRE en su Cuenta Corriente
           let savedCtaMov = null;
@@ -69026,13 +69729,15 @@ function initApp() {
             savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
               terceroObj: matchedTercero,
               fechaIso,
-              tipoComp: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              tipoComp: isCancelacionGd
+                ? `ORDEN DE PAGO · CANCELACIÓN GASTO (${catObj.nombre})`
+                : `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
               numeroComp: numeroOp,
               dh: 1,
               importe: monto,
               obs: `CAJA CENTRAL · ${conceptoFinal}`,
               origen: 'COMPRA',
-              imputaciones: []
+              imputaciones: ctaCteImputaciones
             });
           }
 
@@ -69043,8 +69748,11 @@ function initApp() {
               id: movCajaId,
               fechaIso,
               fechaHora,
-              tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
-              imputacion: 'GASTO',
+              tipo: isCancelacionGd
+                ? `ORDEN DE PAGO · PAGO GASTO DEVENGADO (${catObj.nombre})`
+                : `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+              imputacion: isCancelacionGd ? 'PAGO_GASTO_DEVENGADO' : 'GASTO',
+              esCancelacionGastoDevengado: isCancelacionGd,
               categoriaGastoId: catObj.id,
               categoriaGastoNombre: catObj.nombre,
               periodoImputado,
@@ -69068,7 +69776,9 @@ function initApp() {
                 id: movBancoId,
                 cuentaId: cta.id,
                 fechaIso,
-                tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
+                tipo: isCancelacionGd
+                  ? `ORDEN DE PAGO · PAGO GASTO DEVENGADO (${catObj.nombre})`
+                  : `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
                 concepto: `${numeroOp} · ${conceptoFinal}`,
                 comprobante: numeroOp,
                 tercero: beneficiario || catObj.nombre,
@@ -69080,8 +69790,25 @@ function initApp() {
             }
           }
 
+          // Aplicar el pago a cada Gasto Devengado vinculado
+          if (isCancelacionGd && gastosDevengadosImputados.length > 0) {
+            gastosDevengadosImputados.forEach((impEntry) => {
+              const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && g.id === impEntry.gdId);
+              if (!gd) return;
+              gd.montoPagado = roundMoney((Number(gd.montoPagado) || 0) + impEntry.importeAplicado);
+              if (!Array.isArray(gd.pagosVinculados)) gd.pagosVinculados = [];
+              gd.pagosVinculados.push({
+                opId,
+                opNumero: numeroOp,
+                fechaIso,
+                importe: impEntry.importeAplicado,
+                medioPago
+              });
+            });
+          }
+
           const opRecord = {
-            id: `OP-GASTO-${Date.now()}`,
+            id: opId,
             movCajaId: medioPago === 'Efectivo' ? movCajaId : '',
             movBancoId,
             cuentaBancariaId,
@@ -69092,7 +69819,9 @@ function initApp() {
             numero: numeroOp,
             fechaIso,
             fechaHora,
-            tipoOrden: 'GASTO',
+            tipoOrden: isCancelacionGd ? 'PAGO_GASTO_DEVENGADO' : 'GASTO',
+            esCancelacionGastoDevengado: isCancelacionGd,
+            gastosDevengadosImputados,
             categoriaId: catObj.id,
             categoriaNombre: catObj.nombre,
             periodoImputado,
@@ -69107,10 +69836,11 @@ function initApp() {
           };
 
           FONDOS_STATE.ordenesPago.unshift(opRecord);
-          saveFondosState(true);
+          await saveFondosState(true);
 
-          // Limpiar importe y campos opcionales
+          // Limpiar selección y campos opcionales
           ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+          ORDEN_PAGO_UI.selectedGdIds.clear();
           ['op-gasto-monto-input', 'op-gasto-beneficiario', 'op-gasto-comprobante-ref', 'op-gasto-obs-input'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.value = '';
@@ -69118,8 +69848,10 @@ function initApp() {
           updateOpGastoCtaCteHint();
 
           updateOrdenPagoHeaderStatus();
+          renderOpGastosDevengadosPendientesTable();
           updateOrdenPagoGastoLiveKpis();
           renderOrdenPagoHistorialTable();
+          if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
           printOrdenPagoVoucher(opRecord);
         } finally {
           ORDEN_PAGO_UI.isSubmitting = false;
@@ -69173,13 +69905,27 @@ function initApp() {
             );
             if (bMovIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bMovIdx, 1);
 
+            // Si esta OP cancelaba Gastos Devengados, revertir el montoPagado en cada GD vinculado
+            if (Array.isArray(op.gastosDevengadosImputados) && op.gastosDevengadosImputados.length > 0) {
+              op.gastosDevengadosImputados.forEach((impEntry) => {
+                const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && g.id === impEntry.gdId);
+                if (!gd) return;
+                gd.montoPagado = roundMoney(Math.max(0, (Number(gd.montoPagado) || 0) - roundMoney(impEntry.importeAplicado || 0)));
+                if (Array.isArray(gd.pagosVinculados)) {
+                  gd.pagosVinculados = gd.pagosVinculados.filter((p) => p && p.opId !== op.id);
+                }
+              });
+            }
+
             // Si la Orden de Pago (Compra de Mercadería o Gasto) estaba vinculada a Cuenta Corriente, eliminarla de forma autoritativa en servidor
             await deleteOrdenPagoFromCtaCte(op);
 
             await saveFondosState(true);
             updateOrdenPagoHeaderStatus();
+            renderOpGastosDevengadosPendientesTable();
             updateOrdenPagoGastoLiveKpis();
             renderOrdenPagoHistorialTable();
+            if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
           }
         }
       });
@@ -69453,6 +70199,10 @@ function initApp() {
     const { items, periodoTitle } = getFilteredResumenGastos();
 
     let totalGastos = 0;
+    let totalPendiente = 0;
+    let countPendiente = 0;
+    let totalCompensado = 0;
+    let totalPagado = 0;
     let totalEfectivo = 0;
     let totalBanco = 0;
     const rubrosMap = new Map();
@@ -69460,9 +70210,17 @@ function initApp() {
     items.forEach((g) => {
       const imp = roundMoney(g.importe || 0);
       totalGastos = roundMoney(totalGastos + imp);
-      const isTransf = String(g.medioPago || '').toLowerCase().includes('transfer');
-      if (isTransf) totalBanco = roundMoney(totalBanco + imp);
-      else totalEfectivo = roundMoney(totalEfectivo + imp);
+      const pend = roundMoney(g.saldoPendiente || 0);
+      const comp = roundMoney(g.montoCompensado || 0);
+      const pag = roundMoney(g.montoPagado ?? (g.source === 'gasto_devengado' ? 0 : imp));
+      if (pend > 0.01) {
+        totalPendiente = roundMoney(totalPendiente + pend);
+        countPendiente += 1;
+      }
+      totalCompensado = roundMoney(totalCompensado + comp);
+      totalPagado = roundMoney(totalPagado + pag);
+      totalEfectivo = roundMoney(totalEfectivo + roundMoney(g.paidEfectivo || 0));
+      totalBanco = roundMoney(totalBanco + roundMoney(g.paidBanco || 0));
 
       const rKey = String(g.categoriaId || g.categoriaNombre || 'OTROS');
       const cur = rubrosMap.get(rKey) || {
@@ -69478,16 +70236,23 @@ function initApp() {
 
     const elTot = document.getElementById('rg-kpi-total');
     const elPer = document.getElementById('rg-kpi-periodo-sub');
-    const elCnt = document.getElementById('rg-kpi-count');
-    const elRub = document.getElementById('rg-kpi-rubros-sub');
-    const elEfe = document.getElementById('rg-kpi-efectivo');
-    const elBco = document.getElementById('rg-kpi-banco');
+    const elPend = document.getElementById('rg-kpi-pendiente');
+    const elPendSub = document.getElementById('rg-kpi-pendiente-sub');
+    const elComp = document.getElementById('rg-kpi-compensado');
+    const elCompSub = document.getElementById('rg-kpi-compensado-sub');
+    const elPag = document.getElementById('rg-kpi-pagado');
+    const elPagSub = document.getElementById('rg-kpi-pagado-sub');
     if (elTot) elTot.textContent = `$ ${formatArs(totalGastos)}`;
-    if (elPer) elPer.textContent = periodoTitle;
-    if (elCnt) elCnt.textContent = String(items.length);
-    if (elRub) elRub.textContent = `${rubrosMap.size} ${rubrosMap.size === 1 ? 'rubro imputado' : 'rubros imputados'}`;
-    if (elEfe) elEfe.textContent = `$ ${formatArs(totalEfectivo)}`;
-    if (elBco) elBco.textContent = `$ ${formatArs(totalBanco)}`;
+    if (elPer) elPer.textContent = `${periodoTitle} · ${items.length} ${items.length === 1 ? 'gasto' : 'gastos'}`;
+    if (elPend) {
+      elPend.textContent = `$ ${formatArs(totalPendiente)}`;
+      elPend.style.color = totalPendiente > 0.01 ? 'var(--red-danger)' : 'var(--green-ok)';
+    }
+    if (elPendSub) elPendSub.textContent = `${countPendiente} ${countPendiente === 1 ? 'gasto pendiente' : 'gastos pendientes'}`;
+    if (elComp) elComp.textContent = `$ ${formatArs(totalCompensado)}`;
+    if (elCompSub) elCompSub.textContent = totalCompensado > 0.01 ? 'Imputado contra Cta. Cte.' : 'Sin compensaciones';
+    if (elPag) elPag.textContent = `$ ${formatArs(totalPagado)}`;
+    if (elPagSub) elPagSub.textContent = `Efvo $ ${formatArs(totalEfectivo)} · Bco $ ${formatArs(totalBanco)}`;
 
     const tbody = document.getElementById('rg-gastos-tbody');
     if (tbody) {
@@ -69498,28 +70263,49 @@ function initApp() {
           .map((g) => {
             const perLbl = formatPeriodoImputadoLabel(g.periodoImputado);
             const bankLbl = getResumenGastosBankLabel(g.cuentaBancariaId);
-            const isTransf = String(g.medioPago || '').toLowerCase().includes('transfer');
-            const origenTxt = isTransf
-              ? `Transferencia${bankLbl ? ` · ${bankLbl}` : ''}`
-              : 'Efectivo';
+            const isDevengado = g.source === 'gasto_devengado';
+            let estadoHtml = '';
+            if (isDevengado) {
+              const est = g.estadoDevengado || 'PENDIENTE';
+              if (est === 'PENDIENTE') {
+                estadoHtml = `<span class="badge" style="background:#fee2e2;color:#b91c1c;">Pendiente</span>`;
+              } else if (est === 'PARCIAL') {
+                estadoHtml = `<div class="price-cell-stack"><span class="badge" style="background:#fef3c7;color:#92400e;">Parcial</span><span class="price-neto-val">Pend: $ ${formatArs(g.saldoPendiente)}</span></div>`;
+              } else if (est === 'COMPENSADO') {
+                estadoHtml = `<span class="badge" style="background:#e0f2fe;color:#0369a1;">Compensado Cta. Cte.</span>`;
+              } else {
+                estadoHtml = `<span class="badge" style="background:#dcfce7;color:#166534;">Pagado</span>`;
+              }
+            } else {
+              const isTransf = String(g.medioPago || '').toLowerCase().includes('transfer');
+              const origenTxt = isTransf ? `Transferencia${bankLbl ? ` · ${bankLbl}` : ''}` : 'Efectivo';
+              estadoHtml = `<span style="font-size:0.82rem;">${escapeHtml(origenTxt)}</span>`;
+            }
+
             const refObsParts = [];
             if (g.comprobanteRef) refObsParts.push(g.comprobanteRef);
             if (g.observacion) refObsParts.push(g.observacion);
             const refObsStr = refObsParts.join(' · ') || '—';
+            const canPayGd = isDevengado && roundMoney(g.saldoPendiente || 0) > 0.01;
             const canPrint = g.source === 'orden_pago';
+            const secondBtnHtml = canPayGd
+              ? `<button type="button" class="btn-primary btn-sm" data-rg-pay-gd="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Pagar</button>`
+              : canPrint
+                ? `<button type="button" class="btn-secondary btn-sm" data-rg-print="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Imprimir</button>`
+                : '';
             return `<tr>
               <td><span class="badge badge--gold">${escapeHtml(perLbl)}</span></td>
               <td style="white-space:nowrap;">${escapeHtml(g.fechaPago || '—')}</td>
               <td><strong style="font-family:monospace;">${escapeHtml(g.nroOrden || '—')}</strong></td>
               <td><strong>${escapeHtml(g.categoriaNombre || 'Otros Gastos')}</strong></td>
               <td>${escapeHtml(g.beneficiario || '—')}</td>
-              <td style="font-size:0.82rem;">${escapeHtml(origenTxt)}</td>
+              <td>${estadoHtml}</td>
               <td style="font-size:0.82rem; color:var(--text-secondary); max-width:240px;">${escapeHtml(refObsStr)}</td>
               <td class="num-col" style="font-weight:800; white-space:nowrap;">$ ${formatArs(g.importe || 0)}</td>
               <td style="width:196px;">
-                <div style="display:grid; grid-template-columns:${canPrint ? '1fr 1fr' : '1fr'}; gap:0.4rem;">
-                  <button type="button" class="btn-secondary btn-sm" data-rg-edit="${escapeHtml(g.id)}" data-rg-source="${escapeHtml(g.source)}" style="width:100%; height:34px; justify-content:center;">Editar Ficha</button>
-                  ${canPrint ? `<button type="button" class="btn-secondary btn-sm" data-rg-print="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Imprimir</button>` : ''}
+                <div style="display:grid; grid-template-columns:${secondBtnHtml ? '1fr 1fr' : '1fr'}; gap:0.4rem;">
+                  <button type="button" class="btn-secondary btn-sm" data-rg-edit="${escapeHtml(g.id)}" data-rg-source="${escapeHtml(g.source)}" style="width:100%; height:34px; justify-content:center;">Editar</button>
+                  ${secondBtnHtml}
                 </div>
               </td>
             </tr>`;
@@ -69671,13 +70457,16 @@ function initApp() {
     const medioSel = document.getElementById('rg-edit-medio-pago');
     const bancoWrap = document.getElementById('rg-edit-banco-wrap');
     const bancoSel = document.getElementById('rg-edit-banco-select');
-    const isTransf = String(rec.medioPago || '').toLowerCase().includes('transfer');
+    const isDevengado = rec.source === 'gasto_devengado';
+    const isTransf = !isDevengado && String(rec.medioPago || '').toLowerCase().includes('transfer');
     if (bancoSel) populateTransferenciaBankSelect(bancoSel, rec.cuentaBancariaId || '');
     if (medioSel) {
       medioSel.value = isTransf ? 'Transferencia' : 'Efectivo';
-      medioSel.disabled = rec.source === 'movimiento_caja';
+      medioSel.disabled = rec.source === 'movimiento_caja' || isDevengado;
+      const medioGroup = medioSel.closest('.form-group');
+      if (medioGroup) medioGroup.hidden = isDevengado;
     }
-    if (bancoWrap) bancoWrap.hidden = !isTransf || rec.source === 'movimiento_caja';
+    if (bancoWrap) bancoWrap.hidden = !isTransf || rec.source === 'movimiento_caja' || isDevengado;
 
     const obsInp = document.getElementById('rg-edit-obs');
     if (obsInp) obsInp.value = rec.observacion || '';
@@ -69790,8 +70579,23 @@ function initApp() {
         switchSection('sec-fondos-orden-pago');
         applyOrdenPagoModeSwitch('GASTO');
       });
+      document.getElementById('btn-rg-devengar-gasto')?.addEventListener('click', () => {
+        const mesSel = document.getElementById('rg-filter-mes')?.value;
+        const anioSel = document.getElementById('rg-filter-anio')?.value;
+        const catSel = document.getElementById('rg-filter-categoria')?.value;
+        window.openDevengarGastoDialog({
+          mes: mesSel && mesSel !== 'ALL' ? mesSel : '',
+          anio: anioSel && anioSel !== 'ALL' ? anioSel : '',
+          categoriaId: catSel && catSel !== 'ALL' ? catSel : ''
+        });
+      });
 
       document.getElementById('rg-gastos-tbody')?.addEventListener('click', (e) => {
+        const payBtn = e.target.closest('[data-rg-pay-gd]');
+        if (payBtn) {
+          payGastoDevengadoInOrdenPago(payBtn.getAttribute('data-rg-pay-gd'));
+          return;
+        }
         const editBtn = e.target.closest('[data-rg-edit]');
         if (editBtn) {
           openResumenGastoEditDialog(editBtn.getAttribute('data-rg-edit'), editBtn.getAttribute('data-rg-source'));
@@ -69918,7 +70722,47 @@ function initApp() {
         const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR';
         const matchedTercero = findTerceroForOpBeneficiario(beneficiario, RESUMEN_GASTOS_UI.editSelectedTerceroId);
 
-        if (recSource === 'orden_pago') {
+        if (recSource === 'gasto_devengado') {
+          const gd = (FONDOS_STATE.gastosDevengados || []).find((x) => x && x.id === recId);
+          if (!gd) return;
+          const timeSuffix = String(gd.fechaHora || '').split(' ')[1] || '00:00';
+          gd.categoriaId = catId || gd.categoriaId;
+          gd.categoriaNombre = catNombre;
+          gd.periodoImputado = periodoImputado;
+          gd.fechaIso = fechaIso;
+          gd.fechaHora = `${fechaAr} ${timeSuffix}`;
+          gd.beneficiario = beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '');
+          gd.comprobanteRef = comprobanteRef;
+          gd.importe = monto;
+          gd.observacion = obsUser;
+          gd.concepto = `GASTO DEVENGADO: ${catNombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+          gd.updatedAt = new Date().toISOString();
+          if (matchedTercero) {
+            gd.proveedorId = Number(matchedTercero.id);
+            gd.proveedorNombre = String(matchedTercero.nombre || '').toUpperCase();
+            gd.proveedorDoc = String(matchedTercero.nroDoc || matchedTercero.cuit || '');
+          }
+          if (gd.ctacteMovId && gd.proveedorId) {
+            try {
+              await fetch('api/clientes.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'update_ctacte_movement',
+                  movId: Number(gd.ctacteMovId),
+                  cId: Number(gd.proveedorId),
+                  movement: {
+                    imp: monto,
+                    f: fechaAr,
+                    fi: fechaIso,
+                    tcn: `GASTO DEVENGADO · ${catNombre}`,
+                    obs: gd.concepto
+                  }
+                })
+              });
+            } catch {}
+          }
+        } else if (recSource === 'orden_pago') {
           const op = (FONDOS_STATE.ordenesPago || []).find((o) => o && o.id === recId);
           if (!op) return;
           const timeSuffix = String(op.fechaHora || '').split(' ')[1] || '00:00';
@@ -70080,7 +70924,39 @@ function initApp() {
         if (!okDel) return;
 
         let deletedOpForCtaCte = null;
-        if (recSource === 'orden_pago') {
+        if (recSource === 'gasto_devengado') {
+          const idx = (FONDOS_STATE.gastosDevengados || []).findIndex((g) => g && g.id === recId);
+          if (idx >= 0) {
+            const gd = FONDOS_STATE.gastosDevengados[idx];
+            FONDOS_STATE.gastosDevengados.splice(idx, 1);
+            if (gd.ctacteMovId && gd.proveedorId) {
+              try {
+                const res = await fetch('api/clientes.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'annul_ctacte_movement',
+                    movId: Number(gd.ctacteMovId),
+                    cId: Number(gd.proveedorId)
+                  })
+                });
+                const data = await res.json().catch(() => null);
+                if (res.ok && data && data.ok) {
+                  const cid = Number(gd.proveedorId);
+                  if (data.client) {
+                    const cli = (STATE.clientes || []).find((c) => Number(c.id) === cid);
+                    if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
+                  }
+                  if (Array.isArray(data.movimientos)) {
+                    STATE.movimientosPorCliente[String(cid)] = data.movimientos.map(normalizeMovimientoRecord);
+                  }
+                  if (typeof updateClientesKpis === 'function') updateClientesKpis();
+                  if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+                }
+              } catch {}
+            }
+          }
+        } else if (recSource === 'orden_pago') {
           const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === recId);
           if (idx >= 0) {
             const op = FONDOS_STATE.ordenesPago[idx];
@@ -70336,7 +71212,7 @@ function initApp() {
     );
   }
 
-  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, silentAlert = false }) {
+  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, tcaOverride = '', autoCompensarDebe = false, silentAlert = false }) {
     if (!terceroObj || !(importe > 0)) return null;
     await loadClientesDatabase();
     const cid = Number(terceroObj.id);
@@ -70351,12 +71227,17 @@ function initApp() {
     const isOpOrProv = Boolean(
       origen === 'COMPRA' ||
       tipoStr.includes('ORDEN DE PAGO') ||
+      tipoStr.includes('GASTO DEVENGADO') ||
       tipoStr.includes('COMPRA') ||
       tipoStr.includes('PROVEEDOR') ||
       (cli.esProveedor && dhVal === 1)
     );
-    const tcaVal = tipoStr.includes('ORDEN DE PAGO') ? 'OP' : 'RE';
-    const cleanNro = String(numeroComp || 'S/N').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim() || String(numeroComp || 'S/N');
+    const tcaVal = tcaOverride
+      ? String(tcaOverride).trim().toUpperCase()
+      : tipoStr.includes('ORDEN DE PAGO')
+        ? 'OP'
+        : 'RE';
+    const cleanNro = String(numeroComp || 'S/N').replace(/^(OP|RE|RC|GD)\s+X?\s*/i, '').trim() || String(numeroComp || 'S/N');
     const origenVal = isOpOrProv ? 'COMPRA' : 'VENTA';
 
     const imputacionesPayload = Array.isArray(imputaciones)
@@ -70370,11 +71251,12 @@ function initApp() {
       action: 'add_ctacte_movement',
       clienteId: cid,
       esProveedor: Boolean(cli.esProveedor),
+      autoCompensarDebe: Boolean(autoCompensarDebe),
       movement: {
         cId: cid,
         imp: monto,
         dh: dhVal,
-        tc: isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1),
+        tc: tcaVal === 'GD' ? 12 : (isOpOrProv ? 11 : (dhVal === -1 ? 10 : 1)),
         tcn: tipoStr,
         tca: tcaVal,
         l: 'X',
@@ -70384,6 +71266,7 @@ function initApp() {
         v: fechaAr,
         obs: obs || '',
         origen: origenVal,
+        autoCompensarDebe: Boolean(autoCompensarDebe),
         imputaciones: imputacionesPayload
       }
     });

@@ -3042,6 +3042,30 @@
             </div>
           </div>
 
+          <div id="op-gastos-devengados-wrap" class="filters-card" style="margin-block-end:1rem; padding:0.85rem 1rem;" hidden>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.65rem;">
+              <h3 style="margin:0; font-size:0.94rem;">Gastos Devengados Pendientes de Pago</h3>
+              <span id="op-gd-pendientes-count" class="badge badge--gold">0 pendientes</span>
+            </div>
+            <div class="table-wrapper" style="max-height:240px; overflow-y:auto;">
+              <table class="catalog-table">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width:42px; text-align:center;">Pagar</th>
+                    <th scope="col">N° Gasto</th>
+                    <th scope="col">Mes Imputado</th>
+                    <th scope="col">Rubro</th>
+                    <th scope="col">Beneficiario</th>
+                    <th scope="col" class="num-col">Devengado</th>
+                    <th scope="col" class="num-col">Comp. / Pagado</th>
+                    <th scope="col" class="num-col">Saldo Pendiente</th>
+                  </tr>
+                </thead>
+                <tbody id="op-gastos-devengados-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="filters-card op-gasto-card" style="margin-block-end:1.1rem; padding:0.9rem 1rem;">
             <style>
               .op-gasto-card .form-group { margin: 0; min-width: 0; }
@@ -3064,11 +3088,17 @@
               }
             </style>
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:0.75rem; padding-bottom:0.5rem; border-bottom:1px solid var(--border-subtle);">
-              <h3 style="margin:0; font-size:0.96rem;">🧾 Registrar Pago de Gasto desde Caja Central</h3>
-              <button type="button" id="btn-open-abm-gastos-inline" class="btn-secondary btn-sm" style="width:auto; height:34px;">
-                ⚙️ Administrar ABM de Gastos
-              </button>
+              <h3 id="op-gasto-card-title" style="margin:0; font-size:0.96rem;">Registrar Pago de Gasto desde Caja Central</h3>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" id="btn-op-devengar-gasto" class="btn-secondary btn-sm" style="width:auto; height:34px;">
+                  + Devengar Gasto
+                </button>
+                <button type="button" id="btn-open-abm-gastos-inline" class="btn-secondary btn-sm" style="width:auto; height:34px;">
+                  ABM de Gastos
+                </button>
+              </div>
             </div>
+            <div id="op-gd-selected-banner" style="margin-bottom:0.7rem; padding:0.5rem 0.75rem; border-radius:8px; background:rgba(21,128,61,0.08); border:1px solid rgba(21,128,61,0.28); color:#166534; font-size:0.82rem; font-weight:600;" hidden></div>
 
             <div class="op-gasto-row op-gasto-row--1">
               <div class="form-group">
@@ -3233,15 +3263,18 @@
           <div>
             <h2>Resumen de Gastos</h2>
           </div>
-          <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
-            <button type="button" id="btn-rg-open-abm" class="btn-secondary" style="width:auto;">
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+            <button type="button" id="btn-rg-open-abm" class="btn-secondary" style="width:auto; height:40px;">
               ABM de Gastos
             </button>
-            <button type="button" id="btn-rg-print" class="btn-secondary" style="width:auto;">
+            <button type="button" id="btn-rg-print" class="btn-secondary" style="width:auto; height:40px;">
               Imprimir Resumen
             </button>
-            <button type="button" id="btn-rg-nuevo-gasto" class="btn-primary" style="width:auto;">
-              + Nuevo Gasto
+            <button type="button" id="btn-rg-nuevo-gasto" class="btn-secondary" style="width:auto; height:40px;">
+              Pagar Gasto
+            </button>
+            <button type="button" id="btn-rg-devengar-gasto" class="btn-primary" style="width:auto; height:40px;">
+              + Devengar Gasto
             </button>
           </div>
         </div>
@@ -3253,19 +3286,19 @@
             <span id="rg-kpi-periodo-sub" class="kpi-sub">—</span>
           </div>
           <div class="kpi-box">
-            <span class="kpi-label">Cantidad de Gastos</span>
-            <strong id="rg-kpi-count" class="kpi-value">0</strong>
-            <span id="rg-kpi-rubros-sub" class="kpi-sub">0 rubros imputados</span>
+            <span class="kpi-label">Pendiente de Pago</span>
+            <strong id="rg-kpi-pendiente" class="kpi-value">$ 0,00</strong>
+            <span id="rg-kpi-pendiente-sub" class="kpi-sub">0 gastos pendientes</span>
           </div>
           <div class="kpi-box">
-            <span class="kpi-label">Efectivo Caja Central</span>
-            <strong id="rg-kpi-efectivo" class="kpi-value">$ 0,00</strong>
-            <span class="kpi-sub">Egresos en efectivo</span>
+            <span class="kpi-label">Compensado Cta. Cte.</span>
+            <strong id="rg-kpi-compensado" class="kpi-value">$ 0,00</strong>
+            <span id="rg-kpi-compensado-sub" class="kpi-sub">Sin salida de caja</span>
           </div>
           <div class="kpi-box">
-            <span class="kpi-label">Transferencia Bancaria</span>
-            <strong id="rg-kpi-banco" class="kpi-value">$ 0,00</strong>
-            <span class="kpi-sub">Egresos por banco</span>
+            <span class="kpi-label">Pagado (Caja + Banco)</span>
+            <strong id="rg-kpi-pagado" class="kpi-value">$ 0,00</strong>
+            <span id="rg-kpi-pagado-sub" class="kpi-sub">Efvo $ 0,00 · Bco $ 0,00</span>
           </div>
         </div>
 
@@ -3312,11 +3345,11 @@
             <thead>
               <tr>
                 <th scope="col">Mes Imputado</th>
-                <th scope="col">Fecha Pago</th>
-                <th scope="col">N° Orden</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Comprobante</th>
                 <th scope="col">Rubro / Categoría</th>
                 <th scope="col">Destinatario</th>
-                <th scope="col">Origen Fondos</th>
+                <th scope="col">Estado / Origen</th>
                 <th scope="col">Ref. / Observación</th>
                 <th scope="col" class="num-col">Importe</th>
                 <th scope="col" style="text-align:center; width:196px;">Acciones</th>
@@ -3518,6 +3551,86 @@
             </button>
             <button type="submit" id="btn-abm-gasto-modal-save" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
               Guardar Cambios
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="devengar-gasto-dialog" class="erp-dialog" aria-labelledby="devengar-gasto-title" style="max-width:680px; width:95%;">
+        <div class="dialog-header">
+          <div class="dialog-title-wrap">
+            <img id="dg-brand-logo" src="" alt="" style="width:28px; height:28px; object-fit:contain; border-radius:6px;" hidden>
+            <h2 id="devengar-gasto-title">Devengar Gasto</h2>
+          </div>
+          <button type="button" id="btn-close-devengar-gasto" class="btn-icon-close" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="devengar-gasto-form" class="dialog-body" novalidate>
+          <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0.85rem;">
+            <div class="form-group" style="margin:0;">
+              <label for="dg-categoria" class="form-label">Rubro / Categoría *</label>
+              <select id="dg-categoria" class="form-select" style="height:40px;" required></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-mes" class="form-label">Mes de Imputación *</label>
+              <div style="display:grid; grid-template-columns:1.45fr 0.85fr; gap:0.45rem;">
+                <select id="dg-mes" class="form-select" style="height:40px;" required>
+                  <option value="01">01 - Enero</option>
+                  <option value="02">02 - Febrero</option>
+                  <option value="03">03 - Marzo</option>
+                  <option value="04">04 - Abril</option>
+                  <option value="05">05 - Mayo</option>
+                  <option value="06">06 - Junio</option>
+                  <option value="07">07 - Julio</option>
+                  <option value="08">08 - Agosto</option>
+                  <option value="09">09 - Septiembre</option>
+                  <option value="10">10 - Octubre</option>
+                  <option value="11">11 - Noviembre</option>
+                  <option value="12">12 - Diciembre</option>
+                </select>
+                <select id="dg-anio" class="form-select" style="height:40px;" aria-label="Año de Imputación" required></select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin:0; position:relative;">
+              <label for="dg-beneficiario" class="form-label">Destinatario / Beneficiario</label>
+              <input type="text" id="dg-beneficiario" class="form-input" style="height:40px;" placeholder="Empleado, proveedor o entidad..." autocomplete="off">
+              <div id="dg-beneficiario-suggestions" class="pos-suggestions" hidden></div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-fecha" class="form-label">Fecha de Devengamiento *</label>
+              <input type="date" id="dg-fecha" class="form-input" style="height:40px;" required>
+            </div>
+
+            <div class="form-group" style="margin:0;">
+              <label for="dg-comp-ref" class="form-label">N° Boleta / Factura / Recibo</label>
+              <input type="text" id="dg-comp-ref" class="form-input" style="height:40px;" placeholder="Ej: Sueldo Dic 2026 / EPEC">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-importe" class="form-label">Importe Total del Gasto ($) *</label>
+              <input type="number" id="dg-importe" class="form-input" style="height:40px; text-align:right; font-weight:800;" step="0.01" min="0.01" placeholder="0.00" required>
+            </div>
+
+            <div class="form-group" style="margin:0; grid-column:1 / -1;">
+              <label for="dg-obs" class="form-label">Detalle / Observación</label>
+              <input type="text" id="dg-obs" class="form-input" style="height:40px;" placeholder="Detalle del gasto devengado...">
+            </div>
+
+            <div id="dg-ctacte-box" style="grid-column:1 / -1; padding:0.75rem 0.9rem; border-radius:10px; border:1px solid var(--border-subtle); background:var(--bg-elevated);" hidden>
+              <div id="dg-ctacte-summary" style="font-size:0.84rem; font-weight:700; margin-bottom:0.45rem;"></div>
+              <label id="dg-auto-compensar-wrap" style="display:flex; align-items:center; gap:0.5rem; font-size:0.83rem; cursor:pointer;" hidden>
+                <input type="checkbox" id="dg-auto-compensar" checked style="width:17px; height:17px;">
+                <span>Compensar automáticamente contra comprobantes pendientes en Cta. Cte.</span>
+              </label>
+              <div id="dg-comp-preview" style="margin-top:0.45rem; font-size:0.82rem; color:var(--text-secondary);" hidden></div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem; margin-top:1.2rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle); margin-left:auto; width:min(100%, 320px);">
+            <button type="button" id="btn-dg-cancel" class="btn-secondary" style="width:100%; height:40px; justify-content:center;">
+              Cancelar
+            </button>
+            <button type="submit" id="btn-dg-save" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
+              Devengar Gasto
             </button>
           </div>
         </form>
