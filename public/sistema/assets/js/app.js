@@ -64027,12 +64027,17 @@ function initApp() {
           });
           FONDOS_STATE.categoriasGastos = Array.from(localCatMap.values());
         }
-        if (Array.isArray(srv.ordenesPago) && srv.ordenesPago.length > 0) {
+        if (Array.isArray(srv.ordenesPago)) {
           const localOpMap = new Map((FONDOS_STATE.ordenesPago || []).map((o) => [o.id, o]));
           srv.ordenesPago.forEach((o) => {
             if (o && o.id) localOpMap.set(o.id, o);
           });
-          FONDOS_STATE.ordenesPago = Array.from(localOpMap.values());
+          FONDOS_STATE.ordenesPago = Array.from(localOpMap.values()).sort((a, b) => {
+            const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
+            const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
+            if (tb !== ta) return tb - ta;
+            return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
+          });
         }
         syncCajaMovementsFromConfirmedPlanillas(false);
         saveFondosState(removedSrvDemoIds.size > 0);
@@ -64050,8 +64055,11 @@ function initApp() {
         if (typeof renderCajaTesoreriaSection === 'function') {
           renderCajaTesoreriaSection();
         }
-        if (typeof window.initOrRefreshFondosOrdenPagoSection === 'function' && STATE.currentSection === 'sec-fondos-orden-pago') {
-          window.initOrRefreshFondosOrdenPagoSection();
+        const opSecEl = document.getElementById('sec-fondos-orden-pago');
+        if (opSecEl && !opSecEl.hidden) {
+          if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+          if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+          if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
         }
       }
     } catch {}
@@ -67132,7 +67140,14 @@ function initApp() {
     const fPer = String(document.getElementById('op-hist-filter-periodo')?.value || '');
     const fQ = String(document.getElementById('op-hist-filter-q')?.value || '').trim().toUpperCase();
 
-    const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
+    const ops = (Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [])
+      .slice()
+      .sort((a, b) => {
+        const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
+        const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
+        if (tb !== ta) return tb - ta;
+        return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
+      });
     const filtered = ops.filter((op) => {
       if (!op) return false;
       if (fTipo !== 'TODOS' && String(op.tipoOrden || '').toUpperCase() !== fTipo) return false;
@@ -67150,7 +67165,7 @@ function initApp() {
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">No hay Órdenes de Pago registradas para el filtro seleccionado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">No hay Órdenes de Pago registradas para el filtro seleccionado.</td></tr>';
       return;
     }
 
@@ -67166,6 +67181,13 @@ function initApp() {
         const periodoStr = isGasto
           ? formatPeriodoImputadoLabel(op.periodoImputado)
           : formatPeriodoImputadoLabel(String(op.fechaIso || '').slice(0, 7));
+        const medioNorm = normalizeOpMedioPago(op.medioPago);
+        const origenFondosTitle =
+          medioNorm === 'Transferencia'
+            ? 'Banco'
+            : medioNorm === 'Pago Combinado'
+              ? 'Caja Central + Banco'
+              : 'Caja Central';
 
         return `<tr>
           <td>
@@ -67185,8 +67207,13 @@ function initApp() {
           <td><span class="badge" style="background:#f1f5f9;color:#334155;font-weight:700;">${escapeHtml(periodoStr)}</span></td>
           <td>
             <div class="price-cell-stack">
+              <strong>${escapeHtml(origenFondosTitle)}</strong>
+              <span class="price-neto-val">${escapeHtml(medioNorm)}</span>
+            </div>
+          </td>
+          <td>
+            <div class="price-cell-stack">
               <span>${escapeHtml(op.concepto || op.observacion || '—')}</span>
-              <span class="price-neto-val">Medio: ${escapeHtml(op.medioPago || 'Efectivo')}</span>
             </div>
           </td>
           <td class="num-col" style="color:var(--red-danger); font-weight:900;">- $ ${formatArs(op.importe || 0)}</td>
@@ -67516,6 +67543,11 @@ function initApp() {
     renderOpProveedorState();
     updateOrdenPagoGastoLiveKpis();
     renderOrdenPagoHistorialTable();
+
+    // Sincronizar siempre desde el servidor para traer Órdenes de Pago emitidas en otra pestaña, PC o sesión
+    if (typeof syncFondosFromServer === 'function') {
+      syncFondosFromServer();
+    }
 
     if (!ORDEN_PAGO_UI.bound) {
       ORDEN_PAGO_UI.bound = true;
