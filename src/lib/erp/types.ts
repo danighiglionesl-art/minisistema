@@ -305,6 +305,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "juegos_sorteos:codigos",
   "juegos_sorteos:slots",
   "juegos_sorteos:truco",
+  "juegos_sorteos:ruleta",
   "juegos_sorteos:vigente",
   "whatsapp",
   "estadisticas",
@@ -887,7 +888,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     key: "juegos_sorteos",
     name: "Juegos y Sorteos",
     description:
-      "Juegos interactivos para clientes (Slots, Truco y futuros juegos como Rueda de la Fortuna o Bingo), configuración de premios aleatorios por ciclo/cupo, vinculación con Catálogo de Premios, modo pantalla completa Windows y canje en Facturador por código (SL-0001 / TR-0001).",
+      "Juegos interactivos para clientes (Slots, Truco, Rueda de la Fortuna y futuros juegos como Bingo), configuración de premios aleatorios por ciclo/cupo, vinculación con Catálogo de Premios, modo pantalla completa Windows y canje en Facturador por código (SL-0001 / TR-0001 / RF-0001).",
     defaultMonthlyArs: 14000,
     erpModuleKeys: [
       "juegos_sorteos",
@@ -895,12 +896,14 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "juegos_sorteos:codigos",
       "juegos_sorteos:slots",
       "juegos_sorteos:truco",
+      "juegos_sorteos:ruleta",
     ],
     submodules: [
       { key: "juegos_sorteos:jugar", name: "Jugar Ahora", defaultMonthlyArs: 4000 },
       { key: "juegos_sorteos:codigos", name: "Códigos y Canjes", defaultMonthlyArs: 4000 },
       { key: "juegos_sorteos:slots", name: "Slots", defaultMonthlyArs: 6000 },
       { key: "juegos_sorteos:truco", name: "Truco", defaultMonthlyArs: 6000 },
+      { key: "juegos_sorteos:ruleta", name: "Rueda de la Fortuna", defaultMonthlyArs: 6000 },
     ],
   },
   {

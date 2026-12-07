@@ -50,6 +50,7 @@ export interface JuegoConfigRecord {
   jugadasPorCiclo: number;
   cicloNumero: number;
   jugadasEnCiclo: number;
+  casillerosRueda?: number;
   totalParticipantes: number;
   seqCodigo: number;
   premios: SlotPremioConfig[];
@@ -414,6 +415,89 @@ function buildDefaultSlotsPremios(): SlotPremioConfig[] {
   ];
 }
 
+const DEFAULT_CASILLEROS_RUEDA = 12;
+
+function buildDefaultRuletaPremios(): SlotPremioConfig[] {
+  return [
+    {
+      id: "rf_dto_10",
+      nombre: "10% de Descuento",
+      tipo: "descuento_pct",
+      valor: 10,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "10%",
+      colorHex: "#d4a017",
+      cantidadPorCiclo: 100,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 100,
+      otorgados: 0,
+      cadaCuantos: 10,
+      activo: true,
+    },
+    {
+      id: "rf_dto_20",
+      nombre: "20% de Descuento",
+      tipo: "descuento_pct",
+      valor: 20,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "20%",
+      colorHex: "#16a34a",
+      cantidadPorCiclo: 30,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 30,
+      otorgados: 0,
+      cadaCuantos: 33,
+      activo: true,
+    },
+    {
+      id: "rf_oc_5000",
+      nombre: "Orden de Compra $ 5.000",
+      tipo: "orden_compra",
+      valor: 5000,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "$ 5.000",
+      colorHex: "#0ea5e9",
+      cantidadPorCiclo: 10,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 10,
+      otorgados: 0,
+      cadaCuantos: 100,
+      activo: true,
+    },
+    {
+      id: "rf_siga",
+      nombre: "Siga Participando",
+      tipo: "siga_participando",
+      valor: 0,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "🍀",
+      colorHex: "#64748b",
+      cantidadPorCiclo: 860,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 860,
+      otorgados: 0,
+      cadaCuantos: 0,
+      activo: true,
+    },
+  ];
+}
+
 function buildDefaultTrucoPremios(): SlotPremioConfig[] {
   return [
     {
@@ -617,13 +701,14 @@ function buildDefaultDb(): JuegosSorteosDb {
         key: "ruleta",
         nombre: "Rueda de la Fortuna",
         prefijoCodigo: "RF",
-        implementado: false,
+        implementado: true,
         jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
         cicloNumero: 1,
         jugadasEnCiclo: 0,
+        casillerosRueda: DEFAULT_CASILLEROS_RUEDA,
         totalParticipantes: 0,
         seqCodigo: 0,
-        premios: [],
+        premios: buildDefaultRuletaPremios(),
       },
       bingo: {
         key: "bingo",
@@ -861,6 +946,12 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
           ? cleanInt(src.cicloNumero, 1, 9999999)
           : Math.floor(totalParticipantes / jugadasPorCiclo) + 1;
 
+      const rawPremiosList =
+        Array.isArray(src.premios) && src.premios.length > 0
+          ? src.premios.map((p: AnyObj, i: number) =>
+              normalizePremio(p, i, jugadasPorCiclo)
+            )
+          : def.juegos[key].premios;
       juegos[key] = {
         key,
         nombre: String(src.nombre || def.juegos[key].nombre).trim(),
@@ -872,13 +963,18 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
         jugadasPorCiclo,
         cicloNumero,
         jugadasEnCiclo,
+        ...(key === "ruleta"
+          ? {
+              casillerosRueda: cleanInt(
+                src.casillerosRueda ?? DEFAULT_CASILLEROS_RUEDA,
+                6,
+                24
+              ),
+            }
+          : {}),
         totalParticipantes,
         seqCodigo: cleanInt(src.seqCodigo, 0, 99999999),
-        premios: Array.isArray(src.premios)
-          ? src.premios.map((p: AnyObj, i: number) =>
-              normalizePremio(p, i, jugadasPorCiclo)
-            )
-          : def.juegos[key].premios,
+        premios: rawPremiosList,
       };
       syncGameCycleState(juegos[key]);
     } else {
@@ -1124,6 +1220,10 @@ export async function handleErpJuegos(
             nombre: activeGame.nombre,
             prefijoCodigo: activeGame.prefijoCodigo,
             implementado: activeGame.implementado,
+            casillerosRueda:
+              activeGame.key === "ruleta"
+                ? cleanInt(activeGame.casillerosRueda ?? DEFAULT_CASILLEROS_RUEDA, 6, 24)
+                : undefined,
             premios: premiosPublicos,
           },
           misCodigos,
@@ -1282,7 +1382,12 @@ export async function handleErpJuegos(
         );
       }
 
-      const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
+      const reqGameRaw = String(body.juegoKey || "").trim() as JuegoKey;
+      const playKey: JuegoKey =
+        VALID_JUEGO_KEYS.includes(reqGameRaw) && db.juegos[reqGameRaw]?.implementado
+          ? reqGameRaw
+          : db.juegoVigente;
+      const activeGame = db.juegos[playKey] || db.juegos.slots;
       if (!activeGame || !activeGame.implementado) {
         return NextResponse.json(
           {
@@ -1978,6 +2083,13 @@ export async function handleErpJuegos(
         }
         targetGame.jugadasPorCiclo = nextCycle;
         syncGameCycleState(targetGame);
+      }
+      if (
+        jv === "ruleta" &&
+        body.casillerosRueda !== undefined &&
+        body.casillerosRueda !== null
+      ) {
+        targetGame.casillerosRueda = cleanInt(body.casillerosRueda, 6, 24);
       }
       db.activo = body.activo !== false;
       db.juegoVigente = jv;

@@ -314,6 +314,10 @@ export function renderErpHtmlResponse(params: {
       `src="/sistema/assets/js/truco-engine.js?v=${assetVer}"`
     );
     html = html.replace(
+      /src="\/sistema\/assets\/js\/ruleta-engine\.js(?:\?v=[^"]*)?"/gi,
+      `src="/sistema/assets/js/ruleta-engine.js?v=${assetVer}"`
+    );
+    html = html.replace(
       /src="assets\/js\/carrito\.js(?:\?v=[^"]*)?"/gi,
       `src="assets/js/carrito.js?v=${assetVer}"`
     );
@@ -577,6 +581,7 @@ export function renderErpHtmlResponse(params: {
     }
     if (hasMod("juegos_sorteos") || tenant.slug === "casanueva") {
       extraScripts.push(`/sistema/assets/js/truco-engine.js?v=${assetVer}`);
+      extraScripts.push(`/sistema/assets/js/ruleta-engine.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/juegos-module.js?v=${assetVer}`);
     }
     if (hasMod("articulos") || hasMod("proveedores")) {

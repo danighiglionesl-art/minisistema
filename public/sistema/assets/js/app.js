@@ -161,7 +161,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'juegos_sorteos:jugar', label: 'Jugar Ahora', selector: '#sec-menu-juegos [data-juegos-sub="jugar"]', sections: [] },
       { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] },
       { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
-      { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] }
+      { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] },
+      { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
@@ -67452,6 +67453,12 @@ function initApp() {
       mesSel.dataset.initialized = '1';
     }
     if (anioSel && !anioSel.dataset.initialized) {
+      const yrNum = now.getFullYear();
+      const opts = [];
+      for (let y = yrNum - 3; y <= yrNum + 2; y++) {
+        opts.push(`<option value="${y}">${y}</option>`);
+      }
+      anioSel.innerHTML = opts.join('');
       anioSel.value = curYear;
       anioSel.dataset.initialized = '1';
     }

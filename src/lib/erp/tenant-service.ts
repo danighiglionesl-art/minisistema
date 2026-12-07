@@ -131,6 +131,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "juegos_sorteos:codigos",
   "juegos_sorteos:slots",
   "juegos_sorteos:truco",
+  "juegos_sorteos:ruleta",
   "juegos_sorteos:vigente",
   "whatsapp",
   "estadisticas",
@@ -377,6 +378,7 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
         if (!nextMods.includes("juegos_sorteos:codigos")) nextMods.push("juegos_sorteos:codigos");
         if (!nextMods.includes("juegos_sorteos:slots")) nextMods.push("juegos_sorteos:slots");
         if (!nextMods.includes("juegos_sorteos:truco")) nextMods.push("juegos_sorteos:truco");
+        if (!nextMods.includes("juegos_sorteos:ruleta")) nextMods.push("juegos_sorteos:ruleta");
       }
       for (const crmKey of ["crm", "crm:bandeja", "crm:gestion", "crm:antigravity", "crm:eliminar"]) {
         if (!nextMods.includes(crmKey)) nextMods.push(crmKey);
