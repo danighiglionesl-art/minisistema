@@ -6337,6 +6337,9 @@ function syncProveedoresCatalogFromEntities() {
       if (Number(p.id) === prevVal) opt.selected = true;
       sel.appendChild(opt);
     });
+    if (typeof window.__MS_REFRESH_OP_PROVEEDORES_UI__ === 'function') {
+      window.__MS_REFRESH_OP_PROVEEDORES_UI__();
+    }
   });
 }
 
@@ -6811,6 +6814,9 @@ async function loadClientesDatabase(forceReload = false) {
     updateFidelizacionKpisAndSummary();
     if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
       window.refreshPedidosProveedoresAfterArticleSave();
+    }
+    if (typeof window.__MS_REFRESH_OP_PROVEEDORES_UI__ === 'function') {
+      window.__MS_REFRESH_OP_PROVEEDORES_UI__();
     }
   })().finally(() => {
     STATE.clientesLoadingPromise = null;
@@ -14806,8 +14812,18 @@ function initApp() {
     if (targetId === 'sec-caja-tesoreria' && typeof window.initOrRefreshCajaTesoreriaSection === 'function') {
       window.initOrRefreshCajaTesoreriaSection();
     }
-    if (targetId === 'sec-fondos-orden-pago' && typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
-      window.initOrRefreshFondosOrdenPagoSection();
+    if (targetId === 'sec-fondos-orden-pago') {
+      if (typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
+        window.initOrRefreshFondosOrdenPagoSection();
+      }
+      Promise.allSettled([loadCatalogDatabase(), loadClientesDatabase()]).then(() => {
+        if (
+          !document.getElementById('sec-fondos-orden-pago')?.hidden &&
+          typeof window.initOrRefreshFondosOrdenPagoSection === 'function'
+        ) {
+          window.initOrRefreshFondosOrdenPagoSection();
+        }
+      });
     }
     if (targetId === 'sec-fondos-resumen-gastos' && typeof window.initOrRefreshFondosResumenGastosSection === 'function') {
       window.initOrRefreshFondosResumenGastosSection();
@@ -63558,13 +63574,16 @@ function initApp() {
         compTopRow.appendChild(btnImpDebe);
       }
       compStack.appendChild(compTopRow);
-      if (r.obs) {
+      const isHaberImputacionRow = r.haber > 0;
+      const obsClean = String(r.obs || '').trim();
+      const isAutoImputObs = /^IMPUTADO\s+A:/i.test(obsClean) || /\bCAJA\s*:/i.test(obsClean);
+      if (obsClean && !(isHaberImputacionRow && isAutoImputObs)) {
         const obsSpan = document.createElement('span');
         obsSpan.className = 'art-sub-meta';
-        obsSpan.textContent = r.obs;
+        obsSpan.textContent = obsClean;
         compStack.appendChild(obsSpan);
       }
-      if (r.imputacionTexto) {
+      if (r.imputacionTexto && !isHaberImputacionRow) {
         const impSpan = document.createElement('span');
         impSpan.className = 'art-sub-meta';
         impSpan.style.color = 'var(--success, #15803d)';
@@ -67731,18 +67750,24 @@ function initApp() {
     if (!prov) {
       if (kpisWrap) kpisWrap.hidden = true;
       if (actionBar) actionBar.hidden = true;
-      if (clearBtn) clearBtn.hidden = true;
-      if (badgeCnt) badgeCnt.textContent = '0 pendientes';
+      if (clearBtn) {
+        clearBtn.hidden = false;
+        clearBtn.disabled = true;
+      }
+      if (badgeCnt) badgeCnt.textContent = 'Seleccioná un proveedor';
       if (confirmBtn) confirmBtn.disabled = true;
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">Seleccioná un proveedor arriba para listar sus facturas de compra pendientes de pago.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Buscá y seleccioná un proveedor para visualizar sus facturas pendientes o emitir una Orden de Pago desde Caja Central.</td></tr>';
       }
       return;
     }
 
     if (kpisWrap) kpisWrap.hidden = false;
     if (actionBar) actionBar.hidden = false;
-    if (clearBtn) clearBtn.hidden = false;
+    if (clearBtn) {
+      clearBtn.hidden = false;
+      clearBtn.disabled = false;
+    }
 
     const { pendientes, saldoNetoProveedor } = computeOpProviderPendingComprobantes(prov.id);
     ORDEN_PAGO_UI.provPendingComprobantes = pendientes;
@@ -67819,33 +67844,23 @@ function initApp() {
 
     if (tbody) {
       if (rowsCalc.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">Este proveedor no registra facturas pendientes en Cuenta Corriente. Podés ingresar igualmente un Monto a Abonar para registrar una Orden de Pago por Compra de Mercadería.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Este proveedor no registra facturas pendientes en Cuenta Corriente. Podés ingresar igualmente un Monto a Pagar para registrar una Orden de Pago por Compra de Mercadería.</td></tr>';
       } else {
         tbody.innerHTML = rowsCalc
           .map((r) => {
             const isChecked = r.aplica > 0.009 || ORDEN_PAGO_UI.selectedCompIds.has(r.id);
-            let estBadge = '<span class="badge" style="background:#f1f5f9;color:#475569;">PENDIENTE</span>';
-            if (r.aplica >= r.saldoPendiente - 0.01) {
-              estBadge = '<span class="badge" style="background:#dcfce7;color:#166534;">SE CANCELA TOTAL</span>';
-            } else if (r.aplica > 0.009) {
-              estBadge = '<span class="badge" style="background:#fef3c7;color:#92400e;">PAGO PARCIAL</span>';
-            }
             return `<tr style="${isChecked ? 'background:#eff6ff;' : ''}">
               <td style="text-align:center;">
                 <input type="checkbox" data-op-comp-chk="${escapeHtml(r.id)}" ${isChecked ? 'checked' : ''} style="width:17px;height:17px;accent-color:#1d4ed8;cursor:pointer;">
               </td>
               <td><strong>${escapeHtml(r.fechaAr || r.fechaIso)}</strong></td>
-              <td>
-                <div class="price-cell-stack">
-                  <strong>${escapeHtml(r.tipo)} ${escapeHtml(r.numero)}</strong>
-                  ${r.obs ? `<span class="price-neto-val">${escapeHtml(r.obs)}</span>` : ''}
-                </div>
-              </td>
+              <td><strong>${escapeHtml(r.tipo)} ${escapeHtml(r.numero)}</strong></td>
+              <td style="color:var(--text-secondary); font-size:0.84rem;">${r.obs ? escapeHtml(r.obs) : '—'}</td>
               <td class="num-col">$ ${formatArs(r.importeOriginal)}</td>
               <td class="num-col" style="color:var(--text-secondary);">$ ${formatArs(r.pagadoPrevio)}</td>
               <td class="num-col" style="font-weight:800; color:#dc2626;">$ ${formatArs(r.saldoPendiente)}</td>
               <td class="num-col" style="font-weight:800; color:#1d4ed8;">${r.aplica > 0 ? `$ ${formatArs(r.aplica)}` : '—'}</td>
-              <td style="text-align:center;">${estBadge}</td>
+              <td class="num-col" style="font-weight:700;">$ ${formatArs(r.saldoPost)}</td>
             </tr>`;
           })
           .join('');
@@ -67877,7 +67892,14 @@ function initApp() {
     }
 
     if (searchInp) searchInp.value = String(prov.nombre || '').trim();
-    if (quickSel) quickSel.value = String(prov.id);
+    if (quickSel) {
+      const targetVal = prov._opKey ? String(prov._opKey) : String(prov.id);
+      if (Array.from(quickSel.options).some((o) => o.value === targetVal)) {
+        quickSel.value = targetVal;
+      } else if (Array.from(quickSel.options).some((o) => o.value === String(prov.id))) {
+        quickSel.value = String(prov.id);
+      }
+    }
     const benInp = document.getElementById('op-gasto-beneficiario');
     if (benInp) {
       benInp.value = String(prov.nombre || '').trim();
@@ -68295,7 +68317,220 @@ function initApp() {
     benSug.hidden = false;
   }
 
-  window.initOrRefreshFondosOrdenPagoSection = function () {
+  function getOpProveedoresDisponibles() {
+    const byKey = new Map();
+    const usedEntityIds = new Set();
+    const usedCatProvIds = new Set();
+    const usedNameKeys = new Set();
+
+    const clientes = Array.isArray(STATE.clientes) ? STATE.clientes : [];
+    clientes.forEach((c) => {
+      if (!c || c.bajaLogica || c.baja || isSystemConfigClient(c)) return;
+      if (!c.esProveedor && !(Number(c.idProveedor) > 0)) return;
+      const nombre = String(c.nombre || c.razonSocial || c.nombreFantasia || '').trim();
+      if (!nombre) return;
+      const entId = Number(c.id) || 0;
+      const catId = Number(c.idProveedor) || 0;
+      const doc = String(c.nroDoc || c.cuit || '').trim();
+      const cod = String(c.codigo || c.codigoProveedor || entId || '').trim();
+      const opKey = String(entId);
+      const nameKey = normalizeOpSearchText(nombre);
+      if (entId > 0) usedEntityIds.add(entId);
+      if (catId > 0) usedCatProvIds.add(catId);
+      if (nameKey) usedNameKeys.add(nameKey);
+      byKey.set(opKey, {
+        ...c,
+        _opKey: opKey,
+        id: entId,
+        codigo: cod,
+        nombre,
+        nroDoc: doc,
+        cuit: String(c.cuit || doc),
+        searchHay: normalizeOpSearchText(
+          `${nombre} ${c.razonSocial || ''} ${c.nombreFantasia || ''} ${cod} ${c.codigoProveedor || ''} ${doc} ${doc.replace(/\D/g, '')}`
+        )
+      });
+    });
+
+    const catProvs = Array.isArray(STATE.proveedores) ? STATE.proveedores : [];
+    catProvs.forEach((p) => {
+      if (!p || Number(p.bl) === 1) return;
+      const nombre = String(p.nombre || p.n || '').trim();
+      if (!nombre) return;
+      const pId = Number(p.id) || 0;
+      const entId = Number(p.entityId) || 0;
+      const nameKey = normalizeOpSearchText(nombre);
+      if ((entId > 0 && usedEntityIds.has(entId)) || (pId > 0 && usedCatProvIds.has(pId)) || (nameKey && usedNameKeys.has(nameKey))) {
+        return;
+      }
+      const doc = String(p.cuit || p.nroDoc || '').trim();
+      const cod = String(p.codigo || pId || '').trim();
+      const opKey = entId > 0 ? String(entId) : `cat:${pId || nameKey}`;
+      if (nameKey) usedNameKeys.add(nameKey);
+      byKey.set(opKey, {
+        id: entId > 0 ? entId : pId,
+        idProveedor: pId,
+        _opKey: opKey,
+        _isCatalogOnlyProv: entId <= 0,
+        codigo: cod,
+        nombre,
+        nroDoc: doc,
+        cuit: doc,
+        esProveedor: true,
+        searchHay: normalizeOpSearchText(`${nombre} ${cod} ${doc} ${doc.replace(/\D/g, '')}`)
+      });
+    });
+
+    return Array.from(byKey.values()).sort((a, b) =>
+      String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' })
+    );
+  }
+
+  function findOpProveedorByKey(rawKey) {
+    const k = String(rawKey || '').trim();
+    if (!k) return null;
+    const list = getOpProveedoresDisponibles();
+    const direct = list.find((p) => String(p._opKey) === k || String(p.id) === k);
+    if (!direct) return null;
+    if (!direct._isCatalogOnlyProv) {
+      const liveEnt = (STATE.clientes || []).find((c) => Number(c.id) === Number(direct.id));
+      if (liveEnt) return { ...liveEnt, _opKey: direct._opKey };
+    } else {
+      const nameNorm = normalizeOpSearchText(direct.nombre);
+      const docDigits = String(direct.cuit || direct.nroDoc || '').replace(/\D/g, '');
+      const matchedEnt = (STATE.clientes || []).find((c) => {
+        if (!c || c.bajaLogica || c.baja || isSystemConfigClient(c)) return false;
+        if (Number(direct.idProveedor) > 0 && Number(c.idProveedor) === Number(direct.idProveedor)) return true;
+        const cDoc = String(c.nroDoc || c.cuit || '').replace(/\D/g, '');
+        if (docDigits.length >= 7 && cDoc === docDigits) return true;
+        return normalizeOpSearchText(c.nombre || c.razonSocial || '') === nameNorm;
+      });
+      if (matchedEnt) return { ...matchedEnt, _opKey: direct._opKey };
+    }
+    return direct;
+  }
+
+  function ensureOpProveedoresDatabasesLoaded() {
+    const tasks = [];
+    if (!STATE.clientesLoaded) {
+      tasks.push(loadClientesDatabase().catch(() => {}));
+    }
+    if (!STATE.loaded && !STATE.catalogLoaded) {
+      tasks.push(loadCatalogDatabase().catch(() => {}));
+    }
+    return tasks.length > 0 ? Promise.allSettled(tasks) : Promise.resolve();
+  }
+
+  function populateOpProvQuickSelect() {
+    const quickSel = document.getElementById('op-prov-quick-select');
+    if (!quickSel) return;
+    const provs = getOpProveedoresDisponibles();
+    const selectedProv = ORDEN_PAGO_UI.selectedProveedor;
+    const prevVal =
+      quickSel.value ||
+      (selectedProv ? String(selectedProv._opKey || selectedProv.id || '') : '');
+    const isStillLoading =
+      provs.length === 0 &&
+      Boolean(STATE.clientesLoadingPromise || (!STATE.clientesLoaded && !STATE.loaded && !STATE.catalogLoaded));
+
+    const headerTxt = isStillLoading
+      ? '— Cargando proveedores... —'
+      : provs.length > 0
+        ? `— Seleccionar proveedor (${provs.length}) —`
+        : '— Sin proveedores registrados —';
+
+    quickSel.innerHTML =
+      `<option value="">${escapeHtml(headerTxt)}</option>` +
+      provs
+        .map((p) => {
+          const docTxt = p.nroDoc || p.cuit || '';
+          const codTxt = p.codigo ? `#${p.codigo}` : '';
+          const suffix = [codTxt, docTxt].filter(Boolean).join(' · ');
+          return `<option value="${escapeHtml(String(p._opKey))}">${escapeHtml(p.nombre)}${suffix ? ` (${escapeHtml(suffix)})` : ''}</option>`;
+        })
+        .join('');
+
+    if (prevVal && Array.from(quickSel.options).some((o) => o.value === prevVal)) {
+      quickSel.value = prevVal;
+    } else if (
+      selectedProv &&
+      Array.from(quickSel.options).some((o) => o.value === String(selectedProv.id))
+    ) {
+      quickSel.value = String(selectedProv.id);
+    }
+  }
+
+  function renderOpProvSuggestionsDropdown(forceOpen = false) {
+    const provSearch = document.getElementById('op-prov-search');
+    const provSug = document.getElementById('op-prov-suggestions');
+    if (!provSearch || !provSug) return;
+    const q = normalizeOpSearchText(provSearch.value || '');
+    if (!q && !forceOpen) {
+      provSug.hidden = true;
+      ORDEN_PAGO_UI.provMatches = [];
+      ORDEN_PAGO_UI.provHighlight = -1;
+      return;
+    }
+
+    const allProvs = getOpProveedoresDisponibles();
+    if (allProvs.length === 0 && !STATE.clientesLoaded) {
+      provSug.innerHTML =
+        '<div class="pos-autocomplete-item" style="cursor:default; color:var(--text-secondary);">Cargando listado de proveedores...</div>';
+      provSug.hidden = false;
+      ensureOpProveedoresDatabasesLoaded().then(() => {
+        populateOpProvQuickSelect();
+        if (document.activeElement === provSearch || !provSug.hidden) {
+          renderOpProvSuggestionsDropdown(true);
+        }
+      });
+      return;
+    }
+
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const matches = (tokens.length > 0
+      ? allProvs.filter((p) => tokens.every((tk) => p.searchHay.includes(tk)))
+      : allProvs
+    ).slice(0, 40);
+
+    ORDEN_PAGO_UI.provMatches = matches;
+    ORDEN_PAGO_UI.provHighlight = matches.length > 0 ? 0 : -1;
+
+    if (matches.length === 0) {
+      provSug.innerHTML = `<div class="pos-autocomplete-item" style="cursor:default; color:var(--text-secondary);">${
+        q ? `Sin proveedores que coincidan con "${escapeHtml(provSearch.value.trim())}"` : 'No hay proveedores registrados.'
+      }</div>`;
+      provSug.hidden = false;
+      return;
+    }
+
+    provSug.innerHTML = matches
+      .map(
+        (p, idx) => `<div class="pos-autocomplete-item${idx === 0 ? ' is-highlighted' : ''}" data-op-prov-key="${escapeHtml(String(p._opKey))}" data-op-prov-idx="${idx}">
+          <div class="pos-autocomplete-item-row">
+            <strong>${escapeHtml(p.nombre)}</strong>
+            <span class="pos-autocomplete-role pos-autocomplete-role--prov">PROVEEDOR</span>
+          </div>
+          <span style="font-size:0.76rem; color:var(--text-secondary);">Cód. #${escapeHtml(String(p.codigo || p.id))} · CUIT: ${escapeHtml(p.nroDoc || p.cuit || 'S/D')}</span>
+        </div>`
+      )
+      .join('');
+    provSug.hidden = false;
+  }
+
+  window.__MS_REFRESH_OP_PROVEEDORES_UI__ = function () {
+    populateOpProvQuickSelect();
+    const provSearch = document.getElementById('op-prov-search');
+    const provSug = document.getElementById('op-prov-suggestions');
+    if (provSearch && (document.activeElement === provSearch || (provSug && !provSug.hidden))) {
+      renderOpProvSuggestionsDropdown(true);
+    }
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (benInp && document.activeElement === benInp) {
+      renderOpGastoBeneficiarioSuggestions(true);
+    }
+  };
+
+  function initOrRefreshFondosOrdenPagoSection() {
     loadFondosLocalState();
     updateOrdenPagoHeaderStatus();
     populateGastosCategorySelectors();
@@ -68328,21 +68563,16 @@ function initApp() {
       fechaGastoInp.value = todayIso;
     }
 
-    // Poblar selector rápido de proveedores (la reconciliación con Cta. Cte. corre únicamente tras sincronizar del servidor)
-    loadClientesDatabase().then(() => {
-      const quickSel = document.getElementById('op-prov-quick-select');
-      if (quickSel) {
-        const provs = (Array.isArray(STATE.clientes) ? STATE.clientes : [])
-          .filter((c) => c && !c.baja && c.esProveedor && !isSystemConfigClient(c))
-          .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }));
-        const prev = quickSel.value;
-        quickSel.innerHTML =
-          '<option value="">— Seleccionar proveedor de la lista —</option>' +
-          provs.map((p) => `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.nombre)} (${escapeHtml(p.nroDoc || p.cuit || 'S/D')})</option>`).join('');
-        if (prev) quickSel.value = prev;
-      }
+    // Poblar de inmediato con lo ya disponible en memoria y actualizar apenas terminen de cargar clientes/catálogo
+    populateOpProvQuickSelect();
+    ensureOpProveedoresDatabasesLoaded().then(() => {
+      populateOpProvQuickSelect();
       if (ORDEN_PAGO_UI.selectedProveedor) {
         renderOpProveedorState();
+      }
+      const provSearch = document.getElementById('op-prov-search');
+      if (provSearch && document.activeElement === provSearch) {
+        renderOpProvSuggestionsDropdown(true);
       }
       const benInp = document.getElementById('op-gasto-beneficiario');
       if (benInp && document.activeElement === benInp) {
@@ -68376,51 +68606,69 @@ function initApp() {
       // Toggle mutuamente excluyente: Compra de Mercadería vs Gastos
       bindOrdenPagoModeToggleOnce();
 
-      // Buscador predictivo de proveedores (Compra de Mercadería)
+      // Buscador predictivo de proveedores (Compra de Mercadería y Gastos)
       const provSearch = document.getElementById('op-prov-search');
       const provSug = document.getElementById('op-prov-suggestions');
-      const renderOpProvSuggestions = (forceOpen = false) => {
-        if (!provSearch || !provSug) return;
-        const q = normalizeOpSearchText(provSearch.value || '');
-        if (!q && !forceOpen) {
-          provSug.hidden = true;
-          return;
+      const triggerOpenProvSearch = () => {
+        if (!STATE.clientesLoaded) {
+          ensureOpProveedoresDatabasesLoaded().then(() => {
+            populateOpProvQuickSelect();
+            if (document.activeElement === provSearch) {
+              renderOpProvSuggestionsDropdown(true);
+            }
+          });
         }
-        const matches = (Array.isArray(STATE.clientes) ? STATE.clientes : [])
-          .filter((c) => {
-            if (!c || c.baja || !c.esProveedor || isSystemConfigClient(c)) return false;
-            if (!q) return true;
-            const hay = normalizeOpSearchText(`${c.nombre || ''} ${c.codigo || ''} ${c.nroDoc || ''} ${c.cuit || ''}`);
-            return hay.includes(q);
-          })
-          .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
-          .slice(0, 25);
-        if (matches.length === 0) {
-          provSug.hidden = true;
-          return;
-        }
-        provSug.innerHTML = matches
-          .map(
-            (p) => `<div class="pos-autocomplete-item" data-op-prov-id="${escapeHtml(String(p.id))}">
-              <div class="pos-autocomplete-item-row">
-                <strong>${escapeHtml(p.nombre)}</strong>
-                <span class="pos-autocomplete-role pos-autocomplete-role--prov">PROVEEDOR</span>
-              </div>
-              <span style="font-size:0.76rem; color:var(--text-secondary);">Cód. #${escapeHtml(String(p.codigo || p.id))} · CUIT: ${escapeHtml(p.nroDoc || p.cuit || 'S/D')}</span>
-            </div>`
-          )
-          .join('');
-        provSug.hidden = false;
+        renderOpProvSuggestionsDropdown(true);
       };
-      provSearch?.addEventListener('input', () => renderOpProvSuggestions(false));
-      provSearch?.addEventListener('focus', () => renderOpProvSuggestions(true));
+      provSearch?.addEventListener('focus', triggerOpenProvSearch);
+      provSearch?.addEventListener('click', triggerOpenProvSearch);
+      provSearch?.addEventListener('input', () => renderOpProvSuggestionsDropdown(true));
+      provSearch?.addEventListener('keydown', (e) => {
+        if (!provSug || provSug.hidden) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            renderOpProvSuggestionsDropdown(true);
+          }
+          return;
+        }
+        const matches = Array.isArray(ORDEN_PAGO_UI.provMatches) ? ORDEN_PAGO_UI.provMatches : [];
+        if (e.key === 'Escape') {
+          provSug.hidden = true;
+          return;
+        }
+        if (matches.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          ORDEN_PAGO_UI.provHighlight = ((ORDEN_PAGO_UI.provHighlight ?? -1) + 1) % matches.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          ORDEN_PAGO_UI.provHighlight = ((ORDEN_PAGO_UI.provHighlight ?? 0) - 1 + matches.length) % matches.length;
+        } else if (e.key === 'Enter') {
+          const idx = ORDEN_PAGO_UI.provHighlight ?? 0;
+          const picked = matches[idx];
+          if (picked) {
+            e.preventDefault();
+            const resolved = findOpProveedorByKey(picked._opKey) || picked;
+            selectOpProveedor(resolved);
+          }
+          return;
+        } else {
+          return;
+        }
+        const items = provSug.querySelectorAll('[data-op-prov-idx]');
+        items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ORDEN_PAGO_UI.provHighlight));
+        const activeEl = items[ORDEN_PAGO_UI.provHighlight];
+        if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+          activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      });
 
       const handleOpProvPick = (e) => {
-        const item = e.target.closest('[data-op-prov-id]');
+        const item = e.target.closest('[data-op-prov-key]');
         if (!item) return;
         e.preventDefault();
-        const id = Number(item.getAttribute('data-op-prov-id'));
-        const prov = (STATE.clientes || []).find((c) => Number(c.id) === id);
+        const key = item.getAttribute('data-op-prov-key');
+        const prov = findOpProveedorByKey(key);
         if (prov) selectOpProveedor(prov);
       };
       provSug?.addEventListener('mousedown', handleOpProvPick);
@@ -68500,9 +68748,16 @@ function initApp() {
         }
       });
 
+      document.getElementById('op-prov-quick-select')?.addEventListener('focus', () => {
+        if (getOpProveedoresDisponibles().length === 0 && !STATE.clientesLoaded) {
+          ensureOpProveedoresDatabasesLoaded().then(() => populateOpProvQuickSelect());
+        } else {
+          populateOpProvQuickSelect();
+        }
+      });
       document.getElementById('op-prov-quick-select')?.addEventListener('change', (e) => {
-        const id = Number(e.target.value);
-        const prov = (STATE.clientes || []).find((c) => Number(c.id) === id) || null;
+        const key = String(e.target.value || '');
+        const prov = findOpProveedorByKey(key);
         selectOpProveedor(prov);
       });
 
@@ -69018,7 +69273,8 @@ function initApp() {
       // Eventos del modal ABM de Gastos (también se vinculan al abrir desde Resumen de Gastos)
       bindAbmGastosDialogEventsOnce();
     }
-  };
+  }
+  window.initOrRefreshFondosOrdenPagoSection = initOrRefreshFondosOrdenPagoSection;
 
   function bindOrdenPagoModeToggleOnce() {
     const chkMerc = document.getElementById('op-chk-compra-mercaderia');
