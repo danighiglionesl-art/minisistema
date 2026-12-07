@@ -1805,6 +1805,13 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     tenantSet.add('carrito:gestion_compras');
     tenantSet.add('carrito:parametros_envios');
   }
+  if (tenantSet.has('juegos_sorteos')) {
+    tenantSet.add('juegos_sorteos:jugar');
+    tenantSet.add('juegos_sorteos:codigos');
+    tenantSet.add('juegos_sorteos:slots');
+    tenantSet.add('juegos_sorteos:truco');
+    tenantSet.add('juegos_sorteos:ruleta');
+  }
 
   if (!isBaseTenant) {
     if (tenantMods.length === 0) return false;
@@ -1862,6 +1869,13 @@ function applyUserAllowedModules(user) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
   }
+  if (tenantModSet.has('juegos_sorteos')) {
+    tenantModSet.add('juegos_sorteos:jugar');
+    tenantModSet.add('juegos_sorteos:codigos');
+    tenantModSet.add('juegos_sorteos:slots');
+    tenantModSet.add('juegos_sorteos:truco');
+    tenantModSet.add('juegos_sorteos:ruleta');
+  }
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('fondos:orden_pago')) {
     allowed.add('fondos:resumen_gastos');
@@ -1910,6 +1924,18 @@ function applyUserAllowedModules(user) {
       });
     });
   });
+  const bingoCard = document.querySelector('#sec-menu-juegos [data-juegos-sub="bingo"]');
+  if (bingoCard) {
+    const canSeeBingo =
+      isPrimary ||
+      allowed.has('juegos_sorteos:bingo') ||
+      allowed.has('juegos_sorteos:slots') ||
+      allowed.has('juegos_sorteos:truco') ||
+      allowed.has('juegos_sorteos:ruleta');
+    const hideBingo = (hasTenantRestriction && !tenantModSet.has('juegos_sorteos')) || !canSeeBingo;
+    bingoCard.hidden = hideBingo;
+    bingoCard.style.display = hideBingo ? 'none' : '';
+  }
   const btnGoCrm = document.getElementById('btn-reporte-go-crm');
   if (btnGoCrm) {
     btnGoCrm.hidden = false;
@@ -1968,6 +1994,13 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
+  }
+  if (tenantModSet.has('juegos_sorteos')) {
+    tenantModSet.add('juegos_sorteos:jugar');
+    tenantModSet.add('juegos_sorteos:codigos');
+    tenantModSet.add('juegos_sorteos:slots');
+    tenantModSet.add('juegos_sorteos:truco');
+    tenantModSet.add('juegos_sorteos:ruleta');
   }
 
   if (hasTenantRestriction) {
@@ -14660,8 +14693,11 @@ function initApp() {
         backBtnPp.textContent = '← Volver a Proveedores y Ventas';
       }
     }
-    if (targetId === 'sec-inicio') {
+    if (targetId === 'sec-inicio' || targetId === 'sec-menu-juegos') {
       applyUserAllowedModules(STATE.currentUser);
+      if (typeof window.__MS_REFRESH_SESSION_PERMISSIONS__ === 'function') {
+        window.__MS_REFRESH_SESSION_PERMISSIONS__(false);
+      }
     }
     document.querySelectorAll('.erp-section').forEach((sec) => {
       sec.hidden = sec.id !== targetId;
@@ -15396,9 +15432,10 @@ function initApp() {
           (item) =>
             !item.isGeneric &&
             !item.isScaleTicket &&
+            !item.isPremioCatalogo &&
             item.artId === art.id &&
             Math.abs(item.precioFinal - unitPrice) < 0.001 &&
-            item.descPct === 0
+            (item.descPct === 0 || Boolean(item.premioDescApplied))
         )
       : null;
 
@@ -15560,6 +15597,9 @@ function initApp() {
     if (typeof window.evaluateActiveOffersOnPosCart === 'function') {
       window.evaluateActiveOffersOnPosCart();
     }
+    if (typeof syncActivePremioDiscountOnFactItems === 'function') {
+      syncActivePremioDiscountOnFactItems();
+    }
     const tbody = document.getElementById('fact-added-rows-tbody');
     if (!tbody) return;
     tbody.textContent = '';
@@ -15707,6 +15747,10 @@ function initApp() {
           commitRowQtyChange(true);
         }
       });
+      if (item.isPremioCatalogo) {
+        inpQty.readOnly = true;
+        inpQty.tabIndex = -1;
+      }
       tdQty.appendChild(inpQty);
       tr.appendChild(tdQty);
 
@@ -15717,6 +15761,10 @@ function initApp() {
       inpPrice.className = 'form-input fact-num-input';
       inpPrice.value = item.precioFinal.toFixed(4);
       inpPrice.setAttribute('aria-label', `Precio final de ${item.nombre}`);
+      if (item.isPremioCatalogo) {
+        inpPrice.readOnly = true;
+        inpPrice.tabIndex = -1;
+      }
       inpPrice.addEventListener('focus', () => inpPrice.select());
       inpPrice.addEventListener('input', () => {
         const v = parseFloat(inpPrice.value);
@@ -15753,6 +15801,10 @@ function initApp() {
       inpDesc.className = 'form-input fact-num-input';
       inpDesc.value = (Number(item.descPct) || 0).toFixed(2);
       inpDesc.setAttribute('aria-label', `Porcentaje de descuento de ${item.nombre}`);
+      if (item.isPremioCatalogo) {
+        inpDesc.readOnly = true;
+        inpDesc.tabIndex = -1;
+      }
       inpDesc.addEventListener('focus', () => inpDesc.select());
       inpDesc.addEventListener('input', () => {
         const v = parseFloat(inpDesc.value);
@@ -15798,6 +15850,11 @@ function initApp() {
       btnDel.title = 'Quitar ítem del comprobante';
       btnDel.textContent = '✕';
       btnDel.addEventListener('click', () => {
+        if (item.isPremioCatalogo && STATE.factActivePremio && STATE.factActivePremio.codigo === item.premioCodigo) {
+          clearFactPremioCode();
+          focusFirstCodeInput();
+          return;
+        }
         STATE.factItems.splice(idx, 1);
         renderFactItemsAndTotals();
         focusFirstCodeInput();
@@ -16138,11 +16195,15 @@ function initApp() {
       listaSel.disabled = true;
       if (prevList !== 'MINORISTA' || STATE.factItems.length > 0) {
         STATE.factItems.forEach((it) => {
-          if (it.isGeneric || it.isService || it.itemType === 'service' || isGenericArticleCode(it.codigo)) return;
+          if (it.isGeneric || it.isService || it.itemType === 'service' || it.isPremioCatalogo || isGenericArticleCode(it.codigo)) return;
           const art = STATE.articulos.find((a) => a.id === it.artId);
           if (art) it.precioFinal = getArticleUnitPriceForActiveList(art);
         });
       }
+    }
+
+    if (typeof resetFactPremiosForUnregisteredClient === 'function') {
+      resetFactPremiosForUnregisteredClient();
     }
 
     syncFactFormaPagoControl(null, true);
@@ -16373,9 +16434,9 @@ function initApp() {
       listaSel.value = targetList;
       listaSel.disabled = true;
       if (prevList !== targetList || STATE.factItems.length > 0) {
-        // Recalcular precios de ítems según la lista del cliente (excepto Artículo Genérico 00020)
+        // Recalcular precios de ítems según la lista del cliente (excepto Artículo Genérico 00020 y premios costo cero)
         STATE.factItems.forEach((it) => {
-          if (it.isGeneric || it.isService || it.itemType === 'service' || isGenericArticleCode(it.codigo)) return;
+          if (it.isGeneric || it.isService || it.itemType === 'service' || it.isPremioCatalogo || isGenericArticleCode(it.codigo)) return;
           const art = STATE.articulos.find((a) => a.id === it.artId);
           if (art) it.precioFinal = getArticleUnitPriceForActiveList(art);
         });
@@ -16383,6 +16444,10 @@ function initApp() {
     }
 
     syncFactFormaPagoControl(cli, true);
+
+    if (typeof loadClientPremiosForInvoice === 'function') {
+      loadClientPremiosForInvoice(cli);
+    }
 
     const cliDrop = document.getElementById('fact-cli-dropdown');
     if (cliDrop) cliDrop.hidden = true;
@@ -16455,15 +16520,8 @@ function initApp() {
     if (payAfSelEl) payAfSelEl.value = '';
     STATE.factAfinidadGrupoId = '';
     STATE.factActivePremio = null;
-    const premioInp = document.getElementById('fact-premio-codigo');
-    if (premioInp) {
-      premioInp.value = '';
-      premioInp.readOnly = false;
-    }
-    const btnApplyPremio = document.getElementById('btn-fact-apply-premio');
-    const btnClearPremio = document.getElementById('btn-fact-clear-premio');
-    if (btnApplyPremio) btnApplyPremio.hidden = false;
-    if (btnClearPremio) btnClearPremio.hidden = true;
+    STATE.factClientPremios = [];
+    renderFactPremioDropdownUI();
     const obsEl = document.getElementById('fact-observacion-txt');
     if (obsEl) obsEl.value = '';
     const alertEl = document.getElementById('fact-alert-msg');
@@ -16486,6 +16544,264 @@ function initApp() {
     selectClientForInvoice(cfCli);
   }
 
+  let factPremioFetchSeq = 0;
+  if (!STATE.factRedeemedPremioCodes) {
+    STATE.factRedeemedPremioCodes = new Set();
+  }
+  if (!Array.isArray(STATE.factClientPremios)) {
+    STATE.factClientPremios = [];
+  }
+
+  function normalizePremioTextKey(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .trim();
+  }
+
+  function extractPremioDocKeysLocal(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (!digits || /^0+$/.test(digits)) return [];
+    const out = new Set([digits]);
+    const noZeros = digits.replace(/^0+/, '');
+    if (noZeros.length >= 6) out.add(noZeros);
+    if (digits.length === 11 && /^(20|23|24|27|30|33|34)/.test(digits)) {
+      const mid = digits.slice(2, 10);
+      out.add(mid);
+      const midNoZeros = mid.replace(/^0+/, '');
+      if (midNoZeros.length >= 6) out.add(midNoZeros);
+    }
+    return Array.from(out);
+  }
+
+  function isRegisteredFactClient(cli) {
+    if (!cli || typeof cli !== 'object') return false;
+    if (STATE.factIsOccasionalClient) return false;
+    if (Number(cli.bajaLogica ?? cli.bl ?? 0) === 1 || cli.activo === false) return false;
+    const cod = String(cli.codigo ?? cli.co ?? '').trim();
+    if (!cod || cod === '1' || cod === '2') return false;
+    const nom = String(cli.nombre ?? cli.no ?? '').trim().toUpperCase();
+    if (!nom || nom === 'CONSUMIDOR FINAL' || nom === 'CLIENTE OCASIONAL') return false;
+    const docKeys = extractPremioDocKeysLocal(cli.nroDoc || cli.cuit || cli.dni || cli.nd || '');
+    return docKeys.length > 0;
+  }
+
+  function isCigarrillosArticleOrItem(itemOrArt) {
+    if (!itemOrArt || typeof itemOrArt !== 'object') return false;
+    const art =
+      itemOrArt.artId !== undefined
+        ? (STATE.articulos || []).find((a) => Number(a.id) === Number(itemOrArt.artId)) || null
+        : itemOrArt;
+    const rId = Number(art?.r ?? art?.rId ?? itemOrArt?.rId ?? 0);
+    let rubroName = '';
+    if (rId > 0) {
+      const rObj =
+        (STATE.rubrosMap && STATE.rubrosMap.get(rId)) ||
+        (Array.isArray(STATE.rubros) ? STATE.rubros.find((r) => Number(r.id) === rId) : null);
+      rubroName = normalizePremioTextKey(rObj?.nombre || rObj?.n || '');
+    }
+    if (!rubroName && (art?.rubroNombre || art?.rubro)) {
+      rubroName = normalizePremioTextKey(art.rubroNombre || art.rubro || '');
+    }
+    if (
+      rubroName.includes('CIGARRILL') ||
+      rubroName.includes('TABACO') ||
+      rubroName.includes('TABACALERA') ||
+      /\bCIGARROS?\b/.test(rubroName)
+    ) {
+      return true;
+    }
+    const cpId = Number(art?.cp ?? 0);
+    if (cpId > 0 && Array.isArray(STATE.configuracionesPrecios)) {
+      const cpObj = STATE.configuracionesPrecios.find((cp) => Number(cp.id) === cpId);
+      const cpName = normalizePremioTextKey(cpObj?.nombre || '');
+      if (cpName.includes('CIGARRILL') || cpName.includes('TABACO')) {
+        return true;
+      }
+    }
+    const artName = normalizePremioTextKey(art?.n || itemOrArt?.nombre || '');
+    if (artName.includes('CIGARRILL') || /\bTABACOS?\b/.test(artName)) {
+      return true;
+    }
+    return false;
+  }
+
+  function syncActivePremioDiscountOnFactItems() {
+    const activePremio = STATE.factActivePremio;
+    if (!activePremio || activePremio.tipo !== 'descuento_pct') return;
+    const pct = Math.min(100, Math.max(0, round2(Number(activePremio.valor) || 0)));
+    if (pct <= 0) return;
+    const dtoPjeEl = document.getElementById('fact-dto-pje');
+    if (dtoPjeEl && parseFloat(dtoPjeEl.value || '0') < 0 && STATE.factPremioClearedGlobalDto !== true) {
+      dtoPjeEl.value = '0.00';
+      STATE.factPremioClearedGlobalDto = true;
+    }
+    (STATE.factItems || []).forEach((it) => {
+      if (!it || it.isPremioCatalogo) return;
+      if (isCigarrillosArticleOrItem(it)) {
+        if (it.premioDescApplied) {
+          it.descPct = Number(it.prevDescPctBeforePremio) || 0;
+          delete it.premioDescApplied;
+          delete it.prevDescPctBeforePremio;
+        }
+        return;
+      }
+      if (!it.premioDescApplied && !it.ofertaAutoApplied) {
+        it.prevDescPctBeforePremio = Number(it.descPct) || 0;
+      }
+      if (!it.ofertaAutoApplied || pct >= (Number(it.descPct) || 0)) {
+        it.descPct = pct;
+        it.premioDescApplied = true;
+      }
+    });
+  }
+
+  function formatPremioOptionLabel(p) {
+    const expIso = String(p?.expiresAt || '').slice(0, 10);
+    const expParts = expIso.split('-');
+    const vtoShort = expParts.length === 3 ? ` · vto. ${expParts[2]}/${expParts[1]}` : '';
+    return `${p.codigo} · ${p.premioNombre || 'Premio'}${vtoShort}`;
+  }
+
+  function renderFactPremioDropdownUI(isLoading = false) {
+    const sel = document.getElementById('fact-premio-codigo');
+    const btnApply = document.getElementById('btn-fact-apply-premio');
+    const btnClear = document.getElementById('btn-fact-clear-premio');
+    if (!sel) return;
+
+    const active = STATE.factActivePremio;
+    if (active && active.codigo) {
+      sel.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.value = active.codigo;
+      opt.textContent = `${active.codigo} · ${active.premioNombre || 'Premio aplicado'}`;
+      opt.selected = true;
+      sel.appendChild(opt);
+      sel.disabled = true;
+      if (btnApply) {
+        btnApply.hidden = true;
+        btnApply.disabled = true;
+      }
+      if (btnClear) btnClear.hidden = false;
+      return;
+    }
+
+    if (isLoading) {
+      sel.innerHTML = '<option value="">Verificando premios...</option>';
+      sel.disabled = true;
+      if (btnApply) {
+        btnApply.hidden = false;
+        btnApply.disabled = true;
+      }
+      if (btnClear) btnClear.hidden = true;
+      return;
+    }
+
+    const list = (Array.isArray(STATE.factClientPremios) ? STATE.factClientPremios : []).filter(
+      (p) =>
+        p &&
+        p.codigo &&
+        p.tipo !== 'orden_compra' &&
+        !STATE.factRedeemedPremioCodes.has(String(p.codigo).toUpperCase())
+    );
+
+    sel.innerHTML = '';
+    if (list.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Sin premios vigentes';
+      sel.appendChild(opt);
+      sel.disabled = true;
+      if (btnApply) {
+        btnApply.hidden = false;
+        btnApply.disabled = true;
+      }
+      if (btnClear) btnClear.hidden = true;
+      return;
+    }
+
+    list.forEach((p, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(p.codigo).toUpperCase();
+      opt.textContent = formatPremioOptionLabel(p);
+      if (idx === 0) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.disabled = false;
+    if (btnApply) {
+      btnApply.hidden = false;
+      btnApply.disabled = false;
+    }
+    if (btnClear) btnClear.hidden = true;
+  }
+
+  function resetFactPremiosForUnregisteredClient() {
+    factPremioFetchSeq += 1;
+    if (STATE.factActivePremio) {
+      clearFactPremioCode({ silent: true, skipDropdownRestore: true });
+    }
+    STATE.factClientPremios = [];
+    renderFactPremioDropdownUI(false);
+  }
+
+  async function loadClientPremiosForInvoice(cli) {
+    const reqSeq = ++factPremioFetchSeq;
+    if (!isRegisteredFactClient(cli)) {
+      if (STATE.factActivePremio) {
+        clearFactPremioCode({ silent: true, skipDropdownRestore: true });
+      }
+      STATE.factClientPremios = [];
+      renderFactPremioDropdownUI(false);
+      return;
+    }
+
+    const cliDocKeys = extractPremioDocKeysLocal(cli.nroDoc || cli.cuit || cli.dni || '');
+    if (STATE.factActivePremio) {
+      const activeKeys = extractPremioDocKeysLocal(STATE.factActivePremio.clienteDni || '');
+      const sameClient =
+        (Number(STATE.factActivePremio.clienteId) > 1 &&
+          Number(STATE.factActivePremio.clienteId) === Number(cli.id)) ||
+        (cliDocKeys.length > 0 && cliDocKeys.some((k) => activeKeys.includes(k)));
+      if (!sameClient) {
+        clearFactPremioCode({ silent: true, skipDropdownRestore: true });
+      }
+    }
+
+    STATE.factClientPremios = [];
+    if (!STATE.factActivePremio) {
+      renderFactPremioDropdownUI(true);
+    }
+
+    try {
+      const qs = new URLSearchParams({
+        action: 'client_prizes',
+        clienteId: String(cli.id || ''),
+        clienteCodigo: String(cli.codigo || ''),
+        clienteDni: String(cli.nroDoc || cli.cuit || cli.dni || '')
+      });
+      const res = await fetch(`api/juegos.php?${qs.toString()}`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({ ok: false }));
+      if (reqSeq !== factPremioFetchSeq) return;
+      const premios = Array.isArray(data?.premios)
+        ? data.premios.filter(
+            (p) =>
+              p &&
+              p.codigo &&
+              p.estado === 'PENDIENTE' &&
+              p.tipo !== 'orden_compra' &&
+              !STATE.factRedeemedPremioCodes.has(String(p.codigo).toUpperCase())
+          )
+        : [];
+      STATE.factClientPremios = premios;
+      renderFactPremioDropdownUI(false);
+    } catch (_err) {
+      if (reqSeq !== factPremioFetchSeq) return;
+      STATE.factClientPremios = [];
+      renderFactPremioDropdownUI(false);
+    }
+  }
+
   function showFactPremioFeedback(msg, isError) {
     const alertEl = document.getElementById('fact-alert-msg');
     if (!alertEl) return;
@@ -16495,13 +16811,20 @@ function initApp() {
     alertEl.hidden = false;
   }
 
-  function clearFactPremioCode() {
+  function clearFactPremioCode(opts = {}) {
     const prev = STATE.factActivePremio;
+    STATE.factActivePremio = null;
+    STATE.factPremioClearedGlobalDto = false;
     if (prev) {
       if (prev.tipo === 'descuento_pct') {
-        const dtoPjeEl = document.getElementById('fact-dto-pje');
-        if (dtoPjeEl) dtoPjeEl.value = '0.00';
-      } else if (prev.tipo === 'orden_compra' || prev.tipo === 'premio_catalogo') {
+        (STATE.factItems || []).forEach((it) => {
+          if (it && it.premioDescApplied) {
+            it.descPct = Number(it.prevDescPctBeforePremio) || 0;
+            delete it.premioDescApplied;
+            delete it.prevDescPctBeforePremio;
+          }
+        });
+      } else if (prev.tipo === 'premio_catalogo') {
         STATE.factItems = STATE.factItems.filter((it) => it.premioCodigo !== prev.codigo);
       }
       const obsEl = document.getElementById('fact-observacion-txt');
@@ -16509,31 +16832,42 @@ function initApp() {
         obsEl.value = obsEl.value.replace(new RegExp(`\\s*\\[Premio ${prev.codigo}[^\\]]*\\]`, 'g'), '').trim();
       }
     }
-    STATE.factActivePremio = null;
-    const premioInp = document.getElementById('fact-premio-codigo');
-    const btnApply = document.getElementById('btn-fact-apply-premio');
-    const btnClear = document.getElementById('btn-fact-clear-premio');
-    if (premioInp) {
-      premioInp.value = '';
-      premioInp.readOnly = false;
+    if (!opts.skipDropdownRestore) {
+      renderFactPremioDropdownUI(false);
     }
-    if (btnApply) btnApply.hidden = false;
-    if (btnClear) btnClear.hidden = true;
     renderFactItemsAndTotals();
     updateInvoiceTotalsDOM();
   }
 
   async function applyFactPremioCode(rawCode) {
-    const code = String(rawCode || document.getElementById('fact-premio-codigo')?.value || '')
+    const selEl = document.getElementById('fact-premio-codigo');
+    const code = String(rawCode || selEl?.value || '')
       .trim()
       .toUpperCase();
     if (!code) {
-      showFactPremioFeedback('Ingresá un código de premio (ej. SL-0001).', true);
+      showFactPremioFeedback('Seleccioná un premio vigente del cliente registrado.', true);
+      return;
+    }
+    if (STATE.factRedeemedPremioCodes.has(code)) {
+      showFactPremioFeedback(`El premio ${code} ya fue otorgado.`, true);
+      STATE.factClientPremios = (STATE.factClientPremios || []).filter(
+        (p) => String(p.codigo).toUpperCase() !== code
+      );
+      renderFactPremioDropdownUI(false);
       return;
     }
 
+    let activeCli = getActiveFactClientObj();
+    const hasRegClient = isRegisteredFactClient(activeCli);
+
     try {
-      const res = await fetch(`api/juegos.php?action=lookup_code&codigo=${encodeURIComponent(code)}`, {
+      const qs = new URLSearchParams({ action: 'lookup_code', codigo: code });
+      if (hasRegClient && activeCli) {
+        qs.set('clienteId', String(activeCli.id || ''));
+        qs.set('clienteCodigo', String(activeCli.codigo || ''));
+        qs.set('clienteDni', String(activeCli.nroDoc || activeCli.cuit || ''));
+      }
+      const res = await fetch(`api/juegos.php?${qs.toString()}`, {
         cache: 'no-store'
       });
       const data = await res.json().catch(() => ({ ok: false, message: 'Respuesta inválida.' }));
@@ -16542,36 +16876,44 @@ function initApp() {
         return;
       }
 
-      if (STATE.factActivePremio) {
-        clearFactPremioCode();
+      const rec = data.record;
+      if (rec.tipo === 'orden_compra') {
+        showFactPremioFeedback('El tipo de premio Orden de Compra ya no está habilitado.', true);
+        return;
       }
 
-      const rec = data.record;
+      // Si estaba en Consumidor Final y se escaneó el código de un cliente registrado, cargar automáticamente al cliente dueño del premio
+      if (!hasRegClient) {
+        const prizeKeys = extractPremioDocKeysLocal(rec.clienteDni || '');
+        const ownerCli = (STATE.clientes || []).find((c) => {
+          if (!isRegisteredFactClient(c)) return false;
+          if (Number(rec.clienteId) > 1 && Number(c.id) === Number(rec.clienteId)) return true;
+          const cKeys = extractPremioDocKeysLocal(c.nroDoc || c.cuit || c.dni || '');
+          return prizeKeys.length > 0 && cKeys.some((k) => prizeKeys.includes(k));
+        });
+        if (!ownerCli) {
+          showFactPremioFeedback(
+            `Seleccioná primero en el Facturador al cliente registrado titular del premio (${rec.clienteNombre || `DNI ${rec.clienteDni}`}).`,
+            true
+          );
+          return;
+        }
+        selectClientForInvoice(ownerCli);
+        activeCli = ownerCli;
+      }
+
+      if (STATE.factActivePremio) {
+        clearFactPremioCode({ silent: true, skipDropdownRestore: true });
+      }
+
       STATE.factActivePremio = rec;
+      STATE.factPremioClearedGlobalDto = false;
 
       if (rec.tipo === 'descuento_pct') {
-        const pct = Math.min(100, Math.max(0, Number(rec.valor) || 0));
         const dtoPjeEl = document.getElementById('fact-dto-pje');
-        if (dtoPjeEl) {
-          dtoPjeEl.value = (-pct).toFixed(2);
+        if (dtoPjeEl && parseFloat(dtoPjeEl.value || '0') < 0) {
+          dtoPjeEl.value = '0.00';
         }
-        updateInvoiceTotalsDOM();
-      } else if (rec.tipo === 'orden_compra') {
-        const monto = Math.max(0, round2(rec.valor || 0));
-        STATE.factItems.push({
-          uid: `premio_${rec.codigo}_${Date.now()}`,
-          artId: null,
-          codigo: rec.codigo,
-          nombre: `ORDEN DE COMPRA ${rec.codigo} · ${rec.premioNombre || ''}`.trim(),
-          cantidad: 1,
-          precioFinal: -monto,
-          descPct: 0,
-          ivaPct: 21,
-          stockActual: 999,
-          isGeneric: true,
-          isPremioVoucher: true,
-          premioCodigo: rec.codigo
-        });
         renderFactItemsAndTotals();
       } else if (rec.tipo === 'premio_catalogo') {
         const matchedArt =
@@ -16581,19 +16923,16 @@ function initApp() {
           (rec.articuloCodigo
             ? STATE.articulos.find((a) => String(a.c || '').trim() === String(rec.articuloCodigo).trim())
             : null);
-        const unitPrice = matchedArt
-          ? getArticleUnitPriceForActiveList(matchedArt)
-          : round2(rec.articuloPrecio || 0);
         STATE.factItems.push({
           uid: `premio_${rec.codigo}_${Date.now()}`,
           artId: matchedArt ? Number(matchedArt.id) : (rec.articuloId || null),
           codigo: matchedArt ? String(matchedArt.c || rec.codigo) : (rec.articuloCodigo || rec.codigo),
           nombre: `PREMIO ${rec.codigo} · ${matchedArt ? matchedArt.n : (rec.articuloNombre || rec.premioNombre)}`,
           cantidad: 1,
-          precioFinal: unitPrice,
-          descPct: 100,
+          precioFinal: 0,
+          descPct: 0,
           ivaPct: matchedArt ? Number(matchedArt.iva ?? 21) : 21,
-          stockActual: matchedArt ? Number(matchedArt.sf ?? 0) : 0,
+          stock: matchedArt ? Number(matchedArt.sf ?? 0) : 0,
           isPremioCatalogo: true,
           premioCodigo: rec.codigo
         });
@@ -16608,20 +16947,16 @@ function initApp() {
         }
       }
 
-      const premioInp = document.getElementById('fact-premio-codigo');
-      const btnApply = document.getElementById('btn-fact-apply-premio');
-      const btnClear = document.getElementById('btn-fact-clear-premio');
-      if (premioInp) {
-        premioInp.value = `${rec.codigo} · ${rec.premioNombre}`;
-        premioInp.readOnly = true;
-      }
-      if (btnApply) btnApply.hidden = true;
-      if (btnClear) btnClear.hidden = false;
+      renderFactPremioDropdownUI(false);
 
-      showFactPremioFeedback(`Premio ${rec.codigo} (${rec.premioNombre}) aplicado al comprobante.`, false);
+      const feedbackTxt =
+        rec.tipo === 'descuento_pct'
+          ? `Premio ${rec.codigo} (${Number(rec.valor) || 0}% de descuento en todos los artículos excepto Cigarrillos) aplicado.`
+          : `Premio ${rec.codigo} (${rec.articuloNombre || rec.premioNombre} a costo $ 0,00) cargado en el comprobante.`;
+      showFactPremioFeedback(feedbackTxt, false);
       focusFirstCodeInput();
     } catch (_err) {
-      showFactPremioFeedback('No se pudo validar el código de premio con el servidor.', true);
+      showFactPremioFeedback('No se pudo validar el premio con el servidor.', true);
     }
   }
 
@@ -25168,7 +25503,11 @@ function initApp() {
     }
 
     const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
-    if (STATE.factItems.length === 0 || importe <= 0) {
+    const hasZeroCostPremioOnly =
+      STATE.factItems.length > 0 &&
+      importe === 0 &&
+      STATE.factItems.some((it) => it && it.isPremioCatalogo);
+    if (STATE.factItems.length === 0 || (importe <= 0 && !hasZeroCostPremioOnly)) {
       if (alertEl) {
         alertEl.textContent = 'Ingresá al menos un artículo en la primera línea antes de confirmar la venta.';
         alertEl.hidden = false;
@@ -25208,7 +25547,10 @@ function initApp() {
     const clienteNombre = document.getElementById('pos-cliente-input')?.value.trim().toUpperCase() || 'CONSUMIDOR FINAL';
     const formaPagoPos = document.getElementById('pos-medio-pago')?.value || 'Contado';
     const pvCurrent = document.getElementById('pos-select-pv')?.value || cfg.pvFiscal;
-    const isInternoNow = pvCurrent === cfg.pvInterno || document.getElementById('pos-tipo-comp')?.value === 'Comprobante Interno';
+    const isInternoNow =
+      hasZeroCostPremioOnly ||
+      pvCurrent === cfg.pvInterno ||
+      document.getElementById('pos-tipo-comp')?.value === 'Comprobante Interno';
 
     const cajaBadge = document.getElementById('pos-pay-caja-badge');
     const fechaBadge = document.getElementById('pos-pay-fecha-badge');
@@ -26759,7 +27101,11 @@ function initApp() {
     const combElecPre = getSelectedPosPayCombElec();
     const affCalcSubmit = updateInvoiceTotalsDOM(method, combElecPre);
     const importe = round2(document.getElementById('pos-importe-input')?.value || 0);
-    if (STATE.factItems.length === 0 || importe <= 0) return;
+    const hasZeroCostPremioSubmit =
+      STATE.factItems.length > 0 &&
+      importe === 0 &&
+      STATE.factItems.some((it) => it && it.isPremioCatalogo);
+    if (STATE.factItems.length === 0 || (importe <= 0 && !hasZeroCostPremioSubmit)) return;
 
     if (method === 'ctacte' && !doesClientAllowCtaCte(getActiveFactClientObj())) {
       if (payAlert) {
@@ -27157,8 +27503,13 @@ function initApp() {
         saveCajasState();
         const pendingRedeemedPremio = STATE.factActivePremio ? { ...STATE.factActivePremio } : null;
         if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
-          saleRecord.premioCodigo = pendingRedeemedPremio.codigo;
+          const redeemedCodeUpper = String(pendingRedeemedPremio.codigo).trim().toUpperCase();
+          saleRecord.premioCodigo = redeemedCodeUpper;
           saleRecord.premioNombre = pendingRedeemedPremio.premioNombre || '';
+          STATE.factRedeemedPremioCodes.add(redeemedCodeUpper);
+          STATE.factClientPremios = (STATE.factClientPremios || []).filter(
+            (p) => String(p.codigo || '').toUpperCase() !== redeemedCodeUpper
+          );
         }
         renderCajaPosView();
         resetInvoiceToDefaults();
@@ -27170,7 +27521,9 @@ function initApp() {
             body: JSON.stringify({
               action: 'redeem_code',
               codigo: pendingRedeemedPremio.codigo,
-              comprobanteNumero: saleRecord.numero || ''
+              comprobanteNumero: saleRecord.numeroCompleto || '',
+              clienteId: selectedCliObj?.id || null,
+              clienteCodigo: selectedCliObj?.codigo || ''
             })
           }).catch(() => {});
         }
@@ -60133,7 +60486,7 @@ function initApp() {
       .forEach((o) => {
         const groupSet = new Set((o.artIds || []).map(Number));
         const matchingItems = STATE.factItems.filter(
-          (it) => !it.isGeneric && !lockedItemUids.has(it.uid) && groupSet.has(Number(it.artId))
+          (it) => !it.isGeneric && !it.isPremioCatalogo && !lockedItemUids.has(it.uid) && groupSet.has(Number(it.artId))
         );
         const sumQty = matchingItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
         const minCant = Math.max(2, Number(o.config?.pfgMinCant) || 5);
@@ -60158,9 +60511,9 @@ function initApp() {
         const artSet = new Set((o.artIds || []).map(Number));
 
         if (o.tipo === 'a_mas_b' && cfg.ambArtBId) {
-          const itemA = STATE.factItems.find((it) => !it.isGeneric && artSet.has(Number(it.artId)));
+          const itemA = STATE.factItems.find((it) => !it.isGeneric && !it.isPremioCatalogo && artSet.has(Number(it.artId)));
           const itemB = STATE.factItems.find(
-            (it) => !it.isGeneric && !lockedItemUids.has(it.uid) && Number(it.artId) === Number(cfg.ambArtBId)
+            (it) => !it.isGeneric && !it.isPremioCatalogo && !lockedItemUids.has(it.uid) && Number(it.artId) === Number(cfg.ambArtBId)
           );
           const reqA = Math.max(1, Number(cfg.ambCantA) || 1);
           const bonifB = Math.max(1, Number(cfg.ambCantB) || 1);
@@ -60181,7 +60534,7 @@ function initApp() {
         }
 
         STATE.factItems.forEach((it) => {
-          if (it.isGeneric || lockedItemUids.has(it.uid) || !artSet.has(Number(it.artId))) return;
+          if (it.isGeneric || it.isPremioCatalogo || lockedItemUids.has(it.uid) || !artSet.has(Number(it.artId))) return;
           const qty = Number(it.cantidad) || 0;
 
           if (o.tipo === 'a_por_b') {
@@ -60360,7 +60713,13 @@ function initApp() {
 
   window.isPosItemExcludedFromAfinidad = function isPosItemExcludedFromAfinidad(item) {
     if (!item) return false;
-    if (item.ofertaAutoApplied || Number(item.ofertaId || 0) > 0 || item.precioBaseSinOferta !== undefined) {
+    if (
+      item.isPremioCatalogo ||
+      item.premioDescApplied ||
+      item.ofertaAutoApplied ||
+      Number(item.ofertaId || 0) > 0 ||
+      item.precioBaseSinOferta !== undefined
+    ) {
       return true;
     }
     const artId = Number(item.artId || 0);
@@ -61252,6 +61611,84 @@ function initApp() {
     }
   } catch {}
 
+  function applyFreshServerSessionUser(srvUser) {
+    if (!srvUser || !srvUser.username) return;
+    if (Array.isArray(srvUser.tenantAllowedModules) && srvUser.tenantAllowedModules.length > 0) {
+      ACTIVE_BRAND.enabledModules = [...srvUser.tenantAllowedModules];
+      if (window.__ERP_TENANT_BOOT__) {
+        window.__ERP_TENANT_BOOT__.enabledModules = [...srvUser.tenantAllowedModules];
+      }
+    }
+    const srvKey = String(srvUser.username || '').trim().toLowerCase();
+    const curKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+    if (!curKey || curKey !== srvKey) return;
+    const nextMods =
+      srvKey === PRIMARY_ADMIN_USER
+        ? [...DEFAULT_MODULE_KEYS]
+        : expandUserModulesWithDefaults(
+            Array.isArray(srvUser.modules) ? srvUser.modules : STATE.currentUser.modules
+          );
+    const nextRole = normalizeErpUserRole(srvUser.role || STATE.currentUser.role, srvKey);
+    saveCustomUserOverride(srvKey, {
+      username: srvUser.username || STATE.currentUser.username,
+      name: srvUser.name || STATE.currentUser.name,
+      vendedor: srvUser.vendedor || STATE.currentUser.vendedor,
+      role: nextRole,
+      branch: srvUser.branch || STATE.currentUser.branch,
+      whatsapp: srvUser.whatsapp !== undefined ? srvUser.whatsapp : (STATE.currentUser.whatsapp || ''),
+      avatar: srvUser.avatar !== undefined ? srvUser.avatar : (STATE.currentUser.avatar || ''),
+      modules: nextMods,
+      cajaAbierta: srvUser.cajaAbierta !== undefined ? srvUser.cajaAbierta : (STATE.currentUser.cajaAbierta ?? null),
+      cajaAbiertaAt: srvUser.cajaAbiertaAt !== undefined ? srvUser.cajaAbiertaAt : (STATE.currentUser.cajaAbiertaAt ?? null)
+    });
+    STATE.currentUser = Object.assign({}, STATE.currentUser, {
+      username: srvUser.username || STATE.currentUser.username,
+      name: srvUser.name || STATE.currentUser.name,
+      vendedor: srvUser.vendedor || STATE.currentUser.vendedor,
+      role: nextRole,
+      branch: srvUser.branch || STATE.currentUser.branch,
+      whatsapp: srvUser.whatsapp !== undefined ? srvUser.whatsapp : (STATE.currentUser.whatsapp || ''),
+      avatar: srvUser.avatar !== undefined ? srvUser.avatar : (STATE.currentUser.avatar || ''),
+      modules: nextMods,
+      cajaAbierta: srvUser.cajaAbierta !== undefined ? srvUser.cajaAbierta : (STATE.currentUser.cajaAbierta ?? null),
+      cajaAbiertaAt: srvUser.cajaAbiertaAt !== undefined ? srvUser.cajaAbiertaAt : (STATE.currentUser.cajaAbiertaAt ?? null)
+    });
+    savePersistedAdminSession(STATE.currentUser);
+    updateTopbarUserDisplay(STATE.currentUser);
+    applyUserAllowedModules(STATE.currentUser);
+  }
+
+  let lastSessionPermSyncAt = 0;
+  let sessionPermSyncInFlight = false;
+  function refreshCurrentUserSessionPermissions(force = false) {
+    if (!STATE.currentUser || !STATE.currentUser.username) return;
+    const now = Date.now();
+    if (!force && (sessionPermSyncInFlight || now - lastSessionPermSyncAt < 25000)) return;
+    sessionPermSyncInFlight = true;
+    lastSessionPermSyncAt = now;
+    fetch(`api/auth.php?t=${now}`, { method: 'GET', cache: 'no-store' })
+      .then((r) => r.json().catch(() => null))
+      .then((srvData) => {
+        if (srvData && srvData.sessionReplaced) {
+          handleForcedSingleSessionLogout(srvData.message);
+          return;
+        }
+        if (srvData && srvData.ok && srvData.user) {
+          applyFreshServerSessionUser(srvData.user);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        sessionPermSyncInFlight = false;
+      });
+  }
+  window.__MS_REFRESH_SESSION_PERMISSIONS__ = refreshCurrentUserSessionPermissions;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && STATE.currentUser) {
+      refreshCurrentUserSessionPermissions(false);
+    }
+  });
+
   let restoredFromSessionStorage = false;
   const savedSession = getPersistedAdminSessionRaw();
   if (savedSession) {
@@ -61260,12 +61697,17 @@ function initApp() {
       if (parsed && parsed.username) {
         restoredFromSessionStorage = true;
         showDashboard(parsed, { isFreshLogin: false });
-        // Re-sincronizar sesión en PHP silenciosamente y validar sesión única activa
-        fetch('api/auth.php', { method: 'GET', cache: 'no-store' })
+        // Re-sincronizar sesión, permisos actualizados y validar sesión única activa
+        fetch(`api/auth.php?t=${Date.now()}`, { method: 'GET', cache: 'no-store' })
           .then((r) => r.json().catch(() => null))
           .then((srvData) => {
             if (srvData && srvData.sessionReplaced) {
               handleForcedSingleSessionLogout(srvData.message);
+              return;
+            }
+            if (srvData && srvData.ok && srvData.user) {
+              lastSessionPermSyncAt = Date.now();
+              applyFreshServerSessionUser(srvData.user);
               return;
             }
             if (!srvData || !srvData.ok) {
@@ -61282,6 +61724,11 @@ function initApp() {
                 .then((restData) => {
                   if (restData && restData.sessionReplaced) {
                     handleForcedSingleSessionLogout(restData.message);
+                    return;
+                  }
+                  if (restData && restData.ok && restData.user) {
+                    lastSessionPermSyncAt = Date.now();
+                    applyFreshServerSessionUser(restData.user);
                   }
                 })
                 .catch(() => {});

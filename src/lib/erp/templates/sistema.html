@@ -1854,18 +1854,17 @@
 
               <div class="fact-field-row">
                 <label for="fact-premio-codigo" class="fact-lbl">Premio</label>
-                <div style="display:flex; gap:0.35rem; align-items:center; width:100%;">
-                  <input
-                    type="text"
+                <div style="display:flex; gap:0.35rem; align-items:center; width:100%; min-width:0;">
+                  <select
                     id="fact-premio-codigo"
                     name="premio_codigo"
-                    class="form-input fact-control uppercase-input"
-                    placeholder="SL-0001"
-                    maxlength="24"
-                    autocomplete="off"
-                    style="flex:1; min-width:0;"
+                    class="form-select fact-control"
+                    disabled
+                    style="flex:1; min-width:0; height:34px;"
                   >
-                  <button type="button" id="btn-fact-apply-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.65rem; white-space:nowrap;">Aplicar</button>
+                    <option value="">Sin premios vigentes</option>
+                  </select>
+                  <button type="button" id="btn-fact-apply-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.65rem; white-space:nowrap;" disabled>Aplicar</button>
                   <button type="button" id="btn-fact-clear-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.55rem;" hidden title="Quitar premio aplicado">✕</button>
                 </div>
               </div>

@@ -413,16 +413,14 @@
 
   function tipoLabel(tipo) {
     if (tipo === 'descuento_pct') return '% Descuento';
-    if (tipo === 'orden_compra') return 'Orden de Compra';
     if (tipo === 'premio_catalogo') return 'Catálogo de Premios';
     return 'Siga Participando';
   }
 
   function premioTipoOrder(tipo) {
     if (tipo === 'descuento_pct') return 0;
-    if (tipo === 'orden_compra') return 1;
-    if (tipo === 'premio_catalogo') return 2;
-    return 3;
+    if (tipo === 'premio_catalogo') return 1;
+    return 2;
   }
 
   function sortPremiosByTipo(list) {
@@ -430,7 +428,7 @@
       var oa = premioTipoOrder(a && a.tipo);
       var ob = premioTipoOrder(b && b.tipo);
       if (oa !== ob) return oa - ob;
-      if (a && b && (a.tipo === 'descuento_pct' || a.tipo === 'orden_compra')) {
+      if (a && b && a.tipo === 'descuento_pct') {
         var va = Number(a.valor) || 0;
         var vb = Number(b.valor) || 0;
         if (va !== vb) return vb - va;
@@ -928,7 +926,7 @@
                 : 'background:rgba(148,163,184,0.18);color:var(--text-muted);';
           var webBadge = c.clienteRegistradoWeb
             ? '<span class="badge" style="background:rgba(22,163,74,0.14);color:#15803d;">Registrado</span>'
-            : '<span class="badge" style="background:rgba(245,158,11,0.16);color:#b45309;">Pend. Web</span>';
+            : '<span class="badge" style="background:rgba(245,158,11,0.16);color:#b45309;">Pend. Registro</span>';
           return (
             '<tr>' +
               '<td><strong style="font-family:monospace;">' + esc(c.codigo) + '</strong></td>' +
@@ -1003,7 +1001,7 @@
             '<th>Juego</th>' +
             '<th>Premio</th>' +
             '<th>DNI / Cliente</th>' +
-            '<th>Web</th>' +
+            '<th>Registro</th>' +
             '<th>Emitido / Vence</th>' +
             '<th>Estado</th>' +
             '<th>Comprobante</th>' +
@@ -1098,7 +1096,6 @@
               (isEditingSiga
                 ? '<option value="siga_participando" selected>Siga Participando (Automático)</option>'
                 : '<option value="descuento_pct"' + (p.tipo === 'descuento_pct' ? ' selected' : '') + '>% de Descuento</option>' +
-                  '<option value="orden_compra"' + (p.tipo === 'orden_compra' ? ' selected' : '') + '>Orden de Compra ($)</option>' +
                   '<option value="premio_catalogo"' + (p.tipo === 'premio_catalogo' ? ' selected' : '') + '>Premio del Catálogo de Canjes</option>') +
             '</select>' +
           '</div>' +
@@ -1135,8 +1132,8 @@
 
         '<div id="jg-pm-val-wrap" class="jg-pm-row" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"' + (isEditingSiga ? ' hidden' : '') + '>' +
           '<div id="jg-pm-valor-col">' +
-            '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">' + (p.tipo === 'orden_compra' ? 'Importe ($)' : 'Porcentaje (%)') + '</label>' +
-            '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;text-align:right;">' +
+            '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">Porcentaje (%)</label>' +
+            '<input type="number" id="jg-pm-valor" class="form-input" min="0" max="100" step="0.01" value="' + esc(p.valor) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-qty-col">' +
             '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty" title="Cantidad en ciclo (máx. ' + esc(fmtInt(maxAllowedCycle)) + ')">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
@@ -1187,7 +1184,6 @@
       var t = tipoSel ? tipoSel.value : p.tipo;
       var v = valInp ? valInp.value : p.valor;
       if (t === 'descuento_pct') return (v || '0') + '%';
-      if (t === 'orden_compra') return '$ ' + fmtInt(Number(v) || 0);
       if (t === 'premio_catalogo') return '🎁';
       return '🍀';
     }
@@ -1257,8 +1253,7 @@
       if (nombreInp) nombreInp.required = !isBulk;
       valWrap.hidden = t === 'siga_participando';
       valCol.hidden = (t === 'premio_catalogo' || t === 'siga_participando');
-      if (t === 'descuento_pct') valLbl.textContent = 'Porcentaje (%)';
-      else if (t === 'orden_compra') valLbl.textContent = 'Importe ($)';
+      valLbl.textContent = 'Porcentaje (%)';
       if (t === 'siga_participando' && !nombreInp.value.trim()) {
         nombreInp.value = 'Siga Participando';
       }
@@ -1435,7 +1430,7 @@
         id: p.id || '',
         nombre: nombreInp.value.trim(),
         tipo: t,
-        valor: t === 'descuento_pct' || t === 'orden_compra' ? Number(valInp.value) || 0 : 0,
+        valor: t === 'descuento_pct' ? Number(valInp.value) || 0 : 0,
         articuloId: t === 'premio_catalogo' && selectedArt ? Number(selectedArt.id) : null,
         articuloCodigo: t === 'premio_catalogo' && selectedArt ? String(selectedArt.c || '') : '',
         articuloNombre: t === 'premio_catalogo' && selectedArt ? String(selectedArt.n || '') : '',
