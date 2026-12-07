@@ -64513,7 +64513,10 @@ function initApp() {
     };
   }
 
+  let _fondosMutationEpoch = 0;
+
   function saveFondosState(syncServer = true) {
+    if (syncServer) _fondosMutationEpoch++;
     const payloadDb = getFondosPayloadDb();
     try {
       localStorage.setItem(FONDOS_STORAGE_KEY, JSON.stringify(payloadDb));
@@ -64561,6 +64564,7 @@ function initApp() {
     };
 
     const task = (async () => {
+      const startEpoch = _fondosMutationEpoch;
       try {
         const res = await fetch(`api/ventas.php?action=fondos&_t=${Date.now()}`, {
           cache: 'no-store',
@@ -64571,86 +64575,49 @@ function initApp() {
           return false;
         }
         const data = await res.json();
+        // Si hubo un guardado/eliminación local mientras esta lectura estaba en vuelo, no pisar con estado viejo
+        if (startEpoch !== _fondosMutationEpoch) {
+          return false;
+        }
         if (data && data.fondosDb && typeof data.fondosDb === 'object') {
           const srv = data.fondosDb;
+          // El servidor es la Fuente Única de Verdad: reemplazar listas completas para evitar resucitar OPs/gastos/movimientos eliminados desde localStorage
           if (typeof srv.saldoInicialCaja === 'number') {
             FONDOS_STATE.saldoInicialCaja = roundMoney(srv.saldoInicialCaja);
           }
-          if (Array.isArray(srv.movimientosCaja) && srv.movimientosCaja.length > 0) {
-            const localMap = new Map((FONDOS_STATE.movimientosCaja || []).map((m) => [m.cierreRefKey || m.id, m]));
-            srv.movimientosCaja.forEach((m) => {
-              if (m && (m.cierreRefKey || m.id)) localMap.set(m.cierreRefKey || m.id, m);
-            });
-            FONDOS_STATE.movimientosCaja = Array.from(localMap.values());
+          if (Array.isArray(srv.movimientosCaja)) {
+            FONDOS_STATE.movimientosCaja = [...srv.movimientosCaja];
           }
-          if (Array.isArray(srv.controlesCaja) && srv.controlesCaja.length > 0) {
-            const localCtrl = new Map((FONDOS_STATE.controlesCaja || []).map((c) => [c.id, c]));
-            srv.controlesCaja.forEach((c) => {
-              if (c && c.id) localCtrl.set(c.id, c);
-            });
-            FONDOS_STATE.controlesCaja = Array.from(localCtrl.values());
+          if (Array.isArray(srv.controlesCaja)) {
+            FONDOS_STATE.controlesCaja = [...srv.controlesCaja];
           }
           const removedSrvDemoIds = new Set();
-          if (Array.isArray(srv.cuentasBancarias) && srv.cuentasBancarias.length > 0) {
+          if (Array.isArray(srv.cuentasBancarias)) {
             srv.cuentasBancarias.forEach((c) => {
               if (isRemovedDemoBankAccount(c) && c.id) removedSrvDemoIds.add(String(c.id));
             });
-            const srvNormalized = normalizeFondosCuentas(srv.cuentasBancarias);
-            const localCtasMap = new Map((FONDOS_STATE.cuentasBancarias || []).map((c) => [c.id, c]));
-            srvNormalized.forEach((c) => {
-              if (c && c.id) localCtasMap.set(c.id, c);
-            });
-            FONDOS_STATE.cuentasBancarias = Array.from(localCtasMap.values());
+            FONDOS_STATE.cuentasBancarias = normalizeFondosCuentas(srv.cuentasBancarias);
           }
-          if (Array.isArray(srv.movimientosBancarios) && srv.movimientosBancarios.length > 0) {
-            const filteredSrvMovs = removedSrvDemoIds.size
+          if (Array.isArray(srv.movimientosBancarios)) {
+            FONDOS_STATE.movimientosBancarios = removedSrvDemoIds.size
               ? srv.movimientosBancarios.filter((m) => m && !removedSrvDemoIds.has(String(m.cuentaId || '')))
-              : srv.movimientosBancarios;
-            const localMovMap = new Map((FONDOS_STATE.movimientosBancarios || []).map((m) => [m.cierreRefKey || m.id, m]));
-            filteredSrvMovs.forEach((m) => {
-              if (m && (m.cierreRefKey || m.id)) localMovMap.set(m.cierreRefKey || m.id, m);
-            });
-            FONDOS_STATE.movimientosBancarios = Array.from(localMovMap.values());
+              : [...srv.movimientosBancarios];
           }
-          if (Array.isArray(srv.echeqs) && srv.echeqs.length > 0) {
-            const filteredEcheqs = removedSrvDemoIds.size
+          if (Array.isArray(srv.echeqs)) {
+            FONDOS_STATE.echeqs = removedSrvDemoIds.size
               ? srv.echeqs.filter((e) => e && !removedSrvDemoIds.has(String(e.cuentaId || '')))
-              : srv.echeqs;
-            const localEqMap = new Map((FONDOS_STATE.echeqs || []).map((e) => [e.id, e]));
-            filteredEcheqs.forEach((e) => {
-              if (e && e.id) localEqMap.set(e.id, e);
-            });
-            FONDOS_STATE.echeqs = Array.from(localEqMap.values());
+              : [...srv.echeqs];
           }
-          if (Array.isArray(srv.conciliacionesBancarias) && srv.conciliacionesBancarias.length > 0) {
-            const filteredConc = removedSrvDemoIds.size
+          if (Array.isArray(srv.conciliacionesBancarias)) {
+            FONDOS_STATE.conciliacionesBancarias = removedSrvDemoIds.size
               ? srv.conciliacionesBancarias.filter((k) => k && !removedSrvDemoIds.has(String(k.cuentaId || '')))
-              : srv.conciliacionesBancarias;
-            const localConcMap = new Map((FONDOS_STATE.conciliacionesBancarias || []).map((k) => [k.id, k]));
-            filteredConc.forEach((k) => {
-              if (k && k.id) localConcMap.set(k.id, k);
-            });
-            FONDOS_STATE.conciliacionesBancarias = Array.from(localConcMap.values());
+              : [...srv.conciliacionesBancarias];
           }
           if (Array.isArray(srv.categoriasGastos) && srv.categoriasGastos.length > 0) {
-            const localCatMap = new Map((FONDOS_STATE.categoriasGastos || []).map((c) => [c.id, c]));
-            srv.categoriasGastos.forEach((c) => {
-              if (c && c.id) localCatMap.set(c.id, c);
-            });
-            FONDOS_STATE.categoriasGastos = Array.from(localCatMap.values());
+            FONDOS_STATE.categoriasGastos = [...srv.categoriasGastos];
           }
           if (Array.isArray(srv.ordenesPago)) {
-            const opKey = (o) => String(o?.id || o?.numero || '').trim();
-            const mergedOps = new Map();
-            (FONDOS_STATE.ordenesPago || []).forEach((o) => {
-              const k = opKey(o);
-              if (k) mergedOps.set(k, o);
-            });
-            srv.ordenesPago.forEach((o) => {
-              const k = opKey(o);
-              if (k) mergedOps.set(k, o);
-            });
-            FONDOS_STATE.ordenesPago = Array.from(mergedOps.values()).sort((a, b) => {
+            FONDOS_STATE.ordenesPago = [...srv.ordenesPago].sort((a, b) => {
               const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
               const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
               if (tb !== ta) return tb - ta;
@@ -68138,7 +68105,7 @@ function initApp() {
 
   let _reconcilingOpsIntoCtaCte = false;
   async function reconcileLocalOrdenesPagoIntoCtaCte() {
-    if (_reconcilingOpsIntoCtaCte) return;
+    if (_reconcilingOpsIntoCtaCte || !FONDOS_STATE.loadedFromServer) return;
     const ops = Array.isArray(FONDOS_STATE.ordenesPago) ? FONDOS_STATE.ordenesPago : [];
     const candidateOps = ops.filter(
       (o) => o && (o.tipoOrden === 'COMPRA_MERCADERIA' || o.tipoOrden === 'GASTO') && roundMoney(o.importe) > 0
@@ -68361,9 +68328,8 @@ function initApp() {
       fechaGastoInp.value = todayIso;
     }
 
-    // Poblar selector rápido de proveedores y reconciliar OPs previas en Cta. Cte.
-    loadClientesDatabase().then(async () => {
-      await reconcileLocalOrdenesPagoIntoCtaCte();
+    // Poblar selector rápido de proveedores (la reconciliación con Cta. Cte. corre únicamente tras sincronizar del servidor)
+    loadClientesDatabase().then(() => {
       const quickSel = document.getElementById('op-prov-quick-select');
       if (quickSel) {
         const provs = (Array.isArray(STATE.clientes) ? STATE.clientes : [])
