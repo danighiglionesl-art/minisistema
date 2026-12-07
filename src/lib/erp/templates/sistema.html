@@ -3348,14 +3348,14 @@
            MODAL: EDITAR FICHA DE GASTO IMPUTADO
            ================================================================ -->
       <dialog id="rg-edit-gasto-dialog" class="erp-dialog" aria-labelledby="rg-edit-gasto-title" style="max-width:680px; width:95%;">
-        <div class="erp-dialog-header" style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
-          <div style="display:flex; align-items:center; gap:0.65rem;">
+        <div class="dialog-header">
+          <div class="dialog-title-wrap">
             <img id="rg-edit-brand-logo" src="" alt="" style="width:28px; height:28px; object-fit:contain; border-radius:6px;" hidden>
-            <h3 id="rg-edit-gasto-title" style="margin:0;">Editar Ficha del Gasto</h3>
+            <h2 id="rg-edit-gasto-title">Editar Ficha del Gasto</h2>
           </div>
-          <button type="button" id="btn-close-rg-edit-gasto" class="btn-dialog-close" aria-label="Cerrar">✕</button>
+          <button type="button" id="btn-close-rg-edit-gasto" class="btn-icon-close" aria-label="Cerrar">✕</button>
         </div>
-        <form id="rg-edit-gasto-form" class="erp-dialog-body" novalidate>
+        <form id="rg-edit-gasto-form" class="dialog-body" novalidate>
           <input type="hidden" id="rg-edit-record-id" value="">
           <input type="hidden" id="rg-edit-record-source" value="">
           <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0.85rem;">
@@ -3440,31 +3440,29 @@
       <!-- ================================================================
            MODAL: ABM DE GASTOS (ALTA, BAJA Y MODIFICACIÓN DE CONCEPTOS DE GASTOS)
            ================================================================ -->
-      <dialog id="abm-gastos-dialog" class="erp-dialog" aria-labelledby="abm-gastos-dialog-title" style="max-width:680px; width:95%;">
-        <div class="erp-dialog-header">
-          <div>
-            <h3 id="abm-gastos-dialog-title" style="margin:0;">⚙️ ABM de Gastos · Rubros y Conceptos Operativos</h3>
-            <p style="margin:0.2rem 0 0; font-size:0.81rem; color:var(--text-secondary);">
-              Creá, editá o eliminá las categorías de gastos para imputar en Orden de Pago y analizar en Ganancia Neta.
-            </p>
+      <dialog id="abm-gastos-dialog" class="erp-dialog" aria-labelledby="abm-gastos-dialog-title" style="max-width:860px; width:96%;">
+        <div class="dialog-header">
+          <div class="dialog-title-wrap">
+            <img id="abm-gastos-brand-logo" src="" alt="" style="width:28px; height:28px; object-fit:contain; border-radius:6px;" hidden>
+            <h2 id="abm-gastos-dialog-title">ABM de Gastos · Rubros y Conceptos</h2>
           </div>
-          <button type="button" id="btn-close-abm-gastos" class="btn-dialog-close" aria-label="Cerrar ABM de Gastos">✕</button>
+          <button type="button" id="btn-close-abm-gastos" class="btn-icon-close" aria-label="Cerrar ABM de Gastos">✕</button>
         </div>
-        <div class="erp-dialog-body">
-          <form id="abm-gastos-form" class="filters-card" style="margin-bottom:1rem; padding:0.85rem;" novalidate>
+        <div class="dialog-body">
+          <form id="abm-gastos-form" class="filters-card" style="margin-bottom:1rem; padding:0.95rem 1rem;" novalidate>
             <input type="hidden" id="abm-gasto-edit-id" value="">
-            <div style="display:grid; grid-template-columns: 1.4fr 1.4fr auto; gap:0.65rem; align-items:flex-end;">
+            <div style="display:grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) auto; gap:0.75rem; align-items:end;">
               <div class="form-group" style="margin:0;">
                 <label for="abm-gasto-nombre" class="form-label">Nombre del Gasto / Concepto *</label>
-                <input type="text" id="abm-gasto-nombre" class="form-input" placeholder="Ej: Energía Eléctrica, Teléfonos, Alquileres, Sueldos..." required>
+                <input type="text" id="abm-gasto-nombre" class="form-input" style="height:40px;" placeholder="Ej: Energía Eléctrica, Teléfonos, Alquileres, Sueldos..." required>
               </div>
               <div class="form-group" style="margin:0;">
-                <label for="abm-gasto-desc" class="form-label">Descripción / Agrupador (Opcional)</label>
-                <input type="text" id="abm-gasto-desc" class="form-input" placeholder="Ej: Servicios Fijos, Personal, Impuestos...">
+                <label for="abm-gasto-desc" class="form-label">Descripción / Agrupador</label>
+                <input type="text" id="abm-gasto-desc" class="form-input" style="height:40px;" placeholder="Ej: Servicios Fijos, Personal, Impuestos...">
               </div>
-              <div style="display:flex; gap:0.4rem;">
-                <button type="submit" id="btn-abm-gasto-save" class="btn-primary" style="height:40px; width:auto; padding-inline:1rem;">
-                  💾 Guardar Gasto
+              <div style="display:flex; gap:0.5rem;">
+                <button type="submit" id="btn-abm-gasto-save" class="btn-primary" style="height:40px; width:auto; padding-inline:1.1rem; white-space:nowrap;">
+                  Guardar Gasto
                 </button>
                 <button type="button" id="btn-abm-gasto-cancel-edit" class="btn-secondary" style="height:40px; width:auto;" hidden>
                   Cancelar
@@ -3473,14 +3471,14 @@
             </div>
           </form>
 
-          <div class="table-wrapper" style="max-height:360px; overflow-y:auto;">
+          <div class="table-wrapper" style="max-height:380px; overflow-y:auto;">
             <table class="catalog-table">
               <thead>
                 <tr>
-                  <th scope="col">Código</th>
-                  <th scope="col">Concepto / Rubro de Gasto</th>
+                  <th scope="col">Rubro / Concepto</th>
                   <th scope="col">Descripción</th>
-                  <th scope="col" style="text-align:center; width:140px;">Acciones</th>
+                  <th scope="col" class="num-col" style="width:130px;">Acumulado</th>
+                  <th scope="col" style="text-align:center; width:170px;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="abm-gastos-tbody">
@@ -3491,6 +3489,37 @@
             </table>
           </div>
         </div>
+      </dialog>
+
+      <dialog id="abm-gasto-edit-dialog" class="erp-dialog" aria-labelledby="abm-gasto-edit-title" style="max-width:520px; width:94%;">
+        <div class="dialog-header">
+          <div class="dialog-title-wrap">
+            <img id="abm-gasto-edit-brand-logo" src="" alt="" style="width:28px; height:28px; object-fit:contain; border-radius:6px;" hidden>
+            <h2 id="abm-gasto-edit-title">Editar Rubro de Gasto</h2>
+          </div>
+          <button type="button" id="btn-close-abm-gasto-edit" class="btn-icon-close" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="abm-gasto-edit-form" class="dialog-body" novalidate>
+          <input type="hidden" id="abm-gasto-modal-edit-id" value="">
+          <div style="display:grid; grid-template-columns:1fr; gap:0.9rem;">
+            <div class="form-group" style="margin:0;">
+              <label for="abm-gasto-modal-nombre" class="form-label">Nombre del Gasto / Concepto *</label>
+              <input type="text" id="abm-gasto-modal-nombre" class="form-input" style="height:40px;" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="abm-gasto-modal-desc" class="form-label">Descripción / Agrupador</label>
+              <input type="text" id="abm-gasto-modal-desc" class="form-input" style="height:40px;" placeholder="Ej: Servicios Fijos, Personal, Impuestos...">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem; margin-top:1.2rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle);">
+            <button type="button" id="btn-abm-gasto-modal-cancel" class="btn-secondary" style="width:100%; height:40px; justify-content:center;">
+              Cancelar
+            </button>
+            <button type="submit" id="btn-abm-gasto-modal-save" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
+              Guardar Cambios
+            </button>
+          </div>
+        </form>
       </dialog>
 
       <!-- ================================================================

@@ -66997,7 +66997,7 @@ function initApp() {
       document.getElementById('caja-tes-filter-q')?.addEventListener('input', renderCajaTesoreriaSection);
 
       // Acciones en fila de movimientos de Caja
-      document.getElementById('caja-tes-movs-tbody')?.addEventListener('click', (e) => {
+      document.getElementById('caja-tes-movs-tbody')?.addEventListener('click', async (e) => {
         const printBtn = e.target.closest('[data-caja-tes-print]');
         if (printBtn) {
           const id = printBtn.getAttribute('data-caja-tes-print');
@@ -67010,9 +67010,44 @@ function initApp() {
           const id = delBtn.getAttribute('data-caja-tes-del');
           const idx = FONDOS_STATE.movimientosCaja.findIndex((m) => m && m.id === id);
           if (idx >= 0) {
+            const mov = FONDOS_STATE.movimientosCaja[idx];
+            const linkedOpIdx = (FONDOS_STATE.ordenesPago || []).findIndex(
+              (o) =>
+                o &&
+                ((o.movCajaId && o.movCajaId === mov.id) ||
+                  (mov.comprobante && o.numero && o.numero === mov.comprobante))
+            );
+            const linkedOp = linkedOpIdx >= 0 ? FONDOS_STATE.ordenesPago[linkedOpIdx] : null;
+            const okDel = await showBrandConfirmDialog(
+              linkedOp
+                ? `¿Eliminar este movimiento de Caja y su Orden de Pago ${linkedOp.numero || ''} (incluyendo su impacto en Cuenta Corriente)?`
+                : `¿Eliminar este movimiento de Caja (${mov.comprobante || mov.tipo || ''})?`,
+              { title: 'Eliminar Movimiento de Caja', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+            );
+            if (!okDel) return;
             FONDOS_STATE.movimientosCaja.splice(idx, 1);
-            saveFondosState(true);
+            if (linkedOpIdx >= 0) {
+              FONDOS_STATE.ordenesPago.splice(linkedOpIdx, 1);
+            }
+            if (linkedOp && typeof window.__MS_DELETE_OP_FROM_CTACTE__ === 'function') {
+              await window.__MS_DELETE_OP_FROM_CTACTE__(linkedOp);
+            } else if (
+              mov &&
+              mov.comprobante &&
+              /^OP\b/i.test(String(mov.comprobante).trim()) &&
+              typeof window.__MS_DELETE_OP_FROM_CTACTE__ === 'function'
+            ) {
+              await window.__MS_DELETE_OP_FROM_CTACTE__({
+                numero: mov.comprobante,
+                beneficiario: mov.destinatario || '',
+                importe: mov.egreso || mov.ingreso || 0
+              });
+            }
+            await saveFondosState(true);
             renderCajaTesoreriaSection();
+            if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+            if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+            if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
           }
         }
       });
@@ -67323,13 +67358,13 @@ function initApp() {
             .reduce((acc, o) => acc + roundMoney(o.importe || 0), 0)
         );
         return `<tr>
-          <td><strong>${escapeHtml(cat.nombre || '')}</strong></td>
-          <td style="color:var(--text-secondary); font-size:0.84rem;">${escapeHtml(cat.descripcion || '—')}</td>
-          <td class="num-col" style="font-weight:700; color:#c2410c;">$ ${formatArs(totalHist)}</td>
-          <td style="text-align:center;">
-            <div style="display:flex; gap:0.35rem; justify-content:center;">
-              <button type="button" class="btn-secondary btn-sm" data-abm-gasto-edit="${escapeHtml(cat.id)}" style="width:auto;">✏️ Editar</button>
-              <button type="button" class="btn-secondary btn-sm" data-abm-gasto-del="${escapeHtml(cat.id)}" style="width:auto; color:var(--red-danger);">🗑️</button>
+          <td data-label="Rubro / Concepto"><strong>${escapeHtml(cat.nombre || '')}</strong></td>
+          <td data-label="Descripción" style="color:var(--text-secondary); font-size:0.84rem;">${escapeHtml(cat.descripcion || '—')}</td>
+          <td data-label="Acumulado" class="num-col" style="font-weight:700; color:#c2410c;">$ ${formatArs(totalHist)}</td>
+          <td data-label="Acciones" style="text-align:center;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; max-width:154px; margin-inline:auto;">
+              <button type="button" class="btn-secondary btn-sm" data-abm-gasto-edit="${escapeHtml(cat.id)}" style="width:100%; height:32px; justify-content:center;">Editar</button>
+              <button type="button" class="btn-secondary btn-sm" data-abm-gasto-del="${escapeHtml(cat.id)}" style="width:100%; height:32px; justify-content:center; color:var(--red-danger);">Eliminar</button>
             </div>
           </td>
         </tr>`;
@@ -67337,9 +67372,180 @@ function initApp() {
       .join('');
   }
 
+  function applyBrandLogoToImg(imgEl) {
+    if (!imgEl) return;
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    if (logoSrc) {
+      imgEl.src = logoSrc;
+      imgEl.alt = ACTIVE_BRAND?.fullName || 'ERP';
+      imgEl.hidden = false;
+    }
+  }
+
+  function refreshAllGastosDependentViews() {
+    populateGastosCategorySelectors();
+    renderAbmGastosTable();
+    if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+    if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+    if (typeof window.renderResumenGastosView === 'function') {
+      const rgSec = document.getElementById('sec-fondos-resumen-gastos');
+      if (rgSec && !rgSec.hidden) window.renderResumenGastosView();
+    }
+  }
+
+  function openAbmGastoEditModal(cat) {
+    if (!cat) return;
+    const editDlg = document.getElementById('abm-gasto-edit-dialog');
+    if (!editDlg) return;
+    applyBrandLogoToImg(document.getElementById('abm-gasto-edit-brand-logo'));
+    const idEl = document.getElementById('abm-gasto-modal-edit-id');
+    const nomEl = document.getElementById('abm-gasto-modal-nombre');
+    const descEl = document.getElementById('abm-gasto-modal-desc');
+    if (idEl) idEl.value = String(cat.id || '');
+    if (nomEl) nomEl.value = String(cat.nombre || '');
+    if (descEl) descEl.value = String(cat.descripcion || '');
+    if (!editDlg.open) editDlg.showModal();
+    requestAnimationFrame(() => nomEl?.focus());
+  }
+
+  function bindAbmGastosDialogEventsOnce() {
+    const dlg = document.getElementById('abm-gastos-dialog');
+    if (!dlg || dlg.dataset.abmGastosBound === '1') return;
+    dlg.dataset.abmGastosBound = '1';
+
+    document.getElementById('btn-close-abm-gastos')?.addEventListener('click', () => {
+      if (dlg.open) dlg.close();
+    });
+
+    document.getElementById('btn-abm-gasto-cancel-edit')?.addEventListener('click', () => {
+      const editIdEl = document.getElementById('abm-gasto-edit-id');
+      const nomEl = document.getElementById('abm-gasto-nombre');
+      const descEl = document.getElementById('abm-gasto-desc');
+      const cancelBtn = document.getElementById('btn-abm-gasto-cancel-edit');
+      if (editIdEl) editIdEl.value = '';
+      if (nomEl) nomEl.value = '';
+      if (descEl) descEl.value = '';
+      if (cancelBtn) cancelBtn.hidden = true;
+    });
+
+    document.getElementById('abm-gastos-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editIdEl = document.getElementById('abm-gasto-edit-id');
+      const nomEl = document.getElementById('abm-gasto-nombre');
+      const descEl = document.getElementById('abm-gasto-desc');
+      const cancelBtn = document.getElementById('btn-abm-gasto-cancel-edit');
+
+      const nombre = String(nomEl?.value || '').trim().toUpperCase();
+      const descripcion = String(descEl?.value || '').trim();
+      if (!nombre) {
+        showBrandAlertDialog('Ingresá el nombre de la categoría de gasto.');
+        nomEl?.focus();
+        return;
+      }
+
+      const editId = String(editIdEl?.value || '').trim();
+      if (editId) {
+        const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === editId);
+        if (cat) {
+          cat.nombre = nombre;
+          cat.descripcion = descripcion;
+        }
+      } else {
+        FONDOS_STATE.categoriasGastos.push({
+          id: `GASTO-CAT-${Date.now()}`,
+          nombre,
+          descripcion,
+          activa: true
+        });
+      }
+
+      if (editIdEl) editIdEl.value = '';
+      if (nomEl) nomEl.value = '';
+      if (descEl) descEl.value = '';
+      if (cancelBtn) cancelBtn.hidden = true;
+
+      saveFondosState(true);
+      refreshAllGastosDependentViews();
+    });
+
+    document.getElementById('abm-gastos-tbody')?.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-abm-gasto-edit]');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-abm-gasto-edit');
+        const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
+        if (cat) openAbmGastoEditModal(cat);
+        return;
+      }
+      const delBtn = e.target.closest('[data-abm-gasto-del]');
+      if (delBtn) {
+        const id = delBtn.getAttribute('data-abm-gasto-del');
+        const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
+        if (cat) {
+          const confirmed = await showBrandConfirmDialog(`¿Eliminar la categoría de gasto "${cat.nombre}"?`, {
+            title: 'Eliminar Categoría de Gasto',
+            acceptLabel: 'Eliminar',
+            cancelLabel: 'Cancelar',
+            focusCancel: true
+          });
+          if (!confirmed) return;
+          const idx = (FONDOS_STATE.categoriasGastos || []).findIndex((c) => c && c.id === id);
+          if (idx < 0) return;
+          FONDOS_STATE.categoriasGastos.splice(idx, 1);
+          saveFondosState(true);
+          refreshAllGastosDependentViews();
+        }
+      }
+    });
+
+    // Eventos de la ventana emergente de edición de rubro de gasto
+    const editDlg = document.getElementById('abm-gasto-edit-dialog');
+    const closeEditDlg = () => {
+      if (editDlg && editDlg.open) editDlg.close();
+    };
+    document.getElementById('btn-close-abm-gasto-edit')?.addEventListener('click', closeEditDlg);
+    document.getElementById('btn-abm-gasto-modal-cancel')?.addEventListener('click', closeEditDlg);
+
+    document.getElementById('abm-gasto-edit-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = String(document.getElementById('abm-gasto-modal-edit-id')?.value || '').trim();
+      const nomEl = document.getElementById('abm-gasto-modal-nombre');
+      const descEl = document.getElementById('abm-gasto-modal-desc');
+      const nombre = String(nomEl?.value || '').trim().toUpperCase();
+      const descripcion = String(descEl?.value || '').trim();
+      if (!nombre) {
+        showBrandAlertDialog('Ingresá el nombre de la categoría de gasto.');
+        nomEl?.focus();
+        return;
+      }
+      const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
+      if (cat) {
+        const prevNombre = String(cat.nombre || '').trim().toUpperCase();
+        cat.nombre = nombre;
+        cat.descripcion = descripcion;
+        if (prevNombre && prevNombre !== nombre && Array.isArray(FONDOS_STATE.ordenesPago)) {
+          FONDOS_STATE.ordenesPago.forEach((op) => {
+            if (op && op.tipoOrden === 'GASTO' && (op.categoriaId === cat.id || String(op.categoriaNombre || '').trim().toUpperCase() === prevNombre)) {
+              op.categoriaNombre = nombre;
+            }
+          });
+        }
+        saveFondosState(true);
+        refreshAllGastosDependentViews();
+      }
+      closeEditDlg();
+    });
+  }
+
   window.openAbmGastosDialog = function () {
     const dlg = document.getElementById('abm-gastos-dialog');
     if (!dlg) return;
+    loadFondosLocalState();
+    bindAbmGastosDialogEventsOnce();
+    applyBrandLogoToImg(document.getElementById('abm-gastos-brand-logo'));
     const editIdEl = document.getElementById('abm-gasto-edit-id');
     const nomEl = document.getElementById('abm-gasto-nombre');
     const descEl = document.getElementById('abm-gasto-desc');
@@ -68676,58 +68882,10 @@ function initApp() {
             );
             if (bMovIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bMovIdx, 1);
 
-            // Si la Orden de Pago (Compra de Mercadería o Gasto) estaba vinculada a Cuenta Corriente, anularla también allí
-            const linkedTercero =
-              op.proveedorId
-                ? (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId))
-                : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, 0);
-            if (linkedTercero && linkedTercero.id) {
-              const cid = Number(linkedTercero.id);
-              const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
-              const movsList = STATE.movimientosPorCliente?.[String(cid)] || [];
-              const targetMov = movsList.find((m) => {
-                if (!m) return false;
-                if (op.ctacteMovId && Number(m.id) === Number(op.ctacteMovId)) return true;
-                return cleanNro && String(m.comprobante || m.n || '').toUpperCase().includes(cleanNro);
-              });
-              if (targetMov && targetMov.id) {
-                fetch('api/clientes.php', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    action: 'annul_ctacte_movement',
-                    movId: Number(targetMov.id),
-                    cId: cid,
-                    revertImputaciones: (op.imputacionesDetalle || []).map((it) => ({
-                      movId: Number(it.comprobanteId || it.movId || 0),
-                      amount: roundMoney(it.importeAplicado || 0)
-                    }))
-                  })
-                })
-                  .then((r) => (r.ok ? r.json() : null))
-                  .then((res) => {
-                    if (res && res.ok && res.client) {
-                      const cli = (STATE.clientes || []).find((c) => Number(c.id) === cid);
-                      if (cli) Object.assign(cli, normalizeClientRecord(res.client, STATE.clientesCatalogs));
-                    }
-                    if (Array.isArray(STATE.movimientosPorCliente?.[String(cid)])) {
-                      STATE.movimientosPorCliente[String(cid)] = STATE.movimientosPorCliente[String(cid)].filter(
-                        (m) => Number(m?.id) !== Number(targetMov.id)
-                      );
-                    }
-                    updateClientesKpis();
-                    applyClientesFilters(STATE.clientesPage || 1);
-                    applyProveedoresFilters(STATE.proveedoresPage || 1);
-                    renderCuentasCorrientesSection();
-                    if (ORDEN_PAGO_UI.selectedProveedor && Number(ORDEN_PAGO_UI.selectedProveedor.id) === cid) {
-                      renderOpProveedorState();
-                    }
-                  })
-                  .catch(() => {});
-              }
-            }
+            // Si la Orden de Pago (Compra de Mercadería o Gasto) estaba vinculada a Cuenta Corriente, eliminarla de forma autoritativa en servidor
+            await deleteOrdenPagoFromCtaCte(op);
 
-            saveFondosState(true);
+            await saveFondosState(true);
             updateOrdenPagoHeaderStatus();
             updateOrdenPagoGastoLiveKpis();
             renderOrdenPagoHistorialTable();
@@ -68735,103 +68893,81 @@ function initApp() {
         }
       });
 
-      // Eventos del modal ABM de Gastos
-      document.getElementById('btn-close-abm-gastos')?.addEventListener('click', () => {
-        document.getElementById('abm-gastos-dialog')?.close();
-      });
+      async function deleteOrdenPagoFromCtaCte(op) {
+        if (!op) return;
+        const linkedTercero =
+          op.proveedorId
+            ? (STATE.clientes || []).find((c) => Number(c.id) === Number(op.proveedorId))
+            : findTerceroForOpBeneficiario(op.beneficiario || op.proveedorNombre, 0);
+        const cid = Number(op.proveedorId || (linkedTercero && linkedTercero.id) || 0);
+        const cleanNro = String(op.numero || '').replace(/^(OP|RE|RC)\s+X?\s*/i, '').trim().toUpperCase();
+        if (!cid && !op.ctacteMovId && !cleanNro) return;
 
-      document.getElementById('btn-abm-gasto-cancel-edit')?.addEventListener('click', () => {
-        const editIdEl = document.getElementById('abm-gasto-edit-id');
-        const nomEl = document.getElementById('abm-gasto-nombre');
-        const descEl = document.getElementById('abm-gasto-desc');
-        const cancelBtn = document.getElementById('btn-abm-gasto-cancel-edit');
-        if (editIdEl) editIdEl.value = '';
-        if (nomEl) nomEl.value = '';
-        if (descEl) descEl.value = '';
-        if (cancelBtn) cancelBtn.hidden = true;
-      });
-
-      document.getElementById('abm-gastos-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const editIdEl = document.getElementById('abm-gasto-edit-id');
-        const nomEl = document.getElementById('abm-gasto-nombre');
-        const descEl = document.getElementById('abm-gasto-desc');
-        const cancelBtn = document.getElementById('btn-abm-gasto-cancel-edit');
-
-        const nombre = String(nomEl?.value || '').trim().toUpperCase();
-        const descripcion = String(descEl?.value || '').trim();
-        if (!nombre) {
-          alert('Ingresá el nombre de la categoría de gasto.');
-          nomEl?.focus();
-          return;
+        let localMovId = Number(op.ctacteMovId || 0);
+        if (!localMovId && cid && cleanNro) {
+          const movsList = STATE.movimientosPorCliente?.[String(cid)] || [];
+          const foundLocal = movsList.find(
+            (m) => m && String(m.comprobante || m.n || '').toUpperCase().includes(cleanNro)
+          );
+          if (foundLocal && foundLocal.id) localMovId = Number(foundLocal.id);
         }
 
-        const editId = String(editIdEl?.value || '').trim();
-        if (editId) {
-          const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === editId);
-          if (cat) {
-            cat.nombre = nombre;
-            cat.descripcion = descripcion;
-          }
-        } else {
-          FONDOS_STATE.categoriasGastos.push({
-            id: `GASTO-CAT-${Date.now()}`,
-            nombre,
-            descripcion,
-            activa: true
+        try {
+          const res = await fetch('api/clientes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'delete_ctacte_orden_pago',
+              movId: localMovId,
+              cId: cid,
+              terceroNombre: op.beneficiario || op.proveedorNombre || '',
+              numeroCompleto: op.numero || cleanNro,
+              importe: roundMoney(op.importe || 0)
+            })
           });
-        }
-
-        if (editIdEl) editIdEl.value = '';
-        if (nomEl) nomEl.value = '';
-        if (descEl) descEl.value = '';
-        if (cancelBtn) cancelBtn.hidden = true;
-
-        saveFondosState(true);
-        populateGastosCategorySelectors();
-        renderAbmGastosTable();
-        updateOrdenPagoGastoLiveKpis();
-      });
-
-      document.getElementById('abm-gastos-tbody')?.addEventListener('click', async (e) => {
-        const editBtn = e.target.closest('[data-abm-gasto-edit]');
-        if (editBtn) {
-          const id = editBtn.getAttribute('data-abm-gasto-edit');
-          const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
-          if (!cat) return;
-          const editIdEl = document.getElementById('abm-gasto-edit-id');
-          const nomEl = document.getElementById('abm-gasto-nombre');
-          const descEl = document.getElementById('abm-gasto-desc');
-          const cancelBtn = document.getElementById('btn-abm-gasto-cancel-edit');
-          if (editIdEl) editIdEl.value = cat.id;
-          if (nomEl) nomEl.value = cat.nombre || '';
-          if (descEl) descEl.value = cat.descripcion || '';
-          if (cancelBtn) cancelBtn.hidden = false;
-          nomEl?.focus();
-          return;
-        }
-        const delBtn = e.target.closest('[data-abm-gasto-del]');
-        if (delBtn) {
-          const id = delBtn.getAttribute('data-abm-gasto-del');
-          const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
-          if (cat) {
-            const confirmed = await showBrandConfirmDialog(`¿Eliminar la categoría de gasto "${cat.nombre}"?`, {
-              title: 'Eliminar Categoría de Gasto',
-              acceptLabel: 'Eliminar',
-              cancelLabel: 'Cancelar',
-              focusCancel: true
-            });
-            if (!confirmed) return;
-            const idx = (FONDOS_STATE.categoriasGastos || []).findIndex((c) => c && c.id === id);
-            if (idx < 0) return;
-            FONDOS_STATE.categoriasGastos.splice(idx, 1);
-            saveFondosState(true);
-            populateGastosCategorySelectors();
-            renderAbmGastosTable();
-            updateOrdenPagoGastoLiveKpis();
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || !data.ok) {
+            await showBrandConfirmDialog(
+              `No se pudo desvincular la Orden de Pago ${op.numero || ''} de la Cuenta Corriente en el servidor: ${(data && data.message) || `HTTP ${res.status}`}.`,
+              { title: 'Atención · Cuenta Corriente', acceptLabel: 'Aceptar', hideCancel: true }
+            );
+            return;
           }
+          const affectedCid = Number(data.cId || cid || 0);
+          const deletedMovId = Number(data.deletedMovId || localMovId || 0);
+          if (affectedCid > 0) {
+            if (data.client) {
+              const cli = (STATE.clientes || []).find((c) => Number(c.id) === affectedCid);
+              if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
+            }
+            if (Array.isArray(data.movimientos)) {
+              STATE.movimientosPorCliente[String(affectedCid)] = data.movimientos.map((m) =>
+                normalizeCtaCteMovement(m)
+              );
+            } else if (deletedMovId > 0 && Array.isArray(STATE.movimientosPorCliente?.[String(affectedCid)])) {
+              STATE.movimientosPorCliente[String(affectedCid)] = STATE.movimientosPorCliente[String(affectedCid)].filter(
+                (m) => Number(m?.id) !== deletedMovId
+              );
+            }
+            updateClientesKpis();
+            applyClientesFilters(STATE.clientesPage || 1);
+            applyProveedoresFilters(STATE.proveedoresPage || 1);
+            renderCuentasCorrientesSection();
+            if (ORDEN_PAGO_UI.selectedProveedor && Number(ORDEN_PAGO_UI.selectedProveedor.id) === affectedCid) {
+              renderOpProveedorState();
+            }
+          }
+        } catch (_err) {
+          await showBrandConfirmDialog(
+            `Error de conexión al desvincular la Orden de Pago ${op.numero || ''} de la Cuenta Corriente.`,
+            { title: 'Error de Sincronización', acceptLabel: 'Aceptar', hideCancel: true }
+          );
         }
-      });
+      }
+      window.__MS_DELETE_OP_FROM_CTACTE__ = deleteOrdenPagoFromCtaCte;
+
+      // Eventos del modal ABM de Gastos (también se vinculan al abrir desde Resumen de Gastos)
+      bindAbmGastosDialogEventsOnce();
     }
   };
 
@@ -69613,10 +69749,12 @@ function initApp() {
         );
         if (!okDel) return;
 
+        let deletedOpForCtaCte = null;
         if (recSource === 'orden_pago') {
           const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === recId);
           if (idx >= 0) {
             const op = FONDOS_STATE.ordenesPago[idx];
+            deletedOpForCtaCte = op;
             FONDOS_STATE.ordenesPago.splice(idx, 1);
             const cIdx = (FONDOS_STATE.movimientosCaja || []).findIndex(
               (m) => m && ((op.movCajaId && m.id === op.movCajaId) || (op.numero && m.comprobante === op.numero))
@@ -69629,7 +69767,21 @@ function initApp() {
           }
         } else {
           const idx = (FONDOS_STATE.movimientosCaja || []).findIndex((m) => m && m.id === recId);
-          if (idx >= 0) FONDOS_STATE.movimientosCaja.splice(idx, 1);
+          if (idx >= 0) {
+            const mov = FONDOS_STATE.movimientosCaja[idx];
+            FONDOS_STATE.movimientosCaja.splice(idx, 1);
+            if (mov && mov.comprobante && /^OP\b/i.test(String(mov.comprobante).trim())) {
+              deletedOpForCtaCte = {
+                numero: mov.comprobante,
+                beneficiario: mov.destinatario || '',
+                importe: mov.egreso || mov.ingreso || 0
+              };
+            }
+          }
+        }
+
+        if (deletedOpForCtaCte && typeof window.__MS_DELETE_OP_FROM_CTACTE__ === 'function') {
+          await window.__MS_DELETE_OP_FROM_CTACTE__(deletedOpForCtaCte);
         }
 
         const srvRes = await saveFondosState(true);
