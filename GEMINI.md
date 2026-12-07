@@ -58,3 +58,7 @@ Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabl
 
 5. **Correos Electrónicos Siempre en Minúsculas**:
    - Todo campo de correo electrónico en formularios, tablas, comprobantes, APIs y base de datos debe normalizarse y mostrarse siempre en minúsculas (`trim().toLowerCase()`), nunca con `.toUpperCase()` ni `text-transform: uppercase`.
+
+6. **Bordes Redondeados Obligatorios en Todo Rectángulo**:
+   - Todo elemento rectangular de interfaz (`button`, `input`, `select`, `textarea`, tarjetas, contenedores, modales y badges) debe llevar **siempre bordes redondeados** coherentes con las variables canónicas del sistema (`var(--radius-sm)` / `var(--radius-md)` / `var(--radius-lg)`).
+   - Prohibido dejar botones o cajas como rectángulos perfectos de 90° (`border-radius: 0`) o con estilo nativo cuadrado del navegador; usar siempre clases canónicas reales (`.btn-primary`, `.btn-secondary`, `.form-input`, `.form-select`, `.kpi-box`, etc.) y nunca referenciar clases CSS inexistentes.

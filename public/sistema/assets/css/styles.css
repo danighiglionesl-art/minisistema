@@ -12385,6 +12385,43 @@ html[data-theme="dark"] .op-mode-saldo-pill {
   }
 }
 
+.btn-edit-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.38rem 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #1e293b);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-edit-row:hover {
+  border-color: var(--gold-main, #d4a017);
+  background: var(--gold-glow, rgba(212, 160, 23, 0.12));
+  color: var(--text-primary, #0f172a);
+}
+
+html[data-theme="dark"] .btn-edit-row {
+  background: var(--bg-elevated, #181c26);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: var(--silver-bright, #f8fafc);
+}
+
+html[data-theme="dark"] .btn-edit-row:hover {
+  border-color: var(--gold-main, #d4a017);
+  background: rgba(212, 160, 23, 0.16);
+}
+
 
 
 
