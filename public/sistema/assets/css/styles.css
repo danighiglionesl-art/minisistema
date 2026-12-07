@@ -818,6 +818,21 @@ textarea:focus::placeholder,
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
+.catalog-toolbar > *,
+.catalog-toolbar-row--top > *,
+.catalog-toolbar-row--bottom > * {
+  min-width: 0;
+}
+
+.catalog-toolbar .toolbar-label {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .catalog-toolbar--stacked {
   display: flex;
   flex-direction: column;
@@ -1381,6 +1396,20 @@ dialog::backdrop {
 .form-row {
   display: grid;
   gap: 0.9rem;
+}
+
+.form-row > * {
+  min-width: 0;
+}
+
+.form-row > .form-group > .form-label,
+.form-row > div > .form-label {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-row--code-name {
@@ -12218,6 +12247,141 @@ html[data-theme="dark"] .pe-day-chip {
     margin-left: 0;
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+/* ==========================================================================
+   ORDEN DE PAGO: SELECTOR DE TIPO DE PAGO (MISMA TARJETA Y BOTONES UNIFORMES)
+   ========================================================================== */
+.op-mode-card {
+  padding: 1.05rem 1.5rem;
+  gap: 1rem 1.25rem;
+  margin-block-end: 1.1rem;
+}
+
+.op-mode-card-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.op-mode-card-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-secondary, #475569);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.op-mode-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(2, 232px);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.op-mode-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #475569);
+  font-weight: 800;
+  font-size: 0.92rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.op-mode-toggle-btn input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--gold-main, #d4a017);
+  cursor: pointer;
+}
+
+.op-mode-toggle-btn:hover {
+  border-color: var(--gold-main, #d4a017);
+  color: var(--text-primary, #1e293b);
+}
+
+.op-mode-toggle-btn.is-active {
+  border: 2px solid var(--gold-main, #d4a017);
+  background: var(--gold-glow, rgba(212, 160, 23, 0.16));
+  color: var(--text-primary, #1e293b);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.op-mode-card-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.op-mode-saldo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 40px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-elevated, #f8fafc);
+  border: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.op-mode-saldo-label {
+  color: var(--silver-muted, #64748b);
+  font-weight: 600;
+}
+
+.op-mode-saldo-value {
+  color: var(--success, #15803d);
+  font-size: 0.95rem;
+}
+
+html[data-theme="dark"] .op-mode-toggle-btn {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: var(--bg-elevated, #181c26);
+  color: var(--silver-muted, #94a3b8);
+}
+
+html[data-theme="dark"] .op-mode-toggle-btn.is-active {
+  border-color: var(--gold-main, #d4a017);
+  background: rgba(212, 160, 23, 0.16);
+  color: var(--silver-bright, #f8fafc);
+}
+
+html[data-theme="dark"] .op-mode-saldo-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 680px) {
+  .op-mode-card {
+    padding: 1rem 1.1rem;
+  }
+  .op-mode-card-left {
+    width: 100%;
+  }
+  .op-mode-toggle-group {
+    width: 100%;
+    grid-template-columns: 1fr;
   }
 }
 

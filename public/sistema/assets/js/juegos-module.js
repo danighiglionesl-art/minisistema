@@ -200,7 +200,16 @@
       '.erp-slots-cell-media img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;display:block;}' +
       '.erp-slots-cell > img{width:calc(var(--slot-cell) - 28px);height:calc(var(--slot-cell) - 28px);max-width:100%;aspect-ratio:1/1;object-fit:contain;object-position:center;border-radius:10px;border:1px solid #e5e7eb;background:#ffffff;padding:3px;box-sizing:border-box;}' +
       '.erp-slots-cell-ico{font-size:clamp(1.25rem,2.6vw,1.95rem);font-weight:900;line-height:1.05;color:#111827;}' +
-      '.erp-slots-cell-lbl{font-size:0.68rem;font-weight:800;line-height:1.1;color:#374151;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
+      '.erp-slots-cell-lbl{font-size:0.68rem;font-weight:800;line-height:1.1;color:#374151;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#ms-juegos-premio-dialog [hidden],#sec-juegos-workspace [hidden]{display:none !important;}' +
+      '#jg-pm-form .jg-pm-row{display:grid;gap:0.75rem;align-items:end;}' +
+      '#jg-pm-form .jg-pm-row > div{min-width:0;}' +
+      '#jg-pm-form .form-label{display:block;font-size:0.76rem;line-height:1.25;margin-block-end:0.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#jg-pm-val-wrap{gap:0.65rem;align-items:end;}' +
+      '#jg-pm-val-wrap .form-label{font-size:0.72rem;letter-spacing:-0.01em;}' +
+      '#sec-juegos-workspace .catalog-toolbar{align-items:end;}' +
+      '#sec-juegos-workspace .catalog-toolbar > div{min-width:0;}' +
+      '#sec-juegos-workspace .catalog-toolbar .toolbar-label{display:block;font-size:0.76rem;line-height:1.25;margin-block-end:0.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}';
     document.head.appendChild(style);
   }
 
@@ -1008,6 +1017,7 @@
   }
 
   async function openPremioModal(premioObj, gameKey) {
+    injectSlots3x3Styles();
     await ensureCatalogLoadedForPicker();
     var activeKey = gameKey || 'slots';
     var slotsGame = (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos[activeKey]) || {};
@@ -1046,10 +1056,10 @@
       dlg = document.createElement('dialog');
       dlg.id = 'ms-juegos-premio-dialog';
       dlg.className = 'erp-dialog';
-      dlg.style.maxWidth = '580px';
-      dlg.style.width = 'min(95vw, 580px)';
       document.body.appendChild(dlg);
     }
+    dlg.style.maxWidth = '600px';
+    dlg.style.width = 'min(95vw, 600px)';
 
     var catalog = getCatalogArticlesForPicker();
     // IDs de artículos ya vinculados a OTROS premios de Slots (para listar solo los aún no relacionados)
@@ -1068,8 +1078,8 @@
         '<h3 style="margin:0;">' + (p.id ? 'Editar Premio de ' : 'Nuevo Premio de ') + esc(gameTitle) + '</h3>' +
         '<button type="button" class="btn-close-dialog" id="jg-pm-close" aria-label="Cerrar">✕</button>' +
       '</div>' +
-      '<form id="jg-pm-form" style="padding:1.1rem 1.25rem;display:flex;flex-direction:column;gap:0.85rem;">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">' +
+      '<form id="jg-pm-form" style="padding:1.1rem 1.15rem;display:flex;flex-direction:column;gap:0.85rem;">' +
+        '<div class="jg-pm-row" style="grid-template-columns:1fr 1fr;">' +
           '<div>' +
             '<label class="form-label" for="jg-pm-tipo">Tipo de Premio</label>' +
             '<select id="jg-pm-tipo" class="form-select" style="height:40px;"' + (isEditingSiga ? ' disabled' : '') + '>' +
@@ -1111,17 +1121,17 @@
           '</div>' +
         '</div>' +
 
-        '<div id="jg-pm-val-wrap" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:0.75rem;align-items:end;"' + (isEditingSiga ? ' hidden' : '') + '>' +
+        '<div id="jg-pm-val-wrap" class="jg-pm-row" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"' + (isEditingSiga ? ' hidden' : '') + '>' +
           '<div id="jg-pm-valor-col">' +
             '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">' + (p.tipo === 'orden_compra' ? 'Importe ($)' : 'Porcentaje (%)') + '</label>' +
             '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-qty-col">' +
-            '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty">Cant. en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
+            '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty" title="Cantidad en ciclo (máx. ' + esc(fmtInt(maxAllowedCycle)) + ')">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
             '<input type="number" id="jg-pm-qty" class="form-input" min="1" max="' + esc(Math.max(1, maxAllowedCycle)) + '" value="' + esc(initialQty) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-pct-col">' +
-            '<label class="form-label" id="jg-pm-pct-lbl" for="jg-pm-pct">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
+            '<label class="form-label" id="jg-pm-pct-lbl" for="jg-pm-pct" title="% del ciclo (' + esc(fmtInt(cycleTotal)) + ')">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
             '<input type="text" id="jg-pm-pct" inputmode="decimal" class="form-input" value="' + esc(fmtPct(initialQty, cycleTotal)) + '" style="height:40px;font-weight:700;text-align:right;">' +
           '</div>' +
         '</div>' +
@@ -1242,18 +1252,24 @@
       }
       if (qtyLbl && qtyInp) {
         if (isBulk) {
-          qtyLbl.textContent = 'Cantidad c/u (máx. ' + fmtInt(maxPerProdAll) + ')';
+          var bulkLblTxt = 'Cantidad c/u (máx. ' + fmtInt(maxPerProdAll) + ')';
+          qtyLbl.textContent = bulkLblTxt;
+          qtyLbl.title = bulkLblTxt;
           qtyInp.max = String(Math.max(1, maxPerProdAll));
           if (parseInt(qtyInp.value || '1', 10) > Math.max(1, maxPerProdAll)) {
             qtyInp.value = '1';
           }
         } else {
-          qtyLbl.textContent = 'Cant. en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')';
+          var singleLblTxt = 'Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')';
+          qtyLbl.textContent = singleLblTxt;
+          qtyLbl.title = singleLblTxt;
           qtyInp.max = String(Math.max(1, maxAllowedCycle));
         }
       }
       if (pctLbl) {
-        pctLbl.textContent = isBulk ? 'Total a asignar' : ('% del ciclo (' + fmtInt(cycleTotal) + ')');
+        var pctLblTxt = isBulk ? 'Total a asignar' : ('% del ciclo (' + fmtInt(cycleTotal) + ')');
+        pctLbl.textContent = pctLblTxt;
+        pctLbl.title = pctLblTxt;
       }
       if (pctInp) {
         pctInp.readOnly = Boolean(isBulk);
@@ -1433,6 +1449,7 @@
   }
 
   function renderWorkspace() {
+    injectSlots3x3Styles();
     var body = document.getElementById('juegos-workspace-body');
     if (!body) return;
     if (JSTATE.trucoInstance && typeof JSTATE.trucoInstance.destroy === 'function') {
