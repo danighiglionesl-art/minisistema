@@ -67849,28 +67849,15 @@ function initApp() {
   }
 
   function updateOpGastoCtaCteHint() {
-    const hintEl = document.getElementById('op-gasto-ctacte-hint');
     const benInp = document.getElementById('op-gasto-beneficiario');
-    if (!hintEl || !benInp) return;
+    if (!benInp) return;
     const raw = String(benInp.value || '').trim();
     if (!raw) {
       ORDEN_PAGO_UI.selectedGastoTerceroId = null;
-      hintEl.hidden = true;
-      hintEl.textContent = '';
       return;
     }
     const matched = findTerceroForOpBeneficiario(raw, ORDEN_PAGO_UI.selectedGastoTerceroId);
-    if (matched) {
-      ORDEN_PAGO_UI.selectedGastoTerceroId = Number(matched.id);
-      hintEl.hidden = false;
-      hintEl.style.color = '#15803d';
-      hintEl.textContent = `📒 Imputa en Cuenta Corriente: #${matched.codigo || matched.id} · ${matched.nombre}`;
-    } else {
-      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
-      hintEl.hidden = false;
-      hintEl.style.color = 'var(--text-secondary)';
-      hintEl.textContent = 'ℹ️ Entidad externa (se registra en Caja Central / Bancos sin Cuenta Corriente)';
-    }
+    ORDEN_PAGO_UI.selectedGastoTerceroId = matched ? Number(matched.id) : null;
   }
 
   let _reconcilingOpsIntoCtaCte = false;
