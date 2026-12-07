@@ -68145,22 +68145,7 @@ function initApp() {
       ORDEN_PAGO_UI.bound = true;
 
       // Toggle mutuamente excluyente: Compra de Mercadería vs Gastos
-      const chkMerc = document.getElementById('op-chk-compra-mercaderia');
-      const chkGasto = document.getElementById('op-chk-gastos');
-      chkMerc?.addEventListener('change', () => {
-        if (chkMerc.checked) {
-          applyOrdenPagoModeSwitch('COMPRA_MERCADERIA');
-        } else {
-          applyOrdenPagoModeSwitch('GASTO');
-        }
-      });
-      chkGasto?.addEventListener('change', () => {
-        if (chkGasto.checked) {
-          applyOrdenPagoModeSwitch('GASTO');
-        } else {
-          applyOrdenPagoModeSwitch('COMPRA_MERCADERIA');
-        }
-      });
+      bindOrdenPagoModeToggleOnce();
 
       // Buscador predictivo de proveedores (Compra de Mercadería)
       const provSearch = document.getElementById('op-prov-search');
@@ -68862,6 +68847,38 @@ function initApp() {
       });
     }
   };
+
+  function bindOrdenPagoModeToggleOnce() {
+    const chkMerc = document.getElementById('op-chk-compra-mercaderia');
+    const chkGasto = document.getElementById('op-chk-gastos');
+    if (chkMerc && !chkMerc.dataset.opToggleBound) {
+      chkMerc.dataset.opToggleBound = '1';
+      chkMerc.addEventListener('change', () => {
+        const nextMode = chkMerc.checked ? 'COMPRA_MERCADERIA' : 'GASTO';
+        applyOrdenPagoModeSwitch(nextMode);
+        if (!ORDEN_PAGO_UI.bound && typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
+          window.initOrRefreshFondosOrdenPagoSection();
+        }
+      });
+    }
+    if (chkGasto && !chkGasto.dataset.opToggleBound) {
+      chkGasto.dataset.opToggleBound = '1';
+      chkGasto.addEventListener('change', () => {
+        const nextMode = chkGasto.checked ? 'GASTO' : 'COMPRA_MERCADERIA';
+        applyOrdenPagoModeSwitch(nextMode);
+        if (!ORDEN_PAGO_UI.bound && typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
+          window.initOrRefreshFondosOrdenPagoSection();
+        }
+      });
+    }
+  }
+  bindOrdenPagoModeToggleOnce();
+  {
+    const opSecBootEl = document.getElementById('sec-fondos-orden-pago');
+    if (opSecBootEl && !opSecBootEl.hidden) {
+      window.initOrRefreshFondosOrdenPagoSection();
+    }
+  }
 
   // =========================================================================
   // FONDOS: RESUMEN DE GASTOS POR MES CALENDARIO + EDICIÓN DE FICHA DEL GASTO
@@ -69649,6 +69666,12 @@ function initApp() {
       });
     }
   };
+  {
+    const rgSecBootEl = document.getElementById('sec-fondos-resumen-gastos');
+    if (rgSecBootEl && !rgSecBootEl.hidden) {
+      window.initOrRefreshFondosResumenGastosSection();
+    }
+  }
 
   function getNextCuentaBancariaCodigo() {
     let maxNum = 0;
