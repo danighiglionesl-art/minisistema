@@ -14348,6 +14348,7 @@ function initApp() {
   const FONDOS_POSNET_OPTIONS = ['', 'Mercado Pago', 'SiPago', 'PayWay', 'Otra Plataforma', 'Transferencias'];
   const FONDOS_STATE = {
     initialized: false,
+    loadedFromServer: false,
     cajaInitialized: false,
     ordenPagoInitialized: false,
     editPlanillaBound: false,
@@ -63898,7 +63899,10 @@ function initApp() {
       });
   }
 
-  function loadFondosLocalState() {
+  function loadFondosLocalState(force = false) {
+    if (FONDOS_STATE.loadedFromServer && !force) {
+      return;
+    }
     try {
       const raw = localStorage.getItem(FONDOS_STORAGE_KEY);
       if (raw) {
@@ -63990,10 +63994,16 @@ function initApp() {
     const payloadDb = getFondosPayloadDb();
     try {
       localStorage.setItem(FONDOS_STORAGE_KEY, JSON.stringify(payloadDb));
-    } catch {}
+    } catch (storageErr) {
+      try {
+        localStorage.removeItem(FONDOS_STORAGE_KEY);
+      } catch {}
+      console.warn('[Fondos] No se pudo actualizar caché local (se mantiene estado en memoria/servidor):', storageErr?.message || storageErr);
+    }
     if (syncServer) {
       return fetch('api/ventas.php', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_fondos_state',
@@ -64013,119 +64023,179 @@ function initApp() {
     return Promise.resolve({ ok: true });
   }
 
-  async function syncFondosFromServer() {
-    try {
-      const res = await fetch(`api/ventas.php?action=fondos&_t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && data.fondosDb && typeof data.fondosDb === 'object') {
-        const srv = data.fondosDb;
-        if (typeof srv.saldoInicialCaja === 'number') {
-          FONDOS_STATE.saldoInicialCaja = roundMoney(srv.saldoInicialCaja);
-        }
-        if (Array.isArray(srv.movimientosCaja) && srv.movimientosCaja.length > 0) {
-          const localMap = new Map((FONDOS_STATE.movimientosCaja || []).map((m) => [m.cierreRefKey || m.id, m]));
-          srv.movimientosCaja.forEach((m) => {
-            if (m && (m.cierreRefKey || m.id)) localMap.set(m.cierreRefKey || m.id, m);
-          });
-          FONDOS_STATE.movimientosCaja = Array.from(localMap.values());
-        }
-        if (Array.isArray(srv.controlesCaja) && srv.controlesCaja.length > 0) {
-          const localCtrl = new Map((FONDOS_STATE.controlesCaja || []).map((c) => [c.id, c]));
-          srv.controlesCaja.forEach((c) => {
-            if (c && c.id) localCtrl.set(c.id, c);
-          });
-          FONDOS_STATE.controlesCaja = Array.from(localCtrl.values());
-        }
-        const removedSrvDemoIds = new Set();
-        if (Array.isArray(srv.cuentasBancarias) && srv.cuentasBancarias.length > 0) {
-          srv.cuentasBancarias.forEach((c) => {
-            if (isRemovedDemoBankAccount(c) && c.id) removedSrvDemoIds.add(String(c.id));
-          });
-          const srvNormalized = normalizeFondosCuentas(srv.cuentasBancarias);
-          const localCtasMap = new Map((FONDOS_STATE.cuentasBancarias || []).map((c) => [c.id, c]));
-          srvNormalized.forEach((c) => {
-            if (c && c.id) localCtasMap.set(c.id, c);
-          });
-          FONDOS_STATE.cuentasBancarias = Array.from(localCtasMap.values());
-        }
-        if (Array.isArray(srv.movimientosBancarios) && srv.movimientosBancarios.length > 0) {
-          const filteredSrvMovs = removedSrvDemoIds.size
-            ? srv.movimientosBancarios.filter((m) => m && !removedSrvDemoIds.has(String(m.cuentaId || '')))
-            : srv.movimientosBancarios;
-          const localMovMap = new Map((FONDOS_STATE.movimientosBancarios || []).map((m) => [m.cierreRefKey || m.id, m]));
-          filteredSrvMovs.forEach((m) => {
-            if (m && (m.cierreRefKey || m.id)) localMovMap.set(m.cierreRefKey || m.id, m);
-          });
-          FONDOS_STATE.movimientosBancarios = Array.from(localMovMap.values());
-        }
-        if (Array.isArray(srv.echeqs) && srv.echeqs.length > 0) {
-          const filteredEcheqs = removedSrvDemoIds.size
-            ? srv.echeqs.filter((e) => e && !removedSrvDemoIds.has(String(e.cuentaId || '')))
-            : srv.echeqs;
-          const localEqMap = new Map((FONDOS_STATE.echeqs || []).map((e) => [e.id, e]));
-          filteredEcheqs.forEach((e) => {
-            if (e && e.id) localEqMap.set(e.id, e);
-          });
-          FONDOS_STATE.echeqs = Array.from(localEqMap.values());
-        }
-        if (Array.isArray(srv.conciliacionesBancarias) && srv.conciliacionesBancarias.length > 0) {
-          const filteredConc = removedSrvDemoIds.size
-            ? srv.conciliacionesBancarias.filter((k) => k && !removedSrvDemoIds.has(String(k.cuentaId || '')))
-            : srv.conciliacionesBancarias;
-          const localConcMap = new Map((FONDOS_STATE.conciliacionesBancarias || []).map((k) => [k.id, k]));
-          filteredConc.forEach((k) => {
-            if (k && k.id) localConcMap.set(k.id, k);
-          });
-          FONDOS_STATE.conciliacionesBancarias = Array.from(localConcMap.values());
-        }
-        if (Array.isArray(srv.categoriasGastos) && srv.categoriasGastos.length > 0) {
-          const localCatMap = new Map((FONDOS_STATE.categoriasGastos || []).map((c) => [c.id, c]));
-          srv.categoriasGastos.forEach((c) => {
-            if (c && c.id) localCatMap.set(c.id, c);
-          });
-          FONDOS_STATE.categoriasGastos = Array.from(localCatMap.values());
-        }
-        if (Array.isArray(srv.ordenesPago)) {
-          const localOpMap = new Map((FONDOS_STATE.ordenesPago || []).map((o) => [o.id, o]));
-          srv.ordenesPago.forEach((o) => {
-            if (o && o.id) localOpMap.set(o.id, o);
-          });
-          FONDOS_STATE.ordenesPago = Array.from(localOpMap.values()).sort((a, b) => {
-            const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
-            const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
-            if (tb !== ta) return tb - ta;
-            return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
-          });
-        }
-        syncCajaMovementsFromConfirmedPlanillas(false);
-        saveFondosState(removedSrvDemoIds.size > 0);
-        if (typeof reconcileLocalOrdenesPagoIntoCtaCte === 'function') {
-          reconcileLocalOrdenesPagoIntoCtaCte();
-        }
-        renderAllFondosPanels();
-        ['pos-pay-banco-select', 'recibo-pay-banco-select', 'edit-comp-banco-select', 'op-prov-banco-select', 'op-gasto-banco-select'].forEach((selId) => {
-          const selEl = document.getElementById(selId);
-          if (selEl) populateTransferenciaBankSelect(selEl, selEl.value);
-        });
-        if (document.getElementById('edit-comprobante-pago-dialog')?.open) {
-          refreshEditComprobantePagoModalUI();
-        }
-        if (typeof renderCajaTesoreriaSection === 'function') {
-          renderCajaTesoreriaSection();
-        }
-        const opSecEl = document.getElementById('sec-fondos-orden-pago');
-        if (opSecEl && !opSecEl.hidden) {
-          if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
-          if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
-          if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
-        }
-        const rgSecEl = document.getElementById('sec-fondos-resumen-gastos');
-        if (rgSecEl && !rgSecEl.hidden && typeof window.renderResumenGastosView === 'function') {
-          window.renderResumenGastosView();
-        }
+  let _syncFondosInFlight = null;
+
+  async function syncFondosFromServer(forceFresh = false) {
+    if (_syncFondosInFlight && !forceFresh) {
+      return _syncFondosInFlight;
+    }
+    const runSafe = (label, fn) => {
+      try {
+        fn();
+      } catch (err) {
+        console.error(`[FondosSync] Error en ${label}:`, err);
       }
-    } catch {}
+    };
+
+    const task = (async () => {
+      try {
+        const res = await fetch(`api/ventas.php?action=fondos&_t=${Date.now()}`, {
+          cache: 'no-store',
+          credentials: 'include'
+        });
+        if (!res.ok) {
+          console.error('[FondosSync] HTTP', res.status);
+          return false;
+        }
+        const data = await res.json();
+        if (data && data.fondosDb && typeof data.fondosDb === 'object') {
+          const srv = data.fondosDb;
+          if (typeof srv.saldoInicialCaja === 'number') {
+            FONDOS_STATE.saldoInicialCaja = roundMoney(srv.saldoInicialCaja);
+          }
+          if (Array.isArray(srv.movimientosCaja) && srv.movimientosCaja.length > 0) {
+            const localMap = new Map((FONDOS_STATE.movimientosCaja || []).map((m) => [m.cierreRefKey || m.id, m]));
+            srv.movimientosCaja.forEach((m) => {
+              if (m && (m.cierreRefKey || m.id)) localMap.set(m.cierreRefKey || m.id, m);
+            });
+            FONDOS_STATE.movimientosCaja = Array.from(localMap.values());
+          }
+          if (Array.isArray(srv.controlesCaja) && srv.controlesCaja.length > 0) {
+            const localCtrl = new Map((FONDOS_STATE.controlesCaja || []).map((c) => [c.id, c]));
+            srv.controlesCaja.forEach((c) => {
+              if (c && c.id) localCtrl.set(c.id, c);
+            });
+            FONDOS_STATE.controlesCaja = Array.from(localCtrl.values());
+          }
+          const removedSrvDemoIds = new Set();
+          if (Array.isArray(srv.cuentasBancarias) && srv.cuentasBancarias.length > 0) {
+            srv.cuentasBancarias.forEach((c) => {
+              if (isRemovedDemoBankAccount(c) && c.id) removedSrvDemoIds.add(String(c.id));
+            });
+            const srvNormalized = normalizeFondosCuentas(srv.cuentasBancarias);
+            const localCtasMap = new Map((FONDOS_STATE.cuentasBancarias || []).map((c) => [c.id, c]));
+            srvNormalized.forEach((c) => {
+              if (c && c.id) localCtasMap.set(c.id, c);
+            });
+            FONDOS_STATE.cuentasBancarias = Array.from(localCtasMap.values());
+          }
+          if (Array.isArray(srv.movimientosBancarios) && srv.movimientosBancarios.length > 0) {
+            const filteredSrvMovs = removedSrvDemoIds.size
+              ? srv.movimientosBancarios.filter((m) => m && !removedSrvDemoIds.has(String(m.cuentaId || '')))
+              : srv.movimientosBancarios;
+            const localMovMap = new Map((FONDOS_STATE.movimientosBancarios || []).map((m) => [m.cierreRefKey || m.id, m]));
+            filteredSrvMovs.forEach((m) => {
+              if (m && (m.cierreRefKey || m.id)) localMovMap.set(m.cierreRefKey || m.id, m);
+            });
+            FONDOS_STATE.movimientosBancarios = Array.from(localMovMap.values());
+          }
+          if (Array.isArray(srv.echeqs) && srv.echeqs.length > 0) {
+            const filteredEcheqs = removedSrvDemoIds.size
+              ? srv.echeqs.filter((e) => e && !removedSrvDemoIds.has(String(e.cuentaId || '')))
+              : srv.echeqs;
+            const localEqMap = new Map((FONDOS_STATE.echeqs || []).map((e) => [e.id, e]));
+            filteredEcheqs.forEach((e) => {
+              if (e && e.id) localEqMap.set(e.id, e);
+            });
+            FONDOS_STATE.echeqs = Array.from(localEqMap.values());
+          }
+          if (Array.isArray(srv.conciliacionesBancarias) && srv.conciliacionesBancarias.length > 0) {
+            const filteredConc = removedSrvDemoIds.size
+              ? srv.conciliacionesBancarias.filter((k) => k && !removedSrvDemoIds.has(String(k.cuentaId || '')))
+              : srv.conciliacionesBancarias;
+            const localConcMap = new Map((FONDOS_STATE.conciliacionesBancarias || []).map((k) => [k.id, k]));
+            filteredConc.forEach((k) => {
+              if (k && k.id) localConcMap.set(k.id, k);
+            });
+            FONDOS_STATE.conciliacionesBancarias = Array.from(localConcMap.values());
+          }
+          if (Array.isArray(srv.categoriasGastos) && srv.categoriasGastos.length > 0) {
+            const localCatMap = new Map((FONDOS_STATE.categoriasGastos || []).map((c) => [c.id, c]));
+            srv.categoriasGastos.forEach((c) => {
+              if (c && c.id) localCatMap.set(c.id, c);
+            });
+            FONDOS_STATE.categoriasGastos = Array.from(localCatMap.values());
+          }
+          if (Array.isArray(srv.ordenesPago)) {
+            const opKey = (o) => String(o?.id || o?.numero || '').trim();
+            const mergedOps = new Map();
+            (FONDOS_STATE.ordenesPago || []).forEach((o) => {
+              const k = opKey(o);
+              if (k) mergedOps.set(k, o);
+            });
+            srv.ordenesPago.forEach((o) => {
+              const k = opKey(o);
+              if (k) mergedOps.set(k, o);
+            });
+            FONDOS_STATE.ordenesPago = Array.from(mergedOps.values()).sort((a, b) => {
+              const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
+              const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
+              if (tb !== ta) return tb - ta;
+              return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
+            });
+          }
+
+          FONDOS_STATE.loadedFromServer = true;
+
+          runSafe('syncCajaMovementsFromConfirmedPlanillas', () => syncCajaMovementsFromConfirmedPlanillas(false));
+          runSafe('saveFondosState', () => saveFondosState(removedSrvDemoIds.size > 0));
+
+          // Actualizar siempre primero Historial y KPIs de Orden de Pago (aislado de cualquier otro panel)
+          runSafe('renderOrdenPagoHistorialTable', () => {
+            if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+          });
+          runSafe('updateOrdenPagoHeaderStatus', () => {
+            if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+          });
+          runSafe('updateOrdenPagoGastoLiveKpis', () => {
+            if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+          });
+
+          runSafe('reconcileLocalOrdenesPagoIntoCtaCte', () => {
+            if (typeof reconcileLocalOrdenesPagoIntoCtaCte === 'function') {
+              reconcileLocalOrdenesPagoIntoCtaCte();
+            }
+          });
+          runSafe('renderAllFondosPanels', () => renderAllFondosPanels());
+          runSafe('populateTransferenciaBankSelect', () => {
+            ['pos-pay-banco-select', 'recibo-pay-banco-select', 'edit-comp-banco-select', 'op-prov-banco-select', 'op-gasto-banco-select'].forEach((selId) => {
+              const selEl = document.getElementById(selId);
+              if (selEl) populateTransferenciaBankSelect(selEl, selEl.value);
+            });
+          });
+          runSafe('refreshEditComprobantePagoModalUI', () => {
+            if (document.getElementById('edit-comprobante-pago-dialog')?.open) {
+              refreshEditComprobantePagoModalUI();
+            }
+          });
+          runSafe('renderCajaTesoreriaSection', () => {
+            if (typeof renderCajaTesoreriaSection === 'function') {
+              renderCajaTesoreriaSection();
+            }
+          });
+          runSafe('renderResumenGastosView', () => {
+            const rgSecEl = document.getElementById('sec-fondos-resumen-gastos');
+            if (rgSecEl && !rgSecEl.hidden && typeof window.renderResumenGastosView === 'function') {
+              window.renderResumenGastosView();
+            }
+          });
+          return true;
+        }
+        return false;
+      } catch (err) {
+        console.error('[FondosSync] Error sincronizando fondos desde servidor:', err);
+        return false;
+      }
+    })();
+
+    _syncFondosInFlight = task;
+    try {
+      return await task;
+    } finally {
+      if (_syncFondosInFlight === task) {
+        _syncFondosInFlight = null;
+      }
+    }
   }
 
   loadFondosLocalState();
@@ -67611,7 +67681,11 @@ function initApp() {
 
     // Sincronizar siempre desde el servidor para traer Órdenes de Pago emitidas en otra pestaña, PC o sesión
     if (typeof syncFondosFromServer === 'function') {
-      syncFondosFromServer();
+      syncFondosFromServer(true).then(() => {
+        updateOrdenPagoHeaderStatus();
+        updateOrdenPagoGastoLiveKpis();
+        renderOrdenPagoHistorialTable();
+      });
     }
 
     if (!ORDEN_PAGO_UI.bound) {

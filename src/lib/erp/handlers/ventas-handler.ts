@@ -439,9 +439,22 @@ export async function handleErpVentas(
   if (req.method === "GET") {
     const getAction = (req.nextUrl.searchParams.get("action") || "").trim();
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
+
+    if (getAction === "fondos") {
+      const docRes = await getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
+        bypassTrustWindow: true,
+      });
+      return jsonResponseMaybeGzip(req, {
+        ok: true,
+        rev: docRes.rev,
+        updatedAt: docRes.updatedAt,
+        fondosDb: docRes.payload?.fondosDb || null,
+      });
+    }
+
     const [docRes, pendingEvents] = await Promise.all([
       getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
-        bypassTrustWindow: getAction === "cierres" || getAction === "fondos",
+        bypassTrustWindow: getAction === "cierres",
       }),
       listPendingPosEvents(tenant, "ventas"),
     ]);
@@ -492,7 +505,7 @@ export async function handleErpVentas(
       }
     }
 
-    if (getAction === "cierres" || getAction === "fondos") {
+    if (getAction === "cierres") {
       const rawCierresList = Array.isArray(db.cierresCajaCentral)
         ? db.cierresCajaCentral
         : Array.isArray(db.cierresCaja)
