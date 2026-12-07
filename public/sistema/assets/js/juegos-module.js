@@ -418,11 +418,27 @@
     return 'Siga Participando';
   }
 
-  function beneficioLabel(p) {
-    if (p.tipo === 'descuento_pct') return (Number(p.valor) || 0) + '% OFF';
-    if (p.tipo === 'orden_compra') return '$ ' + fmtArs(p.valor);
-    if (p.tipo === 'premio_catalogo') return (p.articuloCodigo ? '#' + p.articuloCodigo + ' ' : '') + (p.articuloNombre || p.nombre);
-    return 'Sin premio';
+  function premioTipoOrder(tipo) {
+    if (tipo === 'descuento_pct') return 0;
+    if (tipo === 'orden_compra') return 1;
+    if (tipo === 'premio_catalogo') return 2;
+    return 3;
+  }
+
+  function sortPremiosByTipo(list) {
+    return (Array.isArray(list) ? list.slice() : []).sort(function (a, b) {
+      var oa = premioTipoOrder(a && a.tipo);
+      var ob = premioTipoOrder(b && b.tipo);
+      if (oa !== ob) return oa - ob;
+      if (a && b && (a.tipo === 'descuento_pct' || a.tipo === 'orden_compra')) {
+        var va = Number(a.valor) || 0;
+        var vb = Number(b.valor) || 0;
+        if (va !== vb) return vb - va;
+      }
+      var na = String((a && a.nombre) || '');
+      var nb = String((b && b.nombre) || '');
+      return na.localeCompare(nb, 'es', { sensitivity: 'base' });
+    });
   }
 
   function isWindowsClient() {
@@ -753,12 +769,10 @@
     var stats = computeLocalCycleStats(game);
     var isPreset = CYCLE_PRESETS.indexOf(stats.jugadasPorCiclo) >= 0;
     var rawPremios = Array.isArray(game.premios) ? game.premios : [];
-    var winningPremios = rawPremios.filter(function (p) { return p.tipo !== 'siga_participando'; });
-    var sigaPremios = rawPremios.filter(function (p) { return p.tipo === 'siga_participando'; });
-    var orderedPremios = winningPremios.concat(sigaPremios);
+    var orderedPremios = sortPremiosByTipo(rawPremios);
 
     var rowsHtml = orderedPremios.length === 0
-      ? '<tr><td colspan="8" class="table-loading-cell">No hay premios configurados.</td></tr>'
+      ? '<tr><td colspan="7" class="table-loading-cell">No hay premios configurados.</td></tr>'
       : orderedPremios.map(function (p) {
           var isSiga = p.tipo === 'siga_participando';
           var qty = isSiga ? stats.sigaAsignadasCiclo : (Number(p.cantidadPorCiclo) || 0);
@@ -782,11 +796,10 @@
           return (
             '<tr' + rowStyle + '>' +
               '<td><div style="display:flex;align-items:center;gap:0.55rem;">' + thumb + '<strong>' + esc(p.nombre) + '</strong></div></td>' +
-              '<td>' + esc(tipoLabel(p.tipo)) + '</td>' +
-              '<td>' + esc(beneficioLabel(p)) + '</td>' +
-              '<td style="text-align:right;font-variant-numeric:tabular-nums;"><strong>' + fmtInt(qty) + '</strong> / ' + fmtInt(stats.jugadasPorCiclo) + '</td>' +
-              '<td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;">' + esc(pctTxt) + '</td>' +
-              '<td style="text-align:right;font-variant-numeric:tabular-nums;">' + (rem === null ? '—' : '<strong>' + fmtInt(rem) + '</strong>') + '</td>' +
+              '<td style="white-space:nowrap;">' + esc(tipoLabel(p.tipo)) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;"><strong>' + fmtInt(qty) + '</strong> / ' + fmtInt(stats.jugadasPorCiclo) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;">' + esc(pctTxt) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">' + (rem === null ? '—' : '<strong>' + fmtInt(rem) + '</strong>') + '</td>' +
               '<td>' + estadoHtml + '</td>' +
               '<td style="width:176px;">' + actionsHtml + '</td>' +
             '</tr>'
@@ -872,7 +885,6 @@
           '<thead><tr>' +
             '<th>Premio</th>' +
             '<th>Tipo</th>' +
-            '<th>Beneficio</th>' +
             '<th style="text-align:right;">En Ciclo</th>' +
             '<th style="text-align:right;">%</th>' +
             '<th style="text-align:right;">Restantes</th>' +
