@@ -38515,8 +38515,14 @@ function initApp() {
         btnDel.style.background = 'rgba(239,68,68,0.06)';
         btnDel.textContent = '🗑️ Eliminar';
         btnDel.addEventListener('click', async () => {
-          const okConfirm = window.confirm(
-            `¿Seguro que querés eliminar al usuario "${rec.name}" (@${uKey})?\n\nEsta acción le cerrará la sesión, le quitará el acceso al sistema y liberará su cupo de usuario.`
+          const okConfirm = await showBrandConfirmDialog(
+            `¿Seguro que querés eliminar al usuario "${rec.name}" (@${uKey})?\n\nEsta acción le cerrará la sesión, le quitará el acceso al sistema y liberará su cupo de usuario.`,
+            {
+              title: 'Eliminar Usuario',
+              acceptLabel: 'Eliminar',
+              cancelLabel: 'Cancelar',
+              focusCancel: true
+            }
           );
           if (!okConfirm) return;
           btnDel.disabled = true;
@@ -68657,7 +68663,7 @@ function initApp() {
       });
       document.getElementById('op-hist-filter-q')?.addEventListener('input', renderOrdenPagoHistorialTable);
 
-      document.getElementById('op-historial-tbody')?.addEventListener('click', (e) => {
+      document.getElementById('op-historial-tbody')?.addEventListener('click', async (e) => {
         const printBtn = e.target.closest('[data-op-print]');
         if (printBtn) {
           const id = printBtn.getAttribute('data-op-print');
@@ -68668,10 +68674,25 @@ function initApp() {
         const delBtn = e.target.closest('[data-op-del]');
         if (delBtn) {
           const id = delBtn.getAttribute('data-op-del');
-          const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === id);
-          if (idx >= 0) {
-            const op = FONDOS_STATE.ordenesPago[idx];
-            if (!confirm(`¿Eliminar la Orden de Pago ${op.numero || ''} por $ ${formatArs(op.importe || 0)}?`)) return;
+          const op = (FONDOS_STATE.ordenesPago || []).find((o) => o && o.id === id);
+          if (op) {
+            const destLabel = op.tipoOrden === 'GASTO'
+              ? (op.beneficiario || op.categoriaNombre || '')
+              : (op.proveedorNombre || '');
+            const confirmMsg = [
+              `¿Eliminar la Orden de Pago ${op.numero || ''}?`,
+              `• Importe: $ ${formatArs(op.importe || 0)}`,
+              destLabel ? `• Destinatario: ${destLabel}` : ''
+            ].filter(Boolean).join('\n');
+            const confirmed = await showBrandConfirmDialog(confirmMsg, {
+              title: 'Eliminar Orden de Pago',
+              acceptLabel: 'Eliminar',
+              cancelLabel: 'Cancelar',
+              focusCancel: true
+            });
+            if (!confirmed) return;
+            const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === id);
+            if (idx < 0) return;
             FONDOS_STATE.ordenesPago.splice(idx, 1);
             // También quitar su movimiento de Caja Central y Bancos si estaba vinculado por comprobante
             const movIdx = (FONDOS_STATE.movimientosCaja || []).findIndex(
@@ -68800,7 +68821,7 @@ function initApp() {
         updateOrdenPagoGastoLiveKpis();
       });
 
-      document.getElementById('abm-gastos-tbody')?.addEventListener('click', (e) => {
+      document.getElementById('abm-gastos-tbody')?.addEventListener('click', async (e) => {
         const editBtn = e.target.closest('[data-abm-gasto-edit]');
         if (editBtn) {
           const id = editBtn.getAttribute('data-abm-gasto-edit');
@@ -68820,10 +68841,17 @@ function initApp() {
         const delBtn = e.target.closest('[data-abm-gasto-del]');
         if (delBtn) {
           const id = delBtn.getAttribute('data-abm-gasto-del');
-          const idx = (FONDOS_STATE.categoriasGastos || []).findIndex((c) => c && c.id === id);
-          if (idx >= 0) {
-            const cat = FONDOS_STATE.categoriasGastos[idx];
-            if (!confirm(`¿Eliminar la categoría de gasto "${cat.nombre}"?`)) return;
+          const cat = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === id);
+          if (cat) {
+            const confirmed = await showBrandConfirmDialog(`¿Eliminar la categoría de gasto "${cat.nombre}"?`, {
+              title: 'Eliminar Categoría de Gasto',
+              acceptLabel: 'Eliminar',
+              cancelLabel: 'Cancelar',
+              focusCancel: true
+            });
+            if (!confirmed) return;
+            const idx = (FONDOS_STATE.categoriasGastos || []).findIndex((c) => c && c.id === id);
+            if (idx < 0) return;
             FONDOS_STATE.categoriasGastos.splice(idx, 1);
             saveFondosState(true);
             populateGastosCategorySelectors();
@@ -72258,7 +72286,11 @@ function initApp() {
         }
 
         if (act === 'delete') {
-          if (!confirm(`¿Eliminar el banner "${item.titulo || '#' + (idx + 1)}" del Carrusel de Homepage?`)) return;
+          const okDelBanner = await showBrandConfirmDialog(
+            `¿Eliminar el banner "${item.titulo || '#' + (idx + 1)}" del Carrusel de Homepage?`,
+            { title: 'Eliminar Banner', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+          );
+          if (!okDelBanner) return;
           try {
             const res = await fetch('api/banners.php', {
               method: 'POST',
@@ -72600,7 +72632,11 @@ function initApp() {
         }
 
         if (act === 'delete') {
-          if (!confirm(`¿Eliminar la ventana emergente "${item.titulo || '#' + (idx + 1)}"?`)) return;
+          const okDelPopup = await showBrandConfirmDialog(
+            `¿Eliminar la ventana emergente "${item.titulo || '#' + (idx + 1)}"?`,
+            { title: 'Eliminar Ventana Emergente', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+          );
+          if (!okDelPopup) return;
           try {
             const res = await fetch('api/banners.php', {
               method: 'POST',
@@ -72933,7 +72969,11 @@ function initApp() {
         }
 
         if (act === 'delete') {
-          if (!confirm(`¿Eliminar la imagen "${item.titulo || '#' + (idx + 1)}" del Carrusel App?`)) return;
+          const okDelAppImg = await showBrandConfirmDialog(
+            `¿Eliminar la imagen "${item.titulo || '#' + (idx + 1)}" del Carrusel App?`,
+            { title: 'Eliminar Imagen', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+          );
+          if (!okDelAppImg) return;
           try {
             const res = await fetch('api/banners.php', {
               method: 'POST',
@@ -84862,7 +84902,11 @@ function initApp() {
         const id = activeCrmDialogReportId;
         if (!id) return;
         const found = crmReportsList.find((item) => String(item.id) === String(id));
-        if (!window.confirm(`¿Eliminar el reporte ${found?.codigo || id} del CRM?`)) return;
+        const okDelCrm = await showBrandConfirmDialog(
+          `¿Eliminar el reporte ${found?.codigo || id} del CRM?`,
+          { title: 'Eliminar Reporte CRM', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+        );
+        if (!okDelCrm) return;
         try {
           const res = await fetch('api/manual_ai.php', {
             method: 'POST',
