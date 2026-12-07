@@ -1111,18 +1111,18 @@
           '</div>' +
         '</div>' +
 
-        '<div id="jg-pm-val-wrap" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:0.75rem;"' + (isEditingSiga ? ' hidden' : '') + '>' +
+        '<div id="jg-pm-val-wrap" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:0.75rem;align-items:end;"' + (isEditingSiga ? ' hidden' : '') + '>' +
           '<div id="jg-pm-valor-col">' +
             '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">' + (p.tipo === 'orden_compra' ? 'Importe ($)' : 'Porcentaje (%)') + '</label>' +
-            '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;">' +
+            '<input type="number" id="jg-pm-valor" class="form-input" min="0" step="0.01" value="' + esc(p.valor) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-qty-col">' +
-            '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
-            '<input type="number" id="jg-pm-qty" class="form-input" min="1" max="' + esc(Math.max(1, maxAllowedCycle)) + '" value="' + esc(initialQty) + '" style="height:40px;">' +
+            '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty">Cant. en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
+            '<input type="number" id="jg-pm-qty" class="form-input" min="1" max="' + esc(Math.max(1, maxAllowedCycle)) + '" value="' + esc(initialQty) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-pct-col">' +
             '<label class="form-label" id="jg-pm-pct-lbl" for="jg-pm-pct">% del ciclo (' + fmtInt(cycleTotal) + ')</label>' +
-            '<input type="text" id="jg-pm-pct" class="form-input" value="' + esc(fmtPct(initialQty, cycleTotal)) + '" readonly style="height:40px;font-weight:700;opacity:0.9;">' +
+            '<input type="text" id="jg-pm-pct" inputmode="decimal" class="form-input" value="' + esc(fmtPct(initialQty, cycleTotal)) + '" style="height:40px;font-weight:700;text-align:right;">' +
           '</div>' +
         '</div>' +
 
@@ -1248,12 +1248,16 @@
             qtyInp.value = '1';
           }
         } else {
-          qtyLbl.textContent = 'Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')';
+          qtyLbl.textContent = 'Cant. en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')';
           qtyInp.max = String(Math.max(1, maxAllowedCycle));
         }
       }
       if (pctLbl) {
         pctLbl.textContent = isBulk ? 'Total a asignar' : ('% del ciclo (' + fmtInt(cycleTotal) + ')');
+      }
+      if (pctInp) {
+        pctInp.readOnly = Boolean(isBulk);
+        pctInp.style.opacity = isBulk ? '0.9' : '1';
       }
       if (submitBtn) {
         submitBtn.textContent = isBulk ? ('Agregar Todos (' + unlinkedCanjeArts.length + ')') : 'Guardar';
@@ -1268,6 +1272,28 @@
     tipoSel.addEventListener('change', syncFieldsByTipo);
     if (valInp) valInp.addEventListener('input', renderImgPreview);
     if (qtyInp) qtyInp.addEventListener('input', updatePctPreview);
+    if (pctInp) {
+      pctInp.addEventListener('focus', function () {
+        if (pctInp.readOnly) return;
+        pctInp.value = String(pctInp.value || '').replace(/%/g, '').trim();
+        try { pctInp.select(); } catch (_e) {}
+      });
+      pctInp.addEventListener('input', function () {
+        if (pctInp.readOnly || !qtyInp) return;
+        var raw = String(pctInp.value || '').replace(/%/g, '').replace(/\s+/g, '').replace(',', '.');
+        var pctVal = parseFloat(raw);
+        if (!isFinite(pctVal) || pctVal < 0) return;
+        if (pctVal > 100) pctVal = 100;
+        var calcQty = Math.round((pctVal / 100) * cycleTotal);
+        if (pctVal > 0 && calcQty < 1) calcQty = 1;
+        if (maxAllowedCycle > 0 && calcQty > maxAllowedCycle) calcQty = maxAllowedCycle;
+        qtyInp.value = String(calcQty);
+      });
+      pctInp.addEventListener('blur', function () {
+        if (pctInp.readOnly) return;
+        updatePctPreview();
+      });
+    }
     catSearch.addEventListener('input', function () {
       if (catSearch.value.trim()) {
         addAllSelected = false;
