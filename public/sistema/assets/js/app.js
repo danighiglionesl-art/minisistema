@@ -66799,6 +66799,13 @@ function initApp() {
     if (panelGasto) panelGasto.hidden = isMercaderia;
 
     if (!isMercaderia) {
+      const benInp = document.getElementById('op-gasto-beneficiario');
+      const selProv = ORDEN_PAGO_UI.selectedProveedor;
+      if (benInp && selProv && !String(benInp.value || '').trim()) {
+        benInp.value = String(selProv.nombre || '').trim();
+        ORDEN_PAGO_UI.selectedGastoTerceroId = Number(selProv.id) || null;
+        updateOpGastoCtaCteHint();
+      }
       updateOrdenPagoGastoLiveKpis();
     }
   }
@@ -67022,12 +67029,22 @@ function initApp() {
       if (searchInp) searchInp.value = '';
       if (quickSel) quickSel.value = '';
       if (montoInp) montoInp.value = '';
+      const benInp = document.getElementById('op-gasto-beneficiario');
+      if (benInp) benInp.value = '';
+      ORDEN_PAGO_UI.selectedGastoTerceroId = null;
+      updateOpGastoCtaCteHint();
       renderOpProveedorState();
       return;
     }
 
     if (searchInp) searchInp.value = String(prov.nombre || '').trim();
     if (quickSel) quickSel.value = String(prov.id);
+    const benInp = document.getElementById('op-gasto-beneficiario');
+    if (benInp) {
+      benInp.value = String(prov.nombre || '').trim();
+      ORDEN_PAGO_UI.selectedGastoTerceroId = Number(prov.id) || null;
+      updateOpGastoCtaCteHint();
+    }
 
     try {
       const res = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(prov.id)}&origen=COMPRA&_t=${Date.now()}`, { cache: 'no-store' });
