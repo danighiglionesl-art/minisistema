@@ -1735,6 +1735,8 @@ export async function canSessionAccessTenantModuleAsync(
       const parent = clean.slice(0, colonIdx);
       const hasAnyChild = userMods.some((k) => k.startsWith(`${parent}:`));
       if (userSet.has(parent) && !hasAnyChild) return true;
+    } else if (userMods.some((k) => k.startsWith(`${clean}:`))) {
+      return true;
     }
   }
   return false;
