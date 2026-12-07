@@ -69299,6 +69299,31 @@ function initApp() {
         }
       });
     }
+    const provSearchBoot = document.getElementById('op-prov-search');
+    if (provSearchBoot && !provSearchBoot.dataset.opProvBootBound) {
+      provSearchBoot.dataset.opProvBootBound = '1';
+      const ensureBoundAndOpen = () => {
+        if (!ORDEN_PAGO_UI.bound) {
+          initOrRefreshFondosOrdenPagoSection();
+        }
+        renderOpProvSuggestionsDropdown(true);
+      };
+      provSearchBoot.addEventListener('focus', ensureBoundAndOpen);
+      provSearchBoot.addEventListener('click', ensureBoundAndOpen);
+    }
+    const provQuickBoot = document.getElementById('op-prov-quick-select');
+    if (provQuickBoot && !provQuickBoot.dataset.opProvBootBound) {
+      provQuickBoot.dataset.opProvBootBound = '1';
+      const ensureQuickPopulated = () => {
+        if (!ORDEN_PAGO_UI.bound) {
+          initOrRefreshFondosOrdenPagoSection();
+        } else {
+          populateOpProvQuickSelect();
+        }
+      };
+      provQuickBoot.addEventListener('mousedown', ensureQuickPopulated);
+      provQuickBoot.addEventListener('focus', ensureQuickPopulated);
+    }
   }
   bindOrdenPagoModeToggleOnce();
   {
