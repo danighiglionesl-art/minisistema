@@ -101,13 +101,14 @@ const ALL_SYSTEM_MODULES = [
   },
   {
     key: 'fondos',
-    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Cuentas Bancarias y Stock Valorizado)',
-    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
+    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Resumen de Gastos, Cuentas Bancarias y Stock Valorizado)',
+    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-resumen-gastos', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
     submodules: [
       { key: 'fondos:caja_central', label: 'Recepción de Cajas', selector: '#sec-menu-fondos [data-open-section="sec-caja-central"]', sections: ['sec-caja-central'] },
       { key: 'fondos:caja', label: 'Movimientos de Caja', selector: '#sec-menu-fondos [data-open-section="sec-caja-tesoreria"]', sections: ['sec-caja-tesoreria'] },
       { key: 'fondos:recibo_pago', label: 'Recibo de Pago (Caja Central)', selector: '#card-fondos-recibo-pago', sections: ['sec-caja-recibo-pago'] },
       { key: 'fondos:orden_pago', label: 'Orden de Pago (Compra Mercadería y Gastos)', selector: '#sec-menu-fondos [data-open-section="sec-fondos-orden-pago"]', sections: ['sec-fondos-orden-pago'] },
+      { key: 'fondos:resumen_gastos', label: 'Resumen de Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-resumen-gastos"]', sections: ['sec-fondos-resumen-gastos'] },
       { key: 'fondos:bancos', label: 'Cuentas Bancarias', selector: '#sec-menu-fondos [data-open-section="sec-cuentas-bancarias"]', sections: ['sec-cuentas-bancarias'] },
       { key: 'fondos:stock_valorizado', label: 'Stock Valorizado', selector: '#sec-menu-fondos [data-open-section="sec-stock-valorizado"]', sections: ['sec-stock-valorizado'] }
     ]
@@ -1797,6 +1798,9 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     'crm:gestion',
     'crm:eliminar'
   ]);
+  if (tenantSet.has('fondos:orden_pago') || tenantSet.has('fondos')) {
+    tenantSet.add('fondos:resumen_gastos');
+  }
   if (tenantSet.has('carrito')) {
     tenantSet.add('carrito:gestion_compras');
     tenantSet.add('carrito:parametros_envios');
@@ -1851,11 +1855,17 @@ function applyUserAllowedModules(user) {
     'crm:gestion',
     'crm:eliminar'
   ]);
+  if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
+    tenantModSet.add('fondos:resumen_gastos');
+  }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
   }
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('fondos:orden_pago')) {
+    allowed.add('fondos:resumen_gastos');
+  }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
@@ -1952,6 +1962,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'crm:gestion',
     'crm:eliminar'
   ]);
+  if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
+    tenantModSet.add('fondos:resumen_gastos');
+  }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
@@ -1979,6 +1992,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
   // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
+  if (allowed.has('fondos:orden_pago')) {
+    allowed.add('fondos:resumen_gastos');
+  }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
@@ -13928,6 +13944,7 @@ const SECTION_TOPBAR_META = {
   'sec-caja-central': { title: '🏢 Recepción de Cajas', back: 'sec-menu-fondos' },
   'sec-caja-tesoreria': { title: '💵 Movimientos de Caja', back: 'sec-menu-fondos' },
   'sec-fondos-orden-pago': { title: '📤 Orden de Pago (Caja Central)', back: 'sec-menu-fondos' },
+  'sec-fondos-resumen-gastos': { title: 'Resumen de Gastos', back: 'sec-menu-fondos' },
   'sec-cuentas-bancarias': { title: '🏦 Cuentas Bancarias y Billeteras Virtuales', back: 'sec-menu-fondos' },
   'sec-stock-valorizado': { title: '📦 Stock Valorizado', back: 'sec-menu-fondos' },
   'sec-comprobantes-emitidos': { title: '🧾 Comprobantes Emitidos', back: 'sec-menu-facturacion' },
@@ -14015,6 +14032,7 @@ function updateTopbarModuleState(targetId) {
         targetId === 'sec-caja-central' ||
         targetId === 'sec-caja-tesoreria' ||
         targetId === 'sec-fondos-orden-pago' ||
+        targetId === 'sec-fondos-resumen-gastos' ||
         targetId === 'sec-cuentas-bancarias' ||
         targetId === 'sec-stock-valorizado' ||
         (targetId === 'sec-caja-recibo-pago' && STATE.activeCajaId === 'caja_central')
@@ -14718,6 +14736,9 @@ function initApp() {
     }
     if (targetId === 'sec-fondos-orden-pago' && typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
       window.initOrRefreshFondosOrdenPagoSection();
+    }
+    if (targetId === 'sec-fondos-resumen-gastos' && typeof window.initOrRefreshFondosResumenGastosSection === 'function') {
+      window.initOrRefreshFondosResumenGastosSection();
     }
     if (targetId === 'sec-cuentas-bancarias' && typeof window.initOrRefreshCuentasBancariasSection === 'function') {
       window.initOrRefreshCuentasBancariasSection();
@@ -43654,25 +43675,40 @@ function initApp() {
     loadFondosLocalState();
     const out = [];
     const seenIds = new Set();
+    const seenMovCajaIds = new Set();
+    const seenNumeros = new Set();
 
     (FONDOS_STATE.ordenesPago || []).forEach((op) => {
       if (!op || op.anulada) return;
-      if (op.modo !== 'gastos' && !op.esGasto) return;
-      const uid = String(op.id || op.numeroCompleto || '');
+      const isGasto = op.tipoOrden === 'GASTO' || op.modo === 'gastos' || Boolean(op.esGasto);
+      if (!isGasto) return;
+      const uid = String(op.id || op.numero || op.numeroCompleto || '');
       if (uid) seenIds.add(uid);
+      if (op.movCajaId) seenMovCajaIds.add(String(op.movCajaId));
+      const nroOp = String(op.numero || op.numeroCompleto || op.comprobante || '').trim();
+      if (nroOp) seenNumeros.add(nroOp.toUpperCase());
       const fIso = String(op.fechaIso || '').slice(0, 10);
       const periodoImputado = String(op.periodoImputado || fIso.slice(0, 7) || '').slice(0, 7);
+      const linkedBankMov = (FONDOS_STATE.movimientosBancarios || []).find(
+        (bm) => bm && ((op.movBancoId && bm.id === op.movBancoId) || (nroOp && bm.comprobante === nroOp))
+      );
       out.push({
         id: uid,
+        source: 'orden_pago',
+        rawRef: op,
         fechaPago: op.fecha || (fIso ? fIso.split('-').reverse().join('/') : ''),
         fechaIso: fIso,
-        nroOrden: op.numeroCompleto || op.comprobante || 'OP',
-        categoriaId: op.categoriaGastoId || 'GASTO_GRAL',
-        categoriaNombre: op.categoriaGastoNombre || 'Otros Gastos',
+        nroOrden: nroOp || 'OP',
+        categoriaId: op.categoriaId || op.categoriaGastoId || 'GASTO_GRAL',
+        categoriaNombre: op.categoriaNombre || op.categoriaGastoNombre || 'Otros Gastos',
         periodoImputado,
-        beneficiario: op.beneficiario || op.destinatario || '—',
+        beneficiario: op.beneficiario || op.destinatario || op.proveedorNombre || '',
+        proveedorId: op.proveedorId ? Number(op.proveedorId) : 0,
         comprobanteRef: op.comprobanteRef || '',
+        medioPago: op.medioPago || (linkedBankMov ? 'Transferencia' : 'Efectivo'),
+        cuentaBancariaId: op.cuentaBancariaId || (linkedBankMov ? linkedBankMov.cuentaId : ''),
         concepto: op.concepto || op.observacion || '',
+        observacion: op.observacion || '',
         importe: round2(Number(op.importe) || 0)
       });
     });
@@ -43681,20 +43717,29 @@ function initApp() {
       if (!m || m.anulado) return;
       if (String(m.imputacion || '').toUpperCase() !== 'GASTO' && !m.esGasto) return;
       const refId = String(m.ordenPagoId || m.id || '');
-      if (refId && seenIds.has(refId)) return;
+      const compKey = String(m.comprobante || '').trim().toUpperCase();
+      if (refId && (seenIds.has(refId) || seenMovCajaIds.has(refId))) return;
+      if (m.id && seenMovCajaIds.has(String(m.id))) return;
+      if (compKey && seenNumeros.has(compKey)) return;
       const fIso = String(m.fechaIso || '').slice(0, 10);
       const periodoImputado = String(m.periodoImputado || fIso.slice(0, 7) || '').slice(0, 7);
       out.push({
-        id: refId,
-        fechaPago: m.fecha || '',
+        id: String(m.id || refId),
+        source: 'movimiento_caja',
+        rawRef: m,
+        fechaPago: m.fecha || (fIso ? fIso.split('-').reverse().join('/') : ''),
         fechaIso: fIso,
-        nroOrden: m.comprobante || 'OP',
+        nroOrden: m.comprobante || 'CAJA',
         categoriaId: m.categoriaGastoId || 'GASTO_GRAL',
         categoriaNombre: m.categoriaGastoNombre || 'Otros Gastos',
         periodoImputado,
-        beneficiario: m.destinatario || '—',
+        beneficiario: m.destinatario || '',
+        proveedorId: 0,
         comprobanteRef: m.comprobanteRef || '',
+        medioPago: 'Efectivo',
+        cuentaBancariaId: '',
         concepto: m.concepto || '',
+        observacion: m.observacion || m.concepto || '',
         importe: round2(Number(m.egreso) || Number(m.importe) || 0)
       });
     });
@@ -62650,6 +62695,10 @@ function initApp() {
     if (!tbody) return;
 
     const client = STATE.clientes.find((c) => Number(c.id) === Number(DET_CTACTE_STATE.clientId));
+    const detCliQSync = document.getElementById('det-ctacte-cli-q');
+    if (client && detCliQSync && document.activeElement !== detCliQSync) {
+      detCliQSync.value = String(client.nombre || '').toUpperCase();
+    }
     const detCompBanner = document.getElementById('det-ctacte-compensacion-banner');
     const detCompDesc = document.getElementById('det-ctacte-compensacion-desc');
     const btnEditFichaKpi = document.getElementById('btn-det-ctacte-edit-ficha');
@@ -63259,7 +63308,7 @@ function initApp() {
         DET_CTACTE_STATE.clientId = c.id;
         const sel = document.getElementById('det-ctacte-cli-select');
         if (sel) sel.value = String(c.id);
-        if (detCliQInput) detCliQInput.value = '';
+        if (detCliQInput) detCliQInput.value = String(c.nombre || '').toUpperCase();
         detCliSugBox.hidden = true;
         detCliHighlightIdx = -1;
         renderDetalleCtaCteView();
@@ -63275,6 +63324,7 @@ function initApp() {
 
   detCliQInput?.addEventListener('focus', () => {
     if (detCliQInput.value.trim()) {
+      detCliQInput.select();
       renderDetCtaCteClientSuggestions(detCliQInput.value);
     }
   });
@@ -63942,7 +63992,7 @@ function initApp() {
       localStorage.setItem(FONDOS_STORAGE_KEY, JSON.stringify(payloadDb));
     } catch {}
     if (syncServer) {
-      fetch('api/ventas.php', {
+      return fetch('api/ventas.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -63950,8 +64000,17 @@ function initApp() {
           usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'ADMIN',
           fondosDb: payloadDb
         })
-      }).catch(() => {});
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.ok === false) {
+            return { ok: false, error: data.error || data.message || `Error HTTP ${res.status}` };
+          }
+          return { ok: true, data };
+        })
+        .catch((err) => ({ ok: false, error: err?.message || 'Error de conexión al guardar en servidor.' }));
     }
+    return Promise.resolve({ ok: true });
   }
 
   async function syncFondosFromServer() {
@@ -64060,6 +64119,10 @@ function initApp() {
           if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
           if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
           if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+        }
+        const rgSecEl = document.getElementById('sec-fondos-resumen-gastos');
+        if (rgSecEl && !rgSecEl.hidden && typeof window.renderResumenGastosView === 'function') {
+          window.renderResumenGastosView();
         }
       }
     } catch {}
@@ -67975,6 +68038,8 @@ function initApp() {
             });
           }
 
+          let movBancoId = '';
+          let cuentaBancariaId = '';
           if (medioPago === 'Efectivo') {
             FONDOS_STATE.movimientosCaja.unshift({
               id: movCajaId,
@@ -67986,8 +68051,10 @@ function initApp() {
               categoriaGastoNombre: catObj.nombre,
               periodoImputado,
               comprobante: numeroOp,
+              comprobanteRef,
               destinatario: beneficiario || catObj.nombre,
               concepto: conceptoFinal,
+              observacion: obsUser,
               ingreso: 0,
               egreso: monto,
               usuario,
@@ -67997,8 +68064,10 @@ function initApp() {
             const bancoId = String(document.getElementById('op-gasto-banco-select')?.value || '');
             const cta = FONDOS_STATE.cuentasBancarias.find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
             if (cta) {
+              movBancoId = `MOV-GASTO-${Date.now()}`;
+              cuentaBancariaId = cta.id;
               FONDOS_STATE.movimientosBancarios.unshift({
-                id: `MOV-GASTO-${Date.now()}`,
+                id: movBancoId,
                 cuentaId: cta.id,
                 fechaIso,
                 tipo: `ORDEN DE PAGO · GASTO (${catObj.nombre})`,
@@ -68015,7 +68084,9 @@ function initApp() {
 
           const opRecord = {
             id: `OP-GASTO-${Date.now()}`,
-            movCajaId,
+            movCajaId: medioPago === 'Efectivo' ? movCajaId : '',
+            movBancoId,
+            cuentaBancariaId,
             ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
             proveedorId: matchedTercero ? Number(matchedTercero.id) : 0,
             proveedorNombre: matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '',
@@ -68237,6 +68308,793 @@ function initApp() {
             updateOrdenPagoGastoLiveKpis();
           }
         }
+      });
+    }
+  };
+
+  // =========================================================================
+  // FONDOS: RESUMEN DE GASTOS POR MES CALENDARIO + EDICIÓN DE FICHA DEL GASTO
+  // =========================================================================
+  const RESUMEN_GASTOS_UI = {
+    bound: false,
+    editBenMatches: [],
+    editBenHighlight: -1,
+    editSelectedTerceroId: null
+  };
+
+  function getResumenGastosBankLabel(cuentaId) {
+    if (!cuentaId) return '';
+    const cta = (FONDOS_STATE.cuentasBancarias || []).find((b) => b && b.id === cuentaId);
+    if (!cta) return '';
+    return String(cta.alias || cta.banco || cta.nombre || '').trim();
+  }
+
+  function populateResumenGastosSelectors() {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const allGastos = getAllFondosGastosRecords();
+
+    const mesSel = document.getElementById('rg-filter-mes');
+    if (mesSel && !mesSel.dataset.initialized) {
+      mesSel.value = curMonth;
+      mesSel.dataset.initialized = '1';
+    }
+
+    const anioSel = document.getElementById('rg-filter-anio');
+    if (anioSel) {
+      const prevAnio = anioSel.value;
+      const yearsSet = new Set();
+      for (let y = curYear - 3; y <= curYear + 2; y++) yearsSet.add(String(y));
+      allGastos.forEach((g) => {
+        const y = String(g.periodoImputado || g.fechaIso || '').slice(0, 4);
+        if (/^\d{4}$/.test(y)) yearsSet.add(y);
+      });
+      const years = Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+      anioSel.innerHTML =
+        '<option value="ALL">Todos los años</option>' +
+        years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      if (prevAnio && (prevAnio === 'ALL' || years.includes(prevAnio))) {
+        anioSel.value = prevAnio;
+      } else {
+        anioSel.value = String(curYear);
+      }
+    }
+
+    const catSel = document.getElementById('rg-filter-categoria');
+    if (catSel) {
+      const prevCat = catSel.value || 'ALL';
+      const catMap = new Map();
+      (FONDOS_STATE.categoriasGastos || []).forEach((c) => {
+        if (!c) return;
+        catMap.set(String(c.id), String(c.nombre || '').trim());
+      });
+      allGastos.forEach((g) => {
+        const cid = String(g.categoriaId || 'GASTO_GRAL');
+        if (!catMap.has(cid)) {
+          catMap.set(cid, String(g.categoriaNombre || 'Otros Gastos').trim());
+        }
+      });
+      const entries = Array.from(catMap.entries()).sort((a, b) =>
+        a[1].localeCompare(b[1], 'es', { sensitivity: 'base' })
+      );
+      catSel.innerHTML =
+        '<option value="ALL">Todos los rubros</option>' +
+        entries.map(([id, nom]) => `<option value="${escapeHtml(id)}">${escapeHtml(nom)}</option>`).join('');
+      catSel.value = prevCat === 'ALL' || catMap.has(prevCat) ? prevCat : 'ALL';
+    }
+  }
+
+  function getFilteredResumenGastos() {
+    const mesVal = String(document.getElementById('rg-filter-mes')?.value || 'ALL');
+    const anioVal = String(document.getElementById('rg-filter-anio')?.value || 'ALL');
+    const catVal = String(document.getElementById('rg-filter-categoria')?.value || 'ALL');
+    const q = normalizeOpSearchText(document.getElementById('rg-filter-q')?.value || '');
+
+    const all = getAllFondosGastosRecords();
+    const filtered = all.filter((g) => {
+      const pYm = String(g.periodoImputado || g.fechaIso?.slice(0, 7) || '');
+      const [gY, gM] = pYm.split('-');
+      if (anioVal !== 'ALL' && gY !== anioVal) return false;
+      if (mesVal !== 'ALL' && gM !== mesVal) return false;
+      if (catVal !== 'ALL' && String(g.categoriaId || '') !== catVal) return false;
+      if (q) {
+        const hay = normalizeOpSearchText(
+          `${g.nroOrden || ''} ${g.categoriaNombre || ''} ${g.beneficiario || ''} ${g.comprobanteRef || ''} ${g.observacion || ''} ${g.concepto || ''} ${pYm}`
+        );
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const pCmp = String(b.periodoImputado || '').localeCompare(String(a.periodoImputado || ''));
+      if (pCmp !== 0) return pCmp;
+      const fCmp = String(b.fechaIso || '').localeCompare(String(a.fechaIso || ''));
+      if (fCmp !== 0) return fCmp;
+      return String(b.nroOrden || '').localeCompare(String(a.nroOrden || ''));
+    });
+
+    let periodoTitle = 'Todos los períodos';
+    if (mesVal !== 'ALL' && anioVal !== 'ALL') {
+      periodoTitle = formatPeriodoImputadoLabel(`${anioVal}-${mesVal}`);
+    } else if (anioVal !== 'ALL') {
+      periodoTitle = `Año ${anioVal}`;
+    } else if (mesVal !== 'ALL') {
+      periodoTitle = MESES_NOMBRES_OP[Number(mesVal) - 1] || mesVal;
+    }
+
+    return { items: filtered, periodoTitle };
+  }
+
+  function renderResumenGastosView() {
+    populateResumenGastosSelectors();
+    const { items, periodoTitle } = getFilteredResumenGastos();
+
+    let totalGastos = 0;
+    let totalEfectivo = 0;
+    let totalBanco = 0;
+    const rubrosMap = new Map();
+
+    items.forEach((g) => {
+      const imp = roundMoney(g.importe || 0);
+      totalGastos = roundMoney(totalGastos + imp);
+      const isTransf = String(g.medioPago || '').toLowerCase().includes('transfer');
+      if (isTransf) totalBanco = roundMoney(totalBanco + imp);
+      else totalEfectivo = roundMoney(totalEfectivo + imp);
+
+      const rKey = String(g.categoriaId || g.categoriaNombre || 'OTROS');
+      const cur = rubrosMap.get(rKey) || {
+        id: String(g.categoriaId || ''),
+        nombre: String(g.categoriaNombre || 'Otros Gastos'),
+        count: 0,
+        total: 0
+      };
+      cur.count += 1;
+      cur.total = roundMoney(cur.total + imp);
+      rubrosMap.set(rKey, cur);
+    });
+
+    const elTot = document.getElementById('rg-kpi-total');
+    const elPer = document.getElementById('rg-kpi-periodo-sub');
+    const elCnt = document.getElementById('rg-kpi-count');
+    const elRub = document.getElementById('rg-kpi-rubros-sub');
+    const elEfe = document.getElementById('rg-kpi-efectivo');
+    const elBco = document.getElementById('rg-kpi-banco');
+    if (elTot) elTot.textContent = `$ ${formatArs(totalGastos)}`;
+    if (elPer) elPer.textContent = periodoTitle;
+    if (elCnt) elCnt.textContent = String(items.length);
+    if (elRub) elRub.textContent = `${rubrosMap.size} ${rubrosMap.size === 1 ? 'rubro imputado' : 'rubros imputados'}`;
+    if (elEfe) elEfe.textContent = `$ ${formatArs(totalEfectivo)}`;
+    if (elBco) elBco.textContent = `$ ${formatArs(totalBanco)}`;
+
+    const tbody = document.getElementById('rg-gastos-tbody');
+    if (tbody) {
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">No hay gastos imputados para el período seleccionado.</td></tr>';
+      } else {
+        tbody.innerHTML = items
+          .map((g) => {
+            const perLbl = formatPeriodoImputadoLabel(g.periodoImputado);
+            const bankLbl = getResumenGastosBankLabel(g.cuentaBancariaId);
+            const isTransf = String(g.medioPago || '').toLowerCase().includes('transfer');
+            const origenTxt = isTransf
+              ? `Transferencia${bankLbl ? ` · ${bankLbl}` : ''}`
+              : 'Efectivo';
+            const refObsParts = [];
+            if (g.comprobanteRef) refObsParts.push(g.comprobanteRef);
+            if (g.observacion) refObsParts.push(g.observacion);
+            const refObsStr = refObsParts.join(' · ') || '—';
+            const canPrint = g.source === 'orden_pago';
+            return `<tr>
+              <td><span class="badge badge--gold">${escapeHtml(perLbl)}</span></td>
+              <td style="white-space:nowrap;">${escapeHtml(g.fechaPago || '—')}</td>
+              <td><strong style="font-family:monospace;">${escapeHtml(g.nroOrden || '—')}</strong></td>
+              <td><strong>${escapeHtml(g.categoriaNombre || 'Otros Gastos')}</strong></td>
+              <td>${escapeHtml(g.beneficiario || '—')}</td>
+              <td style="font-size:0.82rem;">${escapeHtml(origenTxt)}</td>
+              <td style="font-size:0.82rem; color:var(--text-secondary); max-width:240px;">${escapeHtml(refObsStr)}</td>
+              <td class="num-col" style="font-weight:800; white-space:nowrap;">$ ${formatArs(g.importe || 0)}</td>
+              <td style="width:196px;">
+                <div style="display:grid; grid-template-columns:${canPrint ? '1fr 1fr' : '1fr'}; gap:0.4rem;">
+                  <button type="button" class="btn-secondary btn-sm" data-rg-edit="${escapeHtml(g.id)}" data-rg-source="${escapeHtml(g.source)}" style="width:100%; height:34px; justify-content:center;">Editar Ficha</button>
+                  ${canPrint ? `<button type="button" class="btn-secondary btn-sm" data-rg-print="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Imprimir</button>` : ''}
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join('');
+      }
+    }
+
+    const rubWrap = document.getElementById('rg-rubros-summary-wrap');
+    const rubTbody = document.getElementById('rg-rubros-tbody');
+    if (rubWrap && rubTbody) {
+      const rubArr = Array.from(rubrosMap.values()).sort((a, b) => b.total - a.total);
+      if (rubArr.length === 0) {
+        rubWrap.hidden = true;
+        rubTbody.textContent = '';
+      } else {
+        rubWrap.hidden = false;
+        rubTbody.innerHTML =
+          rubArr
+            .map((r) => {
+              const pct = totalGastos > 0 ? ((r.total / totalGastos) * 100).toFixed(1) : '0.0';
+              return `<tr data-rg-filter-rubro="${escapeHtml(r.id)}" style="cursor:pointer;" title="Filtrar por ${escapeHtml(r.nombre)}">
+                <td><strong>${escapeHtml(r.nombre)}</strong></td>
+                <td class="num-col">${r.count}</td>
+                <td class="num-col">${pct}%</td>
+                <td class="num-col" style="font-weight:800;">$ ${formatArs(r.total)}</td>
+              </tr>`;
+            })
+            .join('') +
+          `<tr style="background:var(--bg-elevated); font-weight:800;">
+            <td>TOTAL (${escapeHtml(periodoTitle)})</td>
+            <td class="num-col">${items.length}</td>
+            <td class="num-col">100.0%</td>
+            <td class="num-col">$ ${formatArs(totalGastos)}</td>
+          </tr>`;
+      }
+    }
+  }
+  window.renderResumenGastosView = renderResumenGastosView;
+
+  function renderRgEditBeneficiarioSuggestions(forceOpen = false) {
+    const benInp = document.getElementById('rg-edit-beneficiario');
+    const benSug = document.getElementById('rg-edit-beneficiario-suggestions');
+    if (!benInp || !benSug) return;
+
+    const q = normalizeOpSearchText(benInp.value || '');
+    if (!q && !forceOpen) {
+      benSug.hidden = true;
+      RESUMEN_GASTOS_UI.editBenMatches = [];
+      RESUMEN_GASTOS_UI.editBenHighlight = -1;
+      return;
+    }
+
+    const candidates = buildOpGastoBeneficiarioCandidates();
+    const matches = (q ? candidates.filter((c) => c.searchHay.includes(q)) : candidates).slice(0, 20);
+    RESUMEN_GASTOS_UI.editBenMatches = matches;
+    RESUMEN_GASTOS_UI.editBenHighlight = matches.length > 0 ? 0 : -1;
+
+    if (matches.length === 0) {
+      benSug.hidden = true;
+      return;
+    }
+
+    benSug.innerHTML = matches
+      .map(
+        (c, idx) => `<div class="pos-autocomplete-item${idx === 0 ? ' is-highlighted' : ''}" data-rg-ben-idx="${idx}">
+          <div class="pos-autocomplete-item-row">
+            <strong>${escapeHtml(c.nombre)}</strong>
+            <span class="pos-autocomplete-role ${escapeHtml(c.roleClass)}">${escapeHtml(c.role)}</span>
+          </div>
+          ${c.meta ? `<span style="font-size:0.76rem; color:var(--text-secondary);">${escapeHtml(c.meta)}</span>` : ''}
+        </div>`
+      )
+      .join('');
+    benSug.hidden = false;
+  }
+
+  function openResumenGastoEditDialog(recordId, sourceType) {
+    const all = getAllFondosGastosRecords();
+    const rec = all.find((g) => g.id === recordId && (!sourceType || g.source === sourceType));
+    if (!rec) return;
+
+    const dlg = document.getElementById('rg-edit-gasto-dialog');
+    if (!dlg) return;
+
+    const logoEl = document.getElementById('rg-edit-brand-logo');
+    if (logoEl) {
+      const logoSrc =
+        ACTIVE_BRAND?.assets?.logoSymbol ||
+        window.__ERP_TENANT_BOOT__?.logoSymbolUrl ||
+        (ACTIVE_BRAND?.isMiniSistema ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+      logoEl.src = logoSrc;
+      logoEl.hidden = !logoSrc;
+    }
+
+    const titleEl = document.getElementById('rg-edit-gasto-title');
+    if (titleEl) {
+      titleEl.textContent = `Editar Ficha del Gasto${rec.nroOrden ? ` · ${rec.nroOrden}` : ''}`;
+    }
+
+    document.getElementById('rg-edit-record-id').value = rec.id;
+    document.getElementById('rg-edit-record-source').value = rec.source;
+    RESUMEN_GASTOS_UI.editSelectedTerceroId = rec.proveedorId || null;
+
+    const catSel = document.getElementById('rg-edit-categoria');
+    if (catSel) {
+      const cats = (FONDOS_STATE.categoriasGastos || []).filter((c) => c && c.activa !== false);
+      const list = [...cats];
+      if (rec.categoriaId && !list.some((c) => c.id === rec.categoriaId)) {
+        list.unshift({ id: rec.categoriaId, nombre: rec.categoriaNombre || 'Otros Gastos' });
+      }
+      catSel.innerHTML = list
+        .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`)
+        .join('');
+      catSel.value = rec.categoriaId || (list[0]?.id || '');
+    }
+
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const [pY, pM] = String(rec.periodoImputado || rec.fechaIso?.slice(0, 7) || `${curYear}-${String(now.getMonth() + 1).padStart(2, '0')}`).split('-');
+    const mesSel = document.getElementById('rg-edit-mes');
+    const anioSel = document.getElementById('rg-edit-anio');
+    if (mesSel) mesSel.value = String(pM || '01').padStart(2, '0');
+    if (anioSel) {
+      const ySet = new Set();
+      for (let y = curYear - 3; y <= curYear + 2; y++) ySet.add(String(y));
+      if (pY && /^\d{4}$/.test(pY)) ySet.add(pY);
+      anioSel.innerHTML = Array.from(ySet)
+        .sort((a, b) => Number(b) - Number(a))
+        .map((y) => `<option value="${y}">${y}</option>`)
+        .join('');
+      anioSel.value = pY || String(curYear);
+    }
+
+    const fechaInp = document.getElementById('rg-edit-fecha');
+    if (fechaInp) fechaInp.value = rec.fechaIso || getTodayIsoLocal();
+
+    const benInp = document.getElementById('rg-edit-beneficiario');
+    if (benInp) benInp.value = rec.beneficiario || '';
+    const benSug = document.getElementById('rg-edit-beneficiario-suggestions');
+    if (benSug) benSug.hidden = true;
+
+    const compInp = document.getElementById('rg-edit-comp-ref');
+    if (compInp) compInp.value = rec.comprobanteRef || '';
+
+    const impInp = document.getElementById('rg-edit-importe');
+    if (impInp) impInp.value = String(roundMoney(rec.importe || 0));
+
+    const medioSel = document.getElementById('rg-edit-medio-pago');
+    const bancoWrap = document.getElementById('rg-edit-banco-wrap');
+    const bancoSel = document.getElementById('rg-edit-banco-select');
+    const isTransf = String(rec.medioPago || '').toLowerCase().includes('transfer');
+    if (bancoSel) populateTransferenciaBankSelect(bancoSel, rec.cuentaBancariaId || '');
+    if (medioSel) {
+      medioSel.value = isTransf ? 'Transferencia' : 'Efectivo';
+      medioSel.disabled = rec.source === 'movimiento_caja';
+    }
+    if (bancoWrap) bancoWrap.hidden = !isTransf || rec.source === 'movimiento_caja';
+
+    const obsInp = document.getElementById('rg-edit-obs');
+    if (obsInp) obsInp.value = rec.observacion || '';
+
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function printResumenGastosMensual() {
+    const { items, periodoTitle } = getFilteredResumenGastos();
+    const w = window.open('', '_blank', 'width=920,height=740');
+    if (!w) return;
+    let total = 0;
+    const rubrosMap = new Map();
+    items.forEach((g) => {
+      const imp = roundMoney(g.importe || 0);
+      total = roundMoney(total + imp);
+      const rKey = String(g.categoriaNombre || 'Otros Gastos');
+      const cur = rubrosMap.get(rKey) || { nombre: rKey, count: 0, total: 0 };
+      cur.count += 1;
+      cur.total = roundMoney(cur.total + imp);
+      rubrosMap.set(rKey, cur);
+    });
+    const rubArr = Array.from(rubrosMap.values()).sort((a, b) => b.total - a.total);
+    const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
+    const nowStr = new Date().toLocaleString('es-AR');
+
+    w.document.open();
+    w.document.write(`<!DOCTYPE html>
+      <html lang="es-AR">
+      <head>
+        <meta charset="UTF-8">
+        <title>Resumen de Gastos · ${escapeHtml(periodoTitle)}</title>
+        <style>
+          @page { size: A4 portrait; margin: 12mm; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 9.5pt; margin: 0; }
+          .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
+          .hdr h1 { margin: 0; font-size: 14pt; }
+          .meta { font-size: 8.5pt; color: #475569; text-align: right; }
+          h2 { font-size: 10.5pt; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+          th, td { border: 1px solid #cbd5e1; padding: 5px 7px; font-size: 8.5pt; text-align: left; }
+          th { background: #f1f5f9; text-transform: uppercase; font-size: 7.8pt; }
+          .num { text-align: right; font-variant-numeric: tabular-nums; }
+          .tot-row td { background: #f8fafc; font-weight: 800; }
+        </style>
+      </head>
+      <body>
+        <div class="hdr">
+          <div>
+            <h1>${escapeHtml(brandName)}</h1>
+            <div style="font-size:9.5pt; font-weight:700; margin-top:2px;">RESUMEN DE GASTOS IMPUTADOS · ${escapeHtml(periodoTitle.toUpperCase())}</div>
+          </div>
+          <div class="meta">Emitido: ${escapeHtml(nowStr)}<br>Total Gastos: <strong>$ ${formatArs(total)}</strong> (${items.length})</div>
+        </div>
+        <h2>Resumen por Rubro</h2>
+        <table>
+          <thead><tr><th>Rubro</th><th class="num">Cant.</th><th class="num">%</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            ${rubArr.map((r) => `<tr><td>${escapeHtml(r.nombre)}</td><td class="num">${r.count}</td><td class="num">${total > 0 ? ((r.total / total) * 100).toFixed(1) : '0.0'}%</td><td class="num">$ ${formatArs(r.total)}</td></tr>`).join('')}
+            <tr class="tot-row"><td>TOTAL</td><td class="num">${items.length}</td><td class="num">100.0%</td><td class="num">$ ${formatArs(total)}</td></tr>
+          </tbody>
+        </table>
+        <h2>Detalle de Gastos</h2>
+        <table>
+          <thead><tr><th>Mes Imputado</th><th>Fecha</th><th>N° Orden</th><th>Rubro</th><th>Destinatario</th><th>Origen</th><th class="num">Importe</th></tr></thead>
+          <tbody>
+            ${items.map((g) => `<tr>
+              <td>${escapeHtml(formatPeriodoImputadoLabel(g.periodoImputado))}</td>
+              <td>${escapeHtml(g.fechaPago || '—')}</td>
+              <td>${escapeHtml(g.nroOrden || '—')}</td>
+              <td>${escapeHtml(g.categoriaNombre || '')}</td>
+              <td>${escapeHtml(g.beneficiario || '—')}</td>
+              <td>${escapeHtml(g.medioPago || 'Efectivo')}</td>
+              <td class="num">$ ${formatArs(g.importe || 0)}</td>
+            </tr>`).join('')}
+            <tr class="tot-row"><td colspan="6">TOTAL IMPUTADO</td><td class="num">$ ${formatArs(total)}</td></tr>
+          </tbody>
+        </table>
+        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script>
+      </body>
+      </html>`);
+    w.document.close();
+  }
+
+  window.initOrRefreshFondosResumenGastosSection = function (syncSrv = true) {
+    loadFondosLocalState();
+    loadOpAsistenciaEmployeesOnce();
+    if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
+      loadClientesDatabase();
+    }
+    renderResumenGastosView();
+    if (syncSrv && typeof syncFondosFromServer === 'function') {
+      syncFondosFromServer();
+    }
+
+    if (!RESUMEN_GASTOS_UI.bound) {
+      RESUMEN_GASTOS_UI.bound = true;
+
+      ['rg-filter-mes', 'rg-filter-anio', 'rg-filter-categoria'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', renderResumenGastosView);
+      });
+      document.getElementById('rg-filter-q')?.addEventListener('input', renderResumenGastosView);
+
+      document.getElementById('btn-rg-open-abm')?.addEventListener('click', () => {
+        if (typeof window.openAbmGastosDialog === 'function') window.openAbmGastosDialog();
+      });
+      document.getElementById('btn-rg-print')?.addEventListener('click', printResumenGastosMensual);
+      document.getElementById('btn-rg-nuevo-gasto')?.addEventListener('click', () => {
+        ORDEN_PAGO_UI.modo = 'GASTO';
+        switchSection('sec-fondos-orden-pago');
+        applyOrdenPagoModeSwitch('GASTO');
+      });
+
+      document.getElementById('rg-gastos-tbody')?.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-rg-edit]');
+        if (editBtn) {
+          openResumenGastoEditDialog(editBtn.getAttribute('data-rg-edit'), editBtn.getAttribute('data-rg-source'));
+          return;
+        }
+        const printBtn = e.target.closest('[data-rg-print]');
+        if (printBtn) {
+          const id = printBtn.getAttribute('data-rg-print');
+          const op = (FONDOS_STATE.ordenesPago || []).find((o) => o && o.id === id);
+          if (op) printOrdenPagoVoucher(op);
+        }
+      });
+
+      document.getElementById('rg-rubros-tbody')?.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-rg-filter-rubro]');
+        if (!tr) return;
+        const rid = tr.getAttribute('data-rg-filter-rubro');
+        const catSel = document.getElementById('rg-filter-categoria');
+        if (catSel && rid) {
+          catSel.value = catSel.value === rid ? 'ALL' : rid;
+          renderResumenGastosView();
+        }
+      });
+
+      const closeEditDlg = () => {
+        const dlg = document.getElementById('rg-edit-gasto-dialog');
+        if (dlg && dlg.open) dlg.close();
+      };
+      document.getElementById('btn-close-rg-edit-gasto')?.addEventListener('click', closeEditDlg);
+      document.getElementById('btn-rg-edit-cancel')?.addEventListener('click', closeEditDlg);
+
+      document.getElementById('rg-edit-medio-pago')?.addEventListener('change', (e) => {
+        const isTransf = String(e.target.value || '').toLowerCase().includes('transfer');
+        const wrap = document.getElementById('rg-edit-banco-wrap');
+        if (wrap) wrap.hidden = !isTransf;
+      });
+
+      // Autocompletado de destinatario dentro del modal Editar Ficha
+      const benInp = document.getElementById('rg-edit-beneficiario');
+      const benSug = document.getElementById('rg-edit-beneficiario-suggestions');
+      const pickRgBenByIdx = (idx) => {
+        const picked = (RESUMEN_GASTOS_UI.editBenMatches || [])[idx];
+        if (!picked || !benInp) return;
+        benInp.value = picked.nombre;
+        RESUMEN_GASTOS_UI.editSelectedTerceroId = picked.clientId ? Number(picked.clientId) : null;
+        if (benSug) benSug.hidden = true;
+      };
+      benInp?.addEventListener('focus', () => renderRgEditBeneficiarioSuggestions(true));
+      benInp?.addEventListener('input', () => {
+        RESUMEN_GASTOS_UI.editSelectedTerceroId = null;
+        renderRgEditBeneficiarioSuggestions(true);
+      });
+      benInp?.addEventListener('keydown', (e) => {
+        if (!benSug || benSug.hidden) return;
+        const matches = RESUMEN_GASTOS_UI.editBenMatches || [];
+        if (matches.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          RESUMEN_GASTOS_UI.editBenHighlight = ((RESUMEN_GASTOS_UI.editBenHighlight ?? -1) + 1) % matches.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          RESUMEN_GASTOS_UI.editBenHighlight = ((RESUMEN_GASTOS_UI.editBenHighlight ?? 0) - 1 + matches.length) % matches.length;
+        } else if (e.key === 'Enter') {
+          const idx = RESUMEN_GASTOS_UI.editBenHighlight ?? -1;
+          if (idx >= 0 && idx < matches.length) {
+            e.preventDefault();
+            pickRgBenByIdx(idx);
+          }
+          return;
+        } else if (e.key === 'Escape') {
+          benSug.hidden = true;
+          return;
+        } else {
+          return;
+        }
+        benSug.querySelectorAll('[data-rg-ben-idx]').forEach((el, i) => el.classList.toggle('is-highlighted', i === RESUMEN_GASTOS_UI.editBenHighlight));
+      });
+      const handleRgBenPick = (e) => {
+        const item = e.target.closest('[data-rg-ben-idx]');
+        if (!item) return;
+        e.preventDefault();
+        pickRgBenByIdx(Number(item.getAttribute('data-rg-ben-idx')));
+      };
+      benSug?.addEventListener('mousedown', handleRgBenPick);
+      benSug?.addEventListener('click', handleRgBenPick);
+      document.addEventListener('click', (e) => {
+        if (benSug && !benSug.hidden && e.target !== benInp && !benSug.contains(e.target)) {
+          benSug.hidden = true;
+        }
+      });
+
+      // Guardar cambios de la ficha del gasto con sincronización cruzada completa
+      document.getElementById('rg-edit-gasto-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const recId = String(document.getElementById('rg-edit-record-id')?.value || '').trim();
+        const recSource = String(document.getElementById('rg-edit-record-source')?.value || '').trim();
+        const catId = String(document.getElementById('rg-edit-categoria')?.value || '').trim();
+        const catSelEl = document.getElementById('rg-edit-categoria');
+        const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
+        const catNombre = catObj
+          ? String(catObj.nombre || '').trim().toUpperCase()
+          : String(catSelEl?.options?.[catSelEl.selectedIndex]?.text || 'OTROS GASTOS').trim().toUpperCase();
+        const mesVal = String(document.getElementById('rg-edit-mes')?.value || '').padStart(2, '0');
+        const anioVal = String(document.getElementById('rg-edit-anio')?.value || new Date().getFullYear());
+        const periodoImputado = `${anioVal}-${mesVal}`;
+        const fechaIso = String(document.getElementById('rg-edit-fecha')?.value || getTodayIsoLocal());
+        const beneficiario = String(document.getElementById('rg-edit-beneficiario')?.value || '').trim().toUpperCase();
+        const comprobanteRef = String(document.getElementById('rg-edit-comp-ref')?.value || '').trim().toUpperCase();
+        const monto = roundMoney(Math.max(0, Number(document.getElementById('rg-edit-importe')?.value) || 0));
+        const medioPago = String(document.getElementById('rg-edit-medio-pago')?.value || 'Efectivo');
+        const bancoId = String(document.getElementById('rg-edit-banco-select')?.value || '');
+        const obsUser = String(document.getElementById('rg-edit-obs')?.value || '').trim().toUpperCase();
+
+        if (!(monto > 0)) {
+          await showBrandConfirmDialog('Ingresá un importe válido mayor a $ 0,00.', { title: 'Dato Requerido', acceptLabel: 'Aceptar', hideCancel: true });
+          document.getElementById('rg-edit-importe')?.focus();
+          return;
+        }
+
+        const fParts = fechaIso.split('-');
+        const fechaAr = fParts.length === 3 ? `${fParts[2]}/${fParts[1]}/${fParts[0]}` : fechaIso;
+        const periodoLabel = formatPeriodoImputadoLabel(periodoImputado).toUpperCase();
+        const conceptoFinal = `GASTO: ${catNombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+        const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR';
+        const matchedTercero = findTerceroForOpBeneficiario(beneficiario, RESUMEN_GASTOS_UI.editSelectedTerceroId);
+
+        if (recSource === 'orden_pago') {
+          const op = (FONDOS_STATE.ordenesPago || []).find((o) => o && o.id === recId);
+          if (!op) return;
+          const timeSuffix = String(op.fechaHora || '').split(' ')[1] || '00:00';
+          op.categoriaId = catId || op.categoriaId;
+          op.categoriaNombre = catNombre;
+          op.categoriaGastoId = op.categoriaId;
+          op.categoriaGastoNombre = catNombre;
+          op.periodoImputado = periodoImputado;
+          op.fechaIso = fechaIso;
+          op.fechaHora = `${fechaAr} ${timeSuffix}`;
+          op.beneficiario = beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '');
+          op.comprobanteRef = comprobanteRef;
+          op.importe = monto;
+          op.medioPago = medioPago;
+          op.observacion = obsUser;
+          op.concepto = conceptoFinal;
+          op.updatedAt = new Date().toISOString();
+          if (matchedTercero) {
+            op.proveedorId = Number(matchedTercero.id);
+            op.proveedorNombre = String(matchedTercero.nombre || '').toUpperCase();
+            op.proveedorDoc = String(matchedTercero.nroDoc || matchedTercero.cuit || '');
+          } else {
+            op.proveedorId = 0;
+            op.proveedorNombre = '';
+            op.proveedorDoc = '';
+          }
+
+          // Sincronizar movimiento espejo en Caja Central y/o Cuentas Bancarias
+          const cajaIdx = (FONDOS_STATE.movimientosCaja || []).findIndex(
+            (m) => m && ((op.movCajaId && m.id === op.movCajaId) || (op.numero && m.comprobante === op.numero))
+          );
+          const bancoIdx = (FONDOS_STATE.movimientosBancarios || []).findIndex(
+            (m) => m && ((op.movBancoId && m.id === op.movBancoId) || (op.numero && m.comprobante === op.numero))
+          );
+
+          if (medioPago === 'Efectivo') {
+            if (bancoIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bancoIdx, 1);
+            op.movBancoId = '';
+            op.cuentaBancariaId = '';
+            if (cajaIdx >= 0) {
+              const m = FONDOS_STATE.movimientosCaja[cajaIdx];
+              m.fechaIso = fechaIso;
+              m.fechaHora = op.fechaHora;
+              m.tipo = `ORDEN DE PAGO · GASTO (${catNombre})`;
+              m.categoriaGastoId = op.categoriaId;
+              m.categoriaGastoNombre = catNombre;
+              m.periodoImputado = periodoImputado;
+              m.comprobanteRef = comprobanteRef;
+              m.destinatario = op.beneficiario || catNombre;
+              m.concepto = conceptoFinal;
+              m.observacion = obsUser;
+              m.egreso = monto;
+            } else {
+              const newCajaId = `CAJA-GASTO-${Date.now()}`;
+              op.movCajaId = newCajaId;
+              FONDOS_STATE.movimientosCaja.unshift({
+                id: newCajaId,
+                fechaIso,
+                fechaHora: op.fechaHora,
+                tipo: `ORDEN DE PAGO · GASTO (${catNombre})`,
+                imputacion: 'GASTO',
+                categoriaGastoId: op.categoriaId,
+                categoriaGastoNombre: catNombre,
+                periodoImputado,
+                comprobante: op.numero || '',
+                comprobanteRef,
+                destinatario: op.beneficiario || catNombre,
+                concepto: conceptoFinal,
+                observacion: obsUser,
+                ingreso: 0,
+                egreso: monto,
+                usuario,
+                createdAt: op.createdAt || new Date().toISOString()
+              });
+            }
+          } else {
+            if (cajaIdx >= 0) FONDOS_STATE.movimientosCaja.splice(cajaIdx, 1);
+            op.movCajaId = '';
+            const cta = (FONDOS_STATE.cuentasBancarias || []).find((b) => b && b.id === bancoId) || FONDOS_STATE.cuentasBancarias[0];
+            op.cuentaBancariaId = cta ? cta.id : '';
+            if (bancoIdx >= 0) {
+              const bm = FONDOS_STATE.movimientosBancarios[bancoIdx];
+              if (cta) bm.cuentaId = cta.id;
+              bm.fechaIso = fechaIso;
+              bm.tipo = `ORDEN DE PAGO · GASTO (${catNombre})`;
+              bm.concepto = `${op.numero || ''} · ${conceptoFinal}`;
+              bm.tercero = op.beneficiario || catNombre;
+              bm.haber = monto;
+              op.movBancoId = bm.id;
+            } else if (cta) {
+              const newBancoId = `MOV-GASTO-${Date.now()}`;
+              op.movBancoId = newBancoId;
+              FONDOS_STATE.movimientosBancarios.unshift({
+                id: newBancoId,
+                cuentaId: cta.id,
+                fechaIso,
+                tipo: `ORDEN DE PAGO · GASTO (${catNombre})`,
+                concepto: `${op.numero || ''} · ${conceptoFinal}`,
+                comprobante: op.numero || '',
+                tercero: op.beneficiario || catNombre,
+                debe: 0,
+                haber: monto,
+                conciliado: false,
+                createdAt: op.createdAt || new Date().toISOString()
+              });
+            }
+          }
+        } else {
+          const m = (FONDOS_STATE.movimientosCaja || []).find((x) => x && x.id === recId);
+          if (!m) return;
+          const timeSuffix = String(m.fechaHora || '').split(' ')[1] || '00:00';
+          m.categoriaGastoId = catId || m.categoriaGastoId;
+          m.categoriaGastoNombre = catNombre;
+          m.periodoImputado = periodoImputado;
+          m.fechaIso = fechaIso;
+          m.fechaHora = `${fechaAr} ${timeSuffix}`;
+          m.destinatario = beneficiario || catNombre;
+          m.comprobanteRef = comprobanteRef;
+          m.observacion = obsUser;
+          m.concepto = conceptoFinal;
+          m.tipo = `GASTO (${catNombre})`;
+          m.egreso = monto;
+        }
+
+        const saveBtn = document.getElementById('btn-rg-edit-save');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Guardando...';
+        }
+        try {
+          const srvRes = await saveFondosState(true);
+          if (srvRes && srvRes.ok === false) {
+            await showBrandConfirmDialog(`No se pudo sincronizar el cambio con el servidor: ${srvRes.error || 'Error de red'}.`, { title: 'Error al Guardar', acceptLabel: 'Aceptar', hideCancel: true });
+            return;
+          }
+          closeEditDlg();
+          renderAllFondosPanels();
+          if (typeof renderCajaTesoreriaSection === 'function') renderCajaTesoreriaSection();
+          if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+          if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+          if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+          renderResumenGastosView();
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Guardar Cambios';
+          }
+        }
+      });
+
+      // Eliminar gasto desde el modal Editar Ficha (con confirmación branded)
+      document.getElementById('btn-rg-edit-delete')?.addEventListener('click', async () => {
+        const recId = String(document.getElementById('rg-edit-record-id')?.value || '').trim();
+        const recSource = String(document.getElementById('rg-edit-record-source')?.value || '').trim();
+        const okDel = await showBrandConfirmDialog(
+          '¿Eliminar este gasto imputado y su movimiento de Caja/Banco vinculado?',
+          { title: 'Eliminar Gasto', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar' }
+        );
+        if (!okDel) return;
+
+        if (recSource === 'orden_pago') {
+          const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === recId);
+          if (idx >= 0) {
+            const op = FONDOS_STATE.ordenesPago[idx];
+            FONDOS_STATE.ordenesPago.splice(idx, 1);
+            const cIdx = (FONDOS_STATE.movimientosCaja || []).findIndex(
+              (m) => m && ((op.movCajaId && m.id === op.movCajaId) || (op.numero && m.comprobante === op.numero))
+            );
+            if (cIdx >= 0) FONDOS_STATE.movimientosCaja.splice(cIdx, 1);
+            const bIdx = (FONDOS_STATE.movimientosBancarios || []).findIndex(
+              (m) => m && ((op.movBancoId && m.id === op.movBancoId) || (op.numero && m.comprobante === op.numero))
+            );
+            if (bIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bIdx, 1);
+          }
+        } else {
+          const idx = (FONDOS_STATE.movimientosCaja || []).findIndex((m) => m && m.id === recId);
+          if (idx >= 0) FONDOS_STATE.movimientosCaja.splice(idx, 1);
+        }
+
+        const srvRes = await saveFondosState(true);
+        if (srvRes && srvRes.ok === false) {
+          await showBrandConfirmDialog(`Error al eliminar en servidor: ${srvRes.error || 'Error de red'}.`, { title: 'Error', acceptLabel: 'Aceptar', hideCancel: true });
+          return;
+        }
+        closeEditDlg();
+        renderAllFondosPanels();
+        if (typeof renderCajaTesoreriaSection === 'function') renderCajaTesoreriaSection();
+        if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+        if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+        if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+        renderResumenGastosView();
+      });
+
+      // Al cerrar el ABM de Gastos, refrescar rubros si Resumen de Gastos está visible
+      document.getElementById('abm-gastos-dialog')?.addEventListener('close', () => {
+        const rgSec = document.getElementById('sec-fondos-resumen-gastos');
+        if (rgSec && !rgSec.hidden) renderResumenGastosView();
       });
     }
   };

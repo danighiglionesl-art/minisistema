@@ -2404,6 +2404,18 @@
             <h3>Orden de Pago</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-fondos-resumen-gastos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="8" y1="13" x2="16" y2="13"></line>
+                <line x1="8" y1="17" x2="13" y2="17"></line>
+              </svg>
+            </div>
+            <h3>Resumen de Gastos</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-cuentas-bancarias">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3205,6 +3217,228 @@
           </table>
         </div>
       </section>
+
+      <!-- ================================================================
+           SUBMÓDULO DE CAJA Y BANCOS: RESUMEN DE GASTOS POR MES CALENDARIO
+           ================================================================ -->
+      <section id="sec-fondos-resumen-gastos" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
+            ← Volver a Caja y Bancos
+          </button>
+          <span class="module-breadcrumb">
+            Caja y Bancos · <strong>Resumen de Gastos</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <div>
+            <h2>Resumen de Gastos</h2>
+          </div>
+          <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+            <button type="button" id="btn-rg-open-abm" class="btn-secondary" style="width:auto;">
+              ABM de Gastos
+            </button>
+            <button type="button" id="btn-rg-print" class="btn-secondary" style="width:auto;">
+              Imprimir Resumen
+            </button>
+            <button type="button" id="btn-rg-nuevo-gasto" class="btn-primary" style="width:auto;">
+              + Nuevo Gasto
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Total Gastos Imputados</span>
+            <strong id="rg-kpi-total" class="kpi-value">$ 0,00</strong>
+            <span id="rg-kpi-periodo-sub" class="kpi-sub">—</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Cantidad de Gastos</span>
+            <strong id="rg-kpi-count" class="kpi-value">0</strong>
+            <span id="rg-kpi-rubros-sub" class="kpi-sub">0 rubros imputados</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Efectivo Caja Central</span>
+            <strong id="rg-kpi-efectivo" class="kpi-value">$ 0,00</strong>
+            <span class="kpi-sub">Egresos en efectivo</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Transferencia Bancaria</span>
+            <strong id="rg-kpi-banco" class="kpi-value">$ 0,00</strong>
+            <span class="kpi-sub">Egresos por banco</span>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar" style="grid-template-columns: 1.15fr 0.85fr 1.3fr 1.7fr;">
+          <div class="toolbar-filter">
+            <label for="rg-filter-mes" class="toolbar-label">Mes Calendario</label>
+            <select id="rg-filter-mes" class="form-select">
+              <option value="ALL">Todos los meses</option>
+              <option value="01">01 - Enero</option>
+              <option value="02">02 - Febrero</option>
+              <option value="03">03 - Marzo</option>
+              <option value="04">04 - Abril</option>
+              <option value="05">05 - Mayo</option>
+              <option value="06">06 - Junio</option>
+              <option value="07">07 - Julio</option>
+              <option value="08">08 - Agosto</option>
+              <option value="09">09 - Septiembre</option>
+              <option value="10">10 - Octubre</option>
+              <option value="11">11 - Noviembre</option>
+              <option value="12">12 - Diciembre</option>
+            </select>
+          </div>
+
+          <div class="toolbar-filter">
+            <label for="rg-filter-anio" class="toolbar-label">Año</label>
+            <select id="rg-filter-anio" class="form-select"></select>
+          </div>
+
+          <div class="toolbar-filter">
+            <label for="rg-filter-categoria" class="toolbar-label">Rubro / Categoría</label>
+            <select id="rg-filter-categoria" class="form-select">
+              <option value="ALL">Todos los rubros</option>
+            </select>
+          </div>
+
+          <div class="toolbar-search">
+            <label for="rg-filter-q" class="toolbar-label">Buscar destinatario, N° OP o comprobante</label>
+            <input type="search" id="rg-filter-q" class="form-input" placeholder="Ej: EPEC, Alquiler, OP 0099..." autocomplete="off">
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-label="Detalle de gastos imputados" class="table-wrapper" style="margin-block-end:1.1rem;">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col">Mes Imputado</th>
+                <th scope="col">Fecha Pago</th>
+                <th scope="col">N° Orden</th>
+                <th scope="col">Rubro / Categoría</th>
+                <th scope="col">Destinatario</th>
+                <th scope="col">Origen Fondos</th>
+                <th scope="col">Ref. / Observación</th>
+                <th scope="col" class="num-col">Importe</th>
+                <th scope="col" style="text-align:center; width:196px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="rg-gastos-tbody">
+              <tr>
+                <td colspan="9" class="table-loading-cell">No hay gastos imputados para el período seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="rg-rubros-summary-wrap" class="table-wrapper" hidden>
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col">Resumen por Rubro</th>
+                <th scope="col" class="num-col">Cantidad</th>
+                <th scope="col" class="num-col">% del Período</th>
+                <th scope="col" class="num-col">Total Imputado</th>
+              </tr>
+            </thead>
+            <tbody id="rg-rubros-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           MODAL: EDITAR FICHA DE GASTO IMPUTADO
+           ================================================================ -->
+      <dialog id="rg-edit-gasto-dialog" class="erp-dialog" aria-labelledby="rg-edit-gasto-title" style="max-width:680px; width:95%;">
+        <div class="erp-dialog-header" style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
+          <div style="display:flex; align-items:center; gap:0.65rem;">
+            <img id="rg-edit-brand-logo" src="" alt="" style="width:28px; height:28px; object-fit:contain; border-radius:6px;" hidden>
+            <h3 id="rg-edit-gasto-title" style="margin:0;">Editar Ficha del Gasto</h3>
+          </div>
+          <button type="button" id="btn-close-rg-edit-gasto" class="btn-dialog-close" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="rg-edit-gasto-form" class="erp-dialog-body" novalidate>
+          <input type="hidden" id="rg-edit-record-id" value="">
+          <input type="hidden" id="rg-edit-record-source" value="">
+          <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0.85rem;">
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-categoria" class="form-label">Rubro / Categoría *</label>
+              <select id="rg-edit-categoria" class="form-select" required></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-mes" class="form-label">Mes de Imputación *</label>
+              <div style="display:grid; grid-template-columns:1.45fr 0.85fr; gap:0.45rem;">
+                <select id="rg-edit-mes" class="form-select" required>
+                  <option value="01">01 - Enero</option>
+                  <option value="02">02 - Febrero</option>
+                  <option value="03">03 - Marzo</option>
+                  <option value="04">04 - Abril</option>
+                  <option value="05">05 - Mayo</option>
+                  <option value="06">06 - Junio</option>
+                  <option value="07">07 - Julio</option>
+                  <option value="08">08 - Agosto</option>
+                  <option value="09">09 - Septiembre</option>
+                  <option value="10">10 - Octubre</option>
+                  <option value="11">11 - Noviembre</option>
+                  <option value="12">12 - Diciembre</option>
+                </select>
+                <select id="rg-edit-anio" class="form-select" aria-label="Año de Imputación" required></select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin:0; position:relative;">
+              <label for="rg-edit-beneficiario" class="form-label">Destinatario / Beneficiario</label>
+              <input type="text" id="rg-edit-beneficiario" class="form-input" placeholder="Proveedor, empleado o entidad..." autocomplete="off">
+              <div id="rg-edit-beneficiario-suggestions" class="pos-suggestions" hidden></div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-fecha" class="form-label">Fecha Efectiva de Pago *</label>
+              <input type="date" id="rg-edit-fecha" class="form-input" required>
+            </div>
+
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-comp-ref" class="form-label">N° Boleta / Factura / Recibo</label>
+              <input type="text" id="rg-edit-comp-ref" class="form-input" placeholder="Ej: Factura B 0001-00234912">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-importe" class="form-label">Importe ($) *</label>
+              <input type="number" id="rg-edit-importe" class="form-input" step="0.01" min="0.01" required style="text-align:right; font-weight:800;">
+            </div>
+
+            <div class="form-group" style="margin:0;">
+              <label for="rg-edit-medio-pago" class="form-label">Origen de Fondos</label>
+              <select id="rg-edit-medio-pago" class="form-select">
+                <option value="Efectivo">Efectivo (Caja Central)</option>
+                <option value="Transferencia">Transferencia Bancaria</option>
+              </select>
+            </div>
+            <div class="form-group" id="rg-edit-banco-wrap" style="margin:0;" hidden>
+              <label for="rg-edit-banco-select" class="form-label">Cuenta Bancaria</label>
+              <select id="rg-edit-banco-select" class="form-select"></select>
+            </div>
+
+            <div class="form-group" style="margin:0; grid-column:1 / -1;">
+              <label for="rg-edit-obs" class="form-label">Detalle / Observación</label>
+              <input type="text" id="rg-edit-obs" class="form-input" placeholder="Detalle del gasto...">
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-top:1.15rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle); flex-wrap:wrap;">
+            <button type="button" id="btn-rg-edit-delete" class="btn-secondary" style="width:auto; min-width:130px; height:40px; justify-content:center; color:var(--red-danger);">
+              Eliminar Gasto
+            </button>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem; width:min(100%, 300px);">
+              <button type="button" id="btn-rg-edit-cancel" class="btn-secondary" style="width:100%; height:40px; justify-content:center;">
+                Cancelar
+              </button>
+              <button type="submit" id="btn-rg-edit-save" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
+                Guardar Cambios
+              </button>
+            </div>
+          </div>
+        </form>
+      </dialog>
 
       <!-- ================================================================
            MODAL: ABM DE GASTOS (ALTA, BAJA Y MODIFICACIÓN DE CONCEPTOS DE GASTOS)
@@ -7548,39 +7782,34 @@
         </div>
 
         <!-- BARRA DE SELECCIÓN DE CLIENTE Y FECHA DESDE / HASTA -->
-        <div class="catalog-toolbar" style="grid-template-columns: 1.6fr 1.6fr 0.9fr 0.9fr 1fr auto;">
+        <div class="catalog-toolbar" style="grid-template-columns: 3.2fr 0.95fr 0.95fr 1.1fr auto;">
           <div class="toolbar-search" style="position:relative;">
-            <label for="det-ctacte-cli-q" class="toolbar-label">Buscar Cliente (Código, Nombre, Razón Social o CUIT/DNI)</label>
-            <div class="search-input-wrap">
-              <input
-                type="search"
-                id="det-ctacte-cli-q"
-                class="form-input uppercase-input"
-                placeholder="EJ: 5, DEVIA, GHIGLIONE, 20-06649998-8..."
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="characters"
-                spellcheck="false"
-              >
-            </div>
-            <div id="det-ctacte-cli-suggestions" class="fact-autocomplete-list fact-suggestions-box" hidden style="position:absolute; inset-inline:0; top:calc(100% + 4px); z-index:120; max-block-size:300px; overflow-y:auto;"></div>
-          </div>
-
-          <div class="toolbar-filter">
-            <label for="det-ctacte-cli-select" class="toolbar-label">Cliente Determinado</label>
-            <div style="display:flex; align-items:center; gap:0.4rem;">
-              <select id="det-ctacte-cli-select" class="form-select" style="flex:1; min-width:0;"></select>
+            <label for="det-ctacte-cli-q" class="toolbar-label">Buscar Cliente</label>
+            <div style="display:flex; align-items:center; gap:0.45rem;">
+              <div class="search-input-wrap" style="flex:1; min-width:0;">
+                <input
+                  type="search"
+                  id="det-ctacte-cli-q"
+                  class="form-input uppercase-input"
+                  placeholder="EJ: 5, DEVIA, GHIGLIONE, 20-06649998-8..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                >
+              </div>
               <button
                 type="button"
                 id="btn-det-ctacte-toolbar-ficha"
                 class="btn-edit-row"
                 hidden
-                style="width:auto; white-space:nowrap; padding:0.48rem 0.7rem; font-size:0.78rem;"
+                style="width:auto; height:40px; white-space:nowrap; padding:0 0.85rem; font-size:0.82rem;"
                 title="Ver y editar la ficha del cliente seleccionado"
               >
                 ✏️ Ficha
               </button>
             </div>
+            <div id="det-ctacte-cli-suggestions" class="fact-autocomplete-list fact-suggestions-box" hidden style="position:absolute; inset-inline:0; top:calc(100% + 4px); z-index:120; max-block-size:300px; overflow-y:auto;"></div>
           </div>
 
           <div class="toolbar-filter">

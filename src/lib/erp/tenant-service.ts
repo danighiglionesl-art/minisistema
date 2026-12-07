@@ -108,6 +108,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "fondos:caja",
   "fondos:recibo_pago",
   "fondos:orden_pago",
+  "fondos:resumen_gastos",
   "fondos:bancos",
   "fondos:stock_valorizado",
   "carrito",
@@ -369,6 +370,9 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
   if (tenant) {
     if (Array.isArray(tenant.enabled_modules) && tenant.enabled_modules.length > 0) {
       const nextMods = [...tenant.enabled_modules];
+      if (nextMods.includes("fondos:orden_pago") || nextMods.includes("fondos")) {
+        if (!nextMods.includes("fondos:resumen_gastos")) nextMods.push("fondos:resumen_gastos");
+      }
       if (nextMods.includes("carrito")) {
         if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
         if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
