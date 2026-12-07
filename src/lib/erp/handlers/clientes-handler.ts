@@ -2516,6 +2516,110 @@ export async function handleErpClientes(
       });
     }
 
+    if (postAction === "delete_ctacte_orden_pago") {
+      const movId = Number(payload.movId || payload.id || 0);
+      const rawCid = Number(payload.cId || payload.proveedorId || payload.clienteId || 0);
+      const rawName = toUpperUtf8(
+        payload.terceroNombre || payload.beneficiario || payload.proveedorNombre || ""
+      );
+      const rawNum = String(payload.numeroCompleto || payload.numero || "")
+        .trim()
+        .toUpperCase()
+        .replace(/^OP\s*X?\s*/i, "")
+        .trim();
+      const targetImp = round2(payload.importe || 0);
+
+      const tokenizeName = (s: string) =>
+        toUpperUtf8(s)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^A-Z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter(Boolean)
+          .sort()
+          .join(" ");
+
+      let resolvedCid = rawCid;
+      if (!resolvedCid && rawName) {
+        const targetTok = tokenizeName(rawName);
+        const cliByName = (db.clientes || []).find((c: AnyObj) => {
+          const n = toUpperUtf8(c?.nombre || "");
+          return n === rawName || (targetTok && tokenizeName(n) === targetTok);
+        });
+        if (cliByName) resolvedCid = Number(cliByName.id || 0);
+      }
+
+      const normOpNum = (m: AnyObj) =>
+        String(m?.n || m?.numero || "")
+          .trim()
+          .toUpperCase()
+          .replace(/^OP\s*X?\s*/i, "")
+          .trim();
+
+      const isOpMovement = (m: AnyObj) =>
+        String(m?.tca || "").toUpperCase() === "OP" ||
+        Number(m?.tc) === 11 ||
+        /orden\s+de\s+pago/i.test(String(m?.tcn || ""));
+
+      let targetMov: AnyObj | undefined;
+      if (movId > 0) {
+        targetMov = db.movimientosCtaCte.find(
+          (m: AnyObj) =>
+            Number(m.id) === movId && (!resolvedCid || Number(m.cId) === resolvedCid)
+        );
+      }
+      if (!targetMov && rawNum) {
+        targetMov = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (!m || m.anulado || !isOpMovement(m)) return false;
+          if (resolvedCid && Number(m.cId) !== resolvedCid) return false;
+          if (normOpNum(m) !== rawNum) return false;
+          if (
+            targetImp > 0.009 &&
+            Math.abs(Number(m.imp || m.d || m.h || 0) - targetImp) > 0.05
+          ) {
+            return false;
+          }
+          return true;
+        });
+      }
+      if (!targetMov && rawNum) {
+        targetMov = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (!m || m.anulado || !isOpMovement(m)) return false;
+          if (resolvedCid && Number(m.cId) !== resolvedCid) return false;
+          return normOpNum(m) === rawNum;
+        });
+      }
+
+      if (!targetMov) {
+        return NextResponse.json({
+          ok: true,
+          notFoundInCtaCte: true,
+          cId: resolvedCid || null,
+        });
+      }
+
+      const affectedCid = Number(targetMov.cId || resolvedCid || 0);
+      const deletedId = Number(targetMov.id || 0);
+      restoreImputacionesOnDeleteMovement(db, targetMov);
+      db.movimientosCtaCte = db.movimientosCtaCte.filter(
+        (m: AnyObj) => Number(m.id) !== deletedId
+      );
+      if (affectedCid > 0) {
+        recomputeEntityCtaCteStats(db, affectedCid);
+      }
+      const updatedClient =
+        (db.clientes || []).find((c: AnyObj) => Number(c.id) === affectedCid) || null;
+      const clientMovs = db.movimientosCtaCte.filter(
+        (m: AnyObj) => Number(m.cId) === affectedCid
+      );
+      return commit("delete_ctacte_orden_pago", {
+        deletedMovId: deletedId,
+        cId: affectedCid,
+        client: updatedClient,
+        movimientos: clientMovs,
+      });
+    }
+
     if (
       postAction === "impute_existing_credits" ||
       postAction === "compensar_saldos_ctacte"

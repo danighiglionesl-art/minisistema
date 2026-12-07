@@ -68941,9 +68941,22 @@ function initApp() {
               if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
             }
             if (Array.isArray(data.movimientos)) {
-              STATE.movimientosPorCliente[String(affectedCid)] = data.movimientos.map((m) =>
-                normalizeCtaCteMovement(m)
-              );
+              STATE.movimientosPorCliente[String(affectedCid)] = data.movimientos.map((m) => ({
+                id: m.id,
+                fecha: m.f || m.fecha || '',
+                hora: m.hora || '',
+                vencimiento: m.v || m.vencimiento || m.f || '',
+                tipoComp: m.tcn || m.tipoComp || 'MOVIMIENTO',
+                comprobante: `${m.tca || ''} ${m.l || ''} ${m.n || ''}`.trim(),
+                debe: round2(Number(m.d ?? (Number(m.dh) === 1 ? m.imp : 0)) || 0),
+                haber: round2(Number(m.h ?? (Number(m.dh) === -1 ? m.imp : 0)) || 0),
+                importe: round2(Number(m.imp ?? m.importe ?? 0) || 0),
+                cancelado: round2(Number(m.canc ?? m.cancelado ?? 0) || 0),
+                pendiente: round2(Number(m.pend ?? m.pendiente ?? 0) || 0),
+                dh: Number(m.dh || 1),
+                obs: m.obs || '',
+                origen: m.origen || 'VENTA'
+              }));
             } else if (deletedMovId > 0 && Array.isArray(STATE.movimientosPorCliente?.[String(affectedCid)])) {
               STATE.movimientosPorCliente[String(affectedCid)] = STATE.movimientosPorCliente[String(affectedCid)].filter(
                 (m) => Number(m?.id) !== deletedMovId
