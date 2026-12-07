@@ -1188,19 +1188,28 @@ export async function softDeleteTenantUserInDb(
   usersMemoryCache.delete(tenant.db_schema);
 }
 
+function buildActiveSessionSlotKey(
+  username: string,
+  deviceChannel: "desktop" | "mobile" = "desktop"
+): string {
+  const cleanUser = username.trim().toLowerCase();
+  return deviceChannel === "mobile" ? `${cleanUser}::mobile` : cleanUser;
+}
+
 export async function setActiveUserSession(
   tenant: Pick<ErpTenantRecord, "db_schema">,
   username: string,
   sessionId: string,
-  userAgent = ""
+  userAgent = "",
+  deviceChannel: "desktop" | "mobile" = "desktop"
 ): Promise<void> {
-  const cleanUser = username.trim().toLowerCase();
-  const cacheKey = `${tenant.db_schema}:${cleanUser}`;
+  const slotUser = buildActiveSessionSlotKey(username, deviceChannel);
+  const cacheKey = `${tenant.db_schema}:${slotUser}`;
   const sb = await getPlatformSupabase();
   const { error } = await sb
     .rpc("erp_session_set", {
       p_schema: tenant.db_schema,
-      p_username: cleanUser,
+      p_username: slotUser,
       p_session_id: sessionId,
       p_user_agent: userAgent.slice(0, 240),
     })
@@ -1220,10 +1229,11 @@ export async function setActiveUserSession(
 
 export async function getActiveUserSession(
   tenant: Pick<ErpTenantRecord, "db_schema">,
-  username: string
+  username: string,
+  deviceChannel: "desktop" | "mobile" = "desktop"
 ): Promise<{ sessionId: string | null; loginAt: string | null; userAgent: string }> {
-  const cleanUser = username.trim().toLowerCase();
-  const cacheKey = `${tenant.db_schema}:${cleanUser}`;
+  const slotUser = buildActiveSessionSlotKey(username, deviceChannel);
+  const cacheKey = `${tenant.db_schema}:${slotUser}`;
   const cached = sessionMemoryCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
@@ -1240,7 +1250,7 @@ export async function getActiveUserSession(
       const { data, error } = await sb
         .rpc("erp_session_get", {
           p_schema: tenant.db_schema,
-          p_username: cleanUser,
+          p_username: slotUser,
         })
         .abortSignal(AbortSignal.timeout(4_500));
       if (error || !data || typeof data !== "object") {
@@ -1277,19 +1287,26 @@ export async function getActiveUserSession(
 export async function clearActiveUserSession(
   tenant: Pick<ErpTenantRecord, "db_schema">,
   username: string,
-  expectedSessionId?: string | null
+  expectedSessionId?: string | null,
+  deviceChannel: "desktop" | "mobile" | "all" = "all"
 ): Promise<void> {
-  const cleanUser = username.trim().toLowerCase();
-  sessionMemoryCache.delete(`${tenant.db_schema}:${cleanUser}`);
+  const channels: Array<"desktop" | "mobile"> =
+    deviceChannel === "all" ? ["desktop", "mobile"] : [deviceChannel];
   try {
     const sb = await getPlatformSupabase();
-    await sb
-      .rpc("erp_session_clear", {
-        p_schema: tenant.db_schema,
-        p_username: cleanUser,
-        p_expected_session_id: expectedSessionId || null,
+    await Promise.all(
+      channels.map((ch) => {
+        const slotUser = buildActiveSessionSlotKey(username, ch);
+        sessionMemoryCache.delete(`${tenant.db_schema}:${slotUser}`);
+        return sb
+          .rpc("erp_session_clear", {
+            p_schema: tenant.db_schema,
+            p_username: slotUser,
+            p_expected_session_id: expectedSessionId || null,
+          })
+          .abortSignal(AbortSignal.timeout(5_000));
       })
-      .abortSignal(AbortSignal.timeout(5_000));
+    );
   } catch {
     // Non-blocking
   }

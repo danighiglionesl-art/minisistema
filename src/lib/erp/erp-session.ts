@@ -17,13 +17,40 @@ function getErpAuthSecret(): string {
   );
 }
 
+export type ErpDeviceChannel = "desktop" | "mobile";
+
 export interface ErpSessionTokenPayload {
   tenantSlug: string;
   username: string;
   role: ErpUserRole;
   loginAt: string;
   sid?: string;
+  deviceChannel?: ErpDeviceChannel;
   exp: number;
+}
+
+export function detectErpDeviceChannel(req: NextRequest): ErpDeviceChannel {
+  const chMobile = (req.headers.get("sec-ch-ua-mobile") || "").trim();
+  if (chMobile === "?1") return "mobile";
+  const chPlatform = (req.headers.get("sec-ch-ua-platform") || "").toLowerCase();
+  if (chPlatform.includes("android") || chPlatform.includes("ios")) {
+    return "mobile";
+  }
+  const ua = (req.headers.get("user-agent") || "").toLowerCase();
+  if (/android|iphone|ipad|ipod|mobile|webos|blackberry|iemobile|opera mini/i.test(ua)) {
+    return "mobile";
+  }
+  return "desktop";
+}
+
+export function resolveSessionDeviceChannel(
+  req: NextRequest,
+  sess?: Pick<ErpSessionTokenPayload, "deviceChannel"> | null
+): ErpDeviceChannel {
+  if (sess?.deviceChannel === "mobile" || sess?.deviceChannel === "desktop") {
+    return sess.deviceChannel;
+  }
+  return detectErpDeviceChannel(req);
 }
 
 export function getErpCookieName(tenantSlug: string): string {

@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getErpAppVersion } from "../erp-version";
-import { extractErpSessionFromRequest } from "../erp-session";
+import {
+  extractErpSessionFromRequest,
+  resolveSessionDeviceChannel,
+} from "../erp-session";
 import { lookupOfficialArcaByCuitOrDni } from "../arca-padron-client";
 import {
   lookupArgentineTaxpayerByCuitOrDni,
@@ -36,7 +39,11 @@ export async function handleErpDbStatus(
           .catch(() => null)
       : Promise.resolve(null),
     currentSess?.username && currentSess.sid
-      ? getActiveUserSession(tenant, currentSess.username)
+      ? getActiveUserSession(
+          tenant,
+          currentSess.username,
+          resolveSessionDeviceChannel(req, currentSess)
+        )
       : Promise.resolve(null),
   ]);
 

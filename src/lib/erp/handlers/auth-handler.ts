@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/lib/server/crypto-auth";
 import {
   assertRoleManagementPermission,
+  detectErpDeviceChannel,
   extractErpSessionFromRequest,
   getErpCookieName,
+  resolveSessionDeviceChannel,
   signErpSession,
   verifyErpUserPassword,
 } from "../erp-session";
@@ -270,10 +272,12 @@ export async function handleErpAuth(
 
     if (action === "logout") {
       if (effectiveActorRecord) {
+        const logoutChannel = resolveSessionDeviceChannel(req, currentSess);
         await clearActiveUserSession(
           tenant,
           effectiveActorRecord.username,
-          currentSess?.sid || null
+          currentSess?.sid || null,
+          logoutChannel
         );
         if (effectiveActorRecord.cajaAbierta) {
           await upsertTenantUserInDb(tenant, {
@@ -386,14 +390,18 @@ export async function handleErpAuth(
       const found = byKey.get(currentSess.username.toLowerCase());
       if (found && (found.active !== false || found.username === GENERAL_ADMIN_USERNAME)) {
         if (currentSess.sid) {
-          const active = await getActiveUserSession(tenant, found.username);
+          const sessChannel = resolveSessionDeviceChannel(req, currentSess);
+          const active = await getActiveUserSession(tenant, found.username, sessChannel);
           if (active.sessionId && active.sessionId !== currentSess.sid) {
+            const kickedMsg =
+              sessChannel === "mobile"
+                ? "Tu sesión se cerró porque este usuario inició sesión desde otro dispositivo móvil."
+                : "Tu sesión se cerró porque este usuario inició sesión desde otra PC o navegador.";
             const kickedRes = NextResponse.json(
               {
                 ok: false,
                 sessionReplaced: true,
-                message:
-                  "Tu sesión se cerró porque este usuario inició sesión desde otro dispositivo o navegador.",
+                message: kickedMsg,
               },
               { status: 401 }
             );
@@ -815,6 +823,9 @@ export async function handleErpAuth(
       }
 
       const nextActive = Boolean(payload.active);
+      if (!nextActive) {
+        await clearActiveUserSession(tenant, targetUser, null, "all");
+      }
       await upsertTenantUserInDb(tenant, {
         ...targetRec,
         active: nextActive,
@@ -846,14 +857,18 @@ export async function handleErpAuth(
         );
       }
       if (currentSess.sid) {
-        const active = await getActiveUserSession(tenant, rec.username);
+        const sessChannel = resolveSessionDeviceChannel(req, currentSess);
+        const active = await getActiveUserSession(tenant, rec.username, sessChannel);
         if (active.sessionId && active.sessionId !== currentSess.sid) {
+          const kickedMsg =
+            sessChannel === "mobile"
+              ? "Tu sesión se cerró porque este usuario inició sesión desde otro dispositivo móvil."
+              : "Tu sesión se cerró porque este usuario inició sesión desde otra PC o navegador.";
           const kickedRes = NextResponse.json(
             {
               ok: false,
               sessionReplaced: true,
-              message:
-                "Tu sesión se cerró porque este usuario inició sesión desde otro dispositivo o navegador.",
+              message: kickedMsg,
             },
             { status: 401 }
           );
@@ -1038,11 +1053,13 @@ export async function handleErpAuth(
 
     const loginAt = new Date().toISOString();
     const sid = crypto.randomUUID();
+    const deviceChannel = detectErpDeviceChannel(req);
     await setActiveUserSession(
       tenant,
       rec.username,
       sid,
-      req.headers.get("user-agent") || ""
+      req.headers.get("user-agent") || "",
+      deviceChannel
     );
     const profile = buildPublicUserProfile(rec, tenant, loginAt, sid);
     const sessionToken = signErpSession({
@@ -1051,6 +1068,7 @@ export async function handleErpAuth(
       role: profile.role,
       loginAt,
       sid,
+      deviceChannel,
     });
 
     if (isNativeForm) {
