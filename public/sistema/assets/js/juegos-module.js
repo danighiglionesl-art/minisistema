@@ -1095,28 +1095,19 @@
           '<select id="jg-pm-cat-select" class="form-select" style="height:40px;"></select>' +
         '</div>' +
 
-        '<div id="jg-pm-name-row" style="display:grid;grid-template-columns:2fr 1fr;gap:0.75rem;">' +
-          '<div>' +
-            '<label class="form-label" for="jg-pm-nombre">Nombre del Premio</label>' +
-            '<input type="text" id="jg-pm-nombre" class="form-input" value="' + esc(p.nombre) + '" placeholder="Ej: 10% de Descuento" style="height:40px;" required>' +
-          '</div>' +
-          '<div>' +
-            '<label class="form-label" for="jg-pm-icono">Texto / Símbolo</label>' +
-            '<input type="text" id="jg-pm-icono" class="form-input" maxlength="16" value="' + esc(p.icono) + '" placeholder="10%" style="height:40px;">' +
-          '</div>' +
+        '<div id="jg-pm-name-row">' +
+          '<label class="form-label" for="jg-pm-nombre">Nombre del Premio</label>' +
+          '<input type="text" id="jg-pm-nombre" class="form-input" value="' + esc(p.nombre) + '" placeholder="Ej: 10% de Descuento" style="height:40px;" required>' +
         '</div>' +
 
         '<div id="jg-pm-img-box" style="display:flex;align-items:center;gap:0.85rem;padding:0.7rem;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-elevated);">' +
           '<div id="jg-pm-img-preview" style="width:68px;height:68px;border-radius:10px;border:1px solid var(--border-subtle);background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;"></div>' +
-          '<div style="flex:1;display:flex;flex-direction:column;gap:0.4rem;">' +
-            '<label class="form-label" style="margin:0;">Imagen 1:1 para los rodillos</label>' +
-            '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-              '<label class="btn-secondary btn-sm" style="height:34px;padding:0 0.75rem;display:inline-flex;align-items:center;cursor:pointer;">' +
-                'Subir Imagen 1:1' +
-                '<input type="file" id="jg-pm-img-file" accept="image/png,image/jpeg,image/webp" hidden>' +
-              '</label>' +
-              '<button type="button" class="btn-secondary btn-sm" id="jg-pm-img-clear" style="height:34px;padding:0 0.7rem;">Quitar</button>' +
-            '</div>' +
+          '<div style="flex:1;display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
+            '<label class="btn-secondary btn-sm" style="height:36px;padding:0 0.85rem;display:inline-flex;align-items:center;cursor:pointer;">' +
+              'Subir Imagen 1:1 para los rodillos' +
+              '<input type="file" id="jg-pm-img-file" accept="image/png,image/jpeg,image/webp" hidden>' +
+            '</label>' +
+            '<button type="button" class="btn-secondary btn-sm" id="jg-pm-img-clear" style="height:36px;padding:0 0.75rem;">Quitar</button>' +
           '</div>' +
         '</div>' +
 
@@ -1148,7 +1139,6 @@
     var nameRow = dlg.querySelector('#jg-pm-name-row');
     var imgBox = dlg.querySelector('#jg-pm-img-box');
     var nombreInp = dlg.querySelector('#jg-pm-nombre');
-    var iconoInp = dlg.querySelector('#jg-pm-icono');
     var imgPreview = dlg.querySelector('#jg-pm-img-preview');
     var imgFileInp = dlg.querySelector('#jg-pm-img-file');
     var imgClearBtn = dlg.querySelector('#jg-pm-img-clear');
@@ -1171,12 +1161,21 @@
         }
       : null;
 
+    function resolveAutoIcono() {
+      var t = tipoSel ? tipoSel.value : p.tipo;
+      var v = valInp ? valInp.value : p.valor;
+      if (t === 'descuento_pct') return (v || '0') + '%';
+      if (t === 'orden_compra') return '$ ' + fmtInt(Number(v) || 0);
+      if (t === 'premio_catalogo') return '🎁';
+      return '🍀';
+    }
+
     function renderImgPreview() {
       if (currentImageUrl) {
         imgPreview.innerHTML = '<img src="' + esc(currentImageUrl) + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:center;padding:3px;box-sizing:border-box;background:#ffffff;display:block;">';
         imgClearBtn.hidden = false;
       } else {
-        imgPreview.innerHTML = '<span style="font-size:1.3rem;font-weight:900;color:#111827;">' + esc(iconoInp.value.trim() || '🎁') + '</span>';
+        imgPreview.innerHTML = '<span style="font-size:1.3rem;font-weight:900;color:#111827;">' + esc(resolveAutoIcono()) + '</span>';
         imgClearBtn.hidden = true;
       }
     }
@@ -1240,7 +1239,6 @@
       else if (t === 'orden_compra') valLbl.textContent = 'Importe ($)';
       if (t === 'siga_participando' && !nombreInp.value.trim()) {
         nombreInp.value = 'Siga Participando';
-        iconoInp.value = '🍀';
       }
       if (qtyLbl && qtyInp) {
         if (isBulk) {
@@ -1268,7 +1266,7 @@
     syncFieldsByTipo();
 
     tipoSel.addEventListener('change', syncFieldsByTipo);
-    iconoInp.addEventListener('input', renderImgPreview);
+    if (valInp) valInp.addEventListener('input', renderImgPreview);
     if (qtyInp) qtyInp.addEventListener('input', updatePctPreview);
     catSearch.addEventListener('input', function () {
       if (catSearch.value.trim()) {
@@ -1293,7 +1291,6 @@
         null;
       if (selectedArt) {
         nombreInp.value = selectedArt.n || '';
-        iconoInp.value = '🎁';
         currentImageUrl = resolveArticleImageUrl(selectedArt);
       }
       syncFieldsByTipo();
@@ -1390,7 +1387,7 @@
         articuloNombre: t === 'premio_catalogo' && selectedArt ? String(selectedArt.n || '') : '',
         articuloPrecio: t === 'premio_catalogo' && selectedArt ? Number(selectedArt.p1f) || 0 : 0,
         imagenUrl: currentImageUrl || (t === 'premio_catalogo' && selectedArt ? resolveArticleImageUrl(selectedArt) : ''),
-        icono: iconoInp.value.trim() || (t === 'descuento_pct' ? (valInp.value + '%') : t === 'orden_compra' ? ('$ ' + valInp.value) : t === 'premio_catalogo' ? '🎁' : '🍀'),
+        icono: resolveAutoIcono(),
         cantidadPorCiclo: qtyVal,
         activo: activoVal
       };
