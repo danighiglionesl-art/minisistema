@@ -29,7 +29,27 @@ export interface ErpSessionTokenPayload {
   exp: number;
 }
 
-export function detectErpDeviceChannel(req: NextRequest): ErpDeviceChannel {
+function parseExplicitDeviceChannel(raw: unknown): ErpDeviceChannel | null {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "mobile" || s === "desktop") return s;
+  return null;
+}
+
+export function detectErpDeviceChannel(
+  req: NextRequest,
+  explicitChannel?: unknown
+): ErpDeviceChannel {
+  const fromArg = parseExplicitDeviceChannel(explicitChannel);
+  if (fromArg) return fromArg;
+  const fromHeader = parseExplicitDeviceChannel(
+    req.headers.get("x-erp-device-channel")
+  );
+  if (fromHeader) return fromHeader;
+  const fromQuery = parseExplicitDeviceChannel(
+    req.nextUrl?.searchParams?.get("dc")
+  );
+  if (fromQuery) return fromQuery;
+
   const chMobile = (req.headers.get("sec-ch-ua-mobile") || "").trim();
   if (chMobile === "?1") return "mobile";
   const chPlatform = (req.headers.get("sec-ch-ua-platform") || "").toLowerCase();
@@ -37,7 +57,7 @@ export function detectErpDeviceChannel(req: NextRequest): ErpDeviceChannel {
     return "mobile";
   }
   const ua = (req.headers.get("user-agent") || "").toLowerCase();
-  if (/android|iphone|ipad|ipod|mobile|webos|blackberry|iemobile|opera mini/i.test(ua)) {
+  if (/android|iphone|ipad|ipod|mobile|tablet|webos|blackberry|iemobile|opera mini/i.test(ua)) {
     return "mobile";
   }
   return "desktop";
@@ -45,12 +65,13 @@ export function detectErpDeviceChannel(req: NextRequest): ErpDeviceChannel {
 
 export function resolveSessionDeviceChannel(
   req: NextRequest,
-  sess?: Pick<ErpSessionTokenPayload, "deviceChannel"> | null
+  sess?: Pick<ErpSessionTokenPayload, "deviceChannel"> | null,
+  explicitChannel?: unknown
 ): ErpDeviceChannel {
   if (sess?.deviceChannel === "mobile" || sess?.deviceChannel === "desktop") {
     return sess.deviceChannel;
   }
-  return detectErpDeviceChannel(req);
+  return detectErpDeviceChannel(req, explicitChannel);
 }
 
 export function getErpCookieName(tenantSlug: string): string {

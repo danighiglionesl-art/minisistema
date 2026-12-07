@@ -30,6 +30,9 @@ export async function handleErpDbStatus(
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
   const currentSess = extractErpSessionFromRequest(req, tenant.slug);
+  const sessChannel = currentSess
+    ? resolveSessionDeviceChannel(req, currentSess)
+    : "desktop";
 
   const [rawStatusMap, baseStatus, active] = await Promise.all([
     getTenantDbStatusMap(tenant),
@@ -39,11 +42,7 @@ export async function handleErpDbStatus(
           .catch(() => null)
       : Promise.resolve(null),
     currentSess?.username && currentSess.sid
-      ? getActiveUserSession(
-          tenant,
-          currentSess.username,
-          resolveSessionDeviceChannel(req, currentSess)
-        )
+      ? getActiveUserSession(tenant, currentSess.username, sessChannel)
       : Promise.resolve(null),
   ]);
 
@@ -57,10 +56,15 @@ export async function handleErpDbStatus(
 
   let sessionValid = true;
   let sessionReplaced = false;
+  let sessionReplacedMessage = "";
   if (currentSess?.username && currentSess.sid && active) {
     if (active.sessionId && active.sessionId !== currentSess.sid) {
       sessionValid = false;
       sessionReplaced = true;
+      sessionReplacedMessage =
+        sessChannel === "mobile"
+          ? "Tu sesión se cerró porque este usuario inició sesión desde otro dispositivo móvil."
+          : "Tu sesión se cerró porque este usuario inició sesión desde otra PC o navegador.";
     }
   }
 
@@ -71,8 +75,10 @@ export async function handleErpDbStatus(
       schema: tenant.db_schema,
       appVersion: getErpAppVersion(),
       serverTime: new Date().toISOString(),
+      deviceChannel: sessChannel,
       sessionValid,
       sessionReplaced,
+      sessionReplacedMessage: sessionReplacedMessage || undefined,
       databases: statusMap,
       shield: req.nextUrl.searchParams.get("action") === "shield" ? { ok: true } : null,
     },

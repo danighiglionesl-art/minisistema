@@ -2081,6 +2081,33 @@ async function authenticateCredentials(rawUsername, rawPassword) {
   const usernameKey = typedUsername.toLowerCase();
   const password = rawPassword;
 
+  const detectErpClientDeviceChannel = () => {
+    try {
+      const ua = String(navigator.userAgent || '');
+      const plat = String(navigator.platform || '');
+      const uaData = navigator.userAgentData;
+      if (uaData) {
+        if (uaData.mobile === true) return 'mobile';
+        if (/android|ios/i.test(String(uaData.platform || ''))) return 'mobile';
+      }
+      if (/android|iphone|ipad|ipod|mobile|tablet|webos|blackberry|iemobile|opera mini/i.test(ua)) {
+        return 'mobile';
+      }
+      const touchPts = Number(navigator.maxTouchPoints || 0);
+      const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const isNoHover = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+      // Android en modo "Sitio para computadora" (Linux + touch/coarse) o iPadOS (MacIntel + touch)
+      if (touchPts > 1 && !/win/i.test(plat) && (isCoarse || isNoHover || /macintel|linux/i.test(plat))) {
+        return 'mobile';
+      }
+      if (isCoarse && isNoHover && Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 1024) {
+        return 'mobile';
+      }
+    } catch {}
+    return 'desktop';
+  };
+  const clientDeviceChannel = detectErpClientDeviceChannel();
+
   let lastServerErr = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0) {
@@ -2089,8 +2116,16 @@ async function authenticateCredentials(rawUsername, rawPassword) {
     try {
       const response = await fetch('api/auth.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ username: typedUsername, password })
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-ERP-Device-Channel': clientDeviceChannel
+        },
+        body: JSON.stringify({
+          username: typedUsername,
+          password,
+          deviceChannel: clientDeviceChannel
+        })
       });
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -61870,20 +61905,50 @@ function initApp() {
     }
   });
 
+  function getClientDeviceChannelSafe() {
+    try {
+      const ua = String(navigator.userAgent || '');
+      const plat = String(navigator.platform || '');
+      const uaData = navigator.userAgentData;
+      if (uaData) {
+        if (uaData.mobile === true) return 'mobile';
+        if (/android|ios/i.test(String(uaData.platform || ''))) return 'mobile';
+      }
+      if (/android|iphone|ipad|ipod|mobile|tablet|webos|blackberry|iemobile|opera mini/i.test(ua)) {
+        return 'mobile';
+      }
+      const touchPts = Number(navigator.maxTouchPoints || 0);
+      const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const isNoHover = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+      if (touchPts > 1 && !/win/i.test(plat) && (isCoarse || isNoHover || /macintel|linux/i.test(plat))) {
+        return 'mobile';
+      }
+      if (isCoarse && isNoHover && Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 1024) {
+        return 'mobile';
+      }
+    } catch {}
+    return 'desktop';
+  }
+
   const origFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     let isApiPost = false;
     let urlStr = '';
     try {
       urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-      if (urlStr.includes('api/') && init && String(init.method || 'GET').toUpperCase() === 'POST') {
-        isApiPost = true;
-        const activeUser = String(STATE.currentUser?.username || 'sistema');
-        const headers = new Headers(init.headers || {});
-        if (!headers.has('X-ERP-User')) {
-          headers.set('X-ERP-User', activeUser);
+      if (urlStr.includes('api/')) {
+        const headers = new Headers((init && init.headers) || {});
+        if (!headers.has('X-ERP-Device-Channel')) {
+          headers.set('X-ERP-Device-Channel', getClientDeviceChannelSafe());
         }
-        init = { ...init, headers };
+        if (init && String(init.method || 'GET').toUpperCase() === 'POST') {
+          isApiPost = true;
+          const activeUser = String(STATE.currentUser?.username || 'sistema');
+          if (!headers.has('X-ERP-User')) {
+            headers.set('X-ERP-User', activeUser);
+          }
+        }
+        init = { ...(init || {}), headers };
       }
     } catch {}
     const fetchPromise = origFetch(input, init);
@@ -61930,7 +61995,11 @@ function initApp() {
     dbStatusPollInFlight = true;
     lastDbStatusCheckAt = nowMs;
     try {
-      const res = await origFetch(`api/db_status.php?_t=${Date.now()}`, { cache: 'no-store' });
+      const dc = getClientDeviceChannelSafe();
+      const res = await origFetch(`api/db_status.php?_t=${Date.now()}&dc=${encodeURIComponent(dc)}`, {
+        cache: 'no-store',
+        headers: { 'X-ERP-Device-Channel': dc }
+      });
       if (!res.ok) {
         if (res.status >= 500) {
           dbStatusConsecutiveFailures++;
@@ -61947,7 +62016,8 @@ function initApp() {
       const payload = await res.json();
       if (payload && payload.sessionReplaced && STATE.currentUser) {
         handleForcedSingleSessionLogout(
-          '⚠️ Tu sesión se cerró automáticamente porque este usuario inició sesión desde otro dispositivo o navegador. Solo se permite una sesión activa por usuario.'
+          payload.sessionReplacedMessage ||
+            '⚠️ Tu sesión se cerró automáticamente porque este usuario inició sesión desde otro equipo del mismo tipo.'
         );
         return;
       }

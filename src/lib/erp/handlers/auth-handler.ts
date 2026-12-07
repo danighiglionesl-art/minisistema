@@ -389,8 +389,8 @@ export async function handleErpAuth(
     if (currentSess) {
       const found = byKey.get(currentSess.username.toLowerCase());
       if (found && (found.active !== false || found.username === GENERAL_ADMIN_USERNAME)) {
+        const sessChannel = resolveSessionDeviceChannel(req, currentSess);
         if (currentSess.sid) {
-          const sessChannel = resolveSessionDeviceChannel(req, currentSess);
           const active = await getActiveUserSession(tenant, found.username, sessChannel);
           if (active.sessionId && active.sessionId !== currentSess.sid) {
             const kickedMsg =
@@ -401,6 +401,7 @@ export async function handleErpAuth(
               {
                 ok: false,
                 sessionReplaced: true,
+                deviceChannel: sessChannel,
                 message: kickedMsg,
               },
               { status: 401 }
@@ -415,10 +416,30 @@ export async function handleErpAuth(
             return kickedRes;
           }
         }
-        return NextResponse.json({
+        const okRes = NextResponse.json({
           ok: true,
+          deviceChannel: sessChannel,
           user: buildPublicUserProfile(found, tenant, currentSess.loginAt, currentSess.sid),
         });
+        // Auto-actualizar cookies viejas (anteriores a la separación desktop/mobile) con su deviceChannel fijo
+        if (!currentSess.deviceChannel) {
+          const upgradedToken = signErpSession({
+            tenantSlug: currentSess.tenantSlug || tenant.slug,
+            username: found.username,
+            role: currentSess.role,
+            loginAt: currentSess.loginAt,
+            sid: currentSess.sid,
+            deviceChannel: sessChannel,
+          });
+          okRes.cookies.set(getErpCookieName(tenant.slug), upgradedToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            maxAge: 60 * 60 * 24 * 30,
+          });
+        }
+        return okRes;
       }
     }
 
@@ -857,7 +878,11 @@ export async function handleErpAuth(
         );
       }
       if (currentSess.sid) {
-        const sessChannel = resolveSessionDeviceChannel(req, currentSess);
+        const sessChannel = resolveSessionDeviceChannel(
+          req,
+          currentSess,
+          payload.deviceChannel
+        );
         const active = await getActiveUserSession(tenant, rec.username, sessChannel);
         if (active.sessionId && active.sessionId !== currentSess.sid) {
           const kickedMsg =
@@ -1053,7 +1078,7 @@ export async function handleErpAuth(
 
     const loginAt = new Date().toISOString();
     const sid = crypto.randomUUID();
-    const deviceChannel = detectErpDeviceChannel(req);
+    const deviceChannel = detectErpDeviceChannel(req, payload.deviceChannel);
     await setActiveUserSession(
       tenant,
       rec.username,
