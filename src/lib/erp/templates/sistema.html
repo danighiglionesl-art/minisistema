@@ -2798,29 +2798,28 @@
         </div>
 
         <!-- Selector Mutuamente Excluyente: Compra de Mercadería (por defecto) vs Gastos -->
-        <div class="filters-card" style="margin-block-end:1rem; background:linear-gradient(180deg, #fffdf7 0%, #ffffff 100%); border:1.5px solid #e7d192;">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.85rem;">
-              <span style="font-size:0.84rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">Tipo de Pago:</span>
-
-              <label id="op-lbl-compra-mercaderia" for="op-chk-compra-mercaderia" style="display:inline-flex; align-items:center; gap:0.55rem; padding:0.6rem 1.1rem; border-radius:10px; border:2px solid #c89b1e; background:#fef9e7; cursor:pointer; font-weight:800; font-size:0.95rem; color:#1e293b; user-select:none; transition:all 0.15s ease;">
-                <input type="checkbox" id="op-chk-compra-mercaderia" checked style="width:18px; height:18px; accent-color:#c89b1e; cursor:pointer;">
-                <span>📦 Compra de Mercadería (Proveedores)</span>
+        <div class="section-header-card op-mode-card">
+          <div class="op-mode-card-left">
+            <span class="op-mode-card-label">Tipo de Pago:</span>
+            <div class="op-mode-toggle-group">
+              <label id="op-lbl-compra-mercaderia" for="op-chk-compra-mercaderia" class="op-mode-toggle-btn is-active">
+                <input type="checkbox" id="op-chk-compra-mercaderia" checked>
+                <span>📦 Compra de Mercadería</span>
               </label>
 
-              <label id="op-lbl-gastos" for="op-chk-gastos" style="display:inline-flex; align-items:center; gap:0.55rem; padding:0.6rem 1.1rem; border-radius:10px; border:2px solid #cbd5e1; background:#ffffff; cursor:pointer; font-weight:800; font-size:0.95rem; color:#475569; user-select:none; transition:all 0.15s ease;">
-                <input type="checkbox" id="op-chk-gastos" style="width:18px; height:18px; accent-color:#0f172a; cursor:pointer;">
-                <span>🧾 Gastos (Energía Eléctrica, Teléfonos, Alquileres, Sueldos, etc.)</span>
+              <label id="op-lbl-gastos" for="op-chk-gastos" class="op-mode-toggle-btn">
+                <input type="checkbox" id="op-chk-gastos">
+                <span>🧾 Gastos</span>
               </label>
             </div>
+          </div>
 
-            <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-              <div style="padding:0.4rem 0.85rem; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; font-size:0.82rem;">
-                <span style="color:#64748b; font-weight:600;">Efectivo disponible en Caja Central:</span>
-                <strong id="op-header-saldo-caja" style="color:#15803d; font-size:0.95rem; margin-left:0.35rem;">$ 0,00</strong>
-              </div>
-              <span id="op-next-nro-badge" class="badge badge--gold">Orden N° 0101-00000001</span>
+          <div class="op-mode-card-right">
+            <div class="op-mode-saldo-pill">
+              <span class="op-mode-saldo-label">Efectivo disponible en Caja Central:</span>
+              <strong id="op-header-saldo-caja" class="op-mode-saldo-value">$ 0,00</strong>
             </div>
+            <span id="op-next-nro-badge" class="badge badge--gold">Orden N° 0101-00000001</span>
           </div>
         </div>
 

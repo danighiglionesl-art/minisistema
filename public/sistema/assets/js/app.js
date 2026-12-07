@@ -66856,12 +66856,14 @@ function initApp() {
     const lblMerc = document.getElementById('op-lbl-compra-mercaderia');
     const lblGasto = document.getElementById('op-lbl-gastos');
     if (lblMerc) {
-      lblMerc.style.borderColor = isMercaderia ? '#1d4ed8' : '#cbd5e1';
-      lblMerc.style.background = isMercaderia ? 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)' : '#ffffff';
+      lblMerc.style.borderColor = '';
+      lblMerc.style.background = '';
+      lblMerc.classList.toggle('is-active', isMercaderia);
     }
     if (lblGasto) {
-      lblGasto.style.borderColor = !isMercaderia ? '#ea580c' : '#cbd5e1';
-      lblGasto.style.background = !isMercaderia ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : '#ffffff';
+      lblGasto.style.borderColor = '';
+      lblGasto.style.background = '';
+      lblGasto.classList.toggle('is-active', !isMercaderia);
     }
 
     const panelMerc = document.getElementById('op-panel-compra-mercaderia');
