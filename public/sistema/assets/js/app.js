@@ -67633,14 +67633,20 @@ function initApp() {
       updateDevengarGastoCompPreview();
     };
 
-    benInp?.addEventListener('focus', () => renderDgBeneficiarioSuggestions(true));
+    benInp?.addEventListener('click', () => renderDgBeneficiarioSuggestions(true));
     benInp?.addEventListener('input', () => {
       DEVENGAR_GASTO_UI.selectedTerceroId = null;
       renderDgBeneficiarioSuggestions(true);
       updateDevengarGastoCompPreview();
     });
     benInp?.addEventListener('keydown', (e) => {
-      if (!benSug || benSug.hidden) return;
+      if (!benSug || benSug.hidden) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          renderDgBeneficiarioSuggestions(true);
+        }
+        return;
+      }
       const matches = DEVENGAR_GASTO_UI.benMatches || [];
       if (matches.length === 0) return;
       if (e.key === 'ArrowDown') {
@@ -67850,7 +67856,11 @@ function initApp() {
     updateDevengarGastoCompPreview();
 
     if (!dlg.open) dlg.showModal();
-    requestAnimationFrame(() => document.getElementById('dg-beneficiario')?.focus());
+    if (benSug) benSug.hidden = true;
+    requestAnimationFrame(() => {
+      if (benSug) benSug.hidden = true;
+      document.getElementById('dg-categoria')?.focus();
+    });
   };
 
   function payGastoDevengadoInOrdenPago(gdId) {
@@ -70470,6 +70480,8 @@ function initApp() {
 
     const obsInp = document.getElementById('rg-edit-obs');
     if (obsInp) obsInp.value = rec.observacion || '';
+    const rgBenSug = document.getElementById('rg-edit-beneficiario-suggestions');
+    if (rgBenSug) rgBenSug.hidden = true;
 
     if (!dlg.open) dlg.showModal();
   }
@@ -70643,13 +70655,19 @@ function initApp() {
         RESUMEN_GASTOS_UI.editSelectedTerceroId = picked.clientId ? Number(picked.clientId) : null;
         if (benSug) benSug.hidden = true;
       };
-      benInp?.addEventListener('focus', () => renderRgEditBeneficiarioSuggestions(true));
+      benInp?.addEventListener('click', () => renderRgEditBeneficiarioSuggestions(true));
       benInp?.addEventListener('input', () => {
         RESUMEN_GASTOS_UI.editSelectedTerceroId = null;
         renderRgEditBeneficiarioSuggestions(true);
       });
       benInp?.addEventListener('keydown', (e) => {
-        if (!benSug || benSug.hidden) return;
+        if (!benSug || benSug.hidden) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            renderRgEditBeneficiarioSuggestions(true);
+          }
+          return;
+        }
         const matches = RESUMEN_GASTOS_UI.editBenMatches || [];
         if (matches.length === 0) return;
         if (e.key === 'ArrowDown') {
