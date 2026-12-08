@@ -587,6 +587,9 @@ export function renderErpHtmlResponse(params: {
     if (hasMod("articulos") || hasMod("proveedores")) {
       extraScripts.push(`/sistema/assets/js/actualizacion-masiva-module.js?v=${assetVer}`);
     }
+    if (hasMod("carrito") || hasMod("carrito:mercadolibre")) {
+      extraScripts.push(`/sistema/assets/js/mercadolibre-module.js?v=${assetVer}`);
+    }
 
     if (tenant.is_base) {
       const hiddenAttr = isServerDanielAdmin ? "" : " hidden";

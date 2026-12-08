@@ -116,7 +116,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'carrito',
     label: 'Carrito Web',
-    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-parametros-envios', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente'],
+    sections: ['sec-menu-carrito', 'sec-carrito-gestion-compras', 'sec-carrito-parametros-envios', 'sec-carrito-usuarios', 'sec-carrito-articulos', 'sec-carrito-banners', 'sec-carrito-ventana-emergente', 'sec-carrito-mercadolibre'],
     submodules: [
       { key: 'carrito:gestion_compras', label: 'Gestión de Compras Web', selector: '#card-carrito-gestion-compras', sections: ['sec-carrito-gestion-compras'] },
       { key: 'carrito:parametros_envios', label: 'Parámetros de Envíos', selector: '#card-carrito-parametros-envios', sections: ['sec-carrito-parametros-envios'] },
@@ -125,7 +125,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'carrito:banners', label: 'Elección de Banner Homepage', selector: '#sec-menu-carrito [data-open-section="sec-carrito-banners"]', sections: ['sec-carrito-banners'] },
       { key: 'carrito:ventana_emergente', label: 'Ventana Emergente (Clientes Logueados)', selector: '#sec-menu-carrito [data-open-section="sec-carrito-ventana-emergente"]', sections: ['sec-carrito-ventana-emergente'] },
       { key: 'carrito:reg_online', label: 'Registración Online de Clientes', selector: '#card-carrito-online-reg', sections: [] },
-      { key: 'carrito:abrir_tienda', label: 'Abrir Tienda Web', selector: '#card-open-public-carrito', sections: [] }
+      { key: 'carrito:abrir_tienda', label: 'Abrir Tienda Web', selector: '#card-open-public-carrito', sections: [] },
+      { key: 'carrito:mercadolibre', label: 'Mercado Libre', selector: '#card-carrito-mercadolibre', sections: ['sec-carrito-mercadolibre'] }
     ]
   },
   {
@@ -1804,6 +1805,9 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   if (tenantSet.has('carrito')) {
     tenantSet.add('carrito:gestion_compras');
     tenantSet.add('carrito:parametros_envios');
+    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+      tenantSet.add('carrito:mercadolibre');
+    }
   }
   if (tenantSet.has('juegos_sorteos')) {
     tenantSet.add('juegos_sorteos:jugar');
@@ -1868,6 +1872,9 @@ function applyUserAllowedModules(user) {
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
+    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+      tenantModSet.add('carrito:mercadolibre');
+    }
   }
   if (tenantModSet.has('juegos_sorteos')) {
     tenantModSet.add('juegos_sorteos:jugar');
@@ -1883,6 +1890,9 @@ function applyUserAllowedModules(user) {
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
+    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+      allowed.add('carrito:mercadolibre');
+    }
   }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
@@ -1994,6 +2004,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
+    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+      tenantModSet.add('carrito:mercadolibre');
+    }
   }
   if (tenantModSet.has('juegos_sorteos')) {
     tenantModSet.add('juegos_sorteos:jugar');
@@ -2031,6 +2044,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
+    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+      allowed.add('carrito:mercadolibre');
+    }
   }
   for (const mod of ALL_SYSTEM_MODULES) {
     if (Array.isArray(mod.submodules)) {
@@ -14058,6 +14074,7 @@ const SECTION_TOPBAR_META = {
   'sec-carrito-banners': { title: 'Elección de Banner Homepage', back: 'sec-menu-carrito' },
   'sec-carrito-ventana-emergente': { title: 'Ventana Emergente', back: 'sec-menu-carrito' },
   'sec-carrito-carrusel-app': { title: 'Carrusel App', back: 'sec-menu-carrito' },
+  'sec-carrito-mercadolibre': { title: 'Mercado Libre', back: 'sec-menu-carrito' },
   'sec-menu-fidelizacion': { title: 'Fidelización de Clientes', back: 'sec-inicio' },
   'sec-fid-operaciones': { title: 'Sumar Puntos y Canjear', back: 'sec-menu-fidelizacion' },
   'sec-fid-catalogo': { title: 'Catálogo de Canje', back: 'sec-menu-fidelizacion' },

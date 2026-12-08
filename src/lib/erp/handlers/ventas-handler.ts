@@ -946,6 +946,20 @@ export async function handleErpVentas(
         stockDeltas.length > 0
       );
 
+      if (evRes.inserted && stockDeltas.length > 0) {
+        const mlPosArtIds = stockDeltas
+          .map((sd) => Number(sd.artId || 0))
+          .filter((n) => n > 0);
+        if (mlPosArtIds.length > 0) {
+          after(async () => {
+            const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+              "../mercadolibre-service"
+            );
+            await triggerMercadoLibreAutoSyncForArtIds(tenant, mlPosArtIds, actor);
+          });
+        }
+      }
+
       return NextResponse.json({
         ok: true,
         eventId: evRes.id,

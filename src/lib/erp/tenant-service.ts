@@ -1127,6 +1127,8 @@ export async function getPlatformSecretsMap(): Promise<Record<string, string>> {
     clubfidel_api_url:
       process.env.CLUBFIDEL_API_URL || "https://www.clubfidel.com.ar",
     clubfidel_admin_secret: process.env.CLUBFIDEL_ADMIN_SECRET || "",
+    ml_client_id: process.env.ML_CLIENT_ID || "",
+    ml_client_secret: process.env.ML_CLIENT_SECRET || "",
   };
   if (Array.isArray(data)) {
     for (const row of data) {
@@ -1158,6 +1160,8 @@ export async function savePlatformSecretsMap(
     "ga_measurement_id",
     "clubfidel_api_url",
     "clubfidel_admin_secret",
+    "ml_client_id",
+    "ml_client_secret",
   ];
   const rows = [];
   for (const key of allowedKeys) {

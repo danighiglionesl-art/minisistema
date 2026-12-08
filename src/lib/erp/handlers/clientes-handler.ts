@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
@@ -1302,6 +1302,17 @@ async function deductCatalogStockForCanje(
       actor,
       action: tag,
     });
+    const mlCanjeArtIds = modifiedDeltaArts
+      .map((a) => Number(a.id || 0))
+      .filter((n) => n > 0);
+    if (mlCanjeArtIds.length > 0) {
+      after(async () => {
+        const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+          "../mercadolibre-service"
+        );
+        await triggerMercadoLibreAutoSyncForArtIds(tenant, mlCanjeArtIds, actor);
+      });
+    }
   }
   return updatedArticles;
 }

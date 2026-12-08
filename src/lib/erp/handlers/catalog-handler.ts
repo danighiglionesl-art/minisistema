@@ -1044,6 +1044,12 @@ export async function handleErpCatalog(
           actor,
           action: "save_article",
         });
+        after(async () => {
+          const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+            "../mercadolibre-service"
+          );
+          await triggerMercadoLibreAutoSyncForArtIds(tenant, [directArticle.id], actor);
+        });
         return NextResponse.json({
           ok: true,
           rev: saved.rev,
@@ -1303,6 +1309,17 @@ export async function handleErpCatalog(
         actor,
         action: actionTag,
       });
+      const mlChangedArtIds = Array.from(upsertMap.values())
+        .map((a) => Number(a?.id || 0))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (mlChangedArtIds.length > 0) {
+        after(async () => {
+          const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+            "../mercadolibre-service"
+          );
+          await triggerMercadoLibreAutoSyncForArtIds(tenant, mlChangedArtIds, actor);
+        });
+      }
       if (maxStockEvId > 0) {
         await markPosEventsCompacted(tenant, maxStockEvId, "catalog");
       }

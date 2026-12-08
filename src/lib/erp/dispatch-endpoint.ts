@@ -14,6 +14,7 @@ import { handleErpInmobiliaria } from "@/lib/erp/handlers/inmobiliaria-handler";
 import { handleErpJuegos } from "@/lib/erp/handlers/juegos-handler";
 import { handleErpLaboratorio } from "@/lib/erp/handlers/laboratorio-handler";
 import { handleErpMateMatica } from "@/lib/erp/handlers/mate-matica-handler";
+import { handleErpMercadoLibre } from "@/lib/erp/handlers/mercadolibre-handler";
 import { handleErpReikiOnline } from "@/lib/erp/handlers/reiki-online-handler";
 import { handleErpBibliotecaRoncedo } from "@/lib/erp/handlers/biblioteca-roncedo-handler";
 import { handleErpAppCadi } from "@/lib/erp/handlers/appcadi-handler";
@@ -85,6 +86,10 @@ export async function dispatchErpEndpoint(
         break;
       case "mercadopago_point":
         res = await handleErpMercadoPagoPoint(req, tenant);
+        break;
+      case "mercadolibre":
+      case "mercado_libre":
+        res = await handleErpMercadoLibre(req, tenant);
         break;
       case "whatsapp_cloud":
         res = await handleErpWhatsappCloud(req, tenant);

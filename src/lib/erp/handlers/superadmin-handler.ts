@@ -507,6 +507,9 @@ export async function handleErpSuperAdmin(
         afipPtoVta: secrets.afip_pto_vta || "0002",
         afipCertMasked: maskSecret(secrets.afip_cert_pem),
         afipKeyMasked: maskSecret(secrets.afip_key_pem),
+        mlConfigured: Boolean(secrets.ml_client_id && secrets.ml_client_secret),
+        mlClientId: secrets.ml_client_id || "",
+        mlClientSecretMasked: maskSecret(secrets.ml_client_secret),
       },
     });
   }

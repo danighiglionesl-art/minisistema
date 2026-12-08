@@ -2793,8 +2793,26 @@
       '"></div>' +
       '</div>' +
       '</div>' +
+      '<div class="ms-sa-card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
+      '<h4 style="margin:0;">🤝 Mercado Libre (Sincronización Stock, Precios y Pedidos)</h4>' +
+      '<span class="ms-sa-pill">' +
+      (st.mlConfigured ? '🟢 App Configurada' : '⏳ Pendiente de Claves') +
+      '</span>' +
       '</div>' +
-      '<div><button type="submit" class="ms-sa-btn">🔐 Guardar Credenciales MP · GitHub · Vercel</button></div>' +
+      '<div style="display:grid;gap:0.65rem;">' +
+      '<div><label class="ms-sa-label">App ID / Client ID</label><input class="ms-sa-input" name="ml_client_id" value="' +
+      esc(st.mlClientId || '') +
+      '" placeholder="Ej: 1234567890123456"></div>' +
+      '<div><label class="ms-sa-label">Secret Key / Client Secret</label><input type="password" class="ms-sa-input" name="ml_client_secret" placeholder="' +
+      esc(st.mlClientSecretMasked || 'Pegar Client Secret del DevCenter de Mercado Libre') +
+      '"></div>' +
+      '<div><label class="ms-sa-label">Redirect URI (OAuth) para el DevCenter</label><input class="ms-sa-input" readonly value="https://www.minisistema.com.ar/api/mercadolibre/callback" onclick="this.select()"></div>' +
+      '<div><label class="ms-sa-label">Webhook URL (Notificaciones) para el DevCenter</label><input class="ms-sa-input" readonly value="https://www.minisistema.com.ar/api/webhooks/mercadolibre" onclick="this.select()"></div>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '<div><button type="submit" class="ms-sa-btn">🔐 Guardar Credenciales MP · GitHub · Vercel · Mercado Libre</button></div>' +
       '</form>' +
       '</div>'
     );
@@ -6083,10 +6101,12 @@
           'github_token',
           'github_owner',
           'vercel_token',
-          'vercel_team_id'
+          'vercel_team_id',
+          'ml_client_id',
+          'ml_client_secret'
         ].forEach(function (k) {
           var v = String(fd.get(k) || '').trim();
-          if (v !== '' || k === 'mp_public_key' || k === 'github_owner' || k === 'vercel_team_id') {
+          if (v !== '' || k === 'mp_public_key' || k === 'github_owner' || k === 'vercel_team_id' || k === 'ml_client_id') {
             secrets[k] = v;
           }
         });

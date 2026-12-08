@@ -287,6 +287,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "carrito:ventana_emergente",
   "carrito:reg_online",
   "carrito:abrir_tienda",
+  "carrito:mercadolibre",
   "fidelizacion",
   "fidelizacion:operaciones",
   "fidelizacion:catalogo",
@@ -569,6 +570,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "carrito:ventana_emergente",
       "carrito:reg_online",
       "carrito:abrir_tienda",
+      "carrito:mercadolibre",
     ],
     submodules: [
       { key: "carrito:gestion_compras", name: "Gestión de Compras Web (Recibidos y Despachados)", defaultMonthlyArs: 4000 },
@@ -579,6 +581,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "carrito:banners", name: "Banners Promocionales y Carrusel", defaultMonthlyArs: 2500 },
       { key: "carrito:ventana_emergente", name: "Popups y Avisos Emergentes", defaultMonthlyArs: 2500 },
       { key: "carrito:reg_online", name: "Alta Online y Login con Google", defaultMonthlyArs: 2500 },
+      { key: "carrito:mercadolibre", name: "Mercado Libre (Stock, Precios y Pedidos)", defaultMonthlyArs: 6000 },
     ],
   },
   {
