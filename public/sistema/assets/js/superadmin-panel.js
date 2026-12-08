@@ -1601,6 +1601,7 @@
       var targetModTenant = tenants.find(function (t) {
         return t.slug === STATE_SA.managingModulesSlug;
       });
+      var tenantTitleName = targetModTenant ? targetModTenant.fantasy_name : STATE_SA.managingModulesSlug;
       var allCommercialMods = (STATE_SA.data && STATE_SA.data.commercialModules) || [];
       var modTreeHtml = allCommercialMods
         .map(function (m) {
@@ -1608,30 +1609,33 @@
           var selSubs = subs.filter(function (s) {
             return Boolean(STATE_SA.managingModulesSelected[s.key]);
           });
-          var allOn = subs.length > 0 && selSubs.length === subs.length;
-          var someOn = selSubs.length > 0;
+          var anyOn = subs.length > 0 ? selSubs.length > 0 : Boolean(STATE_SA.managingModulesSelected[m.key]);
+          var allOn = subs.length > 0 ? selSubs.length === subs.length : anyOn;
+          var partialOn = subs.length > 0 && anyOn && !allOn;
+          var childrenHtml =
+            subs.length > 0
+              ? '<div class="admin-orgchart-children">' +
+                  subs
+                    .map(function (s) {
+                      var on = Boolean(STATE_SA.managingModulesSelected[s.key]);
+                      return (
+                        '<label class="admin-orgchart-child-label' + (on ? ' is-checked' : '') + '">' +
+                          '<input type="checkbox" data-tm-sub-chk="' + esc(s.key) + '" data-tm-parent="' + esc(m.key) + '" ' + (on ? 'checked' : '') + '>' +
+                          '<span>' + esc(s.name) + '</span>' +
+                        '</label>'
+                      );
+                    })
+                    .join('') +
+                '</div>'
+              : '<div class="admin-orgchart-leaf-note">Módulo de acceso directo</div>';
+
           return (
-            '<div style="border:1px solid rgba(17,45,58,0.14);border-radius:10px;padding:0.65rem 0.85rem;background:' +
-            (someOn ? 'rgba(86,215,161,0.06)' : '#fff') +
-            ';">' +
-              '<label style="display:flex;align-items:center;gap:0.5rem;font-weight:800;color:#112D3A;cursor:pointer;margin-bottom:0.4rem;">' +
-                '<input type="checkbox" data-tm-mod-chk="' + esc(m.key) + '" ' + (allOn ? 'checked' : '') + '>' +
+            '<div class="admin-orgchart-branch' + (anyOn ? ' is-checked' : '') + '">' +
+              '<label class="admin-orgchart-parent-label">' +
+                '<input type="checkbox" data-tm-mod-chk="' + esc(m.key) + '" data-tm-indeterminate="' + (partialOn ? '1' : '0') + '" ' + (anyOn ? 'checked' : '') + '>' +
                 '<span>' + esc(m.name) + '</span>' +
-                '<small style="margin-left:auto;font-weight:700;color:#0f766e;">' + selSubs.length + '/' + subs.length + '</small>' +
               '</label>' +
-              '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0.3rem 0.65rem;padding-left:1.35rem;">' +
-                subs
-                  .map(function (s) {
-                    var on = Boolean(STATE_SA.managingModulesSelected[s.key]);
-                    return (
-                      '<label style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem;color:#334155;cursor:pointer;">' +
-                        '<input type="checkbox" data-tm-sub-chk="' + esc(s.key) + '" data-tm-parent="' + esc(m.key) + '" ' + (on ? 'checked' : '') + '>' +
-                        '<span>' + esc(s.name) + '</span>' +
-                      '</label>'
-                    );
-                  })
-                  .join('') +
-              '</div>' +
+              childrenHtml +
             '</div>'
           );
         })
@@ -1641,14 +1645,20 @@
         '<div>' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:1rem;">' +
             '<h3 style="margin:0;">🧩 Gestionar Módulos Habilitados — ' +
-              esc(targetModTenant ? targetModTenant.fantasy_name : STATE_SA.managingModulesSlug) +
+              esc(tenantTitleName) +
             '</h3>' +
             '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
               '<button type="button" class="ms-sa-btn" id="ms-sa-save-tmods-btn">💾 Guardar Módulos</button>' +
               '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-sa-back-tenants-mods">← Volver a Comercios</button>' +
             '</div>' +
           '</div>' +
-          '<div style="display:grid;gap:0.65rem;">' + modTreeHtml + '</div>' +
+          '<div class="admin-orgchart-container">' +
+            '<div class="admin-orgchart-root-wrap">' +
+              '<div class="admin-orgchart-root-node"><span>🏢</span><span>' + esc(tenantTitleName) + ' · Organigrama de Módulos y Submódulos</span></div>' +
+              '<div class="admin-orgchart-root-stem"></div>' +
+            '</div>' +
+            '<div class="admin-orgchart-branches">' + modTreeHtml + '</div>' +
+          '</div>' +
         '</div>'
       );
     }
@@ -5902,15 +5912,19 @@
           var hasAnyChild = subs.some(function (s) {
             return enSet[s.key.toLowerCase()] || (s.key === 'facturacion:caja' && enList.some(function (ek) { return /^facturacion:caja\d+$/i.test(ek); }));
           });
-          subs.forEach(function (s) {
-            var isCaja = s.key === 'facturacion:caja';
-            var hasSub = isCaja
-              ? enList.some(function (ek) { return /^facturacion:caja\d+$/i.test(ek); }) || Boolean(enSet['facturacion:caja'])
-              : Boolean(enSet[s.key.toLowerCase()]);
-            if (hasSub || (!hasAnyChild && enSet[m.key.toLowerCase()])) {
-              selMap[s.key] = true;
-            }
-          });
+          if (subs.length === 0) {
+            if (enSet[m.key.toLowerCase()]) selMap[m.key] = true;
+          } else {
+            subs.forEach(function (s) {
+              var isCaja = s.key === 'facturacion:caja';
+              var hasSub = isCaja
+                ? enList.some(function (ek) { return /^facturacion:caja\d+$/i.test(ek); }) || Boolean(enSet['facturacion:caja'])
+                : Boolean(enSet[s.key.toLowerCase()]);
+              if (hasSub || (!hasAnyChild && enSet[m.key.toLowerCase()])) {
+                selMap[s.key] = true;
+              }
+            });
+          }
         });
         STATE_SA.managingUsersSlug = null;
         STATE_SA.managingModulesSlug = slug;
@@ -5928,14 +5942,22 @@
     }
 
     bodyEl.querySelectorAll('[data-tm-mod-chk]').forEach(function (chk) {
+      if (chk.getAttribute('data-tm-indeterminate') === '1') {
+        chk.indeterminate = true;
+      }
       chk.addEventListener('change', function () {
         var mKey = chk.getAttribute('data-tm-mod-chk');
         var mod = ((STATE_SA.data && STATE_SA.data.commercialModules) || []).find(function (x) { return x.key === mKey; });
         if (!mod) return;
         var nextVal = Boolean(chk.checked);
-        getModuleSubmodules(mod).forEach(function (s) {
-          STATE_SA.managingModulesSelected[s.key] = nextVal;
-        });
+        var subs = getModuleSubmodules(mod);
+        if (subs.length > 0) {
+          subs.forEach(function (s) {
+            STATE_SA.managingModulesSelected[s.key] = nextVal;
+          });
+        } else {
+          STATE_SA.managingModulesSelected[mKey] = nextVal;
+        }
         renderBody();
       });
     });
@@ -5958,7 +5980,7 @@
         var selectedModKeys = [];
         allMods.forEach(function (m) {
           var subs = getModuleSubmodules(m);
-          var anyOn = false;
+          var anyOn = subs.length === 0 ? Boolean(STATE_SA.managingModulesSelected[m.key]) : false;
           subs.forEach(function (s) {
             if (STATE_SA.managingModulesSelected[s.key]) {
               selectedSubKeys.push(s.key);
