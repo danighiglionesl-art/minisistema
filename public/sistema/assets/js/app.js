@@ -1805,7 +1805,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   if (tenantSet.has('carrito')) {
     tenantSet.add('carrito:gestion_compras');
     tenantSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       tenantSet.add('carrito:mercadolibre');
     }
   }
@@ -1872,7 +1872,7 @@ function applyUserAllowedModules(user) {
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       tenantModSet.add('carrito:mercadolibre');
     }
   }
@@ -1890,7 +1890,7 @@ function applyUserAllowedModules(user) {
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       allowed.add('carrito:mercadolibre');
     }
   }
@@ -2004,7 +2004,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       tenantModSet.add('carrito:mercadolibre');
     }
   }
@@ -2044,7 +2044,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
     allowed.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.tenantSlug || '').toLowerCase() === 'casanueva') {
+    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       allowed.add('carrito:mercadolibre');
     }
   }

@@ -44,7 +44,7 @@ const RESERVED_SLUGS = new Set([
   "sitemap.xml",
 ]);
 
-const TENANT_CACHE_TTL_MS = 300_000;
+const TENANT_CACHE_TTL_MS = 30_000;
 const tenantBySlugCache = new Map<
   string,
   { value: ErpTenantRecord | null; expiresAt: number }
@@ -120,6 +120,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "carrito:ventana_emergente",
   "carrito:reg_online",
   "carrito:abrir_tienda",
+  "carrito:mercadolibre",
   "fidelizacion",
   "fidelizacion:operaciones",
   "fidelizacion:catalogo",
@@ -376,6 +377,9 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
       if (nextMods.includes("carrito")) {
         if (!nextMods.includes("carrito:gestion_compras")) nextMods.push("carrito:gestion_compras");
         if (!nextMods.includes("carrito:parametros_envios")) nextMods.push("carrito:parametros_envios");
+        if (tenant.slug === "casanueva" && !nextMods.includes("carrito:mercadolibre")) {
+          nextMods.push("carrito:mercadolibre");
+        }
       }
       if (nextMods.includes("juegos_sorteos")) {
         if (!nextMods.includes("juegos_sorteos:jugar")) nextMods.push("juegos_sorteos:jugar");
