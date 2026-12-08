@@ -62,3 +62,7 @@ Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabl
 6. **Bordes Redondeados Obligatorios en Todo Rectángulo**:
    - Todo elemento rectangular de interfaz (`button`, `input`, `select`, `textarea`, tarjetas, contenedores, modales y badges) debe llevar **siempre bordes redondeados** coherentes con las variables canónicas del sistema (`var(--radius-sm)` / `var(--radius-md)` / `var(--radius-lg)`).
    - Prohibido dejar botones o cajas como rectángulos perfectos de 90° (`border-radius: 0`) o con estilo nativo cuadrado del navegador; usar siempre clases canónicas reales (`.btn-primary`, `.btn-secondary`, `.form-input`, `.form-select`, `.kpi-box`, etc.) y nunca referenciar clases CSS inexistentes.
+
+7. **Cifras e Importes Siempre con Puntos de Miles (`es-AR`)**:
+   - Toda cifra monetaria o numérica de 4 o más dígitos (en tablas, KPIs, comprobantes, modales y **campos de entrada de importes**) debe mostrarse y escribirse en vivo con **separador de miles con punto (`.`) y decimales con coma (`,`)** (ej. `1.150.000` o `1.150.000,00`, nunca `1150000`).
+   - En formularios de importes, usar `<input type="text" inputmode="decimal" autocomplete="off">` con formateo en vivo con puntos de miles (`formatPeMoneyLiveInput` / `parsePeMoney` / `formatArs`) en lugar de `<input type="number">` sin separadores.

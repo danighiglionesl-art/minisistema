@@ -67538,7 +67538,7 @@ function initApp() {
     DEVENGAR_GASTO_UI.selectedTerceroId = Number(matched.id);
     const openDebe = computeTerceroOpenDebeAmount(matched.id);
     DEVENGAR_GASTO_UI.selectedOpenDebe = openDebe;
-    const imp = roundMoney(Math.max(0, Number(document.getElementById('dg-importe')?.value) || 0));
+    const imp = roundMoney(Math.max(0, parsePeMoney(document.getElementById('dg-importe')?.value)));
 
     box.hidden = false;
     summaryEl.textContent = `Cuenta Corriente vinculada: #${matched.codigo || matched.id} · ${matched.nombre}${openDebe > 0.01 ? ` · Comprobantes en DEBE pendientes: $ ${formatArs(openDebe)}` : ' · Sin comprobantes pendientes en DEBE'}`;
@@ -67684,7 +67684,17 @@ function initApp() {
       }
     });
 
-    document.getElementById('dg-importe')?.addEventListener('input', updateDevengarGastoCompPreview);
+    const dgImpInp = document.getElementById('dg-importe');
+    dgImpInp?.addEventListener('input', () => {
+      formatPeMoneyLiveInput(dgImpInp);
+      updateDevengarGastoCompPreview();
+    });
+    dgImpInp?.addEventListener('blur', () => {
+      if (String(dgImpInp.value || '').trim()) {
+        dgImpInp.value = formatPeMoneyValue(parsePeMoney(dgImpInp.value));
+      }
+      updateDevengarGastoCompPreview();
+    });
     document.getElementById('dg-auto-compensar')?.addEventListener('change', updateDevengarGastoCompPreview);
 
     document.getElementById('devengar-gasto-form')?.addEventListener('submit', async (e) => {
@@ -67697,7 +67707,7 @@ function initApp() {
         await showBrandAlertDialog('Seleccioná el rubro o categoría del gasto.');
         return;
       }
-      const monto = roundMoney(Math.max(0, Number(document.getElementById('dg-importe')?.value) || 0));
+      const monto = roundMoney(Math.max(0, parsePeMoney(document.getElementById('dg-importe')?.value)));
       if (!(monto > 0)) {
         await showBrandAlertDialog('Ingresá un importe válido mayor a $ 0,00.');
         document.getElementById('dg-importe')?.focus();
@@ -67888,7 +67898,7 @@ function initApp() {
     const refInp = document.getElementById('op-gasto-comprobante-ref');
     if (refInp) refInp.value = gd.comprobanteRef || gd.numero || '';
     const montoInp = document.getElementById('op-gasto-monto-input');
-    if (montoInp) montoInp.value = st.saldoPendiente.toFixed(2);
+    if (montoInp) montoInp.value = formatPeMoneyValue(st.saldoPendiente);
     const obsInp = document.getElementById('op-gasto-obs-input');
     if (obsInp) obsInp.value = gd.observacion || `Cancelación ${gd.numero || ''}`;
 
@@ -68386,7 +68396,7 @@ function initApp() {
     ORDEN_PAGO_UI.provPendingComprobantes = pendientes;
 
     const montoInp = document.getElementById('op-prov-monto-input');
-    let montoAbonar = roundMoney(Math.max(0, Number(montoInp?.value) || 0));
+    let montoAbonar = roundMoney(Math.max(0, parsePeMoney(montoInp?.value)));
 
     if (ORDEN_PAGO_UI.manualSelectionMode) {
       let sumChecked = 0;
@@ -68397,7 +68407,7 @@ function initApp() {
       });
       montoAbonar = sumChecked;
       if (montoInp && document.activeElement !== montoInp) {
-        montoInp.value = montoAbonar > 0 ? montoAbonar.toFixed(2) : '';
+        montoInp.value = montoAbonar > 0 ? formatPeMoneyValue(montoAbonar) : '';
       }
     } else {
       ORDEN_PAGO_UI.selectedCompIds.clear();
@@ -68534,9 +68544,9 @@ function initApp() {
         ORDEN_PAGO_UI.manualSelectionMode = true;
         pendientes.forEach((c) => ORDEN_PAGO_UI.selectedCompIds.add(c.id));
         const totalSel = roundMoney(pendientes.reduce((acc, c) => acc + c.saldoPendiente, 0));
-        montoInp.value = totalSel > 0 ? totalSel.toFixed(2) : '';
+        montoInp.value = totalSel > 0 ? formatPeMoneyValue(totalSel) : '';
       } else if (saldoNetoProveedor > 0) {
-        montoInp.value = saldoNetoProveedor.toFixed(2);
+        montoInp.value = formatPeMoneyValue(saldoNetoProveedor);
       } else {
         montoInp.value = '';
       }
@@ -68566,7 +68576,7 @@ function initApp() {
     const mesVal = String(document.getElementById('op-gasto-mes-select')?.value || '').padStart(2, '0');
     const anioVal = String(document.getElementById('op-gasto-anio-select')?.value || new Date().getFullYear());
     const periodoYm = `${anioVal}-${mesVal}`;
-    const monto = roundMoney(Math.max(0, Number(document.getElementById('op-gasto-monto-input')?.value) || 0));
+    const monto = roundMoney(Math.max(0, parsePeMoney(document.getElementById('op-gasto-monto-input')?.value)));
     const medio = normalizeOpMedioPago(document.getElementById('op-gasto-medio-pago')?.value);
 
     const elCat = document.getElementById('op-gasto-kpi-cat');
@@ -69414,9 +69424,23 @@ function initApp() {
         renderOpProveedorState();
       });
 
-      document.getElementById('op-prov-monto-input')?.addEventListener('input', () => {
+      const opProvMontoInp = document.getElementById('op-prov-monto-input');
+      opProvMontoInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(opProvMontoInp);
         ORDEN_PAGO_UI.manualSelectionMode = false;
         renderOpProveedorState();
+      });
+      opProvMontoInp?.addEventListener('blur', () => {
+        if (String(opProvMontoInp.value || '').trim()) {
+          opProvMontoInp.value = formatPeMoneyValue(parsePeMoney(opProvMontoInp.value));
+        }
+      });
+      ['op-prov-comb-efectivo', 'op-prov-comb-transf'].forEach((cid) => {
+        const el = document.getElementById(cid);
+        el?.addEventListener('input', () => formatPeMoneyLiveInput(el));
+        el?.addEventListener('blur', () => {
+          if (String(el.value || '').trim()) el.value = formatPeMoneyValue(parsePeMoney(el.value));
+        });
       });
 
       // Medio de pago en Compra de Mercadería
@@ -69434,12 +69458,12 @@ function initApp() {
         if (ORDEN_PAGO_UI.isSubmitting) return;
         const prov = ORDEN_PAGO_UI.selectedProveedor;
         if (!prov) {
-          alert('Seleccioná el Proveedor destinatario de la Orden de Pago.');
+          await showBrandAlertDialog('Seleccioná el Proveedor destinatario de la Orden de Pago.');
           return;
         }
-        const montoTotal = roundMoney(Math.max(0, Number(document.getElementById('op-prov-monto-input')?.value) || 0));
+        const montoTotal = roundMoney(Math.max(0, parsePeMoney(document.getElementById('op-prov-monto-input')?.value)));
         if (!(montoTotal > 0)) {
-          alert('Ingresá un monto a abonar mayor a $ 0,00.');
+          await showBrandAlertDialog('Ingresá un monto a abonar mayor a $ 0,00.');
           return;
         }
 
@@ -69452,10 +69476,10 @@ function initApp() {
           impEfectivo = 0;
           impBanco = montoTotal;
         } else if (medioPago === 'Pago Combinado') {
-          impEfectivo = roundMoney(Math.max(0, Number(document.getElementById('op-prov-comb-efectivo')?.value) || 0));
-          impBanco = roundMoney(Math.max(0, Number(document.getElementById('op-prov-comb-transf')?.value) || 0));
+          impEfectivo = roundMoney(Math.max(0, parsePeMoney(document.getElementById('op-prov-comb-efectivo')?.value)));
+          impBanco = roundMoney(Math.max(0, parsePeMoney(document.getElementById('op-prov-comb-transf')?.value)));
           if (Math.abs(impEfectivo + impBanco - montoTotal) > 0.05) {
-            alert(`En Pago Combinado, la suma de Efectivo ($ ${formatArs(impEfectivo)}) + Transferencia ($ ${formatArs(impBanco)}) debe coincidir con el Monto a Abonar ($ ${formatArs(montoTotal)}).`);
+            await showBrandAlertDialog(`En Pago Combinado, la suma de Efectivo ($ ${formatArs(impEfectivo)}) + Transferencia ($ ${formatArs(impBanco)}) debe coincidir con el Monto a Abonar ($ ${formatArs(montoTotal)}).`);
             return;
           }
         }
@@ -69591,7 +69615,17 @@ function initApp() {
           updateOrdenPagoGastoLiveKpis();
         });
       });
-      document.getElementById('op-gasto-monto-input')?.addEventListener('input', updateOrdenPagoGastoLiveKpis);
+      const opGastoMontoInp = document.getElementById('op-gasto-monto-input');
+      opGastoMontoInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(opGastoMontoInp);
+        updateOrdenPagoGastoLiveKpis();
+      });
+      opGastoMontoInp?.addEventListener('blur', () => {
+        if (String(opGastoMontoInp.value || '').trim()) {
+          opGastoMontoInp.value = formatPeMoneyValue(parsePeMoney(opGastoMontoInp.value));
+        }
+        updateOrdenPagoGastoLiveKpis();
+      });
 
       ['btn-open-abm-gastos', 'btn-open-abm-gastos-inline'].forEach((id) => {
         document.getElementById(id)?.addEventListener('click', () => window.openAbmGastosDialog());
@@ -69629,7 +69663,7 @@ function initApp() {
           const totalPend = roundMoney(
             selectedGds.reduce((acc, g) => acc + computeGastoDevengadoStatus(g).saldoPendiente, 0)
           );
-          if (montoInp) montoInp.value = totalPend > 0 ? totalPend.toFixed(2) : '';
+          if (montoInp) montoInp.value = totalPend > 0 ? formatPeMoneyValue(totalPend) : '';
           const first = selectedGds[0];
           const catSel = document.getElementById('op-gasto-categoria-select');
           if (catSel && first.categoriaId) catSel.value = first.categoriaId;
@@ -69659,12 +69693,12 @@ function initApp() {
         const catId = String(document.getElementById('op-gasto-categoria-select')?.value || '');
         const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
         if (!catObj) {
-          alert('Seleccioná la Categoría de Gasto (o creala desde el botón ABM de Gastos).');
+          await showBrandAlertDialog('Seleccioná la Categoría de Gasto (o creala desde el botón ABM de Gastos).');
           return;
         }
-        const monto = roundMoney(Math.max(0, Number(document.getElementById('op-gasto-monto-input')?.value) || 0));
+        const monto = roundMoney(Math.max(0, parsePeMoney(document.getElementById('op-gasto-monto-input')?.value)));
         if (!(monto > 0)) {
-          alert('Ingresá un importe del gasto mayor a $ 0,00.');
+          await showBrandAlertDialog('Ingresá un importe del gasto mayor a $ 0,00.');
           document.getElementById('op-gasto-monto-input')?.focus();
           return;
         }

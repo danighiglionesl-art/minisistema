@@ -2923,12 +2923,12 @@
               <div class="form-group">
                 <label for="op-prov-monto-input" class="form-label">Monto a Pagar ($)</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
                   id="op-prov-monto-input"
                   class="form-input"
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
+                  placeholder="0,00"
                   style="font-weight:800; font-size:0.98rem; text-align:right;"
                 >
               </div>
@@ -2973,11 +2973,11 @@
               <div class="op-merc-row op-merc-row--1">
                 <div class="form-group">
                   <label for="op-prov-comb-efectivo" class="form-label">💵 Efectivo Caja Central ($)</label>
-                  <input type="number" id="op-prov-comb-efectivo" class="form-input" step="0.01" min="0" value="0" style="text-align:right; font-weight:700;">
+                  <input type="text" inputmode="decimal" autocomplete="off" id="op-prov-comb-efectivo" class="form-input" placeholder="0,00" value="0" style="text-align:right; font-weight:700;">
                 </div>
                 <div class="form-group">
                   <label for="op-prov-comb-transf" class="form-label">🏦 Transferencia Bancaria ($)</label>
-                  <input type="number" id="op-prov-comb-transf" class="form-input" step="0.01" min="0" value="0" style="text-align:right; font-weight:700;">
+                  <input type="text" inputmode="decimal" autocomplete="off" id="op-prov-comb-transf" class="form-input" placeholder="0,00" value="0" style="text-align:right; font-weight:700;">
                 </div>
               </div>
             </div>
@@ -3177,12 +3177,12 @@
               <div class="form-group">
                 <label for="op-gasto-monto-input" class="form-label">Importe del Gasto ($) *</label>
                 <input
-                  type="number"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
                   id="op-gasto-monto-input"
                   class="form-input"
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
+                  placeholder="0,00"
                   style="font-weight:800; font-size:0.98rem; text-align:right;"
                 >
               </div>
@@ -3607,7 +3607,7 @@
             </div>
             <div class="form-group" style="margin:0;">
               <label for="dg-importe" class="form-label">Importe Total del Gasto ($) *</label>
-              <input type="number" id="dg-importe" class="form-input" style="height:40px; text-align:right; font-weight:800;" step="0.01" min="0.01" placeholder="0.00" required>
+              <input type="text" inputmode="decimal" autocomplete="off" id="dg-importe" class="form-input" style="height:40px; text-align:right; font-weight:800;" placeholder="0,00" required>
             </div>
 
             <div class="form-group" style="margin:0; grid-column:1 / -1;">
