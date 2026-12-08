@@ -68054,7 +68054,7 @@ function initApp() {
       tbody.textContent = '';
       if (banner) banner.hidden = true;
       if (cardTitle) cardTitle.textContent = 'Registrar Pago de Gasto desde Caja Central';
-      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Orden de Pago (Gasto)';
+      if (confirmBtn) confirmBtn.textContent = 'Emitir e Imprimir OP';
       return;
     }
 
@@ -68099,11 +68099,11 @@ function initApp() {
         banner.textContent = `Cancelando ${selCount} gasto(s) devengado(s) (saldo pendiente: $ ${formatArs(selSum)}) · Solo mueve fondos y cancela Cta. Cte., sin duplicar el gasto en Resumen ni Ganancia Neta.`;
       }
       if (cardTitle) cardTitle.textContent = 'Pagar Gasto Devengado Pendiente';
-      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Pago de Gasto Devengado';
+      if (confirmBtn) confirmBtn.textContent = 'Pagar e Imprimir OP';
     } else {
       if (banner) banner.hidden = true;
       if (cardTitle) cardTitle.textContent = 'Registrar Pago de Gasto desde Caja Central';
-      if (confirmBtn) confirmBtn.textContent = '✅ Emitir Orden de Pago (Gasto)';
+      if (confirmBtn) confirmBtn.textContent = 'Emitir e Imprimir OP';
     }
   }
 
@@ -68471,7 +68471,85 @@ function initApp() {
     });
   };
 
-  function printGastoDevengadoVoucher(gd) {
+  function printFondosHtmlDocument(htmlDoc, opts = {}) {
+    if (!htmlDoc) return;
+    const preferIframe = Boolean(opts && opts.preferIframe);
+    const width = Number(opts?.width) || 880;
+    const height = Number(opts?.height) || 760;
+
+    const printViaHiddenIframe = () => {
+      let frame = document.getElementById('fondos-voucher-print-frame');
+      if (frame) {
+        try { frame.remove(); } catch {}
+      }
+      frame = document.createElement('iframe');
+      frame.id = 'fondos-voucher-print-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.position = 'fixed';
+      frame.style.right = '0';
+      frame.style.bottom = '0';
+      frame.style.width = '0';
+      frame.style.height = '0';
+      frame.style.border = '0';
+      frame.style.opacity = '0';
+      frame.style.pointerEvents = 'none';
+      document.body.appendChild(frame);
+
+      const fWin = frame.contentWindow;
+      const fDoc = fWin?.document || frame.contentDocument;
+      if (!fDoc || !fWin) return;
+
+      let triggered = false;
+      const triggerPrintOnce = () => {
+        if (triggered) return;
+        triggered = true;
+        setTimeout(() => {
+          try {
+            fWin.focus();
+            fWin.print();
+          } catch {}
+        }, 120);
+      };
+
+      fDoc.open();
+      fDoc.write(htmlDoc);
+      fDoc.close();
+
+      const imgs = Array.from(fDoc.images || []).filter((img) => !img.complete);
+      if (imgs.length === 0) {
+        setTimeout(triggerPrintOnce, 160);
+      } else {
+        let remaining = imgs.length;
+        const onImgDone = () => {
+          remaining -= 1;
+          if (remaining <= 0) triggerPrintOnce();
+        };
+        imgs.forEach((img) => {
+          img.addEventListener('load', onImgDone, { once: true });
+          img.addEventListener('error', onImgDone, { once: true });
+        });
+        setTimeout(triggerPrintOnce, 500);
+      }
+    };
+
+    if (!preferIframe) {
+      const w = window.open('', '_blank', `width=${width},height=${height}`);
+      if (w) {
+        const autoPrintScript = '<script>window.onload = function(){ setTimeout(function(){ window.focus(); window.print(); }, 200); };<\/script>';
+        const popupHtml = htmlDoc.includes('</body>')
+          ? htmlDoc.replace('</body>', `${autoPrintScript}</body>`)
+          : `${htmlDoc}${autoPrintScript}`;
+        w.document.open();
+        w.document.write(popupHtml);
+        w.document.close();
+        return;
+      }
+    }
+
+    printViaHiddenIframe();
+  }
+
+  function printGastoDevengadoVoucher(gd, opts = {}) {
     if (!gd) return;
     const st = computeGastoDevengadoStatus(gd);
     const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
@@ -68562,10 +68640,7 @@ function initApp() {
             ? 'IMPUTADO PARCIAL'
             : 'DEVENGADO PENDIENTE';
 
-    const w = window.open('', '_blank', 'width=880,height=760');
-    if (!w) return;
-    w.document.open();
-    w.document.write(`<!DOCTYPE html>
+    const gdDocHtml = `<!DOCTYPE html>
       <html lang="es-AR">
       <head>
         <meta charset="UTF-8">
@@ -68653,10 +68728,9 @@ function initApp() {
             <div class="firma-line">Recibí Conforme · ${escapeHtml(gd.beneficiario || 'Beneficiario')}</div>
           </div>
         </div>
-        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 220); };<\/script>
       </body>
-      </html>`);
-    w.document.close();
+      </html>`;
+    printFondosHtmlDocument(gdDocHtml, opts);
   }
 
   // =========================================================================
@@ -69245,7 +69319,7 @@ function initApp() {
           renderAbmGastosTable();
           if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
 
-          printGastoDevengadoVoucher(gdRecord);
+          printGastoDevengadoVoucher(gdRecord, { preferIframe: true });
         } finally {
           DG_SEC_UI.isSubmitting = false;
           if (saveBtn) {
@@ -69316,11 +69390,18 @@ function initApp() {
     requestAnimationFrame(() => montoInp?.focus());
   }
 
-  function printOrdenPagoVoucher(op) {
+  function printOrdenPagoVoucher(op, opts = {}) {
     if (!op) return;
-    const isGasto = op.tipoOrden === 'GASTO' || op.tipoOrden === 'PAGO_GASTO_DEVENGADO' || Boolean(op.esCancelacionGastoDevengado);
-    const w = window.open('', '_blank', 'width=860,height=720');
-    if (!w) return;
+    const isPagoGd = op.tipoOrden === 'PAGO_GASTO_DEVENGADO' || Boolean(op.esCancelacionGastoDevengado);
+    const isGasto = op.tipoOrden === 'GASTO' || isPagoGd;
+    const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
+    const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
+    const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
     const itemsRowsHtml = Array.isArray(op.imputacionesDetalle) && op.imputacionesDetalle.length > 0
       ? op.imputacionesDetalle.map((it) => `
           <tr>
@@ -69332,9 +69413,19 @@ function initApp() {
           </tr>
         `).join('')
       : '';
+    const gdsImputadosHtml = Array.isArray(op.gastosDevengadosImputados) && op.gastosDevengadosImputados.length > 0
+      ? op.gastosDevengadosImputados.map((gItem) => {
+          const gdObj = (FONDOS_STATE.gastosDevengados || []).find((g) => g && g.id === gItem.gdId);
+          return `<tr>
+            <td><strong>${escapeHtml(gItem.gdNumero || gdObj?.numero || 'GD')}</strong></td>
+            <td>${escapeHtml(gdObj?.categoriaNombre || op.categoriaNombre || 'GASTO')}</td>
+            <td>${escapeHtml(formatPeriodoImputadoLabel(gdObj?.periodoImputado || op.periodoImputado))}</td>
+            <td style="text-align:right; font-weight:800; color:#15803d;">$ ${formatArs(gItem.importeAplicado || 0)}</td>
+          </tr>`;
+        }).join('')
+      : '';
 
-    w.document.open();
-    w.document.write(`<!DOCTYPE html>
+    const opDocHtml = `<!DOCTYPE html>
       <html lang="es-AR">
       <head>
         <meta charset="UTF-8">
@@ -69343,9 +69434,11 @@ function initApp() {
           @page { size: A4 portrait; margin: 14mm; }
           body { font-family: Arial, sans-serif; color: #0f172a; font-size: 10pt; margin: 0; }
           .box { border: 2px solid #0f172a; border-radius: 8px; padding: 16px; }
-          .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
-          .hdr h1 { margin: 0; font-size: 16pt; }
-          .badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 9pt; background: ${isGasto ? '#ffedd5' : '#dbeafe'}; color: ${isGasto ? '#c2410c' : '#1e40af'}; }
+          .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; gap: 14px; }
+          .hdr-left { display: flex; align-items: center; gap: 12px; }
+          .hdr-logo { width: 50px; height: 50px; object-fit: contain; border-radius: 8px; }
+          .hdr h1 { margin: 0; font-size: 15pt; }
+          .badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 9pt; background: ${isPagoGd ? '#dcfce7' : (isGasto ? '#ffedd5' : '#dbeafe')}; color: ${isPagoGd ? '#166534' : (isGasto ? '#c2410c' : '#1e40af')}; }
           .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-bottom: 14px; background: #f8fafc; padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1; }
           table { width: 100%; border-collapse: collapse; margin-top: 10px; }
           th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 9pt; text-align: left; }
@@ -69358,9 +69451,13 @@ function initApp() {
       <body>
         <div class="box">
           <div class="hdr">
-            <div>
-              <h1>CASA NUEVA SUPERMERCADO</h1>
-              <div style="font-size:9pt; color:#475569; margin-top:3px;">FONDOS · CAJA CENTRAL · COMPROBANTE DE EGRESO</div>
+            <div class="hdr-left">
+              ${logoSrc ? `<img class="hdr-logo" src="${escapeHtml(logoSrc)}" alt="" onerror="this.style.display='none'">` : ''}
+              <div>
+                <h1>${escapeHtml(brandName)}</h1>
+                ${brandAddr ? `<div style="font-size:8.5pt; color:#475569; margin-top:2px;">${escapeHtml(brandAddr)}</div>` : ''}
+                ${brandCuit ? `<div style="font-size:8.5pt; color:#475569; margin-top:2px;">CUIT: ${escapeHtml(brandCuit)}</div>` : ''}
+              </div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:14pt; font-weight:900;">ORDEN DE PAGO</div>
@@ -69369,7 +69466,7 @@ function initApp() {
             </div>
           </div>
           <div class="grid">
-            <div><strong>Tipo de Imputación:</strong> <span class="badge">${isGasto ? 'GASTO OPERATIVO' : 'COMPRA DE MERCADERÍA'}</span></div>
+            <div><strong>Tipo de Imputación:</strong> <span class="badge">${isPagoGd ? 'PAGO GASTO DEVENGADO' : (isGasto ? 'GASTO OPERATIVO' : 'COMPRA DE MERCADERÍA')}</span></div>
             <div><strong>Origen de Fondos:</strong> CAJA CENTRAL (${escapeHtml(op.medioPago || 'Efectivo')})</div>
             <div><strong>${isGasto ? 'Categoría de Gasto:' : 'Proveedor:'}</strong> ${escapeHtml(isGasto ? (op.categoriaNombre || '') : (op.proveedorNombre || ''))}</div>
             <div><strong>${isGasto ? 'Período Imputado:' : 'Beneficiario / CUIT:'}</strong> ${escapeHtml(isGasto ? formatPeriodoImputadoLabel(op.periodoImputado) : (op.proveedorDoc || '—'))}</div>
@@ -69392,6 +69489,20 @@ function initApp() {
               <tbody>${itemsRowsHtml}</tbody>
             </table>
           ` : ''}
+          ${gdsImputadosHtml ? `
+            <div style="font-weight:800; font-size:9.5pt; margin-top:6px;">Gastos Devengados Cancelados:</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>N° Recibo Devengado</th>
+                  <th>Rubro</th>
+                  <th>Mes Imputado</th>
+                  <th style="text-align:right;">Abonado en esta OP</th>
+                </tr>
+              </thead>
+              <tbody>${gdsImputadosHtml}</tbody>
+            </table>
+          ` : ''}
           <div class="total-box">
             <span>IMPORTE TOTAL ABONADO (CAJA CENTRAL)</span>
             <span>$ ${formatArs(op.importe || 0)}</span>
@@ -69401,10 +69512,9 @@ function initApp() {
             <div class="firma-line">Recibí Conforme (Firma y Aclaración)</div>
           </div>
         </div>
-        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script>
       </body>
-      </html>`);
-    w.document.close();
+      </html>`;
+    printFondosHtmlDocument(opDocHtml, { width: 860, height: 720, ...opts });
   }
 
   function populateGastosCategorySelectors() {
@@ -71022,14 +71132,14 @@ function initApp() {
             createdAt: now.toISOString()
           };
           FONDOS_STATE.ordenesPago.unshift(opRecord);
-          saveFondosState(true);
+          await saveFondosState(true);
 
           const obsInp = document.getElementById('op-prov-obs-input');
           if (obsInp) obsInp.value = '';
           await selectOpProveedor(prov);
           updateOrdenPagoHeaderStatus();
           renderOrdenPagoHistorialTable();
-          printOrdenPagoVoucher(opRecord);
+          printOrdenPagoVoucher(opRecord, { preferIframe: true });
         } finally {
           ORDEN_PAGO_UI.isSubmitting = false;
         }
@@ -71339,7 +71449,7 @@ function initApp() {
           updateOrdenPagoGastoLiveKpis();
           renderOrdenPagoHistorialTable();
           if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
-          printOrdenPagoVoucher(opRecord);
+          printOrdenPagoVoucher(opRecord, { preferIframe: true });
         } finally {
           ORDEN_PAGO_UI.isSubmitting = false;
         }
