@@ -70075,6 +70075,25 @@ function initApp() {
           : 'Pago a cuenta de mercadería';
         const conceptoFinal = `COMPRA DE MERCADERÍA · ${detalleCompsStr}${obsUser ? ` · ${obsUser}` : ''}`;
 
+        const medioDetalle = medioPago === 'Pago Combinado'
+          ? `Pago Combinado (Efectivo $ ${formatArs(impEfectivo)} + Transf. $ ${formatArs(impBanco)})`
+          : medioPago;
+        const confirmMercMsg = [
+          `• Orden: ${numeroOp}`,
+          `• Proveedor: ${String(prov.nombre || '').toUpperCase()}`,
+          `• Origen: ${medioDetalle}`,
+          `• Importe: $ ${formatArs(montoTotal)}`,
+          imputacionesDetalle.length > 0
+            ? `• Comprobantes: ${imputacionesDetalle.map((d) => d.comprobante).join(', ')}`
+            : ''
+        ].filter(Boolean).join('\n');
+        const okEmitMerc = await showBrandConfirmDialog(confirmMercMsg, {
+          title: 'Confirmar Orden de Pago',
+          acceptLabel: 'Confirmar',
+          cancelLabel: 'Cancelar'
+        });
+        if (!okEmitMerc) return;
+
         ORDEN_PAGO_UI.isSubmitting = true;
         try {
           // 1. Imputar en Cuenta Corriente del Proveedor (origen COMPRA, dh = +1)
@@ -70289,6 +70308,24 @@ function initApp() {
         const conceptoFinal = isCancelacionGd
           ? `PAGO GASTO DEVENGADO (${gdNumbersStr}): ${catObj.nombre} (IMPUTADO: ${periodoLabel})${obsUser ? ` · ${obsUser}` : ''}`
           : `GASTO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+
+        const confirmGastoMsg = [
+          `• Orden: ${numeroOp}`,
+          `• Rubro: ${catObj.nombre}`,
+          beneficiario ? `• Destinatario: ${beneficiario}` : '',
+          `• Período: ${formatPeriodoImputadoLabel(periodoImputado)}`,
+          `• Fecha pago: ${fechaAr}`,
+          `• Origen: ${medioPago}`,
+          gdNumbersStr ? `• Devengado: ${gdNumbersStr}` : '',
+          `• Importe: $ ${formatArs(monto)}`
+        ].filter(Boolean).join('\n');
+        const okEmitGasto = await showBrandConfirmDialog(confirmGastoMsg, {
+          title: isCancelacionGd ? 'Confirmar Pago de Gasto Devengado' : 'Confirmar Orden de Pago (Gasto)',
+          acceptLabel: 'Confirmar',
+          cancelLabel: 'Cancelar'
+        });
+        if (!okEmitGasto) return;
+
         const movCajaId = `CAJA-GASTO-${Date.now()}`;
         const opId = `OP-GASTO-${Date.now()}`;
 
