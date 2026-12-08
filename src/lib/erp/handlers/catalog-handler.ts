@@ -354,6 +354,27 @@ export async function handleErpCatalog(
       );
     }
 
+    if (action === "fp_drafts") {
+      const { payload: draftsDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "fp_drafts_db",
+        { drafts: [], updatedAt: "" }
+      );
+      const drafts = Array.isArray(draftsDoc?.drafts) ? draftsDoc.drafts : [];
+      return NextResponse.json(
+        {
+          ok: true,
+          drafts,
+          updatedAt: draftsDoc?.updatedAt || "",
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        }
+      );
+    }
+
     if (action === "smart_images") {
       const q = (req.nextUrl.searchParams.get("q") || "").trim();
       const candidates = q
@@ -773,6 +794,98 @@ export async function handleErpCatalog(
         lastModifiedBy: actor,
       };
       await putTenantDoc(tenant, "fcr_drafts_db", nextDoc, actor, "delete_fcr_draft");
+      return NextResponse.json({
+        ok: true,
+        drafts: filtered,
+        updatedAt: nextDoc.updatedAt,
+      });
+    }
+
+    if (postAction === "save_fp_draft") {
+      const incoming = payload.draft;
+      if (!incoming || typeof incoming !== "object") {
+        return NextResponse.json(
+          { ok: false, message: "Borrador de factura proveedor inválido" },
+          { status: 400 }
+        );
+      }
+      const { payload: draftsDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "fp_drafts_db",
+        { drafts: [], updatedAt: "" }
+      );
+      const list: AnyObj[] = Array.isArray(draftsDoc?.drafts)
+        ? draftsDoc.drafts.filter((d: AnyObj) => d && typeof d === "object")
+        : [];
+
+      const modo = String(incoming.modo || "precios_stock").trim();
+      const draftId = String(
+        incoming.id || `FP-DRAFT-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+      ).trim();
+      const provId = Number(incoming.provId || 0);
+      const nroUpper = String(incoming.nroComp || "").trim().toUpperCase();
+
+      let existingIdx = list.findIndex((d) => String(d.id || "") === draftId);
+      if (existingIdx < 0 && nroUpper && nroUpper !== "0" && nroUpper !== "S/N" && provId > 0) {
+        existingIdx = list.findIndex(
+          (d) =>
+            String(d.modo || "precios_stock") === modo &&
+            Number(d.provId || 0) === provId &&
+            String(d.nroComp || "").trim().toUpperCase() === nroUpper
+        );
+      }
+
+      const finalId = existingIdx >= 0 ? String(list[existingIdx].id || draftId) : draftId;
+      const savedDraft: AnyObj = {
+        ...incoming,
+        id: finalId,
+        modo,
+        savedAtIso: String(incoming.savedAtIso || new Date().toISOString()),
+        usuario: String(incoming.usuario || actor || "OPERADOR"),
+        syncedServer: true,
+      };
+
+      if (existingIdx >= 0) {
+        list[existingIdx] = savedDraft;
+      } else {
+        list.unshift(savedDraft);
+      }
+
+      list.sort((a, b) =>
+        String(b.savedAtIso || "").localeCompare(String(a.savedAtIso || ""))
+      );
+      const trimmed = list.slice(0, 50);
+      const nextDoc = {
+        drafts: trimmed,
+        updatedAt: new Date().toISOString(),
+        lastModifiedBy: actor,
+      };
+      await putTenantDoc(tenant, "fp_drafts_db", nextDoc, actor, "save_fp_draft");
+      return NextResponse.json({
+        ok: true,
+        draft: savedDraft,
+        drafts: trimmed,
+        updatedAt: nextDoc.updatedAt,
+      });
+    }
+
+    if (postAction === "delete_fp_draft") {
+      const targetId = String(payload.id || payload.draftId || "").trim();
+      const { payload: draftsDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "fp_drafts_db",
+        { drafts: [], updatedAt: "" }
+      );
+      const list: AnyObj[] = Array.isArray(draftsDoc?.drafts)
+        ? draftsDoc.drafts.filter((d: AnyObj) => d && typeof d === "object")
+        : [];
+      const filtered = list.filter((d) => !(targetId && String(d.id || "") === targetId));
+      const nextDoc = {
+        drafts: filtered,
+        updatedAt: new Date().toISOString(),
+        lastModifiedBy: actor,
+      };
+      await putTenantDoc(tenant, "fp_drafts_db", nextDoc, actor, "delete_fp_draft");
       return NextResponse.json({
         ok: true,
         drafts: filtered,

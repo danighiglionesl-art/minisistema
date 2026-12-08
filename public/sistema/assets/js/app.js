@@ -45711,6 +45711,7 @@ function initApp() {
   const FP_OVERRIDES_STORAGE_KEY = 'cn_erp_facturas_prov_overrides_v1';
   const FP_HISTORY_STORAGE_KEY = 'cn_erp_facturas_prov_history_v1';
   const FP_SUPPLIER_CONFIG_STORAGE_KEY = 'cn_erp_facturas_prov_supplier_cfg_v1';
+  const FP_DRAFTS_STORAGE_KEY = 'cn_erp_facturas_prov_drafts_v1';
 
   const FP_STATE = {
     rows: [],
@@ -45723,7 +45724,9 @@ function initApp() {
     historyPage: 1,
     historyPageSize: 10,
     editingHistoryId: null,
-    supplierConfigs: {}
+    supplierConfigs: {},
+    drafts: [],
+    activeDraftId: null
   };
 
   function extractSupplierDocDigits(rawDoc) {
@@ -48130,7 +48133,11 @@ function initApp() {
     const effectiveImporteCtaCte = syncFpImporteFacturaInput(false);
 
     const applyBtn = document.getElementById('btn-fp-apply-impact');
+    const saveDraftBtn = document.getElementById('btn-fp-save-draft');
     const readyRows = FP_STATE.rows.filter((r) => r.included && r.matchedArtId && r.matchedArt);
+    if (saveDraftBtn) {
+      saveDraftBtn.disabled = FP_STATE.rows.length === 0;
+    }
     if (applyBtn) {
       applyBtn.disabled = readyRows.length === 0 && !FP_STATE.editingHistoryId;
       if (FP_STATE.editingHistoryId) {
@@ -48950,8 +48957,37 @@ function initApp() {
           targetRow.matchedArtId = art.id;
           targetRow.manualSysCode = art.c;
           targetRow.matchSource = 'manual_cod_sistema';
+          if (!targetRow.descripcionFactura || targetRow.descripcionFactura === 'RENGLÓN MANUAL DE FACTURA / REMITO') {
+            targetRow.descripcionFactura = String(art.n || '').trim().toUpperCase();
+          }
+          if (!targetRow.codProveedor) {
+            const provObj = getSelectedFpProveedorObj();
+            const provId = provObj ? Number(provObj.id) : 0;
+            if (provId > 0 && Array.isArray(art.pr)) {
+              const hitPr = art.pr.find((x) => x && Number(x.p) === provId && x.cp);
+              if (hitPr && hitPr.cp) targetRow.codProveedor = String(hitPr.cp).trim();
+            }
+            if (!targetRow.codProveedor && art.cp) {
+              targetRow.codProveedor = String(art.cp).trim();
+            }
+          }
+          if (!(Number(targetRow.precioUnitario) > 0)) {
+            const modoIva = getSelectedFpModoIva();
+            targetRow.precioUnitario = round2(modoIva === 'neto' ? (Number(art.cn) || 0) : (Number(art.cfn) || 0));
+          }
           recalculateFpRow(targetRow);
           renderFpInvoiceTableAndAlerts({ anchorRowId: targetRow.rowId });
+          requestAnimationFrame(() => {
+            const rowEl = document.querySelector(`#fp-items-tbody tr[data-fp-row-id="${targetRow.rowId}"]`);
+            if (rowEl) {
+              rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const qtyInp = rowEl.querySelector('input[type="number"]');
+              if (qtyInp) {
+                qtyInp.focus();
+                qtyInp.select();
+              }
+            }
+          });
         }
       });
 
@@ -50945,6 +50981,11 @@ function initApp() {
     saveFpSupplierConfig(provObj.id, currentModoIva, tipoComp);
     FP_STATE.editingHistoryId = null;
     saveFpHistoryToStorage();
+    if (FP_STATE.activeDraftId) {
+      const doneDraftId = FP_STATE.activeDraftId;
+      FP_STATE.activeDraftId = null;
+      deleteFpDraft(doneDraftId, true);
+    }
     renderFpEditingHistoryBanner();
     renderFpHistoryTable();
     updateFpProveedorHintUI();
@@ -51713,6 +51754,11 @@ function initApp() {
     }
 
     saveFpHistoryToStorage();
+    if (FP_STATE.activeDraftId) {
+      const doneDraftId = FP_STATE.activeDraftId;
+      FP_STATE.activeDraftId = null;
+      deleteFpDraft(doneDraftId, true);
+    }
     renderFpEditingHistoryBanner();
     renderFpHistoryTable();
 
@@ -51756,12 +51802,477 @@ function initApp() {
     }
   }
 
+  // =========================================================================
+  // GUARDADO PARCIAL Y AGREGADO MANUAL DE ARTÍCULOS (FACTURA PROVEEDOR PDF/JPG)
+  // =========================================================================
+  function saveFpDraftsLocalCache(allDrafts) {
+    try {
+      localStorage.setItem(FP_DRAFTS_STORAGE_KEY, JSON.stringify(Array.isArray(allDrafts) ? allDrafts : []));
+    } catch {}
+  }
+
+  function loadFpDraftsLocalCache() {
+    try {
+      const raw = localStorage.getItem(FP_DRAFTS_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch {}
+    return [];
+  }
+
+  function renderFpDraftsPanels() {
+    const allDrafts = Array.isArray(FP_STATE.drafts) ? FP_STATE.drafts : [];
+    const renderOne = (modo, panelId, badgeId, tbodyId) => {
+      const panel = document.getElementById(panelId);
+      const badge = document.getElementById(badgeId);
+      const tbody = document.getElementById(tbodyId);
+      if (!panel || !tbody) return;
+      const list = allDrafts.filter((d) => d && String(d.modo || 'precios_stock') === modo);
+      if (badge) badge.textContent = String(list.length);
+      if (list.length === 0) {
+        panel.hidden = true;
+        tbody.textContent = '';
+        return;
+      }
+      panel.hidden = false;
+      tbody.innerHTML = list
+        .map((d) => {
+          const rowsArr = Array.isArray(d.rowsSnapshot) ? d.rowsSnapshot : [];
+          const matchedCnt = rowsArr.filter((r) => r && r.matchedArtId).length;
+          const compTxt = `${d.tipoComp || 'FACTURA'} ${d.nroComp || 'S/N'}`.trim();
+          const savedLabel = d.savedAtLabel || (d.savedAtIso ? new Date(d.savedAtIso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+          return `<tr>
+            <td style="white-space:nowrap;"><strong>${escapeHtml(savedLabel)}</strong></td>
+            <td><strong>${escapeHtml(d.provNombre || 'Sin proveedor')}</strong></td>
+            <td>${escapeHtml(compTxt)}${d.activeFileName ? `<div class="price-neto-val">${escapeHtml(d.activeFileName)}</div>` : ''}</td>
+            <td><strong>${matchedCnt} / ${rowsArr.length}</strong> vinculados</td>
+            <td>${escapeHtml(d.usuario || 'OPERADOR')}</td>
+            <td>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
+                <button type="button" class="btn-primary btn-sm" data-fp-resume-draft="${escapeHtml(d.id)}" data-fp-draft-modo="${escapeHtml(modo)}" style="width:100%; height:32px; justify-content:center;">Retomar</button>
+                <button type="button" class="btn-secondary btn-sm" data-fp-del-draft="${escapeHtml(d.id)}" style="width:100%; height:32px; justify-content:center; color:var(--red-danger);">Eliminar</button>
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join('');
+    };
+    renderOne('precios_stock', 'fp-drafts-panel', 'fp-drafts-count-badge', 'fp-drafts-tbody');
+    renderOne('solo_stock', 'fps-drafts-panel', 'fps-drafts-count-badge', 'fps-drafts-tbody');
+  }
+
+  async function loadFpDraftsFromServer() {
+    if (!Array.isArray(FP_STATE.drafts) || FP_STATE.drafts.length === 0) {
+      FP_STATE.drafts = loadFpDraftsLocalCache();
+      renderFpDraftsPanels();
+    }
+    try {
+      const res = await fetch(`api/catalog.php?action=fp_drafts&_t=${Date.now()}`, {
+        cache: 'no-store',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.drafts)) {
+          FP_STATE.drafts = data.drafts;
+          saveFpDraftsLocalCache(FP_STATE.drafts);
+          renderFpDraftsPanels();
+        }
+      }
+    } catch {}
+  }
+
+  async function saveCurrentFpDraft() {
+    if (FP_STATE.rows.length === 0) {
+      await showBrandAlertDialog('No hay renglones cargados en la factura para guardar parcialmente.');
+      return;
+    }
+    const provObj = getSelectedFpProveedorObj();
+    const provId = provObj ? Number(provObj.id) : Number(document.getElementById('fp-proveedor-select')?.value || 0);
+    const provNombre = provObj ? String(provObj.nombre || '').toUpperCase() : 'SIN PROVEEDOR';
+    const tipoComp = String(document.getElementById('fp-tipo-comprobante')?.value || 'FACTURA A').trim();
+    const nroComp = String(document.getElementById('fp-nro-comprobante')?.value || '').trim().toUpperCase();
+    const modoIva = getSelectedFpModoIva();
+    const importeFactura = round2(Number(document.getElementById('fp-importe-factura')?.value || 0) || 0);
+    const sinCodProveedor = Boolean(document.getElementById('fp-sin-cod-proveedor-chk')?.checked);
+    const now = new Date();
+    const savedAtLabel = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR';
+
+    const rowsSnapshot = FP_STATE.rows.map((r, idx) => ({
+      ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
+      codProveedor: r.codProveedor || '',
+      ambiguousCodProv: Boolean(r.ambiguousCodProv),
+      unlinkedCodProv: Boolean(r.unlinkedCodProv),
+      descripcionFactura: r.descripcionFactura || '',
+      cantidad: round2(Number(r.cantidad) || 1),
+      precioUnitario: round2(Number(r.precioUnitario) || 0),
+      bonifPct: round2(Number(r.bonifPct) || 0),
+      subtotalFactura: round2(Number(r.subtotalFactura) || 0),
+      hasExplicitSubtotalCol: Boolean(r.hasExplicitSubtotalCol),
+      pxqVerified: Boolean(r.pxqVerified),
+      pxqAutoFixed: Boolean(r.pxqAutoFixed),
+      pxqAutoFixReason: r.pxqAutoFixReason || '',
+      pxqOriginalReadPrice: round2(Number(r.pxqOriginalReadPrice) || 0),
+      pxqDismissed: Boolean(r.pxqDismissed),
+      matchedArtId: r.matchedArtId || null,
+      manualSysCode: r.manualSysCode || '',
+      matchSource: r.matchSource || 'none',
+      priceDecision: r.priceDecision || 'actualizar',
+      manualPriceDecision: Boolean(r.manualPriceDecision),
+      priceDecisionConfirmed: Boolean(r.priceDecisionConfirmed),
+      saveProvCodeToArticle: r.saveProvCodeToArticle !== false,
+      included: Boolean(r.included)
+    }));
+
+    const draftObj = {
+      id: FP_STATE.activeDraftId || `FP-DRAFT-${Date.now()}`,
+      modo: 'precios_stock',
+      provId,
+      provNombre,
+      tipoComp,
+      nroComp,
+      modoIva,
+      importeFactura,
+      manualImporteOverride: Boolean(FP_STATE.manualImporteOverride),
+      extractedTotalFromText: round2(Number(FP_STATE.extractedTotalFromText) || 0),
+      sinCodProveedor,
+      activeFileName: FP_STATE.activeFileName || '',
+      rowsSnapshot,
+      savedAtIso: now.toISOString(),
+      savedAtLabel,
+      usuario
+    };
+
+    const btn = document.getElementById('btn-fp-save-draft');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+    }
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_fp_draft', usuario, draft: draftObj })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok) {
+        FP_STATE.activeDraftId = data.draft?.id || draftObj.id;
+        FP_STATE.drafts = Array.isArray(data.drafts) ? data.drafts : [draftObj, ...FP_STATE.drafts.filter((d) => d.id !== draftObj.id)];
+        saveFpDraftsLocalCache(FP_STATE.drafts);
+        renderFpDraftsPanels();
+        const linkedCnt = rowsSnapshot.filter((r) => r.matchedArtId).length;
+        await showBrandAlertDialog(
+          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)\nPodés retomarlo desde cualquier equipo en "Facturas con Guardado Parcial".`,
+          { title: 'Guardado Parcial' }
+        );
+      } else {
+        await showBrandAlertDialog(`No se pudo guardar en el servidor: ${(data && data.message) || `HTTP ${res.status}`}`);
+      }
+    } catch (err) {
+      await showBrandAlertDialog(`Error de conexión al guardar parcialmente: ${err?.message || 'Error de red'}`);
+    } finally {
+      if (btn) {
+        btn.disabled = FP_STATE.rows.length === 0;
+        btn.textContent = '⏸️ Guardar Parcial';
+      }
+    }
+  }
+
+  async function saveCurrentFpsDraft() {
+    if (FPS_STATE.rows.length === 0) {
+      await showBrandAlertDialog('No hay renglones cargados en la factura para guardar parcialmente.');
+      return;
+    }
+    const provObj = getSelectedFpsProveedorObj();
+    const provId = provObj ? Number(provObj.id) : Number(document.getElementById('fps-proveedor-select')?.value || 0);
+    const provNombre = provObj ? String(provObj.nombre || '').toUpperCase() : 'SIN PROVEEDOR';
+    const tipoComp = String(document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A').trim();
+    const nroComp = String(document.getElementById('fps-nro-comprobante')?.value || '').trim().toUpperCase();
+    const importeFactura = round2(Number(document.getElementById('fps-importe-factura')?.value || 0) || 0);
+    const now = new Date();
+    const savedAtLabel = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR';
+
+    const rowsSnapshot = FPS_STATE.rows.map((r, idx) => ({
+      ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
+      codProveedor: r.codProveedor || '',
+      descripcionFactura: r.descripcionFactura || '',
+      cantidad: round2(Number(r.cantidad) || 1),
+      precioUnitarioFactura: round2(Number(r.precioUnitarioFactura) || 0),
+      matchedArtId: r.matchedArtId || null,
+      included: Boolean(r.included)
+    }));
+
+    const draftObj = {
+      id: FPS_STATE.activeDraftId || `FPS-DRAFT-${Date.now()}`,
+      modo: 'solo_stock',
+      provId,
+      provNombre,
+      tipoComp,
+      nroComp,
+      importeFactura,
+      manualImporteOverride: Boolean(FPS_STATE.manualImporteOverride),
+      extractedTotalFromText: round2(Number(FPS_STATE.extractedTotalFromText) || 0),
+      activeFileName: FPS_STATE.activeFileName || '',
+      rowsSnapshot,
+      savedAtIso: now.toISOString(),
+      savedAtLabel,
+      usuario
+    };
+
+    const btn = document.getElementById('btn-fps-save-draft');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+    }
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_fp_draft', usuario, draft: draftObj })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok) {
+        FPS_STATE.activeDraftId = data.draft?.id || draftObj.id;
+        FP_STATE.drafts = Array.isArray(data.drafts) ? data.drafts : [draftObj, ...FP_STATE.drafts.filter((d) => d.id !== draftObj.id)];
+        saveFpDraftsLocalCache(FP_STATE.drafts);
+        renderFpDraftsPanels();
+        const linkedCnt = rowsSnapshot.filter((r) => r.matchedArtId).length;
+        await showBrandAlertDialog(
+          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)`,
+          { title: 'Guardado Parcial' }
+        );
+      } else {
+        await showBrandAlertDialog(`No se pudo guardar en el servidor: ${(data && data.message) || `HTTP ${res.status}`}`);
+      }
+    } catch (err) {
+      await showBrandAlertDialog(`Error de conexión al guardar parcialmente: ${err?.message || 'Error de red'}`);
+    } finally {
+      if (btn) {
+        btn.disabled = FPS_STATE.rows.length === 0;
+        btn.textContent = '⏸️ Guardar Parcial';
+      }
+    }
+  }
+
+  async function resumeFpDraft(draftId) {
+    const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
+    if (!draft) return;
+    await ensureCatalogLoaded();
+
+    if (String(draft.modo || 'precios_stock') === 'solo_stock') {
+      FPS_STATE.editingHistoryId = null;
+      FPS_STATE.activeDraftId = draft.id;
+      FPS_STATE.activeFileName = draft.activeFileName || '';
+      FPS_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
+      FPS_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
+
+      populateFpsProveedoresSelect();
+      const provSel = document.getElementById('fps-proveedor-select');
+      if (provSel && draft.provId) provSel.value = String(draft.provId);
+      const tipoSel = document.getElementById('fps-tipo-comprobante');
+      if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
+      const nroInp = document.getElementById('fps-nro-comprobante');
+      if (nroInp) nroInp.value = draft.nroComp || '';
+      const impInp = document.getElementById('fps-importe-factura');
+      if (impInp && Number(draft.importeFactura) > 0) impInp.value = Number(draft.importeFactura).toFixed(2);
+
+      const snapRows = Array.isArray(draft.rowsSnapshot) ? draft.rowsSnapshot : [];
+      FPS_STATE.rows = snapRows.map((snap, idx) => {
+        const r = createFpsInvoiceRow({
+          codProveedor: snap.codProveedor || '',
+          descripcionFactura: snap.descripcionFactura || '',
+          cantidad: Number(snap.cantidad) > 0 ? Number(snap.cantidad) : 1,
+          precioUnitarioFactura: Number(snap.precioUnitarioFactura) || 0,
+          ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1
+        });
+        if (snap.matchedArtId) {
+          const artHit = STATE.articulos.find((a) => Number(a.id) === Number(snap.matchedArtId));
+          if (artHit) {
+            r.matchedArtId = artHit.id;
+            r.matchedArt = artHit;
+          }
+        }
+        if (typeof snap.included === 'boolean') r.included = snap.included;
+        recalculateFpsRow(r);
+        return r;
+      });
+      const okBox = document.getElementById('fps-impact-success');
+      if (okBox) okBox.hidden = true;
+      updateFpsProveedorHintUI();
+      renderFpsInvoiceTableAndAlerts();
+      document.getElementById('fps-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    FP_STATE.editingHistoryId = null;
+    FP_STATE.activeDraftId = draft.id;
+    FP_STATE.activeFileName = draft.activeFileName || '';
+    FP_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
+    FP_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
+
+    populateFpProveedoresSelect();
+    const provSel = document.getElementById('fp-proveedor-select');
+    if (provSel && draft.provId) provSel.value = String(draft.provId);
+    const tipoSel = document.getElementById('fp-tipo-comprobante');
+    if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
+    const nroInp = document.getElementById('fp-nro-comprobante');
+    if (nroInp) nroInp.value = draft.nroComp || '';
+    const radNeto = document.getElementById('fp-modo-iva-neto');
+    const radFinal = document.getElementById('fp-modo-iva-final');
+    if (radNeto) radNeto.checked = draft.modoIva !== 'final';
+    if (radFinal) radFinal.checked = draft.modoIva === 'final';
+    const sinCodChk = document.getElementById('fp-sin-cod-proveedor-chk');
+    if (sinCodChk) sinCodChk.checked = Boolean(draft.sinCodProveedor);
+    const impInp = document.getElementById('fp-importe-factura');
+    if (impInp && Number(draft.importeFactura) > 0) impInp.value = Number(draft.importeFactura).toFixed(2);
+
+    const snapRows = Array.isArray(draft.rowsSnapshot) ? draft.rowsSnapshot : [];
+    FP_STATE.rows = snapRows.map((snap, idx) => {
+      const r = createFpInvoiceRow({
+        codProveedor: snap.codProveedor || '',
+        descripcionFactura: snap.descripcionFactura || '',
+        cantidad: Number(snap.cantidad) > 0 ? Number(snap.cantidad) : 1,
+        precioUnitario: Number(snap.precioUnitario) >= 0 ? Number(snap.precioUnitario) : 0,
+        manualSysCode: snap.manualSysCode || '',
+        ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1,
+        bonifPct: Number(snap.bonifPct) || 0,
+        subtotalFactura: Number(snap.subtotalFactura) || 0,
+        hasExplicitSubtotalCol: Boolean(snap.hasExplicitSubtotalCol),
+        pxqVerified: Boolean(snap.pxqVerified),
+        pxqAutoFixed: Boolean(snap.pxqAutoFixed),
+        pxqAutoFixReason: snap.pxqAutoFixReason || '',
+        pxqOriginalReadPrice: Number(snap.pxqOriginalReadPrice) || 0,
+        ambiguousCodProv: Boolean(snap.ambiguousCodProv)
+      });
+      if (snap.matchedArtId) {
+        const artHit = STATE.articulos.find((a) => Number(a.id) === Number(snap.matchedArtId));
+        if (artHit) {
+          r.matchedArtId = artHit.id;
+          r.matchedArt = artHit;
+          r.manualSysCode = artHit.c;
+          r.matchSource = snap.matchSource || 'manual_cod_sistema';
+        }
+      }
+      if (snap.priceDecision) {
+        r.priceDecision = snap.priceDecision;
+        r.manualPriceDecision = Boolean(snap.manualPriceDecision);
+      }
+      if (typeof snap.priceDecisionConfirmed === 'boolean') r.priceDecisionConfirmed = snap.priceDecisionConfirmed;
+      if (typeof snap.included === 'boolean') r.included = snap.included;
+      if (typeof snap.saveProvCodeToArticle === 'boolean') r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
+      if (typeof snap.unlinkedCodProv === 'boolean') r.unlinkedCodProv = snap.unlinkedCodProv;
+      if (typeof snap.pxqDismissed === 'boolean') r.pxqDismissed = snap.pxqDismissed;
+      recalculateFpRow(r);
+      return r;
+    });
+
+    const statusTitle = document.getElementById('fp-file-status-title');
+    const statusSub = document.getElementById('fp-file-status-sub');
+    if (statusTitle) statusTitle.textContent = `⏸️ Retomado Guardado Parcial: ${draft.tipoComp || 'FACTURA'} ${draft.nroComp || 'S/N'}`;
+    if (statusSub) statusSub.textContent = `${FP_STATE.rows.length} renglones restaurados desde guardado parcial (${draft.savedAtLabel || ''}).`;
+    const okBox = document.getElementById('fp-impact-success');
+    if (okBox) okBox.hidden = true;
+    const filterSel = document.getElementById('fp-row-filter');
+    if (filterSel) filterSel.value = 'todos';
+
+    updateFpProveedorHintUI();
+    renderFpEditingHistoryBanner();
+    renderFpInvoiceTableAndAlerts();
+    document.getElementById('fp-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function deleteFpDraft(draftId, silent = false) {
+    const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
+    if (!silent) {
+      const ok = await showBrandConfirmDialog(
+        `¿Eliminar el guardado parcial de "${draft?.provNombre || 'Factura'}" (${draft?.tipoComp || ''} ${draft?.nroComp || 'S/N'})?`,
+        { title: 'Eliminar Guardado Parcial', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
+      );
+      if (!ok) return;
+    }
+    if (FP_STATE.activeDraftId && String(FP_STATE.activeDraftId) === String(draftId)) {
+      FP_STATE.activeDraftId = null;
+    }
+    if (FPS_STATE.activeDraftId && String(FPS_STATE.activeDraftId) === String(draftId)) {
+      FPS_STATE.activeDraftId = null;
+    }
+    FP_STATE.drafts = (FP_STATE.drafts || []).filter((d) => d && String(d.id) !== String(draftId));
+    saveFpDraftsLocalCache(FP_STATE.drafts);
+    renderFpDraftsPanels();
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_fp_draft',
+          id: draftId,
+          usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR'
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok && Array.isArray(data.drafts)) {
+        FP_STATE.drafts = data.drafts;
+        saveFpDraftsLocalCache(FP_STATE.drafts);
+        renderFpDraftsPanels();
+      }
+    } catch {}
+  }
+
+  async function addFpManualArticleRow() {
+    await ensureCatalogLoaded();
+    const filterSel = document.getElementById('fp-row-filter');
+    if (filterSel && filterSel.value !== 'todos') {
+      filterSel.value = 'todos';
+      const btnAll = document.getElementById('btn-fp-filter-all');
+      if (btnAll) btnAll.hidden = true;
+    }
+    const newRow = createFpInvoiceRow({
+      codProveedor: '',
+      descripcionFactura: '',
+      cantidad: 1,
+      precioUnitario: 0,
+      ordenFactura: FP_STATE.rows.length + 1
+    });
+    FP_STATE.rows.push(newRow);
+    renderFpInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
+    openFpSystemCodeSearchModal(newRow.rowId, '');
+  }
+
+  async function addFpsManualArticleRow() {
+    await ensureCatalogLoaded();
+    const filterSel = document.getElementById('fps-row-filter');
+    if (filterSel && filterSel.value !== 'todos') {
+      filterSel.value = 'todos';
+      const btnAll = document.getElementById('btn-fps-filter-all');
+      if (btnAll) btnAll.hidden = true;
+    }
+    const newRow = createFpsInvoiceRow({
+      codProveedor: '',
+      descripcionFactura: '',
+      cantidad: 1,
+      ordenFactura: FPS_STATE.rows.length + 1
+    });
+    FPS_STATE.rows.push(newRow);
+    renderFpsInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
+    if (typeof openFpsAssignProvCodeModal === 'function') {
+      openFpsAssignProvCodeModal(newRow.rowId);
+    }
+  }
+
   window.initOrRefreshFacturaProveedorSection = function initOrRefreshFacturaProveedorSection() {
     loadFpHistoryFromStorage();
     loadFpSupplierConfigsFromStorage();
     populateFpProveedoresSelect();
     renderFpHistoryTable();
     recalculateAllFpRows();
+    loadFpDraftsFromServer();
     if ((!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) && typeof loadClientesDatabase === 'function') {
       loadClientesDatabase().then(() => updateFpProveedorHintUI());
     }
@@ -51933,15 +52444,28 @@ function initApp() {
     });
   });
 
-  document.getElementById('btn-fp-add-manual-row')?.addEventListener('click', () => {
-    const newRow = createFpInvoiceRow({
-      codProveedor: '',
-      descripcionFactura: 'RENGLÓN MANUAL DE FACTURA / REMITO',
-      cantidad: 1,
-      precioUnitario: 1000
+  ['btn-fp-add-manual-row', 'btn-fp-add-manual-top', 'btn-fp-add-manual-bottom'].forEach((btnId) => {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      addFpManualArticleRow();
     });
-    FP_STATE.rows.push(newRow);
-    renderFpInvoiceTableAndAlerts();
+  });
+
+  document.getElementById('btn-fp-save-draft')?.addEventListener('click', () => {
+    saveCurrentFpDraft();
+  });
+  document.getElementById('btn-fp-refresh-drafts')?.addEventListener('click', () => {
+    loadFpDraftsFromServer();
+  });
+  document.getElementById('fp-drafts-tbody')?.addEventListener('click', (e) => {
+    const resumeBtn = e.target.closest('[data-fp-resume-draft]');
+    if (resumeBtn) {
+      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'));
+      return;
+    }
+    const delBtn = e.target.closest('[data-fp-del-draft]');
+    if (delBtn) {
+      deleteFpDraft(delBtn.getAttribute('data-fp-del-draft'));
+    }
   });
 
   document.getElementById('btn-fp-parse-text')?.addEventListener('click', () => {
@@ -52047,6 +52571,7 @@ function initApp() {
 
   document.getElementById('btn-fp-clear-table')?.addEventListener('click', () => {
     FP_STATE.editingHistoryId = null;
+    FP_STATE.activeDraftId = null;
     FP_STATE.rows = [];
     FP_STATE.activeFileName = '';
     FP_STATE.extractedTotalFromText = 0;
@@ -52130,7 +52655,8 @@ function initApp() {
     history: [],
     historyPage: 1,
     historyPageSize: 10,
-    editingHistoryId: null
+    editingHistoryId: null,
+    activeDraftId: null
   };
 
   function normalizeFpsHistoryEntry(h, idx = 0) {
@@ -52733,6 +53259,10 @@ function initApp() {
     const pendingIncludedRows = includedRows.filter((r) => !r.isReady || !r.codProveedor || !r.matchedArt);
 
     const applyBtn = document.getElementById('btn-fps-apply-impact');
+    const saveDraftBtn = document.getElementById('btn-fps-save-draft');
+    if (saveDraftBtn) {
+      saveDraftBtn.disabled = FPS_STATE.rows.length === 0;
+    }
     if (applyBtn) {
       applyBtn.disabled = includedRows.length === 0;
       const impSuffix = effectiveImporteCtaCte > 0 ? ` · Cta. Cte. $ ${formatArs(effectiveImporteCtaCte)}` : '';
@@ -53737,6 +54267,11 @@ function initApp() {
 
     FPS_STATE.editingHistoryId = null;
     saveFpsHistoryToStorage();
+    if (FPS_STATE.activeDraftId) {
+      const doneDraftId = FPS_STATE.activeDraftId;
+      FPS_STATE.activeDraftId = null;
+      deleteFpDraft(doneDraftId, true);
+    }
     renderFpsEditingHistoryBanner();
     renderFpsHistoryTable();
     updateFpsProveedorHintUI();
@@ -54124,6 +54659,10 @@ function initApp() {
     if (!okConfirmFps) return;
 
     const applyBtn = document.getElementById('btn-fps-apply-impact');
+    const saveDraftBtn = document.getElementById('btn-fps-save-draft');
+    if (saveDraftBtn) {
+      saveDraftBtn.disabled = FPS_STATE.rows.length === 0;
+    }
     if (applyBtn) {
       applyBtn.disabled = true;
       applyBtn.textContent = 'Actualizando Solo Stock y Cta. Cte...';
@@ -54355,6 +54894,11 @@ function initApp() {
       FPS_STATE.historyPage = 1;
     }
     saveFpsHistoryToStorage();
+    if (FPS_STATE.activeDraftId) {
+      const doneDraftId = FPS_STATE.activeDraftId;
+      FPS_STATE.activeDraftId = null;
+      deleteFpDraft(doneDraftId, true);
+    }
     renderFpsEditingHistoryBanner();
     renderFpsHistoryTable();
 
@@ -54406,6 +54950,7 @@ function initApp() {
     populateFpsProveedoresSelect();
     renderFpsHistoryTable();
     recalculateAllFpsRows();
+    loadFpDraftsFromServer();
     if ((!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) && typeof loadClientesDatabase === 'function') {
       loadClientesDatabase().then(() => updateFpsProveedorHintUI());
     }
@@ -54520,14 +55065,28 @@ function initApp() {
     });
   });
 
-  document.getElementById('btn-fps-add-manual-row')?.addEventListener('click', () => {
-    const newRow = createFpsInvoiceRow({
-      codProveedor: '',
-      descripcionFactura: 'RENGLÓN MANUAL (INGRESAR CÓDIGO DE PROVEEDOR)',
-      cantidad: 1
+  ['btn-fps-add-manual-row', 'btn-fps-add-manual-top', 'btn-fps-add-manual-bottom'].forEach((btnId) => {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      addFpsManualArticleRow();
     });
-    FPS_STATE.rows.push(newRow);
-    renderFpsInvoiceTableAndAlerts();
+  });
+
+  document.getElementById('btn-fps-save-draft')?.addEventListener('click', () => {
+    saveCurrentFpsDraft();
+  });
+  document.getElementById('btn-fps-refresh-drafts')?.addEventListener('click', () => {
+    loadFpDraftsFromServer();
+  });
+  document.getElementById('fps-drafts-tbody')?.addEventListener('click', (e) => {
+    const resumeBtn = e.target.closest('[data-fp-resume-draft]');
+    if (resumeBtn) {
+      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'));
+      return;
+    }
+    const delBtn = e.target.closest('[data-fp-del-draft]');
+    if (delBtn) {
+      deleteFpDraft(delBtn.getAttribute('data-fp-del-draft'));
+    }
   });
 
   document.getElementById('btn-fps-parse-text')?.addEventListener('click', () => {
@@ -54569,6 +55128,7 @@ function initApp() {
     FPS_STATE.activeFileName = '';
     FPS_STATE.extractedTotalFromText = 0;
     FPS_STATE.editingHistoryId = null;
+    FPS_STATE.activeDraftId = null;
     const okBox = document.getElementById('fps-impact-success');
     if (okBox) okBox.hidden = true;
     renderFpsEditingHistoryBanner();
