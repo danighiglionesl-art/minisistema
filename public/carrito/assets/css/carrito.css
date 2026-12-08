@@ -6419,7 +6419,7 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   margin-top: 0.55rem;
   padding: 0.45rem 1.25rem;
   border-radius: 10px;
-  border: 2px dashed var(--gold, #d4a017);
+  border: 2px solid var(--gold, #d4a017);
   background: var(--bg-surface, #ffffff);
   color: #111827;
   font-family: 'JetBrains Mono', monospace;

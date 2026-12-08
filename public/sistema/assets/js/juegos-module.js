@@ -579,6 +579,24 @@
     var winnerNameHtml = hasRealWinnerName(rec.clienteNombre, rec.clienteDni)
       ? '<div style="font-size:1.15rem;font-weight:900;color:var(--text-primary);margin-bottom:0.35rem;">¡Felicitaciones, ' + esc(rec.clienteNombre) + '!</div>'
       : '';
+    var fallbackGame = JSTATE.db && JSTATE.db.juegos && rec.juegoKey ? JSTATE.db.juegos[rec.juegoKey] : null;
+    var fallbackPremio = fallbackGame && Array.isArray(fallbackGame.premios)
+      ? fallbackGame.premios.find(function (p) { return p && p.id === rec.premioId; })
+      : null;
+    var prizeImgUrl = String(
+      rec.imagenUrl ||
+      (resp.winner && resp.winner.imagenUrl) ||
+      (Array.isArray(resp.reels) && resp.reels[1] && resp.reels[1].imagenUrl) ||
+      (fallbackPremio && fallbackPremio.imagenUrl) ||
+      ''
+    ).trim();
+    var prizeImgHtml = prizeImgUrl
+      ? '<div style="display:flex;justify-content:center;margin:0.55rem 0 0.7rem;">' +
+          '<div style="width:116px;height:116px;border-radius:14px;background:#ffffff;border:1.5px solid var(--border-subtle,#e5e7eb);padding:6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.08);">' +
+            '<img src="' + esc(prizeImgUrl) + '" alt="' + esc(rec.premioNombre || 'Premio') + '" style="width:100%;height:100%;object-fit:contain;border-radius:10px;display:block;">' +
+          '</div>' +
+        '</div>'
+      : '';
     var qrInfo = getAppInstallQrInfo();
     var expStr = fmtDateOnly(rec.expiresAt);
     var extraBody = resp.esDemo
@@ -603,8 +621,9 @@
       '</div>' +
       '<div class="dialog-body" style="padding:1.15rem 1.25rem;text-align:center;">' +
         winnerNameHtml +
+        prizeImgHtml +
         '<div style="font-size:1.18rem;font-weight:900;color:#15803d;">' + esc(rec.premioNombre) + '</div>' +
-        '<div style="display:inline-block;margin-top:0.65rem;padding:0.5rem 1.35rem;border-radius:10px;border:2px dashed #b47b09;background:#ffffff;color:#111827;font-family:monospace;font-size:1.55rem;font-weight:900;letter-spacing:0.08em;">' + esc(rec.codigo) + '</div>' +
+        '<div style="display:inline-block;margin-top:0.65rem;padding:0.5rem 1.35rem;border-radius:10px;border:2px solid #b47b09;background:#ffffff;color:#111827;font-family:monospace;font-size:1.55rem;font-weight:900;letter-spacing:0.08em;">' + esc(rec.codigo) + '</div>' +
         extraBody +
       '</div>' +
       '<div class="dialog-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:center;">' +

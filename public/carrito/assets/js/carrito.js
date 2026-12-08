@@ -5280,6 +5280,23 @@
       ? `<div style="font-size:1.15rem;font-weight:900;color:#111827;margin-bottom:0.35rem;">¡Felicitaciones, ${escapeHtml(rawName)}!</div>`
       : '';
 
+    const activePremios = Array.isArray(juegosState.data?.juegoActivo?.premios) ? juegosState.data.juegoActivo.premios : [];
+    const fallbackPremio = activePremios.find((p) => p && p.id === rec.premioId);
+    const prizeImgUrl = String(
+      rec.imagenUrl ||
+      rData.winner?.imagenUrl ||
+      (Array.isArray(rData.reels) && rData.reels[1]?.imagenUrl) ||
+      fallbackPremio?.imagenUrl ||
+      ''
+    ).trim();
+    const prizeImgHtml = prizeImgUrl
+      ? `<div style="display:flex;justify-content:center;margin:0.55rem 0 0.7rem;">
+           <div style="width:116px;height:116px;border-radius:14px;background:#ffffff;border:1.5px solid #e5e7eb;padding:6px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.08);">
+             <img src="${escapeHtml(prizeImgUrl)}" alt="${escapeHtml(rec.premioNombre || 'Premio')}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;display:block;" />
+           </div>
+         </div>`
+      : '';
+
     const extraHtml = rData.esDemo
       ? `<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.84rem;font-weight:800;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>`
       : needsReg
@@ -5302,6 +5319,7 @@
       </div>
       <div style="padding:1.15rem 1.25rem;text-align:center;">
         ${winnerTitleHtml}
+        ${prizeImgHtml}
         <div style="font-size:1.18rem;font-weight:900;color:#15803d;">${escapeHtml(rec.premioNombre)}</div>
         <div class="nx-slots-code-box" style="margin-top:0.65rem;">${escapeHtml(rec.codigo)}</div>
         ${extraHtml}
