@@ -2403,6 +2403,18 @@
             <h3>Orden de Pago</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-fondos-devengar-gastos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="11" x2="12" y2="17"></line>
+                <line x1="9" y1="14" x2="15" y2="14"></line>
+              </svg>
+            </div>
+            <h3>Devengar Gastos</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-fondos-resumen-gastos">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3247,6 +3259,161 @@
       </section>
 
       <!-- ================================================================
+           SUBMÓDULO DE CAJA Y BANCOS: DEVENGAR GASTOS (CON IMPUTACIÓN EN CTA. CTE. Y RECIBO)
+           ================================================================ -->
+      <section id="sec-fondos-devengar-gastos" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
+            ← Volver a Caja y Bancos
+          </button>
+          <span class="module-breadcrumb">
+            Caja y Bancos · <strong>Devengar Gastos</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+            <h2>Devengar Gastos</h2>
+            <span id="dg-sec-next-nro-badge" class="badge badge--gold">Próximo: GD 0099-00000001</span>
+          </div>
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+            <button type="button" id="btn-dg-sec-open-abm" class="btn-secondary" style="width:auto; height:40px;">
+              ABM de Gastos
+            </button>
+            <button type="button" class="btn-secondary" data-open-section="sec-fondos-resumen-gastos" style="width:auto; height:40px;">
+              Resumen de Gastos
+            </button>
+          </div>
+        </div>
+
+        <form id="dg-sec-form" class="filters-card" style="margin-block-end:1rem; padding:1rem;" novalidate>
+          <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0.75rem; align-items:end; margin-bottom:0.75rem;">
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-categoria" class="form-label">Rubro / Categoría *</label>
+              <select id="dg-sec-categoria" class="form-select" style="height:40px;" required></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-mes" class="form-label">Mes de Imputación *</label>
+              <div style="display:grid; grid-template-columns:1.45fr 0.85fr; gap:0.45rem;">
+                <select id="dg-sec-mes" class="form-select" style="height:40px;" required>
+                  <option value="01">01 - Enero</option>
+                  <option value="02">02 - Febrero</option>
+                  <option value="03">03 - Marzo</option>
+                  <option value="04">04 - Abril</option>
+                  <option value="05">05 - Mayo</option>
+                  <option value="06">06 - Junio</option>
+                  <option value="07">07 - Julio</option>
+                  <option value="08">08 - Agosto</option>
+                  <option value="09">09 - Septiembre</option>
+                  <option value="10">10 - Octubre</option>
+                  <option value="11">11 - Noviembre</option>
+                  <option value="12">12 - Diciembre</option>
+                </select>
+                <select id="dg-sec-anio" class="form-select" style="height:40px;" aria-label="Año de Imputación" required></select>
+              </div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-fecha" class="form-label">Fecha de Devengamiento *</label>
+              <input type="date" id="dg-sec-fecha" class="form-input" style="height:40px;" required>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1.35fr 1fr 0.9fr; gap:0.75rem; align-items:end; margin-bottom:0.75rem;">
+            <div class="form-group" style="margin:0; position:relative;">
+              <label for="dg-sec-beneficiario" class="form-label">Destinatario / Beneficiario</label>
+              <input type="text" id="dg-sec-beneficiario" class="form-input" style="height:40px;" placeholder="Empleado, proveedor o entidad..." autocomplete="off">
+              <div id="dg-sec-beneficiario-suggestions" class="pos-suggestions" hidden></div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-comp-ref" class="form-label">N° Boleta / Factura / Recibo</label>
+              <input type="text" id="dg-sec-comp-ref" class="form-input" style="height:40px;" placeholder="Ej: Sueldo Dic 2026 / EPEC">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-importe" class="form-label">Importe Total ($) *</label>
+              <input type="text" inputmode="decimal" id="dg-sec-importe" class="form-input" style="height:40px; text-align:right; font-weight:800;" placeholder="0,00" autocomplete="off" required>
+            </div>
+          </div>
+
+          <div id="dg-sec-ctacte-panel" style="margin-bottom:0.85rem; padding:0.85rem; border-radius:10px; border:1px solid var(--border-subtle); background:var(--bg-elevated);" hidden>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:0.6rem;">
+              <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+                <strong id="dg-sec-ctacte-title" style="font-size:0.88rem;">Cuenta Corriente</strong>
+                <label id="dg-sec-auto-comp-wrap" style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.82rem; cursor:pointer;" hidden>
+                  <input type="checkbox" id="dg-sec-auto-compensar" checked style="width:16px; height:16px;">
+                  <span>Imputar comprobantes pendientes en Cta. Cte.</span>
+                </label>
+              </div>
+              <div id="dg-sec-comp-kpis" style="display:flex; gap:0.75rem; flex-wrap:wrap; font-size:0.82rem; font-weight:700;"></div>
+            </div>
+            <div id="dg-sec-ctacte-table-wrap" class="table-wrapper" style="max-height:220px; overflow-y:auto;" hidden>
+              <table class="catalog-table">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width:42px; text-align:center;">Imp.</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Comprobante</th>
+                    <th scope="col" class="num-col">Original</th>
+                    <th scope="col" class="num-col">Sin Cancelar</th>
+                    <th scope="col" class="num-col">A Imputar</th>
+                  </tr>
+                </thead>
+                <tbody id="dg-sec-ctacte-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr minmax(250px, 310px); gap:0.75rem; align-items:end;">
+            <div class="form-group" style="margin:0;">
+              <label for="dg-sec-obs" class="form-label">Detalle / Observación</label>
+              <input type="text" id="dg-sec-obs" class="form-input" style="height:40px;" placeholder="Detalle del gasto devengado...">
+            </div>
+            <button type="submit" id="btn-dg-sec-submit" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
+              Devengar e Imprimir Recibo
+            </button>
+          </div>
+        </form>
+
+        <div class="section-header-card" style="margin-block-end:0.65rem; padding:0.75rem 1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+          <h3 style="margin:0; font-size:0.96rem;">Historial de Gastos Devengados</h3>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+            <select id="dg-hist-filter-estado" class="form-select" style="width:auto; min-width:155px; height:36px; font-size:0.82rem;">
+              <option value="TODOS">Todos los estados</option>
+              <option value="PENDIENTE">Pendientes</option>
+              <option value="PARCIAL">Parciales</option>
+              <option value="COMPENSADO">Compensados</option>
+              <option value="PAGADO">Pagados</option>
+            </select>
+            <input type="month" id="dg-hist-filter-periodo" class="form-input" style="width:auto; height:36px; font-size:0.82rem;" title="Filtrar por Mes Imputado">
+            <input type="search" id="dg-hist-filter-q" class="form-input" placeholder="Buscar rubro, beneficiario, GD..." style="width:210px; height:36px; font-size:0.82rem;">
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-label="Historial de Gastos Devengados" class="table-wrapper">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">N° Recibo</th>
+                <th scope="col">Mes Imputado</th>
+                <th scope="col">Rubro</th>
+                <th scope="col">Beneficiario</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="num-col">Devengado</th>
+                <th scope="col" class="num-col">Imputado</th>
+                <th scope="col" class="num-col">Saldo Pend.</th>
+                <th scope="col" style="text-align:center; width:210px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="dg-sec-historial-tbody">
+              <tr>
+                <td colspan="10" class="table-loading-cell">Aún no se han devengado gastos.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
            SUBMÓDULO DE CAJA Y BANCOS: RESUMEN DE GASTOS POR MES CALENDARIO
            ================================================================ -->
       <section id="sec-fondos-resumen-gastos" class="erp-section" hidden>
@@ -3270,11 +3437,8 @@
             <button type="button" id="btn-rg-print" class="btn-secondary" style="width:auto; height:40px;">
               Imprimir Resumen
             </button>
-            <button type="button" id="btn-rg-nuevo-gasto" class="btn-secondary" style="width:auto; height:40px;">
+            <button type="button" id="btn-rg-nuevo-gasto" class="btn-primary" style="width:auto; height:40px;">
               Pagar Gasto
-            </button>
-            <button type="button" id="btn-rg-devengar-gasto" class="btn-primary" style="width:auto; height:40px;">
-              + Devengar Gasto
             </button>
           </div>
         </div>
@@ -7975,25 +8139,25 @@
            VISTA OPERATIVA: DETALLE CTA. CTE. HISTÓRICO / ACTUAL POR CLIENTE
            ================================================================ -->
       <section id="sec-detalle-ctacte" class="erp-section" hidden>
-        <div class="section-header-card det-ctacte-action-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-block-end:0.9rem; padding:0.95rem 1.25rem;">
-          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+        <div class="section-header-card det-ctacte-action-header">
+          <div class="det-ctacte-header-title">
             <span class="badge badge--gold" style="font-size:0.78rem; padding:0.35rem 0.65rem;">📒 DETALLE DE CUENTA CORRIENTE</span>
-            <strong id="det-ctacte-breadcrumb-sub" style="font-size:0.95rem; color:var(--silver-bright);">Versión Actual (Comprobantes Adeudados y por Imputar)</strong>
+            <strong id="det-ctacte-breadcrumb-sub" style="font-size:0.95rem; color:var(--silver-bright);">Detalle Cta. Cte. Actual</strong>
           </div>
-          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" id="btn-det-mode-actual" class="btn-primary btn-sm" style="width:auto;" title="Ver comprobantes que quedan adeudados y por imputar">
-              📌 Versión Actual (Adeudados y por Imputar)
+          <div class="det-ctacte-cmd-grid">
+            <button type="button" id="btn-det-mode-actual" class="btn-primary btn-sm" title="Ver comprobantes que quedan adeudados y por imputar">
+              📌 Versión Actual
             </button>
-            <button type="button" id="btn-det-mode-historico" class="btn-secondary btn-sm" style="width:auto;" title="Ver cómo se fueron imputando los pagos y movimientos históricos">
-              📜 Versión Histórica (Imputación de Pagos)
+            <button type="button" id="btn-det-mode-historico" class="btn-secondary btn-sm" title="Ver cómo se fueron imputando los pagos y movimientos históricos">
+              📜 Versión Histórica
             </button>
-            <button type="button" id="btn-det-ctacte-print-actual" class="btn-secondary btn-sm" style="width:auto; font-weight:700;" title="Imprimir reporte A4 / PDF de Comprobantes Adeudados y por Imputar (Versión Actual)">
+            <button type="button" id="btn-det-ctacte-print-actual" class="btn-secondary btn-sm" title="Imprimir reporte A4 / PDF de Comprobantes Adeudados y por Imputar (Versión Actual)">
               🖨️ Imprimir Actual
             </button>
-            <button type="button" id="btn-det-ctacte-print-historico" class="btn-secondary btn-sm" style="width:auto; font-weight:700;" title="Imprimir reporte A4 / PDF de cómo se fueron imputando los pagos (Versión Histórica)">
+            <button type="button" id="btn-det-ctacte-print-historico" class="btn-secondary btn-sm" title="Imprimir reporte A4 / PDF de cómo se fueron imputando los pagos (Versión Histórica)">
               🖨️ Imprimir Histórica
             </button>
-            <button type="button" id="btn-det-ctacte-print" class="btn-primary btn-sm" style="width:auto; font-weight:800;" title="Imprimir la vista activa en formato A4 / PDF">
+            <button type="button" id="btn-det-ctacte-print" class="btn-primary btn-sm" title="Imprimir la vista activa en formato A4 / PDF">
               🖨️ Imprimir / PDF A4
             </button>
           </div>
@@ -8122,13 +8286,13 @@
           </div>
         </div>
 
-        <div class="table-meta-bar" style="display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:0.5rem;">
-          <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
-            <button type="button" id="btn-det-meta-print-actual" class="btn-secondary btn-sm" style="width:auto; padding:0.28rem 0.65rem; font-size:0.78rem;">
-              🖨️ Imprimir Actual (Adeudados y por Imputar)
+        <div class="table-meta-bar det-ctacte-meta-bar">
+          <div class="det-ctacte-meta-cmd-grid">
+            <button type="button" id="btn-det-meta-print-actual" class="btn-secondary btn-sm" title="Imprimir reporte A4 / PDF de Comprobantes Adeudados y por Imputar (Versión Actual)">
+              🖨️ Imprimir Actual
             </button>
-            <button type="button" id="btn-det-meta-print-historico" class="btn-secondary btn-sm" style="width:auto; padding:0.28rem 0.65rem; font-size:0.78rem;">
-              🖨️ Imprimir Histórica (Imputación de Pagos)
+            <button type="button" id="btn-det-meta-print-historico" class="btn-secondary btn-sm" title="Imprimir reporte A4 / PDF de cómo se fueron imputando los pagos (Versión Histórica)">
+              🖨️ Imprimir Histórica
             </button>
           </div>
         </div>

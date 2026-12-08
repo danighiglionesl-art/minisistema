@@ -12462,6 +12462,73 @@ html[data-theme="dark"] .btn-edit-row:hover {
   background: rgba(212, 160, 23, 0.16);
 }
 
+/* Distribución uniforme de comandos en Detalle de Cuenta Corriente */
+.det-ctacte-action-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-block-end: 0.9rem;
+  padding: 0.95rem 1.25rem;
+}
+
+.det-ctacte-header-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.det-ctacte-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+  align-items: stretch;
+}
+
+.det-ctacte-cmd-grid > button,
+.det-ctacte-meta-cmd-grid > button {
+  width: 100% !important;
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.det-ctacte-meta-bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.det-ctacte-meta-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 0.55rem;
+  align-items: stretch;
+}
+
+@media (max-width: 920px) {
+  .det-ctacte-cmd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .det-ctacte-cmd-grid,
+  .det-ctacte-meta-cmd-grid {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+}
+
 
 
 

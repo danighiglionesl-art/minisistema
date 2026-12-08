@@ -64578,7 +64578,13 @@ function initApp() {
         : Number(DET_CTACTE_STATE.clientId || STATE.activeCtaCteClientId || 0);
     const c = STATE.clientes.find((cli) => Number(cli.id) === targetClientId);
     if (!c) {
-      window.alert('Seleccioná primero un cliente o proveedor para imprimir su Detalle de Cuenta Corriente.');
+      if (typeof showBrandAlertDialog === 'function') {
+        showBrandAlertDialog('Seleccioná primero un cliente o proveedor para imprimir su Detalle de Cuenta Corriente.', {
+          title: 'Detalle de Cuenta Corriente'
+        });
+      } else if (typeof showToast === 'function') {
+        showToast('Seleccioná primero un cliente o proveedor para imprimir su Detalle de Cuenta Corriente.', 'warning');
+      }
       return;
     }
 
