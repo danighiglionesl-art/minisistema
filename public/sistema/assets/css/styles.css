@@ -353,6 +353,34 @@ textarea:focus::placeholder,
   color: #1e293b;
 }
 
+.btn-danger {
+  min-height: 44px;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(220, 38, 38, 0.36);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.16);
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .btn-sm {
   min-height: 38px;
   padding: 0.4rem 0.75rem;
@@ -3717,6 +3745,18 @@ html[data-theme="dark"] .btn-back-home:hover,
 html[data-theme="dark"] .btn-geo-plus:hover {
   background: rgba(212, 175, 55, 0.22);
   color: var(--gold-light);
+}
+
+html[data-theme="dark"] .btn-danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(220, 38, 38, 0.15);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .btn-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.26);
+  border-color: #f87171;
+  color: #fecaca;
 }
 
 html[data-theme="dark"] .pwa-banner,

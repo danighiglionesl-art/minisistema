@@ -84476,8 +84476,9 @@ function initApp() {
         const st = String(r?.estado || 'PENDIENTE').trim().toUpperCase();
         if (st === 'PENDIENTE') return 0;
         if (st === 'EN_PROCESO') return 1;
-        if (st === 'RESUELTO') return 2;
-        if (st === 'DESCARTADO') return 3;
+        if (st === 'DEVUELTO') return 2;
+        if (st === 'RESUELTO') return 3;
+        if (st === 'DESCARTADO') return 4;
         return 0;
       };
       return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
@@ -84546,6 +84547,7 @@ function initApp() {
     const CRM_ESTADO_META = {
       PENDIENTE: { label: '🟠 Pendiente / Nuevo', bg: 'rgba(217,119,6,0.15)', color: '#b45309', border: 'rgba(217,119,6,0.4)' },
       EN_PROCESO: { label: '🔵 En Análisis / Desarrollo', bg: 'rgba(37,99,235,0.15)', color: '#1d4ed8', border: 'rgba(37,99,235,0.4)' },
+      DEVUELTO: { label: '↩️ Devuelto al Remitente', bg: 'rgba(194,65,12,0.15)', color: '#c2410c', border: 'rgba(194,65,12,0.4)' },
       RESUELTO: { label: '🟢 Resuelto / Implementado', bg: 'rgba(22,163,74,0.15)', color: '#15803d', border: 'rgba(22,163,74,0.4)' },
       DESCARTADO: { label: '⚪ Descartado / Cerrado', bg: 'rgba(100,116,139,0.15)', color: '#475569', border: 'rgba(100,116,139,0.4)' }
     };
@@ -84855,7 +84857,7 @@ function initApp() {
       if (!uKey) return [];
       const dashView = document.getElementById('dashboard-view');
       if (dashView && dashView.hidden) return [];
-      const notifyStates = new Set(['EN_PROCESO', 'RESUELTO', 'DESCARTADO']);
+      const notifyStates = new Set(['EN_PROCESO', 'DEVUELTO', 'RESUELTO', 'DESCARTADO']);
       return crmReportsList.filter((r) => {
         if (!r || typeof r !== 'object') return false;
         if (String(r.username || '').trim().toLowerCase() !== uKey) return false;
@@ -84905,6 +84907,8 @@ function initApp() {
             ? resolvedLabel
             : estKey === 'EN_PROCESO'
             ? 'Tu reporte está En Análisis / Desarrollo'
+            : estKey === 'DEVUELTO'
+            ? 'Ticket devuelto · Requiere aclaración'
             : 'Actualización sobre tu Reporte';
       }
 
@@ -84916,6 +84920,8 @@ function initApp() {
       const origDesc = document.getElementById('crm-res-orig-desc');
       const progMeta = document.getElementById('crm-res-programmer-meta');
       const progMsg = document.getElementById('crm-res-programmer-msg');
+      const footerHint = document.getElementById('crm-res-footer-hint');
+      const btnClarifyNotif = document.getElementById('btn-crm-clarify-user-notif');
 
       if (codeEl) codeEl.textContent = report.codigo || report.id || 'CRM';
       if (dateEl) dateEl.textContent = report.fechaHora || '—';
@@ -84937,8 +84943,20 @@ function initApp() {
             ? 'Tu solicitud fue resuelta / implementada por el Programador. Si ya estás operando, presioná "Actualizar" cuando aparezca el aviso de nueva versión.'
             : estKey === 'EN_PROCESO'
             ? 'Tu reporte fue recibido por el Programador y se encuentra actualmente En Análisis / Desarrollo. Te avisaremos nuevamente apenas esté finalizado.'
+            : estKey === 'DEVUELTO'
+            ? 'La descripción enviada no es clara. Por favor ampliá el detalle o adjuntá una captura y reenviá el ticket.'
             : 'Tu reporte fue revisado y cerrado por el Programador.';
         progMsg.textContent = (report.respuestaAdmin || '').trim() || defaultMsg;
+      }
+      if (footerHint) {
+        footerHint.textContent =
+          estKey === 'DEVUELTO'
+            ? 'Podés aclarar la descripción y adjuntar capturas ahora mismo con "Aclarar y Reenviar", o hacerlo luego desde Reporte de Mejoras.'
+            : 'Si esta solución no ha dado solución a tu error, o si la implementación no ha sido de tu agrado, puedes ir por CRM y reabrir el Ticket solicitando una revisión';
+      }
+      if (btnClarifyNotif) {
+        btnClarifyNotif.hidden = estKey !== 'DEVUELTO';
+        btnClarifyNotif.style.display = estKey === 'DEVUELTO' ? 'inline-flex' : 'none';
       }
 
       if (typeof dlg.showModal === 'function') {
@@ -85284,6 +85302,102 @@ function initApp() {
       renderDraftAttachmentsGrid();
     }
 
+    let editingReturnedCrmReport = null;
+
+    function syncCrmClarifyFormBannerUI() {
+      const banner = document.getElementById('crm-rep-clarify-banner');
+      const codeEl = document.getElementById('crm-rep-clarify-code');
+      const noteEl = document.getElementById('crm-rep-clarify-note');
+      const legendEl = document.getElementById('crm-rep-form-legend');
+      const submitBtn = document.getElementById('btn-crm-rep-submit');
+      const rep = editingReturnedCrmReport;
+      if (!rep) {
+        if (banner) {
+          banner.hidden = true;
+          banner.style.display = 'none';
+        }
+        if (legendEl) legendEl.textContent = '➕ Nuevo Reporte para el CRM del Administrador General';
+        if (submitBtn) submitBtn.textContent = '📨 Enviar Reporte al Administrador General (CRM)';
+        return;
+      }
+      if (banner) {
+        banner.hidden = false;
+        banner.style.display = 'flex';
+      }
+      if (codeEl) codeEl.textContent = rep.codigo || rep.id || 'CRM';
+      if (noteEl) {
+        noteEl.textContent =
+          (rep.respuestaAdmin || '').trim() ||
+          'Ampliá o aclará la descripción (y adjuntá capturas si hace falta) para reenviar el ticket.';
+      }
+      if (legendEl) legendEl.textContent = `↩️ Aclarar y Reenviar Ticket ${rep.codigo || rep.id || ''}`.trim();
+      if (submitBtn) submitBtn.textContent = `📨 Reenviar Ticket ${rep.codigo || ''} Aclarado al CRM`.replace(/\s+/g, ' ');
+    }
+
+    function cancelClarifyingReturnedCrmReport(clearFields = true) {
+      editingReturnedCrmReport = null;
+      syncCrmClarifyFormBannerUI();
+      if (clearFields) {
+        const tit = document.getElementById('crm-rep-titulo');
+        const desc = document.getElementById('crm-rep-descripcion');
+        if (tit) tit.value = '';
+        if (desc) desc.value = '';
+        clearDraftScreenshot();
+        updateReporteClockAndUserFields();
+      }
+    }
+
+    function startClarifyingReturnedCrmReport(report) {
+      if (!report) return;
+      bindReporteMejorasAndCrmEvents();
+      editingReturnedCrmReport = report;
+      if (typeof openSection === 'function') {
+        openSection('sec-reporte-mejoras');
+      }
+      const tipoSel = document.getElementById('crm-rep-tipo');
+      const modSel = document.getElementById('crm-rep-modulo');
+      const prioSel = document.getElementById('crm-rep-prioridad');
+      const titInp = document.getElementById('crm-rep-titulo');
+      const descInp = document.getElementById('crm-rep-descripcion');
+      if (tipoSel && report.tipo) tipoSel.value = String(report.tipo).toUpperCase();
+      if (modSel && report.moduloKey) modSel.value = String(report.moduloKey);
+      if (prioSel && report.prioridad) prioSel.value = String(report.prioridad).toUpperCase();
+      if (titInp) titInp.value = report.titulo || '';
+      if (descInp) descInp.value = report.descripcion || '';
+      const existingAtts = getReportAttachments(report);
+      currentDraftAttachments = existingAtts.map((a, idx) => ({
+        id: a.id || `att_prev_${idx}`,
+        name: a.name || `adjunto_${idx + 1}.png`,
+        mimeType: a.mimeType || 'image/png',
+        size: a.size || Math.round(String(a.dataUrl || '').length * 0.75),
+        dataUrl: a.dataUrl
+      }));
+      renderDraftAttachmentsGrid();
+      syncCrmClarifyFormBannerUI();
+      setTimeout(() => {
+        const formEl = document.getElementById('crm-reporte-form');
+        formEl?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        descInp?.focus?.();
+      }, 80);
+    }
+
+    function syncCrmAdminEstadoFieldsUI() {
+      const estSel = document.getElementById('crm-dialog-estado-sel');
+      const respLbl = document.getElementById('crm-dialog-resp-label');
+      const respInp = document.getElementById('crm-dialog-resp-inp');
+      const isDevuelto = String(estSel?.value || '').toUpperCase() === 'DEVUELTO';
+      if (respLbl) {
+        respLbl.textContent = isDevuelto
+          ? 'Motivo de Devolución / Qué debe aclarar el Remitente'
+          : 'Respuesta / Nota de Resolución para el Usuario';
+      }
+      if (respInp) {
+        respInp.placeholder = isDevuelto
+          ? 'Indicá qué punto no está claro o pedí adjuntar una captura de pantalla...'
+          : 'Escribir respuesta o nota de resolución para el usuario...';
+      }
+    }
+
     let activeCrmDialogReportId = null;
     let activeCrmDialogReport = null;
     let activeCrmDialogImages = [];
@@ -85518,8 +85632,15 @@ function initApp() {
       }
       if (desc) {
         let fullText = report.descripcion || 'Sin descripción adicional.';
+        if (isAdminManage && report.aclarado && report.ultimaNotaDevolucion) {
+          fullText += `\n\n────────────────────────────────────────\n↩️ MOTIVO DE DEVOLUCIÓN ANTERIOR (YA ACLARADO POR EL REMITENTE):\n${report.ultimaNotaDevolucion}`;
+        }
         if (!isAdminManage && report.respuestaAdmin) {
-          fullText += `\n\n────────────────────────────────────────\n📌 RESPUESTA ADMINISTRADOR GENERAL:\n${report.respuestaAdmin}`;
+          const headerNote =
+            String(report.estado || '').toUpperCase() === 'DEVUELTO'
+              ? '↩️ SOLICITUD DE ACLARACIÓN DEL ADMINISTRADOR GENERAL:'
+              : '📌 RESPUESTA ADMINISTRADOR GENERAL:';
+          fullText += `\n\n────────────────────────────────────────\n${headerNote}\n${report.respuestaAdmin}`;
         }
         desc.textContent = fullText;
       }
@@ -85672,6 +85793,7 @@ function initApp() {
       if (showAdminMgmtPanel) {
         if (estadoSel) estadoSel.value = report.estado || 'PENDIENTE';
         if (respInp) respInp.value = report.respuestaAdmin || '';
+        syncCrmAdminEstadoFieldsUI();
         if (agStatus) {
           const agSt = canQueueCrmAntigravity ? String(report.antigravityStatus || '').toUpperCase() : '';
           if (agSt === 'QUEUED') {
@@ -85788,6 +85910,11 @@ function initApp() {
                   )}
                 </span>
                 ${
+                  r.aclarado
+                    ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:rgba(194,65,12,0.13); color:#c2410c; border:1px solid rgba(194,65,12,0.35); font-size:0.7rem; font-weight:800;">✏️ Aclarado${Number(r.aclaradoCount) > 1 ? ` ×${Number(r.aclaradoCount)}` : ''}</span></div>`
+                    : ''
+                }
+                ${
                   r.reabierto
                     ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:rgba(217,119,6,0.14); color:#b45309; border:1px solid rgba(217,119,6,0.35); font-size:0.7rem; font-weight:800;">🔄 Reabierto${Number(r.reabiertoCount) > 1 ? ` ×${Number(r.reabiertoCount)}` : ''}</span></div>`
                     : ''
@@ -85804,7 +85931,11 @@ function initApp() {
                     Ver Ficha
                   </button>
                   ${
-                    ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
+                    String(r.estado || '').toUpperCase() === 'DEVUELTO'
+                      ? `<button type="button" class="btn-secondary btn-sm btn-crm-clarify-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(194,65,12,0.45); color:#c2410c;">
+                          ✏️ Aclarar
+                        </button>`
+                      : ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
                       ? `<button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
                           🔄 Reabrir
                         </button>`
@@ -85830,6 +85961,14 @@ function initApp() {
           const id = btn.getAttribute('data-crm-id');
           const found = crmReportsList.find((item) => String(item.id) === String(id));
           if (found) openCrmReopenDialog(found);
+        });
+      });
+
+      tbody.querySelectorAll('.btn-crm-clarify-ticket').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-crm-id');
+          const found = crmReportsList.find((item) => String(item.id) === String(id));
+          if (found) startClarifyingReturnedCrmReport(found);
         });
       });
 
@@ -85966,6 +86105,11 @@ function initApp() {
                   )}
                 </span>
                 ${
+                  r.aclarado
+                    ? `<div style="margin-top:0.14rem;"><span class="badge" style="background:rgba(194,65,12,0.13); color:#c2410c; border:1px solid rgba(194,65,12,0.35); font-size:0.64rem; font-weight:800;">✏️ Aclarado${Number(r.aclaradoCount) > 1 ? ` ×${Number(r.aclaradoCount)}` : ''}</span></div>`
+                    : ''
+                }
+                ${
                   r.reabierto
                     ? `<div style="margin-top:0.14rem;"><span class="badge" style="background:rgba(217,119,6,0.14); color:#b45309; border:1px solid rgba(217,119,6,0.35); font-size:0.64rem; font-weight:800;">🔄 Reabierto${Number(r.reabiertoCount) > 1 ? ` ×${Number(r.reabiertoCount)}` : ''}</span></div>`
                     : ''
@@ -85977,7 +86121,11 @@ function initApp() {
                     VER
                   </button>
                   ${
-                    ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
+                    !canManageCrm && String(r.estado || '').toUpperCase() === 'DEVUELTO'
+                      ? `<button type="button" class="btn-secondary btn-sm btn-crm-clarify-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(194,65,12,0.45); color:#c2410c;">
+                          ✏️ Aclarar
+                        </button>`
+                      : ['RESUELTO', 'DESCARTADO'].includes(String(r.estado || '').toUpperCase())
                       ? `<button type="button" class="btn-secondary btn-sm btn-crm-reopen-ticket" data-crm-id="${escapeHtml(r.id)}" style="font-weight:700; border-color:rgba(217,119,6,0.45); color:#b45309;">
                           🔄 Reabrir
                         </button>`
@@ -86003,6 +86151,14 @@ function initApp() {
           const id = el.getAttribute('data-crm-id');
           const found = crmReportsList.find((item) => String(item.id) === String(id));
           if (found) openCrmReopenDialog(found);
+        });
+      });
+
+      tbody.querySelectorAll('.btn-crm-clarify-ticket').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-crm-id');
+          const found = crmReportsList.find((item) => String(item.id) === String(id));
+          if (found) startClarifyingReturnedCrmReport(found);
         });
       });
 
@@ -86070,12 +86226,13 @@ function initApp() {
       });
 
       btnLimpiar?.addEventListener('click', () => {
-        const tit = document.getElementById('crm-rep-titulo');
-        const desc = document.getElementById('crm-rep-descripcion');
-        if (tit) tit.value = '';
-        if (desc) desc.value = '';
-        clearDraftScreenshot();
-        updateReporteClockAndUserFields();
+        cancelClarifyingReturnedCrmReport(true);
+      });
+      document.getElementById('btn-crm-rep-cancel-clarify')?.addEventListener('click', () => {
+        cancelClarifyingReturnedCrmReport(true);
+      });
+      document.getElementById('crm-dialog-estado-sel')?.addEventListener('change', () => {
+        syncCrmAdminEstadoFieldsUI();
       });
 
       btnRefreshRep?.addEventListener('click', async () => {
@@ -86290,26 +86447,48 @@ function initApp() {
               saveLocalCrmReports(crmReportsList);
             }
           } else {
+            const fallbackResp =
+              nuevoEstado === 'DEVUELTO' && !nuevaResp
+                ? 'La descripción enviada no es clara. Por favor ampliá el detalle o adjuntá una captura y reenviá el ticket.'
+                : nuevaResp;
             crmReportsList = crmReportsList.map((item) =>
               String(item.id) === String(id)
-                ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
+                ? {
+                    ...item,
+                    estado: nuevoEstado,
+                    respuestaAdmin: fallbackResp,
+                    antigravityStatus: nuevoEstado === 'DEVUELTO' ? '' : item.antigravityStatus,
+                    updatedAt: formatNowDateTimeAr()
+                  }
                 : item
             );
             saveLocalCrmReports(crmReportsList);
           }
           if (typeof showToast === 'function') {
-            const willNotify = ['EN_PROCESO', 'RESUELTO', 'DESCARTADO'].includes(nuevoEstado) || Boolean(nuevaResp);
+            const willNotify = ['EN_PROCESO', 'DEVUELTO', 'RESUELTO', 'DESCARTADO'].includes(nuevoEstado) || Boolean(nuevaResp);
             showToast(
-              willNotify
+              nuevoEstado === 'DEVUELTO'
+                ? '↩️ Ticket devuelto al remitente · Se notificó solicitud de aclaración'
+                : willNotify
                 ? '✅ Guardado · Se envió ventana emergente con el informe al usuario'
                 : '✅ Ticket CRM actualizado correctamente'
             );
           }
           dlg?.close?.();
         } catch {
+          const fallbackResp =
+            nuevoEstado === 'DEVUELTO' && !nuevaResp
+              ? 'La descripción enviada no es clara. Por favor ampliá el detalle o adjuntá una captura y reenviá el ticket.'
+              : nuevaResp;
           crmReportsList = crmReportsList.map((item) =>
             String(item.id) === String(id)
-              ? { ...item, estado: nuevoEstado, respuestaAdmin: nuevaResp, updatedAt: formatNowDateTimeAr() }
+              ? {
+                  ...item,
+                  estado: nuevoEstado,
+                  respuestaAdmin: fallbackResp,
+                  antigravityStatus: nuevoEstado === 'DEVUELTO' ? '' : item.antigravityStatus,
+                  updatedAt: formatNowDateTimeAr()
+                }
               : item
           );
           saveLocalCrmReports(crmReportsList);
@@ -86372,6 +86551,13 @@ function initApp() {
       }
       document.getElementById('btn-crm-confirm-user-notif')?.addEventListener('click', () => {
         confirmActiveCrmUserNotification();
+      });
+      document.getElementById('btn-crm-clarify-user-notif')?.addEventListener('click', async () => {
+        const repToClarify = activeUserNotifReport;
+        await confirmActiveCrmUserNotification();
+        if (repToClarify) {
+          startClarifyingReturnedCrmReport(repToClarify);
+        }
       });
 
       // Modal para Reabrir Ticket desde el CRM del Cliente
@@ -86484,9 +86670,19 @@ function initApp() {
         const submitBtn = document.getElementById('btn-crm-rep-submit');
         if (submitBtn) submitBtn.disabled = true;
 
+        const isClarifying = Boolean(editingReturnedCrmReport && editingReturnedCrmReport.id);
         const firstDraftImg = currentDraftAttachments.find((a) => String(a.mimeType || '').startsWith('image/'));
         const payload = {
           action: 'save_crm_report',
+          ...(isClarifying
+            ? {
+                id: editingReturnedCrmReport.id,
+                codigo: editingReturnedCrmReport.codigo || '',
+                numero: editingReturnedCrmReport.numero,
+                estado: 'PENDIENTE',
+                aclarandoDevuelto: true
+              }
+            : {}),
           fechaHora: formatNowDateTimeAr(),
           usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'Usuario',
           username: STATE.currentUser?.username || 'admin',
@@ -86510,6 +86706,41 @@ function initApp() {
           }))
         };
 
+        const applyLocalReportFallback = () => {
+          if (isClarifying && editingReturnedCrmReport) {
+            crmReportsList = crmReportsList.map((it) =>
+              String(it.id) === String(editingReturnedCrmReport.id)
+                ? {
+                    ...it,
+                    ...payload,
+                    id: it.id,
+                    numero: it.numero,
+                    codigo: it.codigo,
+                    estado: 'PENDIENTE',
+                    aclarado: true,
+                    aclaradoCount: Number(it.aclaradoCount || 0) + 1,
+                    respuestaAdmin: '',
+                    notificacionPendiente: false,
+                    confirmadoPorUsuario: false,
+                    updatedAt: payload.fechaHora
+                  }
+                : it
+            );
+          } else {
+            const nextNum = crmReportsList.length + 1;
+            crmReportsList.unshift({
+              ...payload,
+              id: `CRM-${Date.now()}`,
+              numero: nextNum,
+              codigo: `CRM-${String(nextNum).padStart(4, '0')}`,
+              estado: 'PENDIENTE',
+              respuestaAdmin: '',
+              updatedAt: payload.fechaHora
+            });
+          }
+          saveLocalCrmReports(crmReportsList);
+        };
+
         try {
           const res = await fetch('api/manual_ai.php', {
             method: 'POST',
@@ -86523,45 +86754,29 @@ function initApp() {
               saveLocalCrmReports(crmReportsList);
             }
           } else {
-            const nextNum = crmReportsList.length + 1;
-            const fallbackItem = {
-              ...payload,
-              id: `CRM-${Date.now()}`,
-              numero: nextNum,
-              codigo: `CRM-${String(nextNum).padStart(4, '0')}`,
-              estado: 'PENDIENTE',
-              respuestaAdmin: '',
-              updatedAt: payload.fechaHora
-            };
-            crmReportsList.unshift(fallbackItem);
-            saveLocalCrmReports(crmReportsList);
+            applyLocalReportFallback();
           }
         } catch {
-          const nextNum = crmReportsList.length + 1;
-          const fallbackItem = {
-            ...payload,
-            id: `CRM-${Date.now()}`,
-            numero: nextNum,
-            codigo: `CRM-${String(nextNum).padStart(4, '0')}`,
-            estado: 'PENDIENTE',
-            respuestaAdmin: '',
-            updatedAt: payload.fechaHora
-          };
-          crmReportsList.unshift(fallbackItem);
-          saveLocalCrmReports(crmReportsList);
+          applyLocalReportFallback();
         } finally {
           if (submitBtn) submitBtn.disabled = false;
         }
 
+        cancelClarifyingReturnedCrmReport(false);
         if (tituloInp) tituloInp.value = '';
         if (descInp) descInp.value = '';
         clearDraftScreenshot();
         updateReporteClockAndUserFields();
         renderMyReportsTable();
+        renderCrmAdminSection();
         updateCrmPendingBadgeUI();
 
         if (typeof showToast === 'function') {
-          showToast('📨 Reporte enviado con éxito al módulo CRM del Administrador General');
+          showToast(
+            isClarifying
+              ? '📨 Ticket aclarado y reenviado al CRM del Administrador General'
+              : '📨 Reporte enviado con éxito al módulo CRM del Administrador General'
+          );
         }
       });
 

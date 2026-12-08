@@ -2255,18 +2255,36 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       );
 
       if (existingIdx >= 0) {
-        newReport.id = String(reports[existingIdx].id || newReport.id);
-        newReport.numero = Number(
-          reports[existingIdx].numero || newReport.numero
-        );
-        newReport.codigo = String(
-          reports[existingIdx].codigo || newReport.codigo
-        );
-        if (reports[existingIdx].estado && !payload.estado) {
-          newReport.estado = reports[existingIdx].estado;
+        const prevExisting = reports[existingIdx] || {};
+        const wasDevuelto =
+          String(prevExisting.estado || "").trim().toUpperCase() === "DEVUELTO" ||
+          Boolean(payload.aclarandoDevuelto);
+        newReport.id = String(prevExisting.id || newReport.id);
+        newReport.numero = Number(prevExisting.numero || newReport.numero);
+        newReport.codigo = String(prevExisting.codigo || newReport.codigo);
+        if (prevExisting.fechaHora && wasDevuelto) {
+          newReport.fechaHora = String(prevExisting.fechaHora);
         }
-        if (reports[existingIdx].respuestaAdmin && !payload.respuestaAdmin) {
-          newReport.respuestaAdmin = reports[existingIdx].respuestaAdmin;
+        if (prevExisting.fechaIso && wasDevuelto) {
+          newReport.fechaIso = String(prevExisting.fechaIso);
+        }
+        if (wasDevuelto) {
+          newReport.estado = "PENDIENTE";
+          newReport.aclarado = true;
+          newReport.aclaradoCount = Number(prevExisting.aclaradoCount || 0) + 1;
+          newReport.aclaradoFecha = formatNowDateTimeArServer();
+          newReport.ultimaNotaDevolucion = String(prevExisting.respuestaAdmin || "").trim();
+          newReport.respuestaAdmin = "";
+          newReport.notificacionPendiente = false;
+          newReport.confirmadoPorUsuario = false;
+          newReport.antigravityStatus = "";
+        } else {
+          if (prevExisting.estado && !payload.estado) {
+            newReport.estado = prevExisting.estado;
+          }
+          if (prevExisting.respuestaAdmin && !payload.respuestaAdmin) {
+            newReport.respuestaAdmin = prevExisting.respuestaAdmin;
+          }
         }
         reports[existingIdx] = newReport;
       } else {
@@ -2425,10 +2443,23 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
               .toUpperCase();
           }
           const newEstado = String(rep.estado || "PENDIENTE").trim().toUpperCase();
+          if (newEstado === "DEVUELTO" && !String(rep.respuestaAdmin || "").trim()) {
+            rep.respuestaAdmin =
+              "La descripción enviada no es clara. Por favor ampliá el detalle o adjuntá una captura y reenviá el ticket.";
+          }
           const newResp = String(rep.respuestaAdmin || "").trim();
           rep.updatedAt = formatNowDateTimeArServer();
           if (newEstado === "RESUELTO" && !rep.resueltoFecha) {
             rep.resueltoFecha = formatNowDateTimeArServer();
+          }
+          if (newEstado === "DEVUELTO") {
+            rep.devueltoFecha = formatNowDateTimeArServer();
+            rep.devueltoPor = String(rep.resueltoPor || actor).trim();
+            if (payload.antigravityStatus === undefined) {
+              rep.antigravityStatus = "";
+              rep.antigravityQueuedAt = "";
+              rep.antigravityPrompt = "";
+            }
           }
           if (
             (newEstado === "RESUELTO" || newEstado === "DESCARTADO") &&
@@ -2439,7 +2470,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
             rep.antigravityDoneAt = formatNowDateTimeArServer();
           }
 
-          const notifyStates = ["EN_PROCESO", "RESUELTO", "DESCARTADO"];
+          const notifyStates = ["EN_PROCESO", "DEVUELTO", "RESUELTO", "DESCARTADO"];
           if (payload.notificacionPendiente !== undefined) {
             rep.notificacionPendiente = Boolean(payload.notificacionPendiente);
             if (payload.notificacionVersion !== undefined) {
@@ -2491,6 +2522,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
             prioridad: updatedItem.prioridad,
             respuestaAdmin: updatedItem.respuestaAdmin,
             resueltoPor: updatedItem.resueltoPor,
+            antigravityStatus: String(updatedItem.antigravityStatus || ""),
             notificacionPendiente: Boolean(updatedItem.notificacionPendiente),
             notificacionVersion: Number(updatedItem.notificacionVersion || 0),
             confirmadoPorUsuario: Boolean(updatedItem.confirmadoPorUsuario),
