@@ -101,13 +101,14 @@ const ALL_SYSTEM_MODULES = [
   },
   {
     key: 'fondos',
-    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Resumen de Gastos, Cuentas Bancarias y Stock Valorizado)',
-    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-resumen-gastos', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
+    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Devengar Gastos, Resumen de Gastos, Cuentas Bancarias y Stock Valorizado)',
+    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-devengar-gastos', 'sec-fondos-resumen-gastos', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
     submodules: [
       { key: 'fondos:caja_central', label: 'Recepción de Cajas', selector: '#sec-menu-fondos [data-open-section="sec-caja-central"]', sections: ['sec-caja-central'] },
       { key: 'fondos:caja', label: 'Movimientos de Caja', selector: '#sec-menu-fondos [data-open-section="sec-caja-tesoreria"]', sections: ['sec-caja-tesoreria'] },
       { key: 'fondos:recibo_pago', label: 'Recibo de Pago (Caja Central)', selector: '#card-fondos-recibo-pago', sections: ['sec-caja-recibo-pago'] },
       { key: 'fondos:orden_pago', label: 'Orden de Pago (Compra Mercadería y Gastos)', selector: '#sec-menu-fondos [data-open-section="sec-fondos-orden-pago"]', sections: ['sec-fondos-orden-pago'] },
+      { key: 'fondos:devengar_gastos', label: 'Devengar Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-devengar-gastos"]', sections: ['sec-fondos-devengar-gastos'] },
       { key: 'fondos:resumen_gastos', label: 'Resumen de Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-resumen-gastos"]', sections: ['sec-fondos-resumen-gastos'] },
       { key: 'fondos:bancos', label: 'Cuentas Bancarias', selector: '#sec-menu-fondos [data-open-section="sec-cuentas-bancarias"]', sections: ['sec-cuentas-bancarias'] },
       { key: 'fondos:stock_valorizado', label: 'Stock Valorizado', selector: '#sec-menu-fondos [data-open-section="sec-stock-valorizado"]', sections: ['sec-stock-valorizado'] }
@@ -1800,6 +1801,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     'crm:eliminar'
   ]);
   if (tenantSet.has('fondos:orden_pago') || tenantSet.has('fondos')) {
+    tenantSet.add('fondos:devengar_gastos');
     tenantSet.add('fondos:resumen_gastos');
   }
   if (tenantSet.has('carrito')) {
@@ -1867,6 +1869,7 @@ function applyUserAllowedModules(user) {
     'crm:eliminar'
   ]);
   if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
+    tenantModSet.add('fondos:devengar_gastos');
     tenantModSet.add('fondos:resumen_gastos');
   }
   if (tenantModSet.has('carrito')) {
@@ -1885,6 +1888,7 @@ function applyUserAllowedModules(user) {
   }
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('fondos:orden_pago')) {
+    allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
   }
   if (allowed.has('carrito')) {
@@ -1999,6 +2003,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'crm:eliminar'
   ]);
   if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
+    tenantModSet.add('fondos:devengar_gastos');
     tenantModSet.add('fondos:resumen_gastos');
   }
   if (tenantModSet.has('carrito')) {
@@ -2039,6 +2044,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('fondos:orden_pago')) {
+    allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
   }
   if (allowed.has('carrito')) {
@@ -14034,6 +14040,7 @@ const SECTION_TOPBAR_META = {
   'sec-caja-central': { title: '🏢 Recepción de Cajas', back: 'sec-menu-fondos' },
   'sec-caja-tesoreria': { title: '💵 Movimientos de Caja', back: 'sec-menu-fondos' },
   'sec-fondos-orden-pago': { title: '📤 Orden de Pago (Caja Central)', back: 'sec-menu-fondos' },
+  'sec-fondos-devengar-gastos': { title: 'Devengar Gastos', back: 'sec-menu-fondos' },
   'sec-fondos-resumen-gastos': { title: 'Resumen de Gastos', back: 'sec-menu-fondos' },
   'sec-cuentas-bancarias': { title: '🏦 Cuentas Bancarias y Billeteras Virtuales', back: 'sec-menu-fondos' },
   'sec-stock-valorizado': { title: '📦 Stock Valorizado', back: 'sec-menu-fondos' },
@@ -14123,6 +14130,7 @@ function updateTopbarModuleState(targetId) {
         targetId === 'sec-caja-central' ||
         targetId === 'sec-caja-tesoreria' ||
         targetId === 'sec-fondos-orden-pago' ||
+        targetId === 'sec-fondos-devengar-gastos' ||
         targetId === 'sec-fondos-resumen-gastos' ||
         targetId === 'sec-cuentas-bancarias' ||
         targetId === 'sec-stock-valorizado' ||
@@ -14842,6 +14850,9 @@ function initApp() {
           window.initOrRefreshFondosOrdenPagoSection();
         }
       });
+    }
+    if (targetId === 'sec-fondos-devengar-gastos' && typeof window.initOrRefreshFondosDevengarGastosSection === 'function') {
+      window.initOrRefreshFondosDevengarGastosSection();
     }
     if (targetId === 'sec-fondos-resumen-gastos' && typeof window.initOrRefreshFondosResumenGastosSection === 'function') {
       window.initOrRefreshFondosResumenGastosSection();
@@ -65359,6 +65370,10 @@ function initApp() {
             if (rgSecEl && !rgSecEl.hidden && typeof window.renderResumenGastosView === 'function') {
               window.renderResumenGastosView();
             }
+            const dgSecEl = document.getElementById('sec-fondos-devengar-gastos');
+            if (dgSecEl && !dgSecEl.hidden && typeof window.renderDevengarGastosSectionView === 'function') {
+              window.renderDevengarGastosSectionView();
+            }
           });
           return true;
         }
@@ -68456,6 +68471,816 @@ function initApp() {
     });
   };
 
+  function printGastoDevengadoVoucher(gd) {
+    if (!gd) return;
+    const st = computeGastoDevengadoStatus(gd);
+    const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
+    const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
+    const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+
+    let imputacionesRows = Array.isArray(gd.imputacionesDetalle) ? gd.imputacionesDetalle : [];
+    if (imputacionesRows.length === 0 && gd.proveedorId && gd.ctacteMovId) {
+      const cliMovs = Array.isArray(STATE.movimientosPorCliente?.[String(gd.proveedorId)])
+        ? STATE.movimientosPorCliente[String(gd.proveedorId)]
+        : [];
+      const gdMov = cliMovs.find((m) => m && Number(m.id) === Number(gd.ctacteMovId));
+      const srvImps = Array.isArray(gdMov?.imputacionesAplicadas) ? gdMov.imputacionesAplicadas : [];
+      if (srvImps.length > 0) {
+        imputacionesRows = srvImps.map((it) => {
+          const target = cliMovs.find((m) => m && Number(m.id) === Number(it.movId));
+          const orig = target ? roundMoney(Number(target.debe ?? target.d ?? target.importe ?? target.imp ?? it.amount) || 0) : roundMoney(it.amount || 0);
+          const apl = roundMoney(it.amount || 0);
+          const post = target ? roundMoney(Number(target.pendiente ?? target.pend ?? 0) || 0) : 0;
+          return {
+            movId: Number(it.movId || 0),
+            fecha: String(it.fecha || target?.fecha || ''),
+            comprobante: String(it.comp || target?.comprobante || `MOV #${it.movId || ''}`),
+            importeOriginal: orig,
+            importeAplicado: apl,
+            saldoPosterior: post
+          };
+        });
+      }
+    }
+
+    const totalImputadoRows = imputacionesRows.length > 0
+      ? roundMoney(imputacionesRows.reduce((acc, it) => acc + roundMoney(it.importeAplicado || 0), 0))
+      : st.compensado;
+
+    const impRowsHtml = imputacionesRows.length > 0
+      ? imputacionesRows
+          .map(
+            (it) => `<tr>
+              <td>${escapeHtml(it.fecha || '—')}</td>
+              <td><strong>${escapeHtml(it.comprobante || '—')}</strong></td>
+              <td class="num">$ ${formatArs(it.importeOriginal || 0)}</td>
+              <td class="num" style="font-weight:800; color:#15803d;">$ ${formatArs(it.importeAplicado || 0)}</td>
+              <td class="num">$ ${formatArs(it.saldoPosterior || 0)}</td>
+            </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:10px;">Sin comprobantes compensados en Cuenta Corriente${st.compensado > 0.01 ? ` (Compensado global: $ ${formatArs(st.compensado)})` : ''}.</td></tr>`;
+
+    const pagosList = Array.isArray(gd.pagosVinculados) ? gd.pagosVinculados : [];
+    const pagosHtml = pagosList.length > 0
+      ? `<div class="sec-title">Órdenes de Pago Vinculadas</div>
+         <table>
+           <thead>
+             <tr>
+               <th>Fecha</th>
+               <th>N° Orden de Pago</th>
+               <th>Medio</th>
+               <th class="num">Importe Abonado</th>
+             </tr>
+           </thead>
+           <tbody>
+             ${pagosList
+               .map(
+                 (p) => `<tr>
+                   <td>${escapeHtml(formatIsoDateToAr(p.fechaIso || '') || p.fechaIso || '—')}</td>
+                   <td><strong>${escapeHtml(p.opNumero || 'OP')}</strong></td>
+                   <td>${escapeHtml(p.medioPago || 'Efectivo')}</td>
+                   <td class="num" style="font-weight:700;">$ ${formatArs(p.importe || 0)}</td>
+                 </tr>`
+               )
+               .join('')}
+           </tbody>
+         </table>`
+      : '';
+
+    const estadoLabel =
+      st.estado === 'COMPENSADO'
+        ? 'COMPENSADO EN CTA. CTE.'
+        : st.estado === 'PAGADO'
+          ? 'CANCELADO / PAGADO'
+          : st.estado === 'PARCIAL'
+            ? 'IMPUTADO PARCIAL'
+            : 'DEVENGADO PENDIENTE';
+
+    const w = window.open('', '_blank', 'width=880,height=760');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html>
+      <html lang="es-AR">
+      <head>
+        <meta charset="UTF-8">
+        <title>Recibo de Imputación ${escapeHtml(gd.numero || '')}</title>
+        <style>
+          @page { size: A4 portrait; margin: 14mm; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 9.8pt; margin: 0; }
+          .box { border: 2px solid #0f172a; border-radius: 10px; padding: 18px; }
+          .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; gap: 16px; }
+          .hdr-left { display: flex; align-items: center; gap: 12px; }
+          .hdr-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 8px; }
+          .hdr h1 { margin: 0; font-size: 14.5pt; }
+          .hdr-sub { font-size: 8.5pt; color: #475569; margin-top: 3px; }
+          .doc-title { font-size: 13pt; font-weight: 900; text-align: right; }
+          .doc-nro { font-size: 11pt; font-weight: 800; color: #0f766e; text-align: right; margin-top: 2px; }
+          .doc-meta { font-size: 8.8pt; color: #475569; text-align: right; margin-top: 3px; }
+          .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-weight: 800; font-size: 8.5pt; background: #fef3c7; color: #92400e; }
+          .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; margin-bottom: 14px; background: #f8fafc; padding: 11px 13px; border-radius: 8px; border: 1px solid #cbd5e1; }
+          .sec-title { font-weight: 800; font-size: 9.5pt; margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 0.02em; color: #1e293b; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 8.8pt; text-align: left; }
+          th { background: #e2e8f0; text-transform: uppercase; font-size: 7.8pt; }
+          .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .summary { margin-top: 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+          .sum-row { display: flex; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; font-size: 9.8pt; }
+          .sum-row:last-child { border-bottom: none; }
+          .sum-row--final { background: #f0fdf4; font-size: 11.5pt; font-weight: 900; color: #0f172a; }
+          .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 46px; text-align: center; font-size: 8.8pt; color: #475569; }
+          .firma-line { border-top: 1px solid #334155; padding-top: 6px; }
+        </style>
+      </head>
+      <body>
+        <div class="box">
+          <div class="hdr">
+            <div class="hdr-left">
+              ${logoSrc ? `<img class="hdr-logo" src="${escapeHtml(logoSrc)}" alt="" onerror="this.style.display='none'">` : ''}
+              <div>
+                <h1>${escapeHtml(brandName)}</h1>
+                ${brandAddr ? `<div class="hdr-sub">${escapeHtml(brandAddr)}</div>` : ''}
+                ${brandCuit ? `<div class="hdr-sub">CUIT: ${escapeHtml(brandCuit)}</div>` : ''}
+              </div>
+            </div>
+            <div>
+              <div class="doc-title">RECIBO DE IMPUTACIÓN</div>
+              <div class="doc-nro">N° ${escapeHtml(gd.numero || 'GD')}</div>
+              <div class="doc-meta">Fecha: ${escapeHtml(gd.fechaHora || formatIsoDateToAr(gd.fechaIso) || '')}</div>
+              <div class="doc-meta">Mes Imputado: <strong>${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</strong></div>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div><strong>Rubro / Categoría:</strong> ${escapeHtml(gd.categoriaNombre || 'GASTO')}</div>
+            <div><strong>Estado:</strong> <span class="badge">${escapeHtml(estadoLabel)}</span></div>
+            <div><strong>Destinatario / Beneficiario:</strong> ${escapeHtml(gd.beneficiario || '—')}</div>
+            <div><strong>CUIT / DNI:</strong> ${escapeHtml(gd.proveedorDoc || '—')}</div>
+            ${gd.comprobanteRef ? `<div><strong>Ref. Boleta / Factura:</strong> ${escapeHtml(gd.comprobanteRef)}</div>` : ''}
+            <div style="grid-column: 1 / -1;"><strong>Detalle / Observación:</strong> ${escapeHtml(gd.observacion || gd.concepto || '—')}</div>
+          </div>
+
+          <div class="sec-title">Comprobantes Imputados / Compensados en Cuenta Corriente</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Comprobante</th>
+                <th class="num">Importe Original</th>
+                <th class="num">Imputado en este Recibo</th>
+                <th class="num">Saldo Restante</th>
+              </tr>
+            </thead>
+            <tbody>${impRowsHtml}</tbody>
+          </table>
+
+          ${pagosHtml}
+
+          <div class="summary">
+            <div class="sum-row"><span>Importe Total Devengado</span><strong>$ ${formatArs(st.importe)}</strong></div>
+            <div class="sum-row"><span>Total Imputado / Compensado en Cuenta Corriente</span><strong style="color:#15803d;">- $ ${formatArs(totalImputadoRows)}</strong></div>
+            ${st.pagado > 0.01 ? `<div class="sum-row"><span>Total Abonado por Órdenes de Pago</span><strong style="color:#0369a1;">- $ ${formatArs(st.pagado)}</strong></div>` : ''}
+            <div class="sum-row sum-row--final"><span>SALDO NETO PENDIENTE A PAGAR</span><span>$ ${formatArs(st.saldoPendiente)}</span></div>
+          </div>
+
+          <div class="firmas">
+            <div class="firma-line">Emisor / Administración (${escapeHtml(gd.usuario || 'ADMIN')})</div>
+            <div class="firma-line">Recibí Conforme · ${escapeHtml(gd.beneficiario || 'Beneficiario')}</div>
+          </div>
+        </div>
+        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 220); };<\/script>
+      </body>
+      </html>`);
+    w.document.close();
+  }
+
+  // =========================================================================
+  // MÓDULO DEDICADO: DEVENGAR GASTOS (#sec-fondos-devengar-gastos)
+  // =========================================================================
+  const DG_SEC_UI = {
+    bound: false,
+    benMatches: [],
+    benHighlight: -1,
+    selectedTerceroId: null,
+    openDebeRows: [],
+    selectedMovIds: new Set(),
+    manualCompSelection: false,
+    isSubmitting: false
+  };
+
+  function formatDgMoneyInputLive(el) {
+    if (!el) return;
+    const raw = String(el.value || '');
+    const caret = el.selectionStart ?? raw.length;
+    const leftRaw = raw.slice(0, caret);
+    const digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
+    let cleaned = raw.replace(/[^0-9,]/g, '');
+    const commaIdx = cleaned.indexOf(',');
+    let intPart = commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned;
+    const decPart = commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const formatted = decPart !== null ? `${formattedInt || '0'},${decPart}` : formattedInt;
+    el.value = formatted;
+    if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
+      let seen = 0;
+      let nextPos = formatted.length;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/[0-9,]/.test(formatted[i])) seen++;
+        if (seen >= digitsBeforeCaret) {
+          nextPos = i + 1;
+          break;
+        }
+      }
+      if (digitsBeforeCaret === 0) nextPos = 0;
+      try { el.setSelectionRange(nextPos, nextPos); } catch {}
+    }
+  }
+
+  function getTerceroOpenDebeRowsForDevengo(cid) {
+    const numId = Number(cid || 0);
+    if (!(numId > 0)) return [];
+    const movs = Array.isArray(STATE.movimientosPorCliente?.[String(numId)])
+      ? STATE.movimientosPorCliente[String(numId)]
+      : [];
+    const toIso = (raw) => {
+      const s = String(raw || '').trim();
+      const mAr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      return mAr ? `${mAr[3]}-${mAr[2]}-${mAr[1]}` : s;
+    };
+    const out = [];
+    movs.forEach((m) => {
+      if (!m || m.anulado || m.esCompensacion) return;
+      const isDebe = Number(m.dh) === 1 || Number(m.debe ?? m.d ?? 0) > 0.009;
+      if (!isDebe) return;
+      const orig = roundMoney(Number(m.debe ?? m.d ?? m.importe ?? m.imp ?? 0) || 0);
+      const canc = roundMoney(Number(m.cancelado ?? m.canc ?? 0) || 0);
+      const pend = m.pendiente !== undefined && m.pendiente !== null
+        ? roundMoney(Math.max(0, Number(m.pendiente) || 0))
+        : (m.pend !== undefined && m.pend !== null
+          ? roundMoney(Math.max(0, Number(m.pend) || 0))
+          : roundMoney(Math.max(0, orig - canc)));
+      if (pend <= 0.009) return;
+      const rawFecha = String(m.fi || m.fecha || m.f || '');
+      const fechaAr = rawFecha.includes('/') ? rawFecha : formatIsoDateToAr(rawFecha);
+      const compLabel = String(m.comprobante || `${m.tca || ''} ${m.l || ''} ${m.n || ''}`).trim() || String(m.tipoComp || m.tcn || 'COMPROBANTE');
+      out.push({
+        movId: Number(m.id || 0),
+        fechaIso: toIso(rawFecha),
+        fechaAr,
+        comprobante: compLabel,
+        obs: String(m.obs || '').trim(),
+        importeOriginal: orig,
+        canceladoPrev: canc,
+        saldoPendiente: pend
+      });
+    });
+    return out.sort((a, b) => {
+      if (a.fechaIso !== b.fechaIso) return a.fechaIso.localeCompare(b.fechaIso);
+      return a.movId - b.movId;
+    });
+  }
+
+  function computeDgSecImputationPlan() {
+    const monto = roundMoney(Math.max(0, parseFondosMoney(document.getElementById('dg-sec-importe')?.value || 0)));
+    const autoComp = Boolean(document.getElementById('dg-sec-auto-compensar')?.checked);
+    const openRows = Array.isArray(DG_SEC_UI.openDebeRows) ? DG_SEC_UI.openDebeRows : [];
+    let rem = autoComp ? monto : 0;
+    let totalImputado = 0;
+    const plan = openRows.map((row) => {
+      const checked = autoComp && (DG_SEC_UI.manualCompSelection ? DG_SEC_UI.selectedMovIds.has(row.movId) : true);
+      let aplica = 0;
+      if (checked && rem > 0.009) {
+        aplica = roundMoney(Math.min(row.saldoPendiente, rem));
+        rem = roundMoney(rem - aplica);
+        totalImputado = roundMoney(totalImputado + aplica);
+      }
+      return {
+        ...row,
+        checked,
+        aplica,
+        saldoPosterior: roundMoney(Math.max(0, row.saldoPendiente - aplica))
+      };
+    });
+    return {
+      monto,
+      autoComp,
+      totalImputado,
+      saldoPendiente: roundMoney(Math.max(0, monto - totalImputado)),
+      plan
+    };
+  }
+
+  function renderDgSecCtaCtePanel() {
+    const panel = document.getElementById('dg-sec-ctacte-panel');
+    const titleEl = document.getElementById('dg-sec-ctacte-title');
+    const chkWrap = document.getElementById('dg-sec-auto-comp-wrap');
+    const kpisEl = document.getElementById('dg-sec-comp-kpis');
+    const tblWrap = document.getElementById('dg-sec-ctacte-table-wrap');
+    const tbody = document.getElementById('dg-sec-ctacte-tbody');
+    if (!panel || !titleEl) return;
+
+    const benVal = String(document.getElementById('dg-sec-beneficiario')?.value || '').trim();
+    const matched = benVal ? findTerceroForOpBeneficiario(benVal, DG_SEC_UI.selectedTerceroId) : null;
+    if (!matched) {
+      DG_SEC_UI.selectedTerceroId = null;
+      DG_SEC_UI.openDebeRows = [];
+      DG_SEC_UI.selectedMovIds.clear();
+      DG_SEC_UI.manualCompSelection = false;
+      panel.hidden = true;
+      return;
+    }
+
+    DG_SEC_UI.selectedTerceroId = Number(matched.id);
+    const openRows = getTerceroOpenDebeRowsForDevengo(matched.id);
+    DG_SEC_UI.openDebeRows = openRows;
+    if (!DG_SEC_UI.manualCompSelection) {
+      DG_SEC_UI.selectedMovIds = new Set(openRows.map((r) => r.movId));
+    }
+
+    const { monto, autoComp, totalImputado, saldoPendiente, plan } = computeDgSecImputationPlan();
+    panel.hidden = false;
+    titleEl.textContent = `Cta. Cte.: #${matched.codigo || matched.id} · ${matched.nombre}`;
+
+    if (openRows.length === 0) {
+      if (chkWrap) chkWrap.hidden = true;
+      if (tblWrap) tblWrap.hidden = true;
+      if (kpisEl) {
+        kpisEl.innerHTML = `<span style="color:var(--text-secondary);">Sin comprobantes pendientes en DEBE · Queda pendiente a pagar: $ ${formatArs(monto)}</span>`;
+      }
+      return;
+    }
+
+    if (chkWrap) chkWrap.hidden = false;
+    if (tblWrap) tblWrap.hidden = !autoComp;
+    if (kpisEl) {
+      kpisEl.innerHTML = `
+        <span>Devengado: $ ${formatArs(monto)}</span>
+        <span style="color:#15803d;">Imputado: $ ${formatArs(totalImputado)}</span>
+        <span style="color:${saldoPendiente > 0.01 ? 'var(--red-danger)' : '#15803d'};">Saldo a Pagar: $ ${formatArs(saldoPendiente)}</span>
+      `;
+    }
+
+    if (tbody) {
+      tbody.innerHTML = plan
+        .map(
+          (r) => `<tr style="${r.aplica > 0.009 ? 'background:rgba(21,128,61,0.07);' : ''}">
+            <td style="text-align:center;">
+              <input type="checkbox" data-dg-sec-comp-chk="${r.movId}" ${r.checked ? 'checked' : ''} style="width:16px; height:16px; cursor:pointer;">
+            </td>
+            <td style="white-space:nowrap;">${escapeHtml(r.fechaAr || r.fechaIso)}</td>
+            <td>
+              <div class="price-cell-stack">
+                <strong>${escapeHtml(r.comprobante)}</strong>
+                ${r.obs ? `<span class="price-neto-val">${escapeHtml(r.obs)}</span>` : ''}
+              </div>
+            </td>
+            <td class="num-col">$ ${formatArs(r.importeOriginal)}</td>
+            <td class="num-col" style="font-weight:700; color:var(--red-danger);">$ ${formatArs(r.saldoPendiente)}</td>
+            <td class="num-col" style="font-weight:800; color:#15803d;">${r.aplica > 0.009 ? `$ ${formatArs(r.aplica)}` : '—'}</td>
+          </tr>`
+        )
+        .join('');
+    }
+  }
+
+  function renderDgSecBeneficiarioSuggestions(forceOpen = false) {
+    const benInp = document.getElementById('dg-sec-beneficiario');
+    const benSug = document.getElementById('dg-sec-beneficiario-suggestions');
+    if (!benInp || !benSug) return;
+
+    const q = normalizeOpSearchText(benInp.value || '');
+    if (!q && !forceOpen) {
+      benSug.hidden = true;
+      DG_SEC_UI.benMatches = [];
+      DG_SEC_UI.benHighlight = -1;
+      return;
+    }
+
+    const candidates = buildOpGastoBeneficiarioCandidates();
+    const matches = (q ? candidates.filter((c) => c.searchHay.includes(q)) : candidates).slice(0, 20);
+    DG_SEC_UI.benMatches = matches;
+    DG_SEC_UI.benHighlight = matches.length > 0 ? 0 : -1;
+
+    if (matches.length === 0) {
+      benSug.hidden = true;
+      return;
+    }
+
+    benSug.innerHTML = matches
+      .map(
+        (c, idx) => `<div class="pos-autocomplete-item${idx === 0 ? ' is-highlighted' : ''}" data-dg-sec-ben-idx="${idx}">
+          <div class="pos-autocomplete-item-row">
+            <strong>${escapeHtml(c.nombre)}</strong>
+            <span class="pos-autocomplete-role ${escapeHtml(c.roleClass)}">${escapeHtml(c.role)}</span>
+          </div>
+          ${c.meta ? `<span style="font-size:0.76rem; color:var(--text-secondary);">${escapeHtml(c.meta)}</span>` : ''}
+        </div>`
+      )
+      .join('');
+    benSug.hidden = false;
+  }
+
+  function renderDevengarGastosHistorialTable() {
+    const tbody = document.getElementById('dg-sec-historial-tbody');
+    const nextBadge = document.getElementById('dg-sec-next-nro-badge');
+    if (nextBadge) nextBadge.textContent = `Próximo: ${getNextGastoDevengadoNumber()}`;
+    if (!tbody) return;
+
+    const fEst = String(document.getElementById('dg-hist-filter-estado')?.value || 'TODOS').trim().toUpperCase();
+    const fPer = String(document.getElementById('dg-hist-filter-periodo')?.value || '').trim();
+    const fQ = String(document.getElementById('dg-hist-filter-q')?.value || '').trim().toUpperCase();
+
+    const list = (Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : [])
+      .filter((g) => g && !g.anulado)
+      .slice()
+      .sort((a, b) => {
+        const ta = Date.parse(a?.createdAt || a?.fechaIso || '') || 0;
+        const tb = Date.parse(b?.createdAt || b?.fechaIso || '') || 0;
+        if (tb !== ta) return tb - ta;
+        return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'es');
+      });
+
+    const filtered = list.filter((g) => {
+      const st = computeGastoDevengadoStatus(g);
+      if (fEst !== 'TODOS' && st.estado !== fEst) return false;
+      if (fPer && String(g.periodoImputado || '') !== fPer) return false;
+      if (fQ) {
+        const hay = `${g.numero || ''} ${g.categoriaNombre || ''} ${g.beneficiario || ''} ${g.comprobanteRef || ''} ${g.observacion || ''}`.toUpperCase();
+        if (!hay.includes(fQ)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="table-loading-cell">No hay gastos devengados para el filtro seleccionado.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .slice(0, 120)
+      .map((g) => {
+        const st = computeGastoDevengadoStatus(g);
+        const estBadge =
+          st.estado === 'PENDIENTE'
+            ? '<span class="badge" style="background:#fee2e2;color:#b91c1c;">Pendiente</span>'
+            : st.estado === 'PARCIAL'
+              ? '<span class="badge" style="background:#fef3c7;color:#92400e;">Parcial</span>'
+              : st.estado === 'COMPENSADO'
+                ? '<span class="badge" style="background:#e0f2fe;color:#0369a1;">Compensado</span>'
+                : '<span class="badge" style="background:#dcfce7;color:#166534;">Pagado</span>';
+        const canPay = st.saldoPendiente > 0.01;
+        return `<tr>
+          <td style="white-space:nowrap;">${escapeHtml(g.fechaHora || formatIsoDateToAr(g.fechaIso) || '—')}</td>
+          <td><span class="art-code-pill">${escapeHtml(g.numero || 'GD')}</span></td>
+          <td><span class="badge badge--gold">${escapeHtml(formatPeriodoImputadoLabel(g.periodoImputado))}</span></td>
+          <td><strong>${escapeHtml(g.categoriaNombre || 'GASTO')}</strong></td>
+          <td>${escapeHtml(g.beneficiario || '—')}</td>
+          <td>${estBadge}</td>
+          <td class="num-col" style="font-weight:800;">$ ${formatArs(st.importe)}</td>
+          <td class="num-col" style="color:#15803d; font-weight:700;">$ ${formatArs(st.cancelado)}</td>
+          <td class="num-col" style="font-weight:800; color:${canPay ? 'var(--red-danger)' : '#15803d'};">$ ${formatArs(st.saldoPendiente)}</td>
+          <td>
+            <div style="display:grid; grid-template-columns:${canPay ? '1fr 1fr 1fr' : '1fr 1fr'}; gap:0.35rem;">
+              <button type="button" class="btn-secondary btn-sm" data-dg-print="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Recibo</button>
+              ${canPay ? `<button type="button" class="btn-primary btn-sm" data-dg-pay="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Pagar</button>` : ''}
+              <button type="button" class="btn-secondary btn-sm" data-dg-edit="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Editar</button>
+            </div>
+          </td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function renderDevengarGastosSectionView() {
+    const catSel = document.getElementById('dg-sec-categoria');
+    if (catSel) {
+      const cats = (FONDOS_STATE.categoriasGastos || []).filter((c) => c && c.activa !== false);
+      const prev = catSel.value;
+      catSel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
+      if (prev && cats.some((c) => c.id === prev)) catSel.value = prev;
+    }
+    renderDgSecCtaCtePanel();
+    renderDevengarGastosHistorialTable();
+  }
+  window.renderDevengarGastosSectionView = renderDevengarGastosSectionView;
+
+  window.initOrRefreshFondosDevengarGastosSection = function () {
+    loadFondosLocalState();
+    loadOpAsistenciaEmployeesOnce();
+    if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
+      loadClientesDatabase();
+    }
+
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const mesSel = document.getElementById('dg-sec-mes');
+    const anioSel = document.getElementById('dg-sec-anio');
+    const fechaInp = document.getElementById('dg-sec-fecha');
+    if (mesSel && !mesSel.dataset.initialized) {
+      mesSel.value = curMonth;
+      mesSel.dataset.initialized = '1';
+    }
+    if (anioSel && !anioSel.dataset.initialized) {
+      const opts = [];
+      for (let y = curYear - 3; y <= curYear + 2; y++) opts.push(`<option value="${y}">${y}</option>`);
+      anioSel.innerHTML = opts.join('');
+      anioSel.value = String(curYear);
+      anioSel.dataset.initialized = '1';
+    }
+    if (fechaInp && !fechaInp.value) fechaInp.value = getTodayIsoLocal();
+
+    renderDevengarGastosSectionView();
+    if (typeof syncFondosFromServer === 'function') {
+      syncFondosFromServer(true).then(() => renderDevengarGastosSectionView());
+    }
+
+    if (!DG_SEC_UI.bound) {
+      DG_SEC_UI.bound = true;
+
+      document.getElementById('btn-dg-sec-open-abm')?.addEventListener('click', () => {
+        if (typeof window.openAbmGastosDialog === 'function') window.openAbmGastosDialog();
+      });
+
+      const impInp = document.getElementById('dg-sec-importe');
+      impInp?.addEventListener('input', () => {
+        formatDgMoneyInputLive(impInp);
+        renderDgSecCtaCtePanel();
+      });
+
+      document.getElementById('dg-sec-auto-compensar')?.addEventListener('change', renderDgSecCtaCtePanel);
+
+      document.getElementById('dg-sec-ctacte-tbody')?.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-dg-sec-comp-chk]');
+        if (!chk) return;
+        const movId = Number(chk.getAttribute('data-dg-sec-comp-chk') || 0);
+        if (!(movId > 0)) return;
+        DG_SEC_UI.manualCompSelection = true;
+        if (chk.checked) DG_SEC_UI.selectedMovIds.add(movId);
+        else DG_SEC_UI.selectedMovIds.delete(movId);
+        renderDgSecCtaCtePanel();
+      });
+
+      const benInp = document.getElementById('dg-sec-beneficiario');
+      const benSug = document.getElementById('dg-sec-beneficiario-suggestions');
+      const pickDgSecBenByIdx = async (idx) => {
+        const picked = (DG_SEC_UI.benMatches || [])[idx];
+        if (!picked || !benInp) return;
+        benInp.value = picked.nombre;
+        DG_SEC_UI.selectedTerceroId = picked.clientId ? Number(picked.clientId) : null;
+        DG_SEC_UI.manualCompSelection = false;
+        if (benSug) benSug.hidden = true;
+        if (DG_SEC_UI.selectedTerceroId) {
+          try {
+            const r = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(DG_SEC_UI.selectedTerceroId)}&_t=${Date.now()}`, { cache: 'no-store' });
+            if (r.ok) {
+              const j = await r.json();
+              if (Array.isArray(j.movimientos)) {
+                STATE.movimientosPorCliente[String(DG_SEC_UI.selectedTerceroId)] = j.movimientos.map(normalizeMovimientoRecord);
+              }
+            }
+          } catch {}
+        }
+        renderDgSecCtaCtePanel();
+      };
+
+      benInp?.addEventListener('focus', () => renderDgSecBeneficiarioSuggestions(true));
+      benInp?.addEventListener('input', () => {
+        DG_SEC_UI.selectedTerceroId = null;
+        DG_SEC_UI.manualCompSelection = false;
+        renderDgSecBeneficiarioSuggestions(true);
+        renderDgSecCtaCtePanel();
+      });
+      benInp?.addEventListener('keydown', (e) => {
+        if (!benSug || benSug.hidden) return;
+        const matches = DG_SEC_UI.benMatches || [];
+        if (matches.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          DG_SEC_UI.benHighlight = ((DG_SEC_UI.benHighlight ?? -1) + 1) % matches.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          DG_SEC_UI.benHighlight = ((DG_SEC_UI.benHighlight ?? 0) - 1 + matches.length) % matches.length;
+        } else if (e.key === 'Enter') {
+          const idx = DG_SEC_UI.benHighlight ?? -1;
+          if (idx >= 0 && idx < matches.length) {
+            e.preventDefault();
+            pickDgSecBenByIdx(idx);
+          }
+          return;
+        } else if (e.key === 'Escape') {
+          benSug.hidden = true;
+          return;
+        } else {
+          return;
+        }
+        benSug.querySelectorAll('[data-dg-sec-ben-idx]').forEach((el, i) => el.classList.toggle('is-highlighted', i === DG_SEC_UI.benHighlight));
+      });
+      const handleDgSecBenPick = (e) => {
+        const item = e.target.closest('[data-dg-sec-ben-idx]');
+        if (!item) return;
+        e.preventDefault();
+        pickDgSecBenByIdx(Number(item.getAttribute('data-dg-sec-ben-idx')));
+      };
+      benSug?.addEventListener('mousedown', handleDgSecBenPick);
+      benSug?.addEventListener('click', handleDgSecBenPick);
+      document.addEventListener('click', (e) => {
+        if (benSug && !benSug.hidden && e.target !== benInp && !benSug.contains(e.target)) {
+          benSug.hidden = true;
+        }
+      });
+
+      document.getElementById('dg-sec-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (DG_SEC_UI.isSubmitting) return;
+
+        const catId = String(document.getElementById('dg-sec-categoria')?.value || '').trim();
+        const catObj = (FONDOS_STATE.categoriasGastos || []).find((c) => c && c.id === catId);
+        if (!catObj) {
+          await showBrandAlertDialog('Seleccioná el rubro o categoría del gasto.');
+          return;
+        }
+        const monto = roundMoney(Math.max(0, parseFondosMoney(document.getElementById('dg-sec-importe')?.value || 0)));
+        if (!(monto > 0)) {
+          await showBrandAlertDialog('Ingresá un importe válido mayor a $ 0,00.');
+          document.getElementById('dg-sec-importe')?.focus();
+          return;
+        }
+
+        const mesVal = String(document.getElementById('dg-sec-mes')?.value || '').padStart(2, '0');
+        const anioVal = String(document.getElementById('dg-sec-anio')?.value || new Date().getFullYear());
+        const periodoImputado = `${anioVal}-${mesVal}`;
+        const fechaIso = String(document.getElementById('dg-sec-fecha')?.value || getTodayIsoLocal());
+        const beneficiario = String(document.getElementById('dg-sec-beneficiario')?.value || '').trim().toUpperCase();
+        const comprobanteRef = String(document.getElementById('dg-sec-comp-ref')?.value || '').trim().toUpperCase();
+        const obsUser = String(document.getElementById('dg-sec-obs')?.value || '').trim().toUpperCase();
+
+        const { autoComp, plan } = computeDgSecImputationPlan();
+        const plannedApplied = autoComp ? plan.filter((r) => r.aplica > 0.009) : [];
+        const ctaImputaciones = plannedApplied.map((r) => ({ movId: r.movId, amount: r.aplica }));
+        let imputacionesDetalle = plannedApplied.map((r) => ({
+          movId: r.movId,
+          fecha: r.fechaAr || r.fechaIso,
+          comprobante: r.comprobante,
+          importeOriginal: r.importeOriginal,
+          importeAplicado: r.aplica,
+          saldoPosterior: r.saldoPosterior
+        }));
+
+        const saveBtn = document.getElementById('btn-dg-sec-submit');
+        DG_SEC_UI.isSubmitting = true;
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Guardando...';
+        }
+
+        try {
+          await loadClientesDatabase();
+          const matchedTercero = findTerceroForOpBeneficiario(beneficiario, DG_SEC_UI.selectedTerceroId);
+          const numeroGd = getNextGastoDevengadoNumber();
+          const now = new Date();
+          const fParts = fechaIso.split('-');
+          const fechaAr = fParts.length === 3 ? `${fParts[2]}/${fParts[1]}/${fParts[0]}` : fechaIso;
+          const fechaHora = `${fechaAr} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR';
+          const periodoLabel = formatPeriodoImputadoLabel(periodoImputado).toUpperCase();
+          const conceptoFinal = `GASTO DEVENGADO: ${catObj.nombre} (IMPUTADO: ${periodoLabel})${comprobanteRef ? ` · REF: ${comprobanteRef}` : ''}${obsUser ? ` · ${obsUser}` : ''}`;
+
+          let savedCtaMov = null;
+          let montoCompensado = 0;
+          if (matchedTercero) {
+            savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
+              terceroObj: matchedTercero,
+              fechaIso,
+              tipoComp: `GASTO DEVENGADO · ${catObj.nombre}`,
+              numeroComp: numeroGd,
+              dh: -1,
+              importe: monto,
+              obs: conceptoFinal,
+              origen: 'COMPRA',
+              imputaciones: ctaImputaciones,
+              tcaOverride: 'GD',
+              autoCompensarDebe: autoComp,
+              strictImputaciones: Boolean(autoComp && DG_SEC_UI.manualCompSelection)
+            });
+            if (savedCtaMov) {
+              montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
+              if (Array.isArray(savedCtaMov.imputacionesAplicadas) && savedCtaMov.imputacionesAplicadas.length > 0) {
+                const planById = new Map(plannedApplied.map((r) => [Number(r.movId), r]));
+                imputacionesDetalle = savedCtaMov.imputacionesAplicadas.map((srvIt) => {
+                  const pRow = planById.get(Number(srvIt.movId));
+                  const orig = pRow ? pRow.importeOriginal : roundMoney(srvIt.amount || 0);
+                  const apl = roundMoney(srvIt.amount || 0);
+                  const post = pRow ? roundMoney(Math.max(0, pRow.saldoPendiente - apl)) : 0;
+                  return {
+                    movId: Number(srvIt.movId || 0),
+                    fecha: String(srvIt.fecha || pRow?.fechaAr || ''),
+                    comprobante: String(srvIt.comp || pRow?.comprobante || ''),
+                    importeOriginal: orig,
+                    importeAplicado: apl,
+                    saldoPosterior: post
+                  };
+                });
+              } else if (!autoComp) {
+                imputacionesDetalle = [];
+              }
+            }
+          } else {
+            imputacionesDetalle = [];
+          }
+
+          const gdRecord = {
+            id: `GD-${Date.now()}`,
+            numero: numeroGd,
+            fechaIso,
+            fechaHora,
+            periodoImputado,
+            categoriaId: catObj.id,
+            categoriaNombre: catObj.nombre,
+            beneficiario: beneficiario || (matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : ''),
+            proveedorId: matchedTercero ? Number(matchedTercero.id) : 0,
+            proveedorNombre: matchedTercero ? String(matchedTercero.nombre || '').toUpperCase() : '',
+            proveedorDoc: matchedTercero ? String(matchedTercero.nroDoc || matchedTercero.cuit || '') : '',
+            comprobanteRef,
+            observacion: obsUser,
+            concepto: conceptoFinal,
+            importe: monto,
+            montoCompensado,
+            montoPagado: 0,
+            imputacionesDetalle,
+            pagosVinculados: [],
+            ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
+            usuario,
+            createdAt: now.toISOString()
+          };
+
+          if (!Array.isArray(FONDOS_STATE.gastosDevengados)) FONDOS_STATE.gastosDevengados = [];
+          FONDOS_STATE.gastosDevengados.unshift(gdRecord);
+
+          const srvRes = await saveFondosState(true);
+          if (srvRes && srvRes.ok === false) {
+            await showBrandAlertDialog(`Error al guardar el gasto devengado en el servidor: ${srvRes.error || 'Error de red'}`);
+            return;
+          }
+
+          // Limpiar formulario
+          DG_SEC_UI.selectedTerceroId = null;
+          DG_SEC_UI.openDebeRows = [];
+          DG_SEC_UI.selectedMovIds.clear();
+          DG_SEC_UI.manualCompSelection = false;
+          ['dg-sec-beneficiario', 'dg-sec-comp-ref', 'dg-sec-importe', 'dg-sec-obs'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+
+          renderDevengarGastosSectionView();
+          renderOpGastosDevengadosPendientesTable();
+          updateOrdenPagoGastoLiveKpis();
+          renderAbmGastosTable();
+          if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
+
+          printGastoDevengadoVoucher(gdRecord);
+        } finally {
+          DG_SEC_UI.isSubmitting = false;
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Devengar e Imprimir Recibo';
+          }
+        }
+      });
+
+      ['dg-hist-filter-estado', 'dg-hist-filter-periodo'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', renderDevengarGastosHistorialTable);
+      });
+      document.getElementById('dg-hist-filter-q')?.addEventListener('input', renderDevengarGastosHistorialTable);
+
+      document.getElementById('dg-sec-historial-tbody')?.addEventListener('click', (e) => {
+        const printBtn = e.target.closest('[data-dg-print]');
+        if (printBtn) {
+          const id = printBtn.getAttribute('data-dg-print');
+          const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && g.id === id);
+          if (gd) printGastoDevengadoVoucher(gd);
+          return;
+        }
+        const payBtn = e.target.closest('[data-dg-pay]');
+        if (payBtn) {
+          payGastoDevengadoInOrdenPago(payBtn.getAttribute('data-dg-pay'));
+          return;
+        }
+        const editBtn = e.target.closest('[data-dg-edit]');
+        if (editBtn) {
+          openResumenGastoEditDialog(editBtn.getAttribute('data-dg-edit'), 'gasto_devengado');
+        }
+      });
+    }
+  };
+
   function payGastoDevengadoInOrdenPago(gdId) {
     const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && String(g.id) === String(gdId));
     if (!gd) return;
@@ -68649,6 +69474,10 @@ function initApp() {
     if (typeof window.renderResumenGastosView === 'function') {
       const rgSec = document.getElementById('sec-fondos-resumen-gastos');
       if (rgSec && !rgSec.hidden) window.renderResumenGastosView();
+    }
+    if (typeof window.renderDevengarGastosSectionView === 'function') {
+      const dgSec = document.getElementById('sec-fondos-devengar-gastos');
+      if (dgSec && !dgSec.hidden) window.renderDevengarGastosSectionView();
     }
   }
 
@@ -70234,13 +71063,7 @@ function initApp() {
       });
 
       document.getElementById('btn-op-devengar-gasto')?.addEventListener('click', () => {
-        window.openDevengarGastoDialog({
-          categoriaId: document.getElementById('op-gasto-categoria-select')?.value || '',
-          mes: document.getElementById('op-gasto-mes-select')?.value || '',
-          anio: document.getElementById('op-gasto-anio-select')?.value || '',
-          beneficiario: document.getElementById('op-gasto-beneficiario')?.value || '',
-          terceroId: ORDEN_PAGO_UI.selectedGastoTerceroId || null
-        });
+        switchSection('sec-fondos-devengar-gastos');
       });
 
       document.getElementById('op-gasto-beneficiario')?.addEventListener('input', () => {
@@ -70951,12 +71774,19 @@ function initApp() {
             if (g.observacion) refObsParts.push(g.observacion);
             const refObsStr = refObsParts.join(' · ') || '—';
             const canPayGd = isDevengado && roundMoney(g.saldoPendiente || 0) > 0.01;
-            const canPrint = g.source === 'orden_pago';
-            const secondBtnHtml = canPayGd
-              ? `<button type="button" class="btn-primary btn-sm" data-rg-pay-gd="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Pagar</button>`
-              : canPrint
-                ? `<button type="button" class="btn-secondary btn-sm" data-rg-print="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Imprimir</button>`
-                : '';
+            const canPrintOp = g.source === 'orden_pago';
+            const actionBtns = [
+              `<button type="button" class="btn-secondary btn-sm" data-rg-edit="${escapeHtml(g.id)}" data-rg-source="${escapeHtml(g.source)}" style="width:100%; height:34px; justify-content:center;">Editar</button>`
+            ];
+            if (isDevengado) {
+              actionBtns.push(`<button type="button" class="btn-secondary btn-sm" data-rg-print-gd="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Recibo</button>`);
+              if (canPayGd) {
+                actionBtns.push(`<button type="button" class="btn-primary btn-sm" data-rg-pay-gd="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Pagar</button>`);
+              }
+            } else if (canPrintOp) {
+              actionBtns.push(`<button type="button" class="btn-secondary btn-sm" data-rg-print="${escapeHtml(g.id)}" style="width:100%; height:34px; justify-content:center;">Imprimir</button>`);
+            }
+            const colsCss = actionBtns.length === 3 ? '1fr 1fr 1fr' : actionBtns.length === 2 ? '1fr 1fr' : '1fr';
             return `<tr>
               <td><span class="badge badge--gold">${escapeHtml(perLbl)}</span></td>
               <td style="white-space:nowrap;">${escapeHtml(g.fechaPago || '—')}</td>
@@ -70966,10 +71796,9 @@ function initApp() {
               <td>${estadoHtml}</td>
               <td style="font-size:0.82rem; color:var(--text-secondary); max-width:240px;">${escapeHtml(refObsStr)}</td>
               <td class="num-col" style="font-weight:800; white-space:nowrap;">$ ${formatArs(g.importe || 0)}</td>
-              <td style="width:196px;">
-                <div style="display:grid; grid-template-columns:${secondBtnHtml ? '1fr 1fr' : '1fr'}; gap:0.4rem;">
-                  <button type="button" class="btn-secondary btn-sm" data-rg-edit="${escapeHtml(g.id)}" data-rg-source="${escapeHtml(g.source)}" style="width:100%; height:34px; justify-content:center;">Editar</button>
-                  ${secondBtnHtml}
+              <td style="width:${actionBtns.length === 3 ? '230px' : '196px'};">
+                <div style="display:grid; grid-template-columns:${colsCss}; gap:0.35rem;">
+                  ${actionBtns.join('')}
                 </div>
               </td>
             </tr>`;
@@ -71245,21 +72074,18 @@ function initApp() {
         switchSection('sec-fondos-orden-pago');
         applyOrdenPagoModeSwitch('GASTO');
       });
-      document.getElementById('btn-rg-devengar-gasto')?.addEventListener('click', () => {
-        const mesSel = document.getElementById('rg-filter-mes')?.value;
-        const anioSel = document.getElementById('rg-filter-anio')?.value;
-        const catSel = document.getElementById('rg-filter-categoria')?.value;
-        window.openDevengarGastoDialog({
-          mes: mesSel && mesSel !== 'ALL' ? mesSel : '',
-          anio: anioSel && anioSel !== 'ALL' ? anioSel : '',
-          categoriaId: catSel && catSel !== 'ALL' ? catSel : ''
-        });
-      });
 
       document.getElementById('rg-gastos-tbody')?.addEventListener('click', (e) => {
         const payBtn = e.target.closest('[data-rg-pay-gd]');
         if (payBtn) {
           payGastoDevengadoInOrdenPago(payBtn.getAttribute('data-rg-pay-gd'));
+          return;
+        }
+        const printGdBtn = e.target.closest('[data-rg-print-gd]');
+        if (printGdBtn) {
+          const id = printGdBtn.getAttribute('data-rg-print-gd');
+          const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && g.id === id);
+          if (gd) printGastoDevengadoVoucher(gd);
           return;
         }
         const editBtn = e.target.closest('[data-rg-edit]');
@@ -71576,6 +72402,8 @@ function initApp() {
           if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
           if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
           if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+          renderOpGastosDevengadosPendientesTable();
+          renderDevengarGastosSectionView();
           renderResumenGastosView();
         } finally {
           if (saveBtn) {
@@ -71673,6 +72501,8 @@ function initApp() {
         if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
         if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
         if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+        if (typeof renderOpGastosDevengadosPendientesTable === 'function') renderOpGastosDevengadosPendientesTable();
+        if (typeof renderDevengarGastosSectionView === 'function') renderDevengarGastosSectionView();
         renderResumenGastosView();
       });
 
@@ -71884,7 +72714,7 @@ function initApp() {
     );
   }
 
-  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, tcaOverride = '', autoCompensarDebe = false, silentAlert = false }) {
+  async function imputarMovimientoEnCuentaCorrienteTercero({ terceroObj, fechaIso, tipoComp, numeroComp, dh, importe, obs, origen, imputaciones, tcaOverride = '', autoCompensarDebe = false, strictImputaciones = false, silentAlert = false }) {
     if (!terceroObj || !(importe > 0)) return null;
     await loadClientesDatabase();
     const cid = Number(terceroObj.id);
@@ -71924,6 +72754,7 @@ function initApp() {
       clienteId: cid,
       esProveedor: Boolean(cli.esProveedor),
       autoCompensarDebe: Boolean(autoCompensarDebe),
+      strictImputaciones: Boolean(strictImputaciones),
       movement: {
         cId: cid,
         imp: monto,
@@ -71939,6 +72770,7 @@ function initApp() {
         obs: obs || '',
         origen: origenVal,
         autoCompensarDebe: Boolean(autoCompensarDebe),
+        strictImputaciones: Boolean(strictImputaciones),
         imputaciones: imputacionesPayload
       }
     });
