@@ -26690,7 +26690,7 @@ function initApp() {
 
     const btnDone = document.getElementById('btn-done-pos-ticket');
     if (btnDone) {
-      btnDone.textContent = goToNextSaleOnClose ? '✅ Cerrar y Nueva Venta (Esc)' : '✕ Cerrar Vista (Esc)';
+      btnDone.textContent = goToNextSaleOnClose ? '✅ Nueva Venta (Esc)' : '✕ Cerrar Vista (Esc)';
     }
     const btnEditPago = document.getElementById('btn-edit-pago-from-ticket');
     if (btnEditPago) {
