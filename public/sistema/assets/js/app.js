@@ -20541,7 +20541,7 @@ function initApp() {
   }
 
   function applyReciboCajaAmountFifo(rawAmount) {
-    const amount = round2(Math.max(0, Number(rawAmount) || 0));
+    const amount = round2(Math.max(0, parsePeMoney(rawAmount) || 0));
     let remaining = amount;
 
     // Recorrer del comprobante más viejo (índice 0) al más nuevo
@@ -20592,7 +20592,7 @@ function initApp() {
     }
 
     if (!preserveAmountInput && montoInp) {
-      montoInp.value = effectiveCobrar > 0 ? effectiveCobrar.toFixed(2) : '';
+      montoInp.value = effectiveCobrar > 0 ? formatPeMoneyValue(effectiveCobrar) : '';
     }
 
     if (chkMaster) {
@@ -21191,9 +21191,16 @@ function initApp() {
       btnSelNone?.addEventListener('click', () => toggleAllVouchers(false));
       chkMaster?.addEventListener('change', () => toggleAllVouchers(chkMaster.checked));
 
-      // Al escribir el monto, automáticamente elige los comprobantes más viejos a los más nuevos (FIFO)
+      // Al escribir el monto, formatea en vivo con puntos de miles y elige comprobantes FIFO
       montoInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(montoInp);
         applyReciboCajaAmountFifo(montoInp.value);
+      });
+      montoInp?.addEventListener('blur', () => {
+        if (String(montoInp.value || '').trim()) {
+          const parsed = parsePeMoney(montoInp.value);
+          montoInp.value = parsed > 0 ? formatPeMoneyValue(parsed) : '';
+        }
       });
 
       medioSel?.addEventListener('change', () => {
@@ -21237,7 +21244,7 @@ function initApp() {
           btn.textContent = b.label === 'Exacto' ? `Exacto ($ ${formatArs(v)})` : `$ ${formatArs(v)}`;
           btn.addEventListener('click', () => {
             if (reciboEntregaInp) {
-              reciboEntregaInp.value = String(v.toFixed(2));
+              reciboEntregaInp.value = formatPeMoneyValue(v);
               refreshReciboPreviewPaymentUI();
               reciboEntregaInp.focus();
             }
@@ -21291,7 +21298,7 @@ function initApp() {
           updateTransferenciaSummaryBox(bancoSum, selectedCuenta, total);
         }
 
-        const enteredCash = round2(Math.max(0, Number(reciboEntregaInp?.value) || 0));
+        const enteredCash = round2(Math.max(0, parsePeMoney(reciboEntregaInp?.value) || 0));
 
         if (method === 'efectivo') {
           if (entregaLabel) entregaLabel.textContent = 'Efectivo recibido del cliente ($)';
@@ -21429,11 +21436,11 @@ function initApp() {
         rad.addEventListener('change', () => {
           const total = round2(CAJA_RECIBO_STATE.pendingEmissionDraft?.monto || 0);
           if (rad.value === 'efectivo' && reciboEntregaInp) {
-            reciboEntregaInp.value = String(total.toFixed(2));
+            reciboEntregaInp.value = formatPeMoneyValue(total);
           } else if (rad.value === 'combinado' && reciboEntregaInp) {
-            const cur = round2(Number(reciboEntregaInp.value) || 0);
+            const cur = round2(parsePeMoney(reciboEntregaInp.value) || 0);
             if (cur <= 0 || cur >= total) {
-              reciboEntregaInp.value = String(round2(total / 2).toFixed(2));
+              reciboEntregaInp.value = formatPeMoneyValue(round2(total / 2));
             }
           }
           refreshReciboPreviewPaymentUI();
@@ -21444,7 +21451,16 @@ function initApp() {
         rad.addEventListener('change', refreshReciboPreviewPaymentUI);
       });
 
-      reciboEntregaInp?.addEventListener('input', refreshReciboPreviewPaymentUI);
+      reciboEntregaInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(reciboEntregaInp);
+        refreshReciboPreviewPaymentUI();
+      });
+      reciboEntregaInp?.addEventListener('blur', () => {
+        if (String(reciboEntregaInp.value || '').trim()) {
+          const parsed = parsePeMoney(reciboEntregaInp.value);
+          reciboEntregaInp.value = parsed > 0 ? formatPeMoneyValue(parsed) : '';
+        }
+      });
 
       document.querySelectorAll('[data-recibo-split-elec]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -21546,7 +21562,7 @@ function initApp() {
           return;
         }
 
-        const monto = round2(Number(montoInp?.value) || 0);
+        const monto = round2(parsePeMoney(montoInp?.value) || 0);
         if (monto <= 0) {
           if (alertEl) {
             alertEl.textContent = '⚠️ Ingresá un monto a cobrar mayor a $ 0,00 o tildá al menos un comprobante.';
@@ -21602,7 +21618,7 @@ function initApp() {
         if (combQrRad) combQrRad.checked = true;
         const reciboBancoSel = document.getElementById('recibo-pay-banco-select');
         if (reciboBancoSel) populateTransferenciaBankSelect(reciboBancoSel);
-        if (reciboEntregaInp) reciboEntregaInp.value = String(monto.toFixed(2));
+        if (reciboEntregaInp) reciboEntregaInp.value = formatPeMoneyValue(monto);
         renderReciboPreviewQuickBills(monto);
         refreshReciboPreviewPaymentUI();
 
@@ -21737,7 +21753,7 @@ function initApp() {
         const method = getReciboPreviewSelectedMethod();
         const posnet = getReciboPreviewSelectedPosnet();
         const combElec = getReciboPreviewSelectedCombElec();
-        const enteredCash = round2(Math.max(0, Number(reciboEntregaInp?.value) || 0));
+        const enteredCash = round2(Math.max(0, parsePeMoney(reciboEntregaInp?.value) || 0));
         const payAlertEl = document.getElementById('recibo-preview-pay-alert');
 
         if (method === 'combinado') {
