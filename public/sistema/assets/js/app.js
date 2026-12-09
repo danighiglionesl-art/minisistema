@@ -9444,14 +9444,17 @@ function renderActiveCtaCteModalContent() {
       }
     });
     compTopRow.appendChild(compPill);
+    const isGdOrOpRow = /GASTO\s+DEVENGADO|^GD\b|ORDEN\s+DE\s+PAGO|^OP\b/i.test(`${m.tipoComp || ''} ${m.comprobante || ''}`);
     const btnViewComp = document.createElement('button');
     btnViewComp.type = 'button';
     btnViewComp.className = 'btn-edit-row';
     applyCtaCteInlineBtnStyle(btnViewComp);
     btnViewComp.title = isCompensacionRow
       ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
-      : 'Visualizar e imprimir comprobante';
-    btnViewComp.textContent = isCompensacionRow ? '👁️ Ver Recibo' : '👁️ Ver';
+      : isGdOrOpRow
+        ? 'Visualizar e imprimir Recibo con detalle de conformación del pago'
+        : 'Visualizar e imprimir comprobante';
+    btnViewComp.textContent = isCompensacionRow || isGdOrOpRow ? '👁️ Ver Recibo' : '👁️ Ver';
     btnViewComp.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (typeof window.openViewComprobanteFromCtaCte === 'function') {
@@ -9461,6 +9464,21 @@ function renderActiveCtaCteModalContent() {
       }
     });
     compTopRow.appendChild(btnViewComp);
+    if (!isCompensacionRow && !isGdOrOpRow && m.origen === 'COMPRA' && Number(m.haber) > 0.009 && Number(m.cancelado) > 0.009) {
+      const btnRecPago = document.createElement('button');
+      btnRecPago.type = 'button';
+      btnRecPago.className = 'btn-edit-row';
+      applyCtaCteInlineBtnStyle(btnRecPago);
+      btnRecPago.title = 'Ver e imprimir Recibo con comprobantes que conforman el pago';
+      btnRecPago.textContent = '🧾 Recibo';
+      btnRecPago.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (typeof window.openViewComprobanteFromCtaCte === 'function') {
+          window.openViewComprobanteFromCtaCte(m, client, { forceRecibo: true });
+        }
+      });
+      compTopRow.appendChild(btnRecPago);
+    }
     if (!isCompensacionRow && m.origen !== 'COMPRA' && m.comprobante && /\d{4}-\d{8}/.test(m.comprobante)) {
       const btnEditMp = document.createElement('button');
       btnEditMp.type = 'button';
@@ -25872,7 +25890,319 @@ function initApp() {
     };
   }
 
+  function buildReciboConformacion78mmHtml(sale) {
+    const rc = sale.reciboConformacion || {};
+    const rows = Array.isArray(rc.rows) ? rc.rows : [];
+    const valores = Array.isArray(rc.valoresPago) ? rc.valoresPago : [];
+    const totals = rc.totals || {};
+    const brandTitle = ACTIVE_BRAND?.shortSuper || ACTIVE_BRAND?.fullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA';
+    const docTitle = String(rc.titulo || sale.tipoBase || 'RECIBO DE PAGO').toUpperCase();
+
+    const rowsHtml = rows.length > 0
+      ? rows
+          .map((r) => `
+            <div class="t78-item">
+              <div class="t78-item-desc">${escapeHtml(r.medioLabel || 'Comprobante')}${r.detalle ? ` · ${escapeHtml(r.detalle)}` : ''}</div>
+              <div class="t78-row">
+                <span>${escapeHtml(r.fecha || '')} · ${escapeHtml(r.comprobante || '—')}</span>
+                <span class="t78-bold">$ ${formatArs(r.montoAplicado || 0)}</span>
+              </div>
+            </div>
+          `)
+          .join('')
+      : `<div class="t78-center" style="font-size:10px; padding:4px 0;">Sin comprobantes imputados registrados.</div>`;
+
+    const valoresHtml = valores.length > 0
+      ? `
+        <div class="t78-divider"></div>
+        <div class="t78-bold" style="font-size:10.5px; margin-bottom:2px;">VALORES ABONADOS</div>
+        ${valores
+          .map((v) => `
+            <div class="t78-row">
+              <span>${escapeHtml(v.medioLabel || 'Efectivo')}${v.detalle ? ` (${escapeHtml(v.detalle)})` : ''}</span>
+              <span class="t78-bold">$ ${formatArs(v.monto || 0)}</span>
+            </div>
+          `)
+          .join('')}
+      `
+      : '';
+
+    const summaryLines = [];
+    if (Number(totals.totalComprobantesInternos || 0) > 0.009) {
+      summaryLines.push(`<div class="t78-row"><span>Comprobantes Internos:</span><span class="t78-bold">$ ${formatArs(totals.totalComprobantesInternos)}</span></div>`);
+    }
+    if (Number(totals.totalFacturas || 0) > 0.009) {
+      summaryLines.push(`<div class="t78-row"><span>Facturas:</span><span class="t78-bold">$ ${formatArs(totals.totalFacturas)}</span></div>`);
+    }
+    if (Number(totals.totalEfectivo || 0) > 0.009) {
+      summaryLines.push(`<div class="t78-row"><span>Efectivo:</span><span class="t78-bold">$ ${formatArs(totals.totalEfectivo)}</span></div>`);
+    }
+    if (Number(totals.totalTransferencia || 0) > 0.009) {
+      summaryLines.push(`<div class="t78-row"><span>Transferencia Bancaria:</span><span class="t78-bold">$ ${formatArs(totals.totalTransferencia)}</span></div>`);
+    }
+    if (Number(totals.totalOtros || 0) > 0.009) {
+      summaryLines.push(`<div class="t78-row"><span>Otros Comprobantes:</span><span class="t78-bold">$ ${formatArs(totals.totalOtros)}</span></div>`);
+    }
+
+    const totalBase = round2(Number(totals.importeTotal ?? sale.importe) || 0);
+    const totalConformado = round2(Number(totals.totalConformado) || 0);
+    const saldoPend = round2(Number(totals.saldoPendiente) || 0);
+
+    return `
+      <div class="ticket-78mm-sheet">
+        <div class="t78-center">
+          <img src="${ACTIVE_BRAND.assets.logoHorizontal}" alt="${escapeHtml(brandTitle)}" class="t78-logo">
+          <div class="t78-bold" style="font-size:13px;">${escapeHtml(brandTitle)}</div>
+          ${ACTIVE_BRAND.fiscal?.cuitFmt ? `<div style="font-size:10px;">CUIT: ${escapeHtml(ACTIVE_BRAND.fiscal.cuitFmt)}</div>` : ''}
+        </div>
+
+        <div class="t78-divider"></div>
+
+        <div class="t78-center t78-bold" style="font-size:12px;">${escapeHtml(docTitle)}</div>
+        <div class="t78-row" style="margin-top:1mm;">
+          <span>NRO: <strong>${escapeHtml(rc.numeroDisplay || `${sale.pv}-${String(sale.nro).padStart(8, '0')}`)}</strong></span>
+          <span>${escapeHtml(sale.fechaHora || '')}</span>
+        </div>
+        ${rc.periodoLabel ? `<div class="t78-row"><span>Período Imputado:</span><span class="t78-bold">${escapeHtml(rc.periodoLabel)}</span></div>` : ''}
+
+        <div class="t78-divider"></div>
+
+        <div style="font-size:10.5px;">
+          <div><strong>DESTINATARIO:</strong> ${escapeHtml(sale.cliente || '—')}</div>
+          ${sale.clienteDoc ? `<div><strong>DOC/CUIT:</strong> ${escapeHtml(sale.clienteDoc)}</div>` : ''}
+          ${rc.rubro ? `<div><strong>RUBRO:</strong> ${escapeHtml(rc.rubro)}</div>` : ''}
+          ${rc.comprobanteRef ? `<div><strong>REF:</strong> ${escapeHtml(rc.comprobanteRef)}</div>` : ''}
+        </div>
+
+        ${valoresHtml}
+
+        <div class="t78-divider"></div>
+        <div class="t78-bold" style="font-size:10.5px; margin-bottom:2px;">${escapeHtml(rc.tablaTitulo || 'CONFORMACIÓN DEL PAGO')}</div>
+        ${rowsHtml}
+
+        <div class="t78-divider"></div>
+        <div style="font-size:10.5px;">
+          ${summaryLines.join('')}
+        </div>
+
+        <div class="t78-row t78-total-box">
+          <span>${rc.mode === 'orden_pago' ? 'TOTAL ABONADO' : 'TOTAL PAGADO'}</span>
+          <span>$ ${formatArs(rc.mode === 'orden_pago' ? totalBase : totalConformado > 0.009 ? totalConformado : totalBase)}</span>
+        </div>
+
+        ${saldoPend > 0.01 ? `<div class="t78-row" style="font-size:10.5px;"><span>Importe Total:</span><span>$ ${formatArs(totalBase)}</span></div><div class="t78-row" style="font-size:10.5px;"><span class="t78-bold">SALDO PENDIENTE:</span><span class="t78-bold">$ ${formatArs(saldoPend)}</span></div>` : ''}
+
+        <div style="margin-top:9mm; border-top:1px dotted #000; padding-top:1.5mm; text-align:center; font-size:10px;">
+          RECIBÍ CONFORME · ${escapeHtml(sale.cliente || '')}
+        </div>
+        <div class="t78-cutter-feed" aria-hidden="true">. . . . . . . . . . . . . . . .</div>
+      </div>
+    `;
+  }
+
+  function buildReciboConformacionA4Html(sale) {
+    const rc = sale.reciboConformacion || {};
+    const rows = Array.isArray(rc.rows) ? rc.rows : [];
+    const valores = Array.isArray(rc.valoresPago) ? rc.valoresPago : [];
+    const totals = rc.totals || {};
+    const fechaOnly = String(sale.fechaHora || '').split(' ')[0] || todayFormatted();
+    const docTitle = String(rc.titulo || sale.tipoBase || 'RECIBO DE PAGO').toUpperCase();
+    const nroDisplay = rc.numeroDisplay || `${sale.pv} - ${String(sale.nro).padStart(8, '0')}`;
+    const cliCodPadded = String(sale.clienteCodigo || '').trim();
+    const senoresText = cliCodPadded ? `${sale.cliente || '—'} (#${cliCodPadded})` : (sale.cliente || '—');
+
+    const totalBase = round2(Number(totals.importeTotal ?? sale.importe) || 0);
+    const totalConformado = round2(Number(totals.totalConformado) || 0);
+    const saldoPend = round2(Number(totals.saldoPendiente) || 0);
+
+    const valoresBlockHtml = valores.length > 0
+      ? `
+        <div style="margin-top:12px; font-weight:800; font-size:10.5px; letter-spacing:0.03em; text-transform:uppercase; color:#0f172a; margin-bottom:5px;">
+          MEDIOS DE PAGO UTILIZADOS
+        </div>
+        <table class="a4-items-table" style="margin-bottom:10px;">
+          <thead>
+            <tr>
+              <th style="width:28%;">MEDIO DE PAGO</th>
+              <th>ORIGEN / CUENTA</th>
+              <th class="a4-num" style="width:140px;">IMPORTE</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${valores
+              .map((v) => `
+                <tr>
+                  <td><strong>${escapeHtml(v.medioLabel || 'Efectivo')}</strong></td>
+                  <td>${escapeHtml(v.detalle || 'Caja Central')}</td>
+                  <td class="a4-num"><strong>$ ${formatArs(v.monto || 0)}</strong></td>
+                </tr>
+              `)
+              .join('')}
+          </tbody>
+        </table>
+      `
+      : '';
+
+    const compRowsHtml = rows.length > 0
+      ? rows
+          .map((r) => `
+            <tr>
+              <td class="a4-center" style="width:86px; white-space:nowrap;">${escapeHtml(r.fecha || '—')}</td>
+              <td style="width:175px;"><strong>${escapeHtml(r.medioLabel || 'Comprobante')}</strong></td>
+              <td>
+                <strong>${escapeHtml(r.comprobante || '—')}</strong>${r.detalle ? `<span style="color:#475569;"> · ${escapeHtml(r.detalle)}</span>` : ''}
+              </td>
+              <td class="a4-num" style="width:130px; font-weight:700;">$ ${formatArs(r.montoAplicado || 0)}</td>
+            </tr>
+          `)
+          .join('')
+      : `<tr><td colspan="4" style="text-align:center; padding:12px; color:#64748b;">Sin comprobantes imputados registrados.</td></tr>`;
+
+    const summaryRows = [];
+    if (rc.mode !== 'orden_pago') {
+      summaryRows.push({ label: 'Importe Total', value: totalBase, bold: false });
+    }
+    if (Number(totals.totalComprobantesInternos || 0) > 0.009) {
+      summaryRows.push({ label: 'Comprobantes Internos', value: totals.totalComprobantesInternos });
+    }
+    if (Number(totals.totalFacturas || 0) > 0.009) {
+      summaryRows.push({ label: 'Facturas', value: totals.totalFacturas });
+    }
+    if (Number(totals.totalEfectivo || 0) > 0.009) {
+      summaryRows.push({ label: 'Efectivo', value: totals.totalEfectivo });
+    }
+    if (Number(totals.totalTransferencia || 0) > 0.009) {
+      summaryRows.push({ label: 'Transferencia Bancaria', value: totals.totalTransferencia });
+    }
+    if (Number(totals.totalOtros || 0) > 0.009) {
+      summaryRows.push({ label: 'Otros Comprobantes', value: totals.totalOtros });
+    }
+
+    const totalFinalLabel = rc.mode === 'orden_pago' ? 'TOTAL ABONADO' : 'TOTAL CONFORMADO / PAGADO';
+    const totalFinalAmount = rc.mode === 'orden_pago' ? totalBase : totalConformado;
+
+    return `
+      <div class="invoice-a4-sheet">
+        <div>
+          <div class="a4-header-grid">
+            <div class="a4-header-left">
+              <div class="a4-logo-wrap">
+                <img src="${ACTIVE_BRAND.assets.logoHorizontal}" alt="${escapeHtml(ACTIVE_BRAND.fullName || '')}" class="a4-logo-img">
+              </div>
+              <div class="a4-emisor-info">
+                ${ACTIVE_BRAND.fiscal?.titular ? `<div style="font-weight:400;">${escapeHtml(ACTIVE_BRAND.fiscal.titular)}</div>` : ''}
+                <strong>${escapeHtml(ACTIVE_BRAND.shortSuper || ACTIVE_BRAND.fullName || '')}</strong>
+                ${ACTIVE_BRAND.address ? `<div style="font-weight:400; font-size:10.5px;">${escapeHtml(ACTIVE_BRAND.address)}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="a4-header-center">
+              <div class="a4-letra-square">X</div>
+              <div class="a4-letra-cod">RECIBO</div>
+              <div class="a4-center-vline"></div>
+            </div>
+
+            <div class="a4-header-right">
+              <div class="a4-comp-top">
+                <div class="a4-comp-title">${escapeHtml(docTitle)}</div>
+                <div class="a4-comp-nro"><strong>NRO.</strong> ${escapeHtml(nroDisplay)}</div>
+                <div class="a4-comp-fecha"><strong>FECHA</strong> ${escapeHtml(fechaOnly)}</div>
+                ${rc.periodoLabel ? `<div class="a4-comp-fecha"><strong>PERÍODO</strong> ${escapeHtml(rc.periodoLabel)}</div>` : ''}
+              </div>
+              <div class="a4-fiscal-meta">
+                <div>
+                  ${ACTIVE_BRAND.fiscal?.cuitFmt ? `<div>Nº CUIT: ${escapeHtml(ACTIVE_BRAND.fiscal.cuitFmt)}</div>` : ''}
+                  ${ACTIVE_BRAND.fiscal?.condIva ? `<div>Resp. IVA: ${escapeHtml(ACTIVE_BRAND.fiscal.condIva)}</div>` : ''}
+                  ${ACTIVE_BRAND.fiscal?.iibb ? `<div>Nro. IIBB: ${escapeHtml(ACTIVE_BRAND.fiscal.iibb)}</div>` : ''}
+                </div>
+                <div class="a4-page-badge">
+                  <div>ORIGINAL</div>
+                  <div style="font-size:11px;">${escapeHtml(rc.estadoLabel || 'IMPUTADO')}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="a4-client-box">
+            <div class="a4-client-row a4-client-row--full">
+              <div><span class="a4-lbl">DESTINATARIO</span> ${escapeHtml(senoresText)}</div>
+            </div>
+            <div class="a4-client-row">
+              <div><span class="a4-lbl">C.U.I.T. / DNI</span> ${escapeHtml(sale.clienteDoc || '—')}</div>
+              <div><span class="a4-lbl">LOCALIDAD</span> ${escapeHtml(sale.clienteLocalidad || '—')}</div>
+            </div>
+            ${(rc.rubro || rc.comprobanteRef) ? `
+              <div class="a4-client-row">
+                <div><span class="a4-lbl">CONCEPTO / RUBRO</span> ${escapeHtml(rc.rubro || '—')}</div>
+                <div><span class="a4-lbl">REFERENCIA</span> ${escapeHtml(rc.comprobanteRef || '—')}</div>
+              </div>
+            ` : ''}
+            ${rc.observacion ? `
+              <div class="a4-client-row a4-client-row--full">
+                <div><span class="a4-lbl">DETALLE</span> ${escapeHtml(rc.observacion)}</div>
+              </div>
+            ` : ''}
+          </div>
+
+          ${valoresBlockHtml}
+
+          <div style="margin-top:12px; font-weight:800; font-size:10.5px; letter-spacing:0.03em; text-transform:uppercase; color:#0f172a; margin-bottom:5px;">
+            ${escapeHtml(rc.tablaTitulo || 'COMPROBANTES QUE CONFORMAN EL PAGO TOTAL')}
+          </div>
+          <table class="a4-items-table">
+            <thead>
+              <tr>
+                <th class="a4-center" style="width:86px;">FECHA</th>
+                <th style="width:175px;">MEDIO / TIPO</th>
+                <th>COMPROBANTE</th>
+                <th class="a4-num" style="width:130px;">IMPORTE</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${compRowsHtml}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="a4-bottom-block">
+          <div style="border:1.5px solid #0f172a; border-radius:8px; overflow:hidden; margin-top:10px;">
+            ${summaryRows
+              .map((sr) => `
+                <div style="display:flex; justify-content:space-between; padding:6px 12px; border-bottom:1px solid #cbd5e1; font-size:11px;">
+                  <span>${escapeHtml(sr.label)}</span>
+                  <strong style="font-variant-numeric:tabular-nums;">$ ${formatArs(sr.value)}</strong>
+                </div>
+              `)
+              .join('')}
+            <div style="display:flex; justify-content:space-between; padding:8px 12px; background:#f1f5f9; font-size:12.5px; font-weight:900; color:#0f172a;">
+              <span>${escapeHtml(totalFinalLabel)}</span>
+              <span style="font-variant-numeric:tabular-nums;">$ ${formatArs(totalFinalAmount)}</span>
+            </div>
+            ${saldoPend > 0.01 ? `
+              <div style="display:flex; justify-content:space-between; padding:6px 12px; border-top:1px solid #cbd5e1; background:#fef2f2; font-size:11.5px; font-weight:800; color:#b91c1c;">
+                <span>SALDO PENDIENTE</span>
+                <span style="font-variant-numeric:tabular-nums;">$ ${formatArs(saldoPend)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:44px; margin-top:46px; padding-bottom:6px; text-align:center; font-size:10.5px; color:#334155;">
+            <div style="border-top:1px solid #334155; padding-top:6px;">
+              Emisor / Administración${rc.usuario ? ` (${escapeHtml(rc.usuario)})` : ''}
+            </div>
+            <div style="border-top:1px solid #334155; padding-top:6px;">
+              Recibí Conforme · ${escapeHtml(sale.cliente || 'Destinatario')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function buildTicket78mmHtml(sale) {
+    if (sale && sale.reciboConformacion) {
+      return buildReciboConformacion78mmHtml(sale);
+    }
     const p = sale.payment || {};
     const isCompra = sale.origen === 'COMPRA';
     const isRetiro = sale.entryType === 'retiro' || p.method === 'retiro_efectivo';
@@ -26067,6 +26397,9 @@ function initApp() {
   }
 
   function buildInvoiceA4Html(sale) {
+    if (sale && sale.reciboConformacion) {
+      return buildReciboConformacionA4Html(sale);
+    }
     const p = sale.payment || {};
     const isCompra = sale.origen === 'COMPRA';
     const isFiscal = Boolean(sale.isFiscal);
@@ -26361,7 +26694,7 @@ function initApp() {
     }
     const btnEditPago = document.getElementById('btn-edit-pago-from-ticket');
     if (btnEditPago) {
-      btnEditPago.hidden = Boolean(normalizedSale.esCompensacion || normalizedSale.origen === 'COMPRA');
+      btnEditPago.hidden = Boolean(normalizedSale.esCompensacion || normalizedSale.origen === 'COMPRA' || normalizedSale.reciboConformacion);
     }
 
     renderPosTicketPreview();
@@ -63335,7 +63668,692 @@ function initApp() {
     } catch {}
   };
 
-  window.openViewComprobanteFromCtaCte = async function openViewComprobanteFromCtaCte(movRow, clientObj) {
+  function buildCtaCteConformacionPago(enrichedMov, cliObj, explicitGd = null) {
+    const mov = enrichedMov || null;
+    const cli = cliObj || {};
+    const cid = Number(cli.id || mov?.cId || explicitGd?.proveedorId || 0);
+    const allCompRows =
+      cid > 0 && typeof buildClientCtaCteComposition === 'function'
+        ? buildClientCtaCteComposition(STATE.clientes.find((c) => Number(c.id) === cid) || cli)
+        : [];
+    const compById = new Map(allCompRows.map((r) => [Number(r.id), r]));
+
+    const extractPvNroKey = (raw) => {
+      const m = String(raw || '').trim().match(/(\d{1,5})\s*-\s*(\d{1,12})/);
+      if (!m) return '';
+      return `${parseInt(m[1], 10)}-${parseInt(m[2], 10)}`;
+    };
+    const normCompKey = (raw) => {
+      const s = String(raw || '').trim().toUpperCase();
+      if (!s || s === '-') return '';
+      const pvNro = extractPvNroKey(s);
+      const prefMatch = s.match(/^(GD|OP|CI|FA|FB|FC|FE|FX|NC|ND|RE|RC)\b/);
+      if (pvNro) return `${prefMatch ? prefMatch[1] : 'NUM'}|${pvNro}`;
+      return s.replace(/\s+/g, ' ');
+    };
+    const toDateSortKey = (raw) => {
+      const s = String(raw || '').trim();
+      const mAr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mAr) return `${mAr[3]}-${mAr[2]}-${mAr[1]}`;
+      const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (mIso) return `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
+      return s;
+    };
+    const formatDateClean = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '—';
+      if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) return s.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        return typeof formatIsoDateToAr === 'function' ? formatIsoDateToAr(s.slice(0, 10)) : s.slice(0, 10);
+      }
+      return s;
+    };
+
+    const gdsList = typeof FONDOS_STATE !== 'undefined' && Array.isArray(FONDOS_STATE.gastosDevengados)
+      ? FONDOS_STATE.gastosDevengados
+      : [];
+    const opsList = typeof FONDOS_STATE !== 'undefined' && Array.isArray(FONDOS_STATE.ordenesPago)
+      ? FONDOS_STATE.ordenesPago
+      : [];
+    const cajaMovs = typeof FONDOS_STATE !== 'undefined' && Array.isArray(FONDOS_STATE.movimientosCaja)
+      ? FONDOS_STATE.movimientosCaja
+      : [];
+    const bancoMovs = typeof FONDOS_STATE !== 'undefined' && Array.isArray(FONDOS_STATE.movimientosBancarios)
+      ? FONDOS_STATE.movimientosBancarios
+      : [];
+
+    const movCompRaw = String(mov?.comprobante || explicitGd?.numero || '').trim();
+    const movTipoRaw = String(mov?.tipoComp || (explicitGd ? `GASTO DEVENGADO · ${explicitGd.categoriaNombre || ''}` : '')).trim();
+    const movPvNro = extractPvNroKey(movCompRaw);
+    const movIdNum = Number(mov?.id || explicitGd?.ctacteMovId || 0);
+
+    const isGastoDevengado = Boolean(
+      explicitGd || /GASTO\s+DEVENGADO|^GD\b/i.test(`${movTipoRaw} ${movCompRaw}`)
+    );
+    const isOrdenPago = Boolean(
+      !isGastoDevengado &&
+      (/ORDEN\s+DE\s+PAGO|^OP\b/i.test(`${movTipoRaw} ${movCompRaw}`) ||
+        (String(mov?.origen || '').toUpperCase() === 'COMPRA' && Number(mov?.debe || 0) > 0.009))
+    );
+
+    const gdMatch = explicitGd || (isGastoDevengado
+      ? gdsList.find((g) => {
+          if (!g || g.anulado) return false;
+          if (movIdNum > 0 && Number(g.ctacteMovId || 0) === movIdNum) return true;
+          const gKey = extractPvNroKey(g.numero || '');
+          if (movPvNro && gKey && gKey === movPvNro) {
+            if (!cid || !Number(g.proveedorId || 0) || Number(g.proveedorId) === cid) return true;
+          }
+          return false;
+        }) || null
+      : null);
+
+    const resolveBankLabel = (cuentaId, movBancoId = '', compRef = '') => {
+      if (cuentaId && typeof getResumenGastosBankLabel === 'function') {
+        const lbl = getResumenGastosBankLabel(cuentaId);
+        if (lbl) return lbl;
+      }
+      const refKey = extractPvNroKey(compRef);
+      const bHit = bancoMovs.find(
+        (bm) =>
+          bm &&
+          ((movBancoId && bm.id === movBancoId) ||
+            (refKey && extractPvNroKey(bm.comprobante || '') === refKey))
+      );
+      if (bHit && bHit.cuentaId && typeof getResumenGastosBankLabel === 'function') {
+        return getResumenGastosBankLabel(bHit.cuentaId) || '';
+      }
+      return '';
+    };
+
+    const findOpForEntry = (compStr, entryMovId = 0, opId = '') => {
+      if (opId) {
+        const byOpId = opsList.find((o) => o && o.id === opId);
+        if (byOpId) return byOpId;
+      }
+      if (Number(entryMovId) > 0) {
+        const byMov = opsList.find((o) => o && Number(o.ctacteMovId || 0) === Number(entryMovId));
+        if (byMov) return byMov;
+      }
+      const cKey = extractPvNroKey(compStr);
+      if (cKey && /^OP\b|ORDEN\s+DE\s+PAGO/i.test(String(compStr || ''))) {
+        const bySameProv = opsList.find(
+          (o) =>
+            o &&
+            extractPvNroKey(o.numero || '') === cKey &&
+            (!cid || !Number(o.proveedorId || 0) || Number(o.proveedorId) === cid)
+        );
+        if (bySameProv) return bySameProv;
+        const byNum = opsList.find((o) => o && extractPvNroKey(o.numero || '') === cKey);
+        if (byNum) return byNum;
+      }
+      return null;
+    };
+
+    const classifyComposingEntry = (entry) => {
+      const montoAplicado = round2(Math.max(0, Number(entry.montoAplicado) || 0));
+      if (montoAplicado <= 0.009) return [];
+
+      const compStr = String(entry.comprobante || '—').trim();
+      const tipoStr = String(entry.tipoComp || '').trim();
+      const origStr = String(entry.origen || '').trim().toUpperCase();
+      const mpStr = String(entry.medioPago || '').trim();
+      const obsStr = String(entry.obs || '').trim();
+      const fechaStr = formatDateClean(entry.fecha);
+      const importeOriginal = round2(Number(entry.importeOriginal) || montoAplicado);
+      const saldoPosterior = round2(Math.max(0, Number(entry.saldoPosterior) || 0));
+      const opRec = entry.explicitOp || findOpForEntry(compStr, entry.movId, entry.opId);
+
+      if (opRec) {
+        const medioNorm = typeof normalizeOpMedioPago === 'function'
+          ? normalizeOpMedioPago(opRec.medioPago)
+          : String(opRec.medioPago || 'Efectivo');
+        const bankLbl = resolveBankLabel(opRec.cuentaBancariaId, opRec.movBancoId, opRec.numero || compStr);
+        const opEf = round2(Math.max(0, Number(opRec.importeEfectivo) || 0));
+        const opBco = round2(Math.max(0, Number(opRec.importeBanco) || 0));
+        const opCompDisp = String(opRec.numero || compStr).trim();
+
+        if (medioNorm === 'Pago Combinado' && opEf > 0.009 && opBco > 0.009) {
+          const opTot = round2(Number(opRec.importe) || (opEf + opBco));
+          const efPart = opTot > 0.009 ? round2(montoAplicado * (opEf / opTot)) : round2(montoAplicado / 2);
+          const bcoPart = round2(Math.max(0, montoAplicado - efPart));
+          const splitRows = [];
+          if (efPart > 0.009) {
+            splitRows.push({
+              movId: Number(entry.movId || opRec.ctacteMovId || 0),
+              fecha: fechaStr,
+              categoria: 'efectivo',
+              medioLabel: 'Efectivo',
+              comprobante: opCompDisp,
+              detalle: 'Caja Central',
+              importeOriginal: opEf,
+              montoAplicado: efPart,
+              saldoPosterior
+            });
+          }
+          if (bcoPart > 0.009) {
+            splitRows.push({
+              movId: Number(entry.movId || opRec.ctacteMovId || 0),
+              fecha: fechaStr,
+              categoria: 'transferencia',
+              medioLabel: 'Transferencia Bancaria',
+              comprobante: opCompDisp,
+              detalle: bankLbl || 'Banco',
+              importeOriginal: opBco,
+              montoAplicado: bcoPart,
+              saldoPosterior
+            });
+          }
+          return splitRows;
+        }
+        if (medioNorm === 'Transferencia' || (opBco > 0.009 && opEf <= 0.009)) {
+          return [{
+            movId: Number(entry.movId || opRec.ctacteMovId || 0),
+            fecha: fechaStr,
+            categoria: 'transferencia',
+            medioLabel: 'Transferencia Bancaria',
+            comprobante: opCompDisp,
+            detalle: bankLbl || 'Banco',
+            importeOriginal,
+            montoAplicado,
+            saldoPosterior
+          }];
+        }
+        return [{
+          movId: Number(entry.movId || opRec.ctacteMovId || 0),
+          fecha: fechaStr,
+          categoria: 'efectivo',
+          medioLabel: 'Efectivo',
+          comprobante: opCompDisp,
+          detalle: 'Caja Central',
+          importeOriginal,
+          montoAplicado,
+          saldoPosterior
+        }];
+      }
+
+      const compKeyNum = extractPvNroKey(compStr);
+      const isOpOrRecibo = /ORDEN\s+DE\s+PAGO|^OP\b|^RE\b|^RC\b|RECIBO|ADELANTO/i.test(`${tipoStr} ${compStr}`);
+      if (isOpOrRecibo) {
+        const bHit = compKeyNum
+          ? bancoMovs.find((bm) => bm && extractPvNroKey(bm.comprobante || '') === compKeyNum)
+          : null;
+        if (bHit || /transfer|banco|bco|cbu|alias/i.test(`${mpStr} ${obsStr}`)) {
+          const bLbl = bHit ? resolveBankLabel(bHit.cuentaId, bHit.id, compStr) : '';
+          return [{
+            movId: Number(entry.movId || 0),
+            fecha: fechaStr,
+            categoria: 'transferencia',
+            medioLabel: 'Transferencia Bancaria',
+            comprobante: compStr,
+            detalle: bLbl || 'Banco',
+            importeOriginal,
+            montoAplicado,
+            saldoPosterior
+          }];
+        }
+        const cHit = compKeyNum
+          ? cajaMovs.find((cm) => cm && extractPvNroKey(cm.comprobante || '') === compKeyNum)
+          : null;
+        return [{
+          movId: Number(entry.movId || 0),
+          fecha: fechaStr,
+          categoria: 'efectivo',
+          medioLabel: 'Efectivo',
+          comprobante: compStr,
+          detalle: cHit ? 'Caja Central' : (mpStr || 'Caja'),
+          importeOriginal,
+          montoAplicado,
+          saldoPosterior
+        }];
+      }
+
+      if (/^CI\b|COMPROBANTE\s+INTERNO|INTERNO/i.test(`${compStr} ${tipoStr}`)) {
+        return [{
+          movId: Number(entry.movId || 0),
+          fecha: fechaStr,
+          categoria: 'comprobante_interno',
+          medioLabel: 'Comprobante Interno',
+          comprobante: compStr,
+          detalle: '',
+          importeOriginal,
+          montoAplicado,
+          saldoPosterior
+        }];
+      }
+
+      if (/^(FA|FB|FC|FE|FX|ND)\b|FACTURA|NOTA\s+DE\s+D[EÉ]BITO/i.test(`${compStr} ${tipoStr}`) || origStr === 'VENTA') {
+        let lbl = 'Factura';
+        if (/^ND\b|NOTA\s+DE\s+D[EÉ]BITO/i.test(`${compStr} ${tipoStr}`)) lbl = 'Nota de Débito';
+        else if (/^FA\b|\bFACTURA\s+A\b/i.test(`${compStr} ${tipoStr}`)) lbl = 'Factura A';
+        else if (/^FB\b|\bFACTURA\s+B\b/i.test(`${compStr} ${tipoStr}`)) lbl = 'Factura B';
+        else if (/^FC\b|\bFACTURA\s+C\b/i.test(`${compStr} ${tipoStr}`)) lbl = 'Factura C';
+        return [{
+          movId: Number(entry.movId || 0),
+          fecha: fechaStr,
+          categoria: 'factura',
+          medioLabel: lbl,
+          comprobante: compStr,
+          detalle: '',
+          importeOriginal,
+          montoAplicado,
+          saldoPosterior
+        }];
+      }
+
+      return [{
+        movId: Number(entry.movId || 0),
+        fecha: fechaStr,
+        categoria: 'otros',
+        medioLabel: tipoStr || 'Comprobante Cta. Cte.',
+        comprobante: compStr,
+        detalle: '',
+        importeOriginal,
+        montoAplicado,
+        saldoPosterior
+      }];
+    };
+
+    const collectedRows = [];
+    const seenMovIds = new Set();
+    const seenCompKeys = new Set();
+    const registerSeen = (mId, compStr, extraNum = '') => {
+      if (Number(mId) > 0) seenMovIds.add(Number(mId));
+      const k1 = normCompKey(compStr);
+      if (k1) seenCompKeys.add(k1);
+      const p1 = extractPvNroKey(compStr);
+      if (p1) seenCompKeys.add(`PVNRO|${p1}`);
+      if (extraNum) {
+        const k2 = normCompKey(extraNum);
+        if (k2) seenCompKeys.add(k2);
+        const p2 = extractPvNroKey(extraNum);
+        if (p2) seenCompKeys.add(`PVNRO|${p2}`);
+      }
+    };
+    const isAlreadySeen = (mId, compStr) => {
+      if (Number(mId) > 0 && seenMovIds.has(Number(mId))) return true;
+      const k = normCompKey(compStr);
+      if (k && seenCompKeys.has(k)) return true;
+      const p = extractPvNroKey(compStr);
+      if (p && seenCompKeys.has(`PVNRO|${p}`)) return true;
+      return false;
+    };
+    const pushClassified = (entry) => {
+      const mId = Number(entry.movId || 0);
+      const compStr = String(entry.comprobante || '').trim();
+      if (isAlreadySeen(mId, compStr)) return 0;
+      const opRec = entry.explicitOp || findOpForEntry(compStr, mId, entry.opId);
+      if (opRec && isAlreadySeen(opRec.ctacteMovId, opRec.numero)) return 0;
+      const out = classifyComposingEntry({ ...entry, explicitOp: opRec });
+      if (out.length === 0) return 0;
+      registerSeen(mId || opRec?.ctacteMovId || 0, compStr, opRec?.numero || '');
+      let added = 0;
+      out.forEach((row) => {
+        collectedRows.push(row);
+        added = round2(added + round2(Number(row.montoAplicado) || 0));
+      });
+      return added;
+    };
+
+    // CASO 1: ORDEN DE PAGO (DEBE en COMPRA)
+    if (isOrdenPago) {
+      const opMatch = findOpForEntry(movCompRaw, movIdNum);
+      const opTotal = round2(Number(opMatch?.importe ?? mov?.debe ?? mov?.importe) || 0);
+      const valoresPago = [];
+      if (opMatch) {
+        const medioNorm = typeof normalizeOpMedioPago === 'function'
+          ? normalizeOpMedioPago(opMatch.medioPago)
+          : String(opMatch.medioPago || 'Efectivo');
+        const bankLbl = resolveBankLabel(opMatch.cuentaBancariaId, opMatch.movBancoId, opMatch.numero || movCompRaw);
+        const opEf = round2(Math.max(0, Number(opMatch.importeEfectivo) || 0));
+        const opBco = round2(Math.max(0, Number(opMatch.importeBanco) || 0));
+        if (medioNorm === 'Pago Combinado' && opEf > 0.009 && opBco > 0.009) {
+          valoresPago.push({ categoria: 'efectivo', medioLabel: 'Efectivo', detalle: 'Caja Central', monto: opEf });
+          valoresPago.push({ categoria: 'transferencia', medioLabel: 'Transferencia Bancaria', detalle: bankLbl || 'Banco', monto: opBco });
+        } else if (medioNorm === 'Transferencia' || (opBco > 0.009 && opEf <= 0.009)) {
+          valoresPago.push({ categoria: 'transferencia', medioLabel: 'Transferencia Bancaria', detalle: bankLbl || 'Banco', monto: opTotal });
+        } else {
+          valoresPago.push({ categoria: 'efectivo', medioLabel: 'Efectivo', detalle: 'Caja Central', monto: opTotal });
+        }
+      } else {
+        const isTr = /transfer|banco|bco/i.test(`${mov?.medioPago || ''} ${mov?.obs || ''}`);
+        valoresPago.push({
+          categoria: isTr ? 'transferencia' : 'efectivo',
+          medioLabel: isTr ? 'Transferencia Bancaria' : 'Efectivo',
+          detalle: isTr ? (resolveBankLabel('', '', movCompRaw) || 'Banco') : 'Caja Central',
+          monto: opTotal
+        });
+      }
+
+      const pushOpTarget = (targetId, compStr, fechaRaw, tipoStr, montoVal, origVal, postVal) => {
+        if (isAlreadySeen(targetId, compStr)) return;
+        const amt = round2(Math.max(0, Number(montoVal) || 0));
+        if (amt <= 0.009) return;
+        registerSeen(targetId, compStr);
+        const isGdTgt = /^GD\b|GASTO\s+DEVENGADO/i.test(`${tipoStr} ${compStr}`);
+        collectedRows.push({
+          movId: Number(targetId || 0),
+          fecha: formatDateClean(fechaRaw),
+          categoria: isGdTgt ? 'otros' : 'factura',
+          medioLabel: isGdTgt ? 'Gasto Devengado' : (tipoStr || 'Comprobante Proveedor'),
+          comprobante: String(compStr || '—').trim(),
+          detalle: '',
+          importeOriginal: round2(Number(origVal) || amt),
+          montoAplicado: amt,
+          saldoPosterior: round2(Math.max(0, Number(postVal) || 0))
+        });
+      };
+
+      if (opMatch && Array.isArray(opMatch.gastosDevengadosImputados)) {
+        opMatch.gastosDevengadosImputados.forEach((gi) => {
+          const gdRef = gdsList.find((g) => g && g.id === gi.gdId);
+          pushOpTarget(
+            gi.ctacteMovId || gdRef?.ctacteMovId || 0,
+            gi.gdNumero || gdRef?.numero || 'GD',
+            gdRef?.fechaIso || opMatch.fechaIso,
+            gdRef ? `GASTO DEVENGADO · ${gdRef.categoriaNombre || ''}` : 'GASTO DEVENGADO',
+            gi.importeAplicado,
+            gdRef?.importe || gi.importeAplicado,
+            gdRef && typeof computeGastoDevengadoStatus === 'function' ? computeGastoDevengadoStatus(gdRef).saldoPendiente : 0
+          );
+        });
+      }
+      if (opMatch && Array.isArray(opMatch.imputacionesDetalle)) {
+        opMatch.imputacionesDetalle.forEach((d) => {
+          const tgt = compById.get(Number(d.comprobanteId || d.movId || 0));
+          pushOpTarget(
+            d.comprobanteId || d.movId || 0,
+            d.comprobante || tgt?.comprobante || 'COMPROBANTE',
+            d.fecha || tgt?.fechaAr || opMatch.fechaIso,
+            tgt?.tipoComp || 'FACTURA PROVEEDOR',
+            d.importeAplicado,
+            d.importeOriginal || tgt?.haber || d.importeAplicado,
+            d.saldoPosterior ?? tgt?.pendiente ?? 0
+          );
+        });
+      }
+      if (Array.isArray(mov?.serverImputacionesAplicadas)) {
+        mov.serverImputacionesAplicadas.forEach((imp) => {
+          const tgt = compById.get(Number(imp.movId || 0));
+          pushOpTarget(
+            imp.movId || 0,
+            imp.comp || tgt?.comprobante || `MOV #${imp.movId || ''}`,
+            imp.fecha || tgt?.fechaAr || '',
+            tgt?.tipoComp || 'COMPROBANTE',
+            imp.amount,
+            tgt?.haber || tgt?.importe || imp.amount,
+            tgt?.pendiente ?? 0
+          );
+        });
+      }
+      if (collectedRows.length === 0 && Array.isArray(mov?.imputacionesRecibidas)) {
+        mov.imputacionesRecibidas.forEach((imp) => {
+          pushOpTarget(
+            imp.movId || 0,
+            imp.comp || 'COMPROBANTE',
+            imp.fechaAr || '',
+            imp.tipoComp || 'COMPROBANTE',
+            imp.monto,
+            imp.importeOriginal || imp.monto,
+            imp.saldoPosterior ?? 0
+          );
+        });
+      }
+
+      const totEf = round2(valoresPago.filter((v) => v.categoria === 'efectivo').reduce((a, b) => a + b.monto, 0));
+      const totTr = round2(valoresPago.filter((v) => v.categoria === 'transferencia').reduce((a, b) => a + b.monto, 0));
+      const totImp = round2(collectedRows.reduce((a, b) => a + b.montoAplicado, 0));
+
+      return {
+        mode: 'orden_pago',
+        titulo: 'RECIBO · ORDEN DE PAGO',
+        numeroDisplay: opMatch?.numero || movCompRaw || 'OP',
+        periodoLabel: opMatch?.periodoImputado && typeof formatPeriodoImputadoLabel === 'function'
+          ? formatPeriodoImputadoLabel(opMatch.periodoImputado)
+          : '',
+        rubro: opMatch?.categoriaNombre || (opMatch?.tipoOrden === 'COMPRA_MERCADERIA' ? 'COMPRA DE MERCADERÍA' : movTipoRaw),
+        comprobanteRef: opMatch?.comprobanteRef || '',
+        observacion: opMatch?.observacion || mov?.obs || '',
+        estadoLabel: Number(mov?.pendiente || 0) <= 0.009 ? 'IMPUTADO' : 'A CUENTA',
+        usuario: opMatch?.usuario || STATE.currentUser?.name || '',
+        tablaTitulo: 'COMPROBANTES CANCELADOS / IMPUTADOS',
+        valoresPago,
+        rows: collectedRows,
+        totals: {
+          importeTotal: opTotal,
+          totalComprobantesInternos: 0,
+          totalFacturas: 0,
+          totalEfectivo: totEf,
+          totalTransferencia: totTr,
+          totalOtros: 0,
+          totalConformado: totImp > 0.009 ? totImp : opTotal,
+          saldoPendiente: 0
+        }
+      };
+    }
+
+    // CASO 2: GASTO DEVENGADO (GD X) o COMPROBANTE EN HABER (Factura Proveedor, Recibo, etc.)
+    const gdStatus = gdMatch && typeof computeGastoDevengadoStatus === 'function'
+      ? computeGastoDevengadoStatus(gdMatch)
+      : null;
+    const importeTotal = round2(
+      Math.max(
+        Number(mov?.haber || 0),
+        Number(mov?.importe || 0),
+        Number(gdStatus?.importe || 0)
+      )
+    );
+    const movLive = (movIdNum > 0 && compById.get(movIdNum)) || mov || null;
+    const expectedCancelled = round2(
+      Math.min(
+        importeTotal,
+        Math.max(
+          Number(movLive?.cancelado || 0),
+          Number(gdStatus?.cancelado || 0)
+        )
+      )
+    );
+
+    // Fuente 1A: serverImputacionesAplicadas sobre el propio movimiento
+    const srvForward = Array.isArray(movLive?.serverImputacionesAplicadas)
+      ? movLive.serverImputacionesAplicadas
+      : [];
+    srvForward.forEach((imp) => {
+      const tgt = compById.get(Number(imp.movId || 0));
+      pushClassified({
+        movId: Number(imp.movId || 0),
+        fecha: imp.fecha || tgt?.fechaAr || '',
+        comprobante: imp.comp || tgt?.comprobante || `MOV #${imp.movId || ''}`,
+        tipoComp: tgt?.tipoComp || '',
+        origen: tgt?.origen || '',
+        medioPago: tgt?.medioPago || '',
+        obs: tgt?.obs || '',
+        importeOriginal: tgt ? round2(Number(tgt.debe || tgt.importe) || 0) : round2(imp.amount || 0),
+        montoAplicado: round2(imp.amount || 0),
+        saldoPosterior: tgt ? round2(Number(tgt.pendiente) || 0) : 0
+      });
+    });
+
+    // Fuente 1B: gdMatch.imputacionesDetalle
+    if (gdMatch && Array.isArray(gdMatch.imputacionesDetalle)) {
+      gdMatch.imputacionesDetalle.forEach((d) => {
+        const tgt = compById.get(Number(d.movId || 0));
+        pushClassified({
+          movId: Number(d.movId || 0),
+          fecha: d.fecha || tgt?.fechaAr || '',
+          comprobante: d.comprobante || tgt?.comprobante || `MOV #${d.movId || ''}`,
+          tipoComp: tgt?.tipoComp || '',
+          origen: tgt?.origen || '',
+          medioPago: tgt?.medioPago || '',
+          obs: tgt?.obs || '',
+          importeOriginal: round2(Number(d.importeOriginal) || Number(tgt?.debe || tgt?.importe) || Number(d.importeAplicado) || 0),
+          montoAplicado: round2(Number(d.importeAplicado) || 0),
+          saldoPosterior: round2(Number(d.saldoPosterior ?? tgt?.pendiente ?? 0) || 0)
+        });
+      });
+    }
+
+    // Fuente 2A: Enlaces inversos — movimientos en DEBE (ej. OP pagada después) cuyo serverImputacionesAplicadas apunta a este movimiento
+    if (allCompRows.length > 0) {
+      allCompRows.forEach((other) => {
+        if (!other || Number(other.id) === movIdNum) return;
+        if (other.esCompensacion) {
+          // Fuente 2B: Recibo de Compensación de Saldos que cruzó este comprobante en HABER
+          const impsComp = Array.isArray(other.imputacionesCompensadas) ? other.imputacionesCompensadas : [];
+          impsComp.forEach((ic) => {
+            const matchHaber =
+              (movIdNum > 0 && Number(ic.haberMovId || 0) === movIdNum) ||
+              (movPvNro && extractPvNroKey(ic.haberComp || '') === movPvNro);
+            if (!matchHaber) return;
+            const dMov = compById.get(Number(ic.debeMovId || 0));
+            pushClassified({
+              movId: Number(ic.debeMovId || 0),
+              fecha: ic.debeFecha || dMov?.fechaAr || other.fechaAr,
+              comprobante: ic.debeComp || dMov?.comprobante || other.comprobante,
+              tipoComp: ic.debeTipo || dMov?.tipoComp || '',
+              origen: dMov?.origen || '',
+              medioPago: dMov?.medioPago || '',
+              obs: dMov?.obs || '',
+              importeOriginal: dMov ? round2(Number(dMov.debe || dMov.importe) || 0) : round2(ic.monto || 0),
+              montoAplicado: round2(ic.monto || 0),
+              saldoPosterior: dMov ? round2(Number(dMov.pendiente) || 0) : 0
+            });
+          });
+          return;
+        }
+        if (!(Number(other.debe || 0) > 0.009)) return;
+        const otherImps = Array.isArray(other.serverImputacionesAplicadas) ? other.serverImputacionesAplicadas : [];
+        otherImps.forEach((imp) => {
+          const hitsThis =
+            (movIdNum > 0 && Number(imp.movId || 0) === movIdNum) ||
+            (movPvNro && extractPvNroKey(imp.comp || '') === movPvNro);
+          if (!hitsThis) return;
+          pushClassified({
+            movId: Number(other.id || 0),
+            fecha: other.fechaAr || other.fechaIso || '',
+            comprobante: other.comprobante || '',
+            tipoComp: other.tipoComp || '',
+            origen: other.origen || '',
+            medioPago: other.medioPago || '',
+            obs: other.obs || '',
+            importeOriginal: round2(Number(other.debe || other.importe) || 0),
+            montoAplicado: round2(imp.amount || 0),
+            saldoPosterior: round2(Number(other.pendiente) || 0)
+          });
+        });
+      });
+    }
+
+    // Fuente 3: Órdenes de Pago vinculadas directamente en el Gasto Devengado (gdMatch.pagosVinculados)
+    if (gdMatch && Array.isArray(gdMatch.pagosVinculados)) {
+      gdMatch.pagosVinculados.forEach((p) => {
+        if (!p) return;
+        const opRec = findOpForEntry(p.opNumero || '', 0, p.opId || '');
+        pushClassified({
+          movId: Number(opRec?.ctacteMovId || 0),
+          opId: p.opId || opRec?.id || '',
+          explicitOp: opRec,
+          fecha: p.fechaIso || opRec?.fechaIso || '',
+          comprobante: p.opNumero || opRec?.numero || 'OP',
+          tipoComp: 'ORDEN DE PAGO',
+          origen: 'COMPRA',
+          medioPago: p.medioPago || opRec?.medioPago || 'Efectivo',
+          obs: opRec?.observacion || '',
+          importeOriginal: round2(Number(opRec?.importe ?? p.importe) || 0),
+          montoAplicado: round2(Number(p.importe) || 0),
+          saldoPosterior: 0
+        });
+      });
+    }
+
+    // Fuente 4: Fallback trazabilidad FIFO de Cuenta Corriente si aún falta cubrir parte del cancelado
+    let currentSum = round2(collectedRows.reduce((acc, r) => acc + round2(r.montoAplicado || 0), 0));
+    const fifoList = Array.isArray(movLive?.imputacionesAplicadas) ? movLive.imputacionesAplicadas : [];
+    if (expectedCancelled - currentSum > 0.01 && fifoList.length > 0) {
+      let remToExplain = round2(expectedCancelled - currentSum);
+      for (const fImp of fifoList) {
+        if (remToExplain <= 0.01) break;
+        const tgt = Number(fImp.movId || 0) > 0 ? compById.get(Number(fImp.movId)) : null;
+        const desiredAmt = round2(Math.min(Number(fImp.monto) || 0, remToExplain));
+        if (desiredAmt <= 0.009) continue;
+        const addedAmt = pushClassified({
+          movId: Number(fImp.movId || 0),
+          fecha: fImp.fechaAr || tgt?.fechaAr || '',
+          comprobante: fImp.comp || tgt?.comprobante || '',
+          tipoComp: fImp.tipoComp || tgt?.tipoComp || '',
+          origen: fImp.origen || tgt?.origen || '',
+          medioPago: fImp.medioPago || tgt?.medioPago || '',
+          obs: fImp.obs || tgt?.obs || '',
+          importeOriginal: round2(Number(fImp.importeOriginal ?? tgt?.debe ?? tgt?.importe) || desiredAmt),
+          montoAplicado: desiredAmt,
+          saldoPosterior: round2(Number(fImp.saldoPosterior ?? tgt?.pendiente ?? 0) || 0)
+        });
+        if (addedAmt > 0.009) {
+          currentSum = round2(currentSum + addedAmt);
+          remToExplain = round2(Math.max(0, remToExplain - addedAmt));
+        }
+      }
+    }
+
+    collectedRows.sort((a, b) => toDateSortKey(a.fecha).localeCompare(toDateSortKey(b.fecha)));
+
+    let totalComprobantesInternos = 0;
+    let totalFacturas = 0;
+    let totalEfectivo = 0;
+    let totalTransferencia = 0;
+    let totalOtros = 0;
+    collectedRows.forEach((r) => {
+      const m = round2(Number(r.montoAplicado) || 0);
+      if (r.categoria === 'comprobante_interno') totalComprobantesInternos = round2(totalComprobantesInternos + m);
+      else if (r.categoria === 'factura') totalFacturas = round2(totalFacturas + m);
+      else if (r.categoria === 'efectivo') totalEfectivo = round2(totalEfectivo + m);
+      else if (r.categoria === 'transferencia') totalTransferencia = round2(totalTransferencia + m);
+      else totalOtros = round2(totalOtros + m);
+    });
+    const totalConformado = round2(
+      totalComprobantesInternos + totalFacturas + totalEfectivo + totalTransferencia + totalOtros
+    );
+    const saldoPendiente = round2(Math.max(0, importeTotal - Math.max(totalConformado, expectedCancelled)));
+
+    const estadoLabel =
+      saldoPendiente <= 0.01
+        ? (totalEfectivo + totalTransferencia <= 0.01 && totalComprobantesInternos + totalFacturas > 0.01 ? 'COMPENSADO' : 'PAGADO / IMPUTADO')
+        : totalConformado > 0.01
+          ? 'PAGO PARCIAL'
+          : 'PENDIENTE';
+
+    const obsClean = String(gdMatch?.observacion || movLive?.obs || '').trim();
+    const rubroClean = gdMatch?.categoriaNombre || (isGastoDevengado ? movTipoRaw.replace(/^GASTO\s+DEVENGADO\s*[·:-]*\s*/i, '').trim() : movTipoRaw);
+
+    return {
+      mode: isGastoDevengado ? 'gasto_devengado' : 'haber_recibo',
+      titulo: isGastoDevengado ? 'RECIBO DE PAGO' : 'RECIBO DE CONFORMACIÓN DE PAGO',
+      numeroDisplay: gdMatch?.numero || movCompRaw || 'RECIBO',
+      periodoLabel: gdMatch?.periodoImputado && typeof formatPeriodoImputadoLabel === 'function'
+        ? formatPeriodoImputadoLabel(gdMatch.periodoImputado)
+        : '',
+      rubro: rubroClean,
+      comprobanteRef: gdMatch?.comprobanteRef || '',
+      observacion: obsClean,
+      estadoLabel,
+      usuario: gdMatch?.usuario || STATE.currentUser?.name || '',
+      tablaTitulo: 'COMPROBANTES QUE CONFORMAN EL PAGO TOTAL',
+      valoresPago: [],
+      rows: collectedRows,
+      totals: {
+        importeTotal,
+        totalComprobantesInternos,
+        totalFacturas,
+        totalEfectivo,
+        totalTransferencia,
+        totalOtros,
+        totalConformado,
+        saldoPendiente
+      }
+    };
+  }
+
+  window.openViewComprobanteFromCtaCte = async function openViewComprobanteFromCtaCte(movRow, clientObj, opts = {}) {
     if (!movRow) return;
     const cliObj =
       clientObj ||
@@ -63432,7 +64450,73 @@ function initApp() {
       return /INSCRIPTO/i.test(cliRespIva) ? 'A' : 'B';
     };
 
-    // CASO A: Comprobante de Proveedor / Orden de Pago (origen === 'COMPRA')
+    // CASO A: Comprobante de Proveedor / Gasto Devengado / Orden de Pago (origen === 'COMPRA')
+    const isGastoDevengadoRow = /GASTO\s+DEVENGADO|^GD\b/i.test(`${tipoCompRaw} ${compRaw}`);
+    const isOrdenPagoRow = !isGastoDevengadoRow && (/ORDEN\s+DE\s+PAGO|^OP\b/i.test(`${tipoCompRaw} ${compRaw}`) || (origenUpper === 'COMPRA' && Number(enrichedMov.debe) > 0.009));
+    const wantsConformacionRecibo = Boolean(isGastoDevengadoRow || isOrdenPagoRow || (opts && opts.forceRecibo));
+
+    if (wantsConformacionRecibo) {
+      if (typeof loadFondosLocalState === 'function') {
+        try { loadFondosLocalState(); } catch {}
+      }
+      if (
+        typeof FONDOS_STATE !== 'undefined' &&
+        !FONDOS_STATE.loadedFromServer &&
+        typeof syncFondosFromServer === 'function'
+      ) {
+        try { await syncFondosFromServer(true); } catch {}
+      }
+      const rcData = buildCtaCteConformacionPago(enrichedMov, cliObj);
+      const rcRecord = {
+        uid: enrichedMov.uid || `REC-CONF-${enrichedMov.id || nroCompleto}`,
+        origen: origenUpper,
+        isHistoricalCtaCte: true,
+        entryType: 'recibo',
+        cajaId: 'caja3',
+        pv,
+        nro,
+        numeroCompleto: nroCompleto,
+        letra: 'X',
+        isFiscal: false,
+        tipoBase: rcData.titulo || 'RECIBO DE PAGO',
+        tipo: `${rcData.titulo || 'Recibo de Pago'} X`,
+        fechaHora: fechaHoraStr,
+        cliente: cliNombre,
+        clienteCodigo: cliCodigo,
+        clienteDoc: cliDoc,
+        clienteRespIva: cliRespIva,
+        clienteDomicilio: cliDomicilio,
+        clienteLocalidad: cliLocalidad,
+        clienteTel: cliTel,
+        clienteIibb: cliObj.nroIibb || '',
+        medioPago: isOrdenPagoRow ? (enrichedMov.medioPago || 'Orden de Pago') : 'Conformación de Pago',
+        importe: round2(Number(rcData.totals?.importeTotal ?? totalImp) || totalImp),
+        subTotalBruto: round2(Number(rcData.totals?.importeTotal ?? totalImp) || totalImp),
+        totalGravado: round2(Number(rcData.totals?.importeTotal ?? totalImp) || totalImp),
+        totalIva: 0,
+        items: (rcData.rows || []).map((r) => ({
+          qty: 1,
+          n: `${r.medioLabel || 'Comp.'} · ${r.comprobante || ''}${r.detalle ? ` (${r.detalle})` : ''} [${r.fecha || ''}]`,
+          ivaPct: 0,
+          unitPrice: round2(Number(r.montoAplicado) || 0),
+          subtotal: round2(Number(r.montoAplicado) || 0)
+        })),
+        reciboConformacion: rcData,
+        payment: {
+          method: 'efectivo',
+          isRecibo: true,
+          observaciones: rcData.observacion || '',
+          cajaDiariaLabel: 'CUENTA CORRIENTE · TESORERÍA'
+        }
+      };
+      openPosTicketDialog(rcRecord, {
+        goToNextSaleOnClose: false,
+        defaultFormat: 'a4',
+        sourceLabel: '🧾 RECIBO · CONFORMACIÓN DEL PAGO'
+      });
+      return;
+    }
+
     if (origenUpper === 'COMPRA') {
       const letraCompra = extractLetra();
       const isOrdenPago =
@@ -64181,14 +65265,17 @@ function initApp() {
         }
       });
       compTopRow.appendChild(compPill);
+      const isGdOrOpRow = /GASTO\s+DEVENGADO|^GD\b|ORDEN\s+DE\s+PAGO|^OP\b/i.test(`${r.tipoComp || ''} ${r.comprobante || ''}`);
       const btnViewComp = document.createElement('button');
       btnViewComp.type = 'button';
       btnViewComp.className = 'btn-edit-row';
       styleDetInlineBtn(btnViewComp);
       btnViewComp.title = r.esCompensacion
         ? 'Visualizar e imprimir Recibo por Compensación de Saldos'
-        : 'Visualizar e imprimir comprobante';
-      btnViewComp.textContent = r.esCompensacion ? '👁️ Ver Recibo' : '👁️ Ver';
+        : isGdOrOpRow
+          ? 'Visualizar e imprimir Recibo con detalle de conformación del pago'
+          : 'Visualizar e imprimir comprobante';
+      btnViewComp.textContent = r.esCompensacion || isGdOrOpRow ? '👁️ Ver Recibo' : '👁️ Ver';
       btnViewComp.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (typeof window.openViewComprobanteFromCtaCte === 'function') {
@@ -64198,6 +65285,21 @@ function initApp() {
         }
       });
       compTopRow.appendChild(btnViewComp);
+      if (!r.esCompensacion && !isGdOrOpRow && r.origen === 'COMPRA' && r.haber > 0.009 && r.cancelado > 0.009) {
+        const btnRecPago = document.createElement('button');
+        btnRecPago.type = 'button';
+        btnRecPago.className = 'btn-edit-row';
+        styleDetInlineBtn(btnRecPago);
+        btnRecPago.title = 'Ver e imprimir Recibo con comprobantes que conforman el pago';
+        btnRecPago.textContent = '🧾 Recibo';
+        btnRecPago.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (typeof window.openViewComprobanteFromCtaCte === 'function') {
+            window.openViewComprobanteFromCtaCte(r, client, { forceRecibo: true });
+          }
+        });
+        compTopRow.appendChild(btnRecPago);
+      }
       if (!r.esCompensacion && r.origen !== 'COMPRA' && r.comprobante && /\d{4}-\d{8}/.test(r.comprobante)) {
         const btnEditMp = document.createElement('button');
         btnEditMp.type = 'button';
@@ -68567,7 +69669,24 @@ function initApp() {
 
   function printGastoDevengadoVoucher(gd, opts = {}) {
     if (!gd) return;
+    const cliObj =
+      (Number(gd.proveedorId || 0) > 0
+        ? (STATE.clientes || []).find((c) => Number(c.id) === Number(gd.proveedorId))
+        : null) || {};
+    const cliMovs =
+      cliObj.id && Array.isArray(STATE.movimientosPorCliente?.[String(cliObj.id)])
+        ? STATE.movimientosPorCliente[String(cliObj.id)]
+        : [];
+    const gdMov =
+      (Number(gd.ctacteMovId || 0) > 0
+        ? cliMovs.find((m) => m && Number(m.id) === Number(gd.ctacteMovId))
+        : null) || null;
+
+    const rc = buildCtaCteConformacionPago(gdMov, cliObj, gd);
     const st = computeGastoDevengadoStatus(gd);
+    const totals = rc.totals || {};
+    const compRows = Array.isArray(rc.rows) ? rc.rows : [];
+
     const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
@@ -68577,90 +69696,52 @@ function initApp() {
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
         : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
 
-    let imputacionesRows = Array.isArray(gd.imputacionesDetalle) ? gd.imputacionesDetalle : [];
-    if (imputacionesRows.length === 0 && gd.proveedorId && gd.ctacteMovId) {
-      const cliMovs = Array.isArray(STATE.movimientosPorCliente?.[String(gd.proveedorId)])
-        ? STATE.movimientosPorCliente[String(gd.proveedorId)]
-        : [];
-      const gdMov = cliMovs.find((m) => m && Number(m.id) === Number(gd.ctacteMovId));
-      const srvImps = Array.isArray(gdMov?.imputacionesAplicadas) ? gdMov.imputacionesAplicadas : [];
-      if (srvImps.length > 0) {
-        imputacionesRows = srvImps.map((it) => {
-          const target = cliMovs.find((m) => m && Number(m.id) === Number(it.movId));
-          const orig = target ? roundMoney(Number(target.debe ?? target.d ?? target.importe ?? target.imp ?? it.amount) || 0) : roundMoney(it.amount || 0);
-          const apl = roundMoney(it.amount || 0);
-          const post = target ? roundMoney(Number(target.pendiente ?? target.pend ?? 0) || 0) : 0;
-          return {
-            movId: Number(it.movId || 0),
-            fecha: String(it.fecha || target?.fecha || ''),
-            comprobante: String(it.comp || target?.comprobante || `MOV #${it.movId || ''}`),
-            importeOriginal: orig,
-            importeAplicado: apl,
-            saldoPosterior: post
-          };
-        });
-      }
-    }
-
-    const totalImputadoRows = imputacionesRows.length > 0
-      ? roundMoney(imputacionesRows.reduce((acc, it) => acc + roundMoney(it.importeAplicado || 0), 0))
-      : st.compensado;
-
-    const impRowsHtml = imputacionesRows.length > 0
-      ? imputacionesRows
+    const compRowsHtml = compRows.length > 0
+      ? compRows
           .map(
-            (it) => `<tr>
-              <td>${escapeHtml(it.fecha || '—')}</td>
-              <td><strong>${escapeHtml(it.comprobante || '—')}</strong></td>
-              <td class="num">$ ${formatArs(it.importeOriginal || 0)}</td>
-              <td class="num" style="font-weight:800; color:#15803d;">$ ${formatArs(it.importeAplicado || 0)}</td>
-              <td class="num">$ ${formatArs(it.saldoPosterior || 0)}</td>
+            (r) => `<tr>
+              <td style="white-space:nowrap;">${escapeHtml(r.fecha || '—')}</td>
+              <td><strong>${escapeHtml(r.medioLabel || 'Comprobante')}</strong></td>
+              <td><strong>${escapeHtml(r.comprobante || '—')}</strong>${r.detalle ? `<span style="color:#475569;"> · ${escapeHtml(r.detalle)}</span>` : ''}</td>
+              <td class="num" style="font-weight:800; color:#15803d;">$ ${formatArs(r.montoAplicado || 0)}</td>
             </tr>`
           )
           .join('')
-      : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:10px;">Sin comprobantes compensados en Cuenta Corriente${st.compensado > 0.01 ? ` (Compensado global: $ ${formatArs(st.compensado)})` : ''}.</td></tr>`;
+      : `<tr><td colspan="4" style="text-align:center; color:#64748b; padding:10px;">Sin comprobantes imputados registrados.</td></tr>`;
 
-    const pagosList = Array.isArray(gd.pagosVinculados) ? gd.pagosVinculados : [];
-    const pagosHtml = pagosList.length > 0
-      ? `<div class="sec-title">Órdenes de Pago Vinculadas</div>
-         <table>
-           <thead>
-             <tr>
-               <th>Fecha</th>
-               <th>N° Orden de Pago</th>
-               <th>Medio</th>
-               <th class="num">Importe Abonado</th>
-             </tr>
-           </thead>
-           <tbody>
-             ${pagosList
-               .map(
-                 (p) => `<tr>
-                   <td>${escapeHtml(formatIsoDateToAr(p.fechaIso || '') || p.fechaIso || '—')}</td>
-                   <td><strong>${escapeHtml(p.opNumero || 'OP')}</strong></td>
-                   <td>${escapeHtml(p.medioPago || 'Efectivo')}</td>
-                   <td class="num" style="font-weight:700;">$ ${formatArs(p.importe || 0)}</td>
-                 </tr>`
-               )
-               .join('')}
-           </tbody>
-         </table>`
-      : '';
-
-    const estadoLabel =
-      st.estado === 'COMPENSADO'
-        ? 'COMPENSADO EN CTA. CTE.'
-        : st.estado === 'PAGADO'
-          ? 'CANCELADO / PAGADO'
-          : st.estado === 'PARCIAL'
-            ? 'IMPUTADO PARCIAL'
-            : 'DEVENGADO PENDIENTE';
+    const summaryLines = [
+      `<div class="sum-row"><span>Importe Total</span><strong>$ ${formatArs(totals.importeTotal ?? st.importe)}</strong></div>`
+    ];
+    if (Number(totals.totalComprobantesInternos || 0) > 0.009) {
+      summaryLines.push(`<div class="sum-row"><span>Comprobantes Internos</span><strong>$ ${formatArs(totals.totalComprobantesInternos)}</strong></div>`);
+    }
+    if (Number(totals.totalFacturas || 0) > 0.009) {
+      summaryLines.push(`<div class="sum-row"><span>Facturas</span><strong>$ ${formatArs(totals.totalFacturas)}</strong></div>`);
+    }
+    if (Number(totals.totalEfectivo || 0) > 0.009) {
+      summaryLines.push(`<div class="sum-row"><span>Efectivo</span><strong>$ ${formatArs(totals.totalEfectivo)}</strong></div>`);
+    }
+    if (Number(totals.totalTransferencia || 0) > 0.009) {
+      summaryLines.push(`<div class="sum-row"><span>Transferencia Bancaria</span><strong>$ ${formatArs(totals.totalTransferencia)}</strong></div>`);
+    }
+    if (Number(totals.totalOtros || 0) > 0.009) {
+      summaryLines.push(`<div class="sum-row"><span>Otros Comprobantes</span><strong>$ ${formatArs(totals.totalOtros)}</strong></div>`);
+    }
+    summaryLines.push(
+      `<div class="sum-row sum-row--final"><span>TOTAL CONFORMADO / PAGADO</span><span>$ ${formatArs(totals.totalConformado ?? st.cancelado)}</span></div>`
+    );
+    const saldoPend = roundMoney(Number(totals.saldoPendiente ?? st.saldoPendiente) || 0);
+    if (saldoPend > 0.01) {
+      summaryLines.push(
+        `<div class="sum-row" style="background:#fef2f2; color:#b91c1c; font-weight:800;"><span>SALDO PENDIENTE A PAGAR</span><span>$ ${formatArs(saldoPend)}</span></div>`
+      );
+    }
 
     const gdDocHtml = `<!DOCTYPE html>
       <html lang="es-AR">
       <head>
         <meta charset="UTF-8">
-        <title>Recibo de Imputación ${escapeHtml(gd.numero || '')}</title>
+        <title>Recibo de Pago ${escapeHtml(gd.numero || '')}</title>
         <style>
           @page { size: A4 portrait; margin: 14mm; }
           body { font-family: Arial, sans-serif; color: #0f172a; font-size: 9.8pt; margin: 0; }
@@ -68680,7 +69761,7 @@ function initApp() {
           th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 8.8pt; text-align: left; }
           th { background: #e2e8f0; text-transform: uppercase; font-size: 7.8pt; }
           .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-          .summary { margin-top: 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+          .summary { margin-top: 12px; border: 1.5px solid #0f172a; border-radius: 8px; overflow: hidden; }
           .sum-row { display: flex; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; font-size: 9.8pt; }
           .sum-row:last-child { border-bottom: none; }
           .sum-row--final { background: #f0fdf4; font-size: 11.5pt; font-weight: 900; color: #0f172a; }
@@ -68700,43 +69781,37 @@ function initApp() {
               </div>
             </div>
             <div>
-              <div class="doc-title">RECIBO DE IMPUTACIÓN</div>
+              <div class="doc-title">RECIBO DE PAGO</div>
               <div class="doc-nro">N° ${escapeHtml(gd.numero || 'GD')}</div>
               <div class="doc-meta">Fecha: ${escapeHtml(gd.fechaHora || formatIsoDateToAr(gd.fechaIso) || '')}</div>
-              <div class="doc-meta">Mes Imputado: <strong>${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</strong></div>
+              <div class="doc-meta">Período Imputado: <strong>${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</strong></div>
             </div>
           </div>
 
           <div class="grid">
             <div><strong>Rubro / Categoría:</strong> ${escapeHtml(gd.categoriaNombre || 'GASTO')}</div>
-            <div><strong>Estado:</strong> <span class="badge">${escapeHtml(estadoLabel)}</span></div>
+            <div><strong>Estado:</strong> <span class="badge">${escapeHtml(rc.estadoLabel || 'IMPUTADO')}</span></div>
             <div><strong>Destinatario / Beneficiario:</strong> ${escapeHtml(gd.beneficiario || '—')}</div>
-            <div><strong>CUIT / DNI:</strong> ${escapeHtml(gd.proveedorDoc || '—')}</div>
-            ${gd.comprobanteRef ? `<div><strong>Ref. Boleta / Factura:</strong> ${escapeHtml(gd.comprobanteRef)}</div>` : ''}
-            <div style="grid-column: 1 / -1;"><strong>Detalle / Observación:</strong> ${escapeHtml(gd.observacion || gd.concepto || '—')}</div>
+            <div><strong>CUIT / DNI:</strong> ${escapeHtml(gd.proveedorDoc || cliObj.nroDoc || '—')}</div>
+            ${gd.comprobanteRef ? `<div><strong>Referencia:</strong> ${escapeHtml(gd.comprobanteRef)}</div>` : ''}
+            ${gd.observacion ? `<div style="grid-column: 1 / -1;"><strong>Detalle:</strong> ${escapeHtml(gd.observacion)}</div>` : ''}
           </div>
 
-          <div class="sec-title">Comprobantes Imputados / Compensados en Cuenta Corriente</div>
+          <div class="sec-title">Comprobantes que Conforman el Pago Total</div>
           <table>
             <thead>
               <tr>
                 <th>Fecha</th>
+                <th>Medio / Tipo</th>
                 <th>Comprobante</th>
-                <th class="num">Importe Original</th>
-                <th class="num">Imputado en este Recibo</th>
-                <th class="num">Saldo Restante</th>
+                <th class="num">Importe Aplicado</th>
               </tr>
             </thead>
-            <tbody>${impRowsHtml}</tbody>
+            <tbody>${compRowsHtml}</tbody>
           </table>
 
-          ${pagosHtml}
-
           <div class="summary">
-            <div class="sum-row"><span>Importe Total Devengado</span><strong>$ ${formatArs(st.importe)}</strong></div>
-            <div class="sum-row"><span>Total Imputado / Compensado en Cuenta Corriente</span><strong style="color:#15803d;">- $ ${formatArs(totalImputadoRows)}</strong></div>
-            ${st.pagado > 0.01 ? `<div class="sum-row"><span>Total Abonado por Órdenes de Pago</span><strong style="color:#0369a1;">- $ ${formatArs(st.pagado)}</strong></div>` : ''}
-            <div class="sum-row sum-row--final"><span>SALDO NETO PENDIENTE A PAGAR</span><span>$ ${formatArs(st.saldoPendiente)}</span></div>
+            ${summaryLines.join('')}
           </div>
 
           <div class="firmas">
