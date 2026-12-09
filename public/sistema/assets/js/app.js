@@ -6681,7 +6681,12 @@ function normalizeMovimientoRecord(m) {
     fcrItems: Array.isArray(m.fcrItems) ? m.fcrItems : [],
     fcrModoIva: m.fcrModoIva === 'neto' || m.fcrModoIva === 'final' ? m.fcrModoIva : '',
     esCompensacion,
-    imputacionesCompensadas: Array.isArray(m.imputacionesCompensadas) ? m.imputacionesCompensadas : []
+    imputacionesCompensadas: Array.isArray(m.imputacionesCompensadas) ? m.imputacionesCompensadas : [],
+    serverImputacionesAplicadas: Array.isArray(m.serverImputacionesAplicadas)
+      ? m.serverImputacionesAplicadas
+      : Array.isArray(m.imputacionesAplicadas)
+        ? m.imputacionesAplicadas
+        : []
   };
 }
 
@@ -62966,6 +62971,11 @@ function initApp() {
         pendiente,
         esCompensacion: Boolean(m.esCompensacion || /COMPENSACI[ÓO]N/i.test(m.tipoComp || '')),
         imputacionesCompensadas: Array.isArray(m.imputacionesCompensadas) ? m.imputacionesCompensadas : [],
+        serverImputacionesAplicadas: Array.isArray(m.serverImputacionesAplicadas)
+          ? m.serverImputacionesAplicadas
+          : Array.isArray(m.imputacionesAplicadas)
+            ? m.imputacionesAplicadas
+            : [],
         saldoAcumulado: running,
         saldoAcumuladoActual: running,
         imputacionesRecibidas: [],
@@ -63029,15 +63039,27 @@ function initApp() {
       const matched = round2(Math.min(dEntry.remCanc, hEntry.remCanc));
       if (matched > 0.009) {
         dEntry.row.imputacionesRecibidas.push({
+          movId: Number(hEntry.row.id || 0),
           comp: hEntry.row.comprobante,
           tipoComp: hEntry.row.tipoComp,
           fechaAr: hEntry.row.fechaAr,
+          origen: hEntry.row.origen || '',
+          medioPago: hEntry.row.medioPago || '',
+          obs: hEntry.row.obs || '',
+          importeOriginal: round2(Number(hEntry.row.haber || hEntry.row.importe) || matched),
+          saldoPosterior: round2(Number(hEntry.row.pendiente) || 0),
           monto: matched
         });
         hEntry.row.imputacionesAplicadas.push({
+          movId: Number(dEntry.row.id || 0),
           comp: dEntry.row.comprobante,
           tipoComp: dEntry.row.tipoComp,
           fechaAr: dEntry.row.fechaAr,
+          origen: dEntry.row.origen || '',
+          medioPago: dEntry.row.medioPago || '',
+          obs: dEntry.row.obs || '',
+          importeOriginal: round2(Number(dEntry.row.debe || dEntry.row.importe) || matched),
+          saldoPosterior: round2(Number(dEntry.row.pendiente) || 0),
           monto: matched
         });
       }
@@ -64806,12 +64828,6 @@ function initApp() {
     printDetalleCtaCteReport('actual', null);
   });
   document.getElementById('btn-det-ctacte-print-historico')?.addEventListener('click', () => {
-    printDetalleCtaCteReport('historico', null);
-  });
-  document.getElementById('btn-det-meta-print-actual')?.addEventListener('click', () => {
-    printDetalleCtaCteReport('actual', null);
-  });
-  document.getElementById('btn-det-meta-print-historico')?.addEventListener('click', () => {
     printDetalleCtaCteReport('historico', null);
   });
   document.getElementById('btn-modal-print-det-actual')?.addEventListener('click', () => {

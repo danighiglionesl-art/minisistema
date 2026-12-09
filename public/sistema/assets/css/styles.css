@@ -12487,8 +12487,7 @@ html[data-theme="dark"] .btn-edit-row:hover {
   align-items: stretch;
 }
 
-.det-ctacte-cmd-grid > button,
-.det-ctacte-meta-cmd-grid > button {
+.det-ctacte-cmd-grid > button {
   width: 100% !important;
   min-width: 0;
   height: 40px;
@@ -12502,19 +12501,6 @@ html[data-theme="dark"] .btn-edit-row:hover {
   border-radius: var(--radius-sm);
 }
 
-.det-ctacte-meta-bar {
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-.det-ctacte-meta-cmd-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 220px));
-  gap: 0.55rem;
-  align-items: stretch;
-}
-
 @media (max-width: 920px) {
   .det-ctacte-cmd-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12522,8 +12508,7 @@ html[data-theme="dark"] .btn-edit-row:hover {
 }
 
 @media (max-width: 540px) {
-  .det-ctacte-cmd-grid,
-  .det-ctacte-meta-cmd-grid {
+  .det-ctacte-cmd-grid {
     grid-template-columns: 1fr;
     width: 100%;
   }
