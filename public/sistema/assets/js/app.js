@@ -63590,13 +63590,10 @@ function initApp() {
     );
     if (rawTyped === null) return;
 
-    const cleanStr = String(rawTyped).trim().replace(/\$/g, '').replace(/\s+/g, '');
-    const parsedVal = cleanStr.includes(',')
-      ? parseFloat(cleanStr.replace(/\./g, '').replace(',', '.'))
-      : parseFloat(cleanStr);
+    const parsedVal = parseFondosMoney(rawTyped);
     const newImp = round2(Number(parsedVal) || 0);
     if (!(newImp > 0)) {
-      window.alert('Por favor, ingresá un importe válido mayor a $ 0,00.');
+      await showBrandAlertDialog('Por favor, ingresá un importe válido mayor a $ 0,00.');
       return;
     }
 
@@ -63645,6 +63642,19 @@ function initApp() {
         if (typeof renderDetalleCtaCteSection === 'function') renderDetalleCtaCteSection();
         if (STATE.activeCtaCteClientId && Number(STATE.activeCtaCteClientId) === Number(normCli.id)) {
           renderActiveCtaCteModalContent();
+        }
+        // Si es un Gasto Devengado (GD), sincronizar el nuevo importe en FONDOS_STATE.gastosDevengados
+        if (String(movRow.tca || '').toUpperCase() === 'GD' && Array.isArray(FONDOS_STATE?.gastosDevengados)) {
+          const gdMatch = FONDOS_STATE.gastosDevengados.find(
+            (g) => g && (Number(g.ctacteMovId) === Number(movRow.id) || (cleanNro && String(g.numero || '').includes(cleanNro)))
+          );
+          if (gdMatch) {
+            gdMatch.importe = newImp;
+            gdMatch.updatedAt = new Date().toISOString();
+            await saveFondosState(true);
+            if (typeof renderDevengarGastosSectionView === 'function') renderDevengarGastosSectionView();
+            if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
+          }
         }
       }
     } catch {}
@@ -66094,7 +66104,10 @@ function initApp() {
       return Number(raw.replace(/,/g, '')) || 0;
     }
     if (raw.includes(',')) {
-      return Number(raw.replace(',', '.')) || 0;
+      return Number(raw.replace(/\./g, '').replace(',', '.')) || 0;
+    }
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(raw) || (raw.match(/\./g) || []).length > 1) {
+      return Number(raw.replace(/\./g, '')) || 0;
     }
     return Number(raw) || 0;
   }
@@ -73066,6 +73079,7 @@ function initApp() {
 
     const dlg = document.getElementById('rg-edit-gasto-dialog');
     if (!dlg) return;
+    ensureResumenGastoEditDialogBound();
 
     const logoEl = document.getElementById('rg-edit-brand-logo');
     if (logoEl) {
@@ -73128,7 +73142,7 @@ function initApp() {
     if (compInp) compInp.value = rec.comprobanteRef || '';
 
     const impInp = document.getElementById('rg-edit-importe');
-    if (impInp) impInp.value = String(roundMoney(rec.importe || 0));
+    if (impInp) impInp.value = formatPeMoneyValue(roundMoney(rec.importe || 0));
 
     const medioSel = document.getElementById('rg-edit-medio-pago');
     const bancoWrap = document.getElementById('rg-edit-banco-wrap');
@@ -73295,12 +73309,36 @@ function initApp() {
         }
       });
 
+      // Al cerrar el ABM de Gastos, refrescar rubros si Resumen de Gastos está visible
+      document.getElementById('abm-gastos-dialog')?.addEventListener('close', () => {
+        const rgSec = document.getElementById('sec-fondos-resumen-gastos');
+        if (rgSec && !rgSec.hidden) renderResumenGastosView();
+      });
+    }
+    ensureResumenGastoEditDialogBound();
+  };
+
+  function ensureResumenGastoEditDialogBound() {
+    if (RESUMEN_GASTOS_UI.editDialogBound) return;
+    RESUMEN_GASTOS_UI.editDialogBound = true;
+
       const closeEditDlg = () => {
         const dlg = document.getElementById('rg-edit-gasto-dialog');
         if (dlg && dlg.open) dlg.close();
       };
       document.getElementById('btn-close-rg-edit-gasto')?.addEventListener('click', closeEditDlg);
       document.getElementById('btn-rg-edit-cancel')?.addEventListener('click', closeEditDlg);
+
+      const rgEditImpInp = document.getElementById('rg-edit-importe');
+      rgEditImpInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(rgEditImpInp);
+      });
+      rgEditImpInp?.addEventListener('blur', () => {
+        if (String(rgEditImpInp.value || '').trim()) {
+          const parsed = parseFondosMoney(rgEditImpInp.value);
+          rgEditImpInp.value = parsed > 0 ? formatPeMoneyValue(parsed) : '';
+        }
+      });
 
       document.getElementById('rg-edit-medio-pago')?.addEventListener('change', (e) => {
         const isTransf = String(e.target.value || '').toLowerCase().includes('transfer');
@@ -73385,7 +73423,7 @@ function initApp() {
         const fechaIso = String(document.getElementById('rg-edit-fecha')?.value || getTodayIsoLocal());
         const beneficiario = String(document.getElementById('rg-edit-beneficiario')?.value || '').trim().toUpperCase();
         const comprobanteRef = String(document.getElementById('rg-edit-comp-ref')?.value || '').trim().toUpperCase();
-        const monto = roundMoney(Math.max(0, Number(document.getElementById('rg-edit-importe')?.value) || 0));
+        const monto = roundMoney(Math.max(0, parseFondosMoney(document.getElementById('rg-edit-importe')?.value) || 0));
         const medioPago = String(document.getElementById('rg-edit-medio-pago')?.value || 'Efectivo');
         const bancoId = String(document.getElementById('rg-edit-banco-select')?.value || '');
         const obsUser = String(document.getElementById('rg-edit-obs')?.value || '').trim().toUpperCase();
@@ -73406,6 +73444,7 @@ function initApp() {
         if (recSource === 'gasto_devengado') {
           const gd = (FONDOS_STATE.gastosDevengados || []).find((x) => x && x.id === recId);
           if (!gd) return;
+          const prevProveedorId = Number(gd.proveedorId || 0);
           const timeSuffix = String(gd.fechaHora || '').split(' ')[1] || '00:00';
           gd.categoriaId = catId || gd.categoriaId;
           gd.categoriaNombre = catNombre;
@@ -73425,12 +73464,14 @@ function initApp() {
           }
           if (gd.ctacteMovId && gd.proveedorId) {
             try {
-              await fetch('api/clientes.php', {
+              const ctaRes = await fetch('api/clientes.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   action: 'update_ctacte_movement',
                   movId: Number(gd.ctacteMovId),
+                  oldClientId: prevProveedorId || Number(gd.proveedorId),
+                  idCliente: Number(gd.proveedorId),
                   cId: Number(gd.proveedorId),
                   movement: {
                     imp: monto,
@@ -73441,6 +73482,30 @@ function initApp() {
                   }
                 })
               });
+              const ctaData = await ctaRes.json().catch(() => null);
+              if (ctaRes.ok && ctaData && ctaData.ok) {
+                const applyCliUpdate = (rawCli, rawMovs) => {
+                  if (!rawCli) return;
+                  const normCli = normalizeClientRecord(rawCli, STATE.clientesCatalogs);
+                  const idx = (STATE.clientes || []).findIndex((c) => Number(c.id) === Number(normCli.id));
+                  if (idx >= 0) Object.assign(STATE.clientes[idx], normCli);
+                  if (Array.isArray(rawMovs)) {
+                    STATE.movimientosPorCliente[String(normCli.id)] = rawMovs.map(normalizeMovimientoRecord);
+                  }
+                };
+                applyCliUpdate(ctaData.client, ctaData.movimientos);
+                if (ctaData.oldClient) applyCliUpdate(ctaData.oldClient, ctaData.oldMovimientos);
+                if (typeof updateClientesKpis === 'function') updateClientesKpis();
+                if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+                if (typeof renderDetalleCtaCteSection === 'function') renderDetalleCtaCteSection();
+                if (
+                  STATE.activeCtaCteClientId &&
+                  (Number(STATE.activeCtaCteClientId) === Number(gd.proveedorId) ||
+                    (prevProveedorId && Number(STATE.activeCtaCteClientId) === prevProveedorId))
+                ) {
+                  renderActiveCtaCteModalContent();
+                }
+              }
             } catch {}
           }
         } else if (recSource === 'orden_pago') {
@@ -73688,14 +73753,7 @@ function initApp() {
         if (typeof renderDevengarGastosSectionView === 'function') renderDevengarGastosSectionView();
         renderResumenGastosView();
       });
-
-      // Al cerrar el ABM de Gastos, refrescar rubros si Resumen de Gastos está visible
-      document.getElementById('abm-gastos-dialog')?.addEventListener('close', () => {
-        const rgSec = document.getElementById('sec-fondos-resumen-gastos');
-        if (rgSec && !rgSec.hidden) renderResumenGastosView();
-      });
-    }
-  };
+  }
   {
     const rgSecBootEl = document.getElementById('sec-fondos-resumen-gastos');
     if (rgSecBootEl && !rgSecBootEl.hidden) {
