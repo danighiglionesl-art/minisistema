@@ -16619,8 +16619,6 @@ function initApp() {
     if (dtoPjeEl) dtoPjeEl.value = '0.00';
     const afSelEl = document.getElementById('fact-grupo-afinidad');
     if (afSelEl) afSelEl.value = '';
-    const payAfSelEl = document.getElementById('pos-pay-grupo-afinidad');
-    if (payAfSelEl) payAfSelEl.value = '';
     STATE.factAfinidadGrupoId = '';
     STATE.factActivePremio = null;
     STATE.factClientPremios = [];
@@ -25705,21 +25703,6 @@ function initApp() {
     const posBancoSel = document.getElementById('pos-pay-banco-select');
     if (posBancoSel) populateTransferenciaBankSelect(posBancoSel);
 
-    // Sincronizar selector de Grupo de Afinidad en el modal de cobro
-    if (typeof window.populatePosAfinidadSelects === 'function') {
-      window.populatePosAfinidadSelects();
-    }
-    const factAfSel = document.getElementById('fact-grupo-afinidad');
-    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
-    const payAfBox = document.getElementById('pos-pay-afinidad-box');
-    const selectedAfId = String(factAfSel?.value || STATE.factAfinidadGrupoId || '');
-    if (payAfSel) payAfSel.value = selectedAfId;
-    if (payAfBox) {
-      const hasAnyActiveAf =
-        typeof window.hasActiveGruposAfinidad === 'function' ? window.hasActiveGruposAfinidad() : false;
-      payAfBox.hidden = !hasAnyActiveAf && !selectedAfId;
-    }
-
     // Recalcular importe exacto con el método preseleccionado antes de precargar efectivo recibido
     updateInvoiceTotalsDOM(getSelectedPosPayMethod(), getSelectedPosPayCombElec());
     const importeFinalModal = round2(document.getElementById('pos-importe-input')?.value || importe);
@@ -27195,24 +27178,7 @@ function initApp() {
   document.getElementById('fact-grupo-afinidad')?.addEventListener('change', (e) => {
     const val = String(e.target?.value || '');
     STATE.factAfinidadGrupoId = val;
-    const payAfSel = document.getElementById('pos-pay-grupo-afinidad');
-    if (payAfSel) payAfSel.value = val;
     updateInvoiceTotalsDOM();
-  });
-
-  document.getElementById('pos-pay-grupo-afinidad')?.addEventListener('change', (e) => {
-    const val = String(e.target?.value || '');
-    STATE.factAfinidadGrupoId = val;
-    const factAfSel = document.getElementById('fact-grupo-afinidad');
-    if (factAfSel) factAfSel.value = val;
-    refreshPosPaymentModalUI(true);
-    const entregaInp = document.getElementById('pos-pay-entrega-input');
-    const methodNow = getSelectedPosPayMethod();
-    const newTotal = round2(document.getElementById('pos-importe-input')?.value || 0);
-    if (methodNow === 'efectivo' && entregaInp) {
-      entregaInp.value = formatArs(newTotal);
-      refreshPosPaymentModalUI(true);
-    }
   });
 
   document.querySelectorAll('input[name="pos_pay_method"]').forEach((rad) => {
@@ -61920,7 +61886,7 @@ function initApp() {
     const currentId = String(
       STATE.factAfinidadGrupoId || document.getElementById('fact-grupo-afinidad')?.value || ''
     );
-    ['fact-grupo-afinidad', 'pos-pay-grupo-afinidad'].forEach((selId) => {
+    ['fact-grupo-afinidad'].forEach((selId) => {
       const sel = document.getElementById(selId);
       if (!sel) return;
       sel.textContent = '';
