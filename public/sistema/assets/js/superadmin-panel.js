@@ -1435,10 +1435,13 @@
     var htmlDoc =
       '<!DOCTYPE html><html lang="es-AR"><head><meta charset="UTF-8">' +
       '<title>Presupuesto ' + esc(quoteRecord.numero || '') + ' — ' + esc(quoteRecord.fantasyName || 'MiniSistema') + '</title>' +
+      '<link rel="preconnect" href="https://fonts.googleapis.com">' +
+      '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+      '<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
       '<style>' +
         '@page{size:A4 portrait;margin:9mm 10mm;}' +
         '*,*::before,*::after{box-sizing:border-box;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;}' +
-        'html,body{margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#e2e8f0;color:#0f172a;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}' +
+        'html,body{margin:0;padding:0;font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:#e2e8f0;color:#0f172a;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}' +
         '.toolbar{position:sticky;top:0;z-index:20;background:#112D3A;color:#fff;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(0,0,0,.22);}' +
         '.toolbar-btns{display:flex;gap:10px;flex-wrap:wrap;}' +
         '.tbtn{border:none;border-radius:8px;padding:9px 16px;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}' +
@@ -1491,7 +1494,7 @@
       '<div class="toolbar">' +
         '<div><strong>Presupuesto ' + esc(quoteRecord.numero || '') + '</strong> · ' + esc(quoteRecord.fantasyName || '') + '</div>' +
         '<div class="toolbar-btns">' +
-          '<button class="tbtn tbtn--mint" onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>' +
+          '<button class="tbtn tbtn--mint" onclick="(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,600)})]):Promise.resolve()).then(function(){window.print();})">🖨️ Imprimir / Guardar como PDF</button>' +
           '<a class="tbtn tbtn--wa" href="' + esc(waHref) + '" target="_blank" rel="noopener">📲 Enviar Resumen por WhatsApp</a>' +
           '<button class="tbtn tbtn--ghost" onclick="window.close()">✕ Cerrar</button>' +
         '</div>' +

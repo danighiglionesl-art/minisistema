@@ -553,7 +553,8 @@
 
     var html =
       '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ' + esc(pres.numero) + '</title>' +
-      '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:18px;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body>' +
+      '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
+      '<style>body{font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;text-rendering:geometricPrecision;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:18px;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body>' +
       '<header><div><img src="' + esc(logo) + '" style="height:44px;object-fit:contain;"><div style="font-size:11px;color:#475569;margin-top:4px;">' + esc(brand.businessName || brand.fantasyName || 'MiniSistema ERP') + ' · CUIT: ' + esc(brand.cuitFmt || '') + '</div></div>' +
       '<div style="text-align:right;"><h2 style="margin:0;">PRESUPUESTO ' + esc(pres.numero) + ' (v' + esc(pres.version) + ')</h2><div style="font-size:12px;">Fecha: ' + esc(pres.fecha) + ' · Válido hasta: ' + esc(pres.vigenteHasta) + '</div><div style="font-size:12px;font-weight:700;">Estado: ' + esc(String(pres.estado || '').toUpperCase()) + '</div></div></header>' +
       '<div class="box"><strong>Cliente Solicitante:</strong> ' + esc(pres.clientNombre) +
@@ -564,7 +565,7 @@
       '<div style="text-align:right;font-size:13px;margin-top:8px;"><div>Subtotal Neto: <strong>' + esc(fmtMoney(pres.subtotalNeto, pres.moneda)) + '</strong></div><div>IVA: <strong>' + esc(fmtMoney(pres.totalIva, pres.moneda)) + '</strong></div><div style="font-size:17px;margin-top:4px;">TOTAL: <strong>' + esc(fmtMoney(pres.totalGeneral, pres.moneda)) + '</strong></div></div>' +
       (pres.condicionesComerciales ? '<div class="box" style="margin-top:14px;"><strong>Condiciones Comerciales:</strong><br>' + esc(pres.condicionesComerciales) + '</div>' : '') +
       (pres.observaciones ? '<div class="box"><strong>Observaciones:</strong><br>' + esc(pres.observaciones) + '</div>' : '') +
-      '<div class="no-print" style="margin-top:18px;text-align:center;"><button onclick="window.print()" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
+      '<div class="no-print" style="margin-top:18px;text-align:center;"><button onclick="(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,600)})]):Promise.resolve()).then(function(){window.print();})" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
       '</body></html>';
     var w = window.open('', '_blank', 'width=940,height=780');
     if (w) {
@@ -593,7 +594,8 @@
     var conf = parte.conformidad || {};
     var html =
       '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Parte de Servicio ' + esc(parte.numero) + '</title>' +
-      '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body>' +
+      '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
+      '<style>body{font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;text-rendering:geometricPrecision;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:12px;}@media print{.no-print{display:none;}}</style></head><body>' +
       '<header><div><img src="' + esc(logo) + '" style="height:44px;object-fit:contain;"></div>' +
       '<div style="text-align:right;"><h2 style="margin:0;">PARTE DE SERVICIO ' + esc(parte.numero) + '</h2><div style="font-size:12px;">OT Asociada: <strong>' + esc(parte.otNumero) + '</strong></div><div style="font-size:12px;">Inicio: ' + esc(parte.fechaInicio) + ' · Fin: ' + esc(parte.fechaFin) + ' (' + esc(parte.horasTrabajadas) + ' hs)</div></div></header>' +
       '<div class="box"><strong>Cliente:</strong> ' + esc(parte.clientNombre) +
@@ -608,7 +610,7 @@
       (conf.observaciones ? '<br>Obs.: ' + esc(conf.observaciones) : '') +
       (conf.firmaDataUrl ? '<div style="margin-top:8px;"><img src="' + conf.firmaDataUrl + '" style="max-height:95px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px;"></div>' : '') +
       '<div style="font-size:10px;color:#64748b;margin-top:6px;">' + esc(conf.avisoLegal || 'Constancia operativa de conformidad mediante trazo digitalizado simple.') + '</div></div>' +
-      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="window.print()" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
+      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,600)})]):Promise.resolve()).then(function(){window.print();})" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
       '</body></html>';
     var w = window.open('', '_blank', 'width=940,height=780');
     if (w) {
@@ -722,7 +724,8 @@
       .join('');
     var html =
       '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc(inv.tipoBase) + ' ' + esc(inv.letra) + ' ' + esc(inv.numeroCompleto) + '</title>' +
-      '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}.letra-box{border:2px solid #112D3A;border-radius:10px;padding:6px 16px;text-align:center;font-size:24px;font-weight:900;background:#f8fafc;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;}.tot{max-width:340px;margin-left:auto;border:2px solid #112D3A;border-radius:8px;padding:10px 14px;}@media print{.no-print{display:none;}}</style></head><body>' +
+      '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
+      '<style>body{font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;text-rendering:geometricPrecision;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}.letra-box{border:2px solid #112D3A;border-radius:10px;padding:6px 16px;text-align:center;font-size:24px;font-weight:900;background:#f8fafc;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:7px;}th{background:#112D3A;color:#fff;text-align:left;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;}.tot{max-width:340px;margin-left:auto;border:2px solid #112D3A;border-radius:8px;padding:10px 14px;}@media print{.no-print{display:none;}}</style></head><body>' +
       '<header>' +
         '<div><img src="' + esc(logo) + '" style="height:44px;object-fit:contain;"><div style="font-size:11px;margin-top:4px;"><strong>' + esc(brand.fantasyName || brand.businessName || 'MiniSistema') + '</strong><br>' + esc(brand.address || '') + '<br>CUIT: ' + esc(brand.cuitFmt || '—') + ' · ' + esc(brand.condIva || '') + '</div></div>' +
         '<div class="letra-box">' + esc(inv.letra) + '<div style="font-size:9px;font-weight:700;">' + esc(inv.letra === 'X' ? 'NO FISCAL' : 'COD. ARCA') + '</div></div>' +
@@ -741,7 +744,7 @@
       (inv.cae
         ? '<div class="box" style="margin-top:14px;border-color:#56D7A1;"><strong>🏛️ Comprobante Electrónico Autorizado ARCA (WSFEv1)</strong><br>CAE N°: <strong>' + esc(inv.cae) + '</strong> · Vencimiento CAE: <strong>' + esc(inv.caeVto || '—') + '</strong></div>'
         : '<div class="box" style="margin-top:14px;"><strong>Estado ARCA:</strong> ' + (inv.letra === 'X' ? 'Comprobante interno no fiscal' : 'Registrado en Administración Comprobantes Electrónicos (Pendiente de informar CAE)') + '</div>') +
-      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="window.print()" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
+      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,600)})]):Promise.resolve()).then(function(){window.print();})" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
       '</body></html>';
     var w = window.open('', '_blank', 'width=940,height=780');
     if (w) {
@@ -756,7 +759,8 @@
     var logo = brand.logoHorizontalUrl || '/sistema/assets/img/minisistema/logo-horizontal.png';
     var html =
       '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Recibo ' + esc(rec.numero) + '</title>' +
-      '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px 16px;margin-bottom:12px;font-size:13px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;}th,td{border:1px solid #cbd5e1;padding:8px;}th{background:#112D3A;color:#fff;text-align:left;}@media print{.no-print{display:none;}}</style></head><body>' +
+      '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
+      '<style>body{font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;text-rendering:geometricPrecision;color:#112D3A;margin:24px;}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #56D7A1;padding-bottom:12px;margin-bottom:16px;}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px 16px;margin-bottom:12px;font-size:13px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;}th,td{border:1px solid #cbd5e1;padding:8px;}th{background:#112D3A;color:#fff;text-align:left;}@media print{.no-print{display:none;}}</style></head><body>' +
       '<header><div><img src="' + esc(logo) + '" style="height:44px;object-fit:contain;"><div style="font-size:11px;margin-top:4px;"><strong>' + esc(brand.fantasyName || brand.businessName || 'MiniSistema') + '</strong> · CUIT: ' + esc(brand.cuitFmt || '—') + '</div></div>' +
       '<div style="text-align:right;"><h2 style="margin:0;">RECIBO DE COBRANZA</h2><div style="font-size:14px;font-weight:900;">N° ' + esc(rec.numero) + '</div><div style="font-size:12px;">Fecha: ' + esc(rec.fechaIso) + '</div></div></header>' +
       '<div class="box"><strong>Recibimos de:</strong> ' + esc(rec.clientNombre) + (rec.clientDoc ? ' (CUIT/DNI: ' + esc(rec.clientDoc) + ')' : '') +
@@ -770,7 +774,7 @@
         '<tr style="background:#ecfdf5;"><td><strong>TOTAL ACREDITADO EN CUENTA CORRIENTE</strong></td><td style="text-align:right;font-size:16px;font-weight:900;color:#065f46;">' + esc(fmtArs.format(rec.totalAcreditado || 0)) + '</td></tr>' +
       '</tbody></table>' +
       '<div class="box"><strong>Saldo restante en Cuenta Corriente del Cliente:</strong> ' + esc(fmtArs.format(rec.saldoPosterior || 0)) + '</div>' +
-      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="window.print()" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
+      '<div class="no-print" style="margin-top:16px;text-align:center;"><button onclick="(document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,600)})]):Promise.resolve()).then(function(){window.print();})" style="padding:10px 20px;background:#112D3A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir / Guardar PDF</button></div>' +
       '</body></html>';
     var w = window.open('', '_blank', 'width=860,height=720');
     if (w) {
