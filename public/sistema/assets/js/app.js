@@ -3163,6 +3163,105 @@ function syncArticleModalIvaLockUI() {
   return null;
 }
 
+function matchesCatalogEstadoFilter(art, estado) {
+  const isBaja = Number(art.bl) === 1;
+  if (estado === 'activos' && isBaja) return false;
+  if (estado === 'bajo_stock_minimo' && (isBaja || !isArticleBelowStockMinimo(art))) return false;
+  if (estado === 'envase_retornable' && (isBaja || Number(art.env) !== 1)) return false;
+  if (estado === 'carrito_web' && (isBaja || !isArticlePublishedInCarritoWeb(art))) return false;
+  if (estado === 'canje_fidelizacion' && (isBaja || Number(art.cfid) !== 1)) return false;
+  if (estado === 'baja' && !isBaja) return false;
+  return true;
+}
+
+function getProveedoresForRubro(rubroId, proveedoresSource, articleFilterFn = null) {
+  const baseList = Array.isArray(proveedoresSource) ? proveedoresSource : (STATE.proveedores || []);
+  const rid = Number(rubroId) || 0;
+  if (rid <= 0) return baseList;
+
+  const provIds = new Set();
+  const articulos = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+  for (let i = 0; i < articulos.length; i += 1) {
+    const art = articulos[i];
+    if (Number(art.r) !== rid) continue;
+    if (articleFilterFn && !articleFilterFn(art)) continue;
+    const mainP = Number(art.p) || 0;
+    if (mainP > 0) provIds.add(mainP);
+    if (Array.isArray(art.pr)) {
+      for (let j = 0; j < art.pr.length; j += 1) {
+        const subP = Number(art.pr[j]?.p) || 0;
+        if (subP > 0) provIds.add(subP);
+      }
+    }
+  }
+
+  return baseList.filter((p) => provIds.has(Number(p.id)));
+}
+
+function syncProviderFilterSelectByRubro(provSelectId, rubroSelectId, options = {}) {
+  const provSel = document.getElementById(provSelectId);
+  if (!provSel) return false;
+  const rubroSel = document.getElementById(rubroSelectId);
+  const rubroId = Number(rubroSel?.value) || 0;
+  const emptyValue = options.emptyValue !== undefined ? String(options.emptyValue) : '';
+  const showCount = options.showCount !== false;
+  const sourceList =
+    typeof options.getSource === 'function' ? options.getSource() : (STATE.proveedores || []);
+  const articleFilterFn =
+    typeof options.articleFilter === 'function' ? options.articleFilter : null;
+
+  const filteredProvs = getProveedoresForRubro(rubroId, sourceList, articleFilterFn);
+  const prevVal = String(provSel.value ?? emptyValue);
+  const prevStillValid =
+    prevVal !== '' &&
+    prevVal !== emptyValue &&
+    filteredProvs.some((p) => String(p.id) === prevVal);
+
+  provSel.textContent = '';
+  const optAll = document.createElement('option');
+  optAll.value = emptyValue;
+  optAll.textContent = showCount
+    ? `Todos los proveedores (${filteredProvs.length})`
+    : 'Todos los proveedores';
+  provSel.appendChild(optAll);
+
+  filteredProvs.forEach((p) => {
+    const opt = document.createElement('option');
+    opt.value = String(p.id);
+    opt.textContent = p.nombre || p.razonSocial || `#${p.codigo || p.id}`;
+    provSel.appendChild(opt);
+  });
+
+  const nextVal = prevStillValid ? prevVal : emptyValue;
+  provSel.value = nextVal;
+  return prevVal !== nextVal;
+}
+
+function syncCatalogProviderFilterByRubro() {
+  const estado = document.getElementById('filter-estado')?.value || 'activos';
+  return syncProviderFilterSelectByRubro('filter-proveedor', 'filter-rubro', {
+    emptyValue: '',
+    showCount: true,
+    articleFilter: (art) => matchesCatalogEstadoFilter(art, estado),
+  });
+}
+
+function syncCwProviderFilterByRubro() {
+  return syncProviderFilterSelectByRubro('cw-art-proveedor', 'cw-art-rubro', {
+    emptyValue: '',
+    showCount: true,
+    articleFilter: (art) => Number(art.bl) !== 1,
+  });
+}
+
+function syncPgProviderFilterByRubro() {
+  return syncProviderFilterSelectByRubro('pg-filter-proveedor', 'pg-filter-rubro', {
+    emptyValue: '',
+    showCount: true,
+    articleFilter: (art) => Number(art.bl) !== 1,
+  });
+}
+
 function populateMasterSelects() {
   const activeRubros = STATE.rubros.filter((r) => Number(r.bl) !== 1);
   const activeMarcas = STATE.marcas.filter((m) => Number(m.bl) !== 1);
@@ -3183,20 +3282,7 @@ function populateMasterSelects() {
   });
   if (prevFilterRubro) filterRubro.value = prevFilterRubro;
 
-  const filterProv = document.getElementById('filter-proveedor');
-  const prevFilterProv = filterProv ? filterProv.value : '';
-  filterProv.textContent = '';
-  const optAllProv = document.createElement('option');
-  optAllProv.value = '';
-  optAllProv.textContent = `Todos los proveedores (${STATE.proveedores.length})`;
-  filterProv.appendChild(optAllProv);
-  STATE.proveedores.forEach((p) => {
-    const opt = document.createElement('option');
-    opt.value = String(p.id);
-    opt.textContent = p.nombre;
-    filterProv.appendChild(opt);
-  });
-  if (prevFilterProv) filterProv.value = prevFilterProv;
+  syncCatalogProviderFilterByRubro();
 
   const filterMarca = document.getElementById('filter-marca');
   if (filterMarca) {
@@ -3331,6 +3417,7 @@ function populateMasterSelects() {
   // Carrito Web Bulk Selection Filters
   const cwRubro = document.getElementById('cw-art-rubro');
   if (cwRubro) {
+    const prevCwRubro = cwRubro.value;
     cwRubro.textContent = '';
     const o0 = document.createElement('option');
     o0.value = '';
@@ -3342,10 +3429,12 @@ function populateMasterSelects() {
       opt.textContent = r.nombre;
       cwRubro.appendChild(opt);
     });
+    if (prevCwRubro) cwRubro.value = prevCwRubro;
   }
 
   const cwMarca = document.getElementById('cw-art-marca');
   if (cwMarca) {
+    const prevCwMarca = cwMarca.value;
     cwMarca.textContent = '';
     const o0 = document.createElement('option');
     o0.value = '';
@@ -3357,41 +3446,12 @@ function populateMasterSelects() {
       opt.textContent = m.nombre;
       cwMarca.appendChild(opt);
     });
+    if (prevCwMarca) cwMarca.value = prevCwMarca;
   }
 
-  const cwProv = document.getElementById('cw-art-proveedor');
-  if (cwProv) {
-    cwProv.textContent = '';
-    const o0 = document.createElement('option');
-    o0.value = '';
-    o0.textContent = `Todos los proveedores (${STATE.proveedores.length})`;
-    cwProv.appendChild(o0);
-    STATE.proveedores.forEach((p) => {
-      const opt = document.createElement('option');
-      opt.value = String(p.id);
-      opt.textContent = p.nombre;
-      cwProv.appendChild(opt);
-    });
-  }
+  syncCwProviderFilterByRubro();
 
   // Precios en Góndola Filters
-  const pgProv = document.getElementById('pg-filter-proveedor');
-  if (pgProv) {
-    const prevPgProv = pgProv.value;
-    pgProv.textContent = '';
-    const o0 = document.createElement('option');
-    o0.value = '';
-    o0.textContent = `Todos los proveedores (${STATE.proveedores.length})`;
-    pgProv.appendChild(o0);
-    STATE.proveedores.forEach((p) => {
-      const opt = document.createElement('option');
-      opt.value = String(p.id);
-      opt.textContent = p.nombre;
-      pgProv.appendChild(opt);
-    });
-    if (prevPgProv) pgProv.value = prevPgProv;
-  }
-
   const pgRubro = document.getElementById('pg-filter-rubro');
   if (pgRubro) {
     const prevPgRubro = pgRubro.value;
@@ -3408,6 +3468,8 @@ function populateMasterSelects() {
     });
     if (prevPgRubro) pgRubro.value = prevPgRubro;
   }
+
+  syncPgProviderFilterByRubro();
 
   const pgCfg = document.getElementById('pg-filter-config');
   if (pgCfg) {
@@ -5717,6 +5779,7 @@ function renderAbmRubrosSection() {
         if (filterRubro) filterRubro.value = String(r.id);
         if (filterMarca) filterMarca.value = '';
         if (filterQ) filterQ.value = '';
+        syncCatalogProviderFilterByRubro();
         applyCatalogFilters(1);
         document.querySelectorAll('.erp-section').forEach((sec) => {
           sec.hidden = sec.id !== 'sec-articulos';
@@ -6089,6 +6152,7 @@ function renderAbmMarcasTable(countsMap = null) {
         if (filterMarca) filterMarca.value = String(m.id);
         if (filterRubro) filterRubro.value = '';
         if (filterQ) filterQ.value = '';
+        syncCatalogProviderFilterByRubro();
         applyCatalogFilters(1);
         document.querySelectorAll('.erp-section').forEach((sec) => {
           sec.hidden = sec.id !== 'sec-articulos';
@@ -32669,7 +32733,12 @@ function initApp() {
   });
 
   ['filter-rubro', 'filter-proveedor', 'filter-marca', 'filter-config', 'filter-estado'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => applyCatalogFilters(1));
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (id === 'filter-rubro' || id === 'filter-estado') {
+        syncCatalogProviderFilterByRubro();
+      }
+      applyCatalogFilters(1);
+    });
   });
 
   document.getElementById('btn-prev-page').addEventListener('click', () => {
@@ -35363,7 +35432,10 @@ function initApp() {
     cwArtDebounce = setTimeout(() => applyCarritoArticulosFilters(1), 110);
   });
   ['cw-art-rubro', 'cw-art-marca', 'cw-art-stock', 'cw-art-pub', 'cw-art-proveedor'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => applyCarritoArticulosFilters(1));
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (id === 'cw-art-rubro') syncCwProviderFilterByRubro();
+      applyCarritoArticulosFilters(1);
+    });
   });
 
   document.getElementById('btn-cw-art-prev')?.addEventListener('click', () => {
@@ -57203,10 +57275,21 @@ function initApp() {
     }
   }
 
+  function syncSnProviderFilterByRubro() {
+    return syncProviderFilterSelectByRubro('sn-filter-proveedor', 'sn-filter-rubro', {
+      emptyValue: '',
+      showCount: false,
+      getSource: () =>
+        (Array.isArray(STATE.proveedores) ? [...STATE.proveedores].filter((p) => !p.bl) : []).sort((a, b) =>
+          String(a.nombre || a.razonSocial || '').localeCompare(String(b.nombre || b.razonSocial || ''), 'es')
+        ),
+      articleFilter: (art) => Number(art.bl) !== 1,
+    });
+  }
+
   function populateStockNegativoFilterSelects() {
     const rubSel = document.getElementById('sn-filter-rubro');
     const marSel = document.getElementById('sn-filter-marca');
-    const provSel = document.getElementById('sn-filter-proveedor');
 
     if (rubSel) {
       const prevRub = rubSel.value;
@@ -57226,14 +57309,7 @@ function initApp() {
       if (prevMar) marSel.value = prevMar;
     }
 
-    if (provSel) {
-      const prevProv = provSel.value;
-      const provs = Array.isArray(STATE.proveedores) ? [...STATE.proveedores].filter((p) => !p.bl) : [];
-      provs.sort((a, b) => String(a.nombre || a.razonSocial || '').localeCompare(String(b.nombre || b.razonSocial || ''), 'es'));
-      provSel.innerHTML = '<option value="">Todos los proveedores</option>' +
-        provs.map((p) => `<option value="${p.id}">${escapeHtml(p.nombre || p.razonSocial || `#${p.codigo || p.id}`)}</option>`).join('');
-      if (prevProv) provSel.value = prevProv;
-    }
+    syncSnProviderFilterByRubro();
   }
 
   function getNegativeStockArticlesList() {
@@ -57537,7 +57613,10 @@ function initApp() {
 
   // Listeners de filtros y acciones del módulo Stock Negativo
   document.getElementById('sn-search-input')?.addEventListener('input', () => renderStockNegativoTable());
-  document.getElementById('sn-filter-rubro')?.addEventListener('change', () => renderStockNegativoTable());
+  document.getElementById('sn-filter-rubro')?.addEventListener('change', () => {
+    syncSnProviderFilterByRubro();
+    renderStockNegativoTable();
+  });
   document.getElementById('sn-filter-marca')?.addEventListener('change', () => renderStockNegativoTable());
   document.getElementById('sn-filter-proveedor')?.addEventListener('change', () => renderStockNegativoTable());
   document.getElementById('sn-sort-select')?.addEventListener('change', () => renderStockNegativoTable());
@@ -58962,7 +59041,10 @@ function initApp() {
     'pg-filter-mostrar',
     'pg-filter-orden'
   ].forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => applyPreciosGondolaFilters(1));
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (id === 'pg-filter-rubro') syncPgProviderFilterByRubro();
+      applyPreciosGondolaFilters(1);
+    });
   });
 
   document.getElementById('btn-pg-prev-page')?.addEventListener('click', () => {
@@ -78742,9 +78824,17 @@ function initApp() {
     };
   }
 
+  function syncSvProviderFilterByRubro() {
+    return syncProviderFilterSelectByRubro('sv-filter-proveedor', 'sv-filter-rubro', {
+      emptyValue: '0',
+      showCount: false,
+      getSource: () => getCombinedProveedoresList(),
+      articleFilter: (art) => Number(art.bl) !== 1 && round2(Number(art.sf ?? 0)) > 0,
+    });
+  }
+
   function populateSvFilterSelects() {
     const selRubro = document.getElementById('sv-filter-rubro');
-    const selProv = document.getElementById('sv-filter-proveedor');
     const selMarca = document.getElementById('sv-filter-marca');
 
     if (selRubro) {
@@ -78765,21 +78855,7 @@ function initApp() {
       selRubro.value = prev;
     }
 
-    if (selProv) {
-      const prev = selProv.value || '0';
-      selProv.textContent = '';
-      const o0 = document.createElement('option');
-      o0.value = '0';
-      o0.textContent = 'Todos los proveedores';
-      selProv.appendChild(o0);
-      getCombinedProveedoresList().forEach((p) => {
-        const o = document.createElement('option');
-        o.value = String(p.id);
-        o.textContent = p.nombre;
-        selProv.appendChild(o);
-      });
-      selProv.value = prev;
-    }
+    syncSvProviderFilterByRubro();
 
     if (selMarca) {
       const prev = selMarca.value || '0';
@@ -78974,6 +79050,7 @@ function initApp() {
         const selRubro = document.getElementById('sv-filter-rubro');
         if (selRubro && g.rid > 0) {
           selRubro.value = String(g.rid);
+          syncSvProviderFilterByRubro();
           applyStockValorizadoFilters(1);
         }
       });
@@ -79286,7 +79363,10 @@ function initApp() {
       clearTimeout(svDebounce);
       svDebounce = setTimeout(() => applyStockValorizadoFilters(1), 100);
     });
-    document.getElementById('sv-filter-rubro')?.addEventListener('change', () => applyStockValorizadoFilters(1));
+    document.getElementById('sv-filter-rubro')?.addEventListener('change', () => {
+      syncSvProviderFilterByRubro();
+      applyStockValorizadoFilters(1);
+    });
     document.getElementById('sv-filter-proveedor')?.addEventListener('change', () => applyStockValorizadoFilters(1));
     document.getElementById('sv-filter-marca')?.addEventListener('change', () => applyStockValorizadoFilters(1));
     document.getElementById('sv-filter-orden')?.addEventListener('change', () => applyStockValorizadoFilters(1));
