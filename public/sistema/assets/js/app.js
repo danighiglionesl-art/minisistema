@@ -6815,17 +6815,34 @@ async function loadClientesDatabase(forceReload = false) {
       }
     }
 
-    // Desduplicar comprobantes idénticos por cliente/proveedor (mismo origen, dh, número de comprobante NNNN-NNNNNNNN, fecha e importe)
+    // Desduplicar únicamente entradas duplicadas por mismo ID de servidor o borradores locales temporales (id >= 1e12),
+    // sin descartar nunca dos movimientos reales persistidos en BD con distinto ID (ej. dos GD/Recibos iguales).
     for (const [cidKey, arr] of Object.entries(movsMap)) {
       if (!Array.isArray(arr) || arr.length <= 1) continue;
+      const seenServerIds = new Set();
       const seenVoucherSigs = new Set();
       const deduped = [];
       let removedAnyDup = false;
       for (const m of arr) {
+        const mId = Number(m?.id) || 0;
+        const isPersistedServerId = mId > 0 && mId < 1_000_000_000_000;
         const compStr = String(m.comprobante || '').trim().toUpperCase();
         const impVal = round2(Math.max(Number(m.debe) || 0, Number(m.haber) || 0, Number(m.importe) || 0));
-        if (/\d{4}-\d{6,8}/.test(compStr) && impVal > 0.009) {
-          const sig = `${String(m.origen || 'VENTA').toUpperCase()}|${Number(m.dh) || 1}|${compStr}|${String(m.fecha || '').trim()}|${impVal.toFixed(2)}`;
+        const sig =
+          /\d{4}-\d{6,8}/.test(compStr) && impVal > 0.009
+            ? `${String(m.origen || 'VENTA').toUpperCase()}|${Number(m.dh) || 1}|${compStr}|${String(m.fecha || '').trim()}|${impVal.toFixed(2)}`
+            : '';
+        if (isPersistedServerId) {
+          if (seenServerIds.has(mId)) {
+            removedAnyDup = true;
+            continue;
+          }
+          seenServerIds.add(mId);
+          if (sig) seenVoucherSigs.add(sig);
+          deduped.push(m);
+          continue;
+        }
+        if (sig) {
           if (seenVoucherSigs.has(sig)) {
             removedAnyDup = true;
             continue;
@@ -9431,7 +9448,7 @@ function updateCuitStatusHint() {
 }
 
 async function openCtaCteModal(clientId) {
-  await loadClientesDatabase();
+  await loadClientesDatabase(true);
   const client = STATE.clientes.find((c) => c.id === clientId);
   if (!client) return;
 
