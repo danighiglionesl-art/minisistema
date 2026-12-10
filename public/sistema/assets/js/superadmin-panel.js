@@ -2457,12 +2457,9 @@
             '</div>' +
           '</div>' +
 
-          /* Selector rápido Opción 1 / Opción 2 + Perfil Actividad */
+          /* Preselección por Actividad */
           '<div style="display:flex;flex-wrap:wrap;gap:0.55rem;align-items:center;margin-bottom:0.85rem;padding:0.65rem 0.8rem;border-radius:10px;background:rgba(17,45,58,0.04);border:1px solid rgba(17,45,58,0.12);">' +
-            '<strong style="font-size:0.8rem;">Modalidad:</strong>' +
-            '<button type="button" class="ms-sa-btn ' + (isOpt1 ? '' : 'ms-sa-btn--outline') + '" data-pick-opt="1" style="padding:0.34rem 0.78rem;font-size:0.78rem;">🌐 Opción 1 · Dominio y Marca Propia</button>' +
-            '<button type="button" class="ms-sa-btn ' + (!isOpt1 ? '' : 'ms-sa-btn--outline') + '" data-pick-opt="2" style="padding:0.34rem 0.78rem;font-size:0.78rem;">⚡ Opción 2 · Subruta MiniSistema</button>' +
-            '<span style="margin-left:0.5rem;font-weight:800;font-size:0.8rem;">| Preselección por Actividad:</span>' +
+            '<strong style="font-size:0.8rem;">Preselección por Actividad:</strong>' +
             '<button type="button" class="ms-sa-btn ' + (STATE_SA.newActividadNegocio === 'comercial' ? '' : 'ms-sa-btn--outline') + '" data-pick-actividad="comercial" style="padding:0.34rem 0.7rem;font-size:0.76rem;">🏪 Comercial</button>' +
             '<button type="button" class="ms-sa-btn ' + (STATE_SA.newActividadNegocio === 'servicios' ? '' : 'ms-sa-btn--outline') + '" data-pick-actividad="servicios" style="padding:0.34rem 0.7rem;font-size:0.76rem;">🔧 Servicios</button>' +
             '<button type="button" class="ms-sa-btn ' + (STATE_SA.newActividadNegocio === 'mixta' ? '' : 'ms-sa-btn--outline') + '" data-pick-actividad="mixta" style="padding:0.34rem 0.7rem;font-size:0.76rem;">🔀 Mixta</button>' +
@@ -4870,14 +4867,6 @@
         if (!rad.checked) return;
         captureDraftFormFromDom(bodyEl);
         STATE_SA.newOptionType = Number(rad.getAttribute('data-q-opt-chk')) === 2 ? 2 : 1;
-        renderBody();
-      });
-    });
-
-    bodyEl.querySelectorAll('[data-pick-opt]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        captureDraftFormFromDom(bodyEl);
-        STATE_SA.newOptionType = Number(btn.getAttribute('data-pick-opt')) === 2 ? 2 : 1;
         renderBody();
       });
     });
