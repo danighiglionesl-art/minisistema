@@ -13868,8 +13868,24 @@
         </div>
 
         <div class="filters-card" style="margin-block-end:1rem;">
+          <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0.5rem; max-width:540px; margin-block-end:0.85rem;" role="group" aria-label="Tipo de período">
+            <button type="button" class="btn-primary btn-sm est-er-mode-btn" data-er-mode="mes" style="width:100%; height:38px; justify-content:center;">
+              Mes calendario
+            </button>
+            <button type="button" class="btn-secondary btn-sm est-er-mode-btn" data-er-mode="agrupados" style="width:100%; height:38px; justify-content:center;">
+              Meses agrupados
+            </button>
+            <button type="button" class="btn-secondary btn-sm est-er-mode-btn" data-er-mode="anio" style="width:100%; height:38px; justify-content:center;">
+              Año completo
+            </button>
+          </div>
+
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 280px)); gap:0.85rem; align-items:flex-end;">
             <div class="form-group" style="margin:0;">
+              <label for="est-er-anio-select" class="form-label">Año</label>
+              <select id="est-er-anio-select" class="form-select" style="height:40px; font-weight:700;"></select>
+            </div>
+            <div id="est-er-mes-wrap" class="form-group" style="margin:0;">
               <label for="est-er-mes-select" class="form-label">Mes</label>
               <select id="est-er-mes-select" class="form-select" style="height:40px; font-weight:700;">
                 <option value="01">01 - Enero</option>
@@ -13886,20 +13902,33 @@
                 <option value="12">12 - Diciembre</option>
               </select>
             </div>
-            <div class="form-group" style="margin:0;">
-              <label for="est-er-anio-select" class="form-label">Año</label>
-              <select id="est-er-anio-select" class="form-select" style="height:40px; font-weight:700;"></select>
+          </div>
+
+          <div id="est-er-agrupados-wrap" hidden style="margin-top:0.85rem;">
+            <div id="est-er-meses-checks" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:0.45rem;">
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="01"> Ene</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="02"> Feb</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="03"> Mar</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="04"> Abr</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="05"> May</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="06"> Jun</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="07"> Jul</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="08"> Ago</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="09"> Sep</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="10"> Oct</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="11"> Nov</label>
+              <label class="est-pv-check-label" style="height:36px; justify-content:center; border-radius:var(--radius-sm); cursor:pointer;"><input type="checkbox" class="est-er-mes-chk" value="12"> Dic</label>
             </div>
           </div>
         </div>
 
-        <!-- Cuadro Contable Mensual (Cascada Estado de Resultados) -->
+        <!-- Cuadro Contable (Cascada Estado de Resultados) -->
         <div class="table-card" style="margin-block-end:1.15rem;">
           <div style="padding:0.9rem 1.1rem; border-bottom:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
             <h3 id="est-er-periodo-heading" style="margin:0; font-size:1.02rem; font-weight:800;">Estado de Resultados</h3>
           </div>
           <div class="table-scroll">
-            <table class="erp-table" aria-label="Estado de Resultados mensual">
+            <table class="erp-table" aria-label="Estado de Resultados">
               <thead>
                 <tr>
                   <th scope="col">Concepto</th>
@@ -13912,27 +13941,16 @@
           </div>
         </div>
 
-        <!-- Resumen Mensual del Año -->
+        <!-- Gráfico de Torta (Distribución sobre Ventas Brutas) -->
         <div class="table-card">
-          <div style="padding:0.9rem 1.1rem; border-bottom:1px solid var(--border-color);">
-            <h3 id="est-er-anual-heading" style="margin:0; font-size:1rem; font-weight:800;">Resumen Mensual</h3>
+          <div style="padding:0.9rem 1.1rem; border-bottom:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
+            <h3 id="est-er-pie-heading" style="margin:0; font-size:1rem; font-weight:800;">Distribución sobre Ventas Brutas</h3>
           </div>
-          <div class="table-scroll">
-            <table class="erp-table" aria-label="Resumen mensual de Estado de Resultados">
-              <thead>
-                <tr>
-                  <th scope="col">Mes</th>
-                  <th scope="col" class="num-col">Ventas Brutas ($)</th>
-                  <th scope="col" class="num-col">Costo de Ventas ($)</th>
-                  <th scope="col" class="num-col">Resultado Bruto ($)</th>
-                  <th scope="col" class="num-col">Gastos Devengados ($)</th>
-                  <th scope="col" class="num-col">Resultado Neto ($)</th>
-                  <th scope="col" class="num-col">% Neto</th>
-                </tr>
-              </thead>
-              <tbody id="est-er-anual-tbody"></tbody>
-              <tfoot id="est-er-anual-tfoot"></tfoot>
-            </table>
+          <div style="padding:1rem 1.1rem;">
+            <div style="position:relative; width:100%; height:320px;">
+              <canvas id="canvas-est-estado-resultados-pie" style="width:100%; height:100%; display:block;"></canvas>
+            </div>
+            <div id="est-er-pie-note" hidden style="margin-top:0.65rem; font-weight:700; color:var(--red-danger); text-align:center;"></div>
           </div>
         </div>
       </section>

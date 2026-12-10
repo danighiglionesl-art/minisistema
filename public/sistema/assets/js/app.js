@@ -45698,11 +45698,12 @@ function initApp() {
   }
 
   // =========================================================================
-  // RENDERIZADO DE SUBMÓDULO: ESTADO DE RESULTADOS (MENSUAL)
+  // RENDERIZADO DE SUBMÓDULO: ESTADO DE RESULTADOS (MES / AGRUPADOS / AÑO)
   // + Ventas Brutas - Costo de Ventas = Resultado Bruto
   // - Gastos Devengados (agrupados por rubro, sin detalle) = Resultado Neto
   // =========================================================================
   let estEstadoResultadosBound = false;
+  let estEstadoResultadosMode = 'mes'; // 'mes' | 'agrupados' | 'anio'
   let estEstadoResultadosLastModel = null;
 
   function formatEstErPct(val) {
@@ -45716,6 +45717,38 @@ function initApp() {
     if (forceSign === '-') return n === 0 ? `$ ${formatArs(0)}` : `- ${absTxt}`;
     if (forceSign === '+') return n < 0 ? `- ${absTxt}` : absTxt;
     return n < -0.009 ? `- ${absTxt}` : absTxt;
+  }
+
+  function syncEstEstadoResultadosModeUi() {
+    document.querySelectorAll('.est-er-mode-btn').forEach((btn) => {
+      const m = btn.getAttribute('data-er-mode');
+      const isAct = m === estEstadoResultadosMode;
+      btn.classList.toggle('btn-primary', isAct);
+      btn.classList.toggle('btn-secondary', !isAct);
+    });
+    const mesWrap = document.getElementById('est-er-mes-wrap');
+    const agrWrap = document.getElementById('est-er-agrupados-wrap');
+    if (mesWrap) mesWrap.hidden = estEstadoResultadosMode !== 'mes';
+    if (agrWrap) agrWrap.hidden = estEstadoResultadosMode !== 'agrupados';
+    document.querySelectorAll('.est-er-mes-chk').forEach((chk) => {
+      chk.closest('.est-pv-check-label')?.classList.toggle('is-checked', chk.checked);
+    });
+  }
+
+  function formatEstErGroupedMonthsLabel(monthsArr, anioVal) {
+    const nombresMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const nums = monthsArr
+      .map((m) => Number(m))
+      .filter((n) => n >= 1 && n <= 12)
+      .sort((a, b) => a - b);
+    if (nums.length === 0) return `Sin meses seleccionados · ${anioVal}`;
+    if (nums.length === 1) return `${nombresMes[nums[0] - 1]} ${anioVal}`;
+    if (nums.length === 12) return `Año ${anioVal}`;
+    const isContiguous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+    if (isContiguous) {
+      return `${nombresMes[nums[0] - 1]} a ${nombresMes[nums[nums.length - 1] - 1]} ${anioVal}`;
+    }
+    return `${nums.map((n) => nombresMes[n - 1].slice(0, 3)).join(', ')} ${anioVal}`;
   }
 
   function initEstEstadoResultadosSelectors() {
@@ -45749,15 +45782,32 @@ function initApp() {
       mesSel?.addEventListener('change', renderEstEstadoResultadosSubmodule);
       anioSel?.addEventListener('change', renderEstEstadoResultadosSubmodule);
 
-      document.getElementById('est-er-anual-tbody')?.addEventListener('click', (e) => {
-        const tr = e.target.closest('tr[data-er-select-ym]');
-        if (!tr) return;
-        const ym = String(tr.getAttribute('data-er-select-ym') || '');
-        const [yPart, mPart] = ym.split('-');
-        if (anioSel && yPart) anioSel.value = yPart;
-        if (mesSel && mPart) mesSel.value = mPart;
+      document.querySelectorAll('.est-er-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.getAttribute('data-er-mode') || 'mes';
+          estEstadoResultadosMode = nextMode;
+          if (nextMode === 'agrupados') {
+            const anyChecked = Array.from(document.querySelectorAll('.est-er-mes-chk')).some((c) => c.checked);
+            if (!anyChecked) {
+              const curSelectedM = mesSel?.value || curM;
+              const targetChk = document.querySelector(`.est-er-mes-chk[value="${curSelectedM}"]`);
+              if (targetChk) targetChk.checked = true;
+            }
+          }
+          syncEstEstadoResultadosModeUi();
+          renderEstEstadoResultadosSubmodule();
+        });
+      });
+
+      document.getElementById('est-er-meses-checks')?.addEventListener('change', (e) => {
+        const chk = e.target.closest('.est-er-mes-chk');
+        if (!chk) return;
+        const checkedList = Array.from(document.querySelectorAll('.est-er-mes-chk:checked'));
+        if (checkedList.length === 0) {
+          chk.checked = true;
+        }
+        syncEstEstadoResultadosModeUi();
         renderEstEstadoResultadosSubmodule();
-        document.getElementById('est-er-periodo-heading')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
 
       document.getElementById('btn-est-er-refresh')?.addEventListener('click', async () => {
@@ -45786,18 +45836,19 @@ function initApp() {
         printEstEstadoResultadosA4();
       });
     }
+    syncEstEstadoResultadosModeUi();
   }
 
-  function computeEstEstadoResultadosMonthData(ym, allSales, allGastos) {
-    const salesM = allSales.filter((r) => r.ym === ym);
-    const gastosM = allGastos.filter((g) => g.periodoImputado === ym);
+  function computeEstEstadoResultadosPeriodData(ymsSet, allSales, allGastos) {
+    const salesP = allSales.filter((r) => ymsSet.has(r.ym));
+    const gastosP = allGastos.filter((g) => ymsSet.has(g.periodoImputado));
 
-    const ventasBrutas = round2(salesM.reduce((acc, r) => acc + (Number(r.importe) || 0), 0));
-    const costoVentas = round2(salesM.reduce((acc, r) => acc + (Number(r.costoTotal) || 0), 0));
+    const ventasBrutas = round2(salesP.reduce((acc, r) => acc + (Number(r.importe) || 0), 0));
+    const costoVentas = round2(salesP.reduce((acc, r) => acc + (Number(r.costoTotal) || 0), 0));
     const resultadoBruto = round2(ventasBrutas - costoVentas);
 
     const rubrosMap = new Map();
-    gastosM.forEach((g) => {
+    gastosP.forEach((g) => {
       const rubro = String(g.categoriaNombre || 'OTROS GASTOS').trim().toUpperCase() || 'OTROS GASTOS';
       rubrosMap.set(rubro, round2((rubrosMap.get(rubro) || 0) + (Number(g.importe) || 0)));
     });
@@ -45812,7 +45863,6 @@ function initApp() {
     const pctOfSales = (v) => (ventasBrutas > 0.009 ? (v / ventasBrutas) * 100 : 0);
 
     return {
-      ym,
       ventasBrutas,
       costoVentas,
       resultadoBruto,
@@ -45830,34 +45880,31 @@ function initApp() {
     initEstEstadoResultadosSelectors();
     const mesVal = document.getElementById('est-er-mes-select')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
     const anioVal = document.getElementById('est-er-anio-select')?.value || String(new Date().getFullYear());
-    const selectedYm = `${anioVal}-${mesVal}`;
-    const selectedLabel = formatPeriodoImputadoLabel(selectedYm);
 
-    const allSales = getEstadisticasDataset();
-    const allGastos = getAllFondosGastosRecords();
-
-    const nombresMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-    const monthlyRows = [];
-    for (let m = 1; m <= 12; m++) {
-      const mPad = String(m).padStart(2, '0');
-      const ym = `${anioVal}-${mPad}`;
-      const row = computeEstEstadoResultadosMonthData(ym, allSales, allGastos);
-      monthlyRows.push({
-        ...row,
-        label: `${nombresMes[m - 1]} ${anioVal}`
-      });
+    let selectedMonths = [];
+    let selectedLabel = '';
+    if (estEstadoResultadosMode === 'anio') {
+      selectedMonths = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+      selectedLabel = `Año ${anioVal}`;
+    } else if (estEstadoResultadosMode === 'agrupados') {
+      selectedMonths = Array.from(document.querySelectorAll('.est-er-mes-chk:checked')).map((c) => c.value);
+      if (selectedMonths.length === 0) selectedMonths = [mesVal];
+      selectedLabel = formatEstErGroupedMonthsLabel(selectedMonths, anioVal);
+    } else {
+      selectedMonths = [mesVal];
+      selectedLabel = formatPeriodoImputadoLabel(`${anioVal}-${mesVal}`);
     }
 
-    const cur = monthlyRows.find((r) => r.ym === selectedYm) || {
-      ...computeEstEstadoResultadosMonthData(selectedYm, allSales, allGastos),
-      label: selectedLabel
-    };
-    estEstadoResultadosLastModel = { anioVal, selectedYm, selectedLabel, cur, monthlyRows };
+    const ymsSet = new Set(selectedMonths.map((m) => `${anioVal}-${m}`));
+    const allSales = getEstadisticasDataset();
+    const allGastos = getAllFondosGastosRecords();
+    const cur = computeEstEstadoResultadosPeriodData(ymsSet, allSales, allGastos);
+    estEstadoResultadosLastModel = { mode: estEstadoResultadosMode, anioVal, selectedMonths, selectedLabel, cur };
 
     const headingEl = document.getElementById('est-er-periodo-heading');
     if (headingEl) headingEl.textContent = `Estado de Resultados · ${selectedLabel}`;
-    const anualHeadingEl = document.getElementById('est-er-anual-heading');
-    if (anualHeadingEl) anualHeadingEl.textContent = `Resumen Mensual · ${anioVal}`;
+    const pieHeadingEl = document.getElementById('est-er-pie-heading');
+    if (pieHeadingEl) pieHeadingEl.textContent = `Distribución sobre Ventas Brutas · ${selectedLabel}`;
 
     const tbody = document.getElementById('est-er-cascada-tbody');
     if (tbody) {
@@ -45913,48 +45960,51 @@ function initApp() {
       `;
     }
 
-    const tbodyAnual = document.getElementById('est-er-anual-tbody');
-    const tfootAnual = document.getElementById('est-er-anual-tfoot');
-    const visibleMonths = monthlyRows.filter((r) => r.ventasBrutas > 0.009 || r.totalGastos > 0.009 || r.ym === selectedYm);
-    if (tbodyAnual) {
-      tbodyAnual.innerHTML = visibleMonths
-        .map((r) => {
-          const isSel = r.ym === selectedYm;
-          const bCol = r.resultadoBruto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
-          const nCol = r.resultadoNeto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
-          return `
-            <tr data-er-select-ym="${r.ym}" style="cursor:pointer; ${isSel ? 'background:rgba(212,160,23,0.12); font-weight:700;' : ''}">
-              <td><strong>${escapeHtml(r.label)}</strong></td>
-              <td class="num-col text-right">${formatEstErSignedCurrency(r.ventasBrutas, '+')}</td>
-              <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(r.costoVentas, '-')}</td>
-              <td class="num-col text-right" style="color:${bCol}; font-weight:700;">${formatEstErSignedCurrency(r.resultadoBruto)}</td>
-              <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(r.totalGastos, '-')}</td>
-              <td class="num-col text-right" style="color:${nCol}; font-weight:800;">${formatEstErSignedCurrency(r.resultadoNeto)}</td>
-              <td class="num-col text-right" style="color:${nCol}; font-weight:700;">${formatEstErPct(r.pctNeto)}</td>
-            </tr>`;
-        })
-        .join('');
+    // Gráfico de Torta: Costo de Ventas + Rubros de Gastos Devengados + Resultado Neto (si > 0) = 100% Ventas Brutas
+    const pieLabels = [];
+    const pieValues = [];
+    const pieFullLabels = [];
+    const pieExtras = [];
+    const pctOfSales = (v) => (cur.ventasBrutas > 0.009 ? (v / cur.ventasBrutas) * 100 : 0);
+
+    if (cur.costoVentas > 0.009) {
+      pieLabels.push('Costo de Ventas');
+      pieValues.push(cur.costoVentas);
+      pieFullLabels.push(`Costo de Ventas ($ ${formatArs(cur.costoVentas)})`);
+      pieExtras.push(`${formatEstErPct(cur.pctCosto)} s/ Ventas Brutas`);
     }
-    if (tfootAnual) {
-      const totV = round2(visibleMonths.reduce((a, r) => a + r.ventasBrutas, 0));
-      const totC = round2(visibleMonths.reduce((a, r) => a + r.costoVentas, 0));
-      const totB = round2(totV - totC);
-      const totG = round2(visibleMonths.reduce((a, r) => a + r.totalGastos, 0));
-      const totN = round2(totB - totG);
-      const totPctN = totV > 0.009 ? (totN / totV) * 100 : 0;
-      const totBCol = totB < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
-      const totNCol = totN < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
-      tfootAnual.innerHTML = `
-        <tr style="border-top:2px solid var(--border-color); font-weight:800;">
-          <td>Total ${escapeHtml(anioVal)}</td>
-          <td class="num-col text-right">${formatEstErSignedCurrency(totV, '+')}</td>
-          <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(totC, '-')}</td>
-          <td class="num-col text-right" style="color:${totBCol};">${formatEstErSignedCurrency(totB)}</td>
-          <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(totG, '-')}</td>
-          <td class="num-col text-right" style="color:${totNCol};">${formatEstErSignedCurrency(totN)}</td>
-          <td class="num-col text-right" style="color:${totNCol};">${formatEstErPct(totPctN)}</td>
-        </tr>`;
+    cur.gastosPorRubro.forEach((g) => {
+      if (g.importe > 0.009) {
+        pieLabels.push(g.rubro);
+        pieValues.push(g.importe);
+        pieFullLabels.push(`${g.rubro} ($ ${formatArs(g.importe)})`);
+        pieExtras.push(`${formatEstErPct(pctOfSales(g.importe))} s/ Ventas Brutas`);
+      }
+    });
+    if (cur.resultadoNeto > 0.009) {
+      pieLabels.push('Resultado Neto');
+      pieValues.push(cur.resultadoNeto);
+      pieFullLabels.push(`Resultado Neto ($ ${formatArs(cur.resultadoNeto)})`);
+      pieExtras.push(`${formatEstErPct(cur.pctNeto)} s/ Ventas Brutas`);
     }
+
+    const pieNoteEl = document.getElementById('est-er-pie-note');
+    if (pieNoteEl) {
+      if (cur.resultadoNeto < -0.009) {
+        pieNoteEl.textContent = `Resultado Neto negativo: ${formatEstErSignedCurrency(cur.resultadoNeto)} (${formatEstErPct(cur.pctNeto)})`;
+        pieNoteEl.hidden = false;
+      } else {
+        pieNoteEl.textContent = '';
+        pieNoteEl.hidden = true;
+      }
+    }
+
+    drawEstControlChart('canvas-est-estado-resultados-pie', 'pie', pieLabels, pieValues, {
+      isCurrency: true,
+      multiColor: true,
+      fullLabels: pieFullLabels,
+      extraTooltipLines: pieExtras
+    });
   }
 
   function printEstEstadoResultadosA4() {
@@ -45962,6 +46012,13 @@ function initApp() {
     const m = estEstadoResultadosLastModel;
     if (!m) return;
     const { cur, selectedLabel } = m;
+    const pieCanvas = document.getElementById('canvas-est-estado-resultados-pie');
+    let pieDataUrl = '';
+    try {
+      if (pieCanvas && pieCanvas.width > 0 && pieCanvas.height > 0) {
+        pieDataUrl = pieCanvas.toDataURL('image/png');
+      }
+    } catch {}
     const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
@@ -45983,6 +46040,12 @@ function initApp() {
             )
             .join('')
         : `<tr><td class="sub muted">Sin gastos devengados en el período</td><td class="num muted">$ 0,00</td><td class="num muted">0,00%</td></tr>`;
+
+    const pieBlockHtml = pieDataUrl
+      ? `<div style="margin-top:18px; padding-top:14px; border-top:1px solid #cbd5e1; text-align:center;">
+          <img src="${pieDataUrl}" alt="Distribución sobre Ventas Brutas" style="max-width:100%; height:auto; max-height:260px;">
+        </div>`
+      : '';
 
     const html = `<!DOCTYPE html>
       <html lang="es-AR">
@@ -46066,6 +46129,7 @@ function initApp() {
               </tr>
             </tbody>
           </table>
+          ${pieBlockHtml}
         </div>
         <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
       </body>
