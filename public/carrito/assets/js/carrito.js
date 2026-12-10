@@ -8948,8 +8948,151 @@
       checkAndClaimPwaInstallBonus(true);
     });
 
+    const detectIosBrowserContext = () => {
+      const uaNow = String(navigator.userAgent || '');
+      const isIOS =
+        /iPad|iPhone|iPod/i.test(uaNow) ||
+        (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+      const isChromeIOS = isIOS && /CriOS/i.test(uaNow);
+      const isEdgeIOS = isIOS && /EdgiOS/i.test(uaNow);
+      const isFirefoxIOS = isIOS && /FxiOS/i.test(uaNow);
+      const isKnownInApp = isIOS && /FBAN|FBAV|Instagram|WhatsApp|GSA|Line\/|TikTok|Snapchat|LinkedInApp/i.test(uaNow);
+      const isSafariIOS = isIOS && /Safari/i.test(uaNow) && !isChromeIOS && !isEdgeIOS && !isFirefoxIOS && !isKnownInApp;
+      const isInAppIOS = isIOS && (isKnownInApp || (!isSafariIOS && !isChromeIOS && !isEdgeIOS && !isFirefoxIOS));
+      return { isIOS, isSafariIOS, isChromeIOS, isEdgeIOS, isFirefoxIOS, isInAppIOS };
+    };
+
+    const openIosInstallGuideModal = (ctx) => {
+      const existing = document.getElementById('nx-ios-install-modal');
+      if (existing) existing.remove();
+
+      const brandName = (STORE_BRAND && STORE_BRAND.name) || 'la App';
+      const logoUrl =
+        (STORE_BRAND && STORE_BRAND.assets && (STORE_BRAND.assets.icon192 || STORE_BRAND.assets.logo1x1)) ||
+        'assets/img/icon-192.png?v=25';
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const cardBg = isDark ? '#14161d' : '#ffffff';
+      const textMain = isDark ? '#f8fafc' : '#111827';
+      const textMuted = isDark ? '#cbd5e1' : '#475569';
+      const stepBg = isDark ? '#1e222d' : '#f8fafc';
+      const borderCol = isDark ? 'rgba(255,255,255,0.14)' : '#e2e8f0';
+      const accentCol = STORE_BRAND && STORE_BRAND.isCasaNueva ? '#d4a41e' : (STORE_BRAND && STORE_BRAND.accentHex) || '#56D7A1';
+      const accentText = '#0f172a';
+
+      const shareSvg =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+      const addSvg =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>';
+      const compassSvg =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>';
+
+      let stepsHtml = '';
+      let showCopySafari = false;
+      if (ctx.isInAppIOS || ctx.isFirefoxIOS || ctx.isEdgeIOS) {
+        showCopySafari = true;
+        stepsHtml = `
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(0,122,255,0.14);color:#007AFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${compassSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>1.</strong> Abrí esta página en <strong>Safari</strong> (tocá el ícono de brújula o copiá el enlace abajo).</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(0,122,255,0.14);color:#007AFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${shareSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>2.</strong> En Safari, tocá <strong>Compartir</strong> y elegí <strong>"Agregar a pantalla de inicio"</strong> → <strong>Agregar</strong>.</span>
+          </div>`;
+      } else if (ctx.isChromeIOS) {
+        stepsHtml = `
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(0,122,255,0.14);color:#007AFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${shareSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>1.</strong> Tocá <strong>Compartir</strong> arriba a la derecha en la barra de Chrome.</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(86,215,161,0.16);color:${accentCol};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${addSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>2.</strong> Elegí <strong>"Agregar a pantalla de inicio"</strong> y tocá <strong>Agregar</strong>.</span>
+          </div>`;
+      } else {
+        stepsHtml = `
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(0,122,255,0.14);color:#007AFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${shareSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>1.</strong> Tocá el botón <strong>Compartir</strong> en la barra inferior de Safari (o <strong>··· → Compartir</strong>).</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};">
+            <span style="width:34px;height:34px;border-radius:10px;background:rgba(86,215,161,0.16);color:${accentCol};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${addSvg}</span>
+            <span style="font-size:0.88rem;line-height:1.4;color:${textMain};"><strong>2.</strong> Bajá, elegí <strong>"Agregar a pantalla de inicio"</strong> y tocá <strong>Agregar</strong>.</span>
+          </div>`;
+      }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'nx-ios-install-modal';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.68);display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(3px);';
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:390px;background:${cardBg};color:${textMain};border:1px solid ${borderCol};border-radius:16px;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.95rem;">
+            <img src="${escapeHtml(logoUrl)}" alt="" width="44" height="44" style="width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid ${borderCol};flex-shrink:0;" />
+            <div>
+              <strong style="display:block;font-size:1rem;color:${textMain};">Instalar ${escapeHtml(brandName)} en iPhone</strong>
+              <span style="font-size:0.78rem;color:${textMuted};">En iPhone se instala desde el menú del navegador</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.65rem;margin-bottom:1.1rem;">
+            ${stepsHtml}
+          </div>
+          <div style="display:grid;grid-template-columns:${showCopySafari ? '1fr 1fr' : '1fr'};gap:0.6rem;">
+            ${
+              showCopySafari
+                ? `<button type="button" id="nx-ios-modal-copy" style="height:42px;border-radius:10px;border:1px solid ${borderCol};background:${stepBg};color:${textMain};font-weight:700;font-size:0.88rem;cursor:pointer;">Copiar enlace</button>`
+                : ''
+            }
+            <button type="button" id="nx-ios-modal-close" style="height:42px;border-radius:10px;border:none;background:${accentCol};color:${accentText};font-weight:800;font-size:0.88rem;cursor:pointer;">Entendido</button>
+          </div>
+        </div>`;
+
+      const closeModal = () => overlay.remove();
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay) closeModal();
+      });
+      overlay.querySelector('#nx-ios-modal-close')?.addEventListener('click', closeModal);
+      overlay.querySelector('#nx-ios-modal-copy')?.addEventListener('click', async () => {
+        const targetUrl = `${window.location.origin}${window.location.pathname}?panel=1&instalar=1`;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(targetUrl);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = targetUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          showToast('Enlace copiado. Pegalo en Safari para instalar la App.');
+        } catch (_e) {
+          showToast('Abrí esta dirección en Safari para instalar la App.');
+        }
+      });
+
+      document.body.appendChild(overlay);
+    };
+
+    if (isRunningStandalonePwa) {
+      const btnInstNow = document.getElementById('nx-btn-install-pwa');
+      if (btnInstNow) btnInstNow.textContent = 'App instalada en este dispositivo';
+    }
+
     const triggerNativePwaInstall = async () => {
       const stEl = document.getElementById('nx-install-pwa-status');
+      if (isRunningStandalonePwa) {
+        if (stEl) {
+          stEl.textContent = 'La App ya está instalada y abierta en este dispositivo.';
+          stEl.className = 'form-feedback is-success';
+          stEl.hidden = false;
+        }
+        showToast('La App ya está instalada en este dispositivo.');
+        checkAndClaimPwaInstallBonus(false);
+        return true;
+      }
       if (deferredInstallPrompt) {
         try {
           deferredInstallPrompt.prompt();
@@ -8961,24 +9104,25 @@
           return true;
         } catch (_e) {}
       }
-      const uaNow = String(navigator.userAgent || '');
-      const isIOS =
-        /iPad|iPhone|iPod/i.test(uaNow) ||
-        (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
-      const isChromeIOS = isIOS && /CriOS/i.test(uaNow);
-      const isInAppIOS = isIOS && /FBAN|FBAV|Instagram|WhatsApp|GSA|Line\/|TikTok|Snapchat/i.test(uaNow);
-      if (stEl) {
-        if (isInAppIOS) {
-          stEl.textContent = '🍎 Abrí esta página en Safari (tocá el ícono de brújula abajo a la derecha) y luego tocá Compartir (□↑) → "Agregar a pantalla de inicio" → Agregar.';
-        } else if (isChromeIOS) {
-          stEl.textContent = '🍎 En Chrome para iPhone: tocá Compartir (□↑) arriba a la derecha en la barra de direcciones → "Agregar a pantalla de inicio" → Agregar.';
-        } else if (isIOS) {
-          stEl.textContent = '🍎 En Safari: tocá el botón Compartir (□↑) en la barra inferior del navegador (o ··· → Compartir), bajá y elegí "Agregar a pantalla de inicio" (+) → Agregar.';
-        } else {
-          stEl.textContent = '📲 Si no apareció el cartel automático, abrí el menú (⋮) arriba a la derecha y tocá "Instalar aplicación".';
+      const iosCtx = detectIosBrowserContext();
+      if (iosCtx.isIOS) {
+        openIosInstallGuideModal(iosCtx);
+        if (stEl) {
+          stEl.textContent = iosCtx.isInAppIOS
+            ? 'Abrí esta página en Safari y luego tocá Compartir → "Agregar a pantalla de inicio" → Agregar.'
+            : iosCtx.isChromeIOS
+              ? 'En Chrome para iPhone: tocá Compartir arriba a la derecha → "Agregar a pantalla de inicio" → Agregar.'
+              : 'En Safari: tocá Compartir abajo en la barra → "Agregar a pantalla de inicio" → Agregar.';
+          stEl.className = 'form-feedback is-success';
+          stEl.hidden = false;
         }
+        return false;
+      }
+      if (stEl) {
+        stEl.textContent = 'Si no apareció el aviso automático, abrí el menú (⋮) arriba a la derecha y tocá "Instalar aplicación".';
         stEl.className = 'form-feedback is-success';
         stEl.hidden = false;
+        stEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
       return false;
     };

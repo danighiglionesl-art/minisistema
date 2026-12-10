@@ -92126,9 +92126,20 @@ function initApp() {
     );
   })();
 
-  // PWA Install button
+  // PWA Install button (Android/PC nativo + guía iPhone/iPad)
   let deferredInstallPrompt = null;
   const installBtn = document.getElementById('pwa-install-btn');
+  const uaPwa = String(navigator.userAgent || '');
+  const isIosPwa =
+    /iPad|iPhone|iPod/i.test(uaPwa) ||
+    (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+  const isStandalonePwa = Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.navigator?.standalone === true
+  );
+  if (installBtn && isIosPwa && !isStandalonePwa) {
+    installBtn.hidden = false;
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -92136,11 +92147,20 @@ function initApp() {
   });
   if (installBtn) {
     installBtn.addEventListener('click', async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      installBtn.hidden = true;
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.hidden = true;
+        return;
+      }
+      if (isIosPwa) {
+        const isChromeIos = /CriOS/i.test(uaPwa);
+        const msg = isChromeIos
+          ? 'En Chrome para iPhone:\n1. Tocá Compartir (arriba a la derecha).\n2. Elegí "Agregar a pantalla de inicio" y luego "Agregar".'
+          : 'En Safari para iPhone:\n1. Tocá el botón Compartir en la barra inferior (o ··· → Compartir).\n2. Bajá, elegí "Agregar a pantalla de inicio" y tocá "Agregar".';
+        showBrandAlertDialog(msg, { title: 'Instalar App en iPhone' });
+      }
     });
   }
 }
