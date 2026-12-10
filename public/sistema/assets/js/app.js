@@ -22858,6 +22858,15 @@ function initApp() {
                       const updatedCli = STATE.clientes.find((c) => Number(c.id) === Number(client.id));
                       if (updatedCli) selectClientForCajaReciboPago(updatedCli);
                     }
+                    if (!document.getElementById('sec-detalle-ctacte')?.hidden && typeof renderDetalleCtaCteView === 'function') {
+                      renderDetalleCtaCteView();
+                    }
+                    if (!document.getElementById('sec-cuentas-corrientes')?.hidden && typeof renderCuentasCorrientesSection === 'function') {
+                      renderCuentasCorrientesSection();
+                    }
+                    if (document.getElementById('ctacte-dialog')?.open && typeof renderActiveCtaCteModalContent === 'function') {
+                      renderActiveCtaCteModalContent();
+                    }
                   }
                 }
               } catch {}
@@ -23011,14 +23020,61 @@ function initApp() {
           const obsInp = document.getElementById('recibo-caja-obs');
           if (obsInp) obsInp.value = '';
 
+          const returnToCtaCteSection =
+            STATE.reciboOriginSection === 'sec-detalle-ctacte' ||
+            STATE.reciboOriginSection === 'sec-cuentas-corrientes'
+              ? STATE.reciboOriginSection
+              : null;
+
+          if (returnToCtaCteSection) {
+            STATE.reciboOriginSection = null;
+            if (returnToCtaCteSection === 'sec-detalle-ctacte') {
+              DET_CTACTE_STATE.clientId = client.id;
+            }
+            switchSection(returnToCtaCteSection);
+            if (returnToCtaCteSection === 'sec-detalle-ctacte' && typeof renderDetalleCtaCteView === 'function') {
+              renderDetalleCtaCteView();
+            } else if (returnToCtaCteSection === 'sec-cuentas-corrientes' && typeof renderCuentasCorrientesSection === 'function') {
+              renderCuentasCorrientesSection();
+            }
+          }
+
           // Abrir el Recibo de inmediato sin bloquear por re-renders pesados del fondo
-          openPosTicketDialog(reciboRecord, { goToNextSaleOnClose: false });
+          openPosTicketDialog(reciboRecord, {
+            goToNextSaleOnClose: false,
+            doneButtonLabel: returnToCtaCteSection ? '↩ Volver a Cta. Cte. (Esc)' : '',
+            onCloseCallback: returnToCtaCteSection
+              ? () => {
+                  if (document.getElementById(returnToCtaCteSection)?.hidden) {
+                    switchSection(returnToCtaCteSection);
+                  }
+                  if (returnToCtaCteSection === 'sec-detalle-ctacte' && typeof renderDetalleCtaCteView === 'function') {
+                    renderDetalleCtaCteView();
+                  } else if (returnToCtaCteSection === 'sec-cuentas-corrientes') {
+                    if (typeof renderCuentasCorrientesSection === 'function') {
+                      renderCuentasCorrientesSection();
+                    }
+                    if (typeof renderActiveCtaCteModalContent === 'function') {
+                      STATE.activeCtaCteClientId = client.id;
+                      const ctaDlg = document.getElementById('ctacte-dialog');
+                      if (ctaDlg && !ctaDlg.open) {
+                        renderActiveCtaCteModalContent();
+                        ctaDlg.showModal();
+                      }
+                    }
+                  }
+                }
+              : null
+          });
 
           setTimeout(() => {
             selectClientForCajaReciboPago(client);
             CAJA_RECIBO_STATE.historyPage = 1;
             renderCajaReciboHistoryTable(activeCaja);
             updateClientesKpis();
+            if (!document.getElementById('sec-detalle-ctacte')?.hidden && typeof renderDetalleCtaCteView === 'function') {
+              renderDetalleCtaCteView();
+            }
             if (!document.getElementById('sec-cuentas-corrientes')?.hidden) {
               renderCuentasCorrientesSection();
             }
@@ -26010,6 +26066,7 @@ function initApp() {
 
   let activeTicketSaleRecord = null;
   let ticketShouldAdvanceToNextSale = false;
+  let ticketOnCloseCallback = null;
 
   function parsePosMoneyInput(raw) {
     const s = String(raw ?? '').trim().replace(/\$/g, '').replace(/\s+/g, '');
@@ -27628,11 +27685,21 @@ function initApp() {
       : buildTicket78mmHtml(activeTicketSaleRecord);
   }
 
-  function openPosTicketDialog(saleRecord, { goToNextSaleOnClose = false, defaultFormat = null, sourceLabel = '' } = {}) {
+  function openPosTicketDialog(
+    saleRecord,
+    {
+      goToNextSaleOnClose = false,
+      defaultFormat = null,
+      sourceLabel = '',
+      doneButtonLabel = '',
+      onCloseCallback = null
+    } = {}
+  ) {
     if (!saleRecord) return;
     const normalizedSale = normalizeSaleRecordForPreview(saleRecord);
     activeTicketSaleRecord = normalizedSale;
     ticketShouldAdvanceToNextSale = Boolean(goToNextSaleOnClose);
+    ticketOnCloseCallback = typeof onCloseCallback === 'function' ? onCloseCallback : null;
 
     const dlg = document.getElementById('pos-ticket-dialog');
     if (!dlg) return;
@@ -27669,7 +27736,9 @@ function initApp() {
 
     const btnDone = document.getElementById('btn-done-pos-ticket');
     if (btnDone) {
-      btnDone.textContent = goToNextSaleOnClose ? '✅ Nueva Venta (Esc)' : '✕ Cerrar Vista (Esc)';
+      btnDone.textContent =
+        doneButtonLabel ||
+        (goToNextSaleOnClose ? '✅ Nueva Venta (Esc)' : '✕ Cerrar Vista (Esc)');
     }
     const btnEditPago = document.getElementById('btn-edit-pago-from-ticket');
     if (btnEditPago) {
@@ -28116,12 +28185,16 @@ function initApp() {
   function closePosTicketAndContinue() {
     const dlg = document.getElementById('pos-ticket-dialog');
     const shouldAdvance = ticketShouldAdvanceToNextSale;
+    const closeCb = ticketOnCloseCallback;
     const cajaId = STATE.activeCajaId || 'caja1';
     ticketShouldAdvanceToNextSale = false;
+    ticketOnCloseCallback = null;
     if (dlg?.open) {
       dlg.close();
     }
-    if (shouldAdvance) {
+    if (typeof closeCb === 'function') {
+      closeCb();
+    } else if (shouldAdvance) {
       openClubPrevioScreen(cajaId);
     }
   }
@@ -29182,6 +29255,13 @@ function initApp() {
     if (ctacteDlg && ctacteDlg.dataset.prevClosedby) {
       ctacteDlg.setAttribute('closedby', ctacteDlg.dataset.prevClosedby);
       delete ctacteDlg.dataset.prevClosedby;
+    }
+    const closeCb = ticketOnCloseCallback;
+    ticketOnCloseCallback = null;
+    if (typeof closeCb === 'function') {
+      ticketShouldAdvanceToNextSale = false;
+      closeCb();
+      return;
     }
     if (ticketShouldAdvanceToNextSale) {
       ticketShouldAdvanceToNextSale = false;
@@ -67536,6 +67616,10 @@ function initApp() {
       return;
     }
 
+    const ctaDlg = document.getElementById('ctacte-dialog');
+    if (ctaDlg && ctaDlg.open) {
+      ctaDlg.close();
+    }
     const detailDlg = document.getElementById('ctacte-detail-dialog');
     if (detailDlg && detailDlg.open) {
       detailDlg.close();
