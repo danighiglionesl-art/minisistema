@@ -19,6 +19,34 @@
   <style>
     html[data-has-session="1"] #login-view { display: none !important; }
     html[data-has-session="1"] #dashboard-view[hidden] { display: flex !important; }
+    html[data-has-session="1"]:not([data-erp-ready="1"]) #dashboard-view .topbar-omnibox,
+    html[data-has-session="1"]:not([data-erp-ready="1"]) #dashboard-view .topbar-actions,
+    html[data-has-session="1"]:not([data-erp-ready="1"]) #dashboard-view .erp-main {
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #erp-boot-veil { display: none; }
+    html[data-has-session="1"]:not([data-erp-ready="1"]) #erp-boot-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-body, #f8f9fa);
+    }
+    .erp-boot-spinner {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 3px solid rgba(148, 163, 184, 0.28);
+      border-top-color: var(--gold, #56D7A1);
+      animation: erpBootSpin 0.7s linear infinite;
+    }
+    @keyframes erpBootSpin {
+      to { transform: rotate(360deg); }
+    }
   </style>
   <script>
     (function () {
@@ -31,6 +59,11 @@
           var parsed = JSON.parse(sess);
           if (parsed && parsed.username) {
             document.documentElement.setAttribute('data-has-session', '1');
+            setTimeout(function () {
+              if (document.documentElement.getAttribute('data-erp-ready') !== '1') {
+                document.documentElement.setAttribute('data-erp-ready', '1');
+              }
+            }, 12000);
             try {
               sessionStorage.setItem(_sessKey, sess);
               localStorage.setItem(_sessKey, sess);
@@ -47,6 +80,7 @@
   </script>
 </head>
 <body>
+  <div id="erp-boot-veil" aria-hidden="true"><div class="erp-boot-spinner"></div></div>
 
   <!-- VENTANA EMERGENTE DE ACTUALIZACIÓN DE NUEVA VERSIÓN (ESTILO REIKI ONLINE) -->
   <div id="pwa-update-toast" class="pwa-update-toast" role="status" aria-live="polite" hidden>

@@ -16341,40 +16341,57 @@ function initApp() {
       tr.appendChild(tdQty);
 
       const tdPrice = document.createElement('td');
-      inpPrice.type = 'number';
-      inpPrice.step = '0.01';
-      inpPrice.min = '0';
-      inpPrice.className = 'form-input fact-num-input';
-      inpPrice.value = item.precioFinal.toFixed(4);
+      const currentUserKeyForPrice = String(STATE.currentUser?.username || '')
+        .trim()
+        .replace(/^@+/, '')
+        .toLowerCase();
+      const isDanielgPriceAdmin =
+        Boolean(currentUserKeyForPrice) &&
+        (currentUserKeyForPrice === 'danielg' || currentUserKeyForPrice === 'danielg@minisistema.com.ar');
+      const canManualEditPrice = !item.isPremioCatalogo && (isGeneric || isDanielgPriceAdmin);
+
       inpPrice.setAttribute('aria-label', `Precio final de ${item.nombre}`);
-      if (item.isPremioCatalogo) {
+      if (!canManualEditPrice) {
+        inpPrice.type = 'text';
+        inpPrice.className = 'form-input fact-num-input fact-num-input--locked';
+        inpPrice.value = formatArs(item.precioFinal);
         inpPrice.readOnly = true;
         inpPrice.tabIndex = -1;
-      }
-      inpPrice.addEventListener('focus', () => inpPrice.select());
-      inpPrice.addEventListener('input', () => {
-        const v = parseFloat(inpPrice.value);
-        if (isFinite(v) && v >= 0) {
-          item.precioFinal = v;
-          refreshRowAndTotals();
-        }
-      });
-      inpPrice.addEventListener('change', () => {
-        const v = parseFloat(inpPrice.value);
-        item.precioFinal = isFinite(v) && v >= 0 ? v : 0;
+        inpPrice.setAttribute('aria-readonly', 'true');
+        inpPrice.title = item.isPremioCatalogo
+          ? 'Premio canjeado por puntos'
+          : 'Solo el administrador danielg puede modificar el precio manualmente';
+      } else {
+        inpPrice.type = 'number';
+        inpPrice.step = '0.01';
+        inpPrice.min = '0';
+        inpPrice.className = 'form-input fact-num-input';
         inpPrice.value = item.precioFinal.toFixed(4);
-        refreshRowAndTotals();
-      });
-      inpPrice.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
+        inpPrice.addEventListener('focus', () => inpPrice.select());
+        inpPrice.addEventListener('input', () => {
+          const v = parseFloat(inpPrice.value);
+          if (isFinite(v) && v >= 0) {
+            item.precioFinal = v;
+            refreshRowAndTotals();
+          }
+        });
+        inpPrice.addEventListener('change', () => {
           const v = parseFloat(inpPrice.value);
           item.precioFinal = isFinite(v) && v >= 0 ? v : 0;
           inpPrice.value = item.precioFinal.toFixed(4);
           refreshRowAndTotals();
-          focusFirstCodeInput();
-        }
-      });
+        });
+        inpPrice.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const v = parseFloat(inpPrice.value);
+            item.precioFinal = isFinite(v) && v >= 0 ? v : 0;
+            inpPrice.value = item.precioFinal.toFixed(4);
+            refreshRowAndTotals();
+            focusFirstCodeInput();
+          }
+        });
+      }
       tdPrice.appendChild(inpPrice);
       tr.appendChild(tdPrice);
 
@@ -33140,10 +33157,18 @@ function initApp() {
     } else {
       switchSection(targetSecId);
     }
+
+    const revealErpReady = () => document.documentElement.setAttribute('data-erp-ready', '1');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(revealErpReady));
+    } else {
+      setTimeout(revealErpReady, 0);
+    }
   }
 
   function showLogin(alertMsg = '') {
     document.documentElement.removeAttribute('data-has-session');
+    document.documentElement.setAttribute('data-erp-ready', '1');
     notifyServerActiveCaja(null);
     dashboardView.hidden = true;
     loginView.hidden = false;
@@ -63412,6 +63437,7 @@ function initApp() {
   }
 
   if (!restoredFromSessionStorage) {
+    document.documentElement.setAttribute('data-erp-ready', '1');
     fetch('api/auth.php', { method: 'GET', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
