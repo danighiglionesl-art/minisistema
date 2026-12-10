@@ -979,7 +979,7 @@ export async function handleErpVentas(
 
     const [docRes, pendingEvents] = await Promise.all([
       getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
-        bypassTrustWindow: getAction === "cierres",
+        bypassTrustWindow: getAction === "cierres" || getAction === "retiros",
       }),
       listPendingPosEvents(tenant, "ventas"),
     ]);
@@ -1151,6 +1151,143 @@ export async function handleErpVentas(
         total: outList.length,
         comprobantes: outList,
         nextCorrelativos: db.nextCorrelativos || {},
+      });
+    }
+
+    if (getAction === "retiros") {
+      const desde = (req.nextUrl.searchParams.get("desde") || "").trim();
+      const hasta = (req.nextUrl.searchParams.get("hasta") || "").trim();
+      const extractIso = (raw: AnyObj, fallbackIso = ""): string => {
+        if (
+          raw &&
+          typeof raw.fechaIso === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(raw.fechaIso.trim())
+        ) {
+          return raw.fechaIso.trim();
+        }
+        const fh = String(raw?.fechaHora || raw?.fecha || "").trim();
+        const m = fh.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        const mIso = fh.match(/^(\d{4}-\d{2}-\d{2})/);
+        if (mIso) return mIso[1];
+        return fallbackIso;
+      };
+
+      const byKey = new Map<string, AnyObj>();
+      const pushRetiro = (raw: AnyObj, defaultCajaId: string, fallbackIso = "", planillaNum = 0) => {
+        if (!raw || typeof raw !== "object") return;
+        if (raw.anulado === true || raw.eliminado === true) return;
+        const fechaIso = extractIso(raw, fallbackIso);
+        if (desde && (!fechaIso || fechaIso < desde)) return;
+        if (hasta && (!fechaIso || fechaIso > hasta)) return;
+        const importe = round2(Math.abs(Number(raw.importe || 0)));
+        if (importe <= 0.009) return;
+        const pv = String(raw.pv || "0099").replace(/\D/g, "").padStart(4, "0");
+        const nro = Number(raw.nro) || 0;
+        const numeroCompleto =
+          String(raw.numeroCompleto || "").trim() ||
+          (nro > 0 ? `${pv}-${String(nro).padStart(8, "0")}` : "");
+        const uid = String(raw.uid || raw.id || "").trim();
+        const key = uid
+          ? `uid:${uid}`
+          : numeroCompleto
+            ? `num:${numeroCompleto}`
+            : `sig:${defaultCajaId}:${fechaIso}:${raw.fechaHora || ""}:${importe}`;
+        const cajaId = String(raw.cajaId || defaultCajaId || "caja1").trim().toLowerCase();
+        const fechaHora =
+          String(raw.fechaHora || "").trim() ||
+          (fechaIso ? `${fechaIso.split("-").reverse().join("/")}` : "");
+        const concepto = String(
+          raw.concepto ||
+            raw.payment?.observaciones ||
+            raw.observaciones ||
+            raw.obs ||
+            "RETIRO DE EFECTIVO"
+        ).trim();
+        const cliente = String(raw.cliente || raw.destinatario || "—").trim();
+        const usuario = String(raw.usuario || raw.username || "—").trim();
+        const rec: AnyObj = {
+          uid: uid || numeroCompleto || key,
+          cajaId,
+          pv,
+          nro,
+          numeroCompleto: numeroCompleto || "—",
+          fechaIso,
+          fechaHora,
+          cliente,
+          concepto,
+          importe,
+          usuario,
+          planillaNumero: Number(raw.cerradoPorPlanilla || planillaNum || 0) || 0,
+        };
+        const existing = byKey.get(key);
+        if (!existing) {
+          byKey.set(key, rec);
+        } else {
+          byKey.set(key, {
+            ...rec,
+            ...existing,
+            planillaNumero: existing.planillaNumero || rec.planillaNumero,
+            concepto:
+              existing.concepto && existing.concepto !== "RETIRO DE EFECTIVO"
+                ? existing.concepto
+                : rec.concepto,
+          });
+        }
+      };
+
+      if (db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object") {
+        for (const [ck, arr] of Object.entries(
+          db.comprobantesPorCaja as Record<string, unknown>
+        )) {
+          if (!Array.isArray(arr)) continue;
+          for (const item of arr) {
+            const it = item as AnyObj;
+            if (!it || typeof it !== "object") continue;
+            const isRet =
+              String(it.entryType || "").toLowerCase() === "retiro" ||
+              /retiro/i.test(String(it.tipo || it.tipoBase || ""));
+            if (!isRet) continue;
+            pushRetiro(it, ck);
+          }
+        }
+      }
+
+      const cierresArr = Array.isArray(db.cierresCajaCentral)
+        ? db.cierresCajaCentral
+        : Array.isArray(db.cierresCaja)
+          ? db.cierresCaja
+          : [];
+      for (const c of cierresArr) {
+        if (!c || typeof c !== "object" || !Array.isArray(c.retirosDetalle)) continue;
+        const cCaja = String(c.cajaId || "caja1").trim().toLowerCase();
+        const cIso = extractIso({ fechaHora: c.fechaCierre || c.fechaHora });
+        const cPlan = Number(c.numeroPlanilla || 0) || 0;
+        for (const r of c.retirosDetalle) {
+          pushRetiro(r as AnyObj, cCaja, cIso, cPlan);
+        }
+      }
+
+      const retirosList = Array.from(byKey.values()).sort((a, b) => {
+        if (a.fechaIso !== b.fechaIso) {
+          return String(b.fechaIso || "").localeCompare(String(a.fechaIso || ""));
+        }
+        const timeA = String(a.fechaHora || "").split(" ")[1] || "00:00";
+        const timeB = String(b.fechaHora || "").split(" ")[1] || "00:00";
+        if (timeA !== timeB) return timeB.localeCompare(timeA);
+        return (Number(b.nro) || 0) - (Number(a.nro) || 0);
+      });
+      const totalImporte = round2(
+        retirosList.reduce((acc, r) => acc + (Number(r.importe) || 0), 0)
+      );
+
+      return jsonResponseMaybeGzip(req, {
+        ok: true,
+        desde,
+        hasta,
+        totalCount: retirosList.length,
+        totalImporte,
+        retiros: retirosList,
       });
     }
 

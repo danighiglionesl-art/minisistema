@@ -101,8 +101,8 @@ const ALL_SYSTEM_MODULES = [
   },
   {
     key: 'fondos',
-    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Devengar Gastos, Resumen de Gastos, Cuentas Bancarias y Stock Valorizado)',
-    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-devengar-gastos', 'sec-fondos-resumen-gastos', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
+    label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Devengar Gastos, Resumen de Gastos, Listado de Retiros, Cuentas Bancarias y Stock Valorizado)',
+    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-devengar-gastos', 'sec-fondos-resumen-gastos', 'sec-fondos-listado-retiros', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
     submodules: [
       { key: 'fondos:caja_central', label: 'Recepción de Cajas', selector: '#sec-menu-fondos [data-open-section="sec-caja-central"]', sections: ['sec-caja-central'] },
       { key: 'fondos:caja', label: 'Movimientos de Caja', selector: '#sec-menu-fondos [data-open-section="sec-caja-tesoreria"]', sections: ['sec-caja-tesoreria'] },
@@ -110,6 +110,7 @@ const ALL_SYSTEM_MODULES = [
       { key: 'fondos:orden_pago', label: 'Orden de Pago (Compra Mercadería y Gastos)', selector: '#sec-menu-fondos [data-open-section="sec-fondos-orden-pago"]', sections: ['sec-fondos-orden-pago'] },
       { key: 'fondos:devengar_gastos', label: 'Devengar Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-devengar-gastos"]', sections: ['sec-fondos-devengar-gastos'] },
       { key: 'fondos:resumen_gastos', label: 'Resumen de Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-resumen-gastos"]', sections: ['sec-fondos-resumen-gastos'] },
+      { key: 'fondos:listado_retiros', label: 'Listado de Retiros', selector: '#sec-menu-fondos [data-open-section="sec-fondos-listado-retiros"]', sections: ['sec-fondos-listado-retiros'] },
       { key: 'fondos:bancos', label: 'Cuentas Bancarias', selector: '#sec-menu-fondos [data-open-section="sec-cuentas-bancarias"]', sections: ['sec-cuentas-bancarias'] },
       { key: 'fondos:stock_valorizado', label: 'Stock Valorizado', selector: '#sec-menu-fondos [data-open-section="sec-stock-valorizado"]', sections: ['sec-stock-valorizado'] }
     ]
@@ -1807,6 +1808,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   if (tenantSet.has('fondos:orden_pago') || tenantSet.has('fondos')) {
     tenantSet.add('fondos:devengar_gastos');
     tenantSet.add('fondos:resumen_gastos');
+    tenantSet.add('fondos:listado_retiros');
   }
   if (tenantSet.has('carrito')) {
     tenantSet.add('carrito:gestion_compras');
@@ -1875,6 +1877,7 @@ function applyUserAllowedModules(user) {
   if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
     tenantModSet.add('fondos:devengar_gastos');
     tenantModSet.add('fondos:resumen_gastos');
+    tenantModSet.add('fondos:listado_retiros');
   }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
@@ -1894,9 +1897,10 @@ function applyUserAllowedModules(user) {
     tenantModSet.add('estadisticas:estado_resultados');
   }
   const allowed = new Set(getUserAllowedModules(uKey));
-  if (allowed.has('fondos:orden_pago')) {
+  if (allowed.has('fondos:orden_pago') || allowed.has('fondos:caja')) {
     allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
+    allowed.add('fondos:listado_retiros');
   }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
@@ -2012,6 +2016,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
     tenantModSet.add('fondos:devengar_gastos');
     tenantModSet.add('fondos:resumen_gastos');
+    tenantModSet.add('fondos:listado_retiros');
   }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
@@ -2053,9 +2058,10 @@ function isSectionAllowedForCurrentUser(sectionId) {
   // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
-  if (allowed.has('fondos:orden_pago')) {
+  if (allowed.has('fondos:orden_pago') || allowed.has('fondos:caja')) {
     allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
+    allowed.add('fondos:listado_retiros');
   }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
@@ -14678,6 +14684,7 @@ const SECTION_TOPBAR_META = {
   'sec-fondos-orden-pago': { title: '📤 Orden de Pago (Caja Central)', back: 'sec-menu-fondos' },
   'sec-fondos-devengar-gastos': { title: 'Devengar Gastos', back: 'sec-menu-fondos' },
   'sec-fondos-resumen-gastos': { title: 'Resumen de Gastos', back: 'sec-menu-fondos' },
+  'sec-fondos-listado-retiros': { title: 'Listado de Retiros', back: 'sec-menu-fondos' },
   'sec-cuentas-bancarias': { title: '🏦 Cuentas Bancarias y Billeteras Virtuales', back: 'sec-menu-fondos' },
   'sec-stock-valorizado': { title: '📦 Stock Valorizado', back: 'sec-menu-fondos' },
   'sec-comprobantes-emitidos': { title: '🧾 Comprobantes Emitidos', back: 'sec-menu-facturacion' },
@@ -14774,6 +14781,7 @@ function updateTopbarModuleState(targetId) {
         targetId === 'sec-fondos-orden-pago' ||
         targetId === 'sec-fondos-devengar-gastos' ||
         targetId === 'sec-fondos-resumen-gastos' ||
+        targetId === 'sec-fondos-listado-retiros' ||
         targetId === 'sec-cuentas-bancarias' ||
         targetId === 'sec-stock-valorizado' ||
         (targetId === 'sec-caja-recibo-pago' && STATE.activeCajaId === 'caja_central')
@@ -15498,6 +15506,9 @@ function initApp() {
     }
     if (targetId === 'sec-fondos-resumen-gastos' && typeof window.initOrRefreshFondosResumenGastosSection === 'function') {
       window.initOrRefreshFondosResumenGastosSection();
+    }
+    if (targetId === 'sec-fondos-listado-retiros' && typeof window.initOrRefreshFondosListadoRetirosSection === 'function') {
+      window.initOrRefreshFondosListadoRetirosSection();
     }
     if (targetId === 'sec-cuentas-bancarias' && typeof window.initOrRefreshCuentasBancariasSection === 'function') {
       window.initOrRefreshCuentasBancariasSection();
@@ -75301,6 +75312,361 @@ function initApp() {
       });
     }
     ensureResumenGastoEditDialogBound();
+  };
+
+  // =========================================================================
+  // SUBMÓDULO CAJA Y BANCOS: LISTADO DE RETIROS DE CAJA (POR PERÍODO)
+  // =========================================================================
+  const LISTADO_RETIROS_UI = {
+    bound: false,
+    initialized: false,
+    preset: 'mes',
+    fetchSeq: 0,
+    serverRows: [],
+    lastFilteredRows: []
+  };
+
+  function getFondosListadoRetirosCajaLabel(cajaId) {
+    const k = String(cajaId || '').trim().toLowerCase();
+    if (CAJAS_CONFIG && CAJAS_CONFIG[k]?.nombre) return CAJAS_CONFIG[k].nombre;
+    if (k === 'caja1') return 'Caja 1';
+    if (k === 'caja2') return 'Caja 2';
+    if (k === 'caja3') return 'Caja 3';
+    if (k === 'caja_central') return 'Caja Central';
+    return k ? k.toUpperCase() : 'Caja';
+  }
+
+  function applyFondosListadoRetirosPreset(presetKey) {
+    const desdeInp = document.getElementById('fr-filter-desde');
+    const hastaInp = document.getElementById('fr-filter-hasta');
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const pad = (n) => String(n).padStart(2, '0');
+    const todayIso = `${y}-${pad(m + 1)}-${pad(now.getDate())}`;
+
+    LISTADO_RETIROS_UI.preset = presetKey;
+    document.querySelectorAll('.fr-preset-btn').forEach((btn) => {
+      const isAct = btn.getAttribute('data-fr-preset') === presetKey;
+      btn.classList.toggle('btn-primary', isAct);
+      btn.classList.toggle('btn-secondary', !isAct);
+    });
+
+    if (presetKey === 'hoy') {
+      if (desdeInp) desdeInp.value = todayIso;
+      if (hastaInp) hastaInp.value = todayIso;
+    } else if (presetKey === 'mes') {
+      if (desdeInp) desdeInp.value = `${y}-${pad(m + 1)}-01`;
+      if (hastaInp) hastaInp.value = todayIso;
+    } else if (presetKey === 'mes_ant') {
+      const prevDate = new Date(y, m - 1, 1);
+      const lastPrev = new Date(y, m, 0);
+      const py = prevDate.getFullYear();
+      const pm = pad(prevDate.getMonth() + 1);
+      if (desdeInp) desdeInp.value = `${py}-${pm}-01`;
+      if (hastaInp) hastaInp.value = `${py}-${pm}-${pad(lastPrev.getDate())}`;
+    } else if (presetKey === 'todo') {
+      if (desdeInp) desdeInp.value = '';
+      if (hastaInp) hastaInp.value = '';
+    }
+  }
+
+  function collectLocalRetirosFallback(desdeIso, hastaIso) {
+    const mapByKey = new Map();
+    const addRaw = (raw, cajaId) => {
+      if (!raw || typeof raw !== 'object' || raw.anulado === true || raw.eliminado === true) return;
+      const isRet =
+        String(raw.entryType || '').toLowerCase() === 'retiro' ||
+        /retiro/i.test(String(raw.tipo || raw.tipoBase || ''));
+      if (!isRet) return;
+      let fIso = String(raw.fechaIso || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fIso)) {
+        const mAr = String(raw.fechaHora || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (mAr) fIso = `${mAr[3]}-${mAr[2]}-${mAr[1]}`;
+      }
+      if (desdeIso && (!fIso || fIso < desdeIso)) return;
+      if (hastaIso && (!fIso || fIso > hastaIso)) return;
+      const imp = round2(Math.abs(Number(raw.importe) || 0));
+      if (imp <= 0.009) return;
+      const key = String(raw.uid || raw.id || raw.numeroCompleto || `${cajaId}:${fIso}:${raw.fechaHora}:${imp}`);
+      if (!mapByKey.has(key)) {
+        mapByKey.set(key, {
+          uid: key,
+          cajaId: String(raw.cajaId || cajaId || 'caja1').toLowerCase(),
+          numeroCompleto: String(raw.numeroCompleto || '—'),
+          fechaIso: fIso,
+          fechaHora: String(raw.fechaHora || (fIso ? fIso.split('-').reverse().join('/') : '—')),
+          cliente: String(raw.cliente || '—'),
+          concepto: String(raw.concepto || raw.payment?.observaciones || 'RETIRO DE EFECTIVO'),
+          importe: imp,
+          usuario: String(raw.usuario || raw.username || '—')
+        });
+      }
+    };
+
+    getAllPosCajaIds().forEach((ck) => {
+      (STATE.turnosCajas?.[ck] || []).forEach((it) => addRaw(it, ck));
+      (STATE.ventasDb?.comprobantesPorCaja?.[ck] || []).forEach((it) => addRaw(it, ck));
+    });
+    (STATE.cierresCajaCentral || []).forEach((c) => {
+      if (!c || !Array.isArray(c.retirosDetalle)) return;
+      c.retirosDetalle.forEach((r) => addRaw({ ...r, entryType: 'retiro' }, c.cajaId || 'caja1'));
+    });
+
+    return Array.from(mapByKey.values()).sort((a, b) => {
+      if (a.fechaIso !== b.fechaIso) return String(b.fechaIso || '').localeCompare(String(a.fechaIso || ''));
+      const tA = String(a.fechaHora || '').split(' ')[1] || '00:00';
+      const tB = String(b.fechaHora || '').split(' ')[1] || '00:00';
+      return tB.localeCompare(tA);
+    });
+  }
+
+  function renderFondosListadoRetirosTable() {
+    const tbody = document.getElementById('fr-retiros-tbody');
+    const tfoot = document.getElementById('fr-retiros-tfoot');
+    const kpiCount = document.getElementById('fr-kpi-count');
+    const kpiTotal = document.getElementById('fr-kpi-total');
+    if (!tbody) return;
+
+    const cajaFilter = String(document.getElementById('fr-filter-caja')?.value || 'TODAS').trim().toLowerCase();
+    const q = normalizeSearchText(document.getElementById('fr-filter-q')?.value || '');
+
+    const rows = (Array.isArray(LISTADO_RETIROS_UI.serverRows) ? LISTADO_RETIROS_UI.serverRows : []).filter((r) => {
+      if (!r) return false;
+      if (cajaFilter !== 'todas' && String(r.cajaId || '').toLowerCase() !== cajaFilter) return false;
+      if (q) {
+        const hay = normalizeSearchText(
+          `${r.fechaHora || ''} ${r.numeroCompleto || ''} ${r.cliente || ''} ${r.concepto || ''} ${r.usuario || ''} ${getFondosListadoRetirosCajaLabel(r.cajaId)}`
+        );
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    LISTADO_RETIROS_UI.lastFilteredRows = rows;
+    const totalImp = round2(rows.reduce((acc, r) => acc + (Number(r.importe) || 0), 0));
+    if (kpiCount) kpiCount.textContent = rows.length.toLocaleString('es-AR');
+    if (kpiTotal) kpiTotal.textContent = `$ ${formatArs(totalImp)}`;
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="table-loading-cell">No hay retiros de caja en el período seleccionado.</td></tr>';
+      if (tfoot) tfoot.innerHTML = '';
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map(
+        (r) => `<tr>
+          <td style="white-space:nowrap;">${escapeHtml(r.fechaHora || '—')}</td>
+          <td style="white-space:nowrap;">${escapeHtml(getFondosListadoRetirosCajaLabel(r.cajaId))}</td>
+          <td style="white-space:nowrap;"><span class="art-code-pill">${escapeHtml(r.numeroCompleto || '—')}</span></td>
+          <td><strong>${escapeHtml(r.cliente || '—')}</strong></td>
+          <td>${escapeHtml(r.concepto || '—')}</td>
+          <td style="white-space:nowrap;">${escapeHtml(r.usuario || '—')}</td>
+          <td class="num-col text-right" style="font-weight:800; color:var(--red-danger);">$ ${formatArs(r.importe || 0)}</td>
+        </tr>`
+      )
+      .join('');
+
+    if (tfoot) {
+      tfoot.innerHTML = `
+        <tr style="border-top:2px solid var(--border-color); font-weight:800;">
+          <td colspan="6">Total (${rows.length.toLocaleString('es-AR')} retiro/s)</td>
+          <td class="num-col text-right" style="color:var(--red-danger);">$ ${formatArs(totalImp)}</td>
+        </tr>`;
+    }
+  }
+
+  async function fetchFondosListadoRetirosFromServer() {
+    const desdeIso = String(document.getElementById('fr-filter-desde')?.value || '').trim();
+    const hastaIso = String(document.getElementById('fr-filter-hasta')?.value || '').trim();
+    const btnRef = document.getElementById('btn-fr-refresh');
+    const tbody = document.getElementById('fr-retiros-tbody');
+    const mySeq = ++LISTADO_RETIROS_UI.fetchSeq;
+
+    if (btnRef) {
+      btnRef.disabled = true;
+      btnRef.textContent = 'Actualizando...';
+    }
+    if (tbody && LISTADO_RETIROS_UI.serverRows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="table-loading-cell">Cargando retiros de caja...</td></tr>';
+    }
+
+    try {
+      const qs = new URLSearchParams({ action: 'retiros', t: String(Date.now()) });
+      if (desdeIso) qs.set('desde', desdeIso);
+      if (hastaIso) qs.set('hasta', hastaIso);
+      const res = await fetch(`api/ventas.php?${qs.toString()}`, { cache: 'no-store' });
+      const json = res.ok ? await res.json().catch(() => null) : null;
+      if (mySeq !== LISTADO_RETIROS_UI.fetchSeq) return;
+      if (json && json.ok && Array.isArray(json.retiros)) {
+        LISTADO_RETIROS_UI.serverRows = json.retiros;
+      } else {
+        LISTADO_RETIROS_UI.serverRows = collectLocalRetirosFallback(desdeIso, hastaIso);
+      }
+      renderFondosListadoRetirosTable();
+    } catch {
+      if (mySeq !== LISTADO_RETIROS_UI.fetchSeq) return;
+      LISTADO_RETIROS_UI.serverRows = collectLocalRetirosFallback(desdeIso, hastaIso);
+      renderFondosListadoRetirosTable();
+    } finally {
+      if (mySeq === LISTADO_RETIROS_UI.fetchSeq && btnRef) {
+        btnRef.disabled = false;
+        btnRef.textContent = 'Actualizar';
+      }
+    }
+  }
+
+  function printFondosListadoRetirosA4() {
+    const rows = Array.isArray(LISTADO_RETIROS_UI.lastFilteredRows) ? LISTADO_RETIROS_UI.lastFilteredRows : [];
+    const desdeIso = String(document.getElementById('fr-filter-desde')?.value || '').trim();
+    const hastaIso = String(document.getElementById('fr-filter-hasta')?.value || '').trim();
+    const fmtAr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+    const periodoTxt =
+      desdeIso && hastaIso
+        ? (desdeIso === hastaIso ? fmtAr(desdeIso) : `${fmtAr(desdeIso)} al ${fmtAr(hastaIso)}`)
+        : desdeIso
+          ? `Desde ${fmtAr(desdeIso)}`
+          : hastaIso
+            ? `Hasta ${fmtAr(hastaIso)}`
+            : 'Histórico completo';
+    const totalImp = round2(rows.reduce((acc, r) => acc + (Number(r.importe) || 0), 0));
+
+    const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
+    const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
+    const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+
+    const rowsHtml =
+      rows.length > 0
+        ? rows
+            .map(
+              (r) => `<tr>
+                <td style="white-space:nowrap;">${escapeHtml(r.fechaHora || '—')}</td>
+                <td style="white-space:nowrap;">${escapeHtml(getFondosListadoRetirosCajaLabel(r.cajaId))}</td>
+                <td style="white-space:nowrap;">${escapeHtml(r.numeroCompleto || '—')}</td>
+                <td><strong>${escapeHtml(r.cliente || '—')}</strong></td>
+                <td>${escapeHtml(r.concepto || '—')}</td>
+                <td style="white-space:nowrap;">${escapeHtml(r.usuario || '—')}</td>
+                <td class="num">$ ${formatArs(r.importe || 0)}</td>
+              </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="7" style="text-align:center; padding:12px; color:#64748b;">No hay retiros de caja en el período seleccionado.</td></tr>';
+
+    const html = `<!DOCTYPE html>
+      <html lang="es-AR">
+      <head>
+        <meta charset="UTF-8">
+        <title>Listado de Retiros · ${escapeHtml(periodoTxt)}</title>
+        <style>
+          @page { size: A4 portrait; margin: 14mm; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 9pt; margin: 0; }
+          .box { border: 1.5px solid #0f172a; border-radius: 10px; padding: 16px; }
+          .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; gap: 14px; }
+          .hdr-left { display: flex; align-items: center; gap: 10px; }
+          .hdr-logo { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; }
+          .hdr h1 { margin: 0; font-size: 13pt; }
+          .hdr-sub { font-size: 8pt; color: #475569; margin-top: 2px; }
+          .hdr-right { text-align: right; }
+          .doc-title { font-size: 12pt; font-weight: 900; }
+          .doc-per { font-size: 9.5pt; font-weight: 700; color: #0f766e; margin-top: 2px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border-bottom: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; }
+          th { background: #f1f5f9; font-size: 7.5pt; text-transform: uppercase; }
+          .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+          tfoot td { border-top: 2px solid #0f172a; border-bottom: none; font-weight: 900; font-size: 9.8pt; background: #f8fafc; }
+        </style>
+      </head>
+      <body>
+        <div class="box">
+          <div class="hdr">
+            <div class="hdr-left">
+              ${logoSrc ? `<img class="hdr-logo" src="${escapeHtml(logoSrc)}" alt="" onerror="this.style.display='none'">` : ''}
+              <div>
+                <h1>${escapeHtml(brandName)}</h1>
+                ${brandAddr ? `<div class="hdr-sub">${escapeHtml(brandAddr)}</div>` : ''}
+                ${brandCuit ? `<div class="hdr-sub">CUIT: ${escapeHtml(brandCuit)}</div>` : ''}
+              </div>
+            </div>
+            <div class="hdr-right">
+              <div class="doc-title">LISTADO DE RETIROS DE CAJA</div>
+              <div class="doc-per">${escapeHtml(periodoTxt)}</div>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha y Hora</th>
+                <th>Caja</th>
+                <th>N° Comp.</th>
+                <th>Destinatario</th>
+                <th>Concepto</th>
+                <th>Usuario</th>
+                <th class="num">Importe ($)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6">Total (${rows.length.toLocaleString('es-AR')} retiro/s)</td>
+                <td class="num">$ ${formatArs(totalImp)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
+      </body>
+      </html>`;
+
+    const w = window.open('', '_blank', 'width=900,height=900');
+    if (!w) {
+      showBrandAlertDialog('Habilitá las ventanas emergentes para imprimir el Listado de Retiros.');
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  window.initOrRefreshFondosListadoRetirosSection = function () {
+    if (!LISTADO_RETIROS_UI.initialized) {
+      LISTADO_RETIROS_UI.initialized = true;
+      applyFondosListadoRetirosPreset('mes');
+    }
+
+    if (!LISTADO_RETIROS_UI.bound) {
+      LISTADO_RETIROS_UI.bound = true;
+
+      document.querySelectorAll('.fr-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-fr-preset') || 'mes';
+          applyFondosListadoRetirosPreset(p);
+          fetchFondosListadoRetirosFromServer();
+        });
+      });
+
+      const onDateChange = () => {
+        LISTADO_RETIROS_UI.preset = 'custom';
+        document.querySelectorAll('.fr-preset-btn').forEach((b) => {
+          b.classList.remove('btn-primary');
+          b.classList.add('btn-secondary');
+        });
+        fetchFondosListadoRetirosFromServer();
+      };
+      document.getElementById('fr-filter-desde')?.addEventListener('change', onDateChange);
+      document.getElementById('fr-filter-hasta')?.addEventListener('change', onDateChange);
+      document.getElementById('fr-filter-caja')?.addEventListener('change', renderFondosListadoRetirosTable);
+      document.getElementById('fr-filter-q')?.addEventListener('input', renderFondosListadoRetirosTable);
+      document.getElementById('btn-fr-refresh')?.addEventListener('click', fetchFondosListadoRetirosFromServer);
+      document.getElementById('btn-fr-print')?.addEventListener('click', printFondosListadoRetirosA4);
+    }
+
+    fetchFondosListadoRetirosFromServer();
   };
 
   function ensureResumenGastoEditDialogBound() {
