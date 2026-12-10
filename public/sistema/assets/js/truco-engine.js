@@ -1054,7 +1054,7 @@
       var topBarHtml = isIdle || isLoading
         ? '<div class="ms-truco-topbar">' +
             (showDniInput
-              ? '<input type="text" id="ms-truco-dni-input" class="ms-truco-dni-input" inputmode="numeric" maxlength="12" placeholder="Ingresá tu DNI" autocomplete="off"' + (isLoading ? ' disabled' : '') + '>'
+              ? '<input type="tel" id="ms-truco-dni-input" class="ms-truco-dni-input" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="12" placeholder="Ingresá tu DNI" autocomplete="off"' + (isLoading ? ' disabled' : '') + '>'
               : '') +
             '<button type="button" id="ms-truco-start-btn" class="ms-truco-start-btn"' + (isLoading ? ' disabled' : '') + '>' +
               (isLoading ? 'REPARTIENDO...' : 'JUGAR AHORA') +

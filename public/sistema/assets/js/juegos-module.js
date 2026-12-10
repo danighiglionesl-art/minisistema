@@ -694,7 +694,7 @@
 
         '<div class="erp-slots-controls">' +
           '<div class="erp-slots-controls-field">' +
-            '<input type="text" id="erp-slots-dni-input" aria-label="Número de documento (DNI)" inputmode="numeric" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 0.75rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.1rem;font-weight:900;letter-spacing:0.05em;text-align:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
+            '<input type="tel" id="erp-slots-dni-input" aria-label="Número de documento (DNI)" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="14" class="form-input" placeholder="Ingresá tu DNI" autocomplete="off" style="width:100%;height:54px;padding:0 0.75rem;border-radius:12px;border:2.5px solid var(--slots-accent,#d4a017);background:#ffffff;color:#111827;font-size:1.1rem;font-weight:900;letter-spacing:0.05em;text-align:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,0.2);">' +
           '</div>' +
           '<button type="button" class="btn-primary" id="btn-erp-slots-spin" style="width:100%;height:54px;min-height:54px;padding:0 0.75rem;border-radius:12px;font-size:1rem;font-weight:900;white-space:nowrap;justify-content:center;box-sizing:border-box;">JUGAR AHORA</button>' +
         '</div>' +

@@ -298,7 +298,7 @@
         '<div class="ms-rf-controls' + (autoUseAppDni ? ' is-app-auto' : '') + '">' +
           '<div class="ms-rf-dni-field"' + (autoUseAppDni ? ' hidden' : '') + '>' +
             '<label class="ms-rf-dni-label" for="' + uidPrefix + '_dni">N° DE DOCUMENTO (DNI)</label>' +
-            '<input type="text" id="' + uidPrefix + '_dni" class="ms-rf-dni-input" inputmode="numeric" maxlength="14" placeholder="Ingresá tu DNI" autocomplete="off" value="' + esc(autoUseAppDni ? clientDni : '') + '"' + (autoUseAppDni ? ' readonly' : '') + '>' +
+            '<input type="tel" id="' + uidPrefix + '_dni" class="ms-rf-dni-input" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="14" placeholder="Ingresá tu DNI" autocomplete="off" value="' + esc(autoUseAppDni ? clientDni : '') + '"' + (autoUseAppDni ? ' readonly' : '') + '>' +
           '</div>' +
           '<button type="button" id="' + uidPrefix + '_spin" class="ms-rf-spin-btn"' + (disabledNoTurns ? ' disabled' : '') + '>' +
             (disabledNoTurns ? 'VOLVÉ MAÑANA' : 'GIRAR RUEDA') +

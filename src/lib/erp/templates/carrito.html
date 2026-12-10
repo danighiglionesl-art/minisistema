@@ -1960,10 +1960,12 @@
               <div class="nx-slots-dni-bar" id="nx-slots-dni-bar">
                 <div class="nx-slots-dni-field" id="nx-slots-dni-field">
                   <input
-                    type="text"
+                    type="tel"
                     id="nx-slots-dni-input"
                     aria-label="Número de documento (DNI)"
                     inputmode="numeric"
+                    pattern="[0-9]*"
+                    enterkeyhint="go"
                     maxlength="14"
                     class="nx-slots-dni-input"
                     placeholder="Ingresá tu DNI"
