@@ -257,6 +257,24 @@ function applyPendingVentasEvents(
       if (!Array.isArray(db.comprobantesPorCaja[cajaId])) {
         db.comprobantesPorCaja[cajaId] = [];
       }
+      if (
+        ev.event_type === "record_caja_recibo" ||
+        ev.event_type === "record_caja_retiro"
+      ) {
+        const numMatch = String(mov.numeroCompleto || "")
+          .trim()
+          .match(/^(\d{4})-(\d{6,8})$/);
+        const pvKey = String(mov.pv || (numMatch ? numMatch[1] : "")).trim();
+        const assignedNro = Number(
+          mov.nro || (numMatch ? Number(numMatch[2]) : 0) || 0
+        );
+        if (pvKey && assignedNro > 0) {
+          db.nextCorrelativos[pvKey] = Math.max(
+            Number(db.nextCorrelativos[pvKey] || 1),
+            assignedNro + 1
+          );
+        }
+      }
       const movUid = String(mov.uid || "").trim();
       const movNum = String(mov.numeroCompleto || "").trim();
       const movFechaIso = String(mov.fechaIso || "").trim();
@@ -265,6 +283,8 @@ function applyPendingVentasEvents(
         if (movUid && String(r.uid || "").trim() === movUid) return true;
         if (mov.id && String(r.id || "") === String(mov.id)) return true;
         if (
+          !movUid &&
+          !mov.id &&
           movNum &&
           movFechaIso &&
           String(r.numeroCompleto || "") === movNum &&
@@ -1006,11 +1026,45 @@ export async function handleErpVentas(
         if (!r || typeof r !== "object") return false;
         if (movUid && String(r.uid || "").trim() === movUid) return true;
         if (rawMov.id && String(r.id || "") === String(rawMov.id)) return true;
-        if (movNum && movFechaIso && String(r.numeroCompleto || "") === movNum && String(r.entryType || "") === String(mov.entryType || "") && String(r.fechaIso || "") === movFechaIso) return true;
+        if (
+          !movUid &&
+          !rawMov.id &&
+          movNum &&
+          movFechaIso &&
+          String(r.numeroCompleto || "") === movNum &&
+          String(r.entryType || "") === String(mov.entryType || "") &&
+          String(r.fechaIso || "") === movFechaIso
+        ) {
+          return true;
+        }
         return false;
       });
+      const nextCorrelativosOut: Record<string, number> = {
+        ...(db.nextCorrelativos || {}),
+      };
+      if (
+        action === "record_caja_recibo" ||
+        action === "record_caja_retiro"
+      ) {
+        const numMatch = movNum.match(/^(\d{4})-(\d{6,8})$/);
+        const pvKey = String(mov.pv || (numMatch ? numMatch[1] : "")).trim();
+        const assignedNro = Number(
+          mov.nro || (numMatch ? Number(numMatch[2]) : 0) || 0
+        );
+        if (pvKey && assignedNro > 0) {
+          nextCorrelativosOut[pvKey] = Math.max(
+            Number(nextCorrelativosOut[pvKey] || 1),
+            assignedNro + 1
+          );
+        }
+      }
       if (existingMov) {
-        return NextResponse.json({ ok: true, alreadyExists: true, movement: existingMov });
+        return NextResponse.json({
+          ok: true,
+          alreadyExists: true,
+          movement: existingMov,
+          nextCorrelativos: nextCorrelativosOut,
+        });
       }
       const movDedupe = `mov:${cajaId}:${movUid || mov.id || `${mov.entryType}:${movNum}:${movFechaIso}`}`;
       const evRes = await appendPosEvent(
@@ -1026,6 +1080,7 @@ export async function handleErpVentas(
         eventId: evRes.id,
         alreadyExists: !evRes.inserted,
         movement: evRes.inserted ? mov : evRes.payload?.movement || mov,
+        nextCorrelativos: nextCorrelativosOut,
       });
     }
 

@@ -2260,21 +2260,49 @@ export async function handleErpClientes(
         Number(movIn.d ?? payload.d ?? 0) > 0;
       const { iso: todayIso, fmt: todayFmt } = getArDateParts();
       const fStr = String(movIn.f || movIn.fecha || payload.fecha || todayFmt);
+      const fiStr = String(movIn.fi || movIn.fechaIso || payload.fechaIso || todayIso);
       const letraStr = String(movIn.l || movIn.letra || payload.letra || "B").trim().toUpperCase();
       const nroStr = String(movIn.n || movIn.numero || payload.numero || String(maxMovId + 1).padStart(8, "0")).trim().toUpperCase();
+      const tcaStr = String(movIn.tca || payload.tca || (isDebe ? "FC" : "RC")).trim().toUpperCase();
       const origenStr = String(movIn.origen || payload.origen || (ent.esProveedor && !ent.esCliente ? "COMPRA" : "VENTA")).trim().toUpperCase();
       const dhVal = isDebe ? 1 : -1;
+      const reqUid = String(movIn.uid || payload.uid || "").trim();
 
-      if (/\d{4}-\d{6,8}/.test(nroStr) && imp > 0.009) {
-        const existingDup = db.movimientosCtaCte.find(
+      if (reqUid) {
+        const existingDupByUid = db.movimientosCtaCte.find(
           (m: AnyObj) =>
             Number(m.cId) === cId &&
-            Number(m.dh) === dhVal &&
-            String(m.origen || "VENTA").trim().toUpperCase() === origenStr &&
-            String(m.l || "B").trim().toUpperCase() === letraStr &&
-            String(m.n || "").trim().toUpperCase() === nroStr &&
-            Math.abs(Number(m.imp || 0) - imp) < 0.01
+            String(m.uid || "").trim() === reqUid
         );
+        if (existingDupByUid) {
+          const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === cId);
+          return NextResponse.json({
+            ok: true,
+            movimiento: existingDupByUid,
+            movement: existingDupByUid,
+            client: ent,
+            movimientos: clientMovs,
+          });
+        }
+      } else if (/\d{4}-\d{6,8}/.test(nroStr) && imp > 0.009) {
+        const nowMs = Date.now();
+        const existingDup = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (
+            Number(m.cId) !== cId ||
+            Number(m.dh) !== dhVal ||
+            String(m.origen || "VENTA").trim().toUpperCase() !== origenStr ||
+            String(m.tca || "").trim().toUpperCase() !== tcaStr ||
+            String(m.l || "B").trim().toUpperCase() !== letraStr ||
+            String(m.n || "").trim().toUpperCase() !== nroStr ||
+            String(m.fi || "").trim() !== fiStr ||
+            Math.abs(Number(m.imp || 0) - imp) >= 0.01
+          ) {
+            return false;
+          }
+          const createdMs = Date.parse(String(m.createdAt || ""));
+          if (!Number.isFinite(createdMs)) return false;
+          return Math.abs(nowMs - createdMs) <= 120_000;
+        });
         if (existingDup) {
           const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === cId);
           return NextResponse.json({
@@ -2291,11 +2319,11 @@ export async function handleErpClientes(
         id: maxMovId + 1,
         cId,
         f: fStr,
-        fi: String(movIn.fi || movIn.fechaIso || payload.fechaIso || todayIso),
+        fi: fiStr,
         v: String(movIn.v || payload.v || ""),
         tc: Number(movIn.tc ?? payload.tc ?? (isDebe ? 20 : 21)),
         tcn: String(movIn.tcn || movIn.tipoComprobante || payload.tipoComprobante || (isDebe ? "FACTURA" : "RECIBO")),
-        tca: String(movIn.tca || payload.tca || (isDebe ? "FC" : "RC")),
+        tca: tcaStr,
         l: letraStr,
         n: nroStr,
         dh: dhVal,
@@ -2306,6 +2334,7 @@ export async function handleErpClientes(
         pend: imp,
         obs: String(movIn.obs || movIn.observacion || payload.observacion || ""),
         origen: origenStr,
+        ...(reqUid ? { uid: reqUid } : {}),
         ...(movIn.autoCompensarDebe || payload.autoCompensarDebe
           ? { autoCompensarDebe: true }
           : {}),

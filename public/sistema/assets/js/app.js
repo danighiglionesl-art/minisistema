@@ -2293,6 +2293,14 @@ function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
       if (!c || typeof c !== 'object') return false;
       const itemCaja = String(c.cajaId || '').trim().toLowerCase();
       if (itemCaja && itemCaja !== cajaNorm) return false;
+      if (c.entryType === 'recibo' || c.entryType === 'retiro') {
+        const mNum = String(c.numeroCompleto || '').trim().match(/^(\d{4})-(\d{6,8})$/);
+        const pvKey = String(c.pv || (mNum ? mNum[1] : '')).trim();
+        const nroVal = Number(c.nro || (mNum ? Number(mNum[2]) : 0) || 0);
+        if (pvKey && nroVal > 0) {
+          STATE.factCorrelativos[pvKey] = Math.max(Number(STATE.factCorrelativos[pvKey]) || 0, nroVal + 1);
+        }
+      }
       return true;
     });
     if (fromServer.length === 0) return;
@@ -21903,6 +21911,7 @@ function initApp() {
           const nro = getNextCorrelativoForFact(pv, 'Comprobante Interno', 'B');
           STATE.factCorrelativos[getCorrelativoKeyForFact(pv, 'Comprobante Interno', 'B')] = nro + 1;
           const nroReciboStr = `${pv}-${String(nro).padStart(8, '0')}`;
+          const reciboUid = `REC-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
           const now = new Date();
           const fechaStr = todayFormatted();
           const horaStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -21953,6 +21962,7 @@ function initApp() {
           const ctacteBody = JSON.stringify({
             action: 'add_ctacte_movement',
             movement: {
+              uid: reciboUid,
               cId: client.id,
               imp: monto,
               dh: -1,
@@ -22045,7 +22055,7 @@ function initApp() {
               ];
 
           const reciboRecord = {
-            uid: `REC-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            uid: reciboUid,
             entryType: 'recibo',
             cajaId: activeCaja,
             pv,
@@ -22133,7 +22143,19 @@ function initApp() {
             },
             `recibo:${activeCaja}:${reciboRecord.uid || reciboRecord.numeroCompleto || Date.now()}`,
             `Recibo ${reciboRecord.numeroCompleto || activeCaja}`
-          ).catch(() => {});
+          )
+            .then((res) => {
+              const nc = res?.nextCorrelativos;
+              if (nc && typeof nc === 'object') {
+                Object.entries(nc).forEach(([k, val]) => {
+                  const num = Number(val) || 0;
+                  if (num > 0) {
+                    STATE.factCorrelativos[k] = Math.max(Number(STATE.factCorrelativos[k]) || 0, num);
+                  }
+                });
+              }
+            })
+            .catch(() => {});
 
           const obsInp = document.getElementById('recibo-caja-obs');
           if (obsInp) obsInp.value = '';
@@ -69580,6 +69602,7 @@ function initApp() {
 
         let savedCtaMov = null;
         let montoCompensado = 0;
+        let imputacionesDetalleModal = [];
         if (matchedTercero) {
           savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
             terceroObj: matchedTercero,
@@ -69596,6 +69619,22 @@ function initApp() {
           });
           if (savedCtaMov) {
             montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
+            const srvImps =
+              Array.isArray(savedCtaMov.serverImputacionesAplicadas) && savedCtaMov.serverImputacionesAplicadas.length > 0
+                ? savedCtaMov.serverImputacionesAplicadas
+                : Array.isArray(savedCtaMov.imputacionesAplicadas)
+                  ? savedCtaMov.imputacionesAplicadas
+                  : [];
+            if (srvImps.length > 0) {
+              imputacionesDetalleModal = srvImps.map((srvIt) => ({
+                movId: Number(srvIt.movId || 0),
+                fecha: String(srvIt.fecha || ''),
+                comprobante: String(srvIt.comp || ''),
+                importeOriginal: roundMoney(srvIt.amount || 0),
+                importeAplicado: roundMoney(srvIt.amount || 0),
+                saldoPosterior: 0
+              }));
+            }
           }
         }
 
@@ -69617,6 +69656,7 @@ function initApp() {
           importe: monto,
           montoCompensado,
           montoPagado: 0,
+          imputacionesDetalle: imputacionesDetalleModal,
           pagosVinculados: [],
           ctacteMovId: savedCtaMov && savedCtaMov.id ? Number(savedCtaMov.id) : 0,
           usuario,
@@ -70456,9 +70496,15 @@ function initApp() {
             });
             if (savedCtaMov) {
               montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
-              if (Array.isArray(savedCtaMov.imputacionesAplicadas) && savedCtaMov.imputacionesAplicadas.length > 0) {
+              const srvImps =
+                Array.isArray(savedCtaMov.serverImputacionesAplicadas) && savedCtaMov.serverImputacionesAplicadas.length > 0
+                  ? savedCtaMov.serverImputacionesAplicadas
+                  : Array.isArray(savedCtaMov.imputacionesAplicadas)
+                    ? savedCtaMov.imputacionesAplicadas
+                    : [];
+              if (srvImps.length > 0) {
                 const planById = new Map(plannedApplied.map((r) => [Number(r.movId), r]));
-                imputacionesDetalle = savedCtaMov.imputacionesAplicadas.map((srvIt) => {
+                imputacionesDetalle = srvImps.map((srvIt) => {
                   const pRow = planById.get(Number(srvIt.movId));
                   const orig = pRow ? pRow.importeOriginal : roundMoney(srvIt.amount || 0);
                   const apl = roundMoney(srvIt.amount || 0);
@@ -74182,8 +74228,8 @@ function initApp() {
       if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
       if (typeof renderDetalleCtaCteView === 'function') renderDetalleCtaCteView();
     } else if (!silentAlert) {
-      window.alert(
-        `⚠️ Atención: el comprobante ${numeroComp || cleanNro} no pudo grabarse en la Cuenta Corriente de ${cli.nombre} en el servidor. Verificá la conexión y volvé a abrir Orden de Pago para sincronizarlo automáticamente.`
+      showBrandAlertDialog(
+        `Atención: el comprobante ${numeroComp || cleanNro} no pudo grabarse en la Cuenta Corriente de ${cli.nombre} en el servidor. Verificá la conexión y volvé a intentarlo.`
       );
     }
 
