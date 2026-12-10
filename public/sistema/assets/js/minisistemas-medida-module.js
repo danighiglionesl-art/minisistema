@@ -45,6 +45,9 @@
     isError: false,
     catalog: null,
     orders: [],
+    clients: [],
+    clientsSearch: '',
+    selectedClientId: null,
     editingOrderId: null,
     ordersSearch: '',
     ordersPage: 1,
@@ -483,6 +486,13 @@
         return;
       }
       STATE.catalog = ensureCatalogDefaults(res.catalog);
+      STATE.clients = Array.isArray(res.clients)
+        ? res.clients.map(function (c) {
+            return Object.assign({}, c, {
+              email: String(c.email || c.usuarioWeb || '').trim().toLowerCase()
+            });
+          })
+        : [];
       STATE.orders = (Array.isArray(res.orders) ? res.orders : []).map(function (o) {
         var norm = Object.assign({}, o, { date: normalizeDateDdMmYyyy(o.date) });
         if (!norm.stockDeducted && !norm.stockDeductedMap) {
@@ -791,6 +801,7 @@
           [
             ['facturacion', '🧾 Facturación (Caja)'],
             ['orders', '📋 1. Carritos / Pedidos y PDF'],
+            ['clientes', '👥 Clientes y Cuentas'],
             ['products', '🧉 2. ABM Productos, Precios y Stock'],
             ['conditions', '⚖️ 3. Condiciones Mayoristas'],
             ['dashboard', '📊 4. Panel de Control'],
@@ -820,6 +831,8 @@
       tabContentHtml = renderFacturacionTabHtml(cat, products, orders);
     } else if (STATE.tab === 'orders') {
       tabContentHtml = renderOrdersTabHtml(cat, products, orders);
+    } else if (STATE.tab === 'clientes') {
+      tabContentHtml = renderClientesTabHtml(orders);
     } else if (STATE.tab === 'products') {
       tabContentHtml = renderProductsTabHtml(cat, products);
     } else if (STATE.tab === 'conditions') {
@@ -1039,6 +1052,132 @@
           '</div>' +
         '</div>' +
       '</div>'
+    );
+  }
+
+  function getMmOrdersForClient(client, orders) {
+    if (!client) return [];
+    var cId = String(client.id || '');
+    var cSub = String(client.googleSub || '');
+    var cEmail = String(client.email || '').trim().toLowerCase();
+    var cDoc = String(client.nroDoc || '').replace(/\D/g, '');
+    var cPhone = String(client.celular || '').replace(/\D/g, '');
+    var cPhoneTail = cPhone.length >= 8 ? cPhone.slice(-8) : '';
+    var cName = String(client.nombre || '').trim().toLowerCase();
+    var cRazon = String(client.razonSocial || '').trim().toLowerCase();
+    return (orders || []).filter(function (o) {
+      if (!o) return false;
+      if (cId && o.clientId && String(o.clientId) === cId) return true;
+      if (cSub && o.googleSub && String(o.googleSub) === cSub) return true;
+      var oEmail = String(o.clientEmail || (o.customer && o.customer.email) || '').trim().toLowerCase();
+      if (cEmail && oEmail && oEmail === cEmail) return true;
+      var oDoc = String(o.clientNroDoc || (o.customer && o.customer.nroDoc) || '').replace(/\D/g, '');
+      if (cDoc.length >= 7 && oDoc === cDoc) return true;
+      var oPhone = String((o.customer && o.customer.phone) || '').replace(/\D/g, '');
+      if (cPhoneTail && oPhone.length >= 8 && oPhone.slice(-8) === cPhoneTail) return true;
+      var oName = String((o.customer && o.customer.name) || '').trim().toLowerCase();
+      if (oName && (oName === cName || (cRazon && oName === cRazon))) return true;
+      return false;
+    });
+  }
+
+  function renderClientesTabHtml(orders) {
+    var allClients = Array.isArray(STATE.clients) ? STATE.clients : [];
+    var q = String(STATE.clientsSearch || '').trim().toLowerCase();
+    var filtered = allClients.filter(function (c) {
+      if (!q) return true;
+      var hay = [c.codigo, c.nombre, c.razonSocial, c.nroDoc, c.email, c.celular, c.localidad].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    if (!STATE.selectedClientId && filtered.length > 0) {
+      STATE.selectedClientId = filtered[0].id;
+    }
+    var selClient = allClients.find(function (c) { return c.id === STATE.selectedClientId; }) || null;
+    var selOrders = selClient ? getMmOrdersForClient(selClient, orders) : [];
+
+    var rowsHtml = filtered
+      .map(function (c) {
+        var ords = getMmOrdersForClient(c, orders);
+        var sumTotal = ords.reduce(function (s, o) {
+          var sub = (o.items || []).filter(function (i) { return i.confirmed !== false; }).reduce(function (ss, i) { return ss + (Number(i.qty) || 0) * (Number(i.unitPrice) || 0); }, 0);
+          return s + sub + (Number(o.shippingCost) || 0);
+        }, 0);
+        var activeBg = selClient && selClient.id === c.id ? 'background:#EBF2E6;' : '';
+        return (
+          '<tr style="border-bottom:1px solid #e2e8f0;' + activeBg + '">' +
+            '<td style="padding:8px;"><strong>#' + esc(c.codigo) + '</strong></td>' +
+            '<td style="padding:8px;"><strong>' + esc(c.nombre) + '</strong><br><small style="color:#64748b;">' + esc(c.razonSocial || c.nombre) + '</small></td>' +
+            '<td style="padding:8px;">' + esc(c.tipoDoc || 'DNI') + ': ' + esc(c.nroDoc || '-') + '<br><small style="color:#64748b;">' + esc(c.respIva || '') + '</small></td>' +
+            '<td style="padding:8px;">' + esc(String(c.email || '').toLowerCase()) + '<br><small style="color:#64748b;">' + esc(c.celular || '-') + '</small></td>' +
+            '<td style="padding:8px;">' + esc(c.localidad || '-') + '</td>' +
+            '<td style="padding:8px;"><strong>' + ords.length + '</strong> · ' + fmtArs.format(sumTotal) + '</td>' +
+            '<td style="padding:8px;"><button type="button" data-mm-pick-client="' + esc(c.id) + '" style="cursor:pointer;padding:5px 10px;border-radius:8px;border:none;background:#1C4328;color:#fff;font-size:11px;font-weight:800;">Ver Historial</button></td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+
+    var detailHtml = '';
+    if (selClient) {
+      var histRows = selOrders
+        .map(function (o) {
+          var items = (o.items || []).filter(function (i) { return i.confirmed !== false; });
+          var units = items.reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+          var tot = items.reduce(function (s, i) { return s + (Number(i.qty) || 0) * (Number(i.unitPrice) || 0); }, 0) + (Number(o.shippingCost) || 0);
+          return (
+            '<tr style="border-bottom:1px solid #e2e8f0;">' +
+              '<td style="padding:7px;"><strong>N° ' + esc(o.quoteNumber) + '</strong></td>' +
+              '<td style="padding:7px;">' + esc(normalizeDateDdMmYyyy(o.date)) + '</td>' +
+              '<td style="padding:7px;">' + units + ' u.</td>' +
+              '<td style="padding:7px;font-weight:800;color:#1C4328;">' + fmtArs.format(tot) + '</td>' +
+              '<td style="padding:7px;"><button type="button" data-mm-cli-pdf="' + esc(o.id) + '" style="cursor:pointer;padding:4px 9px;border-radius:8px;border:none;background:#1C4328;color:#fff;font-size:11px;font-weight:800;">📄 PDF</button></td>' +
+            '</tr>'
+          );
+        })
+        .join('');
+
+      detailHtml =
+        '<div style="background:#fff;border:2px solid #1C4328;border-radius:12px;padding:16px;margin-top:12px;">' +
+          '<h4 style="margin:0 0 10px;color:#1C4328;">Cliente #' + esc(selClient.codigo) + ' · ' + esc(selClient.nombre) + ' (' + esc(String(selClient.email || '').toLowerCase()) + ')</h4>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;font-size:12px;">' +
+            '<div style="background:#F7F5EE;border:1px solid #d1dfd5;border-radius:10px;padding:10px;">' +
+              '<strong>1. Datos Generales</strong><br>' +
+              'Domicilio: ' + esc((selClient.calle || '') + ' ' + (selClient.numero || '')) + '<br>' +
+              'Localidad: ' + esc(selClient.localidad || '-') + ' (' + esc(selClient.provincia || '-') + ')<br>' +
+              'WhatsApp: ' + esc(selClient.celular || '-') + '<br>' +
+              'E-mail: ' + esc(String(selClient.email || '').toLowerCase()) +
+            '</div>' +
+            '<div style="background:#F7F5EE;border:1px solid #d1dfd5;border-radius:10px;padding:10px;">' +
+              '<strong>2. Datos Impositivos</strong><br>' +
+              'Razón Social: ' + esc(selClient.razonSocial || selClient.nombre) + '<br>' +
+              'Doc: ' + esc(selClient.tipoDoc || 'DNI') + ' ' + esc(selClient.nroDoc || '-') + '<br>' +
+              'Resp. IVA: ' + esc(selClient.respIva || 'CONSUMIDOR FINAL') + '<br>' +
+              'IIBB: ' + esc(selClient.regimenIibb || 'NO INSCRIPTO') +
+            '</div>' +
+          '</div>' +
+          '<strong style="display:block;color:#1C4328;margin-bottom:6px;font-size:13px;">Historial de Presupuestos (' + selOrders.length + ')</strong>' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+            '<thead><tr style="border-bottom:2px solid #1C4328;text-align:left;color:#1C4328;"><th style="padding:6px;">N° Presup.</th><th style="padding:6px;">Fecha</th><th style="padding:6px;">Paquetes</th><th style="padding:6px;">Total</th><th style="padding:6px;">PDF</th></tr></thead>' +
+            '<tbody>' + (histRows || '<tr><td colspan="5" style="padding:12px;text-align:center;color:#64748b;">Sin presupuestos vinculados.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>';
+    }
+
+    return (
+      '<div style="background:#fff;border:1px solid #d1dfd5;border-radius:12px;padding:16px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">' +
+          '<strong style="color:#1C4328;font-size:15px;">👥 Clientes y Cuentas (' + allClients.length + ')</strong>' +
+          '<input type="search" id="mm-clients-search" value="' + esc(STATE.clientsSearch) + '" placeholder="🔍 Buscar por nombre, DNI/CUIT, correo o localidad..." style="flex:1;min-width:220px;max-width:420px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+            '<thead><tr style="border-bottom:2px solid #1C4328;text-align:left;color:#1C4328;"><th style="padding:8px;">Cód.</th><th style="padding:8px;">Cliente / Razón Social</th><th style="padding:8px;">DNI / CUIT · IVA</th><th style="padding:8px;">E-mail / WhatsApp</th><th style="padding:8px;">Localidad</th><th style="padding:8px;">Presupuestos</th><th style="padding:8px;">Acción</th></tr></thead>' +
+            '<tbody>' + (rowsHtml || '<tr><td colspan="7" style="padding:16px;text-align:center;color:#64748b;">Aún no hay clientes registrados.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>' +
+      detailHtml
     );
   }
 
@@ -1697,6 +1836,32 @@
       if (btnConf) btnConf.addEventListener('click', function () { confirmFactSale(false); });
       var btnPdf = body.querySelector('#mm-fact-btn-pdf');
       if (btnPdf) btnPdf.addEventListener('click', function () { confirmFactSale(true); });
+      return;
+    }
+
+    if (STATE.tab === 'clientes') {
+      var cliSearch = body.querySelector('#mm-clients-search');
+      if (cliSearch) {
+        cliSearch.addEventListener('input', function () {
+          STATE.clientsSearch = cliSearch.value;
+          renderMateMaticaDetail();
+          var nextInp = document.getElementById('mm-clients-search');
+          if (nextInp) nextInp.focus();
+        });
+      }
+      body.querySelectorAll('[data-mm-pick-client]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          STATE.selectedClientId = btn.getAttribute('data-mm-pick-client');
+          renderMateMaticaDetail();
+        });
+      });
+      body.querySelectorAll('[data-mm-cli-pdf]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var oId = btn.getAttribute('data-mm-cli-pdf');
+          var ord = orders.find(function (o) { return o.id === oId; });
+          if (ord) openOfficialMateMaticaPdf(ord);
+        });
+      });
       return;
     }
 

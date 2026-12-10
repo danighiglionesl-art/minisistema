@@ -59,6 +59,7 @@ export async function handleErpMateMatica(
         ok: Boolean(data?.ok),
         catalog: data?.catalog || null,
         orders: Array.isArray(data?.orders) ? data.orders : [],
+        clients: Array.isArray(data?.clients) ? data.clients : [],
         source: "https://www.mate-matica.com.ar",
       });
     } catch (err) {
@@ -92,6 +93,38 @@ export async function handleErpMateMatica(
             body: JSON.stringify({
               order: body.order,
               catalog: body.catalog,
+            }),
+          }
+        );
+        const data = await upstream.json();
+        return NextResponse.json(data, { status: upstream.status });
+      }
+
+      if (action === "register_client" || action === "save_client") {
+        const upstream = await fetch(
+          `${MATEMATICA_API_URL}?action=register_client`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              client: body.client,
+            }),
+          }
+        );
+        const data = await upstream.json();
+        return NextResponse.json(data, { status: upstream.status });
+      }
+
+      if (action === "delete_client") {
+        const upstream = await fetch(
+          `${MATEMATICA_API_URL}?action=delete_client`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              authUser: MATEMATICA_ADMIN_USER,
+              authPass: MATEMATICA_ADMIN_PASS,
+              clientId: body.clientId || body.id,
             }),
           }
         );
