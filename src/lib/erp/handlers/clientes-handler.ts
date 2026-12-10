@@ -1182,20 +1182,54 @@ function applyImputacionesOnAddMovement(
 }
 
 function restoreImputacionesOnDeleteMovement(db: AnyObj, deletedMov: AnyObj) {
-  if (!deletedMov || !Array.isArray(deletedMov.imputacionesAplicadas)) return;
+  if (!deletedMov) return;
   const cId = Number(deletedMov.cId || 0);
-  for (const imp of deletedMov.imputacionesAplicadas) {
-    const tId = Number(imp?.movId || 0);
-    const amt = round2(Number(imp?.amount || 0));
-    if (tId <= 0 || amt <= 0.009) continue;
-    const tMov = (db.movimientosCtaCte || []).find(
-      (m: AnyObj) => Number(m.id) === tId && (!cId || Number(m.cId) === cId)
-    );
-    if (!tMov) continue;
-    const base = getMovBaseAmountServer(tMov);
-    const nextCanc = round2(Math.max(0, round2(Number(tMov.canc || 0)) - amt));
-    tMov.canc = nextCanc;
-    tMov.pend = round2(Math.min(base, Math.max(0, base - nextCanc)));
+  const deletedId = Number(deletedMov.id || 0);
+
+  // Dirección A: revertir imputaciones salientes aplicadas por el movimiento eliminado
+  if (Array.isArray(deletedMov.imputacionesAplicadas)) {
+    for (const imp of deletedMov.imputacionesAplicadas) {
+      const tId = Number(imp?.movId || 0);
+      const amt = round2(Number(imp?.amount || 0));
+      if (tId <= 0 || amt <= 0.009) continue;
+      const tMov = (db.movimientosCtaCte || []).find(
+        (m: AnyObj) => Number(m.id) === tId && (!cId || Number(m.cId) === cId)
+      );
+      if (!tMov) continue;
+      const base = getMovBaseAmountServer(tMov);
+      const nextCanc = round2(Math.max(0, round2(Number(tMov.canc || 0)) - amt));
+      tMov.canc = nextCanc;
+      tMov.pend = round2(Math.min(base, Math.max(0, base - nextCanc)));
+    }
+  }
+
+  // Dirección B: revertir imputaciones entrantes de otros movimientos que apuntaban al eliminado
+  if (deletedId > 0) {
+    for (const otherMov of db.movimientosCtaCte || []) {
+      if (!otherMov || otherMov.anulado || Number(otherMov.id) === deletedId) continue;
+      if (cId > 0 && Number(otherMov.cId) !== cId) continue;
+      if (!Array.isArray(otherMov.imputacionesAplicadas) || otherMov.imputacionesAplicadas.length === 0) {
+        continue;
+      }
+      let amtRemoved = 0;
+      const kept: AnyObj[] = [];
+      for (const imp of otherMov.imputacionesAplicadas) {
+        if (Number(imp?.movId || 0) === deletedId) {
+          amtRemoved = round2(amtRemoved + round2(Number(imp?.amount || 0)));
+        } else {
+          kept.push(imp);
+        }
+      }
+      if (amtRemoved > 0.009 || kept.length !== otherMov.imputacionesAplicadas.length) {
+        otherMov.imputacionesAplicadas = kept;
+        if (amtRemoved > 0.009) {
+          const base = getMovBaseAmountServer(otherMov);
+          const nextCanc = round2(Math.max(0, round2(Number(otherMov.canc || 0)) - amtRemoved));
+          otherMov.canc = nextCanc;
+          otherMov.pend = round2(Math.min(base, Math.max(0, base - nextCanc)));
+        }
+      }
+    }
   }
 }
 
@@ -2443,23 +2477,48 @@ export async function handleErpClientes(
     if (postAction === "annul_ctacte_movement") {
       const movId = Number(payload.movId || payload.id || 0);
       const cId = Number(payload.cId || 0);
-      const mov = db.movimientosCtaCte.find(
-        (m: AnyObj) => Number(m.id) === movId && (!cId || Number(m.cId) === cId)
-      );
+      const rawTca = String(payload.tca || "").trim().toUpperCase();
+      const rawNumero = String(payload.numero || "")
+        .trim()
+        .toUpperCase()
+        .replace(/^(?:GD|OP|RE|RC)\s*X?\s*/i, "")
+        .trim();
+
+      let mov = movId > 0
+        ? db.movimientosCtaCte.find(
+            (m: AnyObj) => Number(m.id) === movId && (!cId || Number(m.cId) === cId)
+          )
+        : undefined;
+
+      if (!mov && rawNumero) {
+        mov = db.movimientosCtaCte.find((m: AnyObj) => {
+          if (!m || m.anulado) return false;
+          if (cId && Number(m.cId) !== cId) return false;
+          if (rawTca && String(m.tca || "").trim().toUpperCase() !== rawTca) return false;
+          const mNum = String(m.n || m.numero || "")
+            .trim()
+            .toUpperCase()
+            .replace(/^(?:GD|OP|RE|RC)\s*X?\s*/i, "")
+            .trim();
+          return mNum === rawNumero;
+        });
+      }
+
       if (!mov) {
         return NextResponse.json(
           { ok: false, message: "Movimiento no encontrado o ya anulado" },
           { status: 404 }
         );
       }
+      const resolvedMovId = Number(mov.id || movId);
       restoreImputacionesOnDeleteMovement(db, mov);
       mov.anulado = true;
       const affectedCid = Number(mov.cId || 0);
-      db.movimientosCtaCte = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.id) !== movId);
+      db.movimientosCtaCte = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.id) !== resolvedMovId);
       if (affectedCid > 0) recomputeEntityCtaCteStats(db, affectedCid);
       const updatedEnt = (db.clientes || []).find((c: AnyObj) => Number(c.id) === affectedCid) || null;
       const clientMovs = db.movimientosCtaCte.filter((m: AnyObj) => Number(m.cId) === affectedCid);
-      return commit("annul_ctacte_movement", { movId, client: updatedEnt, movimientos: clientMovs });
+      return commit("annul_ctacte_movement", { movId: resolvedMovId, client: updatedEnt, movimientos: clientMovs });
     }
 
     if (postAction === "delete_ctacte_recibo") {

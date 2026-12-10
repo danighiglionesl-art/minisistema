@@ -70365,10 +70365,11 @@ function initApp() {
           <td class="num-col" style="color:#15803d; font-weight:700;">$ ${formatArs(st.cancelado)}</td>
           <td class="num-col" style="font-weight:800; color:${canPay ? 'var(--red-danger)' : '#15803d'};">$ ${formatArs(st.saldoPendiente)}</td>
           <td>
-            <div style="display:grid; grid-template-columns:${canPay ? '1fr 1fr 1fr' : '1fr 1fr'}; gap:0.35rem;">
-              <button type="button" class="btn-secondary btn-sm" data-dg-print="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Recibo</button>
-              ${canPay ? `<button type="button" class="btn-primary btn-sm" data-dg-pay="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Pagar</button>` : ''}
-              <button type="button" class="btn-secondary btn-sm" data-dg-edit="${escapeHtml(g.id)}" style="width:100%; height:32px; justify-content:center;">Editar</button>
+            <div style="display:grid; grid-template-columns:${canPay ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))'}; gap:0.32rem;">
+              <button type="button" class="btn-secondary btn-sm" data-dg-print="${escapeHtml(g.id)}" style="width:100%; height:32px; padding:0 0.35rem; font-size:0.78rem; justify-content:center; white-space:nowrap;">Recibo</button>
+              ${canPay ? `<button type="button" class="btn-primary btn-sm" data-dg-pay="${escapeHtml(g.id)}" style="width:100%; height:32px; padding:0 0.35rem; font-size:0.78rem; justify-content:center; white-space:nowrap;">Pagar</button>` : ''}
+              <button type="button" class="btn-secondary btn-sm" data-dg-edit="${escapeHtml(g.id)}" style="width:100%; height:32px; padding:0 0.35rem; font-size:0.78rem; justify-content:center; white-space:nowrap;">Editar</button>
+              <button type="button" class="btn-secondary btn-sm" data-dg-del="${escapeHtml(g.id)}" style="width:100%; height:32px; padding:0 0.35rem; font-size:0.78rem; justify-content:center; white-space:nowrap; color:var(--red-danger);">Eliminar</button>
             </div>
           </td>
         </tr>`;
@@ -70685,7 +70686,7 @@ function initApp() {
       });
       document.getElementById('dg-hist-filter-q')?.addEventListener('input', renderDevengarGastosHistorialTable);
 
-      document.getElementById('dg-sec-historial-tbody')?.addEventListener('click', (e) => {
+      document.getElementById('dg-sec-historial-tbody')?.addEventListener('click', async (e) => {
         const printBtn = e.target.closest('[data-dg-print]');
         if (printBtn) {
           const id = printBtn.getAttribute('data-dg-print');
@@ -70701,10 +70702,163 @@ function initApp() {
         const editBtn = e.target.closest('[data-dg-edit]');
         if (editBtn) {
           openResumenGastoEditDialog(editBtn.getAttribute('data-dg-edit'), 'gasto_devengado');
+          return;
+        }
+        const delBtn = e.target.closest('[data-dg-del]');
+        if (delBtn) {
+          await deleteGastoDevengadoComplete(delBtn.getAttribute('data-dg-del'));
         }
       });
     }
   };
+
+  async function deleteGastoDevengadoComplete(gdId) {
+    const idx = (FONDOS_STATE.gastosDevengados || []).findIndex((g) => g && String(g.id) === String(gdId));
+    if (idx < 0) return false;
+    const gd = FONDOS_STATE.gastosDevengados[idx];
+    const st = computeGastoDevengadoStatus(gd);
+
+    // Detectar Órdenes de Pago activas que hayan abonado este Recibo Devengado
+    const linkedOpIds = new Set(
+      (Array.isArray(gd.pagosVinculados) ? gd.pagosVinculados : [])
+        .map((p) => String(p?.opId || ''))
+        .filter(Boolean)
+    );
+    const linkedOps = (FONDOS_STATE.ordenesPago || []).filter((op) => {
+      if (!op) return false;
+      if (linkedOpIds.has(String(op.id || ''))) return true;
+      return (
+        Array.isArray(op.gastosDevengadosImputados) &&
+        op.gastosDevengadosImputados.some((imp) => imp && String(imp.gdId) === String(gd.id))
+      );
+    });
+
+    // Si alguna OP canceló múltiples Gastos Devengados distintos, pedir eliminar primero esa OP
+    const multiGdOps = linkedOps.filter(
+      (op) =>
+        Array.isArray(op.gastosDevengadosImputados) &&
+        new Set(op.gastosDevengadosImputados.map((imp) => String(imp?.gdId || '')).filter(Boolean)).size > 1
+    );
+    if (multiGdOps.length > 0) {
+      const nums = multiGdOps.map((op) => op.numero || op.id).join(', ');
+      await showBrandAlertDialog(
+        `Este recibo está incluido junto con otros gastos devengados en la Orden de Pago ${nums}. Eliminá primero esa Orden de Pago desde Caja y Bancos → Orden de Pago para mantener la integridad de Caja y Cuenta Corriente.`
+      );
+      return false;
+    }
+
+    const detailLines = [
+      `¿Eliminar definitivamente el recibo ${gd.numero || 'GD'}?`,
+      `• Rubro: ${gd.categoriaNombre || 'GASTO'} (${formatPeriodoImputadoLabel(gd.periodoImputado)})`,
+      gd.beneficiario ? `• Beneficiario: ${gd.beneficiario}` : '',
+      `• Importe devengado: $ ${formatArs(st.importe)}`,
+      st.compensado > 0.01
+        ? `• Se revertirán $ ${formatArs(st.compensado)} imputados en Cuenta Corriente (los comprobantes compensados volverán a quedar pendientes).`
+        : gd.proveedorId
+          ? '• Se eliminará el movimiento del Haber en la Cuenta Corriente del beneficiario.'
+          : '',
+      linkedOps.length > 0
+        ? `• Se anulará también ${linkedOps.length === 1 ? 'la Orden de Pago vinculada' : `las ${linkedOps.length} Órdenes de Pago vinculadas`}: ${linkedOps.map((op) => `${op.numero || 'OP'} ($ ${formatArs(op.importe || 0)})`).join(', ')}, revirtiendo su salida en Caja/Banco y Cuenta Corriente.`
+        : ''
+    ].filter(Boolean).join('\n');
+
+    const okDel = await showBrandConfirmDialog(detailLines, {
+      title: 'Eliminar Recibo de Gasto Devengado',
+      acceptLabel: 'Eliminar',
+      cancelLabel: 'Cancelar',
+      focusCancel: true
+    });
+    if (!okDel) return false;
+
+    // 1. Revertir cualquier Orden de Pago vinculada exclusivamente a este GD (Cta. Cte. + Caja/Banco + Historial OP)
+    for (const op of linkedOps) {
+      if (typeof deleteOrdenPagoFromCtaCte === 'function') {
+        await deleteOrdenPagoFromCtaCte(op);
+      }
+      const opIdx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === op.id);
+      if (opIdx >= 0) FONDOS_STATE.ordenesPago.splice(opIdx, 1);
+      const cIdx = (FONDOS_STATE.movimientosCaja || []).findIndex(
+        (m) => m && ((op.movCajaId && m.id === op.movCajaId) || (op.numero && m.comprobante === op.numero))
+      );
+      if (cIdx >= 0) FONDOS_STATE.movimientosCaja.splice(cIdx, 1);
+      const bIdx = (FONDOS_STATE.movimientosBancarios || []).findIndex(
+        (m) => m && ((op.movBancoId && m.id === op.movBancoId) || (op.numero && m.comprobante === op.numero))
+      );
+      if (bIdx >= 0) FONDOS_STATE.movimientosBancarios.splice(bIdx, 1);
+    }
+
+    // 2. Anular movimiento en Cuenta Corriente en servidor (restaura imputaciones salientes y entrantes + recalcula saldo)
+    const targetCid = Number(gd.proveedorId || 0);
+    if (gd.ctacteMovId || (targetCid > 0 && gd.numero)) {
+      try {
+        const res = await fetch('api/clientes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'annul_ctacte_movement',
+            movId: Number(gd.ctacteMovId || 0),
+            cId: targetCid,
+            numero: String(gd.numero || ''),
+            tca: 'GD'
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok && res.status !== 404) {
+          await showBrandAlertDialog(
+            `No se pudo revertir el movimiento en Cuenta Corriente: ${data?.message || 'Error de servidor'}. No se eliminó el recibo.`
+          );
+          if (typeof syncFondosFromServer === 'function') await syncFondosFromServer(true);
+          return false;
+        }
+        if (res.ok && data && data.ok) {
+          const resolvedCid = Number(data.client?.id || targetCid);
+          if (data.client && resolvedCid > 0) {
+            const cli = (STATE.clientes || []).find((c) => Number(c.id) === resolvedCid);
+            if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
+          }
+          if (Array.isArray(data.movimientos) && resolvedCid > 0) {
+            STATE.movimientosPorCliente[String(resolvedCid)] = data.movimientos.map(normalizeMovimientoRecord);
+          }
+        }
+      } catch (err) {
+        await showBrandAlertDialog(
+          `Error de red al revertir el recibo en Cuenta Corriente (${err?.message || 'sin conexión'}). No se eliminó el recibo.`
+        );
+        if (typeof syncFondosFromServer === 'function') await syncFondosFromServer(true);
+        return false;
+      }
+    }
+
+    // 3. Quitar el GD de FONDOS_STATE y persistir en servidor
+    const curIdx = (FONDOS_STATE.gastosDevengados || []).findIndex((g) => g && String(g.id) === String(gd.id));
+    if (curIdx >= 0) FONDOS_STATE.gastosDevengados.splice(curIdx, 1);
+    ORDEN_PAGO_UI.selectedGdIds.delete(String(gd.id));
+
+    const srvRes = await saveFondosState(true);
+    if (srvRes && srvRes.ok === false) {
+      await showBrandAlertDialog(`Error al guardar la eliminación en servidor: ${srvRes.error || 'Error de red'}.`);
+      if (typeof syncFondosFromServer === 'function') await syncFondosFromServer(true);
+      return false;
+    }
+
+    // 4. Refrescar TODAS las vistas impactadas (Cta. Cte., Devengar Gastos, Orden de Pago, Resumen de Gastos, Caja/Bancos)
+    renderAllFondosPanels();
+    if (typeof renderCajaTesoreriaSection === 'function') renderCajaTesoreriaSection();
+    if (typeof updateOrdenPagoHeaderStatus === 'function') updateOrdenPagoHeaderStatus();
+    if (typeof renderOpGastosDevengadosPendientesTable === 'function') renderOpGastosDevengadosPendientesTable();
+    if (typeof updateOrdenPagoGastoLiveKpis === 'function') updateOrdenPagoGastoLiveKpis();
+    if (typeof renderOrdenPagoHistorialTable === 'function') renderOrdenPagoHistorialTable();
+    if (typeof renderDevengarGastosSectionView === 'function') renderDevengarGastosSectionView();
+    if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
+    if (typeof renderAbmGastosTable === 'function') renderAbmGastosTable();
+    if (typeof updateClientesKpis === 'function') updateClientesKpis();
+    if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+    if (typeof renderDetalleCtaCteSection === 'function') renderDetalleCtaCteSection();
+    if (STATE.activeCtaCteClientId && targetCid > 0 && Number(STATE.activeCtaCteClientId) === targetCid) {
+      if (typeof renderActiveCtaCteModalContent === 'function') renderActiveCtaCteModalContent();
+    }
+    return true;
+  }
 
   function payGastoDevengadoInOrdenPago(gdId) {
     const gd = (FONDOS_STATE.gastosDevengados || []).find((g) => g && String(g.id) === String(gdId));
@@ -72873,6 +73027,7 @@ function initApp() {
             renderOpGastosDevengadosPendientesTable();
             updateOrdenPagoGastoLiveKpis();
             renderOrdenPagoHistorialTable();
+            if (typeof renderDevengarGastosSectionView === 'function') renderDevengarGastosSectionView();
             if (typeof window.renderResumenGastosView === 'function') window.renderResumenGastosView();
           }
         }
@@ -73930,6 +74085,13 @@ function initApp() {
       document.getElementById('btn-rg-edit-delete')?.addEventListener('click', async () => {
         const recId = String(document.getElementById('rg-edit-record-id')?.value || '').trim();
         const recSource = String(document.getElementById('rg-edit-record-source')?.value || '').trim();
+
+        if (recSource === 'gasto_devengado') {
+          const deleted = await deleteGastoDevengadoComplete(recId);
+          if (deleted) closeEditDlg();
+          return;
+        }
+
         const okDel = await showBrandConfirmDialog(
           '¿Eliminar este gasto imputado y su movimiento de Caja/Banco vinculado?',
           { title: 'Eliminar Gasto', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar' }
@@ -73937,39 +74099,7 @@ function initApp() {
         if (!okDel) return;
 
         let deletedOpForCtaCte = null;
-        if (recSource === 'gasto_devengado') {
-          const idx = (FONDOS_STATE.gastosDevengados || []).findIndex((g) => g && g.id === recId);
-          if (idx >= 0) {
-            const gd = FONDOS_STATE.gastosDevengados[idx];
-            FONDOS_STATE.gastosDevengados.splice(idx, 1);
-            if (gd.ctacteMovId && gd.proveedorId) {
-              try {
-                const res = await fetch('api/clientes.php', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    action: 'annul_ctacte_movement',
-                    movId: Number(gd.ctacteMovId),
-                    cId: Number(gd.proveedorId)
-                  })
-                });
-                const data = await res.json().catch(() => null);
-                if (res.ok && data && data.ok) {
-                  const cid = Number(gd.proveedorId);
-                  if (data.client) {
-                    const cli = (STATE.clientes || []).find((c) => Number(c.id) === cid);
-                    if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
-                  }
-                  if (Array.isArray(data.movimientos)) {
-                    STATE.movimientosPorCliente[String(cid)] = data.movimientos.map(normalizeMovimientoRecord);
-                  }
-                  if (typeof updateClientesKpis === 'function') updateClientesKpis();
-                  if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
-                }
-              } catch {}
-            }
-          }
-        } else if (recSource === 'orden_pago') {
+        if (recSource === 'orden_pago') {
           const idx = (FONDOS_STATE.ordenesPago || []).findIndex((o) => o && o.id === recId);
           if (idx >= 0) {
             const op = FONDOS_STATE.ordenesPago[idx];
