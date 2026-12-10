@@ -585,6 +585,7 @@
   function getViewTitle(viewKey) {
     if (viewKey === 'tenants') return 'Comercios Habilitados';
     if (viewKey === 'new' || viewKey === 'pricing') return 'Habilitar Nuevo Sistema';
+    if (viewKey === 'quotes') return 'Alta y Seguimiento de Presupuestos';
     if (viewKey === 'secrets') return 'Credenciales API';
     if (viewKey === 'users') return 'Usuarios';
     return 'Administrador General';
@@ -986,8 +987,12 @@
     var menuSec = document.getElementById('sec-menu-superadmin');
     var detailSec = document.getElementById('sec-superadmin-detail');
 
-    // Si había un menú viejo con la tarjeta duplicada "pricing", reconstruirlo limpio
-    if (menuSec && menuSec.querySelector('[data-sa-open-view="pricing"]')) {
+    // Si había un menú viejo sin el módulo de Presupuestos o con "pricing", reconstruirlo limpio
+    if (
+      menuSec &&
+      (menuSec.querySelector('[data-sa-open-view="pricing"]') ||
+        !menuSec.querySelector('[data-sa-open-view="quotes"]'))
+    ) {
       menuSec.remove();
       menuSec = null;
     }
@@ -1030,6 +1035,18 @@
               '</svg>' +
             '</div>' +
             '<h3>Habilitar Nuevo Sistema</h3>' +
+          '</article>' +
+          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="quotes">' +
+            '<div class="module-icon" aria-hidden="true">' +
+              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+                '<polyline points="14 2 14 8 20 8"></polyline>' +
+                '<line x1="16" y1="13" x2="8" y2="13"></line>' +
+                '<line x1="16" y1="17" x2="8" y2="17"></line>' +
+                '<polyline points="10 9 9 9 8 9"></polyline>' +
+              '</svg>' +
+            '</div>' +
+            '<h3>Alta y Seguimiento de Presupuestos</h3>' +
           '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="secrets">' +
             '<div class="module-icon" aria-hidden="true">' +
@@ -2236,7 +2253,7 @@
                 '<th style="padding:0.5rem;">Acciones</th>' +
               '</tr></thead>' +
               '<tbody>' +
-                (rowsHtml || '<tr><td colspan="6" style="padding:1.4rem;text-align:center;opacity:0.7;">Todavía no hay presupuestos registrados. Armá uno desde la pestaña Configurador y generá su PDF.</td></tr>') +
+                (rowsHtml || '<tr><td colspan="6" style="padding:1.4rem;text-align:center;opacity:0.7;">Todavía no hay presupuestos registrados. Creá uno desde + Nuevo Presupuesto / Sistema.</td></tr>') +
               '</tbody>' +
             '</table>' +
           '</div>' +
@@ -2249,35 +2266,17 @@
     var d = STATE_SA.data || {};
     var cfg = d.pricingConfig || {};
     var mods = d.commercialModules || [];
-    var quotesCount = Array.isArray(d.quotes) ? d.quotes.length : 0;
 
-    var subTabsHeader =
-      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;margin-bottom:1rem;">' +
-        '<div style="display:inline-flex;gap:0.45rem;background:rgba(17,45,58,0.07);padding:0.32rem;border-radius:12px;flex-wrap:wrap;">' +
-          '<button type="button" data-sa-new-subtab="config" class="ms-sa-btn ' +
-            (STATE_SA.newSubTab === 'config' ? '' : 'ms-sa-btn--outline') +
-            '" style="padding:0.45rem 0.95rem;font-size:0.82rem;border-radius:9px;">' +
-            '🛠️ 1. Configurar Módulos, Presupuesto PDF y Alta' +
-          '</button>' +
-          '<button type="button" data-sa-new-subtab="quotes" class="ms-sa-btn ' +
-            (STATE_SA.newSubTab === 'quotes' ? '' : 'ms-sa-btn--outline') +
-            '" style="padding:0.45rem 0.95rem;font-size:0.82rem;border-radius:9px;">' +
-            '📋 2. Alta y Seguimiento de Presupuestos (' + quotesCount + ')' +
-          '</button>' +
-        '</div>' +
-        (STATE_SA.editingQuoteId
-          ? '<div style="display:inline-flex;align-items:center;gap:0.55rem;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:0.38rem 0.8rem;border-radius:10px;font-size:0.8rem;font-weight:800;">' +
-              '<span>✏️ Editando ' + esc(STATE_SA.editingQuoteNumero || 'Presupuesto') + ' (' + esc(STATE_SA.editingQuoteEstado) + ')</span>' +
-              '<button type="button" id="ms-q-reset-blank" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.2rem 0.55rem;font-size:0.73rem;">+ Nuevo Limpio</button>' +
-            '</div>'
-          : '') +
-      '</div>';
+    var subTabsHeader = STATE_SA.editingQuoteId
+      ? '<div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">' +
+          '<div style="display:inline-flex;align-items:center;gap:0.55rem;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:0.38rem 0.8rem;border-radius:10px;font-size:0.8rem;font-weight:800;">' +
+            '<span>✏️ Editando ' + esc(STATE_SA.editingQuoteNumero || 'Presupuesto') + ' (' + esc(STATE_SA.editingQuoteEstado) + ')</span>' +
+            '<button type="button" id="ms-q-reset-blank" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.2rem 0.55rem;font-size:0.73rem;">+ Nuevo Limpio</button>' +
+          '</div>' +
+        '</div>'
+      : '';
 
     var demoBannerHtml = renderProvisionedAccessBannerHtml();
-
-    if (STATE_SA.newSubTab === 'quotes') {
-      return subTabsHeader + demoBannerHtml + renderQuotesTrackingSubTab();
-    }
 
     var quote = computeTreeQuote();
     var opt1Price = Math.max(0, Math.round(Number(cfg.option_1_base ?? 35000)));
@@ -4343,17 +4342,122 @@
     });
   }
 
+  function bindQuotesTrackingEvents(bodyEl) {
+    var d = STATE_SA.data || {};
+    var qSearchInp = bodyEl.querySelector('#ms-q-track-search');
+    if (qSearchInp) {
+      qSearchInp.addEventListener('input', function () {
+        var pos = qSearchInp.selectionStart || 0;
+        STATE_SA.quotesSearch = qSearchInp.value;
+        renderBody();
+        var nextInp = document.getElementById('ms-q-track-search');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(pos, pos); } catch (_e) {}
+        }
+      });
+    }
+
+    var qFilterSel = bodyEl.querySelector('#ms-q-track-filter');
+    if (qFilterSel) {
+      qFilterSel.addEventListener('change', function () {
+        STATE_SA.quotesStatusFilter = qFilterSel.value;
+        renderBody();
+      });
+    }
+
+    var newBlankBtn = bodyEl.querySelector('#ms-q-new-blank-btn');
+    if (newBlankBtn) {
+      newBlankBtn.addEventListener('click', function () {
+        resetNewConfiguratorBlank();
+        openSuperAdminView('new');
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-quote-status-sel]').forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        var id = sel.getAttribute('data-quote-status-sel');
+        var res = await apiSuperAdmin('POST', {
+          action: 'update_quote_status',
+          id: id,
+          estado: sel.value
+        });
+        if (res && res.ok) {
+          showFeedback(res.message, false);
+          await reloadSuperAdminData(true);
+        } else {
+          showFeedback((res && res.message) || 'Error actualizando estado.', true);
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-q-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-q-edit');
+        var found = (d.quotes || []).find(function (x) { return x.id === id; });
+        if (!found) return;
+        loadQuoteIntoConfigurator(found);
+        openSuperAdminView('new');
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-q-pdf]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-q-pdf');
+        var found = (d.quotes || []).find(function (x) { return x.id === id; });
+        if (found) openQuotePdfWindow(found);
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-q-start-demo]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-q-start-demo');
+        var found = (d.quotes || []).find(function (x) { return x.id === id; });
+        if (!found) return;
+        var askHs = await openMiniSistemaDialog({
+          mode: 'hours',
+          badge: 'PERÍODO DE PRUEBA',
+          title: 'Habilitar Período de Prueba',
+          message: 'Confirmá la cantidad de horas del período de prueba para "' + found.fantasyName + '":',
+          defaultValue: String(found.trialHours || 72),
+          confirmLabel: '🧪 Habilitar Prueba'
+        });
+        if (askHs === null) return;
+        var hs = Math.max(1, Math.round(Number(askHs) || 72));
+        loadQuoteIntoConfigurator(found);
+        STATE_SA.draftForm.trialHours = hs;
+        await executeProvisionFromConfigurator(bodyEl, true);
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-q-del]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-q-del');
+        var found = (d.quotes || []).find(function (x) { return x.id === id; });
+        if (!found) return;
+        var okDelQ = await openMiniSistemaDialog({
+          badge: 'ELIMINAR PRESUPUESTO',
+          title: '¿Eliminar presupuesto guardado?',
+          message: '¿Eliminar el presupuesto ' + found.numero + ' (' + found.fantasyName + ')?',
+          confirmLabel: '🗑️ Eliminar Presupuesto',
+          danger: true
+        });
+        if (!okDelQ) return;
+        var res = await apiSuperAdmin('POST', { action: 'delete_quote', id: id });
+        if (res && res.ok) {
+          if (STATE_SA.editingQuoteId === id) resetNewConfiguratorBlank();
+          showFeedback(res.message, false);
+          await reloadSuperAdminData(true);
+        }
+      });
+    });
+
+    bindSharedTrialActionButtons(bodyEl);
+  }
+
   function bindUnifiedNewTabEvents(bodyEl) {
     var d = STATE_SA.data || {};
     var mods = d.commercialModules || [];
-
-    bodyEl.querySelectorAll('[data-sa-new-subtab]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        captureDraftFormFromDom(bodyEl);
-        STATE_SA.newSubTab = btn.getAttribute('data-sa-new-subtab') || 'config';
-        renderBody();
-      });
-    });
 
     var resetBlankBtn = bodyEl.querySelector('#ms-q-reset-blank');
     if (resetBlankBtn) {
@@ -4361,122 +4465,6 @@
         resetNewConfiguratorBlank();
         renderBody();
       });
-    }
-
-    // Eventos de Seguimiento de Presupuestos
-    if (STATE_SA.newSubTab === 'quotes') {
-      var qSearchInp = bodyEl.querySelector('#ms-q-track-search');
-      if (qSearchInp) {
-        qSearchInp.addEventListener('input', function () {
-          var pos = qSearchInp.selectionStart || 0;
-          STATE_SA.quotesSearch = qSearchInp.value;
-          renderBody();
-          var nextInp = document.getElementById('ms-q-track-search');
-          if (nextInp) {
-            nextInp.focus();
-            try { nextInp.setSelectionRange(pos, pos); } catch (_e) {}
-          }
-        });
-      }
-
-      var qFilterSel = bodyEl.querySelector('#ms-q-track-filter');
-      if (qFilterSel) {
-        qFilterSel.addEventListener('change', function () {
-          STATE_SA.quotesStatusFilter = qFilterSel.value;
-          renderBody();
-        });
-      }
-
-      var newBlankBtn = bodyEl.querySelector('#ms-q-new-blank-btn');
-      if (newBlankBtn) {
-        newBlankBtn.addEventListener('click', function () {
-          resetNewConfiguratorBlank();
-          STATE_SA.newSubTab = 'config';
-          renderBody();
-        });
-      }
-
-      bodyEl.querySelectorAll('[data-quote-status-sel]').forEach(function (sel) {
-        sel.addEventListener('change', async function () {
-          var id = sel.getAttribute('data-quote-status-sel');
-          var res = await apiSuperAdmin('POST', {
-            action: 'update_quote_status',
-            id: id,
-            estado: sel.value
-          });
-          if (res && res.ok) {
-            showFeedback(res.message, false);
-            await reloadSuperAdminData(true);
-          } else {
-            showFeedback((res && res.message) || 'Error actualizando estado.', true);
-          }
-        });
-      });
-
-      bodyEl.querySelectorAll('[data-q-edit]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var id = btn.getAttribute('data-q-edit');
-          var found = (d.quotes || []).find(function (x) { return x.id === id; });
-          if (!found) return;
-          loadQuoteIntoConfigurator(found);
-          renderBody();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      });
-
-      bodyEl.querySelectorAll('[data-q-pdf]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var id = btn.getAttribute('data-q-pdf');
-          var found = (d.quotes || []).find(function (x) { return x.id === id; });
-          if (found) openQuotePdfWindow(found);
-        });
-      });
-
-      bodyEl.querySelectorAll('[data-q-start-demo]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
-          var id = btn.getAttribute('data-q-start-demo');
-          var found = (d.quotes || []).find(function (x) { return x.id === id; });
-          if (!found) return;
-          var askHs = await openMiniSistemaDialog({
-            mode: 'hours',
-            badge: 'PERÍODO DE PRUEBA',
-            title: 'Habilitar Período de Prueba',
-            message: 'Confirmá la cantidad de horas del período de prueba para "' + found.fantasyName + '":',
-            defaultValue: String(found.trialHours || 72),
-            confirmLabel: '🧪 Habilitar Prueba'
-          });
-          if (askHs === null) return;
-          var hs = Math.max(1, Math.round(Number(askHs) || 72));
-          loadQuoteIntoConfigurator(found);
-          STATE_SA.draftForm.trialHours = hs;
-          await executeProvisionFromConfigurator(bodyEl, true);
-        });
-      });
-
-      bodyEl.querySelectorAll('[data-q-del]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
-          var id = btn.getAttribute('data-q-del');
-          var found = (d.quotes || []).find(function (x) { return x.id === id; });
-          if (!found) return;
-          var okDelQ = await openMiniSistemaDialog({
-            badge: 'ELIMINAR PRESUPUESTO',
-            title: '¿Eliminar presupuesto guardado?',
-            message: '¿Eliminar el presupuesto ' + found.numero + ' (' + found.fantasyName + ')?',
-            confirmLabel: '🗑️ Eliminar Presupuesto',
-            danger: true
-          });
-          if (!okDelQ) return;
-          var res = await apiSuperAdmin('POST', { action: 'delete_quote', id: id });
-          if (res && res.ok) {
-            if (STATE_SA.editingQuoteId === id) resetNewConfiguratorBlank();
-            showFeedback(res.message, false);
-            await reloadSuperAdminData(true);
-          }
-        });
-      });
-
-      bindSharedTrialActionButtons(bodyEl);
-      return;
     }
 
     // Sincronizar estado visual indeterminado inicial en checkboxes de módulos padres
@@ -5439,7 +5427,11 @@
           autoCancelAt: trInfo.autoCancelAt,
           whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || ''
         };
-        STATE_SA.newSubTab = 'quotes';
+        STATE_SA.activeView = 'quotes';
+        var topbarModIndTr = document.getElementById('topbar-caja-indicator');
+        if (topbarModIndTr) {
+          topbarModIndTr.textContent = 'Administrador General · ' + getViewTitle('quotes');
+        }
         showFeedback(provRes.message, false);
         await reloadSuperAdminData(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5528,12 +5520,16 @@
     if (STATE_SA.activeView === 'tenants') bodyEl.innerHTML = renderTenantsTab();
     else if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
       bodyEl.innerHTML = renderUnifiedNewSystemTab();
+    } else if (STATE_SA.activeView === 'quotes') {
+      bodyEl.innerHTML = renderProvisionedAccessBannerHtml() + renderQuotesTrackingSubTab();
     } else if (STATE_SA.activeView === 'secrets') bodyEl.innerHTML = renderSecretsTab();
     else if (STATE_SA.activeView === 'users') bodyEl.innerHTML = renderUsersTab();
 
     bindBodyEvents(bodyEl);
     if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
       bindUnifiedNewTabEvents(bodyEl);
+    } else if (STATE_SA.activeView === 'quotes') {
+      bindQuotesTrackingEvents(bodyEl);
     } else if (STATE_SA.activeView === 'users') {
       bindUsersTabEvents(bodyEl);
     }
