@@ -11,6 +11,12 @@ import {
   putTenantMediaInDb,
 } from "../supabase-server";
 import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
+import {
+  buildAlcoholicArticleIdsSet,
+  extractClientBirthDateRaw,
+  isAlcoholicArticleOrPremio,
+  isMinorFromBirthDate,
+} from "../alcohol-age-guard";
 import type { ErpTenantRecord } from "../types";
 
 type AnyObj = Record<string, any>;
@@ -175,6 +181,8 @@ async function lookupClientWebStatusByDni(
   clienteId: number | null;
   clienteCodigo: string;
   clienteNombre: string;
+  fechaNacimiento: string;
+  esMenorDe18: boolean;
   docKeys: string[];
 }> {
   const targetKeys = new Set<string>(extractDocKeys(rawDni));
@@ -191,6 +199,8 @@ async function lookupClientWebStatusByDni(
       clienteId: null,
       clienteCodigo: "",
       clienteNombre: "",
+      fechaNacimiento: "",
+      esMenorDe18: false,
       docKeys: [],
     };
   }
@@ -226,15 +236,21 @@ async function lookupClientWebStatusByDni(
         clienteId: null,
         clienteCodigo: "",
         clienteNombre: "",
+        fechaNacimiento: "",
+        esMenorDe18: false,
         docKeys: Array.from(targetKeys),
       };
     }
+    const fechaNacimiento = extractClientBirthDateRaw(bestMatch);
+    const esMenorDe18 = isMinorFromBirthDate(fechaNacimiento, todayArgentinaIso());
     return {
       found: true,
       registeredWeb: true,
       clienteId: bestMatch.id ? Number(bestMatch.id) : null,
       clienteCodigo: String(bestMatch.codigo || bestMatch.co || ""),
       clienteNombre: String(bestMatch.nombre || bestMatch.no || "").trim(),
+      fechaNacimiento,
+      esMenorDe18,
       docKeys: Array.from(targetKeys),
     };
   } catch {
@@ -244,6 +260,8 @@ async function lookupClientWebStatusByDni(
       clienteId: null,
       clienteCodigo: "",
       clienteNombre: "",
+      fechaNacimiento: "",
+      esMenorDe18: false,
       docKeys: Array.from(targetKeys),
     };
   }
@@ -342,7 +360,31 @@ async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
     a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" })
   );
 
-  return { canjeArticulos, stockByArtId };
+  const alcoholArtIds = buildAlcoholicArticleIdsSet(mergedCatalog);
+
+  return { canjeArticulos, stockByArtId, alcoholArtIds };
+}
+
+function isPremioEligibleForAge(
+  premio: SlotPremioConfig,
+  esMenorDe18: boolean,
+  alcoholArtIds: Set<number> | null
+): boolean {
+  if (!esMenorDe18) return true;
+  if (premio.tipo === "siga_participando") return true;
+  if (Number(premio.articuloId) > 0 && alcoholArtIds?.has(Number(premio.articuloId))) {
+    return false;
+  }
+  if (
+    isAlcoholicArticleOrPremio({
+      nombre: premio.nombre,
+      articuloNombre: premio.articuloNombre,
+      soloMayores18: (premio as AnyObj).soloMayores18,
+    })
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function cleanInt(v: unknown, min = 0, max = 9999999): number {
@@ -556,6 +598,7 @@ interface TrucoHandTokenPayload {
   clienteCodigo: string;
   clienteNombre: string;
   clienteRegistradoWeb: boolean;
+  esMenorDe18?: boolean;
   exp: number;
 }
 
@@ -1140,15 +1183,24 @@ export async function handleErpJuegos(
       const remainingToday = isDemoDni ? 999 : Math.max(0, 1 - usedToday);
 
       const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
+      const clientAgeCheck =
+        !isDemoDni && (clienteDni || clienteId > 1)
+          ? await lookupClientWebStatusByDni(tenant, clienteDni, clienteId > 1 ? clienteId : null, "")
+          : null;
+      const esMenorDe18 = Boolean(clientAgeCheck?.esMenorDe18);
       const hasCatalogPrizes = (activeGame?.premios || []).some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
-      const stockMap = hasCatalogPrizes
-        ? (await loadLiveCanjeCatalogWithStock(tenant)).stockByArtId
-        : null;
+      const liveCatalogMeta =
+        hasCatalogPrizes || esMenorDe18
+          ? await loadLiveCanjeCatalogWithStock(tenant)
+          : null;
+      const stockMap = liveCatalogMeta ? liveCatalogMeta.stockByArtId : null;
+      const alcoholArtIds = liveCatalogMeta ? liveCatalogMeta.alcoholArtIds : null;
       const premiosPublicos = (activeGame?.premios || [])
         .filter((p) => {
           if (!p.activo) return false;
+          if (!isPremioEligibleForAge(p, esMenorDe18, alcoholArtIds)) return false;
           if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && stockMap) {
             return (stockMap.get(Number(p.articuloId)) ?? 0) > 0;
           }
@@ -1179,6 +1231,7 @@ export async function handleErpJuegos(
           validezDiasCodigo: db.validezDiasCodigo,
           permitirModoKioscoSinLogin: db.permitirModoKioscoSinLogin,
           isDemoDni,
+          esMenorDe18,
           jugadasUsadasHoy: usedToday,
           jugadasRestantesHoy: remainingToday,
           juegoActivo: {
@@ -1578,13 +1631,20 @@ export async function handleErpJuegos(
             .trim()
             .slice(0, 120);
 
+      const esMenorDe18Play = !isDemoDni && Boolean(webStatus.esMenorDe18);
       const hasCatalogPrizesPlay = activeGame.premios.some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
-      const playStockMap = hasCatalogPrizesPlay
-        ? (await loadLiveCanjeCatalogWithStock(tenant)).stockByArtId
-        : null;
+      const playCatalogMeta =
+        hasCatalogPrizesPlay || esMenorDe18Play
+          ? await loadLiveCanjeCatalogWithStock(tenant)
+          : null;
+      const playStockMap = playCatalogMeta ? playCatalogMeta.stockByArtId : null;
+      const playAlcoholArtIds = playCatalogMeta ? playCatalogMeta.alcoholArtIds : null;
       const isPremioStockEligible = (p: SlotPremioConfig) => {
+        if (!isPremioEligibleForAge(p, esMenorDe18Play, playAlcoholArtIds)) {
+          return false;
+        }
         if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && playStockMap) {
           return (playStockMap.get(Number(p.articuloId)) ?? 0) > 0;
         }
@@ -1854,6 +1914,7 @@ export async function handleErpJuegos(
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
       }
 
+      const esMenorDe18Truco = !isDemoDni && Boolean(webStatus.esMenorDe18);
       const deal = dealTrucoSixCards();
       const handId = `tr_${Date.now()}_${crypto.randomBytes(5).toString("hex")}`;
       const handToken = signTrucoHandToken({
@@ -1866,11 +1927,20 @@ export async function handleErpJuegos(
         clienteCodigo,
         clienteNombre,
         clienteRegistradoWeb,
+        esMenorDe18: esMenorDe18Truco,
         exp: Date.now() + 30 * 60 * 1000,
       });
 
+      const trucoStartCatalogMeta = esMenorDe18Truco
+        ? await loadLiveCanjeCatalogWithStock(tenant)
+        : null;
       const premiosActivos = (trucoGame.premios || [])
-        .filter((p) => p.activo && p.tipo !== "siga_participando")
+        .filter(
+          (p) =>
+            p.activo &&
+            p.tipo !== "siga_participando" &&
+            isPremioEligibleForAge(p, esMenorDe18Truco, trucoStartCatalogMeta?.alcoholArtIds || null)
+        )
         .map(buildPublicPremioView);
 
       return NextResponse.json({
@@ -1987,10 +2057,33 @@ export async function handleErpJuegos(
       let codigoRecord: PremioEmitidoRecord | null = null;
 
       if (playerWon) {
-        // Sorteo aleatorio ponderado entre los premios activos del sector Premios Aleatorios de Truco
-        const activeWinning = (trucoGame.premios || []).filter(
-          (p) => p.activo && p.tipo !== "siga_participando"
+        const liveCheck = await lookupClientWebStatusByDni(
+          tenant,
+          payload.dni,
+          payload.clienteId,
+          payload.clienteCodigo
         );
+        const esMenorDe18Finish =
+          Boolean(payload.esMenorDe18) || Boolean(liveCheck.esMenorDe18);
+        const hasTrucoCatalogPrizes = (trucoGame.premios || []).some(
+          (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+        );
+        const trucoFinishCatalogMeta =
+          esMenorDe18Finish || hasTrucoCatalogPrizes
+            ? await loadLiveCanjeCatalogWithStock(tenant)
+            : null;
+        const trucoStockMap = trucoFinishCatalogMeta?.stockByArtId || null;
+        const trucoAlcoholArtIds = trucoFinishCatalogMeta?.alcoholArtIds || null;
+
+        // Sorteo aleatorio ponderado entre los premios activos del sector Premios Aleatorios de Truco
+        const activeWinning = (trucoGame.premios || []).filter((p) => {
+          if (!p.activo || p.tipo === "siga_participando") return false;
+          if (!isPremioEligibleForAge(p, esMenorDe18Finish, trucoAlcoholArtIds)) return false;
+          if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && trucoStockMap) {
+            return (trucoStockMap.get(Number(p.articuloId)) ?? 0) > 0;
+          }
+          return true;
+        });
         let weightedPool = activeWinning
           .map((p) => ({
             premio: p,
@@ -2026,12 +2119,6 @@ export async function handleErpJuegos(
           const prefix = trucoGame.prefijoCodigo || "TR";
           const codigo = `${prefix}-${String(trucoGame.seqCodigo).padStart(4, "0")}`;
           const nowIso = new Date().toISOString();
-          const liveCheck = await lookupClientWebStatusByDni(
-            tenant,
-            payload.dni,
-            payload.clienteId,
-            payload.clienteCodigo
-          );
           const isRegisteredNow = Boolean(liveCheck.registeredWeb && liveCheck.found);
           const validityDays = isRegisteredNow
             ? Math.max(1, db.validezDiasCodigo)

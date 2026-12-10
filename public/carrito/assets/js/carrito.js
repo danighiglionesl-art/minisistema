@@ -8124,6 +8124,65 @@
 
     if (!gridEl) return;
 
+    const isPortalClientUnder18 = () => {
+      const cli = state.client || {};
+      const raw = String(cli.fechaNacimiento || cli.fn || cli.fnac || cli.fecha_nacimiento || '').trim();
+      if (!raw) return false;
+      let y = 0, m = 0, d = 0;
+      const isoM = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (isoM) {
+        y = Number(isoM[1]);
+        m = Number(isoM[2]);
+        d = Number(isoM[3]);
+      } else {
+        const arM = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (!arM) return false;
+        d = Number(arM[1]);
+        m = Number(arM[2]);
+        y = Number(arM[3]);
+      }
+      if (!(y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return false;
+      const now = new Date();
+      let age = now.getFullYear() - y;
+      const curM = now.getMonth() + 1;
+      const curD = now.getDate();
+      if (curM < m || (curM === m && curD < d)) age -= 1;
+      return age >= 0 && age < 18;
+    };
+
+    const isPortalAlcoholicArticle = (art) => {
+      if (!art) return false;
+      if (art.soloMayores18 === true) return true;
+      const norm = (v) =>
+        String(v || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase()
+          .trim();
+      const nonAlcRe = /\b(SIN\s+ALCOHOL|0(?:\.|,)0\s*%?|0\s*%|ZERO\s+ALCOHOL|NO\s+ALCOHOL)\b/;
+      const alcRubroRe = /\b(ALCOHOL|ALCOHOLIC\w*|VINOS?|CERVEZAS?|APERITIVOS?|ESPUMANTES?|LICORES?|WHISK(?:Y|EY)S?|FERNETS?|DESTILADOS?|SIDRAS?|CHAMPAGNES?|VINOTECA)\b/;
+      const genBevRe = /\b(BEBIDA|BEBIDAS|SIN\s+RUBRO|VARIOS|GENERAL|OTROS|PROMOCION|OFERTAS|COMBOS)\b/;
+      const alcProdRe = /\b(FERNET|CERVEZA|BRAHMA|QUILMES|STELLA\s+ARTOIS|HEINEKEN|CORONA|ANDES\s+ORIGEN|SCHNEIDER|IMPERIAL|BUDWEISER|ISENBECK|MILLER|VINO|MALBEC|CABERNET|SYRAH|BONARDA|CHARDONNAY|MERLOT|TEMPRANILLO|TORRONTES|SAUVIGNON|ESPUMANTE|CHAMPAGNE|SIDRA|WHISKY|WHISKEY|VODKA|GIN|TEQUILA|LICOR|GANCIA|CAMPARI|APEROL|CINZANO|MARTINI|VERMOUTH|DR\.?\s*LEMON|SMIRNOFF|ABSOLUT|CHANDON|FRIZZE|PRONTO\s+SHAKE|SKYY|BRANCA|VITTONE|CYNAR|AMARGO\s+OBRERO|BAILEYS|JAGERMEISTER|CHIVAS|JOHNNIE\s+WALKER|WHITE\s+HORSE|VAT\s*69|OLD\s+SMUGGLER|CRIADORES|HAVANA\s+CLUB|BACARDI|BOMBAY|BEEFEATER|TANQUERAY|ALMA\s+MORA|RUTINI|TRUMPETER|LUIGI\s+BOSCA|NORTON|TRAPICHE|SANTA\s+JULIA|TERMIDOR|VI[NÑ]AS?\s+DE\s+BALBO|NOVECENTO|MUMM|SALENTEIN|CATENA|NIETO\s+SENETINER|EL\s+ESTECO|CALLIA|PORTILLO)\b/;
+      const rName = norm(state.rubrosMap.get(Number(art.r)) || art.rubroNombre || '');
+      if (rName) {
+        if (nonAlcRe.test(rName)) return false;
+        if (alcRubroRe.test(rName)) return true;
+        if (!genBevRe.test(rName)) return false;
+      }
+      const pName = norm(art.n || art.artNombre || '');
+      if (!pName || nonAlcRe.test(pName)) return false;
+      return alcProdRe.test(pName);
+    };
+
+    const minorClientFlag = isPortalClientUnder18();
+    if (minorClientFlag && Array.isArray(state.premiosCart) && state.premiosCart.length > 0) {
+      const allSrc = Array.isArray(state.allArticulos) && state.allArticulos.length > 0 ? state.allArticulos : state.articulos;
+      state.premiosCart = state.premiosCart.filter((it) => {
+        const refArt = allSrc.find((a) => Number(a.id) === Number(it.artId));
+        return !isPortalAlcoholicArticle(refArt || { n: it.artNombre });
+      });
+    }
+
     // Catálogo de Premios funciona igual que Carrito Web: solo muestra productos con Stock Positivo (sf > 0),
     // aunque estén tildados para estar en el catálogo (cfid === 1).
     const premiosSource =
@@ -8134,6 +8193,9 @@
     let pool = hasExplicitCanje
       ? premiosSource.filter((a) => Number(a.cfid) === 1 && Number(a.sf) > 0)
       : state.articulos.filter((a) => Number(a.sf) > 0 && Number(a.p1f) > 0);
+    if (minorClientFlag) {
+      pool = pool.filter((a) => !isPortalAlcoholicArticle(a));
+    }
     if (searchQ) {
       pool = pool.filter(
         (a) =>
@@ -9433,8 +9495,35 @@
         return;
       }
       const artId = Number(btn.getAttribute('data-premio-add'));
-      const art = state.articulos.find((a) => Number(a.id) === artId);
+      const premiosAllSrc =
+        Array.isArray(state.allArticulos) && state.allArticulos.length > 0
+          ? state.allArticulos
+          : state.articulos;
+      const art = premiosAllSrc.find((a) => Number(a.id) === artId);
       if (!art) return;
+
+      const cliDobRaw = String(state.client?.fechaNacimiento || state.client?.fn || '').trim();
+      if (cliDobRaw) {
+        const mDob = cliDobRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || cliDobRaw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (mDob) {
+          const isIso = /^(\d{4})-/.test(cliDobRaw);
+          const by = isIso ? Number(mDob[1]) : Number(mDob[3]);
+          const bm = Number(mDob[2]);
+          const bd = isIso ? Number(mDob[3]) : Number(mDob[1]);
+          const nowD = new Date();
+          let ageY = nowD.getFullYear() - by;
+          if (nowD.getMonth() + 1 < bm || (nowD.getMonth() + 1 === bm && nowD.getDate() < bd)) ageY -= 1;
+          const rNorm = String(state.rubrosMap.get(Number(art.r)) || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toUpperCase();
+          if (ageY >= 0 && ageY < 18 && !/\bSIN\s+ALCOHOL\b/.test(rNorm) && /\b(ALCOHOL|ALCOHOLIC\w*|VINOS?|CERVEZAS?|APERITIVOS?|ESPUMANTES?|LICORES?|WHISK|FERNET)\b/.test(rNorm)) {
+            showToast('Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.');
+            renderPortalPremiosSection();
+            return;
+          }
+        }
+      }
 
       const ptsUnit = getPremioRequiredPoints(art);
       const userPts = getActiveClientPoints();

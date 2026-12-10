@@ -17,6 +17,12 @@ import {
   applyPendingStockDeltas,
   CATALOG_META_DELTA_ID,
 } from "./catalog-handler";
+import {
+  buildAlcoholicArticleIdsSet,
+  extractClientBirthDateRaw,
+  isAlcoholicArticleOrPremio,
+  isMinorFromBirthDate,
+} from "../alcohol-age-guard";
 
 type AnyObj = Record<string, any>;
 
@@ -4439,6 +4445,30 @@ export async function handleErpClientes(
         }
       }
       const cliRef = db.clientes[clientIdx];
+      const cliBirthRaw = extractClientBirthDateRaw(cliRef);
+      if (isMinorFromBirthDate(cliBirthRaw, todayIso)) {
+        const { payload: rawCatalogForAge } = await getTenantDoc<AnyObj>(
+          tenant,
+          "catalog_db",
+          { articulos: [], rubros: [] }
+        );
+        const alcoholArtIds = buildAlcoholicArticleIdsSet(rawCatalogForAge);
+        const blockedAlcoholItem = cleanItems.find(
+          (ci) =>
+            (Number(ci.artId) > 0 && alcoholArtIds.has(Number(ci.artId))) ||
+            isAlcoholicArticleOrPremio({ nombre: ci.artNombre })
+        );
+        if (blockedAlcoholItem) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.",
+            },
+            { status: 403 }
+          );
+        }
+      }
       const cliPtsField = Math.round(Number(cliRef.puntosFidelizacion || 0));
       if (puntosDisponibles <= 0 && cliPtsField > 0) {
         puntosDisponibles = cliPtsField;
