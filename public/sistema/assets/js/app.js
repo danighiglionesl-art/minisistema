@@ -7190,7 +7190,7 @@ window.confirmIfDuplicateSupplierInvoice = confirmIfDuplicateSupplierInvoice;
 
 async function loadVentasDatabase(forceReload = false) {
   if (STATE.ventasLoaded && STATE.ventasDb && !forceReload) return STATE.ventasDb;
-  if (STATE.ventasLoadingPromise && !forceReload) return STATE.ventasLoadingPromise;
+  if (STATE.ventasLoadingPromise) return STATE.ventasLoadingPromise;
 
   STATE.ventasLoadingPromise = (async () => {
     let data = null;
@@ -18102,6 +18102,8 @@ function initApp() {
   let ceUserChangedDates = false;
   let ceCurrentPage = 1;
   const CE_PAGE_SIZE = 10;
+  let ceServerComprobantes = [];
+  let ceFetchSeq = 0;
 
   function getLocalTodayIsoStr() {
     const now = new Date();
@@ -18169,13 +18171,21 @@ function initApp() {
       }
     };
 
+    if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
+      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
+    }
+
     getAllPosCajaIds().forEach((ck) => {
       const localArr = Array.isArray(STATE.turnosCajas?.[ck]) ? STATE.turnosCajas[ck] : [];
       localArr.forEach((v) => addRecord(v, ck));
     });
 
     if (STATE.ventasDb?.comprobantesPorCaja && typeof STATE.ventasDb.comprobantesPorCaja === 'object') {
-      getAllPosCajaIds().forEach((ck) => {
+      if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
+      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
+    }
+
+    getAllPosCajaIds().forEach((ck) => {
         const srvArr = Array.isArray(STATE.ventasDb.comprobantesPorCaja[ck]) ? STATE.ventasDb.comprobantesPorCaja[ck] : [];
         srvArr.forEach((v) => addRecord(v, ck));
       });
@@ -18496,6 +18506,68 @@ function initApp() {
     renderTenByTenPaginationBar({ ...pagOpts, containerId: 'ce-pagination-bottom' });
   }
 
+  async function refreshComprobantesEmitidosFromServer(opts = {}) {
+    const desdeInp = document.getElementById('ce-filter-desde');
+    const hastaInp = document.getElementById('ce-filter-hasta');
+    const btnRefresh = document.getElementById('btn-ce-refresh');
+    const desdeIso = String(desdeInp?.value || '').trim();
+    const hastaIso = String(hastaInp?.value || '').trim();
+    const mySeq = ++ceFetchSeq;
+
+    if (btnRefresh) {
+      if (!btnRefresh.dataset.origHtml) btnRefresh.dataset.origHtml = btnRefresh.innerHTML;
+      btnRefresh.disabled = true;
+      btnRefresh.textContent = 'Actualizando...';
+    }
+
+    try {
+      const qs = new URLSearchParams({ action: 'comprobantes', t: String(Date.now()) });
+      if (desdeIso) qs.set('desde', desdeIso);
+      if (hastaIso) qs.set('hasta', hastaIso);
+      const res = await fetch(`api/ventas.php?${qs.toString()}`, { cache: 'no-store' });
+      const json = res.ok ? await res.json().catch(() => null) : null;
+      if (mySeq !== ceFetchSeq) return;
+      if (json && json.ok && Array.isArray(json.comprobantes)) {
+        ceServerComprobantes = json.comprobantes;
+        if (json.nextCorrelativos && typeof json.nextCorrelativos === 'object') {
+          Object.entries(json.nextCorrelativos).forEach(([k, val]) => {
+            const num = Number(val) || 0;
+            if (num > 0) {
+              STATE.factCorrelativos[k] = Math.max(Number(STATE.factCorrelativos[k]) || 0, num);
+            }
+          });
+        }
+        const ceSec = document.getElementById('sec-comprobantes-emitidos');
+        if (ceSec && !ceSec.hidden) {
+          renderComprobantesEmitidosView(opts.resetPage ? 1 : null);
+        }
+        return;
+      }
+      await loadVentasDatabase(true);
+      if (mySeq !== ceFetchSeq) return;
+      const ceSec = document.getElementById('sec-comprobantes-emitidos');
+      if (ceSec && !ceSec.hidden) {
+        renderComprobantesEmitidosView(opts.resetPage ? 1 : null);
+      }
+    } catch {
+      try {
+        await loadVentasDatabase(true);
+        if (mySeq !== ceFetchSeq) return;
+        const ceSec = document.getElementById('sec-comprobantes-emitidos');
+        if (ceSec && !ceSec.hidden) {
+          renderComprobantesEmitidosView(opts.resetPage ? 1 : null);
+        }
+      } catch {}
+    } finally {
+      if (mySeq === ceFetchSeq && btnRefresh) {
+        btnRefresh.disabled = false;
+        if (btnRefresh.dataset.origHtml) {
+          btnRefresh.innerHTML = btnRefresh.dataset.origHtml;
+        }
+      }
+    }
+  }
+
   function initOrRefreshComprobantesEmitidosSection() {
     const desdeInp = document.getElementById('ce-filter-desde');
     const hastaInp = document.getElementById('ce-filter-hasta');
@@ -18522,6 +18594,7 @@ function initApp() {
           }
         }
         renderComprobantesEmitidosView(1);
+        refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
       hastaInp?.addEventListener('change', () => {
         ceUserChangedDates = true;
@@ -18530,6 +18603,7 @@ function initApp() {
           hastaInp.value = desdeVal;
         }
         renderComprobantesEmitidosView(1);
+        refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
       pvSel?.addEventListener('change', () => renderComprobantesEmitidosView(1));
       medioSel?.addEventListener('change', () => renderComprobantesEmitidosView(1));
@@ -18542,27 +18616,19 @@ function initApp() {
           hastaInp.min = todayIso;
         }
         renderComprobantesEmitidosView(1);
+        refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
       btnRefresh?.addEventListener('click', () => {
-        loadVentasDatabase(true).then(() => {
-          applySmartDefaultDatesForComprobantesEmitidos();
-          renderComprobantesEmitidosView(1);
-        });
+        refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
       form?.addEventListener('submit', (e) => {
         e.preventDefault();
-        renderComprobantesEmitidosView(1);
+        refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
     }
 
     renderComprobantesEmitidosView(1);
-    loadVentasDatabase(true).then(() => {
-      applySmartDefaultDatesForComprobantesEmitidos();
-      const ceSec = document.getElementById('sec-comprobantes-emitidos');
-      if (ceSec && !ceSec.hidden) {
-        renderComprobantesEmitidosView();
-      }
-    });
+    refreshComprobantesEmitidosFromServer({ resetPage: false });
   }
 
   function renderCajaCentralView(pageParam = null) {
@@ -59517,7 +59583,11 @@ function initApp() {
 
     // 1. Comprobantes históricos fiscales importados en ventasDb (PV 0002, 0003, 0004)
     if (STATE.ventasDb && STATE.ventasDb.comprobantesPorCaja) {
-      getAllPosCajaIds().forEach((ck) => {
+      if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
+      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
+    }
+
+    getAllPosCajaIds().forEach((ck) => {
         const arr = STATE.ventasDb.comprobantesPorCaja[ck];
         if (!Array.isArray(arr)) return;
         arr.forEach((item) => {
@@ -59528,6 +59598,10 @@ function initApp() {
     }
 
     // 2. Comprobantes emitidos en turnos activos de Caja 1, 2 y 3
+    if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
+      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
+    }
+
     getAllPosCajaIds().forEach((ck) => {
       const arr = STATE.turnosCajas[ck];
       if (!Array.isArray(arr)) return;
@@ -59566,6 +59640,10 @@ function initApp() {
     });
 
     let changed = false;
+    if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
+      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
+    }
+
     getAllPosCajaIds().forEach((ck) => {
       const arr = STATE.turnosCajas[ck];
       if (!Array.isArray(arr)) return;

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'minisistema-erp-v326.32';
-const SHELL_CACHE_NAME = 'minisistema-shell-v326.32';
+const CACHE_NAME = 'minisistema-erp-v326.70';
+const SHELL_CACHE_NAME = 'minisistema-shell-v326.70';
 const ACTIVE_CACHES = [CACHE_NAME, SHELL_CACHE_NAME];
 const ASSETS_TO_CACHE = [];
 
@@ -100,9 +100,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Recursos estáticos del ERP (JS, CSS, imágenes, fuentes): Network-First con timeout 15s -> fallback caché
+  // 2. Recursos estáticos del ERP (JS, CSS, imágenes, fuentes): Network-First con timeout 45s -> fallback caché
   event.respondWith(
-    fetchWithTimeout(request, 15000, { cache: 'no-store' })
+    fetchWithTimeout(request, 45000, { cache: 'no-store' })
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseClone = networkResponse.clone();

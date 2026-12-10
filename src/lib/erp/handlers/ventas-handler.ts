@@ -525,6 +525,105 @@ export async function handleErpVentas(
       }
     }
 
+    if (getAction === "comprobantes") {
+      const desde = (req.nextUrl.searchParams.get("desde") || "").trim();
+      const hasta = (req.nextUrl.searchParams.get("hasta") || "").trim();
+      const extractIso = (raw: AnyObj): string => {
+        if (
+          raw &&
+          typeof raw.fechaIso === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(raw.fechaIso.trim())
+        ) {
+          return raw.fechaIso.trim();
+        }
+        const fh = String(raw?.fechaHora || "").trim();
+        const m = fh.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+      };
+
+      const mapByKey = new Map<string, AnyObj>();
+      const pushComp = (raw: AnyObj, defaultCajaId: string | null) => {
+        if (!raw || typeof raw !== "object") return;
+        if (raw.anulado === true || raw.eliminado === true) return;
+        const nro = Number(raw.nro) || 0;
+        if (nro <= 0) return;
+        const fechaIso = extractIso(raw);
+        if (desde && (!fechaIso || fechaIso < desde)) return;
+        if (hasta && (!fechaIso || fechaIso > hasta)) return;
+        const pv = String(raw.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+        const tipo = String(raw.tipo || "Factura B").trim();
+        const key = `${pv}-${String(nro).padStart(8, "0")}-${tipo}`;
+        const copy: AnyObj = {
+          ...raw,
+          pv,
+          nro,
+          tipo,
+          fechaIso,
+          ...(defaultCajaId && !raw.cajaId ? { cajaId: defaultCajaId } : {}),
+        };
+        delete copy.qrImgSrc;
+        const existing = mapByKey.get(key);
+        if (!existing) {
+          mapByKey.set(key, copy);
+        } else {
+          mapByKey.set(key, {
+            ...copy,
+            ...existing,
+            fechaIso: existing.fechaIso || copy.fechaIso,
+          });
+        }
+      };
+
+      if (db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object") {
+        for (const [ck, arr] of Object.entries(
+          db.comprobantesPorCaja as Record<string, unknown>
+        )) {
+          if (!Array.isArray(arr)) continue;
+          for (const item of arr) {
+            pushComp(item as AnyObj, ck);
+          }
+        }
+      }
+      if (Array.isArray(db.cajaCentral)) {
+        for (const item of db.cajaCentral) pushComp(item as AnyObj, null);
+      }
+      if (Array.isArray(db.comprobantesEmitidos)) {
+        for (const item of db.comprobantesEmitidos) pushComp(item as AnyObj, null);
+      }
+      if (Array.isArray(db.lastEmitidosDetalle)) {
+        for (const item of db.lastEmitidosDetalle) pushComp(item as AnyObj, null);
+      } else if (
+        db.lastEmitidosDetalle &&
+        typeof db.lastEmitidosDetalle === "object"
+      ) {
+        for (const item of Object.values(
+          db.lastEmitidosDetalle as Record<string, unknown>
+        )) {
+          pushComp(item as AnyObj, null);
+        }
+      }
+
+      const list = Array.from(mapByKey.values()).sort((a, b) => {
+        if (a.fechaIso !== b.fechaIso) {
+          return String(b.fechaIso || "").localeCompare(String(a.fechaIso || ""));
+        }
+        const timeA = String(a.fechaHora || "").split(" ")[1] || "00:00";
+        const timeB = String(b.fechaHora || "").split(" ")[1] || "00:00";
+        if (timeA !== timeB) return timeB.localeCompare(timeA);
+        return (Number(b.nro) || 0) - (Number(a.nro) || 0);
+      });
+      const outList = !desde && !hasta ? list.slice(0, 1500) : list;
+
+      return jsonResponseMaybeGzip(req, {
+        ok: true,
+        desde,
+        hasta,
+        total: outList.length,
+        comprobantes: outList,
+        nextCorrelativos: db.nextCorrelativos || {},
+      });
+    }
+
     if (getAction === "cierres") {
       const rawCierresList = Array.isArray(db.cierresCajaCentral)
         ? db.cierresCajaCentral
