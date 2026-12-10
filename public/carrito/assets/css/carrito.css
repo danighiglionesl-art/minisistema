@@ -1323,19 +1323,21 @@ body.has-nx-bottom-nav .productos-hero-wrap {
 
 .nx-subview .catalog-results-bar {
   justify-content: center;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .nx-subview .catalog-pagination {
   width: 100%;
   justify-content: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .btn-page.btn-page-arrow {
   min-width: 34px;
   height: 32px;
   padding: 0 0.5rem;
-  border-radius: 6px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1350,10 +1352,10 @@ body.has-nx-bottom-nav .productos-hero-wrap {
 }
 
 .btn-page-num {
-  min-width: 32px;
-  height: 32px;
+  min-width: 34px;
+  height: 34px;
   padding: 0 0.45rem;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--surface-border);
   background: #ffffff;
   color: var(--text-primary);
@@ -1373,7 +1375,9 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   background: #ffffff;
   color: var(--text-primary);
   border: 1px solid var(--surface-border);
+  border-radius: 8px;
   padding: 0.38rem 0.75rem;
+  white-space: nowrap;
 }
 
 .btn-page:hover:not(:disabled) {
@@ -1391,6 +1395,72 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   font-weight: 600;
   color: var(--text-secondary);
   padding: 0 0.35rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .catalog-results-bar {
+    padding: 0.65rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .catalog-pagination,
+  .nx-subview .catalog-pagination {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .catalog-pagination .btn-page-first,
+  .catalog-pagination .btn-page-last {
+    display: none !important;
+  }
+
+  .catalog-pagination .pagination-numbers {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    gap: 0.3rem;
+  }
+
+  .catalog-pagination .btn-page-prev,
+  .catalog-pagination #btn-page-prev,
+  .catalog-pagination #btn-page-prev-bottom {
+    grid-row: 2;
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 0.45rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .catalog-pagination .page-indicator {
+    grid-row: 2;
+    grid-column: 2;
+    text-align: center;
+    padding: 0 0.2rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .catalog-pagination .btn-page-next,
+  .catalog-pagination #btn-page-next,
+  .catalog-pagination #btn-page-next-bottom {
+    grid-row: 2;
+    grid-column: 3;
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 0.45rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
 }
 
 /* ==========================================
