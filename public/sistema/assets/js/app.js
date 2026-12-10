@@ -172,7 +172,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'estadisticas',
     label: 'Estadísticas',
-    sections: ['sec-menu-estadisticas', 'sec-est-dashboard', 'sec-est-facturacion', 'sec-est-ranking', 'sec-est-medios', 'sec-est-margenes', 'sec-est-ganancia-bruta', 'sec-est-ganancia-neta', 'sec-est-art-generico'],
+    sections: ['sec-menu-estadisticas', 'sec-est-dashboard', 'sec-est-facturacion', 'sec-est-ranking', 'sec-est-medios', 'sec-est-margenes', 'sec-est-ganancia-bruta', 'sec-est-ganancia-neta', 'sec-est-estado-resultados', 'sec-est-art-generico'],
     submodules: [
       { key: 'estadisticas:dashboard', label: 'Dashboard Automático', selector: '#sec-menu-estadisticas [data-open-section="sec-est-dashboard"]', sections: ['sec-est-dashboard'] },
       { key: 'estadisticas:facturacion', label: 'Facturación, Promedio Diario y Proyección', selector: '#sec-menu-estadisticas [data-open-section="sec-est-facturacion"]', sections: ['sec-est-facturacion'] },
@@ -181,6 +181,7 @@ const ALL_SYSTEM_MODULES = [
       { key: 'estadisticas:margenes', label: 'Margen de Ganancia', selector: '#sec-menu-estadisticas [data-open-section="sec-est-margenes"]', sections: ['sec-est-margenes'] },
       { key: 'estadisticas:ganancia_bruta', label: 'Ganancia Bruta', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ganancia-bruta"]', sections: ['sec-est-ganancia-bruta'] },
       { key: 'estadisticas:ganancia_neta', label: 'Ganancia Neta', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ganancia-neta"]', sections: ['sec-est-ganancia-neta'] },
+      { key: 'estadisticas:estado_resultados', label: 'Estado de Resultados', selector: '#sec-menu-estadisticas [data-open-section="sec-est-estado-resultados"]', sections: ['sec-est-estado-resultados'] },
       { key: 'estadisticas:art_generico', label: 'Listado Artículo Genérico', selector: '#sec-menu-estadisticas [data-open-section="sec-est-art-generico"]', sections: ['sec-est-art-generico'] }
     ]
   },
@@ -467,6 +468,9 @@ function expandUserModulesWithDefaults(rawModules) {
   }
   if (set.has('estadisticas') || set.has('estadisticas:facturacion')) {
     set.add('estadisticas:dashboard');
+  }
+  if (set.has('estadisticas') || set.has('estadisticas:ganancia_neta')) {
+    set.add('estadisticas:estado_resultados');
   }
   ALL_SYSTEM_MODULES.forEach((mod) => {
     if (Array.isArray(mod.submodules) && mod.submodules.length > 0) {
@@ -1886,6 +1890,9 @@ function applyUserAllowedModules(user) {
     tenantModSet.add('juegos_sorteos:truco');
     tenantModSet.add('juegos_sorteos:ruleta');
   }
+  if (tenantModSet.has('estadisticas') || tenantModSet.has('estadisticas:ganancia_neta')) {
+    tenantModSet.add('estadisticas:estado_resultados');
+  }
   const allowed = new Set(getUserAllowedModules(uKey));
   if (allowed.has('fondos:orden_pago')) {
     allowed.add('fondos:devengar_gastos');
@@ -2019,6 +2026,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
     tenantModSet.add('juegos_sorteos:slots');
     tenantModSet.add('juegos_sorteos:truco');
     tenantModSet.add('juegos_sorteos:ruleta');
+  }
+  if (tenantModSet.has('estadisticas') || tenantModSet.has('estadisticas:ganancia_neta')) {
+    tenantModSet.add('estadisticas:estado_resultados');
   }
 
   if (hasTenantRestriction) {
@@ -14676,6 +14686,7 @@ const SECTION_TOPBAR_META = {
   'sec-est-margenes': { title: 'Estadísticas · Márgenes', back: 'sec-menu-estadisticas' },
   'sec-est-ganancia-bruta': { title: 'Estadísticas · Ganancia Bruta', back: 'sec-menu-estadisticas' },
   'sec-est-ganancia-neta': { title: 'Estadísticas · Ganancia Neta', back: 'sec-menu-estadisticas' },
+  'sec-est-estado-resultados': { title: 'Estadísticas · Estado de Resultados', back: 'sec-menu-estadisticas' },
   'sec-est-art-generico': { title: 'Estadísticas · Listado Artículo Genérico', back: 'sec-menu-estadisticas' },
   'sec-menu-juegos': { title: 'Juegos y Sorteos', back: 'sec-inicio' },
   'sec-juegos-workspace': { title: 'Juegos y Sorteos', back: 'sec-menu-juegos' }
@@ -15669,10 +15680,18 @@ function initApp() {
       targetId === 'sec-est-margenes' ||
       targetId === 'sec-est-ganancia-bruta' ||
       targetId === 'sec-est-ganancia-neta' ||
+      targetId === 'sec-est-estado-resultados' ||
       targetId === 'sec-est-art-generico'
     ) {
       mountEstSharedFilterBar(targetId);
-      Promise.all([loadCatalogDatabase(), loadClientesDatabase(), ensureVentasHistoryLoaded()]).then(() => {
+      const estLoaders = [loadCatalogDatabase(), loadClientesDatabase(), ensureVentasHistoryLoaded()];
+      if (
+        (targetId === 'sec-est-estado-resultados' || targetId === 'sec-est-ganancia-neta') &&
+        typeof syncFondosFromServer === 'function'
+      ) {
+        estLoaders.push(syncFondosFromServer(true).catch(() => null));
+      }
+      Promise.all(estLoaders).then(() => {
         populateEstSelectFilters();
         renderActiveEstSection(targetId);
       });
@@ -45679,6 +45698,390 @@ function initApp() {
   }
 
   // =========================================================================
+  // RENDERIZADO DE SUBMÓDULO: ESTADO DE RESULTADOS (MENSUAL)
+  // + Ventas Brutas - Costo de Ventas = Resultado Bruto
+  // - Gastos Devengados (agrupados por rubro, sin detalle) = Resultado Neto
+  // =========================================================================
+  let estEstadoResultadosBound = false;
+  let estEstadoResultadosLastModel = null;
+
+  function formatEstErPct(val) {
+    const n = Number(val) || 0;
+    return `${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  }
+
+  function formatEstErSignedCurrency(val, forceSign = '') {
+    const n = round2(Number(val) || 0);
+    const absTxt = `$ ${formatArs(Math.abs(n))}`;
+    if (forceSign === '-') return n === 0 ? `$ ${formatArs(0)}` : `- ${absTxt}`;
+    if (forceSign === '+') return n < 0 ? `- ${absTxt}` : absTxt;
+    return n < -0.009 ? `- ${absTxt}` : absTxt;
+  }
+
+  function initEstEstadoResultadosSelectors() {
+    const mesSel = document.getElementById('est-er-mes-select');
+    const anioSel = document.getElementById('est-er-anio-select');
+    const now = new Date();
+    const curY = String(now.getFullYear());
+    const curM = String(now.getMonth() + 1).padStart(2, '0');
+
+    const yearsSet = new Set([curY]);
+    getEstadisticasDataset().forEach((r) => {
+      if (r.ym && r.ym.length >= 4) yearsSet.add(r.ym.slice(0, 4));
+    });
+    getAllFondosGastosRecords().forEach((g) => {
+      if (g.periodoImputado && g.periodoImputado.length >= 4) yearsSet.add(g.periodoImputado.slice(0, 4));
+    });
+    const sortedYears = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+
+    if (anioSel) {
+      const prevY = anioSel.value;
+      anioSel.innerHTML = sortedYears.map((y) => `<option value="${y}">${y}</option>`).join('');
+      anioSel.value = prevY && sortedYears.includes(prevY) ? prevY : curY;
+    }
+    if (mesSel && !mesSel.dataset.initialized) {
+      mesSel.dataset.initialized = '1';
+      mesSel.value = curM;
+    }
+
+    if (!estEstadoResultadosBound) {
+      estEstadoResultadosBound = true;
+      mesSel?.addEventListener('change', renderEstEstadoResultadosSubmodule);
+      anioSel?.addEventListener('change', renderEstEstadoResultadosSubmodule);
+
+      document.getElementById('est-er-anual-tbody')?.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-er-select-ym]');
+        if (!tr) return;
+        const ym = String(tr.getAttribute('data-er-select-ym') || '');
+        const [yPart, mPart] = ym.split('-');
+        if (anioSel && yPart) anioSel.value = yPart;
+        if (mesSel && mPart) mesSel.value = mPart;
+        renderEstEstadoResultadosSubmodule();
+        document.getElementById('est-er-periodo-heading')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('btn-est-er-refresh')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btn-est-er-refresh');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Actualizando...';
+        }
+        try {
+          STATE.estDatasetCache = null;
+          await Promise.all([
+            ensureVentasHistoryLoaded(),
+            loadVentasDatabase(true),
+            typeof syncFondosFromServer === 'function' ? syncFondosFromServer(true).catch(() => null) : Promise.resolve()
+          ]);
+          renderEstEstadoResultadosSubmodule();
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Actualizar';
+          }
+        }
+      });
+
+      document.getElementById('btn-est-er-print')?.addEventListener('click', () => {
+        printEstEstadoResultadosA4();
+      });
+    }
+  }
+
+  function computeEstEstadoResultadosMonthData(ym, allSales, allGastos) {
+    const salesM = allSales.filter((r) => r.ym === ym);
+    const gastosM = allGastos.filter((g) => g.periodoImputado === ym);
+
+    const ventasBrutas = round2(salesM.reduce((acc, r) => acc + (Number(r.importe) || 0), 0));
+    const costoVentas = round2(salesM.reduce((acc, r) => acc + (Number(r.costoTotal) || 0), 0));
+    const resultadoBruto = round2(ventasBrutas - costoVentas);
+
+    const rubrosMap = new Map();
+    gastosM.forEach((g) => {
+      const rubro = String(g.categoriaNombre || 'OTROS GASTOS').trim().toUpperCase() || 'OTROS GASTOS';
+      rubrosMap.set(rubro, round2((rubrosMap.get(rubro) || 0) + (Number(g.importe) || 0)));
+    });
+    const gastosPorRubro = Array.from(rubrosMap.entries())
+      .map(([rubro, importe]) => ({ rubro, importe }))
+      .filter((x) => x.importe > 0.009)
+      .sort((a, b) => b.importe - a.importe || a.rubro.localeCompare(b.rubro, 'es'));
+
+    const totalGastos = round2(gastosPorRubro.reduce((acc, x) => acc + x.importe, 0));
+    const resultadoNeto = round2(resultadoBruto - totalGastos);
+
+    const pctOfSales = (v) => (ventasBrutas > 0.009 ? (v / ventasBrutas) * 100 : 0);
+
+    return {
+      ym,
+      ventasBrutas,
+      costoVentas,
+      resultadoBruto,
+      gastosPorRubro,
+      totalGastos,
+      resultadoNeto,
+      pctCosto: pctOfSales(costoVentas),
+      pctBruto: pctOfSales(resultadoBruto),
+      pctGastos: pctOfSales(totalGastos),
+      pctNeto: pctOfSales(resultadoNeto)
+    };
+  }
+
+  function renderEstEstadoResultadosSubmodule() {
+    initEstEstadoResultadosSelectors();
+    const mesVal = document.getElementById('est-er-mes-select')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
+    const anioVal = document.getElementById('est-er-anio-select')?.value || String(new Date().getFullYear());
+    const selectedYm = `${anioVal}-${mesVal}`;
+    const selectedLabel = formatPeriodoImputadoLabel(selectedYm);
+
+    const allSales = getEstadisticasDataset();
+    const allGastos = getAllFondosGastosRecords();
+
+    const nombresMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const monthlyRows = [];
+    for (let m = 1; m <= 12; m++) {
+      const mPad = String(m).padStart(2, '0');
+      const ym = `${anioVal}-${mPad}`;
+      const row = computeEstEstadoResultadosMonthData(ym, allSales, allGastos);
+      monthlyRows.push({
+        ...row,
+        label: `${nombresMes[m - 1]} ${anioVal}`
+      });
+    }
+
+    const cur = monthlyRows.find((r) => r.ym === selectedYm) || {
+      ...computeEstEstadoResultadosMonthData(selectedYm, allSales, allGastos),
+      label: selectedLabel
+    };
+    estEstadoResultadosLastModel = { anioVal, selectedYm, selectedLabel, cur, monthlyRows };
+
+    const headingEl = document.getElementById('est-er-periodo-heading');
+    if (headingEl) headingEl.textContent = `Estado de Resultados · ${selectedLabel}`;
+    const anualHeadingEl = document.getElementById('est-er-anual-heading');
+    if (anualHeadingEl) anualHeadingEl.textContent = `Resumen Mensual · ${anioVal}`;
+
+    const tbody = document.getElementById('est-er-cascada-tbody');
+    if (tbody) {
+      const pctOfSales = (v) => (cur.ventasBrutas > 0.009 ? (v / cur.ventasBrutas) * 100 : 0);
+      const rubrosHtml =
+        cur.gastosPorRubro.length > 0
+          ? cur.gastosPorRubro
+              .map(
+                (item) => `
+                <tr>
+                  <td style="padding-left:2.2rem; color:var(--text-secondary);">${escapeHtml(item.rubro)}</td>
+                  <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(item.importe, '-')}</td>
+                  <td class="num-col text-right" style="color:var(--text-secondary);">${formatEstErPct(pctOfSales(item.importe))}</td>
+                </tr>`
+              )
+              .join('')
+          : `<tr>
+              <td style="padding-left:2.2rem; color:var(--text-secondary);">Sin gastos devengados en el período</td>
+              <td class="num-col text-right" style="color:var(--text-secondary);">$ 0,00</td>
+              <td class="num-col text-right" style="color:var(--text-secondary);">0,00%</td>
+            </tr>`;
+
+      const brutoColor = cur.resultadoBruto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+      const netoColor = cur.resultadoNeto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+
+      tbody.innerHTML = `
+        <tr>
+          <td><strong>+ Ventas Brutas</strong></td>
+          <td class="num-col text-right" style="font-weight:800;">${formatEstErSignedCurrency(cur.ventasBrutas, '+')}</td>
+          <td class="num-col text-right" style="font-weight:700;">${cur.ventasBrutas > 0.009 ? '100,00%' : '0,00%'}</td>
+        </tr>
+        <tr>
+          <td><strong>− Costo de Ventas</strong></td>
+          <td class="num-col text-right" style="color:var(--red-danger); font-weight:700;">${formatEstErSignedCurrency(cur.costoVentas, '-')}</td>
+          <td class="num-col text-right" style="color:var(--text-secondary);">${formatEstErPct(cur.pctCosto)}</td>
+        </tr>
+        <tr style="background:rgba(148,163,184,0.10); border-top:1.5px solid var(--border-color); border-bottom:1.5px solid var(--border-color);">
+          <td><strong>= Resultado Bruto</strong></td>
+          <td class="num-col text-right" style="font-weight:800; color:${brutoColor};">${formatEstErSignedCurrency(cur.resultadoBruto)}</td>
+          <td class="num-col text-right" style="font-weight:800; color:${brutoColor};">${formatEstErPct(cur.pctBruto)}</td>
+        </tr>
+        <tr>
+          <td><strong>− Gastos Devengados</strong></td>
+          <td class="num-col text-right" style="color:var(--red-danger); font-weight:800;">${formatEstErSignedCurrency(cur.totalGastos, '-')}</td>
+          <td class="num-col text-right" style="color:var(--red-danger); font-weight:700;">${formatEstErPct(cur.pctGastos)}</td>
+        </tr>
+        ${rubrosHtml}
+        <tr style="background:rgba(86,215,161,0.11); border-top:2px solid var(--border-color); font-size:1.02rem;">
+          <td><strong>= Resultado Neto</strong></td>
+          <td class="num-col text-right" style="font-weight:900; color:${netoColor};">${formatEstErSignedCurrency(cur.resultadoNeto)}</td>
+          <td class="num-col text-right" style="font-weight:900; color:${netoColor};">${formatEstErPct(cur.pctNeto)}</td>
+        </tr>
+      `;
+    }
+
+    const tbodyAnual = document.getElementById('est-er-anual-tbody');
+    const tfootAnual = document.getElementById('est-er-anual-tfoot');
+    const visibleMonths = monthlyRows.filter((r) => r.ventasBrutas > 0.009 || r.totalGastos > 0.009 || r.ym === selectedYm);
+    if (tbodyAnual) {
+      tbodyAnual.innerHTML = visibleMonths
+        .map((r) => {
+          const isSel = r.ym === selectedYm;
+          const bCol = r.resultadoBruto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+          const nCol = r.resultadoNeto < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+          return `
+            <tr data-er-select-ym="${r.ym}" style="cursor:pointer; ${isSel ? 'background:rgba(212,160,23,0.12); font-weight:700;' : ''}">
+              <td><strong>${escapeHtml(r.label)}</strong></td>
+              <td class="num-col text-right">${formatEstErSignedCurrency(r.ventasBrutas, '+')}</td>
+              <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(r.costoVentas, '-')}</td>
+              <td class="num-col text-right" style="color:${bCol}; font-weight:700;">${formatEstErSignedCurrency(r.resultadoBruto)}</td>
+              <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(r.totalGastos, '-')}</td>
+              <td class="num-col text-right" style="color:${nCol}; font-weight:800;">${formatEstErSignedCurrency(r.resultadoNeto)}</td>
+              <td class="num-col text-right" style="color:${nCol}; font-weight:700;">${formatEstErPct(r.pctNeto)}</td>
+            </tr>`;
+        })
+        .join('');
+    }
+    if (tfootAnual) {
+      const totV = round2(visibleMonths.reduce((a, r) => a + r.ventasBrutas, 0));
+      const totC = round2(visibleMonths.reduce((a, r) => a + r.costoVentas, 0));
+      const totB = round2(totV - totC);
+      const totG = round2(visibleMonths.reduce((a, r) => a + r.totalGastos, 0));
+      const totN = round2(totB - totG);
+      const totPctN = totV > 0.009 ? (totN / totV) * 100 : 0;
+      const totBCol = totB < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+      const totNCol = totN < -0.009 ? 'var(--red-danger)' : 'var(--green-ok)';
+      tfootAnual.innerHTML = `
+        <tr style="border-top:2px solid var(--border-color); font-weight:800;">
+          <td>Total ${escapeHtml(anioVal)}</td>
+          <td class="num-col text-right">${formatEstErSignedCurrency(totV, '+')}</td>
+          <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(totC, '-')}</td>
+          <td class="num-col text-right" style="color:${totBCol};">${formatEstErSignedCurrency(totB)}</td>
+          <td class="num-col text-right" style="color:var(--red-danger);">${formatEstErSignedCurrency(totG, '-')}</td>
+          <td class="num-col text-right" style="color:${totNCol};">${formatEstErSignedCurrency(totN)}</td>
+          <td class="num-col text-right" style="color:${totNCol};">${formatEstErPct(totPctN)}</td>
+        </tr>`;
+    }
+  }
+
+  function printEstEstadoResultadosA4() {
+    if (!estEstadoResultadosLastModel) renderEstEstadoResultadosSubmodule();
+    const m = estEstadoResultadosLastModel;
+    if (!m) return;
+    const { cur, selectedLabel } = m;
+    const brandName = ACTIVE_BRAND?.upperFullName || window.__ERP_TENANT_BOOT__?.fantasyName || 'MINISISTEMA ERP';
+    const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
+    const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const pctOfSales = (v) => (cur.ventasBrutas > 0.009 ? (v / cur.ventasBrutas) * 100 : 0);
+    const rubrosHtml =
+      cur.gastosPorRubro.length > 0
+        ? cur.gastosPorRubro
+            .map(
+              (item) => `<tr>
+                <td class="sub">${escapeHtml(item.rubro)}</td>
+                <td class="num neg">${formatEstErSignedCurrency(item.importe, '-')}</td>
+                <td class="num muted">${formatEstErPct(pctOfSales(item.importe))}</td>
+              </tr>`
+            )
+            .join('')
+        : `<tr><td class="sub muted">Sin gastos devengados en el período</td><td class="num muted">$ 0,00</td><td class="num muted">0,00%</td></tr>`;
+
+    const html = `<!DOCTYPE html>
+      <html lang="es-AR">
+      <head>
+        <meta charset="UTF-8">
+        <title>Estado de Resultados · ${escapeHtml(selectedLabel)}</title>
+        <style>
+          @page { size: A4 portrait; margin: 16mm; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 10pt; margin: 0; }
+          .box { border: 1.5px solid #0f172a; border-radius: 10px; padding: 18px; }
+          .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; gap: 16px; }
+          .hdr-left { display: flex; align-items: center; gap: 12px; }
+          .hdr-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 8px; }
+          .hdr h1 { margin: 0; font-size: 14pt; }
+          .hdr-sub { font-size: 8.5pt; color: #475569; margin-top: 2px; }
+          .hdr-right { text-align: right; }
+          .doc-title { font-size: 13pt; font-weight: 900; }
+          .doc-per { font-size: 10.5pt; font-weight: 700; color: #0f766e; margin-top: 3px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border-bottom: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+          th { background: #f1f5f9; font-size: 8.2pt; text-transform: uppercase; letter-spacing: 0.03em; }
+          .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .sub { padding-left: 28px; color: #334155; }
+          .muted { color: #64748b; }
+          .neg { color: #b91c1c; }
+          .pos { color: #15803d; }
+          .subtotal td { background: #f8fafc; font-weight: 800; border-top: 1.5px solid #94a3b8; border-bottom: 1.5px solid #94a3b8; }
+          .total td { background: #f0fdf4; font-weight: 900; font-size: 11pt; border-top: 2px solid #0f172a; border-bottom: none; }
+        </style>
+      </head>
+      <body>
+        <div class="box">
+          <div class="hdr">
+            <div class="hdr-left">
+              ${logoSrc ? `<img class="hdr-logo" src="${escapeHtml(logoSrc)}" alt="" onerror="this.style.display='none'">` : ''}
+              <div>
+                <h1>${escapeHtml(brandName)}</h1>
+                ${brandAddr ? `<div class="hdr-sub">${escapeHtml(brandAddr)}</div>` : ''}
+                ${brandCuit ? `<div class="hdr-sub">CUIT: ${escapeHtml(brandCuit)}</div>` : ''}
+              </div>
+            </div>
+            <div class="hdr-right">
+              <div class="doc-title">ESTADO DE RESULTADOS</div>
+              <div class="doc-per">${escapeHtml(selectedLabel)}</div>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Concepto</th>
+                <th class="num" style="width:170px;">Importe ($)</th>
+                <th class="num" style="width:100px;">% s/ Ventas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>+ Ventas Brutas</strong></td>
+                <td class="num"><strong>${formatEstErSignedCurrency(cur.ventasBrutas, '+')}</strong></td>
+                <td class="num"><strong>${cur.ventasBrutas > 0.009 ? '100,00%' : '0,00%'}</strong></td>
+              </tr>
+              <tr>
+                <td><strong>− Costo de Ventas</strong></td>
+                <td class="num neg"><strong>${formatEstErSignedCurrency(cur.costoVentas, '-')}</strong></td>
+                <td class="num muted">${formatEstErPct(cur.pctCosto)}</td>
+              </tr>
+              <tr class="subtotal">
+                <td>= Resultado Bruto</td>
+                <td class="num ${cur.resultadoBruto < -0.009 ? 'neg' : 'pos'}">${formatEstErSignedCurrency(cur.resultadoBruto)}</td>
+                <td class="num ${cur.resultadoBruto < -0.009 ? 'neg' : 'pos'}">${formatEstErPct(cur.pctBruto)}</td>
+              </tr>
+              <tr>
+                <td><strong>− Gastos Devengados</strong></td>
+                <td class="num neg"><strong>${formatEstErSignedCurrency(cur.totalGastos, '-')}</strong></td>
+                <td class="num neg"><strong>${formatEstErPct(cur.pctGastos)}</strong></td>
+              </tr>
+              ${rubrosHtml}
+              <tr class="total">
+                <td>= Resultado Neto</td>
+                <td class="num ${cur.resultadoNeto < -0.009 ? 'neg' : 'pos'}">${formatEstErSignedCurrency(cur.resultadoNeto)}</td>
+                <td class="num ${cur.resultadoNeto < -0.009 ? 'neg' : 'pos'}">${formatEstErPct(cur.pctNeto)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
+      </body>
+      </html>`;
+
+    const w = window.open('', '_blank', 'width=860,height=920');
+    if (!w) {
+      showBrandAlertDialog('Habilitá las ventanas emergentes para imprimir el Estado de Resultados.');
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  // =========================================================================
   // RENDERIZADO DE SUBMÓDULO 7: LISTADO ARTÍCULO GENÉRICO (CÓDIGO 20)
   // Lista a los usuarios que utilizaron el Código 20 y permite visualizar
   // el detalle exacto que escribieron en el código genérico.
@@ -46628,6 +47031,7 @@ function initApp() {
         'sec-est-margenes',
         'sec-est-ganancia-bruta',
         'sec-est-ganancia-neta',
+        'sec-est-estado-resultados',
         'sec-est-art-generico'
       ].find((id) => !document.getElementById(id)?.hidden);
     updateEstFilterSummaryBadge();
@@ -46638,6 +47042,7 @@ function initApp() {
     else if (activeId === 'sec-est-margenes') renderEstMargenesSubmodule();
     else if (activeId === 'sec-est-ganancia-bruta') renderEstGananciaBrutaSubmodule();
     else if (activeId === 'sec-est-ganancia-neta') renderEstGananciaNetaSubmodule();
+    else if (activeId === 'sec-est-estado-resultados') renderEstEstadoResultadosSubmodule();
     else if (activeId === 'sec-est-art-generico') renderEstArtGenericoSubmodule();
   }
 
@@ -53356,131 +53761,155 @@ function initApp() {
     }
   }
 
+  async function ensureCatalogLoaded() {
+    if ((!STATE.loaded || !Array.isArray(STATE.articulos) || STATE.articulos.length === 0) && typeof loadCatalogDatabase === 'function') {
+      await loadCatalogDatabase();
+    }
+  }
+
   async function resumeFpDraft(draftId) {
-    const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
-    if (!draft) return;
-    await ensureCatalogLoaded();
+    try {
+      const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
+      if (!draft) return;
+      await ensureCatalogLoaded();
 
-    if (String(draft.modo || 'precios_stock') === 'solo_stock') {
-      FPS_STATE.editingHistoryId = null;
-      FPS_STATE.activeDraftId = draft.id;
-      FPS_STATE.activeFileName = draft.activeFileName || '';
-      FPS_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
-      FPS_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
+      if (String(draft.modo || 'precios_stock') === 'solo_stock') {
+        FPS_STATE.editingHistoryId = null;
+        FPS_STATE.activeDraftId = draft.id;
+        FPS_STATE.activeFileName = draft.activeFileName || '';
+        FPS_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
+        FPS_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
 
-      populateFpsProveedoresSelect();
-      const provSel = document.getElementById('fps-proveedor-select');
+        populateFpsProveedoresSelect();
+        const provSel = document.getElementById('fps-proveedor-select');
+        if (provSel && draft.provId) provSel.value = String(draft.provId);
+        const tipoSel = document.getElementById('fps-tipo-comprobante');
+        if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
+        const nroInp = document.getElementById('fps-nro-comprobante');
+        if (nroInp) nroInp.value = draft.nroComp || '';
+        const impInp = document.getElementById('fps-importe-factura');
+        if (impInp) {
+          impInp.value = Number(draft.importeFactura) > 0 ? Number(draft.importeFactura).toFixed(2) : '';
+        }
+
+        const snapRows = Array.isArray(draft.rowsSnapshot) ? draft.rowsSnapshot : [];
+        FPS_STATE.rows = snapRows.map((snap, idx) => {
+          const r = createFpsInvoiceRow({
+            codProveedor: snap.codProveedor || '',
+            descripcionFactura: snap.descripcionFactura || '',
+            cantidad: Number(snap.cantidad) > 0 ? Number(snap.cantidad) : 1,
+            precioUnitarioFactura: Number(snap.precioUnitarioFactura) || 0,
+            ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1
+          });
+          if (snap.matchedArtId) {
+            const artHit = STATE.articulos.find((a) => Number(a.id) === Number(snap.matchedArtId));
+            if (artHit) {
+              r.matchedArtId = artHit.id;
+              r.matchedArt = artHit;
+            }
+          }
+          if (typeof snap.included === 'boolean') r.included = snap.included;
+          recalculateFpsRow(r);
+          return r;
+        });
+        const okBox = document.getElementById('fps-impact-success');
+        if (okBox) okBox.hidden = true;
+        const filterSelFps = document.getElementById('fps-row-filter');
+        if (filterSelFps) filterSelFps.value = 'todos';
+        updateFpsProveedorHintUI();
+        if (typeof syncFpsImporteFacturaInput === 'function' && !(Number(draft.importeFactura) > 0)) {
+          syncFpsImporteFacturaInput(false);
+        }
+        renderFpsInvoiceTableAndAlerts();
+        document.getElementById('fps-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      FP_STATE.editingHistoryId = null;
+      FP_STATE.activeDraftId = draft.id;
+      FP_STATE.activeFileName = draft.activeFileName || '';
+      FP_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
+      FP_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
+
+      populateFpProveedoresSelect();
+      const provSel = document.getElementById('fp-proveedor-select');
       if (provSel && draft.provId) provSel.value = String(draft.provId);
-      const tipoSel = document.getElementById('fps-tipo-comprobante');
+      const tipoSel = document.getElementById('fp-tipo-comprobante');
       if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
-      const nroInp = document.getElementById('fps-nro-comprobante');
+      const nroInp = document.getElementById('fp-nro-comprobante');
       if (nroInp) nroInp.value = draft.nroComp || '';
-      const impInp = document.getElementById('fps-importe-factura');
-      if (impInp && Number(draft.importeFactura) > 0) impInp.value = Number(draft.importeFactura).toFixed(2);
+      const radNeto = document.getElementById('fp-modo-iva-neto');
+      const radFinal = document.getElementById('fp-modo-iva-final');
+      if (radNeto) radNeto.checked = draft.modoIva !== 'final';
+      if (radFinal) radFinal.checked = draft.modoIva === 'final';
+      const sinCodChk = document.getElementById('fp-sin-cod-proveedor-chk');
+      if (sinCodChk) sinCodChk.checked = Boolean(draft.sinCodProveedor);
+      const impInp = document.getElementById('fp-importe-factura');
+      if (impInp) {
+        impInp.value = Number(draft.importeFactura) > 0 ? Number(draft.importeFactura).toFixed(2) : '';
+      }
 
       const snapRows = Array.isArray(draft.rowsSnapshot) ? draft.rowsSnapshot : [];
-      FPS_STATE.rows = snapRows.map((snap, idx) => {
-        const r = createFpsInvoiceRow({
+      FP_STATE.rows = snapRows.map((snap, idx) => {
+        const r = createFpInvoiceRow({
           codProveedor: snap.codProveedor || '',
           descripcionFactura: snap.descripcionFactura || '',
           cantidad: Number(snap.cantidad) > 0 ? Number(snap.cantidad) : 1,
-          precioUnitarioFactura: Number(snap.precioUnitarioFactura) || 0,
-          ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1
+          precioUnitario: Number(snap.precioUnitario) >= 0 ? Number(snap.precioUnitario) : 0,
+          manualSysCode: snap.manualSysCode || '',
+          ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1,
+          bonifPct: Number(snap.bonifPct) || 0,
+          subtotalFactura: Number(snap.subtotalFactura) || 0,
+          hasExplicitSubtotalCol: Boolean(snap.hasExplicitSubtotalCol),
+          pxqVerified: Boolean(snap.pxqVerified),
+          pxqAutoFixed: Boolean(snap.pxqAutoFixed),
+          pxqAutoFixReason: snap.pxqAutoFixReason || '',
+          pxqOriginalReadPrice: Number(snap.pxqOriginalReadPrice) || 0,
+          ambiguousCodProv: Boolean(snap.ambiguousCodProv)
         });
         if (snap.matchedArtId) {
           const artHit = STATE.articulos.find((a) => Number(a.id) === Number(snap.matchedArtId));
           if (artHit) {
             r.matchedArtId = artHit.id;
             r.matchedArt = artHit;
+            r.manualSysCode = artHit.c;
+            r.matchSource = snap.matchSource || 'manual_cod_sistema';
           }
         }
+        if (snap.priceDecision) {
+          r.priceDecision = snap.priceDecision;
+          r.manualPriceDecision = Boolean(snap.manualPriceDecision);
+        }
+        if (typeof snap.priceDecisionConfirmed === 'boolean') r.priceDecisionConfirmed = snap.priceDecisionConfirmed;
         if (typeof snap.included === 'boolean') r.included = snap.included;
-        recalculateFpsRow(r);
+        if (typeof snap.saveProvCodeToArticle === 'boolean') r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
+        if (typeof snap.unlinkedCodProv === 'boolean') r.unlinkedCodProv = snap.unlinkedCodProv;
+        if (typeof snap.pxqDismissed === 'boolean') r.pxqDismissed = snap.pxqDismissed;
+        recalculateFpRow(r);
         return r;
       });
-      const okBox = document.getElementById('fps-impact-success');
+
+      const statusTitle = document.getElementById('fp-file-status-title');
+      const statusSub = document.getElementById('fp-file-status-sub');
+      if (statusTitle) statusTitle.textContent = `⏸️ Retomado Guardado Parcial: ${draft.tipoComp || 'FACTURA'} ${draft.nroComp || 'S/N'}`;
+      if (statusSub) statusSub.textContent = `${FP_STATE.rows.length} renglones restaurados desde guardado parcial (${draft.savedAtLabel || ''}).`;
+      const okBox = document.getElementById('fp-impact-success');
       if (okBox) okBox.hidden = true;
-      updateFpsProveedorHintUI();
-      renderFpsInvoiceTableAndAlerts();
-      document.getElementById('fps-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
+      const filterSel = document.getElementById('fp-row-filter');
+      if (filterSel) filterSel.value = 'todos';
 
-    FP_STATE.editingHistoryId = null;
-    FP_STATE.activeDraftId = draft.id;
-    FP_STATE.activeFileName = draft.activeFileName || '';
-    FP_STATE.manualImporteOverride = Boolean(draft.manualImporteOverride);
-    FP_STATE.extractedTotalFromText = round2(Number(draft.extractedTotalFromText) || 0);
-
-    populateFpProveedoresSelect();
-    const provSel = document.getElementById('fp-proveedor-select');
-    if (provSel && draft.provId) provSel.value = String(draft.provId);
-    const tipoSel = document.getElementById('fp-tipo-comprobante');
-    if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
-    const nroInp = document.getElementById('fp-nro-comprobante');
-    if (nroInp) nroInp.value = draft.nroComp || '';
-    const radNeto = document.getElementById('fp-modo-iva-neto');
-    const radFinal = document.getElementById('fp-modo-iva-final');
-    if (radNeto) radNeto.checked = draft.modoIva !== 'final';
-    if (radFinal) radFinal.checked = draft.modoIva === 'final';
-    const sinCodChk = document.getElementById('fp-sin-cod-proveedor-chk');
-    if (sinCodChk) sinCodChk.checked = Boolean(draft.sinCodProveedor);
-    const impInp = document.getElementById('fp-importe-factura');
-    if (impInp && Number(draft.importeFactura) > 0) impInp.value = Number(draft.importeFactura).toFixed(2);
-
-    const snapRows = Array.isArray(draft.rowsSnapshot) ? draft.rowsSnapshot : [];
-    FP_STATE.rows = snapRows.map((snap, idx) => {
-      const r = createFpInvoiceRow({
-        codProveedor: snap.codProveedor || '',
-        descripcionFactura: snap.descripcionFactura || '',
-        cantidad: Number(snap.cantidad) > 0 ? Number(snap.cantidad) : 1,
-        precioUnitario: Number(snap.precioUnitario) >= 0 ? Number(snap.precioUnitario) : 0,
-        manualSysCode: snap.manualSysCode || '',
-        ordenFactura: Number(snap.ordenFactura) > 0 ? Number(snap.ordenFactura) : idx + 1,
-        bonifPct: Number(snap.bonifPct) || 0,
-        subtotalFactura: Number(snap.subtotalFactura) || 0,
-        hasExplicitSubtotalCol: Boolean(snap.hasExplicitSubtotalCol),
-        pxqVerified: Boolean(snap.pxqVerified),
-        pxqAutoFixed: Boolean(snap.pxqAutoFixed),
-        pxqAutoFixReason: snap.pxqAutoFixReason || '',
-        pxqOriginalReadPrice: Number(snap.pxqOriginalReadPrice) || 0,
-        ambiguousCodProv: Boolean(snap.ambiguousCodProv)
+      updateFpProveedorHintUI();
+      if (typeof syncFpImporteFacturaInput === 'function' && !(Number(draft.importeFactura) > 0)) {
+        syncFpImporteFacturaInput(false);
+      }
+      renderFpEditingHistoryBanner();
+      renderFpInvoiceTableAndAlerts();
+      document.getElementById('fp-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      await showBrandAlertDialog(`No se pudo retomar la factura guardada parcialmente: ${err?.message || 'Error inesperado'}`, {
+        title: 'Guardado Parcial'
       });
-      if (snap.matchedArtId) {
-        const artHit = STATE.articulos.find((a) => Number(a.id) === Number(snap.matchedArtId));
-        if (artHit) {
-          r.matchedArtId = artHit.id;
-          r.matchedArt = artHit;
-          r.manualSysCode = artHit.c;
-          r.matchSource = snap.matchSource || 'manual_cod_sistema';
-        }
-      }
-      if (snap.priceDecision) {
-        r.priceDecision = snap.priceDecision;
-        r.manualPriceDecision = Boolean(snap.manualPriceDecision);
-      }
-      if (typeof snap.priceDecisionConfirmed === 'boolean') r.priceDecisionConfirmed = snap.priceDecisionConfirmed;
-      if (typeof snap.included === 'boolean') r.included = snap.included;
-      if (typeof snap.saveProvCodeToArticle === 'boolean') r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
-      if (typeof snap.unlinkedCodProv === 'boolean') r.unlinkedCodProv = snap.unlinkedCodProv;
-      if (typeof snap.pxqDismissed === 'boolean') r.pxqDismissed = snap.pxqDismissed;
-      recalculateFpRow(r);
-      return r;
-    });
-
-    const statusTitle = document.getElementById('fp-file-status-title');
-    const statusSub = document.getElementById('fp-file-status-sub');
-    if (statusTitle) statusTitle.textContent = `⏸️ Retomado Guardado Parcial: ${draft.tipoComp || 'FACTURA'} ${draft.nroComp || 'S/N'}`;
-    if (statusSub) statusSub.textContent = `${FP_STATE.rows.length} renglones restaurados desde guardado parcial (${draft.savedAtLabel || ''}).`;
-    const okBox = document.getElementById('fp-impact-success');
-    if (okBox) okBox.hidden = true;
-    const filterSel = document.getElementById('fp-row-filter');
-    if (filterSel) filterSel.value = 'todos';
-
-    updateFpProveedorHintUI();
-    renderFpEditingHistoryBanner();
-    renderFpInvoiceTableAndAlerts();
-    document.getElementById('fp-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   async function deleteFpDraft(draftId, silent = false) {
@@ -71859,22 +72288,15 @@ function initApp() {
     const tbody = document.getElementById('abm-gastos-tbody');
     if (!tbody) return;
     const cats = Array.isArray(FONDOS_STATE.categoriasGastos) ? FONDOS_STATE.categoriasGastos : [];
-    const allGastos = getAllFondosGastosRecords();
     if (cats.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="table-loading-cell">No hay categorías de gastos registradas.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="3" class="table-loading-cell">No hay categorías de gastos registradas.</td></tr>';
       return;
     }
     tbody.innerHTML = cats
       .map((cat) => {
-        const totalHist = roundMoney(
-          allGastos
-            .filter((g) => g && (g.categoriaId === cat.id || String(g.categoriaNombre || '').toUpperCase() === String(cat.nombre || '').toUpperCase()))
-            .reduce((acc, g) => acc + roundMoney(g.importe || 0), 0)
-        );
         return `<tr>
           <td data-label="Rubro / Concepto"><strong>${escapeHtml(cat.nombre || '')}</strong></td>
           <td data-label="Descripción" style="color:var(--text-secondary); font-size:0.84rem;">${escapeHtml(cat.descripcion || '—')}</td>
-          <td data-label="Acumulado" class="num-col" style="font-weight:700; color:#c2410c;">$ ${formatArs(totalHist)}</td>
           <td data-label="Acciones" style="text-align:center;">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; max-width:154px; margin-inline:auto;">
               <button type="button" class="btn-secondary btn-sm" data-abm-gasto-edit="${escapeHtml(cat.id)}" style="width:100%; height:32px; justify-content:center;">Editar</button>

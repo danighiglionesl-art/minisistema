@@ -3709,13 +3709,12 @@
                 <tr>
                   <th scope="col">Rubro / Concepto</th>
                   <th scope="col">Descripción</th>
-                  <th scope="col" class="num-col" style="width:130px;">Acumulado</th>
                   <th scope="col" style="text-align:center; width:170px;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="abm-gastos-tbody">
                 <tr>
-                  <td colspan="4" class="table-loading-cell">Cargando rubros de gastos...</td>
+                  <td colspan="3" class="table-loading-cell">Cargando rubros de gastos...</td>
                 </tr>
               </tbody>
             </table>
@@ -12786,6 +12785,18 @@
             <h3>Ganancia Neta</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-est-estado-resultados">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                <line x1="9" y1="12" x2="15" y2="12"></line>
+                <line x1="9" y1="16" x2="15" y2="16"></line>
+              </svg>
+            </div>
+            <h3>Estado de Resultados</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-est-art-generico">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -13828,6 +13839,101 @@
             </thead>
             <tbody id="est-gn-gastos-detalle-tbody"></tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SUBMÓDULO ESTADÍSTICAS: ESTADO DE RESULTADOS (MENSUAL)
+           ================================================================ -->
+      <section id="sec-est-estado-resultados" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-estadisticas">
+            ← Volver a Estadísticas
+          </button>
+          <span class="module-breadcrumb">
+            Estadísticas · <strong>Estado de Resultados</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.85rem;">
+          <h2 style="margin:0;">Estado de Resultados</h2>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; min-width:240px;">
+            <button type="button" id="btn-est-er-refresh" class="btn-secondary btn-sm" style="width:100%; height:38px; justify-content:center;">
+              Actualizar
+            </button>
+            <button type="button" id="btn-est-er-print" class="btn-primary btn-sm" style="width:100%; height:38px; justify-content:center;">
+              Imprimir
+            </button>
+          </div>
+        </div>
+
+        <div class="filters-card" style="margin-block-end:1rem;">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 280px)); gap:0.85rem; align-items:flex-end;">
+            <div class="form-group" style="margin:0;">
+              <label for="est-er-mes-select" class="form-label">Mes</label>
+              <select id="est-er-mes-select" class="form-select" style="height:40px; font-weight:700;">
+                <option value="01">01 - Enero</option>
+                <option value="02">02 - Febrero</option>
+                <option value="03">03 - Marzo</option>
+                <option value="04">04 - Abril</option>
+                <option value="05">05 - Mayo</option>
+                <option value="06">06 - Junio</option>
+                <option value="07">07 - Julio</option>
+                <option value="08">08 - Agosto</option>
+                <option value="09">09 - Septiembre</option>
+                <option value="10">10 - Octubre</option>
+                <option value="11">11 - Noviembre</option>
+                <option value="12">12 - Diciembre</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="est-er-anio-select" class="form-label">Año</label>
+              <select id="est-er-anio-select" class="form-select" style="height:40px; font-weight:700;"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cuadro Contable Mensual (Cascada Estado de Resultados) -->
+        <div class="table-card" style="margin-block-end:1.15rem;">
+          <div style="padding:0.9rem 1.1rem; border-bottom:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
+            <h3 id="est-er-periodo-heading" style="margin:0; font-size:1.02rem; font-weight:800;">Estado de Resultados</h3>
+          </div>
+          <div class="table-scroll">
+            <table class="erp-table" aria-label="Estado de Resultados mensual">
+              <thead>
+                <tr>
+                  <th scope="col">Concepto</th>
+                  <th scope="col" class="num-col" style="width:220px;">Importe ($)</th>
+                  <th scope="col" class="num-col" style="width:130px;">% s/ Ventas</th>
+                </tr>
+              </thead>
+              <tbody id="est-er-cascada-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Resumen Mensual del Año -->
+        <div class="table-card">
+          <div style="padding:0.9rem 1.1rem; border-bottom:1px solid var(--border-color);">
+            <h3 id="est-er-anual-heading" style="margin:0; font-size:1rem; font-weight:800;">Resumen Mensual</h3>
+          </div>
+          <div class="table-scroll">
+            <table class="erp-table" aria-label="Resumen mensual de Estado de Resultados">
+              <thead>
+                <tr>
+                  <th scope="col">Mes</th>
+                  <th scope="col" class="num-col">Ventas Brutas ($)</th>
+                  <th scope="col" class="num-col">Costo de Ventas ($)</th>
+                  <th scope="col" class="num-col">Resultado Bruto ($)</th>
+                  <th scope="col" class="num-col">Gastos Devengados ($)</th>
+                  <th scope="col" class="num-col">Resultado Neto ($)</th>
+                  <th scope="col" class="num-col">% Neto</th>
+                </tr>
+              </thead>
+              <tbody id="est-er-anual-tbody"></tbody>
+              <tfoot id="est-er-anual-tfoot"></tfoot>
+            </table>
+          </div>
         </div>
       </section>
 
