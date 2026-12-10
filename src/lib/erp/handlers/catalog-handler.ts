@@ -561,7 +561,7 @@ export async function handleErpCatalog(
         }
       }
       if (acceptEnc.includes("gzip")) {
-        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), { level: 4 });
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), { level: 1 });
         fullCatalogGzipCache.set(fullCacheKey, {
           rev,
           maxDeltaRev,
@@ -665,7 +665,7 @@ export async function handleErpCatalog(
 
     if (acceptEnc.includes("gzip")) {
       const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(storePayload), "utf8"), {
-        level: 4,
+        level: 1,
       });
       storeGzipCache.set(storeCacheKey, { rev, maxDeltaRev, maxEvId: maxStockEvId, gzBuf });
       return new NextResponse(new Uint8Array(gzBuf), {
@@ -1212,12 +1212,39 @@ export async function handleErpCatalog(
       });
     }
 
-    // Compactación atómica previa en Postgres (transacción única con advisory lock y FOR UPDATE)
-    // para consolidar ventas POS pendientes antes de mutaciones masivas sin riesgo de doble descuento.
-    await compactCatalogInDb(tenant, {
-      actor: "system",
-      action: "pre_post_atomic_compact",
-    }).catch(() => null);
+    // Fast-path O(1) (<30 ms) para corrección puntual/lote explícito de Stock Negativo sin descargar 8.4 MB de catalog_db
+    if (postAction === "bulk_fix_negative_stock") {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (items.length > 0) {
+        const fastUpserts: AnyObj[] = [];
+        const changedIds: number[] = [];
+        for (const it of items) {
+          if (!it || typeof it !== "object") continue;
+          const aid = Number(it.id || it.artId || 0);
+          if (!Number.isFinite(aid) || aid <= 0) continue;
+          fastUpserts.push({ id: aid, sf: round3(it.sf ?? 0) });
+          changedIds.push(aid);
+        }
+        if (fastUpserts.length > 0) {
+          const saved = await upsertCatalogDeltas(tenant, {
+            upserts: fastUpserts,
+            actor,
+            action: "bulk_fix_negative_stock",
+          });
+          after(async () => {
+            const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+              "../mercadolibre-service"
+            );
+            await triggerMercadoLibreAutoSyncForArtIds(tenant, changedIds, actor);
+          });
+          return NextResponse.json({
+            ok: true,
+            rev: saved.rev,
+            fixed: fastUpserts.length,
+          });
+        }
+      }
+    }
 
     const [docRes, pendingStockEvents, existingDeltas] = await Promise.all([
       getTenantDoc<AnyObj>(tenant, "catalog_db", fallback, {

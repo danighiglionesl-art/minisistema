@@ -3,6 +3,7 @@ import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   getTenantDoc,
+  getTenantDocGzippedSnapshot,
   listCatalogDeltas,
   listPendingPosEvents,
   patchTenantDocKeys,
@@ -1364,7 +1365,28 @@ export async function handleErpClientes(
 
   if (req.method === "GET") {
     const action = req.nextUrl.searchParams.get("action") || "all";
-    const { payload: db } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback);
+    const wantFresh =
+      req.nextUrl.searchParams.get("fresh") === "1" ||
+      req.nextUrl.searchParams.get("fresh") === "true";
+    const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
+
+    if (action === "all" && acceptEnc.includes("gzip") && !wantFresh) {
+      const snap = await getTenantDocGzippedSnapshot(tenant, "clientes_db", fallback);
+      return new NextResponse(new Uint8Array(snap.gzBuf), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Encoding": "gzip",
+          "Content-Length": String(snap.gzBuf.byteLength),
+          Vary: "Accept-Encoding",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      });
+    }
+
+    const { payload: db } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
+      bypassTrustWindow: wantFresh,
+    });
 
     if (action === "all") {
       return jsonResponseMaybeGzip(req, db);
@@ -1528,23 +1550,50 @@ export async function handleErpClientes(
 
             const touchedClientIds = new Set<number>();
             const addedCta = db.movimientosCtaCte.slice(initialCtaCteLen);
+            let mergedPrimaryMov: AnyObj | null = null;
             if (addedCta.length > 0) {
               let maxId = freshDb.movimientosCtaCte.reduce(
                 (mx: number, m: AnyObj) => Math.max(mx, Number(m?.id || 0)),
                 0
               );
               for (const nm of addedCta) {
-                const dup = freshDb.movimientosCtaCte.some(
-                  (m: AnyObj) =>
+                const nmUid = String(nm?.uid || "").trim();
+                const dup = freshDb.movimientosCtaCte.some((m: AnyObj) => {
+                  if (nmUid && String(m?.uid || "").trim() === nmUid && Number(m?.cId) === Number(nm?.cId)) {
+                    return true;
+                  }
+                  return (
                     Number(m?.cId) === Number(nm?.cId) &&
                     String(m?.n || "").trim().toUpperCase() === String(nm?.n || "").trim().toUpperCase() &&
                     String(m?.origen || "VENTA").trim().toUpperCase() === String(nm?.origen || "VENTA").trim().toUpperCase() &&
-                    Math.abs(Number(m?.imp || 0) - Number(nm?.imp || 0)) < 0.01
-                );
+                    Math.abs(Number(m?.imp || 0) - Number(nm?.imp || 0)) < 0.01 &&
+                    Math.abs(Date.parse(String(m?.createdAt || "")) - Date.parse(String(nm?.createdAt || ""))) <= 120_000
+                  );
+                });
                 if (!dup) {
                   maxId += 1;
-                  freshDb.movimientosCtaCte.push({ ...nm, id: maxId });
-                  if (Number(nm?.cId) > 0) touchedClientIds.add(Number(nm.cId));
+                  const nmImp = round2(Number(nm?.imp || 0));
+                  const mergedMov: AnyObj = {
+                    ...nm,
+                    id: maxId,
+                    canc: 0,
+                    pend: nmImp,
+                  };
+                  delete mergedMov.imputacionesAplicadas;
+                  const nmCid = Number(nm?.cId || 0);
+                  if (nmCid > 0) {
+                    const prevImps = Array.isArray(nm?.imputacionesAplicadas) ? nm.imputacionesAplicadas : [];
+                    applyImputacionesOnAddMovement(
+                      freshDb,
+                      nmCid,
+                      mergedMov,
+                      prevImps,
+                      Boolean(nm?.strictImputaciones)
+                    );
+                    touchedClientIds.add(nmCid);
+                  }
+                  freshDb.movimientosCtaCte.push(mergedMov);
+                  if (!mergedPrimaryMov) mergedPrimaryMov = mergedMov;
                 }
               }
             }
@@ -1571,6 +1620,18 @@ export async function handleErpClientes(
 
             for (const cid of touchedClientIds) {
               recomputeEntityCtaCteStats(freshDb, cid);
+            }
+            if (tag === "add_ctacte_movement" && mergedPrimaryMov) {
+              const mCid = Number(mergedPrimaryMov.cId || 0);
+              extra.movimiento = mergedPrimaryMov;
+              extra.movement = mergedPrimaryMov;
+              if (mCid > 0) {
+                extra.client =
+                  freshDb.clientes.find((c: AnyObj) => Number(c?.id) === mCid) || extra.client;
+                extra.movimientos = freshDb.movimientosCtaCte.filter(
+                  (m: AnyObj) => Number(m?.cId) === mCid
+                );
+              }
             }
             targetDb = freshDb;
           }

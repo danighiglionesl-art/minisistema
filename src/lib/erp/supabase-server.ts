@@ -22,6 +22,8 @@ const HEAVY_DOC_KEYS = new Set([
   "catalog_db",
   "clientes_db",
   "ventas_db",
+  "ventas_stats_db",
+  "ventas_archive_db",
   "arca_comprobantes_db",
   "crm_reportes_db",
 ]);
@@ -463,7 +465,7 @@ export async function getTenantDocGzippedSnapshot(
     if (!cached.gzBuf && cached.payload !== undefined) {
       cached.gzBuf = zlib.gzipSync(
         Buffer.from(JSON.stringify(cached.payload), "utf8"),
-        { level: 4 }
+        { level: 1 }
       );
     }
     if (cached.gzBuf) {
@@ -492,7 +494,7 @@ export async function getTenantDocGzippedSnapshot(
           if (!cached.gzBuf && cached.payload !== undefined) {
             cached.gzBuf = zlib.gzipSync(
               Buffer.from(JSON.stringify(cached.payload), "utf8"),
-              { level: 4 }
+              { level: 1 }
             );
           }
           if (cached.gzBuf) {
@@ -523,7 +525,7 @@ export async function getTenantDocGzippedSnapshot(
     const rev = row ? row.rev : 1;
     const updatedAt = row ? row.updatedAt : new Date().toISOString();
     const rawBuf = Buffer.from(JSON.stringify(finalPayload), "utf8");
-    const gzBuf = zlib.gzipSync(rawBuf, { level: 4 });
+    const gzBuf = zlib.gzipSync(rawBuf, { level: 1 });
 
     docMemoryCache.set(cacheKey, {
       payload: finalPayload,
@@ -623,25 +625,25 @@ export async function getTenantDoc<T = Record<string, unknown>>(
         };
       }
       const payload = (row.payload ?? fallback) as T;
-      const gzBuf = useL2
-        ? zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 4 })
-        : undefined;
-
       docMemoryCache.set(cacheKey, {
         payload,
-        gzBuf,
         rev: row.rev,
         updatedAt: row.updatedAt,
         checkedAt: Date.now(),
       });
 
-      if (useL2 && gzBuf) {
-        scheduleBackgroundTask(() =>
-          uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, row.rev, gzBuf, 4_000)
-        );
+      if (useL2) {
+        scheduleBackgroundTask(async () => {
+          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 1 });
+          const curEntry = docMemoryCache.get(cacheKey);
+          if (curEntry && curEntry.rev === row.rev) {
+            curEntry.gzBuf = gzBuf;
+          }
+          await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, row.rev, gzBuf, 4_000);
+        });
       }
 
-      return { payload, gzBuf, rev: row.rev, updatedAt: row.updatedAt };
+      return { payload, rev: row.rev, updatedAt: row.updatedAt };
     })();
 
     inFlightDocReads.set(cacheKey, work);
@@ -670,6 +672,53 @@ export async function getTenantDoc<T = Record<string, unknown>>(
     payload: (row.payload ?? fallback) as T,
     rev: row.rev,
     updatedAt: row.updatedAt,
+  };
+}
+
+export async function getTenantDocSubkey<T = unknown>(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  docKey: string,
+  subkey: string,
+  fallbackValue: T
+): Promise<{ value: T; rev: number; updatedAt: string }> {
+  const cacheKey = `${tenant.db_schema}:${docKey}`;
+  const cached = docMemoryCache.get(cacheKey);
+  if (
+    cached &&
+    cached.payload &&
+    typeof cached.payload === "object" &&
+    Date.now() - cached.checkedAt < META_TRUST_MS
+  ) {
+    const val = (cached.payload as Record<string, unknown>)[subkey];
+    return {
+      value: (val !== undefined ? val : fallbackValue) as T,
+      rev: cached.rev,
+      updatedAt: cached.updatedAt,
+    };
+  }
+
+  const sb = await getTenantDataSupabase(tenant);
+  const { data, error } = await sb.rpc("erp_get_doc_subkey", {
+    p_schema: tenant.db_schema,
+    p_doc_key: docKey,
+    p_subkey: subkey,
+  });
+
+  if (!error && data && typeof data === "object" && "rev" in data) {
+    const row = data as { sub_payload?: T; rev?: number; updated_at?: string };
+    return {
+      value: (row.sub_payload !== undefined ? row.sub_payload : fallbackValue) as T,
+      rev: Number(row.rev || 1),
+      updatedAt: String(row.updated_at || new Date().toISOString()),
+    };
+  }
+
+  const full = await getTenantDoc<Record<string, unknown>>(tenant, docKey, {});
+  const val = full.payload?.[subkey];
+  return {
+    value: (val !== undefined ? val : fallbackValue) as T,
+    rev: full.rev,
+    updatedAt: full.updatedAt,
   };
 }
 
@@ -716,18 +765,21 @@ export async function putTenantDoc(
   if (HEAVY_DOC_KEYS.has(docKey)) {
     const cacheKey = `${tenant.db_schema}:${docKey}`;
     const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
-    const gzBuf = useL2
-      ? zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 4 })
-      : undefined;
     docMemoryCache.set(cacheKey, {
       payload,
-      gzBuf,
       rev,
       updatedAt,
       checkedAt: Date.now(),
     });
-    if (useL2 && gzBuf) {
-      await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf);
+    if (useL2) {
+      scheduleBackgroundTask(async () => {
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 1 });
+        const curEntry = docMemoryCache.get(cacheKey);
+        if (curEntry && curEntry.rev === rev) {
+          curEntry.gzBuf = gzBuf;
+        }
+        await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf);
+      });
     }
   }
 
@@ -787,18 +839,22 @@ export async function patchCatalogArticles(
   const useL2 = isUsingPlatformStorage(tenant);
 
   if (params.fullMergedPayload !== undefined) {
-    const gzBuf = useL2
-      ? zlib.gzipSync(Buffer.from(JSON.stringify(params.fullMergedPayload), "utf8"), { level: 4 })
-      : undefined;
+    const fullPayload = params.fullMergedPayload;
     docMemoryCache.set(cacheKey, {
-      payload: params.fullMergedPayload,
-      gzBuf,
+      payload: fullPayload,
       rev,
       updatedAt,
       checkedAt: Date.now(),
     });
-    if (useL2 && gzBuf) {
-      await uploadGzipToStorageBounded(sb, tenant.db_schema, "catalog_db", rev, gzBuf, 3_500);
+    if (useL2) {
+      scheduleBackgroundTask(async () => {
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullPayload), "utf8"), { level: 1 });
+        const curEntry = docMemoryCache.get(cacheKey);
+        if (curEntry && curEntry.rev === rev) {
+          curEntry.gzBuf = gzBuf;
+        }
+        await uploadGzipToStorageBounded(sb, tenant.db_schema, "catalog_db", rev, gzBuf, 3_500);
+      });
     }
   } else {
     // Modo ultra-rápido (sin descarga previa de 11 MB): parchear caché RAM si está caliente, o invalidar
@@ -836,18 +892,21 @@ export async function patchCatalogArticles(
         lastModifiedBy: actor,
         lastAction: action,
       };
-      const gzBuf = useL2
-        ? zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 4 })
-        : undefined;
       docMemoryCache.set(cacheKey, {
         payload: mergedDoc,
-        gzBuf,
         rev,
         updatedAt,
         checkedAt: Date.now(),
       });
-      if (useL2 && gzBuf) {
-        await uploadGzipToStorageBounded(sb, tenant.db_schema, "catalog_db", rev, gzBuf, 3_500);
+      if (useL2 && shouldUploadToStorageNow(cacheKey)) {
+        scheduleBackgroundTask(async () => {
+          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 1 });
+          const curEntry = docMemoryCache.get(cacheKey);
+          if (curEntry && curEntry.rev === rev) {
+            curEntry.gzBuf = gzBuf;
+          }
+          await uploadGzipToStorageBounded(sb, tenant.db_schema, "catalog_db", rev, gzBuf, 3_500);
+        });
       }
     } else {
       docMemoryCache.delete(cacheKey);
@@ -896,18 +955,21 @@ export async function patchTenantDocKeys(
   if (HEAVY_DOC_KEYS.has(docKey)) {
     const cacheKey = `${tenant.db_schema}:${docKey}`;
     const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
-    const gzBuf = useL2
-      ? zlib.gzipSync(Buffer.from(JSON.stringify(fullMergedPayload), "utf8"), { level: 4 })
-      : undefined;
     docMemoryCache.set(cacheKey, {
       payload: fullMergedPayload,
-      gzBuf,
       rev,
       updatedAt,
       checkedAt: Date.now(),
     });
-    if (useL2 && gzBuf) {
-      await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf);
+    if (useL2) {
+      scheduleBackgroundTask(async () => {
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullMergedPayload), "utf8"), { level: 1 });
+        const curEntry = docMemoryCache.get(cacheKey);
+        if (curEntry && curEntry.rev === rev) {
+          curEntry.gzBuf = gzBuf;
+        }
+        await uploadGzipToStorageBounded(sb, tenant.db_schema, docKey, rev, gzBuf);
+      });
     }
   }
 
@@ -1032,18 +1094,21 @@ export async function upsertArcaComprobanteInDb(
       updatedAt,
     };
     const useL2 = isUsingPlatformStorage(tenant) && shouldUploadToStorageNow(cacheKey);
-    const gzBuf = useL2
-      ? zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 4 })
-      : undefined;
     docMemoryCache.set(cacheKey, {
       payload: mergedDoc,
-      gzBuf,
       rev,
       updatedAt,
       checkedAt: Date.now(),
     });
-    if (useL2 && gzBuf) {
-      await uploadGzipToStorageBounded(sb, tenant.db_schema, "arca_comprobantes_db", rev, gzBuf);
+    if (useL2) {
+      scheduleBackgroundTask(async () => {
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 1 });
+        const curEntry = docMemoryCache.get(cacheKey);
+        if (curEntry && curEntry.rev === rev) {
+          curEntry.gzBuf = gzBuf;
+        }
+        await uploadGzipToStorageBounded(sb, tenant.db_schema, "arca_comprobantes_db", rev, gzBuf);
+      });
     }
   } else {
     docMemoryCache.delete(cacheKey);

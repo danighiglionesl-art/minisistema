@@ -21,7 +21,7 @@ export function jsonResponseMaybeGzip(
   const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
 
   if (rawBuf.byteLength >= GZIP_THRESHOLD_BYTES && acceptEnc.includes("gzip")) {
-    const gz = zlib.gzipSync(rawBuf, { level: 4 });
+    const gz = zlib.gzipSync(rawBuf, { level: 1 });
     return new NextResponse(gz, {
       status,
       headers: {

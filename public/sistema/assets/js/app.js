@@ -6774,7 +6774,8 @@ async function loadClientesDatabase(forceReload = false) {
 
     let data = null;
     try {
-      const res = await fetch(`api/clientes.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
+      const freshParam = forceReload ? '&fresh=1' : '';
+      const res = await fetch(`api/clientes.php?action=all${freshParam}&_t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         data = await res.json();
       }
@@ -7212,8 +7213,20 @@ async function loadVentasDatabase(forceReload = false) {
 
     if (!data || !Array.isArray(data.dailyRecords)) return null;
 
+    if (STATE.ventasHistoryCache && data.historySeparated) {
+      if (Array.isArray(STATE.ventasHistoryCache.artMonthly) && (!Array.isArray(data.artMonthly) || data.artMonthly.length === 0)) {
+        data.artMonthly = STATE.ventasHistoryCache.artMonthly;
+      }
+      if (Array.isArray(STATE.ventasHistoryCache.artRecentDaily) && (!Array.isArray(data.artRecentDaily) || data.artRecentDaily.length === 0)) {
+        data.artRecentDaily = STATE.ventasHistoryCache.artRecentDaily;
+      }
+    }
+
     STATE.ventasDb = data;
     STATE.ventasLoaded = true;
+    if (forceReload) {
+      STATE.ventasHistoryLoaded = false;
+    }
     STATE.estDatasetCache = null;
 
     // 1. Actualizar números correlativos siguientes de cada Caja según el Servidor + Oliver Informática
@@ -7230,6 +7243,9 @@ async function loadVentasDatabase(forceReload = false) {
     // 2. Incorporar los comprobantes reales del turno abierto de cada Caja (sin perder ventas al cruzar las 00:00 hs y purgando comprobantes ya cerrados en el servidor)
     if (data.comprobantesPorCaja && typeof data.comprobantesPorCaja === 'object') {
       syncTurnosCajasFromServerMap(data.comprobantesPorCaja);
+      if (STATE.ventasHistoryCache?.archivedComprobantesPorCaja) {
+        mergeArchivedComprobantesIntoVentasDb(STATE.ventasHistoryCache.archivedComprobantesPorCaja);
+      }
     }
 
     if (data.efectivoInicialPorCaja && typeof data.efectivoInicialPorCaja === 'object') {
@@ -7336,6 +7352,95 @@ async function loadVentasDatabase(forceReload = false) {
 
   return STATE.ventasLoadingPromise;
 }
+
+function mergeArchivedComprobantesIntoVentasDb(archivedByCaja) {
+  if (!archivedByCaja || typeof archivedByCaja !== 'object') return;
+  if (!STATE.ventasDb || typeof STATE.ventasDb !== 'object') return;
+  if (!STATE.ventasDb.comprobantesPorCaja || typeof STATE.ventasDb.comprobantesPorCaja !== 'object') {
+    STATE.ventasDb.comprobantesPorCaja = {};
+  }
+  ['caja1', 'caja2', 'caja3', 'caja_central'].forEach((ck) => {
+    const archList = Array.isArray(archivedByCaja[ck]) ? archivedByCaja[ck] : [];
+    if (archList.length === 0) return;
+    const curList = Array.isArray(STATE.ventasDb.comprobantesPorCaja[ck])
+      ? STATE.ventasDb.comprobantesPorCaja[ck]
+      : [];
+    const seen = new Set();
+    const keyOf = (r) => {
+      if (!r || typeof r !== 'object') return '';
+      if (r.uid) return `uid:${r.uid}`;
+      if (r.numeroCompleto) {
+        return `num:${r.numeroCompleto}:${String(r.tipoBase || r.entryType || 'Factura').toLowerCase()}:${String(r.letra || 'B').toUpperCase()}:${r.fechaIso || ''}`;
+      }
+      return r.id ? `id:${r.id}` : '';
+    };
+    const merged = [];
+    for (const item of curList) {
+      const k = keyOf(item);
+      if (k) seen.add(k);
+      merged.push(item);
+    }
+    for (const item of archList) {
+      const k = keyOf(item);
+      if (k && seen.has(k)) continue;
+      if (k) seen.add(k);
+      merged.push(item);
+    }
+    STATE.ventasDb.comprobantesPorCaja[ck] = merged;
+  });
+}
+
+async function ensureVentasHistoryLoaded(forceReload = false) {
+  await loadVentasDatabase();
+  if (!STATE.ventasDb) return null;
+  if (
+    !forceReload &&
+    STATE.ventasHistoryLoaded &&
+    Array.isArray(STATE.ventasDb.artMonthly)
+  ) {
+    return STATE.ventasDb;
+  }
+  if (!STATE.ventasDb.historySeparated && Array.isArray(STATE.ventasDb.artMonthly) && STATE.ventasDb.artMonthly.length > 0 && !forceReload) {
+    STATE.ventasHistoryLoaded = true;
+    return STATE.ventasDb;
+  }
+  if (STATE.ventasHistoryLoadingPromise && !forceReload) {
+    return STATE.ventasHistoryLoadingPromise;
+  }
+  STATE.ventasHistoryLoadingPromise = (async () => {
+    try {
+      const res = await fetch(`api/ventas.php?action=history&_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const hist = await res.json();
+        if (hist && hist.ok && STATE.ventasDb) {
+          const artMonthly = Array.isArray(hist.artMonthly) ? hist.artMonthly : [];
+          const artRecentDaily = Array.isArray(hist.artRecentDaily) ? hist.artRecentDaily : [];
+          const archivedComprobantesPorCaja =
+            hist.archivedComprobantesPorCaja && typeof hist.archivedComprobantesPorCaja === 'object'
+              ? hist.archivedComprobantesPorCaja
+              : {};
+          STATE.ventasHistoryCache = {
+            artMonthly,
+            artRecentDaily,
+            archivedComprobantesPorCaja
+          };
+          STATE.ventasDb.artMonthly = artMonthly;
+          STATE.ventasDb.artRecentDaily = artRecentDaily;
+          mergeArchivedComprobantesIntoVentasDb(archivedComprobantesPorCaja);
+          STATE.ventasHistoryLoaded = true;
+          STATE.estDatasetCache = null;
+        }
+      }
+    } catch {}
+    return STATE.ventasDb;
+  })().finally(() => {
+    STATE.ventasHistoryLoadingPromise = null;
+  });
+  return STATE.ventasHistoryLoadingPromise;
+}
+window.ensureVentasHistoryLoaded = ensureVentasHistoryLoaded;
 
 function populateSelectOptions(selectEl, items, valueKey = null, labelKey = null, placeholder = null) {
   if (!selectEl) return;
@@ -15077,7 +15182,11 @@ function initApp() {
       targetId === 'sec-menu-proveedores' ||
       targetId === 'sec-proveedores'
     ) {
-      loadClientesDatabase().then(() => {
+      const forceFreshCtaCte =
+        targetId === 'sec-cuentas-corrientes' ||
+        targetId === 'sec-menu-detalle-ctacte' ||
+        targetId === 'sec-detalle-ctacte';
+      loadClientesDatabase(forceFreshCtaCte).then(() => {
         if (targetId === 'sec-cuentas-corrientes') {
           renderCuentasCorrientesSection();
         }
@@ -15237,7 +15346,7 @@ function initApp() {
       targetId === 'sec-est-art-generico'
     ) {
       mountEstSharedFilterBar(targetId);
-      Promise.all([loadCatalogDatabase(), loadClientesDatabase(), loadVentasDatabase()]).then(() => {
+      Promise.all([loadCatalogDatabase(), loadClientesDatabase(), ensureVentasHistoryLoaded()]).then(() => {
         populateEstSelectFilters();
         renderActiveEstSection(targetId);
       });
@@ -60424,6 +60533,7 @@ function initApp() {
 
     await Promise.all([
       loadVentasDatabase(),
+      ensureVentasHistoryLoaded(),
       loadClientesDatabase(),
       fetchArcaAdminStateFromServer()
     ]);
@@ -63428,12 +63538,25 @@ function initApp() {
       : [];
 
     const seenCompSigs = new Set();
+    const seenServerIds = new Set();
     const dedupedUnsorted = [];
     for (const m of rawMovsUnsorted) {
+      const mId = Number(m?.id) || 0;
+      const isPersistedServerId = mId > 0 && mId < 1_000_000_000_000;
       const compStr = String(m?.comprobante || '').trim().toUpperCase();
       const impVal = round2(Math.max(Number(m?.debe) || 0, Number(m?.haber) || 0, Number(m?.importe) || 0));
-      if (/\d{4}-\d{6,8}/.test(compStr) && impVal > 0.009) {
-        const sig = `${String(m?.origen || 'VENTA').toUpperCase()}|${Number(m?.dh) || 1}|${compStr}|${parseMovDateToIso(m?.fecha || m?.fechaIso || '')}|${impVal.toFixed(2)}`;
+      const sig =
+        /\d{4}-\d{6,8}/.test(compStr) && impVal > 0.009
+          ? `${String(m?.origen || 'VENTA').toUpperCase()}|${Number(m?.dh) || 1}|${compStr}|${parseMovDateToIso(m?.fecha || m?.fechaIso || '')}|${impVal.toFixed(2)}`
+          : '';
+      if (isPersistedServerId) {
+        if (seenServerIds.has(mId)) continue;
+        seenServerIds.add(mId);
+        if (sig) seenCompSigs.add(sig);
+        dedupedUnsorted.push(m);
+        continue;
+      }
+      if (sig) {
         if (seenCompSigs.has(sig)) continue;
         seenCompSigs.add(sig);
       }
@@ -69336,15 +69459,55 @@ function initApp() {
 
   function getNextGastoDevengadoNumber() {
     let maxNum = 0;
-    const gds = Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : [];
-    gds.forEach((g) => {
-      const m = String(g?.numero || '').match(/(\d+)$/);
+    const absorbGdNum = (rawStr) => {
+      const m = String(rawStr || '').match(/(\d+)$/);
       if (m) {
         const n = parseInt(m[1], 10);
         if (Number.isFinite(n) && n > maxNum) maxNum = n;
       }
-    });
+    };
+    const gds = Array.isArray(FONDOS_STATE.gastosDevengados) ? FONDOS_STATE.gastosDevengados : [];
+    gds.forEach((g) => absorbGdNum(g?.numero));
+    if (STATE && STATE.movimientosPorCliente && typeof STATE.movimientosPorCliente === 'object') {
+      Object.values(STATE.movimientosPorCliente).forEach((list) => {
+        if (!Array.isArray(list)) return;
+        list.forEach((mv) => {
+          if (!mv) return;
+          const compStr = String(mv.comprobante || mv.n || '').trim().toUpperCase();
+          const tipoStr = String(mv.tipoComp || mv.tcn || '').trim().toUpperCase();
+          if (String(mv.tca || '').toUpperCase() === 'GD' || /^GD\b/.test(compStr) || tipoStr.includes('GASTO DEVENGADO')) {
+            absorbGdNum(compStr);
+          }
+        });
+      });
+    }
     return `GD 0099-${String(maxNum + 1).padStart(8, '0')}`;
+  }
+
+  async function rollbackOrphanGastoDevengadoCtaCte(movId, clientId) {
+    const mid = Number(movId || 0);
+    const cid = Number(clientId || 0);
+    if (!(mid > 0) || !(cid > 0)) return;
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'annul_ctacte_movement', movId: mid, cId: cid })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok) {
+        if (data.client) {
+          const cli = (STATE.clientes || []).find((c) => Number(c.id) === cid);
+          if (cli) Object.assign(cli, normalizeClientRecord(data.client, STATE.clientesCatalogs));
+        }
+        if (Array.isArray(data.movimientos)) {
+          STATE.movimientosPorCliente[String(cid)] = data.movimientos.map(normalizeMovimientoRecord);
+        }
+        if (typeof updateClientesKpis === 'function') updateClientesKpis();
+        if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+        if (typeof renderDetalleCtaCteView === 'function') renderDetalleCtaCteView();
+      }
+    } catch {}
   }
 
   function computeGastoDevengadoStatus(g) {
@@ -69711,6 +69874,9 @@ function initApp() {
             tcaOverride: 'GD',
             autoCompensarDebe: autoCompensar
           });
+          if (!savedCtaMov || !savedCtaMov._persistedToServer) {
+            return;
+          }
           if (savedCtaMov) {
             montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
             const srvImps =
@@ -69762,6 +69928,10 @@ function initApp() {
 
         const srvRes = await saveFondosState(true);
         if (srvRes && srvRes.ok === false) {
+          FONDOS_STATE.gastosDevengados = FONDOS_STATE.gastosDevengados.filter((g) => g && g.id !== gdRecord.id);
+          if (savedCtaMov && savedCtaMov.id && matchedTercero) {
+            await rollbackOrphanGastoDevengadoCtaCte(savedCtaMov.id, matchedTercero.id);
+          }
           await showBrandAlertDialog(`Error al guardar el gasto devengado en el servidor: ${srvRes.error || 'Error de red'}`);
           return;
         }
@@ -70393,9 +70563,7 @@ function initApp() {
   window.initOrRefreshFondosDevengarGastosSection = function () {
     loadFondosLocalState();
     loadOpAsistenciaEmployeesOnce();
-    if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {
-      loadClientesDatabase();
-    }
+    loadClientesDatabase(true).then(() => renderDevengarGastosSectionView());
 
     const now = new Date();
     const curYear = now.getFullYear();
@@ -70589,6 +70757,9 @@ function initApp() {
               autoCompensarDebe: autoComp,
               strictImputaciones: Boolean(autoComp && DG_SEC_UI.manualCompSelection)
             });
+            if (!savedCtaMov || !savedCtaMov._persistedToServer) {
+              return;
+            }
             if (savedCtaMov) {
               montoCompensado = roundMoney(Math.min(monto, Math.max(0, Number(savedCtaMov.cancelado ?? savedCtaMov.canc ?? 0) || 0)));
               const srvImps =
@@ -70651,6 +70822,10 @@ function initApp() {
 
           const srvRes = await saveFondosState(true);
           if (srvRes && srvRes.ok === false) {
+            FONDOS_STATE.gastosDevengados = FONDOS_STATE.gastosDevengados.filter((g) => g && g.id !== gdRecord.id);
+            if (savedCtaMov && savedCtaMov.id && matchedTercero) {
+              await rollbackOrphanGastoDevengadoCtaCte(savedCtaMov.id, matchedTercero.id);
+            }
             await showBrandAlertDialog(`Error al guardar el gasto devengado en el servidor: ${srvRes.error || 'Error de red'}`);
             return;
           }

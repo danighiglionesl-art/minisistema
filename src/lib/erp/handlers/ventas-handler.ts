@@ -5,6 +5,7 @@ import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   appendPosEvent,
   getTenantDoc,
+  getTenantDocSubkey,
   listCatalogDeltas,
   listPendingPosEvents,
   listTenantUsersFromDb,
@@ -20,21 +21,138 @@ import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 
 type AnyObj = Record<string, any>;
 
-const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 200;
-const VENTAS_COMPACT_COOLDOWN_MS = 3 * 60_000;
+const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 80;
+const HOT_COMPROBANTES_RETENTION_DAYS = 10;
+const DAILY_STATS_RETENTION_DAYS = 120;
+const VENTAS_COMPACT_COOLDOWN_MS = 2 * 60_000;
 const lastVentasCompactAttemptAt = new Map<string, number>();
 const fullVentasGzipCache = new Map<
   string,
-  { rev: number; maxEvId: number; gzBuf: Buffer }
+  { rev: number; maxEvId: number; cutoffIso: string; gzBuf: Buffer }
+>();
+const historyVentasGzipCache = new Map<
+  string,
+  { ventasRev: number; statsRev: number; archiveRev: number; maxEvId: number; gzBuf: Buffer }
 >();
 const inFlightVentasCompactions = new Map<
   string,
   Promise<{ rev: number; compactedPosEvents: number }>
 >();
 
+function getCutoffIsoDaysAgo(days: number): string {
+  const dt = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  return dt.toISOString().slice(0, 10);
+}
+
+function getComprobanteDedupKey(r: AnyObj): string {
+  const uid = String(r?.uid || "").trim();
+  if (uid) return `uid:${uid}`;
+  const id = String(r?.id || "").trim();
+  const num = String(r?.numeroCompleto || "").trim();
+  const tipo = String(r?.tipoBase || r?.entryType || "Factura").trim().toLowerCase();
+  const letra = String(r?.letra || "B").trim().toUpperCase();
+  const fecha = String(r?.fechaIso || "").trim();
+  if (num) return `num:${num}:${tipo}:${letra}:${fecha}`;
+  if (id) return `id:${id}`;
+  return "";
+}
+
+function isHotComprobante(comp: AnyObj, cutoffIso: string): boolean {
+  if (!comp || typeof comp !== "object") return false;
+  if (!comp.cerradoEnTurno) return true;
+  if (String(comp.entryType || "").trim().toLowerCase() === "retiro") return true;
+  const fIso = String(comp.fechaIso || "").trim();
+  if (!fIso || fIso >= cutoffIso) return true;
+  return false;
+}
+
+function buildBootVentasSlice(db: AnyObj, cutoffIso: string): AnyObj {
+  const srcComps =
+    db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object"
+      ? db.comprobantesPorCaja
+      : {};
+  const slimComps: Record<string, AnyObj[]> = {
+    caja1: [],
+    caja2: [],
+    caja3: [],
+    caja_central: [],
+  };
+  for (const cKey of ALL_CAJA_IDS) {
+    const arr = Array.isArray(srcComps[cKey]) ? srcComps[cKey] : [];
+    slimComps[cKey] = arr.filter((c: AnyObj) => isHotComprobante(c, cutoffIso));
+  }
+  return {
+    ...db,
+    comprobantesPorCaja: slimComps,
+    artMonthly: [],
+    artRecentDaily: [],
+    historySeparated: true,
+    hotCutoffIso: cutoffIso,
+  };
+}
+
+function mergeArtStatsIntoMaps(
+  monthlyList: AnyObj[],
+  dailyList: AnyObj[],
+  minDailyIso?: string
+): { artMonthly: AnyObj[]; artRecentDaily: AnyObj[] } {
+  const monthlyMap = new Map<string, AnyObj>();
+  for (const m of monthlyList) {
+    if (!m || !m.ym || !m.a) continue;
+    const pv = String(m.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+    const artId = Number(m.a);
+    const key = `${m.ym}|${pv}|${artId}`;
+    const ex = monthlyMap.get(key);
+    if (ex) {
+      ex.q = round3(Number(ex.q || 0) + Number(m.q || 0));
+      ex.v = round2(Number(ex.v || 0) + Number(m.v || 0));
+      ex.c = round2(Number(ex.c || 0) + Number(m.c || 0));
+    } else {
+      monthlyMap.set(key, {
+        ym: String(m.ym),
+        pv,
+        a: artId,
+        q: round3(m.q || 0),
+        v: round2(m.v || 0),
+        c: round2(m.c || 0),
+      });
+    }
+  }
+
+  const dailyMap = new Map<string, AnyObj>();
+  for (const d of dailyList) {
+    if (!d || !d.a) continue;
+    const f = String(d.f || d.d || "").trim();
+    if (!f || (minDailyIso && f < minDailyIso)) continue;
+    const pv = String(d.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+    const artId = Number(d.a);
+    const key = `${f}|${pv}|${artId}`;
+    const ex = dailyMap.get(key);
+    if (ex) {
+      ex.q = round3(Number(ex.q || 0) + Number(d.q || 0));
+      ex.v = round2(Number(ex.v || 0) + Number(d.v || 0));
+      ex.c = round2(Number(ex.c || 0) + Number(d.c || 0));
+    } else {
+      dailyMap.set(key, {
+        f,
+        pv,
+        a: artId,
+        q: round3(d.q || 0),
+        v: round2(d.v || 0),
+        c: round2(d.c || 0),
+      });
+    }
+  }
+
+  return {
+    artMonthly: Array.from(monthlyMap.values()),
+    artRecentDaily: Array.from(dailyMap.values()),
+  };
+}
+
 async function compactMergedVentasSnapshot(
   tenant: ErpTenantRecord,
-  mergedDb: AnyObj,
+  _mergedDb: AnyObj,
   maxPendingEvId: number,
   actor = "system",
   action = "auto_compact_pos_events"
@@ -57,16 +175,132 @@ async function compactMergedVentasSnapshot(
     if (!claimed) {
       return { rev: 0, compactedPosEvents: 0 };
     }
+    const seedFallback = buildCleanTenantSeed({ businessName: tenant.business_name }).docs
+      .ventas_db as AnyObj;
+    const [freshVentas, statsDoc, archiveDoc, freshEvents] = await Promise.all([
+      getTenantDoc<AnyObj>(tenant, "ventas_db", seedFallback, { bypassTrustWindow: true }),
+      getTenantDoc<AnyObj>(
+        tenant,
+        "ventas_stats_db",
+        { artMonthly: [], artRecentDaily: [] },
+        { bypassTrustWindow: true }
+      ),
+      getTenantDoc<AnyObj>(
+        tenant,
+        "ventas_archive_db",
+        { comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] } },
+        { bypassTrustWindow: true }
+      ),
+      listPendingPosEvents(tenant, "ventas"),
+    ]);
+
+    const eventsToCompact = freshEvents.filter((ev) => Number(ev.id || 0) <= maxPendingEvId);
+    const combinedBase: AnyObj = {
+      ...freshVentas.payload,
+      artMonthly: [
+        ...(Array.isArray(statsDoc.payload?.artMonthly) ? statsDoc.payload.artMonthly : []),
+        ...(Array.isArray(freshVentas.payload?.artMonthly) ? freshVentas.payload.artMonthly : []),
+      ],
+      artRecentDaily: [
+        ...(Array.isArray(statsDoc.payload?.artRecentDaily) ? statsDoc.payload.artRecentDaily : []),
+        ...(Array.isArray(freshVentas.payload?.artRecentDaily) ? freshVentas.payload.artRecentDaily : []),
+      ],
+    };
+    const mergedFull = applyPendingVentasEvents(combinedBase, eventsToCompact, {
+      skipArtStats: false,
+    });
+
+    const minDailyIso = getCutoffIsoDaysAgo(DAILY_STATS_RETENTION_DAYS);
+    const nextStats = mergeArtStatsIntoMaps(
+      mergedFull.artMonthly || [],
+      mergedFull.artRecentDaily || [],
+      minDailyIso
+    );
+
+    const cutoffIso = getCutoffIsoDaysAgo(HOT_COMPROBANTES_RETENTION_DAYS);
+    const hotComps: Record<string, AnyObj[]> = {
+      caja1: [],
+      caja2: [],
+      caja3: [],
+      caja_central: [],
+    };
+    const archCompsSrc =
+      archiveDoc.payload?.comprobantesPorCaja &&
+      typeof archiveDoc.payload.comprobantesPorCaja === "object"
+        ? archiveDoc.payload.comprobantesPorCaja
+        : {};
+    const nextArchiveComps: Record<string, AnyObj[]> = {
+      caja1: [],
+      caja2: [],
+      caja3: [],
+      caja_central: [],
+    };
+
+    for (const cKey of ALL_CAJA_IDS) {
+      const existingArch = Array.isArray(archCompsSrc[cKey]) ? archCompsSrc[cKey] : [];
+      const archMap = new Map<string, AnyObj>();
+      const archNoKey: AnyObj[] = [];
+      for (const item of existingArch) {
+        if (!item || typeof item !== "object") continue;
+        const k = getComprobanteDedupKey(item);
+        if (k) archMap.set(k, item);
+        else archNoKey.push(item);
+      }
+
+      const curList = Array.isArray(mergedFull.comprobantesPorCaja?.[cKey])
+        ? mergedFull.comprobantesPorCaja[cKey]
+        : [];
+      for (const comp of curList) {
+        if (!comp || typeof comp !== "object") continue;
+        if (isHotComprobante(comp, cutoffIso)) {
+          hotComps[cKey].push(comp);
+        } else {
+          const k = getComprobanteDedupKey(comp);
+          if (k) archMap.set(k, comp);
+          else archNoKey.push(comp);
+        }
+      }
+      nextArchiveComps[cKey] = [...Array.from(archMap.values()), ...archNoKey];
+    }
+
     const nowIso = new Date().toISOString();
-    const consolidatedDoc: AnyObj = {
-      ...mergedDb,
-      updatedAt: mergedDb.updatedAt || nowIso,
-      todayIso: mergedDb.todayIso || nowIso.slice(0, 10),
+    await Promise.all([
+      putTenantDoc(
+        tenant,
+        "ventas_stats_db",
+        {
+          updatedAt: nowIso,
+          artMonthly: nextStats.artMonthly,
+          artRecentDaily: nextStats.artRecentDaily,
+        },
+        actor,
+        action
+      ),
+      putTenantDoc(
+        tenant,
+        "ventas_archive_db",
+        {
+          updatedAt: nowIso,
+          comprobantesPorCaja: nextArchiveComps,
+        },
+        actor,
+        action
+      ),
+    ]);
+
+    const consolidatedHotDoc: AnyObj = {
+      ...mergedFull,
+      comprobantesPorCaja: hotComps,
+      artMonthly: [],
+      artRecentDaily: [],
+      historySeparated: true,
+      updatedAt: nowIso,
+      todayIso: nowIso.slice(0, 10),
     };
     const saved = await putTenantDoc(
       tenant,
       "ventas_db",
-      consolidatedDoc,
+      consolidatedHotDoc,
       actor,
       action
     );
@@ -76,6 +310,7 @@ async function compactMergedVentasSnapshot(
       "ventas"
     );
     fullVentasGzipCache.delete(key);
+    historyVentasGzipCache.delete(key);
     return { rev: saved.rev, compactedPosEvents };
   })();
 
@@ -111,9 +346,11 @@ function resolveValidCajaId(rawCajaId: unknown, rawPv?: unknown): string {
 
 function applyPendingVentasEvents(
   rawDb: AnyObj,
-  events: ErpPosEventRecord[]
+  events: ErpPosEventRecord[],
+  options?: { skipArtStats?: boolean }
 ): AnyObj {
   if (!events.length) return rawDb;
+  const skipArtStats = Boolean(options?.skipArtStats);
 
   const baseComp =
     rawDb.comprobantesPorCaja && typeof rawDb.comprobantesPorCaja === "object"
@@ -141,11 +378,15 @@ function applyPendingVentasEvents(
     dailyRecords: Array.isArray(rawDb.dailyRecords)
       ? [...rawDb.dailyRecords]
       : [],
-    artRecentDaily: Array.isArray(rawDb.artRecentDaily)
-      ? [...rawDb.artRecentDaily]
+    artRecentDaily: skipArtStats
+      ? Array.isArray(rawDb.artRecentDaily)
+        ? rawDb.artRecentDaily
+        : []
       : [],
-    artMonthly: Array.isArray(rawDb.artMonthly)
-      ? rawDb.artMonthly.map((m: AnyObj) => (m && typeof m === "object" ? { ...m } : m))
+    artMonthly: skipArtStats
+      ? Array.isArray(rawDb.artMonthly)
+        ? rawDb.artMonthly
+        : []
       : [],
     cierresCajaCentral: Array.isArray(rawDb.cierresCajaCentral)
       ? [...rawDb.cierresCajaCentral]
@@ -161,6 +402,84 @@ function applyPendingVentasEvents(
       caja3: round2(rawDb.efectivoInicialPorCaja?.caja3 || 0),
     },
   };
+
+  // Índices O(1) para evitar escaneos lineales O(N²) sobre decenas de miles de registros
+  const compSeenByCaja: Record<string, Set<string>> = {
+    caja1: new Set(),
+    caja2: new Set(),
+    caja3: new Set(),
+    caja_central: new Set(),
+  };
+  for (const cKey of ALL_CAJA_IDS) {
+    for (const r of db.comprobantesPorCaja[cKey]) {
+      if (!r || typeof r !== "object") continue;
+      const uid = String(r.uid || "").trim();
+      if (uid) compSeenByCaja[cKey].add(`uid:${uid}`);
+      const id = String(r.id || "").trim();
+      if (id) compSeenByCaja[cKey].add(`id:${id}`);
+      const num = String(r.numeroCompleto || "").trim();
+      const fIso = String(r.fechaIso || "").trim();
+      if (num && fIso) {
+        const tBase = String(r.tipoBase || "Factura").trim().toLowerCase();
+        const letNorm = String(r.letra || "B").trim().toUpperCase();
+        compSeenByCaja[cKey].add(`sale:${num}:${tBase}:${letNorm}:${fIso}`);
+        compSeenByCaja[cKey].add(`mov:${num}:${String(r.entryType || "")}:${fIso}`);
+      }
+    }
+  }
+
+  const monthlyMap = new Map<string, AnyObj>();
+  const dailyMap = new Map<string, AnyObj>();
+  if (!skipArtStats) {
+    if (Array.isArray(rawDb.artMonthly)) {
+      for (const m of rawDb.artMonthly) {
+        if (!m || typeof m !== "object" || !m.ym || !m.a) continue;
+        const pv = String(m.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+        const artId = Number(m.a);
+        const k = `${m.ym}|${pv}|${artId}`;
+        const ex = monthlyMap.get(k);
+        if (ex) {
+          ex.q = round3(Number(ex.q || 0) + Number(m.q || 0));
+          ex.v = round2(Number(ex.v || 0) + Number(m.v || 0));
+          ex.c = round2(Number(ex.c || 0) + Number(m.c || 0));
+        } else {
+          monthlyMap.set(k, {
+            ym: String(m.ym),
+            pv,
+            a: artId,
+            q: round3(m.q || 0),
+            v: round2(m.v || 0),
+            c: round2(m.c || 0),
+          });
+        }
+      }
+    }
+    if (Array.isArray(rawDb.artRecentDaily)) {
+      for (const d of rawDb.artRecentDaily) {
+        if (!d || typeof d !== "object" || !d.a) continue;
+        const f = String(d.f || d.d || "").trim();
+        if (!f) continue;
+        const pv = String(d.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+        const artId = Number(d.a);
+        const k = `${f}|${pv}|${artId}`;
+        const ex = dailyMap.get(k);
+        if (ex) {
+          ex.q = round3(Number(ex.q || 0) + Number(d.q || 0));
+          ex.v = round2(Number(ex.v || 0) + Number(d.v || 0));
+          ex.c = round2(Number(ex.c || 0) + Number(d.c || 0));
+        } else {
+          dailyMap.set(k, {
+            f,
+            pv,
+            a: artId,
+            q: round3(d.q || 0),
+            v: round2(d.v || 0),
+            c: round2(d.c || 0),
+          });
+        }
+      }
+    }
+  }
 
   for (const ev of events) {
     const p = ev.payload && typeof ev.payload === "object" ? ev.payload : {};
@@ -184,18 +503,18 @@ function applyPendingVentasEvents(
       const letra = String(saleRecord.letra || "B").trim().toUpperCase();
       const fechaIso = String(saleRecord.fechaIso || "");
 
-      const alreadyInComps = db.comprobantesPorCaja[cajaId].some((r: AnyObj) => {
-        if (!r || typeof r !== "object") return false;
-        if (incomingUid && String(r.uid || "").trim() === incomingUid) return true;
-        return (
-          String(r.numeroCompleto || "") === numeroCompleto &&
-          String(r.tipoBase || "Factura").trim().toLowerCase() === tipoBase &&
-          String(r.letra || "B").trim().toUpperCase() === letra &&
-          String(r.fechaIso || "") === fechaIso
-        );
-      });
+      const seenSet = compSeenByCaja[cajaId] || (compSeenByCaja[cajaId] = new Set());
+      const saleTupleKey =
+        numeroCompleto && fechaIso
+          ? `sale:${numeroCompleto}:${tipoBase}:${letra}:${fechaIso}`
+          : "";
+      const alreadyInComps =
+        (incomingUid && seenSet.has(`uid:${incomingUid}`)) ||
+        (saleTupleKey !== "" && seenSet.has(saleTupleKey));
 
       if (!alreadyInComps) {
+        if (incomingUid) seenSet.add(`uid:${incomingUid}`);
+        if (saleTupleKey) seenSet.add(saleTupleKey);
         db.comprobantesPorCaja[cajaId].unshift(saleRecord);
         if (corrKey) {
           db.lastEmitidosDetalle[corrKey] = saleRecord;
@@ -208,40 +527,49 @@ function applyPendingVentasEvents(
           db.dailyRecords.push(p.dailyRecord);
         }
 
-        // Estadísticas por artículo: aplicar solo si el comprobante aún no fue compactado en ventas_db
-        if (Array.isArray(p.artDeltas)) {
+        // Estadísticas por artículo: O(1) con Map cuando se solicitan
+        if (!skipArtStats && Array.isArray(p.artDeltas)) {
           for (const ad of p.artDeltas) {
             if (!ad || !ad.a) continue;
             const artId = Number(ad.a);
             const ym = String(ad.ym || "");
             const adPv = String(ad.pv || saleRecord.pv || "0002").replace(/\D/g, "").padStart(4, "0");
-            const mRow = db.artMonthly.find(
-              (m: AnyObj) => m && m.ym === ym && String(m.pv || "") === adPv && Number(m.a) === artId
-            );
-            if (mRow) {
-              mRow.q = round3(Number(mRow.q || 0) + Number(ad.q || 0));
-              mRow.v = round2(Number(mRow.v || 0) + Number(ad.v || 0));
-              mRow.c = round2(Number(mRow.c || 0) + Number(ad.c || 0));
-            } else if (ym) {
-              db.artMonthly.push({
-                ym,
-                pv: adPv,
-                a: artId,
-                q: round3(Number(ad.q || 0)),
-                v: round2(Number(ad.v || 0)),
-                c: round2(Number(ad.c || 0)),
-              });
+            if (ym) {
+              const mKey = `${ym}|${adPv}|${artId}`;
+              const mRow = monthlyMap.get(mKey);
+              if (mRow) {
+                mRow.q = round3(Number(mRow.q || 0) + Number(ad.q || 0));
+                mRow.v = round2(Number(mRow.v || 0) + Number(ad.v || 0));
+                mRow.c = round2(Number(mRow.c || 0) + Number(ad.c || 0));
+              } else {
+                monthlyMap.set(mKey, {
+                  ym,
+                  pv: adPv,
+                  a: artId,
+                  q: round3(Number(ad.q || 0)),
+                  v: round2(Number(ad.v || 0)),
+                  c: round2(Number(ad.c || 0)),
+                });
+              }
             }
             const adFecha = String(ad.f || ad.d || "");
             if (adFecha) {
-              db.artRecentDaily.push({
-                f: adFecha,
-                pv: adPv,
-                a: artId,
-                q: round3(Number(ad.q || 0)),
-                v: round2(Number(ad.v || 0)),
-                c: round2(Number(ad.c || 0)),
-              });
+              const dKey = `${adFecha}|${adPv}|${artId}`;
+              const dRow = dailyMap.get(dKey);
+              if (dRow) {
+                dRow.q = round3(Number(dRow.q || 0) + Number(ad.q || 0));
+                dRow.v = round2(Number(dRow.v || 0) + Number(ad.v || 0));
+                dRow.c = round2(Number(dRow.c || 0) + Number(ad.c || 0));
+              } else {
+                dailyMap.set(dKey, {
+                  f: adFecha,
+                  pv: adPv,
+                  a: artId,
+                  q: round3(Number(ad.q || 0)),
+                  v: round2(Number(ad.v || 0)),
+                  c: round2(Number(ad.c || 0)),
+                });
+              }
             }
           }
         }
@@ -276,26 +604,22 @@ function applyPendingVentasEvents(
         }
       }
       const movUid = String(mov.uid || "").trim();
+      const movIdStr = mov.id ? String(mov.id).trim() : "";
       const movNum = String(mov.numeroCompleto || "").trim();
       const movFechaIso = String(mov.fechaIso || "").trim();
-      const already = db.comprobantesPorCaja[cajaId].some((r: AnyObj) => {
-        if (!r || typeof r !== "object") return false;
-        if (movUid && String(r.uid || "").trim() === movUid) return true;
-        if (mov.id && String(r.id || "") === String(mov.id)) return true;
-        if (
-          !movUid &&
-          !mov.id &&
-          movNum &&
-          movFechaIso &&
-          String(r.numeroCompleto || "") === movNum &&
-          String(r.entryType || "") === String(mov.entryType || "") &&
-          String(r.fechaIso || "") === movFechaIso
-        ) {
-          return true;
-        }
-        return false;
-      });
+      const seenMovSet = compSeenByCaja[cajaId] || (compSeenByCaja[cajaId] = new Set());
+      const movTupleKey =
+        !movUid && !movIdStr && movNum && movFechaIso
+          ? `mov:${movNum}:${String(mov.entryType || "")}:${movFechaIso}`
+          : "";
+      const already =
+        (movUid && seenMovSet.has(`uid:${movUid}`)) ||
+        (movIdStr && seenMovSet.has(`id:${movIdStr}`)) ||
+        (movTupleKey !== "" && seenMovSet.has(movTupleKey));
       if (!already) {
+        if (movUid) seenMovSet.add(`uid:${movUid}`);
+        if (movIdStr) seenMovSet.add(`id:${movIdStr}`);
+        if (movTupleKey) seenMovSet.add(movTupleKey);
         db.comprobantesPorCaja[cajaId].unshift(mov);
       }
     } else if (ev.event_type === "annul_caja_movement") {
@@ -446,6 +770,11 @@ function applyPendingVentasEvents(
     }
   }
 
+  if (!skipArtStats) {
+    db.artMonthly = Array.from(monthlyMap.values());
+    db.artRecentDaily = Array.from(dailyMap.values());
+  }
+
   return db;
 }
 
@@ -461,15 +790,139 @@ export async function handleErpVentas(
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
 
     if (getAction === "fondos") {
-      const docRes = await getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
-        bypassTrustWindow: true,
-      });
+      const subRes = await getTenantDocSubkey<AnyObj | null>(
+        tenant,
+        "ventas_db",
+        "fondosDb",
+        null
+      );
       return jsonResponseMaybeGzip(req, {
         ok: true,
-        rev: docRes.rev,
-        updatedAt: docRes.updatedAt,
-        fondosDb: docRes.payload?.fondosDb || null,
+        rev: subRes.rev,
+        updatedAt: subRes.updatedAt,
+        fondosDb: subRes.value || null,
       });
+    }
+
+    if (getAction === "history") {
+      const [ventasRes, statsRes, archiveRes, pendingEvents] = await Promise.all([
+        getTenantDoc<AnyObj>(tenant, "ventas_db", fallback),
+        getTenantDoc<AnyObj>(tenant, "ventas_stats_db", {
+          artMonthly: [],
+          artRecentDaily: [],
+        }),
+        getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
+          comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
+        }),
+        listPendingPosEvents(tenant, "ventas"),
+      ]);
+      const maxPendingEvId = pendingEvents.reduce(
+        (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+        0
+      );
+
+      if (acceptEnc.includes("gzip")) {
+        const cachedHist = historyVentasGzipCache.get(tenant.db_schema);
+        if (
+          cachedHist &&
+          cachedHist.ventasRev === ventasRes.rev &&
+          cachedHist.statsRev === statsRes.rev &&
+          cachedHist.archiveRev === archiveRes.rev &&
+          cachedHist.maxEvId === maxPendingEvId
+        ) {
+          return new NextResponse(new Uint8Array(cachedHist.gzBuf), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Content-Encoding": "gzip",
+              "Content-Length": String(cachedHist.gzBuf.byteLength),
+              Vary: "Accept-Encoding",
+              "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+          });
+        }
+      }
+
+      const combinedForStats: AnyObj = {
+        ...ventasRes.payload,
+        artMonthly: [
+          ...(Array.isArray(statsRes.payload?.artMonthly) ? statsRes.payload.artMonthly : []),
+          ...(Array.isArray(ventasRes.payload?.artMonthly) ? ventasRes.payload.artMonthly : []),
+        ],
+        artRecentDaily: [
+          ...(Array.isArray(statsRes.payload?.artRecentDaily)
+            ? statsRes.payload.artRecentDaily
+            : []),
+          ...(Array.isArray(ventasRes.payload?.artRecentDaily)
+            ? ventasRes.payload.artRecentDaily
+            : []),
+        ],
+      };
+      const mergedWithEvents = applyPendingVentasEvents(combinedForStats, pendingEvents, {
+        skipArtStats: false,
+      });
+
+      const archSrc =
+        archiveRes.payload?.comprobantesPorCaja &&
+        typeof archiveRes.payload.comprobantesPorCaja === "object"
+          ? archiveRes.payload.comprobantesPorCaja
+          : {};
+      const mergedArchiveComps: Record<string, AnyObj[]> = {
+        caja1: [],
+        caja2: [],
+        caja3: [],
+        caja_central: [],
+      };
+      const cutoffIso = getCutoffIsoDaysAgo(HOT_COMPROBANTES_RETENTION_DAYS);
+      for (const cKey of ALL_CAJA_IDS) {
+        const seen = new Set<string>();
+        const list: AnyObj[] = [];
+        const addList = (arr: unknown, onlyCold: boolean) => {
+          if (!Array.isArray(arr)) return;
+          for (const item of arr) {
+            if (!item || typeof item !== "object") continue;
+            if (onlyCold && isHotComprobante(item, cutoffIso)) continue;
+            const k = getComprobanteDedupKey(item);
+            if (k && seen.has(k)) continue;
+            if (k) seen.add(k);
+            list.push(item);
+          }
+        };
+        addList(mergedWithEvents.comprobantesPorCaja?.[cKey], true);
+        addList(archSrc[cKey], false);
+        mergedArchiveComps[cKey] = list;
+      }
+
+      const historyPayload = {
+        ok: true,
+        artMonthly: mergedWithEvents.artMonthly || [],
+        artRecentDaily: mergedWithEvents.artRecentDaily || [],
+        archivedComprobantesPorCaja: mergedArchiveComps,
+      };
+
+      if (acceptEnc.includes("gzip")) {
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(historyPayload), "utf8"), {
+          level: 1,
+        });
+        historyVentasGzipCache.set(tenant.db_schema, {
+          ventasRev: ventasRes.rev,
+          statsRev: statsRes.rev,
+          archiveRev: archiveRes.rev,
+          maxEvId: maxPendingEvId,
+          gzBuf,
+        });
+        return new NextResponse(new Uint8Array(gzBuf), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Encoding": "gzip",
+            "Content-Length": String(gzBuf.byteLength),
+            Vary: "Accept-Encoding",
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
+      return jsonResponseMaybeGzip(req, historyPayload);
     }
 
     const [docRes, pendingEvents] = await Promise.all([
@@ -482,6 +935,7 @@ export async function handleErpVentas(
       (mx, ev) => Math.max(mx, Number(ev.id || 0)),
       0
     );
+    const bootCutoffIso = getCutoffIsoDaysAgo(HOT_COMPROBANTES_RETENTION_DAYS);
 
     if (!getAction && acceptEnc.includes("gzip")) {
       const cachedGz = fullVentasGzipCache.get(tenant.db_schema);
@@ -489,6 +943,7 @@ export async function handleErpVentas(
         cachedGz &&
         cachedGz.rev === docRes.rev &&
         cachedGz.maxEvId === maxPendingEvId &&
+        cachedGz.cutoffIso === bootCutoffIso &&
         pendingEvents.length < AUTO_COMPACT_VENTAS_POS_THRESHOLD
       ) {
         return new NextResponse(new Uint8Array(cachedGz.gzBuf), {
@@ -504,7 +959,49 @@ export async function handleErpVentas(
       }
     }
 
-    const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
+    const db = applyPendingVentasEvents(docRes.payload, pendingEvents, {
+      skipArtStats: getAction !== "full",
+    });
+
+    if (getAction === "comprobantes") {
+      const desdeIso = (req.nextUrl.searchParams.get("desde") || "").trim();
+      const hastaIso = (req.nextUrl.searchParams.get("hasta") || "").trim();
+      let archiveComps: Record<string, AnyObj[]> = {};
+      if (!desdeIso || desdeIso < bootCutoffIso) {
+        const archiveRes = await getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
+          comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
+        });
+        if (
+          archiveRes.payload?.comprobantesPorCaja &&
+          typeof archiveRes.payload.comprobantesPorCaja === "object"
+        ) {
+          archiveComps = archiveRes.payload.comprobantesPorCaja;
+        }
+      }
+      const seenKeys = new Set<string>();
+      const list: AnyObj[] = [];
+      for (const cKey of ALL_CAJA_IDS) {
+        const hotArr = Array.isArray(db.comprobantesPorCaja?.[cKey])
+          ? db.comprobantesPorCaja[cKey]
+          : [];
+        const coldArr = Array.isArray(archiveComps[cKey]) ? archiveComps[cKey] : [];
+        for (const item of [...hotArr, ...coldArr]) {
+          if (!item || typeof item !== "object") continue;
+          const fIso = String(item.fechaIso || "").trim();
+          if (desdeIso && fIso && fIso < desdeIso) continue;
+          if (hastaIso && fIso && fIso > hastaIso) continue;
+          const dk = getComprobanteDedupKey(item);
+          if (dk && seenKeys.has(dk)) continue;
+          if (dk) seenKeys.add(dk);
+          list.push(item.cajaId ? item : { ...item, cajaId: cKey });
+        }
+      }
+      return jsonResponseMaybeGzip(req, {
+        ok: true,
+        comprobantes: list,
+        nextCorrelativos: db.nextCorrelativos || {},
+      });
+    }
     const compactedRev = 0;
     if (
       maxPendingEvId > 0 &&
@@ -713,14 +1210,17 @@ export async function handleErpVentas(
       });
     }
 
+    const responseDb = !getAction ? buildBootVentasSlice(db, bootCutoffIso) : db;
+
     if (!getAction && acceptEnc.includes("gzip")) {
-      const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(db), "utf8"), {
-        level: 4,
+      const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(responseDb), "utf8"), {
+        level: 1,
       });
       if (!compactedRev) {
         fullVentasGzipCache.set(tenant.db_schema, {
           rev: docRes.rev,
           maxEvId: maxPendingEvId,
+          cutoffIso: bootCutoffIso,
           gzBuf,
         });
       }
@@ -736,11 +1236,12 @@ export async function handleErpVentas(
       });
     }
 
-    return jsonResponseMaybeGzip(req, db);
+    return jsonResponseMaybeGzip(req, responseDb);
   }
 
   if (req.method === "POST") {
     fullVentasGzipCache.delete(tenant.db_schema);
+    historyVentasGzipCache.delete(tenant.db_schema);
     const payload = ((await req.json().catch(() => null)) || null) as AnyObj | null;
     if (!payload || typeof payload !== "object") {
       return NextResponse.json(
@@ -754,13 +1255,24 @@ export async function handleErpVentas(
       payload.usuario || payload.actor || req.headers.get("x-erp-user") || "sistema"
     );
 
+    const isAppendOnlyPosEventAction =
+      action === "record_pos_sale" ||
+      action === "record_caja_movement" ||
+      action === "record_caja_retiro" ||
+      action === "record_caja_recibo" ||
+      action === "annul_caja_movement" ||
+      action === "delete_caja_recibo" ||
+      action === "update_comprobante_medio_pago";
+
     const [docRes, pendingEvents] = await Promise.all([
       getTenantDoc<AnyObj>(tenant, "ventas_db", fallback, {
-        bypassTrustWindow: true,
+        bypassTrustWindow: !isAppendOnlyPosEventAction,
       }),
       listPendingPosEvents(tenant, "ventas"),
     ]);
-    const db = applyPendingVentasEvents(docRes.payload, pendingEvents);
+    const db = applyPendingVentasEvents(docRes.payload, pendingEvents, {
+      skipArtStats: true,
+    });
     const maxPendingEvId = pendingEvents.reduce(
       (mx, ev) => Math.max(mx, Number(ev.id || 0)),
       0
@@ -943,22 +1455,26 @@ export async function handleErpVentas(
         );
         const currentSaleDeltaByArt = new Map<number, number>();
         if (Array.isArray(catDb.articulos)) {
+          const artByIdMap = new Map<number, AnyObj>();
+          const artByCodeMap = new Map<string, AnyObj>();
+          for (const a of catDb.articulos) {
+            if (!a) continue;
+            const aid = Number(a.id || 0);
+            if (aid > 0) artByIdMap.set(aid, a);
+            const ac = String(a.c || "").trim().toUpperCase();
+            if (ac) artByCodeMap.set(ac, a);
+          }
           const ym = fechaIso.slice(0, 7);
           for (const it of items) {
             if (it.isService || it.itemType === "service") continue;
             let artId = Number(it.artId || it.id || 0);
             const qty = Number(it.cantidad || it.qty || 0);
             if (!qty || artId === 4407) continue;
-            let art =
-              artId > 0
-                ? catDb.articulos.find((a: AnyObj) => Number(a.id) === artId)
-                : null;
+            let art = artId > 0 ? artByIdMap.get(artId) || null : null;
             if (!art) {
               const codeLook = String(it.c || it.codigo || "").trim().toUpperCase();
               if (codeLook) {
-                art = catDb.articulos.find(
-                  (a: AnyObj) => String(a?.c || "").trim().toUpperCase() === codeLook
-                );
+                art = artByCodeMap.get(codeLook) || null;
                 if (art) artId = Number(art.id || 0);
               }
             }
