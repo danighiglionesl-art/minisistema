@@ -82777,6 +82777,45 @@ function initApp() {
       if (searchWrap) searchWrap.hidden = true;
       if (selBox) selBox.hidden = false;
 
+      // Cuando se elige un proveedor de forma interactiva (nueva carga), limpiar por completo cualquier dato anterior
+      if (focusNext) {
+        FCR_STATE.editingMov = null;
+        FCR_STATE.activeDraftId = null;
+        FCR_STATE.activeDraftSavedAtLabel = '';
+        FCR_STATE.invoiceArticles = [];
+
+        const fechaInpClean = document.getElementById('fcr-fecha');
+        const nroInpClean = document.getElementById('fcr-nro-factura');
+        const impInpClean = document.getElementById('fcr-importe-total');
+        const obsInpClean = document.getElementById('fcr-obs');
+        const addArtSearchClean = document.getElementById('fcr-add-art-search');
+        const addArtDropClean = document.getElementById('fcr-add-art-dropdown');
+        const submitBtnClean = document.getElementById('btn-fcr-submit');
+        const resetBtnClean = document.getElementById('btn-fcr-reset');
+
+        if (fechaInpClean) fechaInpClean.value = getLocalTodayIso();
+        if (nroInpClean) {
+          nroInpClean.disabled = false;
+          nroInpClean.value = '';
+          nroInpClean.dataset.prevConValue = '';
+        }
+        if (impInpClean) impInpClean.value = '';
+        if (obsInpClean) obsInpClean.value = '';
+        if (addArtSearchClean) addArtSearchClean.value = '';
+        if (addArtDropClean) addArtDropClean.hidden = true;
+        if (submitBtnClean) submitBtnClean.textContent = '✅ Cargar Factura y Actualizar Stock';
+        if (resetBtnClean) resetBtnClean.textContent = 'Limpiar formulario';
+
+        setFcrCargaMode('completo', { persistAutoSave: false, skipRender: true });
+        try {
+          localStorage.removeItem(FCR_ACTIVE_AUTOSAVE_KEY);
+          if (FCR_ACTIVE_AUTOSAVE_KEY !== FCR_LEGACY_AUTOSAVE_KEY && (!ACTIVE_BRAND || ACTIVE_BRAND.isCasaNueva !== false)) {
+            localStorage.removeItem(FCR_LEGACY_AUTOSAVE_KEY);
+          }
+        } catch {}
+        renderFcrDraftsPanel(true);
+      }
+
       const savedProvCfg = resolveSavedFcrSupplierConfig(provItem);
       const preferredModoIva = savedProvCfg?.modoIva === 'neto' ? 'neto' : 'final';
       const radFinal = document.getElementById('fcr-modo-iva-final');
@@ -82813,13 +82852,11 @@ function initApp() {
         btnVerCta.hidden = !(provItem.clientId > 0);
       }
 
-      // Sugerir tipo de factura según configuración guardada o condición frente al IVA del proveedor
+      // Sugerir tipo de factura únicamente según la condición fiscal del proveedor (sin arrastrar comprobantes anteriores)
       const tipoSel = document.getElementById('fcr-tipo-comp');
       if (tipoSel) {
         const ivaUpper = String(provItem.respIva || '').toUpperCase();
-        if (savedProvCfg?.tipoComprobante && Array.from(tipoSel.options).some((o) => o.value === savedProvCfg.tipoComprobante)) {
-          tipoSel.value = savedProvCfg.tipoComprobante;
-        } else if (ivaUpper.includes('MONOTRIBUTO') || ivaUpper.includes('EXENTO')) {
+        if (ivaUpper.includes('MONOTRIBUTO') || ivaUpper.includes('EXENTO')) {
           tipoSel.value = 'FACTURA C';
         } else {
           tipoSel.value = 'FACTURA A';
@@ -83348,7 +83385,7 @@ function initApp() {
         });
         const json = await res.json().catch(() => null);
         if (!res.ok || !json || !json.ok) {
-          window.alert((json && json.message) || 'No se pudo anular el comprobante en el servidor.');
+          showBrandAlertDialog((json && json.message) || 'No se pudo anular el comprobante en el servidor.');
           return;
         }
         if (json.client) {
@@ -83372,7 +83409,7 @@ function initApp() {
         renderFcrHistorialTable();
         showFcrAlert(`🗑️ Comprobante ${compLabel} (${provName}) anulado y saldo actualizado.`, true);
       } catch {
-        window.alert('Error de conexión al intentar anular el comprobante.');
+        showBrandAlertDialog('Error de conexión al intentar anular el comprobante.');
       }
     }
 
@@ -84201,36 +84238,21 @@ function initApp() {
     };
 
     window.initOrRefreshFacturaCargaRapidaSection = function initOrRefreshFacturaCargaRapidaSection() {
-      const fechaInp = document.getElementById('fcr-fecha');
-      const tipoSel = document.getElementById('fcr-tipo-comp');
-      if (!FCR_STATE.selectedProv && !FCR_STATE.editingMov) {
-        if (fechaInp) fechaInp.value = getLocalTodayIso();
-        if (tipoSel) tipoSel.value = 'FACTURA A';
-      } else if (fechaInp && !fechaInp.value) {
-        fechaInp.value = getLocalTodayIso();
-      }
       const provDrop = document.getElementById('fcr-prov-dropdown');
       if (provDrop) {
         provDrop.hidden = true;
       }
-      renderFcrDraftsPanel();
-      syncFcrDraftsFromServer();
-      if (!FCR_STATE.selectedProv && !FCR_STATE.editingMov) {
-        try {
-          let rawAuto = localStorage.getItem(FCR_ACTIVE_AUTOSAVE_KEY);
-          if (!rawAuto && FCR_ACTIVE_AUTOSAVE_KEY !== FCR_LEGACY_AUTOSAVE_KEY && (!ACTIVE_BRAND || ACTIVE_BRAND.isCasaNueva !== false)) {
-            rawAuto = localStorage.getItem(FCR_LEGACY_AUTOSAVE_KEY);
-          }
-          if (rawAuto) {
-            const parsedAuto = JSON.parse(rawAuto);
-            if (parsedAuto && parsedAuto.prov) {
-              applyDraftSnapshotToFcrForm(parsedAuto, false);
-            }
-          }
-        } catch {}
+      if (!FCR_STATE.selectedProv && !FCR_STATE.editingMov && !FCR_STATE.activeDraftId) {
+        resetFacturaCargaRapidaForm(false, true);
       } else {
+        const fechaInp = document.getElementById('fcr-fecha');
+        if (fechaInp && !fechaInp.value) {
+          fechaInp.value = getLocalTodayIso();
+        }
+        renderFcrDraftsPanel();
         window.onCatalogUpdatedForFacturaCargaRapida();
       }
+      syncFcrDraftsFromServer();
       updateFcrProjectedBalance();
       renderFcrHistorialTable();
     };
@@ -84437,7 +84459,8 @@ function initApp() {
     });
 
     document.getElementById('btn-fcr-clear-prov')?.addEventListener('click', () => {
-      selectFcrProveedor(null, false);
+      showFcrAlert('');
+      resetFacturaCargaRapidaForm(false, true);
       const inp = document.getElementById('fcr-prov-search');
       if (inp) {
         inp.value = '';
@@ -84498,6 +84521,16 @@ function initApp() {
     document.getElementById('fcr-importe-total')?.addEventListener('input', () => {
       updateFcrProjectedBalance();
       autoSaveActiveFcrSession();
+    });
+    document.getElementById('fcr-importe-total')?.addEventListener('blur', (ev) => {
+      const el = ev.target;
+      if (!el) return;
+      const num = parseArsAmountInput(el.value);
+      if (num > 0) {
+        el.value = formatArs(num);
+        updateFcrProjectedBalance();
+        autoSaveActiveFcrSession();
+      }
     });
     document.getElementById('fcr-tipo-comp')?.addEventListener('change', () => {
       if (FCR_STATE.selectedProv) {
