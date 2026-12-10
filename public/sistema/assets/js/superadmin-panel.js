@@ -1419,39 +1419,57 @@
       '<!DOCTYPE html><html lang="es-AR"><head><meta charset="UTF-8">' +
       '<title>Presupuesto ' + esc(quoteRecord.numero || '') + ' — ' + esc(quoteRecord.fantasyName || 'MiniSistema') + '</title>' +
       '<style>' +
-        '*{box-sizing:border-box;}' +
-        'body{margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#e2e8f0;color:#0f172a;}' +
+        '@page{size:A4 portrait;margin:9mm 10mm;}' +
+        '*,*::before,*::after{box-sizing:border-box;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;}' +
+        'html,body{margin:0;padding:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#e2e8f0;color:#0f172a;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}' +
         '.toolbar{position:sticky;top:0;z-index:20;background:#112D3A;color:#fff;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(0,0,0,.22);}' +
         '.toolbar-btns{display:flex;gap:10px;flex-wrap:wrap;}' +
         '.tbtn{border:none;border-radius:8px;padding:9px 16px;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}' +
         '.tbtn--mint{background:#56D7A1;color:#112D3A;}' +
         '.tbtn--wa{background:#22c55e;color:#fff;}' +
         '.tbtn--ghost{background:rgba(255,255,255,.14);color:#fff;}' +
-        '.sheet{max-width:210mm;margin:22px auto;background:#fff;padding:16mm 15mm;border-radius:12px;box-shadow:0 12px 36px rgba(15,23,42,.15);}' +
-        '.hdr{display:flex;justify-content:space-between;align-items:center;background:#112D3A;color:#fff;padding:20px 24px;border-radius:12px;border-bottom:4px solid #56D7A1;}' +
-        '.hdr img{height:42px;width:auto;object-fit:contain;}' +
-        '.hdr-right{text-align:right;}' +
-        '.pres-num{font-size:20px;font-weight:900;color:#56D7A1;letter-spacing:.03em;}' +
-        '.pres-meta{font-size:12px;color:#cbd5e1;margin-top:4px;}' +
-        '.client-box{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;padding:14px 18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;}' +
+        '.sheet{max-width:210mm;margin:22px auto;background:#fff;padding:14mm 13mm;border-radius:12px;box-shadow:0 12px 36px rgba(15,23,42,.15);}' +
+        '.hdr{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#112D3A !important;color:#fff !important;padding:18px 22px;border-radius:12px;border-bottom:4px solid #56D7A1;}' +
+        '.hdr img{height:40px;width:auto;object-fit:contain;display:block;}' +
+        '.hdr-sub{font-size:11px;color:#cbd5e1 !important;margin-top:5px;}' +
+        '.hdr-right{text-align:right;flex-shrink:0;}' +
+        '.pres-num{font-size:20px;font-weight:900;color:#56D7A1 !important;letter-spacing:.03em;}' +
+        '.pres-meta{font-size:11.5px;color:#cbd5e1 !important;margin-top:4px;}' +
+        '.client-box{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:12px 16px;background:#f8fafc !important;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;}' +
         '.client-box div strong{color:#112D3A;}' +
-        'table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12.5px;}' +
-        'th{background:#112D3A;color:#fff;padding:9px 10px;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;}' +
+        'table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;}' +
+        'thead{display:table-header-group;}' +
+        'tr{break-inside:avoid;page-break-inside:avoid;}' +
+        'th{background:#112D3A !important;color:#fff !important;padding:8px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;}' +
+        'th:first-child{border-top-left-radius:8px;}' +
+        'th:last-child{border-top-right-radius:8px;}' +
         'th.num,td.num{text-align:right;white-space:nowrap;vertical-align:top;}' +
-        'td{padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;}' +
-        '.sub-note{font-size:11px;color:#64748b;margin-top:3px;}' +
-        '.subs-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}' +
-        '.sub-chip{display:inline-block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;font-size:10.5px;color:#1e293b;}' +
+        'td{padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top;}' +
+        '.sub-note{font-size:10.5px;color:#64748b;margin-top:2px;}' +
+        '.subs-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;}' +
+        '.sub-chip{display:inline-block;background:#f1f5f9 !important;border:1px solid #cbd5e1;border-radius:5px;padding:2px 6px;font-size:10px;color:#1e293b;}' +
         '.sub-chip em{font-style:normal;color:#0f766e;font-weight:700;}' +
-        '.totals-wrap{margin-top:16px;display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start;}' +
-        '.trial-card{padding:14px 16px;border-radius:10px;background:#ecfdf5;border:1.5px solid #56D7A1;font-size:12px;color:#064e3b;line-height:1.45;}' +
-        '.totals-card{padding:14px 18px;border-radius:10px;background:#112D3A;color:#fff;}' +
-        '.tot-row{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;color:#cbd5e1;}' +
-        '.tot-final{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid rgba(86,215,161,.45);margin-top:8px;padding-top:8px;font-size:18px;font-weight:900;color:#56D7A1;}' +
-        '.notes-box{margin-top:14px;padding:12px 16px;border-radius:8px;background:#f8fafc;border:1px dashed #94a3b8;font-size:12px;color:#334155;white-space:pre-wrap;}' +
-        '.sign-row{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:40px;font-size:11.5px;color:#475569;text-align:center;}' +
-        '.sign-line{border-top:1px solid #94a3b8;padding-top:6px;margin-top:34px;}' +
-        '@media print{body{background:#fff;} .toolbar{display:none !important;} .sheet{margin:0;padding:8mm;box-shadow:none;border-radius:0;max-width:100%;}}' +
+        '.closing-block{break-inside:avoid;page-break-inside:avoid;margin-top:12px;}' +
+        '.totals-wrap{display:grid;grid-template-columns:1.12fr 1fr;gap:14px;align-items:stretch;}' +
+        '.trial-card{padding:12px 14px;border-radius:10px;background:#ecfdf5 !important;border:1.5px solid #56D7A1;font-size:11.5px;color:#064e3b;line-height:1.4;}' +
+        '.totals-card{padding:12px 16px;border-radius:10px;background:#112D3A !important;color:#fff !important;display:flex;flex-direction:column;justify-content:center;}' +
+        '.tot-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:3px 0;color:#cbd5e1 !important;white-space:nowrap;}' +
+        '.tot-final{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1.5px solid rgba(86,215,161,.45);margin-top:7px;padding-top:7px;font-size:15.5px;font-weight:900;color:#56D7A1 !important;white-space:nowrap;}' +
+        '.notes-box{margin-top:10px;padding:10px 14px;border-radius:8px;background:#f8fafc !important;border:1px dashed #94a3b8;font-size:11.5px;color:#334155;white-space:pre-wrap;}' +
+        '.sign-row{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:36px;font-size:11px;color:#475569;text-align:center;break-inside:avoid;page-break-inside:avoid;}' +
+        '.sign-line{border-top:1px solid #94a3b8;padding-top:5px;margin-top:26px;}' +
+        '@media print{' +
+          'html,body{background:#fff !important;margin:0 !important;padding:0 !important;}' +
+          '.toolbar{display:none !important;}' +
+          '.sheet{margin:0 !important;padding:0 !important;box-shadow:none !important;border-radius:0 !important;max-width:100% !important;}' +
+          '.hdr{padding:14px 18px !important;}' +
+          '.client-box{margin-top:9px !important;padding:9px 13px !important;font-size:11.5px !important;}' +
+          'table{margin-top:9px !important;font-size:11.5px !important;}' +
+          'td{padding:6.5px 8px !important;}' +
+          '.closing-block{margin-top:10px !important;}' +
+          '.sign-row{margin-top:12px !important;}' +
+          '.sign-line{margin-top:22px !important;}' +
+        '}' +
       '</style></head><body>' +
       '<div class="toolbar">' +
         '<div><strong>Presupuesto ' + esc(quoteRecord.numero || '') + '</strong> · ' + esc(quoteRecord.fantasyName || '') + '</div>' +
@@ -1465,7 +1483,7 @@
         '<div class="hdr">' +
           '<div>' +
             '<img src="' + window.location.origin + '/sistema/assets/img/minisistema/logo-horizontal.png" alt="MiniSistema">' +
-            '<div style="font-size:11.5px;color:#cbd5e1;margin-top:5px;">Sistemas de Gestión ERP, Portales Web y Aplicaciones en la Nube · www.minisistema.com.ar</div>' +
+            '<div class="hdr-sub">Sistemas de Gestión ERP, Portales Web y Aplicaciones en la Nube · www.minisistema.com.ar</div>' +
           '</div>' +
           '<div class="hdr-right">' +
             '<div class="pres-num">' + esc(quoteRecord.numero || 'PRESUPUESTO') + '</div>' +
@@ -1478,44 +1496,46 @@
           '<div><strong>Razón Social / Titular:</strong> ' + esc(quoteRecord.businessName || quoteRecord.fantasyName || '—') + '</div>' +
           '<div><strong>CUIT / Documento:</strong> ' + esc(quoteRecord.cuit || '—') + '</div>' +
           '<div><strong>Contacto:</strong> ' + esc(quoteRecord.contactName || '—') + (quoteRecord.localidad ? ' (' + esc(quoteRecord.localidad) + ')' : '') + '</div>' +
-          '<div><strong>Email / WhatsApp:</strong> ' + esc(quoteRecord.payerEmail || '—') + (quoteRecord.whatsappDigits ? ' · ' + esc(quoteRecord.whatsappDigits) : '') + '</div>' +
+          '<div><strong>Email / WhatsApp:</strong> ' + esc(quoteRecord.payerEmail ? String(quoteRecord.payerEmail).trim().toLowerCase() : '—') + (quoteRecord.whatsappDigits ? ' · ' + esc(quoteRecord.whatsappDigits) : '') + '</div>' +
         '</div>' +
         '<table>' +
           '<thead><tr><th>Módulo y Submódulos Incluidos</th><th class="num">Valor Lista</th><th class="num">Dto.</th><th class="num">Neto Mensual</th></tr></thead>' +
           '<tbody>' + itemsRowsHtml + '</tbody>' +
         '</table>' +
-        '<div class="totals-wrap">' +
-          '<div class="trial-card">' +
-            '<strong>🧪 Período de Prueba Operativo Incluido (' + trialHs + ' horas):</strong><br>' +
-            'Una vez aceptado este presupuesto, habilitamos un entorno real con <strong>base de datos propia y limpia</strong> durante <strong>' + trialHs + ' horas</strong> con usuario y contraseña demo para validar todos los módulos y submódulos seleccionados.<br>' +
-            'Al finalizar la prueba, podés confirmar la habilitación del Plan conservando los datos cargados (de no contratarse, el entorno demo se da de baja automáticamente a los 10 días).' +
+        '<div class="closing-block">' +
+          '<div class="totals-wrap">' +
+            '<div class="trial-card">' +
+              '<strong>🧪 Período de Prueba Operativo Incluido (' + trialHs + ' horas):</strong><br>' +
+              'Una vez aceptado este presupuesto, habilitamos un entorno real con <strong>base de datos propia y limpia</strong> durante <strong>' + trialHs + ' horas</strong> con usuario y contraseña demo para validar todos los módulos y submódulos seleccionados.<br>' +
+              'Al finalizar la prueba, podés confirmar la habilitación del Plan conservando los datos cargados (de no contratarse, el entorno demo se da de baja automáticamente a los 10 días).' +
+            '</div>' +
+            '<div class="totals-card">' +
+              '<div class="tot-row"><span>Subtotal Mensual:</span><span>' + fmtArs.format(subtotal) + '</span></div>' +
+              (ahorroGlobal > 0
+                ? '<div class="tot-row" style="color:#56D7A1 !important;"><span>Bonificación (' +
+                  (gPct > 0 ? gPct + '%' : '') +
+                  (gFix > 0 ? (gPct > 0 ? ' + ' : '') + fmtArs.format(gFix) : '') +
+                  '):</span><span>- ' +
+                  fmtArs.format(ahorroGlobal) +
+                  '</span></div>'
+                : '') +
+              '<div class="tot-final"><span>ABONO MENSUAL:</span><span>' + fmtArs.format(totalFinal) + ' / mes</span></div>' +
+              (gType === 'temporary' && quoteRecord.temporaryMonths > 0
+                ? '<div style="font-size:10.5px;color:#a7f3d0 !important;margin-top:6px;text-align:right;">Valor promocional durante ' +
+                  quoteRecord.temporaryMonths +
+                  ' meses · Luego: ' +
+                  fmtArs.format(totalReg) +
+                  '/mes</div>'
+                : '') +
+            '</div>' +
           '</div>' +
-          '<div class="totals-card">' +
-            '<div class="tot-row"><span>Subtotal Mensual:</span><span>' + fmtArs.format(subtotal) + '</span></div>' +
-            (ahorroGlobal > 0
-              ? '<div class="tot-row" style="color:#56D7A1;"><span>Bonificación (' +
-                (gPct > 0 ? gPct + '%' : '') +
-                (gFix > 0 ? (gPct > 0 ? ' + ' : '') + fmtArs.format(gFix) : '') +
-                '):</span><span>- ' +
-                fmtArs.format(ahorroGlobal) +
-                '</span></div>'
-              : '') +
-            '<div class="tot-final"><span>ABONO MENSUAL:</span><span>' + fmtArs.format(totalFinal) + ' / mes</span></div>' +
-            (gType === 'temporary' && quoteRecord.temporaryMonths > 0
-              ? '<div style="font-size:11px;color:#a7f3d0;margin-top:6px;text-align:right;">Valor promocional durante ' +
-                quoteRecord.temporaryMonths +
-                ' meses · Luego: ' +
-                fmtArs.format(totalReg) +
-                '/mes</div>'
-              : '') +
+          (quoteRecord.notas
+            ? '<div class="notes-box"><strong>Observaciones y Condiciones Particulares:</strong>\n' + esc(quoteRecord.notas) + '</div>'
+            : '') +
+          '<div class="sign-row">' +
+            '<div><div class="sign-line"><strong>MiniSistema</strong> · Dirección Comercial (@danielg)</div></div>' +
+            '<div><div class="sign-line"><strong>Conformidad del Cliente</strong> · ' + esc(quoteRecord.fantasyName || '') + '</div></div>' +
           '</div>' +
-        '</div>' +
-        (quoteRecord.notas
-          ? '<div class="notes-box"><strong>Observaciones y Condiciones Particulares:</strong>\n' + esc(quoteRecord.notas) + '</div>'
-          : '') +
-        '<div class="sign-row">' +
-          '<div><div class="sign-line"><strong>MiniSistema</strong> · Dirección Comercial (@danielg)</div></div>' +
-          '<div><div class="sign-line"><strong>Conformidad del Cliente</strong> · ' + esc(quoteRecord.fantasyName || '') + '</div></div>' +
         '</div>' +
       '</div></body></html>';
 
