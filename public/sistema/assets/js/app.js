@@ -11433,14 +11433,44 @@ async function downloadClubMemberCredentialPng(client) {
     ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 10;
-    ctx.drawImage(mascotaImg, 105, footerTopY, mW, mH);
+    ctx.drawImage(mascotaImg, 96, footerTopY, mW, mH);
     ctx.restore();
   }
 
-  const infoX = 390;
-  const infoW = 540;
-  const infoY = 1515;
-  const infoH = 244;
+  const infoX = 384;
+  const infoW = 600;
+  const infoPadX = 30;
+  const maxTextW = infoW - infoPadX * 2;
+
+  const wrapErpInfoBoxLines = (text, maxW) => {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word;
+      if (ctx.measureText(test).width <= maxW || !current) {
+        current = test;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+
+  ctx.font = '600 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+  const brandTitle = String(ACTIVE_BRAND?.name || 'Casa Nueva').trim();
+  const bodyLines = wrapErpInfoBoxLines(
+    `Sumá puntos en ${brandTitle} o escanealo para registrarte gratis`,
+    maxTextW
+  );
+  const bodyLineH = 34;
+  const firstBodyOffset = 132;
+  const urlOffset = firstBodyOffset + Math.max(0, bodyLines.length - 1) * bodyLineH + 42;
+  const infoH = urlOffset + 32;
+  const infoY = Math.round(1635 - infoH / 2);
+
   drawErpRoundedRect(ctx, infoX, infoY, infoW, infoH, 28);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fill();
@@ -11450,18 +11480,26 @@ async function downloadClubMemberCredentialPng(client) {
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#43d993';
-  ctx.font = '900 34px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-  ctx.fillText('ESCANEAR EN CAJA', infoX + 30, infoY + 60);
-  ctx.fillText('O EN TU CELULAR', infoX + 30, infoY + 100);
+  ctx.font = '900 32px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+  ctx.fillText('ESCANEAR EN CAJA', infoX + infoPadX, infoY + 52, maxTextW);
+  ctx.fillText('O EN TU CELULAR', infoX + infoPadX, infoY + 90, maxTextW);
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = '600 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-  ctx.fillText('Sumá puntos en Casa Nueva o', infoX + 30, infoY + 148);
-  ctx.fillText('escanealo para registrarte gratis', infoX + 30, infoY + 184);
+  ctx.font = '600 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+  bodyLines.forEach((line, idx) => {
+    ctx.fillText(line, infoX + infoPadX, infoY + firstBodyOffset + idx * bodyLineH, maxTextW);
+  });
+
   ctx.fillStyle = '#f5d061';
-  ctx.font = '800 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
   const cleanDomain = String(ACTIVE_BRAND.domain || 'cn.com.ar').replace(/^www\./i, '');
-  ctx.fillText(`www.${cleanDomain}/carrito`, infoX + 30, infoY + 224);
+  const erpStoreUrlText = `www.${cleanDomain}/carrito`;
+  let erpUrlFontSize = 26;
+  ctx.font = `800 ${erpUrlFontSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+  while (erpUrlFontSize > 18 && ctx.measureText(erpStoreUrlText).width > maxTextW) {
+    erpUrlFontSize -= 1;
+    ctx.font = `800 ${erpUrlFontSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+  }
+  ctx.fillText(erpStoreUrlText, infoX + infoPadX, infoY + urlOffset, maxTextW);
 
   const cleanNameSlug = fullName.replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'SOCIO';
   const link = document.createElement('a');
@@ -11695,15 +11733,18 @@ function syncUnifiedPaginationControls(pageIndEl, prevBtnEl, nextBtnEl, currentP
     }
     firstBtn.disabled = cur <= 1;
     firstBtn._msOnPageChange = onPageChange;
+    prevBtnEl.classList.add('btn-page-prev');
     prevBtnEl.textContent = '‹ Anterior';
     prevBtnEl.disabled = cur <= 1;
   } else if (prevBtnEl) {
+    prevBtnEl.classList.add('btn-page-prev');
     prevBtnEl.textContent = '‹ Anterior';
     prevBtnEl.disabled = cur <= 1;
   }
 
   if (nextBtnEl && nextBtnEl.parentElement) {
     const nextParent = nextBtnEl.parentElement;
+    nextBtnEl.classList.add('btn-page-next');
     nextBtnEl.textContent = 'Siguiente ›';
     nextBtnEl.disabled = cur >= tot;
     let lastBtn = nextParent.querySelector(':scope > .btn-page-last');
@@ -11725,6 +11766,7 @@ function syncUnifiedPaginationControls(pageIndEl, prevBtnEl, nextBtnEl, currentP
     lastBtn._msTotalPages = tot;
     lastBtn._msOnPageChange = onPageChange;
   } else if (nextBtnEl) {
+    nextBtnEl.classList.add('btn-page-next');
     nextBtnEl.textContent = 'Siguiente ›';
     nextBtnEl.disabled = cur >= tot;
   }
@@ -11783,6 +11825,7 @@ function renderTenByTenPaginationBar({
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const cur = Math.min(Math.max(1, Number(currentPage) || 1), totalPages);
   pagBar.hidden = false;
+  pagBar.classList.add('tbt-pagination-bar');
   pagBar.style.display = 'flex';
   pagBar.style.alignItems = 'center';
   pagBar.style.justifyContent = 'flex-start';
@@ -11813,7 +11856,7 @@ function renderTenByTenPaginationBar({
 
   const btnPrev = document.createElement('button');
   btnPrev.type = 'button';
-  btnPrev.className = 'btn-page';
+  btnPrev.className = 'btn-page btn-page-prev';
   btnPrev.style.cssText = navBtnStyle;
   btnPrev.disabled = cur <= 1;
   if (btnPrev.disabled) btnPrev.style.opacity = '0.48';
@@ -11856,7 +11899,7 @@ function renderTenByTenPaginationBar({
 
   const btnNext = document.createElement('button');
   btnNext.type = 'button';
-  btnNext.className = 'btn-page';
+  btnNext.className = 'btn-page btn-page-next';
   btnNext.style.cssText = navBtnStyle + ' margin-left:auto;';
   btnNext.disabled = cur >= totalPages;
   if (btnNext.disabled) btnNext.style.opacity = '0.48';

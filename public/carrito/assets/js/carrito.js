@@ -2408,6 +2408,23 @@
       return lines.slice(0, 2);
     };
 
+    const wrapCanvasBoxLines = (ctx, text, maxWidth) => {
+      const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+      const lines = [];
+      let current = '';
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width <= maxWidth || !current) {
+          current = test;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    };
+
     let activeQrCredentialClient = null;
     let qrCredentialRenderSeq = 0;
 
@@ -2540,14 +2557,24 @@
         ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
         ctx.shadowBlur = 24;
         ctx.shadowOffsetY = 10;
-        ctx.drawImage(mascotaImg, 105, footerTopY, mW, mH);
+        ctx.drawImage(mascotaImg, 96, footerTopY, mW, mH);
         ctx.restore();
       }
 
-      const infoX = 390;
-      const infoW = 540;
-      const infoY = 1515;
-      const infoH = 244;
+      const infoX = 384;
+      const infoW = 600;
+      const infoPadX = 30;
+      const maxTextW = infoW - infoPadX * 2;
+
+      ctx.font = '600 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      const bodyCopy = `Sumá puntos en ${STORE_BRAND.name} o escanealo para registrarte gratis`;
+      const bodyLines = wrapCanvasBoxLines(ctx, bodyCopy, maxTextW);
+      const bodyLineH = 34;
+      const firstBodyOffset = 132;
+      const urlOffset = firstBodyOffset + Math.max(0, bodyLines.length - 1) * bodyLineH + 42;
+      const infoH = urlOffset + 32;
+      const infoY = Math.round(1635 - infoH / 2);
+
       drawRoundedRectPath(ctx, infoX, infoY, infoW, infoH, 28);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.fill();
@@ -2557,17 +2584,27 @@
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#43d993';
-      ctx.font = '900 34px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText('ESCANEAR EN CAJA', infoX + 30, infoY + 60);
-      ctx.fillText('O EN TU CELULAR', infoX + 30, infoY + 100);
+      ctx.font = '900 32px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('ESCANEAR EN CAJA', infoX + infoPadX, infoY + 52, maxTextW);
+      ctx.fillText('O EN TU CELULAR', infoX + infoPadX, infoY + 90, maxTextW);
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-      ctx.font = '600 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText(`Sumá puntos en ${STORE_BRAND.name} o`, infoX + 30, infoY + 148);
-      ctx.fillText('escanealo para registrarte gratis', infoX + 30, infoY + 184);
+      ctx.font = '600 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      bodyLines.forEach((line, idx) => {
+        ctx.fillText(line, infoX + infoPadX, infoY + firstBodyOffset + idx * bodyLineH, maxTextW);
+      });
+
+      const storeUrlText = STORE_BRAND.isPaseoAlberdi
+        ? 'www.paseoalberdi.ar/carrito'
+        : `www.${String(STORE_BRAND.domain || 'cn.com.ar').replace(/^www\./i, '')}/carrito`;
       ctx.fillStyle = '#f5d061';
-      ctx.font = '800 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText(STORE_BRAND.isPaseoAlberdi ? 'www.paseoalberdi.ar/carrito' : 'www.cn.com.ar/carrito', infoX + 30, infoY + 224);
+      let urlFontSize = 26;
+      ctx.font = `800 ${urlFontSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      while (urlFontSize > 18 && ctx.measureText(storeUrlText).width > maxTextW) {
+        urlFontSize -= 1;
+        ctx.font = `800 ${urlFontSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      }
+      ctx.fillText(storeUrlText, infoX + infoPadX, infoY + urlOffset, maxTextW);
     };
 
     const renderClubCredentialPreview = async (cli) => {
@@ -6694,10 +6731,10 @@
     return `
       <div class="catalog-pagination">
         <button type="button" class="btn-page btn-page-first" data-puntos-page="1" aria-label="Primera página" ${currentPage <= 1 ? 'disabled' : ''}>« Primero</button>
-        <button type="button" class="btn-page" data-puntos-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
+        <button type="button" class="btn-page btn-page-prev" data-puntos-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
         <div class="pagination-numbers">${pages.join('')}</div>
         <span class="page-indicator">Página ${currentPage} de ${totalPages.toLocaleString('es-AR')}</span>
-        <button type="button" class="btn-page" data-puntos-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
+        <button type="button" class="btn-page btn-page-next" data-puntos-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
         <button type="button" class="btn-page btn-page-last" data-puntos-page="${totalPages}" aria-label="Última página" ${currentPage >= totalPages ? 'disabled' : ''}>Último »</button>
       </div>
     `;
@@ -7641,10 +7678,10 @@
     return `
       <div class="catalog-pagination">
         <button type="button" class="btn-page btn-page-first" data-compras-page="1" aria-label="Primera página" ${currentPage <= 1 ? 'disabled' : ''}>« Primero</button>
-        <button type="button" class="btn-page" data-compras-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
+        <button type="button" class="btn-page btn-page-prev" data-compras-page="${currentPage - 1}" aria-label="Página anterior" ${currentPage <= 1 ? 'disabled' : ''}>‹ Anterior</button>
         <div class="pagination-numbers">${pages.join('')}</div>
         <span class="page-indicator">Página ${currentPage} de ${totalPages.toLocaleString('es-AR')}</span>
-        <button type="button" class="btn-page" data-compras-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
+        <button type="button" class="btn-page btn-page-next" data-compras-page="${currentPage + 1}" aria-label="Página siguiente" ${currentPage >= totalPages ? 'disabled' : ''}>Siguiente ›</button>
         <button type="button" class="btn-page btn-page-last" data-compras-page="${totalPages}" aria-label="Última página" ${currentPage >= totalPages ? 'disabled' : ''}>Último »</button>
       </div>
     `;
