@@ -12557,6 +12557,314 @@ html[data-theme="dark"] .btn-edit-row:hover {
   }
 }
 
+/* =========================================================================
+   CORRECCIÓN RESPONSIVE EXCLUSIVA ANDROID / MÓVIL:
+   TOOLBARS, PAGINACIÓN UNIFICADA Y TARJETAS DE ARTÍCULOS (SIN TOCAR WINDOWS PC)
+   ========================================================================= */
+@media (max-width: 768px), (max-width: 920px) and (pointer: coarse) {
+  /* 1. Barra de filtros y botones CTA dentro de la tarjeta sin desborde lateral */
+  .catalog-toolbar {
+    width: 100%;
+    max-width: 100%;
+    padding: 0.85rem;
+    gap: 0.7rem;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .catalog-toolbar-row--top,
+  .catalog-toolbar-row--bottom {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.65rem;
+  }
+
+  .catalog-toolbar .toolbar-search,
+  .catalog-toolbar .toolbar-filter,
+  .catalog-toolbar .search-input-wrap,
+  .catalog-toolbar .form-input,
+  .catalog-toolbar .form-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .catalog-toolbar .toolbar-cta {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .catalog-toolbar .toolbar-cta > button,
+  .catalog-toolbar .toolbar-cta .btn-new-art {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 44px;
+    padding: 0.58rem 0.9rem;
+    white-space: normal !important;
+    line-height: 1.22;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    border-radius: var(--radius-sm, 8px) !important;
+    box-sizing: border-box !important;
+  }
+
+  /* 2. Barra de estado y paginación unificada prolija en 2 columnas (sin apilado vertical ni recorte) */
+  .table-meta-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .catalog-status-msg {
+    font-size: 0.84rem;
+    line-height: 1.3;
+  }
+
+  .pagination-controls,
+  .tbt-pagination-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0.65rem !important;
+    box-sizing: border-box !important;
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    border-radius: var(--radius-md, 12px) !important;
+    overflow: hidden;
+  }
+
+  html[data-theme="dark"] .pagination-controls,
+  html[data-theme="dark"] .tbt-pagination-bar {
+    background: var(--bg-surface, #141821);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .pagination-controls > .pagination-numbers,
+  .tbt-pagination-bar > .pagination-numbers {
+    grid-column: 1 / -1 !important;
+    order: 1 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.38rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .pagination-controls .btn-page-num,
+  .tbt-pagination-bar .btn-page-num {
+    flex: 0 0 auto !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    padding: 0 0.55rem !important;
+    border-radius: var(--radius-sm, 8px) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+
+  .pagination-controls > .page-indicator,
+  .tbt-pagination-bar > .page-indicator {
+    grid-column: 1 / -1 !important;
+    order: 2 !important;
+    text-align: center !important;
+    font-size: 0.8rem !important;
+    padding: 0.05rem 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .pagination-controls > .btn-page,
+  .tbt-pagination-bar > .btn-page {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 0.65rem !important;
+    margin: 0 !important;
+    border-radius: var(--radius-sm, 8px) !important;
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+
+  .pagination-controls > .btn-page-prev,
+  .tbt-pagination-bar > .btn-page-prev {
+    order: 3 !important;
+  }
+
+  .pagination-controls > .btn-page-next,
+  .tbt-pagination-bar > .btn-page-next {
+    order: 4 !important;
+  }
+
+  .pagination-controls > .btn-page-first,
+  .tbt-pagination-bar > .btn-page-first {
+    order: 5 !important;
+  }
+
+  .pagination-controls > .btn-page-last,
+  .tbt-pagination-bar > .btn-page-last {
+    order: 6 !important;
+  }
+
+  /* 3. Alineación limpia en tarjetas apiladas de tablas responsivas (corrige override .num-col) */
+  .catalog-table tbody th {
+    position: static !important;
+  }
+
+  .catalog-table tbody td.num-col:not(.table-loading-cell),
+  .catalog-table tbody td.col-num:not(.table-loading-cell),
+  .catalog-table tbody td.col-price:not(.table-loading-cell),
+  .catalog-table tbody td.text-right:not(.table-loading-cell) {
+    text-align: left !important;
+  }
+
+  .catalog-table tbody td.num-col:not(.table-loading-cell) .price-cell-stack,
+  .catalog-table tbody td.col-num:not(.table-loading-cell) .price-cell-stack,
+  .catalog-table tbody td.col-price:not(.table-loading-cell) .price-cell-stack,
+  .catalog-table tbody td.text-right:not(.table-loading-cell) .price-cell-stack {
+    align-items: flex-start !important;
+    text-align: left !important;
+  }
+
+  /* 4. Tarjetas compactas y prolijas en Listado de Artículos (#sec-articulos) */
+  #sec-articulos .table-wrapper {
+    max-block-size: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  #sec-articulos .catalog-table tbody tr {
+    margin: 0 0 0.75rem 0 !important;
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+  }
+
+  #sec-articulos .catalog-table tbody th {
+    padding: 0.75rem 0.85rem !important;
+    border-block-end: 1px solid var(--border-subtle, #e2e8f0);
+  }
+
+  #sec-articulos .catalog-table tbody th .art-row-head {
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  #sec-articulos .catalog-table tbody th .art-head-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  #sec-articulos .catalog-table tbody th .art-code-pill {
+    flex-wrap: wrap;
+  }
+
+  #sec-articulos .catalog-table tbody th .art-title-text {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  #sec-articulos .catalog-table tbody td:not(.table-loading-cell):not([data-label="Acciones"]) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.75rem !important;
+    padding: 0.52rem 0.85rem !important;
+    text-align: right !important;
+    border-block-end: 1px solid #f1f5f9;
+  }
+
+  #sec-articulos .catalog-table tbody td:not(.table-loading-cell):not([data-label="Acciones"])::before {
+    content: attr(data-label) !important;
+    display: inline-block !important;
+    flex: 0 1 auto;
+    text-align: left !important;
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    color: var(--gold-dark) !important;
+    margin-block-end: 0 !important;
+  }
+
+  #sec-articulos .catalog-table tbody td.num-col:not(.table-loading-cell) .price-cell-stack {
+    align-items: flex-end !important;
+    text-align: right !important;
+    gap: 0.18rem;
+  }
+
+  #sec-articulos .catalog-table tbody td[data-label="Acciones"] {
+    display: block !important;
+    padding: 0.65rem 0.85rem !important;
+    border-block-end: none !important;
+    background: rgba(248, 250, 252, 0.75);
+  }
+
+  #sec-articulos .catalog-table tbody td[data-label="Acciones"]::before {
+    display: none !important;
+  }
+
+  #sec-articulos .catalog-table tbody td[data-label="Acciones"] .art-row-actions {
+    width: 100% !important;
+    max-width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+
+  #sec-articulos .catalog-table tbody td[data-label="Acciones"] .art-row-actions > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 38px !important;
+    border-radius: var(--radius-sm, 8px) !important;
+  }
+
+  html[data-theme="dark"] #sec-articulos .catalog-table tbody tr {
+    background: var(--bg-surface, #141821);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  html[data-theme="dark"] #sec-articulos .catalog-table tbody th {
+    border-block-end-color: rgba(255, 255, 255, 0.1);
+  }
+
+  html[data-theme="dark"] #sec-articulos .catalog-table tbody td:not(.table-loading-cell):not([data-label="Acciones"]) {
+    border-block-end-color: rgba(255, 255, 255, 0.08);
+  }
+
+  html[data-theme="dark"] #sec-articulos .catalog-table tbody td:not(.table-loading-cell):not([data-label="Acciones"])::before {
+    color: var(--gold-light) !important;
+  }
+
+  html[data-theme="dark"] #sec-articulos .catalog-table tbody td[data-label="Acciones"] {
+    background: rgba(255, 255, 255, 0.03);
+  }
+}
+
 
 
 
