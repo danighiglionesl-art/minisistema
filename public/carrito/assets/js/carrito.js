@@ -679,33 +679,103 @@
   // ==========================================
   // CATALOG LOADING & FILTERING
   // ==========================================
+  const CAR_IDB_NAME = 'ms_carrito_idb_v1';
+  const CAR_IDB_STORE = 'snapshots';
+  let carIdbPromise = null;
+  const openCarritoIdb = () => {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    if (carIdbPromise) return carIdbPromise;
+    carIdbPromise = new Promise((resolve) => {
+      let done = false;
+      const finish = (db) => {
+        if (done) return;
+        done = true;
+        if (!db) carIdbPromise = null;
+        resolve(db);
+      };
+      const timer = setTimeout(() => finish(null), 800);
+      try {
+        const req = indexedDB.open(CAR_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          try {
+            if (!req.result.objectStoreNames.contains(CAR_IDB_STORE)) {
+              req.result.createObjectStore(CAR_IDB_STORE);
+            }
+          } catch {}
+        };
+        req.onsuccess = () => { clearTimeout(timer); finish(req.result); };
+        req.onerror = () => { clearTimeout(timer); finish(null); };
+        req.onblocked = () => { clearTimeout(timer); finish(null); };
+      } catch {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+    return carIdbPromise;
+  };
+  const carIdbKey = () => `${String(window.location?.host || 'default').toLowerCase()}::${String(window.__ERP_TENANT_SLUG__ || '').toLowerCase()}::store_catalog`;
+  const carIdbGet = async () => {
+    const db = await openCarritoIdb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      const timer = setTimeout(() => finish(null), 800);
+      try {
+        const req = db.transaction(CAR_IDB_STORE, 'readonly').objectStore(CAR_IDB_STORE).get(carIdbKey());
+        req.onsuccess = () => { clearTimeout(timer); finish(req.result || null); };
+        req.onerror = () => { clearTimeout(timer); finish(null); };
+      } catch {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+  };
+  const carIdbSet = (val) => {
+    openCarritoIdb().then((db) => {
+      if (!db) return;
+      db.transaction(CAR_IDB_STORE, 'readwrite').objectStore(CAR_IDB_STORE).put(val, carIdbKey());
+    }).catch(() => {});
+  };
+
   const fetchCatalogPayloadWithFallback = async () => {
     const ts = Date.now();
+    const cached = await carIdbGet();
+    const hasCached = cached?.data && Array.isArray(cached.data.articulos) && cached.data.articulos.length > 0 && cached?.etag;
     const endpoints = [
-      `${CATALOG_API_URL}?action=store&t=${ts}`,
-      `${CATALOG_API_URL}?action=all&t=${ts + 1}`
+      { url: `${CATALOG_API_URL}?action=store&t=${ts}`, useEtag: true },
+      { url: `${CATALOG_API_URL}?action=all&t=${ts + 1}`, useEtag: false }
     ];
     let lastErr = null;
-    for (const url of endpoints) {
+    for (const ep of endpoints) {
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 18000) : null;
-        const res = await fetch(url, {
+        const headers = ep.useEtag && hasCached ? { 'If-None-Match': String(cached.etag) } : {};
+        const res = await fetch(ep.url, {
           cache: 'no-store',
+          headers,
           signal: ctrl ? ctrl.signal : undefined
         });
         if (timer) clearTimeout(timer);
+        if (res.status === 304 && ep.useEtag && hasCached) {
+          return JSON.parse(JSON.stringify(cached.data));
+        }
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
         const data = await res.json();
         if (data && Array.isArray(data.articulos) && data.articulos.length > 0) {
+          const respEtag = res.headers.get('etag') || '';
+          if (ep.useEtag && respEtag) {
+            carIdbSet({ etag: respEtag, data });
+          }
           return data;
         }
         throw new Error('Catálogo vacío o formato inválido');
       } catch (e) {
         lastErr = e;
-        console.warn('[Carrito] Intento de carga fallido en', url, e);
+        console.warn('[Carrito] Intento de carga fallido en', ep.url, e);
       }
     }
     throw lastErr || new Error('Error al cargar el catálogo');

@@ -4,6 +4,7 @@ import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   getTenantDoc,
   getTenantDocGzippedSnapshot,
+  getTenantDocMeta,
   listCatalogDeltas,
   listPendingPosEvents,
   patchTenantDocKeys,
@@ -1369,28 +1370,45 @@ export async function handleErpClientes(
       req.nextUrl.searchParams.get("fresh") === "1" ||
       req.nextUrl.searchParams.get("fresh") === "true";
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
+    const ifNoneMatch = (req.headers.get("if-none-match") || "").trim();
 
-    if (action === "all" && acceptEnc.includes("gzip") && !wantFresh) {
-      const snap = await getTenantDocGzippedSnapshot(tenant, "clientes_db", fallback);
-      return new NextResponse(new Uint8Array(snap.gzBuf), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Content-Encoding": "gzip",
-          "Content-Length": String(snap.gzBuf.byteLength),
-          Vary: "Accept-Encoding",
-          "Cache-Control": "no-store, no-cache, must-revalidate",
-        },
+    if (action === "all") {
+      const meta = await getTenantDocMeta(tenant, "clientes_db");
+      const cliEtag = meta && meta.rev > 0 ? `"cli-r${meta.rev}"` : "";
+      if (cliEtag && ifNoneMatch === cliEtag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: {
+            ETag: cliEtag,
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
+      if (acceptEnc.includes("gzip") && !wantFresh) {
+        const snap = await getTenantDocGzippedSnapshot(tenant, "clientes_db", fallback);
+        return new NextResponse(new Uint8Array(snap.gzBuf), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Encoding": "gzip",
+            "Content-Length": String(snap.gzBuf.byteLength),
+            Vary: "Accept-Encoding",
+            ETag: `"cli-r${snap.rev}"`,
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
+      const { payload: db, rev } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
+        bypassTrustWindow: wantFresh,
+      });
+      return jsonResponseMaybeGzip(req, db, {
+        headers: { ETag: `"cli-r${rev}"` },
       });
     }
 
     const { payload: db } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
       bypassTrustWindow: wantFresh,
     });
-
-    if (action === "all") {
-      return jsonResponseMaybeGzip(req, db);
-    }
 
     if (action === "movimientos") {
       const targetId = Number(

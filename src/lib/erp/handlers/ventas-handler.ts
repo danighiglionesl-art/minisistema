@@ -5,6 +5,7 @@ import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
   appendPosEvent,
   getTenantDoc,
+  getTenantDocMeta,
   getTenantDocSubkey,
   listCatalogDeltas,
   listPendingPosEvents,
@@ -22,7 +23,7 @@ import { applyCatalogDeltas, applyPendingStockDeltas } from "./catalog-handler";
 type AnyObj = Record<string, any>;
 
 const AUTO_COMPACT_VENTAS_POS_THRESHOLD = 80;
-const HOT_COMPROBANTES_RETENTION_DAYS = 10;
+const HOT_COMPROBANTES_RETENTION_DAYS = 1;
 const DAILY_STATS_RETENTION_DAYS = 120;
 const VENTAS_COMPACT_COOLDOWN_MS = 2 * 60_000;
 const lastVentasCompactAttemptAt = new Map<string, number>();
@@ -805,7 +806,32 @@ export async function handleErpVentas(
     }
 
     if (getAction === "history") {
-      const [ventasRes, statsRes, archiveRes, pendingEvents] = await Promise.all([
+      const ifNoneMatchHist = (req.headers.get("if-none-match") || "").trim();
+      const [ventasMeta, statsMeta, archiveMeta, pendingEvents] = await Promise.all([
+        getTenantDocMeta(tenant, "ventas_db"),
+        getTenantDocMeta(tenant, "ventas_stats_db"),
+        getTenantDocMeta(tenant, "ventas_archive_db"),
+        listPendingPosEvents(tenant, "ventas"),
+      ]);
+      const maxPendingEvId = pendingEvents.reduce(
+        (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+        0
+      );
+      const histMetaEtag =
+        ventasMeta && ventasMeta.rev > 0
+          ? `"venhist-v${ventasMeta.rev}-s${statsMeta?.rev || 0}-a${archiveMeta?.rev || 0}-e${maxPendingEvId}"`
+          : "";
+      if (histMetaEtag && ifNoneMatchHist === histMetaEtag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: {
+            ETag: histMetaEtag,
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
+
+      const [ventasRes, statsRes, archiveRes] = await Promise.all([
         getTenantDoc<AnyObj>(tenant, "ventas_db", fallback),
         getTenantDoc<AnyObj>(tenant, "ventas_stats_db", {
           artMonthly: [],
@@ -814,12 +840,8 @@ export async function handleErpVentas(
         getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
           comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
         }),
-        listPendingPosEvents(tenant, "ventas"),
       ]);
-      const maxPendingEvId = pendingEvents.reduce(
-        (mx, ev) => Math.max(mx, Number(ev.id || 0)),
-        0
-      );
+      const exactHistEtag = `"venhist-v${ventasRes.rev}-s${statsRes.rev}-a${archiveRes.rev}-e${maxPendingEvId}"`;
 
       if (acceptEnc.includes("gzip")) {
         const cachedHist = historyVentasGzipCache.get(tenant.db_schema);
@@ -837,6 +859,7 @@ export async function handleErpVentas(
               "Content-Encoding": "gzip",
               "Content-Length": String(cachedHist.gzBuf.byteLength),
               Vary: "Accept-Encoding",
+              ETag: exactHistEtag,
               "Cache-Control": "no-store, no-cache, must-revalidate",
             },
           });
@@ -918,11 +941,40 @@ export async function handleErpVentas(
             "Content-Encoding": "gzip",
             "Content-Length": String(gzBuf.byteLength),
             Vary: "Accept-Encoding",
+            ETag: exactHistEtag,
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
       }
-      return jsonResponseMaybeGzip(req, historyPayload);
+      return jsonResponseMaybeGzip(req, historyPayload, {
+        headers: { ETag: exactHistEtag },
+      });
+    }
+
+    const bootCutoffIso = getCutoffIsoDaysAgo(HOT_COMPROBANTES_RETENTION_DAYS);
+    const ifNoneMatchBoot = (req.headers.get("if-none-match") || "").trim();
+    if (!getAction && ifNoneMatchBoot) {
+      const [bootMeta, quickEvents] = await Promise.all([
+        getTenantDocMeta(tenant, "ventas_db"),
+        listPendingPosEvents(tenant, "ventas"),
+      ]);
+      const quickMaxEvId = quickEvents.reduce(
+        (mx, ev) => Math.max(mx, Number(ev.id || 0)),
+        0
+      );
+      const quickEtag =
+        bootMeta && bootMeta.rev > 0
+          ? `"ven-r${bootMeta.rev}-e${quickMaxEvId}-c${bootCutoffIso}"`
+          : "";
+      if (quickEtag && ifNoneMatchBoot === quickEtag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: {
+            ETag: quickEtag,
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        });
+      }
     }
 
     const [docRes, pendingEvents] = await Promise.all([
@@ -935,7 +987,7 @@ export async function handleErpVentas(
       (mx, ev) => Math.max(mx, Number(ev.id || 0)),
       0
     );
-    const bootCutoffIso = getCutoffIsoDaysAgo(HOT_COMPROBANTES_RETENTION_DAYS);
+    const exactBootEtag = `"ven-r${docRes.rev}-e${maxPendingEvId}-c${bootCutoffIso}"`;
 
     if (!getAction && acceptEnc.includes("gzip")) {
       const cachedGz = fullVentasGzipCache.get(tenant.db_schema);
@@ -953,6 +1005,7 @@ export async function handleErpVentas(
             "Content-Encoding": "gzip",
             "Content-Length": String(cachedGz.gzBuf.byteLength),
             Vary: "Accept-Encoding",
+            ETag: exactBootEtag,
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
@@ -963,45 +1016,6 @@ export async function handleErpVentas(
       skipArtStats: getAction !== "full",
     });
 
-    if (getAction === "comprobantes") {
-      const desdeIso = (req.nextUrl.searchParams.get("desde") || "").trim();
-      const hastaIso = (req.nextUrl.searchParams.get("hasta") || "").trim();
-      let archiveComps: Record<string, AnyObj[]> = {};
-      if (!desdeIso || desdeIso < bootCutoffIso) {
-        const archiveRes = await getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
-          comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
-        });
-        if (
-          archiveRes.payload?.comprobantesPorCaja &&
-          typeof archiveRes.payload.comprobantesPorCaja === "object"
-        ) {
-          archiveComps = archiveRes.payload.comprobantesPorCaja;
-        }
-      }
-      const seenKeys = new Set<string>();
-      const list: AnyObj[] = [];
-      for (const cKey of ALL_CAJA_IDS) {
-        const hotArr = Array.isArray(db.comprobantesPorCaja?.[cKey])
-          ? db.comprobantesPorCaja[cKey]
-          : [];
-        const coldArr = Array.isArray(archiveComps[cKey]) ? archiveComps[cKey] : [];
-        for (const item of [...hotArr, ...coldArr]) {
-          if (!item || typeof item !== "object") continue;
-          const fIso = String(item.fechaIso || "").trim();
-          if (desdeIso && fIso && fIso < desdeIso) continue;
-          if (hastaIso && fIso && fIso > hastaIso) continue;
-          const dk = getComprobanteDedupKey(item);
-          if (dk && seenKeys.has(dk)) continue;
-          if (dk) seenKeys.add(dk);
-          list.push(item.cajaId ? item : { ...item, cajaId: cKey });
-        }
-      }
-      return jsonResponseMaybeGzip(req, {
-        ok: true,
-        comprobantes: list,
-        nextCorrelativos: db.nextCorrelativos || {},
-      });
-    }
     const compactedRev = 0;
     if (
       maxPendingEvId > 0 &&
@@ -1070,6 +1084,25 @@ export async function handleErpVentas(
           });
         }
       };
+
+      if (!desde || desde < bootCutoffIso) {
+        const archiveRes = await getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
+          comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
+        });
+        if (
+          archiveRes.payload?.comprobantesPorCaja &&
+          typeof archiveRes.payload.comprobantesPorCaja === "object"
+        ) {
+          for (const [ck, arr] of Object.entries(
+            archiveRes.payload.comprobantesPorCaja as Record<string, unknown>
+          )) {
+            if (!Array.isArray(arr)) continue;
+            for (const item of arr) {
+              pushComp(item as AnyObj, ck);
+            }
+          }
+        }
+      }
 
       if (db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object") {
         for (const [ck, arr] of Object.entries(
@@ -1231,12 +1264,15 @@ export async function handleErpVentas(
           "Content-Encoding": "gzip",
           "Content-Length": String(gzBuf.byteLength),
           Vary: "Accept-Encoding",
+          ETag: exactBootEtag,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
     }
 
-    return jsonResponseMaybeGzip(req, responseDb);
+    return jsonResponseMaybeGzip(req, responseDb, {
+      headers: !getAction ? { ETag: exactBootEtag } : {},
+    });
   }
 
   if (req.method === "POST") {

@@ -2777,6 +2777,225 @@ async function toggleArticleEnvaseRetornable(art, checked) {
 
 let catalogLoadInFlightPromise = null;
 
+// Caché local IndexedDB validada SIEMPRE contra revisión/ETag autoritativo del servidor (cero datos obsoletos)
+const ERP_IDB_NAME = 'ms_erp_idb_snapshots_v1';
+const ERP_IDB_STORE = 'snapshots';
+let erpIdbOpenPromise = null;
+
+function getErpIdbTenantScope() {
+  const slug = String(window.__ERP_TENANT_SLUG__ || window.__MS_TENANT_SLUG__ || '').trim().toLowerCase();
+  const host = String(window.location?.host || 'default').trim().toLowerCase();
+  return slug ? `${host}::${slug}` : host;
+}
+
+function openErpSnapshotIdb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (erpIdbOpenPromise) return erpIdbOpenPromise;
+  erpIdbOpenPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (db) => {
+      if (settled) return;
+      settled = true;
+      if (!db) erpIdbOpenPromise = null;
+      resolve(db);
+    };
+    const timer = setTimeout(() => finish(null), 900);
+    try {
+      const req = indexedDB.open(ERP_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(ERP_IDB_STORE)) {
+            db.createObjectStore(ERP_IDB_STORE);
+          }
+        } catch {}
+      };
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        finish(req.result);
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
+      req.onblocked = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
+    } catch {
+      clearTimeout(timer);
+      finish(null);
+    }
+  });
+  return erpIdbOpenPromise;
+}
+
+async function erpIdbGetSnapshot(slot) {
+  const db = await openErpSnapshotIdb();
+  if (!db) return null;
+  const fullKey = `${getErpIdbTenantScope()}::${slot}`;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (val) => {
+      if (done) return;
+      done = true;
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), 900);
+    try {
+      const tx = db.transaction(ERP_IDB_STORE, 'readonly');
+      const req = tx.objectStore(ERP_IDB_STORE).get(fullKey);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        finish(req.result || null);
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
+    } catch {
+      clearTimeout(timer);
+      finish(null);
+    }
+  });
+}
+
+function erpIdbSetSnapshot(slot, value) {
+  openErpSnapshotIdb()
+    .then((db) => {
+      if (!db) return;
+      const fullKey = `${getErpIdbTenantScope()}::${slot}`;
+      const tx = db.transaction(ERP_IDB_STORE, 'readwrite');
+      tx.objectStore(ERP_IDB_STORE).put(value, fullKey);
+    })
+    .catch(() => {});
+}
+
+function cloneErpPlainJson(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(obj);
+    } catch {}
+  }
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function applyClientCatalogIncremental(baseDocIn, catalogDeltas, pendingStockEvents) {
+  const db = cloneErpPlainJson(baseDocIn);
+  const deltas = Array.isArray(catalogDeltas) ? catalogDeltas : [];
+  const stockEvents = Array.isArray(pendingStockEvents) ? pendingStockEvents : [];
+  const delIds = new Set();
+  const upMap = new Map();
+  const metaPatch = {};
+  const fpSupplierPatch = {};
+  let hasMetaPatch = false;
+  let hasFpSupplierPatch = false;
+  let latestDelta = null;
+
+  for (const d of deltas) {
+    if (!d) continue;
+    const aid = Number(d.art_id || 0);
+    if (!Number.isFinite(aid) || aid === 0) continue;
+    if (!latestDelta || Number(d.rev || 0) >= Number(latestDelta.rev || 0)) {
+      latestDelta = d;
+    }
+    if (aid === -1) {
+      if (!d.deleted && d.article && typeof d.article === 'object') {
+        for (const [k, v] of Object.entries(d.article)) {
+          if (k === 'id') continue;
+          metaPatch[k] = v;
+          hasMetaPatch = true;
+        }
+      }
+      continue;
+    }
+    if (aid === -2) {
+      if (!d.deleted && d.article && typeof d.article === 'object') {
+        for (const [k, v] of Object.entries(d.article)) {
+          if (k === 'id') continue;
+          fpSupplierPatch[k] = v;
+          hasFpSupplierPatch = true;
+        }
+      }
+      continue;
+    }
+    if (aid < 0) continue;
+    if (d.deleted) {
+      delIds.add(aid);
+      upMap.delete(aid);
+    } else if (d.article && typeof d.article === 'object') {
+      delIds.delete(aid);
+      const prev = upMap.get(aid);
+      upMap.set(aid, prev ? Object.assign({}, prev, d.article) : Object.assign({}, d.article));
+    }
+  }
+
+  if (hasMetaPatch) Object.assign(db, metaPatch);
+  if (hasFpSupplierPatch) {
+    const baseFp = db.fpSupplierConfigs && typeof db.fpSupplierConfigs === 'object' ? db.fpSupplierConfigs : {};
+    db.fpSupplierConfigs = Object.assign({}, baseFp, fpSupplierPatch);
+  }
+
+  if ((delIds.size > 0 || upMap.size > 0) && Array.isArray(db.articulos)) {
+    const seen = new Set();
+    const nextArts = [];
+    for (const a of db.articulos) {
+      const aid = Number(a?.id || 0);
+      if (delIds.has(aid)) continue;
+      seen.add(aid);
+      const patch = upMap.get(aid);
+      nextArts.push(patch ? Object.assign({}, a, patch) : a);
+    }
+    for (const [aid, patch] of upMap.entries()) {
+      if (!seen.has(aid) && !delIds.has(aid)) {
+        if (patch.n !== undefined || patch.c !== undefined) {
+          nextArts.push(patch);
+        }
+      }
+    }
+    db.articulos = nextArts;
+  }
+  if (latestDelta?.updated_at) db.updatedAt = latestDelta.updated_at;
+
+  if (stockEvents.length > 0 && Array.isArray(db.articulos)) {
+    const sfOverrideAtMs = new Map();
+    for (const cd of deltas) {
+      if (!cd.deleted && cd.article && cd.article.sf !== undefined) {
+        const ts = Date.parse(cd.updated_at || '');
+        const aid = Number(cd.art_id || 0);
+        if (aid > 0 && Number.isFinite(ts)) {
+          sfOverrideAtMs.set(aid, Math.max(sfOverrideAtMs.get(aid) || 0, ts));
+        }
+      }
+    }
+    const deltaMap = new Map();
+    for (const ev of stockEvents) {
+      const evTs = Date.parse(ev.created_at || '');
+      const sds = Array.isArray(ev.stock_deltas) ? ev.stock_deltas : [];
+      for (const sd of sds) {
+        const aid = Number(sd?.artId || 0);
+        const delta = Number(sd?.delta || 0);
+        if (aid > 0 && delta) {
+          const ovTs = sfOverrideAtMs.get(aid) || 0;
+          if (ovTs > 0 && Number.isFinite(evTs) && evTs <= ovTs) continue;
+          deltaMap.set(aid, (deltaMap.get(aid) || 0) + delta);
+        }
+      }
+    }
+    if (deltaMap.size > 0) {
+      for (const a of db.articulos) {
+        const aid = Number(a?.id || 0);
+        const dVal = deltaMap.get(aid);
+        if (dVal) {
+          a.sf = Math.round((Number(a.sf || 0) + dVal) * 1000) / 1000;
+        }
+      }
+    }
+  }
+  return db;
+}
+
 async function loadCatalogDatabase(forceReload = false) {
   if (STATE.loaded && !forceReload) return;
   if (catalogLoadInFlightPromise) {
@@ -2788,6 +3007,15 @@ async function loadCatalogDatabase(forceReload = false) {
       statusEl.textContent = 'Descargando base de datos de artículos...';
     }
 
+    const cachedEntry = await erpIdbGetSnapshot('catalog_db_all');
+    const cachedFull = cachedEntry?.fullDoc && Array.isArray(cachedEntry.fullDoc.articulos) ? cachedEntry.fullDoc : null;
+    const cachedEtag = cachedFull && cachedEntry?.etag ? String(cachedEntry.etag) : '';
+    const cachedCleanBase =
+      cachedEntry?.cleanDoc && Number(cachedEntry.cleanRev) > 0 && Array.isArray(cachedEntry.cleanDoc.articulos)
+        ? cachedEntry.cleanDoc
+        : null;
+    const cachedCleanRev = cachedCleanBase ? Number(cachedEntry.cleanRev) : 0;
+
     let data = null;
     let lastErrMsg = '';
     for (let attempt = 0; attempt < 3 && (!data || !Array.isArray(data.articulos)); attempt++) {
@@ -2795,9 +3023,46 @@ async function loadCatalogDatabase(forceReload = false) {
         await new Promise((r) => setTimeout(r, 700 * attempt));
       }
       try {
-        const res = await fetch(`api/catalog.php?action=all&_t=${Date.now()}`, { cache: 'no-store' });
+        const revParam = attempt === 0 && cachedCleanRev > 0 ? `&have_rev=${cachedCleanRev}` : '';
+        const headers = {};
+        if (attempt === 0 && cachedEtag) {
+          headers['If-None-Match'] = cachedEtag;
+        }
+        const res = await fetch(`api/catalog.php?action=all${revParam}&_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers
+        });
+        if (res.status === 304 && cachedFull) {
+          data = cloneErpPlainJson(cachedFull);
+          break;
+        }
         const parsed = await res.json().catch(() => null);
+        if (res.ok && parsed && parsed.incremental && cachedCleanBase) {
+          const rebuilt = applyClientCatalogIncremental(
+            cachedCleanBase,
+            parsed.catalogDeltas,
+            parsed.pendingStockEvents
+          );
+          const nextEtag = res.headers.get('etag') || parsed.etag || '';
+          erpIdbSetSnapshot('catalog_db_all', {
+            etag: nextEtag,
+            fullDoc: rebuilt,
+            cleanRev: cachedCleanRev,
+            cleanDoc: cachedCleanBase
+          });
+          data = cloneErpPlainJson(rebuilt);
+          break;
+        }
         if (res.ok && parsed && Array.isArray(parsed.articulos)) {
+          const respEtag = res.headers.get('etag') || '';
+          const cleanRevHdr = Number(res.headers.get('x-erp-clean-rev') || 0);
+          const snapshotToSave = cloneErpPlainJson(parsed);
+          erpIdbSetSnapshot('catalog_db_all', {
+            etag: respEtag,
+            fullDoc: snapshotToSave,
+            cleanRev: cleanRevHdr > 0 ? cleanRevHdr : cachedCleanRev,
+            cleanDoc: cleanRevHdr > 0 ? snapshotToSave : cachedCleanBase
+          });
           data = parsed;
         } else if (parsed && (parsed.message || parsed.error)) {
           lastErrMsg = String(parsed.message || parsed.error);
@@ -6774,10 +7039,25 @@ async function loadClientesDatabase(forceReload = false) {
 
     let data = null;
     try {
+      const cachedCli = await erpIdbGetSnapshot('clientes_db_all');
+      const hasCachedCli = cachedCli?.data && Array.isArray(cachedCli.data.clientes) && cachedCli?.etag;
+      const headers = hasCachedCli ? { 'If-None-Match': String(cachedCli.etag) } : {};
       const freshParam = forceReload ? '&fresh=1' : '';
-      const res = await fetch(`api/clientes.php?action=all${freshParam}&_t=${Date.now()}`, { cache: 'no-store' });
-      if (res.ok) {
+      const res = await fetch(`api/clientes.php?action=all${freshParam}&_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers
+      });
+      if (res.status === 304 && hasCachedCli) {
+        data = cloneErpPlainJson(cachedCli.data);
+      } else if (res.ok) {
         data = await res.json();
+        const respEtag = res.headers.get('etag') || '';
+        if (respEtag && data && Array.isArray(data.clientes)) {
+          erpIdbSetSnapshot('clientes_db_all', {
+            etag: respEtag,
+            data: cloneErpPlainJson(data)
+          });
+        }
       }
     } catch {
       // Fallback to static JSON
@@ -7213,9 +7493,24 @@ async function loadVentasDatabase(forceReload = false) {
   STATE.ventasLoadingPromise = (async () => {
     let data = null;
     try {
-      const res = await fetch(`api/ventas.php?t=${Date.now()}`, { cache: 'no-store' });
-      if (res.ok) {
+      const cachedVen = await erpIdbGetSnapshot('ventas_db_boot');
+      const hasCachedVen = cachedVen?.data && Array.isArray(cachedVen.data.dailyRecords) && cachedVen?.etag;
+      const headers = hasCachedVen ? { 'If-None-Match': String(cachedVen.etag) } : {};
+      const res = await fetch(`api/ventas.php?t=${Date.now()}`, {
+        cache: 'no-store',
+        headers
+      });
+      if (res.status === 304 && hasCachedVen) {
+        data = cloneErpPlainJson(cachedVen.data);
+      } else if (res.ok) {
         data = await res.json();
+        const respEtag = res.headers.get('etag') || '';
+        if (respEtag && data && Array.isArray(data.dailyRecords)) {
+          erpIdbSetSnapshot('ventas_db_boot', {
+            etag: respEtag,
+            data: cloneErpPlainJson(data)
+          });
+        }
       }
     } catch {}
 
@@ -7426,29 +7721,43 @@ async function ensureVentasHistoryLoaded(forceReload = false) {
   }
   STATE.ventasHistoryLoadingPromise = (async () => {
     try {
+      const cachedHist = await erpIdbGetSnapshot('ventas_db_history');
+      const hasCachedHist = cachedHist?.data && cachedHist.data.ok && cachedHist?.etag;
+      const headers = hasCachedHist ? { 'If-None-Match': String(cachedHist.etag) } : {};
       const res = await fetch(`api/ventas.php?action=history&_t=${Date.now()}`, {
-        cache: 'no-store'
+        cache: 'no-store',
+        headers
       });
-      if (res.ok) {
-        const hist = await res.json();
-        if (hist && hist.ok && STATE.ventasDb) {
-          const artMonthly = Array.isArray(hist.artMonthly) ? hist.artMonthly : [];
-          const artRecentDaily = Array.isArray(hist.artRecentDaily) ? hist.artRecentDaily : [];
-          const archivedComprobantesPorCaja =
-            hist.archivedComprobantesPorCaja && typeof hist.archivedComprobantesPorCaja === 'object'
-              ? hist.archivedComprobantesPorCaja
-              : {};
-          STATE.ventasHistoryCache = {
-            artMonthly,
-            artRecentDaily,
-            archivedComprobantesPorCaja
-          };
-          STATE.ventasDb.artMonthly = artMonthly;
-          STATE.ventasDb.artRecentDaily = artRecentDaily;
-          mergeArchivedComprobantesIntoVentasDb(archivedComprobantesPorCaja);
-          STATE.ventasHistoryLoaded = true;
-          STATE.estDatasetCache = null;
+      let hist = null;
+      if (res.status === 304 && hasCachedHist) {
+        hist = cloneErpPlainJson(cachedHist.data);
+      } else if (res.ok) {
+        hist = await res.json();
+        const respEtag = res.headers.get('etag') || '';
+        if (respEtag && hist && hist.ok) {
+          erpIdbSetSnapshot('ventas_db_history', {
+            etag: respEtag,
+            data: cloneErpPlainJson(hist)
+          });
         }
+      }
+      if (hist && hist.ok && STATE.ventasDb) {
+        const artMonthly = Array.isArray(hist.artMonthly) ? hist.artMonthly : [];
+        const artRecentDaily = Array.isArray(hist.artRecentDaily) ? hist.artRecentDaily : [];
+        const archivedComprobantesPorCaja =
+          hist.archivedComprobantesPorCaja && typeof hist.archivedComprobantesPorCaja === 'object'
+            ? hist.archivedComprobantesPorCaja
+            : {};
+        STATE.ventasHistoryCache = {
+          artMonthly,
+          artRecentDaily,
+          archivedComprobantesPorCaja
+        };
+        STATE.ventasDb.artMonthly = artMonthly;
+        STATE.ventasDb.artRecentDaily = artRecentDaily;
+        mergeArchivedComprobantesIntoVentasDb(archivedComprobantesPorCaja);
+        STATE.ventasHistoryLoaded = true;
+        STATE.estDatasetCache = null;
       }
     } catch {}
     return STATE.ventasDb;
@@ -69884,34 +70193,60 @@ function initApp() {
       return;
     }
 
+    const selProv = ORDEN_PAGO_UI.selectedProveedor || null;
+    const selProvId = Number(selProv?.id || ORDEN_PAGO_UI.selectedGastoTerceroId || 0);
+    const selProvName = normalizeOpSearchText(selProv?.nombre || '');
     const benFilter = normalizeOpSearchText(document.getElementById('op-gasto-beneficiario')?.value || '');
-    const matchingBen = benFilter
-      ? allPending.filter((x) => normalizeOpSearchText(x.gd.beneficiario || x.gd.proveedorNombre || '').includes(benFilter))
+    const hasProviderFilter = selProvId > 0 || Boolean(selProvName) || Boolean(benFilter);
+
+    const rowsToShow = hasProviderFilter
+      ? allPending.filter((x) => {
+          const gd = x.gd;
+          if (selProvId > 0 && Number(gd.proveedorId || 0) === selProvId) return true;
+          const gdBen = normalizeOpSearchText(gd.beneficiario || gd.proveedorNombre || '');
+          if (!gdBen) return false;
+          if (selProvName && (gdBen === selProvName || gdBen.includes(selProvName) || selProvName.includes(gdBen))) {
+            return true;
+          }
+          if (benFilter && gdBen.includes(benFilter)) return true;
+          return false;
+        })
       : allPending;
-    const rowsToShow = matchingBen.length > 0 ? matchingBen : allPending;
+
+    // Purgar selecciones que pertenezcan a otro proveedor cuando hay filtro activo
+    if (hasProviderFilter) {
+      const visibleIdSet = new Set(rowsToShow.map((x) => String(x.gd.id)));
+      Array.from(ORDEN_PAGO_UI.selectedGdIds).forEach((id) => {
+        if (!visibleIdSet.has(id)) ORDEN_PAGO_UI.selectedGdIds.delete(id);
+      });
+    }
 
     wrap.hidden = false;
     if (countBadge) {
       countBadge.textContent = `${rowsToShow.length} ${rowsToShow.length === 1 ? 'pendiente' : 'pendientes'}`;
     }
 
-    tbody.innerHTML = rowsToShow
-      .map(({ gd, st }) => {
-        const isChecked = ORDEN_PAGO_UI.selectedGdIds.has(String(gd.id));
-        return `<tr style="${isChecked ? 'background:rgba(21,128,61,0.08);' : ''}">
-          <td style="text-align:center;">
-            <input type="checkbox" data-op-gd-chk="${escapeHtml(gd.id)}" ${isChecked ? 'checked' : ''} style="width:17px; height:17px; cursor:pointer;">
-          </td>
-          <td><span class="art-code-pill">${escapeHtml(gd.numero || 'GD')}</span></td>
-          <td><span class="badge badge--gold">${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</span></td>
-          <td><strong>${escapeHtml(gd.categoriaNombre || 'GASTO')}</strong></td>
-          <td>${escapeHtml(gd.beneficiario || '—')}</td>
-          <td class="num-col">$ ${formatArs(st.importe)}</td>
-          <td class="num-col" style="color:var(--text-secondary);">$ ${formatArs(st.cancelado)}</td>
-          <td class="num-col" style="font-weight:800; color:var(--red-danger);">$ ${formatArs(st.saldoPendiente)}</td>
-        </tr>`;
-      })
-      .join('');
+    if (rowsToShow.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="table-loading-cell">Sin gastos devengados pendientes para el proveedor seleccionado.</td></tr>';
+    } else {
+      tbody.innerHTML = rowsToShow
+        .map(({ gd, st }) => {
+          const isChecked = ORDEN_PAGO_UI.selectedGdIds.has(String(gd.id));
+          return `<tr style="${isChecked ? 'background:rgba(21,128,61,0.08);' : ''}">
+            <td style="text-align:center;">
+              <input type="checkbox" data-op-gd-chk="${escapeHtml(gd.id)}" ${isChecked ? 'checked' : ''} style="width:17px; height:17px; cursor:pointer;">
+            </td>
+            <td><span class="art-code-pill">${escapeHtml(gd.numero || 'GD')}</span></td>
+            <td><span class="badge badge--gold">${escapeHtml(formatPeriodoImputadoLabel(gd.periodoImputado))}</span></td>
+            <td><strong>${escapeHtml(gd.categoriaNombre || 'GASTO')}</strong></td>
+            <td>${escapeHtml(gd.beneficiario || '—')}</td>
+            <td class="num-col">$ ${formatArs(st.importe)}</td>
+            <td class="num-col" style="color:var(--text-secondary);">$ ${formatArs(st.cancelado)}</td>
+            <td class="num-col" style="font-weight:800; color:var(--red-danger);">$ ${formatArs(st.saldoPendiente)}</td>
+          </tr>`;
+        })
+        .join('');
+    }
 
     const selCount = ORDEN_PAGO_UI.selectedGdIds.size;
     if (selCount > 0) {
@@ -71798,6 +72133,7 @@ function initApp() {
         ORDEN_PAGO_UI.selectedGastoTerceroId = Number(selProv.id) || null;
         updateOpGastoCtaCteHint();
       }
+      renderOpGastosDevengadosPendientesTable();
       updateOrdenPagoGastoLiveKpis();
     }
   }
@@ -72005,6 +72341,7 @@ function initApp() {
   async function selectOpProveedor(prov) {
     ORDEN_PAGO_UI.selectedProveedor = prov || null;
     ORDEN_PAGO_UI.selectedCompIds.clear();
+    ORDEN_PAGO_UI.selectedGdIds.clear();
     ORDEN_PAGO_UI.manualSelectionMode = false;
 
     const searchInp = document.getElementById('op-prov-search');
@@ -72022,6 +72359,8 @@ function initApp() {
       ORDEN_PAGO_UI.selectedGastoTerceroId = null;
       updateOpGastoCtaCteHint();
       renderOpProveedorState();
+      renderOpGastosDevengadosPendientesTable();
+      updateOrdenPagoGastoLiveKpis();
       return;
     }
 
@@ -72040,6 +72379,8 @@ function initApp() {
       ORDEN_PAGO_UI.selectedGastoTerceroId = Number(prov.id) || null;
       updateOpGastoCtaCteHint();
     }
+    renderOpGastosDevengadosPendientesTable();
+    updateOrdenPagoGastoLiveKpis();
 
     try {
       const res = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(prov.id)}&origen=COMPRA&_t=${Date.now()}`, { cache: 'no-store' });
@@ -72827,6 +73168,7 @@ function initApp() {
         ORDEN_PAGO_UI.selectedGastoTerceroId = picked.clientId ? Number(picked.clientId) : null;
         if (benSug) benSug.hidden = true;
         updateOpGastoCtaCteHint();
+        renderOpGastosDevengadosPendientesTable();
       };
       benInp?.addEventListener('focus', () => {
         if (!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) {

@@ -6,6 +6,7 @@ import {
   compactCatalogInDb,
   getTenantDoc,
   getTenantDocGzippedSnapshot,
+  getTenantDocMeta,
   listCatalogDeltas,
   listPendingPosEvents,
   markCatalogDeltasCompacted,
@@ -487,7 +488,10 @@ export async function handleErpCatalog(
     }
 
     const acceptEnc = (req.headers.get("accept-encoding") || "").toLowerCase();
-    const [pendingStockEvents, catalogDeltas] = await Promise.all([
+    const ifNoneMatch = (req.headers.get("if-none-match") || "").trim();
+    const haveRev = Number(req.nextUrl.searchParams.get("have_rev") || 0);
+    const [docMeta, pendingStockEvents, catalogDeltas] = await Promise.all([
+      getTenantDocMeta(tenant, "catalog_db"),
       listPendingPosEvents(tenant, "catalog"),
       listCatalogDeltas(tenant),
     ]);
@@ -499,10 +503,41 @@ export async function handleErpCatalog(
       (mx, d) => Math.max(mx, Number(d.rev || 0)),
       0
     );
+    const metaRev = docMeta?.rev || 0;
+    const stateEtag =
+      metaRev > 0
+        ? `"cat-${action === "store" ? "st" : "all"}-r${metaRev}-d${maxDeltaRev}-e${maxStockEvId}"`
+        : "";
+
+    if (stateEtag && ifNoneMatch === stateEtag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: stateEtag,
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      });
+    }
 
     if (action !== "store") {
+      if (metaRev > 0 && haveRev > 0 && haveRev === metaRev) {
+        return jsonResponseMaybeGzip(
+          req,
+          {
+            ok: true,
+            incremental: true,
+            baseRev: metaRev,
+            etag: stateEtag,
+            catalogDeltas,
+            pendingStockEvents,
+          },
+          { headers: stateEtag ? { ETag: stateEtag } : {} }
+        );
+      }
+
       if (acceptEnc.includes("gzip") && pendingStockEvents.length === 0 && catalogDeltas.length === 0) {
         const snap = await getTenantDocGzippedSnapshot(tenant, "catalog_db", fallback);
+        const snapEtag = `"cat-all-r${snap.rev}-d0-e0"`;
         return new NextResponse(new Uint8Array(snap.gzBuf), {
           status: 200,
           headers: {
@@ -510,6 +545,8 @@ export async function handleErpCatalog(
             "Content-Encoding": "gzip",
             "Content-Length": String(snap.gzBuf.byteLength),
             Vary: "Accept-Encoding",
+            ETag: snapEtag,
+            "X-Erp-Clean-Rev": String(snap.rev),
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
@@ -519,6 +556,9 @@ export async function handleErpCatalog(
         "catalog_db",
         fallback
       );
+      const exactEtag = `"cat-all-r${rev}-d${maxDeltaRev}-e${maxStockEvId}"`;
+      const cleanRevHdr =
+        pendingStockEvents.length === 0 && catalogDeltas.length === 0 ? String(rev) : "0";
       const fullCacheKey = tenant.db_schema;
       const cachedFull = fullCatalogGzipCache.get(fullCacheKey);
       if (
@@ -535,6 +575,8 @@ export async function handleErpCatalog(
             "Content-Encoding": "gzip",
             "Content-Length": String(cachedFull.gzBuf.byteLength),
             Vary: "Accept-Encoding",
+            ETag: exactEtag,
+            "X-Erp-Clean-Rev": cleanRevHdr,
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
@@ -575,11 +617,15 @@ export async function handleErpCatalog(
             "Content-Encoding": "gzip",
             "Content-Length": String(gzBuf.byteLength),
             Vary: "Accept-Encoding",
+            ETag: exactEtag,
+            "X-Erp-Clean-Rev": cleanRevHdr,
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
       }
-      return jsonResponseMaybeGzip(req, db);
+      return jsonResponseMaybeGzip(req, db, {
+        headers: { ETag: exactEtag, "X-Erp-Clean-Rev": cleanRevHdr },
+      });
     }
 
     const { payload: rawDb, rev } = await getTenantDoc<AnyObj>(
@@ -588,6 +634,7 @@ export async function handleErpCatalog(
       fallback
     );
 
+    const storeExactEtag = `"cat-st-r${rev}-d${maxDeltaRev}-e${maxStockEvId}"`;
     const storeCacheKey = tenant.db_schema;
     const cachedStore = storeGzipCache.get(storeCacheKey);
     if (
@@ -604,6 +651,7 @@ export async function handleErpCatalog(
           "Content-Encoding": "gzip",
           "Content-Length": String(cachedStore.gzBuf.byteLength),
           Vary: "Accept-Encoding",
+          ETag: storeExactEtag,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
@@ -675,12 +723,15 @@ export async function handleErpCatalog(
           "Content-Encoding": "gzip",
           "Content-Length": String(gzBuf.byteLength),
           Vary: "Accept-Encoding",
+          ETag: storeExactEtag,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
     }
 
-    return jsonResponseMaybeGzip(req, storePayload);
+    return jsonResponseMaybeGzip(req, storePayload, {
+      headers: { ETag: storeExactEtag },
+    });
   }
 
   if (req.method === "POST") {

@@ -303,6 +303,16 @@ function storageDocPath(schema: string, docKey: string, rev: number): string {
   return `${schema}/${docKey}_r${rev}.json.gz`;
 }
 
+export async function getTenantDocMeta(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  docKey: string
+): Promise<{ rev: number; updatedAt: string; sizeBytes: number } | null> {
+  const sb = await getTenantDataSupabase(tenant);
+  const res = await fetchDocMetaFromDb(sb, tenant.db_schema, docKey);
+  if (res.ok) return res.meta;
+  return null;
+}
+
 async function fetchDocMetaFromDb(
   sb: SupabaseClient,
   schema: string,
@@ -634,7 +644,7 @@ export async function getTenantDoc<T = Record<string, unknown>>(
 
       if (useL2) {
         scheduleBackgroundTask(async () => {
-          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 1 });
+          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 6 });
           const curEntry = docMemoryCache.get(cacheKey);
           if (curEntry && curEntry.rev === row.rev) {
             curEntry.gzBuf = gzBuf;
@@ -773,7 +783,7 @@ export async function putTenantDoc(
     });
     if (useL2) {
       scheduleBackgroundTask(async () => {
-        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 1 });
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 6 });
         const curEntry = docMemoryCache.get(cacheKey);
         if (curEntry && curEntry.rev === rev) {
           curEntry.gzBuf = gzBuf;
@@ -848,7 +858,7 @@ export async function patchCatalogArticles(
     });
     if (useL2) {
       scheduleBackgroundTask(async () => {
-        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullPayload), "utf8"), { level: 1 });
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullPayload), "utf8"), { level: 6 });
         const curEntry = docMemoryCache.get(cacheKey);
         if (curEntry && curEntry.rev === rev) {
           curEntry.gzBuf = gzBuf;
@@ -900,7 +910,7 @@ export async function patchCatalogArticles(
       });
       if (useL2 && shouldUploadToStorageNow(cacheKey)) {
         scheduleBackgroundTask(async () => {
-          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 1 });
+          const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 6 });
           const curEntry = docMemoryCache.get(cacheKey);
           if (curEntry && curEntry.rev === rev) {
             curEntry.gzBuf = gzBuf;
@@ -963,7 +973,7 @@ export async function patchTenantDocKeys(
     });
     if (useL2) {
       scheduleBackgroundTask(async () => {
-        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullMergedPayload), "utf8"), { level: 1 });
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(fullMergedPayload), "utf8"), { level: 6 });
         const curEntry = docMemoryCache.get(cacheKey);
         if (curEntry && curEntry.rev === rev) {
           curEntry.gzBuf = gzBuf;
@@ -1102,7 +1112,7 @@ export async function upsertArcaComprobanteInDb(
     });
     if (useL2) {
       scheduleBackgroundTask(async () => {
-        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 1 });
+        const gzBuf = zlib.gzipSync(Buffer.from(JSON.stringify(mergedDoc), "utf8"), { level: 6 });
         const curEntry = docMemoryCache.get(cacheKey);
         if (curEntry && curEntry.rev === rev) {
           curEntry.gzBuf = gzBuf;
