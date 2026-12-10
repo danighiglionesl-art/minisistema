@@ -13,8 +13,13 @@
   'use strict';
 
   var STATE_SA = {
-    activeView: 'menu', // 'menu' | 'tenants' | 'new' | 'secrets' | 'users'
-    newSubTab: 'config', // 'config' | 'quotes'
+    activeView: 'menu', // 'menu' | 'tenants' | 'quotes' | 'new' | 'secrets' | 'users'
+    newSubTab: 'config',
+    quotesSubMode: 'list', // 'list' | 'editor'
+    enableQuoteId: '',
+    enableClientId: '__AUTO__',
+    clientesCache: [],
+    clientesLoaded: false,
     data: null,
     loading: false,
     // Configurador unificado (Opción + Usuarios + Árbol de Submódulos + Descuentos + Cliente + Demo)
@@ -987,11 +992,12 @@
     var menuSec = document.getElementById('sec-menu-superadmin');
     var detailSec = document.getElementById('sec-superadmin-detail');
 
-    // Si había un menú viejo sin el módulo de Presupuestos o con "pricing", reconstruirlo limpio
+    // Si había un menú viejo sin el orden Presupuestos -> Habilitar Nuevo Sistema, reconstruirlo limpio
     if (
       menuSec &&
       (menuSec.querySelector('[data-sa-open-view="pricing"]') ||
-        !menuSec.querySelector('[data-sa-open-view="quotes"]'))
+        !menuSec.querySelector('[data-sa-open-view="quotes"]') ||
+        !menuSec.dataset.saCircuitV2)
     ) {
       menuSec.remove();
       menuSec = null;
@@ -1000,6 +1006,7 @@
     if (!menuSec) {
       menuSec = document.createElement('section');
       menuSec.id = 'sec-menu-superadmin';
+      menuSec.dataset.saCircuitV2 = '1';
       menuSec.className = 'erp-section';
       menuSec.hidden = true;
       menuSec.innerHTML =
@@ -1026,16 +1033,6 @@
             '</div>' +
             '<h3>Comercios Habilitados</h3>' +
           '</article>' +
-          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="new">' +
-            '<div class="module-icon" aria-hidden="true">' +
-              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
-                '<circle cx="12" cy="12" r="10"></circle>' +
-                '<line x1="12" y1="8" x2="12" y2="16"></line>' +
-                '<line x1="8" y1="12" x2="16" y2="12"></line>' +
-              '</svg>' +
-            '</div>' +
-            '<h3>Habilitar Nuevo Sistema</h3>' +
-          '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="quotes">' +
             '<div class="module-icon" aria-hidden="true">' +
               '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -1047,6 +1044,16 @@
               '</svg>' +
             '</div>' +
             '<h3>Alta y Seguimiento de Presupuestos</h3>' +
+          '</article>' +
+          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="new">' +
+            '<div class="module-icon" aria-hidden="true">' +
+              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                '<circle cx="12" cy="12" r="10"></circle>' +
+                '<line x1="12" y1="8" x2="12" y2="16"></line>' +
+                '<line x1="8" y1="12" x2="16" y2="12"></line>' +
+              '</svg>' +
+            '</div>' +
+            '<h3>Habilitar Nuevo Sistema</h3>' +
           '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="secrets">' +
             '<div class="module-icon" aria-hidden="true">' +
@@ -1179,6 +1186,10 @@
     var secs = ensureSectionsMounted();
     if (!secs) return;
     STATE_SA.activeView = viewKey || 'menu';
+    if (viewKey === 'quotes' && !STATE_SA._keepQuotesEditor) {
+      STATE_SA.quotesSubMode = 'list';
+    }
+    STATE_SA._keepQuotesEditor = false;
     if (viewKey !== 'tenants') {
       STATE_SA.managingUsersSlug = null;
     }
@@ -2151,7 +2162,7 @@
           }
         } else {
           trialNote =
-            '<div style="font-size:0.71rem;color:#b45309;margin-top:0.2rem;">⏳ Sin accesos generados aún — presioná <strong>🧪 Activar Demo</strong> para crear Sistema y Carrito.</div>';
+            '<div style="font-size:0.71rem;color:#b45309;margin-top:0.2rem;">⏳ Pendiente de habilitación</div>';
         }
 
         return (
@@ -2195,7 +2206,7 @@
                 '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-edit="' + esc(q.id) + '">✏️ Editar</button>' +
                 '<button type="button" class="ms-sa-btn ms-sa-btn--dark" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-pdf="' + esc(q.id) + '">📄 PDF</button>' +
                 (!linkedT
-                  ? '<button type="button" class="ms-sa-btn" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-start-demo="' + esc(q.id) + '">🧪 Activar Demo (' + esc(q.trialHours || 72) + 'h)</button>'
+                  ? '<button type="button" class="ms-sa-btn" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-go-enable="' + esc(q.id) + '">🚀 Habilitar Sistema</button>'
                   : trial && trial.isTrial
                     ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-extend-trial="' + esc(linkedT.slug) + '">⏱️ +Horas</button>' +
                       '<button type="button" class="ms-sa-btn" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-confirm-trial-plan="' + esc(linkedT.slug) + '">✅ Confirmar Plan</button>'
@@ -2243,7 +2254,7 @@
                 '<option value="BAJA_DEMO"' + (qFilter === 'BAJA_DEMO' ? ' selected' : '') + '>🗑️ Baja Demo</option>' +
               '</select></div>' +
             '</div>' +
-            '<button type="button" class="ms-sa-btn" id="ms-q-new-blank-btn">+ Nuevo Presupuesto / Sistema</button>' +
+            '<button type="button" class="ms-sa-btn" id="ms-q-new-blank-btn">+ Nuevo Presupuesto</button>' +
           '</div>' +
           '<div style="overflow-x:auto;">' +
             '<table class="ms-sa-table" style="width:100%;border-collapse:collapse;font-size:0.84rem;">' +
@@ -2270,14 +2281,16 @@
     var cfg = d.pricingConfig || {};
     var mods = d.commercialModules || [];
 
-    var subTabsHeader = STATE_SA.editingQuoteId
-      ? '<div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">' +
-          '<div style="display:inline-flex;align-items:center;gap:0.55rem;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:0.38rem 0.8rem;border-radius:10px;font-size:0.8rem;font-weight:800;">' +
-            '<span>✏️ Editando ' + esc(STATE_SA.editingQuoteNumero || 'Presupuesto') + ' (' + esc(STATE_SA.editingQuoteEstado) + ')</span>' +
-            '<button type="button" id="ms-q-reset-blank" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.2rem 0.55rem;font-size:0.73rem;">+ Nuevo Limpio</button>' +
-          '</div>' +
-        '</div>'
-      : '';
+    var subTabsHeader =
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">' +
+        '<button type="button" id="ms-q-back-to-list" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.85rem;font-size:0.82rem;">← Volver al Seguimiento de Presupuestos</button>' +
+        (STATE_SA.editingQuoteId
+          ? '<div style="display:inline-flex;align-items:center;gap:0.55rem;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:0.38rem 0.8rem;border-radius:10px;font-size:0.8rem;font-weight:800;">' +
+              '<span>✏️ Editando ' + esc(STATE_SA.editingQuoteNumero || 'Presupuesto') + ' (' + esc(STATE_SA.editingQuoteEstado) + ')</span>' +
+              '<button type="button" id="ms-q-reset-blank" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.2rem 0.55rem;font-size:0.73rem;">+ Nuevo Limpio</button>' +
+            '</div>'
+          : '') +
+      '</div>';
 
     var demoBannerHtml = renderProvisionedAccessBannerHtml();
 
@@ -2536,121 +2549,556 @@
           '</div>' +
         '</div>' +
 
-        /* PASO 2 y 3: DATOS DEL CLIENTE + CONFIGURACIÓN DE PERÍODO DE PRUEBA (HORAS) Y USUARIO DEMO */
-        '<div class="ms-sa-grid">' +
-          '<div class="ms-sa-card">' +
-            '<h4 style="margin-top:0;">2. Datos del Cliente y Configuración para Presupuesto / Alta</h4>' +
-            '<div style="display:grid;gap:0.65rem;">' +
-              '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Nombre Comercial / Fantasía *</label><input class="ms-sa-input" name="fantasyName" id="ms-inp-fantasy" required value="' + esc(df.fantasyName) + '" placeholder="Ej: Supermercado El Sol"></div>' +
-                '<div><label class="ms-sa-label">Identificador Ruta (slug) *</label><input class="ms-sa-input" name="slug" id="ms-inp-slug" value="' + esc(df.slug) + '" placeholder="ej: superelsol"></div>' +
-              '</div>' +
-              '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Razón Social / Titular</label><input class="ms-sa-input" name="businessName" value="' + esc(df.businessName) + '" placeholder="Ej: El Sol S.A.S."></div>' +
-                '<div><label class="ms-sa-label">CUIT (Opcional)</label><input class="ms-sa-input" name="cuit" value="' + esc(df.cuit) + '" placeholder="30-00000000-0"></div>' +
-              '</div>' +
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Persona de Contacto</label><input class="ms-sa-input" name="contactName" value="' + esc(df.contactName) + '" placeholder="Ej: Martín López"></div>' +
-                '<div><label class="ms-sa-label">WhatsApp Cliente</label><input class="ms-sa-input" name="whatsappDigits" value="' + esc(df.whatsappDigits) + '" placeholder="549358..."></div>' +
-              '</div>' +
-              '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Email Cliente / Pagador Mercado Pago</label><input type="email" class="ms-sa-input lowercase-input" data-lowercase="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="payerEmail" value="' + esc(String(df.payerEmail || '').toLowerCase()) + '" placeholder="cliente@comercio.com.ar"></div>' +
-                '<div><label class="ms-sa-label">Localidad</label><input class="ms-sa-input" name="localidad" value="' + esc(df.localidad || 'RÍO CUARTO') + '"></div>' +
-              '</div>' +
-              (isOpt1
-                ? '<div style="padding:0.65rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;display:grid;gap:0.55rem;">' +
-                    '<div><label class="ms-sa-label">Dominio Propio (Opción 1 — ej: www.cliente.com.ar)</label><input class="ms-sa-input" name="customDomain" value="' + esc(df.customDomain) + '" placeholder="www.nuevoerp.com.ar"></div>' +
-                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
-                      '<div><label class="ms-sa-label">Color Principal</label><input type="color" class="ms-sa-input" name="primaryHex" value="' + esc(df.primaryHex || '#112D3A') + '" style="height:38px;padding:3px;"></div>' +
-                      '<div><label class="ms-sa-label">Color Acento</label><input type="color" class="ms-sa-input" name="accentHex" value="' + esc(df.accentHex || '#56D7A1') + '" style="height:38px;padding:3px;"></div>' +
-                    '</div>' +
-                    '<div><label class="ms-sa-label">Logo 1x1 (URL o archivo)</label><input class="ms-sa-input" name="logo1x1Url" value="' + esc(df.logo1x1Url) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logo1x1" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
-                    '<div><label class="ms-sa-label">Logo Horizontal (URL o archivo)</label><input class="ms-sa-input" name="logoHorizontalUrl" value="' + esc(df.logoHorizontalUrl) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logohoriz" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
-                  '</div>'
-                : '<div id="ms-opt2-url-preview" style="padding:0.65rem 0.75rem;border-radius:9px;background:rgba(86,215,161,0.14);border:1px solid #56D7A1;font-size:0.78rem;display:grid;gap:0.2rem;">' +
-                    '<div>✓ <strong>Opción 2 (Subruta MiniSistema):</strong> accesos que se activarán al ejecutar el <strong>Paso 2 (Prueba)</strong> o <strong>Paso 3 (Plan Definitivo)</strong>:</div>' +
-                    '<div>🖥️ Sistema: <code data-opt2-url="erp">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '</code></div>' +
-                    '<div>🛒 Carrito Web: <code data-opt2-url="carrito">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '/carrito</code></div>' +
-                    '<div>🏷️ Verificador: <code data-opt2-url="verificador">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '/verificador</code></div>' +
-                  '</div>') +
-              '<div style="display:grid;grid-template-columns:0.45fr 1.55fr;gap:0.6rem;">' +
-                '<div><label class="ms-sa-label">Validez PDF (días)</label><input type="number" min="1" max="90" class="ms-sa-input" name="validDays" value="' + esc(df.validDays || 15) + '"></div>' +
-                '<div><label class="ms-sa-label">Notas / Observaciones del Presupuesto</label><input class="ms-sa-input" name="notas" value="' + esc(df.notas) + '" placeholder="Ej: Incluye capacitación inicial online y soporte WhatsApp."></div>' +
-              '</div>' +
+        /* PASO 2 DEL PRESUPUESTO: DATOS DEL PROSPECTO / CLIENTE Y ACCIONES DE PRESUPUESTO */
+        '<div class="ms-sa-card">' +
+          '<h4 style="margin-top:0;">2. Datos del Cliente para el Presupuesto</h4>' +
+          '<div style="display:grid;gap:0.65rem;">' +
+            '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
+              '<div><label class="ms-sa-label">Nombre Comercial / Fantasía *</label><input class="ms-sa-input" name="fantasyName" id="ms-inp-fantasy" required value="' + esc(df.fantasyName) + '" placeholder="Ej: Supermercado El Sol"></div>' +
+              '<div><label class="ms-sa-label">Identificador Ruta (slug) *</label><input class="ms-sa-input" name="slug" id="ms-inp-slug" value="' + esc(df.slug) + '" placeholder="ej: superelsol"></div>' +
             '</div>' +
-          '</div>' +
-
-          '<div class="ms-sa-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:0.85rem;">' +
-            '<div>' +
-              '<h4 style="margin-top:0;">3. Período de Prueba (Demo en Horas · BD Limpia) y Accesos</h4>' +
-              '<div style="padding:0.8rem;border-radius:10px;background:#fffbeb;border:1.5px solid #f59e0b;display:grid;gap:0.6rem;">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">' +
-                  '<strong style="font-size:0.84rem;color:#78350f;">⏱️ Cantidad de Horas del Período de Prueba:</strong>' +
-                  '<div style="display:flex;gap:0.3rem;flex-wrap:wrap;">' +
-                    [24, 48, 72, 120, 168]
-                      .map(function (hs) {
-                        var activeHs = trialHsNow === hs;
-                        return (
-                          '<button type="button" data-pick-trial-hs="' + hs + '" style="cursor:pointer;border:1px solid ' +
-                          (activeHs ? '#112D3A' : '#d97706') +
-                          ';background:' +
-                          (activeHs ? '#112D3A' : '#fff') +
-                          ';color:' +
-                          (activeHs ? '#56D7A1' : '#92400e') +
-                          ';border-radius:7px;padding:0.22rem 0.52rem;font-size:0.74rem;font-weight:800;">' +
-                          hs + ' hs' +
-                          '</button>'
-                        );
-                      })
-                      .join('') +
-                  '</div>' +
-                '</div>' +
-                '<div style="display:grid;grid-template-columns:0.7fr 1.3fr;gap:0.6rem;align-items:center;">' +
-                  '<div><label class="ms-sa-label" style="color:#78350f;">Horas Habilitadas *</label><input type="number" min="1" max="2160" class="ms-sa-input" name="trialHours" id="ms-inp-trial-hs" value="' + esc(trialHsNow) + '"></div>' +
-                  '<div id="ms-trial-preview-dates" style="font-size:0.76rem;color:#78350f;line-height:1.4;">' +
-                    '• Vencimiento prueba: <strong>' + esc(formatDateTimeAr(previewEndsIso)) + '</strong><br>' +
-                    '• Si no contrata el Plan: <strong>baja automática el ' + esc(formatDateAr(previewAutoBajaIso)) + '</strong> (10 días después).' +
-                  '</div>' +
-                '</div>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
-                  '<div><label class="ms-sa-label" style="color:#78350f;">Usuario Demo (@login)</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoUsername" id="ms-inp-demo-user" value="' + esc(df.demoUsername) + '" placeholder="ej: demo_cliente"></div>' +
-                  '<div>' +
-                    '<label class="ms-sa-label" style="color:#78350f;">Contraseña Demo</label>' +
-                    '<div style="display:flex;gap:0.3rem;">' +
-                      '<input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoPassword" id="ms-inp-demo-pass" value="' + esc(df.demoPassword || 'Demo2026') + '">' +
-                      '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gen-demo-pass" title="Generar clave demo" style="padding:0.35rem 0.6rem;">🎲</button>' +
-                    '</div>' +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
-
-              '<div style="margin-top:0.85rem;padding:0.75rem;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;display:grid;gap:0.55rem;">' +
-                '<strong style="font-size:0.81rem;color:#112D3A;">👑 Usuario Administrador Titular (Opcional · Para Alta directa de Plan):</strong>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.5rem;">' +
-                  '<div><label class="ms-sa-label">Usuario Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminUsername" value="' + esc(df.adminUsername) + '" placeholder="ej: adminsol"></div>' +
-                  '<div><label class="ms-sa-label">Clave Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminPassword" value="' + esc(df.adminPassword) + '" placeholder="Mín. 4 caract."></div>' +
-                  '<div><label class="ms-sa-label">Nombre Titular</label><input class="ms-sa-input" name="adminName" value="' + esc(df.adminName) + '" placeholder="Ej: Carlos Gómez"></div>' +
-                '</div>' +
-              '</div>' +
+            '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
+              '<div><label class="ms-sa-label">Razón Social / Titular</label><input class="ms-sa-input" name="businessName" value="' + esc(df.businessName) + '" placeholder="Ej: El Sol S.A.S."></div>' +
+              '<div><label class="ms-sa-label">CUIT (Opcional)</label><input class="ms-sa-input" name="cuit" value="' + esc(df.cuit) + '" placeholder="30-00000000-0"></div>' +
             '</div>' +
-
-            /* BOTONERA DE FLUJO COMERCIAL COMPLETO: 1) PDF -> 2) GUARDAR -> 3) DEMO -> 4) PLAN DEFINITIVO */
-            '<div style="display:grid;gap:0.55rem;margin-top:0.4rem;">' +
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--dark" id="ms-btn-quote-pdf" style="width:100%;padding:0.72rem;font-size:0.83rem;">📄 1. Guardar y Generar Presupuesto PDF</button>' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-btn-quote-save" style="width:100%;padding:0.72rem;font-size:0.83rem;">💾 Guardar Presupuesto en Seguimiento</button>' +
-              '</div>' +
-              '<button type="button" class="ms-sa-btn" id="ms-btn-start-trial" style="width:100%;padding:0.78rem;font-size:0.86rem;background:#f59e0b;color:#112D3A;border-color:#d97706;">' +
-                '🧪 2. Habilitar Período de Prueba (<span id="ms-btn-trial-hs-lbl">' + esc(trialHsNow) + '</span> hs · Usuario Demo + BD Limpia)' +
-              '</button>' +
-              '<button type="submit" class="ms-sa-btn" id="ms-btn-confirm-direct-plan" style="width:100%;padding:0.78rem;font-size:0.86rem;">' +
-                '🚀 3. Confirmar y Habilitar Plan Definitivo (+ Suscripción Mercado Pago)' +
-              '</button>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
+              '<div><label class="ms-sa-label">Persona de Contacto</label><input class="ms-sa-input" name="contactName" value="' + esc(df.contactName) + '" placeholder="Ej: Martín López"></div>' +
+              '<div><label class="ms-sa-label">WhatsApp Cliente</label><input class="ms-sa-input" name="whatsappDigits" value="' + esc(df.whatsappDigits) + '" placeholder="549358..."></div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
+              '<div><label class="ms-sa-label">Email Cliente / Pagador Mercado Pago</label><input type="email" class="ms-sa-input lowercase-input" data-lowercase="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="payerEmail" value="' + esc(String(df.payerEmail || '').toLowerCase()) + '" placeholder="cliente@comercio.com.ar"></div>' +
+              '<div><label class="ms-sa-label">Localidad</label><input class="ms-sa-input" name="localidad" value="' + esc(df.localidad || 'RÍO CUARTO') + '"></div>' +
+            '</div>' +
+            (isOpt1
+              ? '<div style="padding:0.65rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;display:grid;gap:0.55rem;">' +
+                  '<div><label class="ms-sa-label">Dominio Propio (Opción 1 — ej: www.cliente.com.ar)</label><input class="ms-sa-input" name="customDomain" value="' + esc(df.customDomain) + '" placeholder="www.nuevoerp.com.ar"></div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
+                    '<div><label class="ms-sa-label">Color Principal</label><input type="color" class="ms-sa-input" name="primaryHex" value="' + esc(df.primaryHex || '#112D3A') + '" style="height:38px;padding:3px;"></div>' +
+                    '<div><label class="ms-sa-label">Color Acento</label><input type="color" class="ms-sa-input" name="accentHex" value="' + esc(df.accentHex || '#56D7A1') + '" style="height:38px;padding:3px;"></div>' +
+                  '</div>' +
+                  '<div><label class="ms-sa-label">Logo 1x1 (URL o archivo)</label><input class="ms-sa-input" name="logo1x1Url" value="' + esc(df.logo1x1Url) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logo1x1" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
+                  '<div><label class="ms-sa-label">Logo Horizontal (URL o archivo)</label><input class="ms-sa-input" name="logoHorizontalUrl" value="' + esc(df.logoHorizontalUrl) + '" placeholder="https://..."><input type="file" accept="image/*" id="ms-sa-file-logohoriz" style="margin-top:0.25rem;font-size:0.74rem;"></div>' +
+                '</div>'
+              : '<div id="ms-opt2-url-preview" style="padding:0.65rem 0.75rem;border-radius:9px;background:rgba(86,215,161,0.14);border:1px solid #56D7A1;font-size:0.78rem;display:grid;gap:0.2rem;">' +
+                  '<div>🖥️ Sistema: <code data-opt2-url="erp">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '</code> · 🛒 Carrito: <code data-opt2-url="carrito">www.minisistema.com.ar/' + esc(df.slug || 'comercio') + '/carrito</code></div>' +
+                '</div>') +
+            '<div style="display:grid;grid-template-columns:0.45fr 0.45fr 1.1fr;gap:0.6rem;">' +
+              '<div><label class="ms-sa-label">Validez PDF (días)</label><input type="number" min="1" max="90" class="ms-sa-input" name="validDays" value="' + esc(df.validDays || 15) + '"></div>' +
+              '<div><label class="ms-sa-label">Prueba Incluida (hs)</label><input type="number" min="1" max="2160" class="ms-sa-input" name="trialHours" id="ms-inp-trial-hs" value="' + esc(trialHsNow) + '"></div>' +
+              '<div><label class="ms-sa-label">Notas / Observaciones del Presupuesto</label><input class="ms-sa-input" name="notas" value="' + esc(df.notas) + '" placeholder="Ej: Incluye capacitación inicial online y soporte WhatsApp."></div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:0.6rem;margin-top:0.5rem;">' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-btn-quote-save" style="width:100%;height:42px;justify-content:center;">💾 Guardar Presupuesto</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--dark" id="ms-btn-quote-pdf" style="width:100%;height:42px;justify-content:center;">📄 Guardar y Generar PDF</button>' +
+              '<button type="button" class="ms-sa-btn" id="ms-btn-quote-to-enable" style="width:100%;height:42px;justify-content:center;">🚀 Guardar e Ir a Habilitar →</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</form>'
     );
+  }
+
+  // =========================================================================
+  // PASO 2: HABILITAR NUEVO SISTEMA (DESDE PRESUPUESTO + VINCULAR ALTA DE CLIENTE)
+  // =========================================================================
+  async function ensureSaClientesLoaded(forceReload) {
+    if (!forceReload && STATE_SA.clientesLoaded && Array.isArray(STATE_SA.clientesCache) && STATE_SA.clientesCache.length > 0) {
+      return STATE_SA.clientesCache;
+    }
+    try {
+      if (typeof window.__MS_GET_CLIENTES_LIST__ === 'function') {
+        var list = await window.__MS_GET_CLIENTES_LIST__();
+        STATE_SA.clientesCache = Array.isArray(list) ? list : [];
+        STATE_SA.clientesLoaded = true;
+        return STATE_SA.clientesCache;
+      }
+      var res = await fetch('api/clientes.php?_t=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) {
+        var j = await res.json();
+        STATE_SA.clientesCache = Array.isArray(j && j.clientes) ? j.clientes : [];
+        STATE_SA.clientesLoaded = true;
+      }
+    } catch (_e) {}
+    return STATE_SA.clientesCache;
+  }
+
+  function findMatchingSaClientForQuote(q) {
+    if (!q || !Array.isArray(STATE_SA.clientesCache)) return null;
+    var qCuitDigits = String(q.cuit || '').replace(/\D/g, '');
+    var qNames = [q.businessName, q.fantasyName]
+      .map(function (s) { return String(s || '').trim().toUpperCase(); })
+      .filter(Boolean);
+    var list = STATE_SA.clientesCache.filter(function (c) {
+      return c && !c.bajaLogica && Number(c.codigo || 0) > 2;
+    });
+    if (qCuitDigits.length >= 7) {
+      var byDoc = list.find(function (c) {
+        return String(c.nroDoc || '').replace(/\D/g, '') === qCuitDigits;
+      });
+      if (byDoc) return byDoc;
+    }
+    if (qNames.length > 0) {
+      var byName = list.find(function (c) {
+        var cn = String(c.nombre || '').trim().toUpperCase();
+        var cr = String(c.razonSocial || '').trim().toUpperCase();
+        return qNames.indexOf(cn) >= 0 || qNames.indexOf(cr) >= 0;
+      });
+      if (byName) return byName;
+    }
+    return null;
+  }
+
+  async function syncProvisionClientInAltaCliente(quoteObj) {
+    var selectedVal = String(STATE_SA.enableClientId || '__AUTO__');
+    if (selectedVal && selectedVal !== '__AUTO__') {
+      var existing = (STATE_SA.clientesCache || []).find(function (c) {
+        return c && String(c.id) === selectedVal;
+      });
+      if (existing) {
+        return { ok: true, client: existing, created: false };
+      }
+    }
+
+    // Dar de alta automáticamente en el módulo "Alta de Cliente" (api/clientes.php)
+    var nombre = String(quoteObj.businessName || quoteObj.fantasyName || '').trim().toUpperCase();
+    var cuitRaw = String(quoteObj.cuit || '').trim();
+    var cuitDigits = cuitRaw.replace(/\D/g, '');
+    var tipoDoc = cuitDigits.length === 11 ? 'CUIT' : (cuitDigits.length >= 7 ? 'DNI' : 'DNI');
+    var emailLower = String(quoteObj.payerEmail || '').trim().toLowerCase();
+    var obsParts = [
+      'MINISISTEMA',
+      quoteObj.numero ? String(quoteObj.numero).toUpperCase() : '',
+      quoteObj.fantasyName && quoteObj.fantasyName.toUpperCase() !== nombre ? 'FANTASÍA: ' + String(quoteObj.fantasyName).toUpperCase() : '',
+      quoteObj.slug ? 'RUTA: /' + String(quoteObj.slug).toLowerCase() : ''
+    ].filter(Boolean);
+
+    var clientPayload = {
+      nombre: nombre,
+      razonSocial: nombre,
+      tipoDoc: tipoDoc,
+      nroDoc: cuitRaw,
+      contacto: String(quoteObj.contactName || '').trim().toUpperCase(),
+      celular: String(quoteObj.whatsappDigits || '').trim(),
+      telefono: String(quoteObj.whatsappDigits || '').trim(),
+      email: emailLower,
+      localidad: String(quoteObj.localidad || 'RÍO CUARTO').trim().toUpperCase(),
+      localidadFiscal: String(quoteObj.localidad || 'RÍO CUARTO').trim().toUpperCase(),
+      esCliente: true,
+      habilitarCtaCte: true,
+      observacion: obsParts.join(' · ')
+    };
+
+    try {
+      var res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_client', client: clientPayload })
+      });
+      var json = await res.json().catch(function () { return null; });
+      if (res.ok && json && json.ok && json.client) {
+        if (typeof window.__MS_UPSERT_LOCAL_CLIENT__ === 'function') {
+          window.__MS_UPSERT_LOCAL_CLIENT__(json.client);
+        }
+        await ensureSaClientesLoaded(true);
+        STATE_SA.enableClientId = String(json.client.id);
+        return { ok: true, client: json.client, created: true };
+      }
+      return { ok: false, message: (json && json.message) || 'No se pudo registrar el cliente en Alta de Cliente.' };
+    } catch (_e) {
+      return { ok: false, message: 'Error de red al vincular con Alta de Cliente.' };
+    }
+  }
+
+  function renderEnableSystemFromQuoteTab() {
+    var d = STATE_SA.data || {};
+    var quotes = Array.isArray(d.quotes) ? d.quotes : [];
+    var tenants = Array.isArray(d.tenants) ? d.tenants : [];
+    var demoBannerHtml = renderProvisionedAccessBannerHtml();
+
+    if (quotes.length === 0) {
+      return (
+        demoBannerHtml +
+        '<div class="ms-sa-card" style="text-align:center;padding:2rem 1.25rem;display:grid;gap:0.85rem;justify-items:center;">' +
+          '<h4 style="margin:0;color:#112D3A;">Primero creá un Presupuesto</h4>' +
+          '<button type="button" class="ms-sa-btn" id="ms-en-create-first-quote" style="height:42px;padding:0 1.25rem;">+ Nuevo Presupuesto</button>' +
+        '</div>'
+      );
+    }
+
+    var selectedQ = quotes.find(function (q) { return q && q.id === STATE_SA.enableQuoteId; }) || null;
+    if (!selectedQ) {
+      selectedQ = quotes.find(function (q) { return q && !q.linkedTenantSlug && q.estado !== 'RECHAZADO'; }) || quotes[0];
+      if (selectedQ) {
+        STATE_SA.enableQuoteId = selectedQ.id;
+        loadQuoteIntoConfigurator(selectedQ);
+        var autoMatch = findMatchingSaClientForQuote(selectedQ);
+        STATE_SA.enableClientId = autoMatch ? String(autoMatch.id) : '__AUTO__';
+      }
+    }
+
+    var linkedT = selectedQ && selectedQ.linkedTenantSlug
+      ? tenants.find(function (t) { return t.slug === selectedQ.linkedTenantSlug; })
+      : null;
+    var trialInfo = linkedT && linkedT.deployment ? linkedT.deployment.trial : null;
+    var df = STATE_SA.draftForm;
+    var trialHsNow = Math.max(1, Math.round(Number(df.trialHours || (selectedQ && selectedQ.trialHours) || 72)));
+    var previewEndsIso = new Date(Date.now() + trialHsNow * 3600000).toISOString();
+    var previewAutoBajaIso = new Date(Date.parse(previewEndsIso) + 10 * 86400000).toISOString();
+    var isOpt1 = Number(selectedQ.optionType) === 1;
+    var emailLower = String(selectedQ.payerEmail || '').trim().toLowerCase();
+
+    var quoteOptionsHtml = quotes
+      .map(function (q) {
+        var badgeTxt = q.linkedTenantSlug ? ('[' + q.estado + ' · /' + q.linkedTenantSlug + ']') : ('[' + q.estado + ']');
+        return (
+          '<option value="' + esc(q.id) + '"' + (q.id === selectedQ.id ? ' selected' : '') + '>' +
+            esc(q.numero) + ' · ' + esc(q.fantasyName) + ' · ' + fmtArs.format(q.totalPromoMensual || 0) + '/mes ' + esc(badgeTxt) +
+          '</option>'
+        );
+      })
+      .join('');
+
+    var clientsList = (STATE_SA.clientesCache || [])
+      .filter(function (c) { return c && !c.bajaLogica && Number(c.codigo || 0) > 2; })
+      .slice()
+      .sort(function (a, b) { return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'); });
+
+    var matchedClientObj = STATE_SA.enableClientId && STATE_SA.enableClientId !== '__AUTO__'
+      ? clientsList.find(function (c) { return String(c.id) === String(STATE_SA.enableClientId); })
+      : null;
+
+    var clientOptionsHtml =
+      '<option value="__AUTO__"' + (!matchedClientObj ? ' selected' : '') + '>+ Dar de alta automáticamente en "Alta de Cliente" con los datos del presupuesto</option>' +
+      clientsList
+        .map(function (c) {
+          var isSel = matchedClientObj && String(c.id) === String(matchedClientObj.id);
+          return (
+            '<option value="' + esc(c.id) + '"' + (isSel ? ' selected' : '') + '>' +
+              '#' + esc(c.codigo || c.id) + ' · ' + esc(c.nombre) + (c.nroDoc ? ' (' + esc(c.nroDoc) + ')' : '') +
+            '</option>'
+          );
+        })
+        .join('');
+
+    return (
+      demoBannerHtml +
+      '<form id="ms-sa-enable-form" style="display:grid;gap:1rem;">' +
+        /* 1. PRESUPUESTO SELECCIONADO (RESUMEN SIN REDUNDANCIA) */
+        '<div class="ms-sa-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">' +
+            '<div style="flex:1;min-width:260px;">' +
+              '<label class="ms-sa-label" for="ms-enable-quote-select">1. Presupuesto a Habilitar</label>' +
+              '<select id="ms-enable-quote-select" class="ms-sa-select" style="height:40px;font-weight:700;">' + quoteOptionsHtml + '</select>' +
+            '</div>' +
+            '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-en-edit-quote" style="height:40px;">✏️ Editar Presupuesto</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--dark" id="ms-en-pdf-quote" style="height:40px;">📄 Ver PDF</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.55rem 1rem;padding:0.85rem 1rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.83rem;">' +
+            '<div><span style="opacity:0.7;">Comercio / Fantasía:</span><br><strong>' + esc(selectedQ.fantasyName || '—') + '</strong></div>' +
+            '<div><span style="opacity:0.7;">Razón Social / CUIT:</span><br><strong>' + esc(selectedQ.businessName || selectedQ.fantasyName || '—') + '</strong>' + (selectedQ.cuit ? ' · ' + esc(selectedQ.cuit) : '') + '</div>' +
+            '<div><span style="opacity:0.7;">Contacto / WhatsApp:</span><br><strong>' + esc(selectedQ.contactName || '—') + '</strong>' + (selectedQ.whatsappDigits ? ' · ' + esc(selectedQ.whatsappDigits) : '') + '</div>' +
+            '<div><span style="opacity:0.7;">Email / Localidad:</span><br><strong>' + esc(emailLower || '—') + '</strong>' + (selectedQ.localidad ? ' · ' + esc(selectedQ.localidad) : '') + '</div>' +
+            '<div><span style="opacity:0.7;">Modalidad y Alcance:</span><br><strong>' + (isOpt1 ? 'Opción 1 · Marca Propia' : 'Opción 2 · Subruta MiniSistema') + '</strong> · ' + esc((selectedQ.selectedModuleKeys || []).length) + ' mód. / ' + esc((selectedQ.selectedSubmoduleKeys || []).length) + ' submód. · ' + esc(selectedQ.maxUsers || 3) + ' usuarios</div>' +
+            '<div><span style="opacity:0.7;">Abono Presupuestado:</span><br><strong style="color:#0f766e;font-size:0.96rem;">' + fmtArs.format(selectedQ.totalPromoMensual || 0) + ' / mes</strong>' +
+              (selectedQ.globalDiscountType === 'temporary' && selectedQ.temporaryMonths ? ' <small>(luego ' + fmtArs.format(selectedQ.totalRegularMensual || 0) + '/mes)</small>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        /* 2. VINCULACIÓN CON MÓDULO "ALTA DE CLIENTE" */
+        '<div class="ms-sa-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:0.65rem;">' +
+            '<div style="flex:1;min-width:260px;">' +
+              '<label class="ms-sa-label" for="ms-enable-client-select">2. Vínculo con Módulo "Alta de Cliente" (Padrón MiniSistema)</label>' +
+              '<select id="ms-enable-client-select" class="ms-sa-select" style="height:40px;">' + clientOptionsHtml + '</select>' +
+            '</div>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-en-open-alta-cliente" style="height:40px;">' +
+              (matchedClientObj ? '👤 Editar Ficha en Alta de Cliente' : '👤 Abrir Alta de Cliente') +
+            '</button>' +
+          '</div>' +
+          (matchedClientObj
+            ? '<div style="margin-top:0.55rem;padding:0.5rem 0.75rem;border-radius:8px;background:#ecfdf5;border:1px solid #56D7A1;font-size:0.8rem;color:#065f46;font-weight:700;">' +
+                '✓ Vinculado a Cliente #' + esc(matchedClientObj.codigo || matchedClientObj.id) + ' · ' + esc(matchedClientObj.nombre) +
+                (matchedClientObj.nroDoc ? ' (' + esc(matchedClientObj.tipoDoc || 'DOC') + ': ' + esc(matchedClientObj.nroDoc) + ')' : '') +
+              '</div>'
+            : '') +
+        '</div>' +
+
+        /* 3. RUTA, PERÍODO DE PRUEBA (DEMO) Y ACCESOS DE HABILITACIÓN */
+        '<div class="ms-sa-card" style="display:grid;gap:0.85rem;">' +
+          '<h4 style="margin:0;">3. Ruta de Acceso, Período de Prueba y Alta del Sistema</h4>' +
+          '<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:0.65rem;align-items:end;">' +
+            '<div><label class="ms-sa-label">Identificador Ruta (slug) *</label><input class="ms-sa-input" name="slug" id="ms-inp-slug" value="' + esc(df.slug || selectedQ.slug || '') + '" placeholder="ej: superelsol" style="height:40px;"></div>' +
+            (isOpt1
+              ? '<div><label class="ms-sa-label">Dominio Propio (Opción 1)</label><input class="ms-sa-input" name="customDomain" value="' + esc(df.customDomain || selectedQ.customDomain || '') + '" placeholder="www.cliente.com.ar" style="height:40px;"></div>'
+              : '<div id="ms-opt2-url-preview" style="padding:0.55rem 0.75rem;border-radius:9px;background:rgba(86,215,161,0.14);border:1px solid #56D7A1;font-size:0.78rem;">' +
+                  '🖥️ <code data-opt2-url="erp">www.minisistema.com.ar/' + esc(df.slug || selectedQ.slug || 'comercio') + '</code> · 🛒 <code data-opt2-url="carrito">/' + esc(df.slug || selectedQ.slug || 'comercio') + '/carrito</code>' +
+                '</div>') +
+          '</div>' +
+
+          '<div class="ms-sa-grid">' +
+            '<div style="padding:0.8rem;border-radius:10px;background:#fffbeb;border:1.5px solid #f59e0b;display:grid;gap:0.6rem;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">' +
+                '<strong style="font-size:0.84rem;color:#78350f;">⏱️ Período de Prueba (Demo · BD Limpia)</strong>' +
+                '<div style="display:flex;gap:0.3rem;flex-wrap:wrap;">' +
+                  [24, 48, 72, 120, 168]
+                    .map(function (hs) {
+                      var activeHs = trialHsNow === hs;
+                      return (
+                        '<button type="button" data-pick-trial-hs="' + hs + '" style="cursor:pointer;border:1px solid ' +
+                        (activeHs ? '#112D3A' : '#d97706') + ';background:' + (activeHs ? '#112D3A' : '#fff') + ';color:' +
+                        (activeHs ? '#56D7A1' : '#92400e') + ';border-radius:7px;padding:0.22rem 0.52rem;font-size:0.74rem;font-weight:800;">' +
+                        hs + ' hs</button>'
+                      );
+                    })
+                    .join('') +
+                '</div>' +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:0.65fr 1.35fr;gap:0.6rem;align-items:center;">' +
+                '<div><label class="ms-sa-label" style="color:#78350f;">Horas *</label><input type="number" min="1" max="2160" class="ms-sa-input" name="trialHours" id="ms-inp-trial-hs" value="' + esc(trialHsNow) + '"></div>' +
+                '<div id="ms-trial-preview-dates" style="font-size:0.76rem;color:#78350f;line-height:1.4;">' +
+                  '• Vence: <strong>' + esc(formatDateTimeAr(previewEndsIso)) + '</strong><br>' +
+                  '• Baja auto: <strong>' + esc(formatDateAr(previewAutoBajaIso)) + '</strong>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">' +
+                '<div><label class="ms-sa-label" style="color:#78350f;">Usuario Demo (@login)</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoUsername" id="ms-inp-demo-user" value="' + esc(df.demoUsername || ('demo_' + sanitizeSlugLocal(df.slug || selectedQ.slug || selectedQ.fantasyName).slice(0, 12))) + '"></div>' +
+                '<div>' +
+                  '<label class="ms-sa-label" style="color:#78350f;">Contraseña Demo</label>' +
+                  '<div style="display:flex;gap:0.3rem;">' +
+                    '<input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="demoPassword" id="ms-inp-demo-pass" value="' + esc(df.demoPassword || 'Demo2026') + '">' +
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-gen-demo-pass" title="Generar clave demo" style="padding:0.35rem 0.6rem;">🎲</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="padding:0.8rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;flex-direction:column;justify-content:space-between;gap:0.65rem;">' +
+              '<div style="display:grid;gap:0.55rem;">' +
+                '<strong style="font-size:0.84rem;color:#112D3A;">👑 Usuario Administrador Titular (Plan Definitivo)</strong>' +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">' +
+                  '<div><label class="ms-sa-label">Usuario Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminUsername" value="' + esc(df.adminUsername) + '" placeholder="ej: adminsol"></div>' +
+                  '<div><label class="ms-sa-label">Clave Admin</label><input class="ms-sa-input preserve-case-input" data-preserve-case="true" autocapitalize="off" autocorrect="off" spellcheck="false" name="adminPassword" value="' + esc(df.adminPassword) + '" placeholder="Mín. 4 caract."></div>' +
+                '</div>' +
+                '<div><label class="ms-sa-label">Nombre Titular</label><input class="ms-sa-input" name="adminName" value="' + esc(df.adminName || selectedQ.contactName || '') + '" placeholder="Ej: Carlos Gómez"></div>' +
+              '</div>' +
+              (linkedT
+                ? '<div style="padding:0.55rem 0.7rem;border-radius:8px;background:#ecfdf5;border:1px solid #56D7A1;font-size:0.78rem;color:#065f46;font-weight:700;">' +
+                    (trialInfo && trialInfo.isTrial
+                      ? '🧪 Este presupuesto ya tiene prueba activa en /' + esc(linkedT.slug) + ' — podés confirmar el Plan Definitivo abajo.'
+                      : '✓ Sistema ya habilitado en /' + esc(linkedT.slug)) +
+                  '</div>'
+                : '') +
+            '</div>' +
+          '</div>' +
+
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">' +
+            '<button type="button" class="ms-sa-btn" id="ms-btn-start-trial" style="width:100%;height:44px;justify-content:center;background:#f59e0b;color:#112D3A;border-color:#d97706;">' +
+              '🧪 Habilitar Período de Prueba (<span id="ms-btn-trial-hs-lbl">' + esc(trialHsNow) + '</span> hs · BD Limpia)' +
+            '</button>' +
+            '<button type="submit" class="ms-sa-btn" id="ms-btn-confirm-direct-plan" style="width:100%;height:44px;justify-content:center;">' +
+              (linkedT && trialInfo && trialInfo.isTrial ? '✅ Confirmar Plan Definitivo' : '🚀 Habilitar Sistema Definitivo') +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  function bindEnableSystemEvents(bodyEl) {
+    var d = STATE_SA.data || {};
+    var quotes = Array.isArray(d.quotes) ? d.quotes : [];
+
+    var createFirstBtn = bodyEl.querySelector('#ms-en-create-first-quote');
+    if (createFirstBtn) {
+      createFirstBtn.addEventListener('click', function () {
+        resetNewConfiguratorBlank();
+        STATE_SA.quotesSubMode = 'editor';
+        STATE_SA._keepQuotesEditor = true;
+        openSuperAdminView('quotes');
+      });
+      return;
+    }
+
+    var qSel = bodyEl.querySelector('#ms-enable-quote-select');
+    if (qSel) {
+      qSel.addEventListener('change', function () {
+        var found = quotes.find(function (x) { return x && x.id === qSel.value; });
+        if (!found) return;
+        STATE_SA.enableQuoteId = found.id;
+        loadQuoteIntoConfigurator(found);
+        var autoMatch = findMatchingSaClientForQuote(found);
+        STATE_SA.enableClientId = autoMatch ? String(autoMatch.id) : '__AUTO__';
+        renderBody();
+      });
+    }
+
+    var cliSel = bodyEl.querySelector('#ms-enable-client-select');
+    if (cliSel) {
+      cliSel.addEventListener('change', function () {
+        STATE_SA.enableClientId = cliSel.value || '__AUTO__';
+        renderBody();
+      });
+    }
+
+    var openAltaBtn = bodyEl.querySelector('#ms-en-open-alta-cliente');
+    if (openAltaBtn) {
+      openAltaBtn.addEventListener('click', async function () {
+        var selectedQ = quotes.find(function (x) { return x && x.id === STATE_SA.enableQuoteId; });
+        var curCliId = STATE_SA.enableClientId && STATE_SA.enableClientId !== '__AUTO__'
+          ? Number(STATE_SA.enableClientId)
+          : null;
+        if (typeof window.__MS_OPEN_ALTA_CLIENTE_PREFILL__ === 'function') {
+          await window.__MS_OPEN_ALTA_CLIENTE_PREFILL__(curCliId, selectedQ ? {
+            nombre: selectedQ.businessName || selectedQ.fantasyName,
+            razonSocial: selectedQ.businessName || selectedQ.fantasyName,
+            cuit: selectedQ.cuit || '',
+            contacto: selectedQ.contactName || '',
+            celular: selectedQ.whatsappDigits || '',
+            email: String(selectedQ.payerEmail || '').trim().toLowerCase(),
+            localidad: selectedQ.localidad || 'RÍO CUARTO',
+            observacion: 'MINISISTEMA · ' + (selectedQ.numero || '') + (selectedQ.slug ? ' · /' + selectedQ.slug : '')
+          } : null);
+        }
+      });
+    }
+
+    var editQuoteBtn = bodyEl.querySelector('#ms-en-edit-quote');
+    if (editQuoteBtn) {
+      editQuoteBtn.addEventListener('click', function () {
+        var selectedQ = quotes.find(function (x) { return x && x.id === STATE_SA.enableQuoteId; });
+        if (selectedQ) loadQuoteIntoConfigurator(selectedQ);
+        STATE_SA.quotesSubMode = 'editor';
+        STATE_SA._keepQuotesEditor = true;
+        openSuperAdminView('quotes');
+      });
+    }
+
+    var pdfQuoteBtn = bodyEl.querySelector('#ms-en-pdf-quote');
+    if (pdfQuoteBtn) {
+      pdfQuoteBtn.addEventListener('click', function () {
+        var selectedQ = quotes.find(function (x) { return x && x.id === STATE_SA.enableQuoteId; });
+        if (selectedQ) openQuotePdfWindow(selectedQ);
+      });
+    }
+
+    var slugInp = bodyEl.querySelector('#ms-inp-slug');
+    var demoUserInp = bodyEl.querySelector('#ms-inp-demo-user');
+    if (slugInp) {
+      slugInp.addEventListener('input', function () {
+        var clean = sanitizeSlugLocal(slugInp.value);
+        STATE_SA.draftForm.slug = clean;
+        bodyEl.querySelectorAll('[data-opt2-url="erp"]').forEach(function (el) {
+          el.textContent = 'www.minisistema.com.ar/' + (clean || 'comercio');
+        });
+        bodyEl.querySelectorAll('[data-opt2-url="carrito"]').forEach(function (el) {
+          el.textContent = '/' + (clean || 'comercio') + '/carrito';
+        });
+        if (demoUserInp && (!demoUserInp.value || demoUserInp.value.indexOf('demo_') === 0)) {
+          demoUserInp.value = clean ? 'demo_' + clean.slice(0, 12) : '';
+          STATE_SA.draftForm.demoUsername = demoUserInp.value;
+        }
+      });
+    }
+
+    function updateTrialPreviewUi(hsVal) {
+      var hs = Math.max(1, Math.min(2160, Math.round(Number(hsVal) || 72)));
+      STATE_SA.draftForm.trialHours = hs;
+      var hsInp = bodyEl.querySelector('#ms-inp-trial-hs');
+      if (hsInp && Number(hsInp.value) !== hs) hsInp.value = String(hs);
+      var lblBtn = bodyEl.querySelector('#ms-btn-trial-hs-lbl');
+      if (lblBtn) lblBtn.textContent = String(hs);
+      var endsIso = new Date(Date.now() + hs * 3600000).toISOString();
+      var autoBajaIso = new Date(Date.parse(endsIso) + 10 * 86400000).toISOString();
+      var prevDiv = bodyEl.querySelector('#ms-trial-preview-dates');
+      if (prevDiv) {
+        prevDiv.innerHTML =
+          '• Vence: <strong>' + esc(formatDateTimeAr(endsIso)) + '</strong><br>' +
+          '• Baja auto: <strong>' + esc(formatDateAr(autoBajaIso)) + '</strong>';
+      }
+      bodyEl.querySelectorAll('[data-pick-trial-hs]').forEach(function (b) {
+        var bHs = Number(b.getAttribute('data-pick-trial-hs'));
+        var act = bHs === hs;
+        b.style.borderColor = act ? '#112D3A' : '#d97706';
+        b.style.background = act ? '#112D3A' : '#fff';
+        b.style.color = act ? '#56D7A1' : '#92400e';
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-pick-trial-hs]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        updateTrialPreviewUi(btn.getAttribute('data-pick-trial-hs'));
+      });
+    });
+    var trialHsInp = bodyEl.querySelector('#ms-inp-trial-hs');
+    if (trialHsInp) {
+      trialHsInp.addEventListener('input', function () {
+        updateTrialPreviewUi(trialHsInp.value);
+      });
+    }
+    var genPassBtn = bodyEl.querySelector('#ms-gen-demo-pass');
+    if (genPassBtn) {
+      genPassBtn.addEventListener('click', function () {
+        var rnd = 'Demo' + Math.floor(1000 + Math.random() * 9000);
+        var pInp = bodyEl.querySelector('#ms-inp-demo-pass');
+        if (pInp) pInp.value = rnd;
+        STATE_SA.draftForm.demoPassword = rnd;
+      });
+    }
+
+    var syncEnableInputsToDraft = function () {
+      var readIn = function (name) {
+        var el = bodyEl.querySelector('[name="' + name + '"]');
+        return el ? el.value : null;
+      };
+      ['slug', 'customDomain', 'trialHours', 'demoUsername', 'demoPassword', 'adminUsername', 'adminPassword', 'adminName'].forEach(function (k) {
+        var v = readIn(k);
+        if (v !== null) STATE_SA.draftForm[k] = k === 'trialHours' ? Math.max(1, Number(v) || 72) : v;
+      });
+    };
+
+    var btnStartTrial = bodyEl.querySelector('#ms-btn-start-trial');
+    if (btnStartTrial) {
+      btnStartTrial.addEventListener('click', async function () {
+        syncEnableInputsToDraft();
+        await executeProvisionFromConfigurator(bodyEl, true);
+      });
+    }
+
+    var enableForm = bodyEl.querySelector('#ms-sa-enable-form');
+    if (enableForm) {
+      enableForm.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        syncEnableInputsToDraft();
+        var selectedQ = quotes.find(function (x) { return x && x.id === STATE_SA.enableQuoteId; });
+        if (selectedQ) {
+          var cliRes = await syncProvisionClientInAltaCliente(selectedQ);
+          if (!cliRes.ok) {
+            showFeedback(cliRes.message, true);
+          }
+        }
+        if (STATE_SA.draftForm.linkedTenantSlug) {
+          var slugExisting = STATE_SA.draftForm.linkedTenantSlug;
+          var resConf = await apiSuperAdmin('POST', {
+            action: 'confirm_tenant_plan',
+            slug: slugExisting,
+            payerEmail: String(STATE_SA.draftForm.payerEmail || '').trim().toLowerCase()
+          });
+          if (resConf && resConf.ok) {
+            resetNewConfiguratorBlank();
+            STATE_SA.enableQuoteId = '';
+            STATE_SA.activeView = 'tenants';
+            showFeedback(resConf.message, false);
+            await reloadSuperAdminData(true);
+            return;
+          }
+        }
+        await executeProvisionFromConfigurator(bodyEl, false);
+      });
+    }
   }
 
   // =========================================================================
@@ -4206,7 +4654,7 @@
       businessName: String(df.businessName || fantasy).trim(),
       cuit: String(df.cuit || '').trim(),
       contactName: String(df.contactName || '').trim(),
-      payerEmail: String(df.payerEmail || '').trim(),
+      payerEmail: String(df.payerEmail || '').trim().toLowerCase(),
       whatsappDigits: String(df.whatsappDigits || '').trim(),
       localidad: String(df.localidad || 'RÍO CUARTO').trim(),
       optionType: STATE_SA.newOptionType,
@@ -4370,7 +4818,9 @@
     if (newBlankBtn) {
       newBlankBtn.addEventListener('click', function () {
         resetNewConfiguratorBlank();
-        openSuperAdminView('new');
+        STATE_SA.quotesSubMode = 'editor';
+        renderBody();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     }
 
@@ -4397,6 +4847,22 @@
         var found = (d.quotes || []).find(function (x) { return x.id === id; });
         if (!found) return;
         loadQuoteIntoConfigurator(found);
+        STATE_SA.quotesSubMode = 'editor';
+        renderBody();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-q-go-enable]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-q-go-enable');
+        var found = (d.quotes || []).find(function (x) { return x.id === id; });
+        if (!found) return;
+        await ensureSaClientesLoaded(false);
+        STATE_SA.enableQuoteId = found.id;
+        loadQuoteIntoConfigurator(found);
+        var autoMatch = findMatchingSaClientForQuote(found);
+        STATE_SA.enableClientId = autoMatch ? String(autoMatch.id) : '__AUTO__';
         openSuperAdminView('new');
       });
     });
@@ -4458,6 +4924,15 @@
   function bindUnifiedNewTabEvents(bodyEl) {
     var d = STATE_SA.data || {};
     var mods = d.commercialModules || [];
+
+    var backListBtn = bodyEl.querySelector('#ms-q-back-to-list');
+    if (backListBtn) {
+      backListBtn.addEventListener('click', function () {
+        STATE_SA.quotesSubMode = 'list';
+        renderBody();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
 
     var resetBlankBtn = bodyEl.querySelector('#ms-q-reset-blank');
     if (resetBlankBtn) {
@@ -5096,6 +5571,37 @@
       });
     }
 
+    // 1C. Guardar Presupuesto y pasar al Paso 2 (Habilitar Nuevo Sistema)
+    var btnQuoteToEnable = bodyEl.querySelector('#ms-btn-quote-to-enable');
+    if (btnQuoteToEnable) {
+      btnQuoteToEnable.addEventListener('click', async function () {
+        captureDraftFormFromDom(bodyEl);
+        if (!String(STATE_SA.draftForm.fantasyName || '').trim()) {
+          showFeedback('Ingresá el Nombre Comercial del cliente para guardar el presupuesto.', true);
+          return;
+        }
+        var qPayload = buildQuotePayloadFromState(
+          STATE_SA.editingQuoteId ? STATE_SA.editingQuoteEstado : 'ENVIADO'
+        );
+        btnQuoteToEnable.disabled = true;
+        var res = await apiSuperAdmin('POST', { action: 'save_quote', quote: qPayload });
+        btnQuoteToEnable.disabled = false;
+        if (res && res.ok && res.quote) {
+          STATE_SA.editingQuoteId = res.quote.id;
+          STATE_SA.editingQuoteNumero = res.quote.numero;
+          STATE_SA.editingQuoteEstado = res.quote.estado;
+          STATE_SA.enableQuoteId = res.quote.id;
+          await ensureSaClientesLoaded(false);
+          var autoMatch = findMatchingSaClientForQuote(res.quote);
+          STATE_SA.enableClientId = autoMatch ? String(autoMatch.id) : '__AUTO__';
+          showFeedback('Presupuesto ' + res.quote.numero + ' guardado. Elegí el cliente y habilitá el sistema.', false);
+          openSuperAdminView('new');
+        } else {
+          showFeedback((res && res.message) || 'Error guardando presupuesto.', true);
+        }
+      });
+    }
+
     // 2. Habilitar Período de Prueba (Demo con BD Limpia por X horas)
     var btnStartTrial = bodyEl.querySelector('#ms-btn-start-trial');
     if (btnStartTrial) {
@@ -5343,12 +5849,31 @@
     var prevBtnHtml = btnTarget ? btnTarget.innerHTML : '';
     if (btnTarget) {
       btnTarget.disabled = true;
-      btnTarget.textContent = '⏳ Aprovisionando base de datos limpia en Supabase...';
+      btnTarget.textContent = '⏳ Vinculando cliente y aprovisionando base de datos...';
+    }
+
+    // Vincular o dar de alta automáticamente en el módulo "Alta de Cliente" (Padrón MiniSistema)
+    var linkedCliInfo = null;
+    var linkedCliRes = await syncProvisionClientInAltaCliente({
+      numero: (savedQuoteRes && savedQuoteRes.quote && savedQuoteRes.quote.numero) || STATE_SA.editingQuoteNumero || '',
+      fantasyName: fantasy,
+      businessName: String(df.businessName || fantasy).trim(),
+      cuit: df.cuit || '',
+      contactName: df.contactName || '',
+      whatsappDigits: df.whatsappDigits || '',
+      payerEmail: String(df.payerEmail || '').trim().toLowerCase(),
+      localidad: df.localidad || 'RÍO CUARTO',
+      slug: slugClean
+    });
+    if (linkedCliRes && linkedCliRes.ok && linkedCliRes.client) {
+      linkedCliInfo = linkedCliRes.client;
     }
 
     var provRes = await apiSuperAdmin('POST', {
       action: 'provision_tenant',
       quoteId: quoteId,
+      linkedClientId: linkedCliInfo ? Number(linkedCliInfo.id || 0) : 0,
+      linkedClientCodigo: linkedCliInfo ? Number(linkedCliInfo.codigo || 0) : 0,
       trialMode: isTrialMode,
       trialHours: trialHours,
       demoUsername: demoUser,
@@ -5359,7 +5884,7 @@
       fantasyName: fantasy,
       businessName: String(df.businessName || fantasy).trim(),
       customDomain: String(df.customDomain || '').trim(),
-      payerEmail: String(df.payerEmail || '').trim(),
+      payerEmail: String(df.payerEmail || '').trim().toLowerCase(),
       commercialModuleKeys: qCalc.selectedModuleKeys,
       selectedSubmoduleKeys: qCalc.selectedSubmoduleKeys,
       moduleOverrides: modOverrides,
@@ -5381,7 +5906,7 @@
         logoHorizontalUrl: STATE_SA.newLogoHorizData || df.logoHorizontalUrl || '',
         localidad: df.localidad || 'RÍO CUARTO',
         whatsappDigits: df.whatsappDigits || '5493585095475',
-        emailInfo: df.payerEmail || '',
+        emailInfo: String(df.payerEmail || '').trim().toLowerCase(),
         cuitFmt: df.cuit || 'A CONFIGURAR'
       },
       initialAdmin:
@@ -5419,6 +5944,8 @@
           autoCancelAt: trInfo.autoCancelAt,
           whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || ''
         };
+        STATE_SA.enableQuoteId = '';
+        STATE_SA.quotesSubMode = 'list';
         STATE_SA.activeView = 'quotes';
         var topbarModIndTr = document.getElementById('topbar-caja-indicator');
         if (topbarModIndTr) {
@@ -5511,17 +6038,36 @@
 
     if (STATE_SA.activeView === 'tenants') bodyEl.innerHTML = renderTenantsTab();
     else if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
-      bodyEl.innerHTML = renderUnifiedNewSystemTab();
+      if (!STATE_SA.clientesLoaded) {
+        ensureSaClientesLoaded(false).then(function () {
+          if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
+            var qFound = (STATE_SA.data && STATE_SA.data.quotes || []).find(function (x) { return x && x.id === STATE_SA.enableQuoteId; });
+            if (qFound && STATE_SA.enableClientId === '__AUTO__') {
+              var m = findMatchingSaClientForQuote(qFound);
+              if (m) STATE_SA.enableClientId = String(m.id);
+            }
+            renderBody();
+          }
+        });
+      }
+      bodyEl.innerHTML = renderEnableSystemFromQuoteTab();
     } else if (STATE_SA.activeView === 'quotes') {
-      bodyEl.innerHTML = renderProvisionedAccessBannerHtml() + renderQuotesTrackingSubTab();
+      bodyEl.innerHTML =
+        STATE_SA.quotesSubMode === 'editor'
+          ? renderUnifiedNewSystemTab()
+          : renderProvisionedAccessBannerHtml() + renderQuotesTrackingSubTab();
     } else if (STATE_SA.activeView === 'secrets') bodyEl.innerHTML = renderSecretsTab();
     else if (STATE_SA.activeView === 'users') bodyEl.innerHTML = renderUsersTab();
 
     bindBodyEvents(bodyEl);
     if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
-      bindUnifiedNewTabEvents(bodyEl);
+      bindEnableSystemEvents(bodyEl);
     } else if (STATE_SA.activeView === 'quotes') {
-      bindQuotesTrackingEvents(bodyEl);
+      if (STATE_SA.quotesSubMode === 'editor') {
+        bindUnifiedNewTabEvents(bodyEl);
+      } else {
+        bindQuotesTrackingEvents(bodyEl);
+      }
     } else if (STATE_SA.activeView === 'users') {
       bindUsersTabEvents(bodyEl);
     }
@@ -6157,6 +6703,16 @@
   function bindGlobalNavIntegration() {
     if (window.__MS_SA_NAV_BOUND__) return;
     window.__MS_SA_NAV_BOUND__ = true;
+
+    window.addEventListener('ms:client-saved', async function (ev) {
+      var savedCli = ev && ev.detail && ev.detail.client;
+      if (!savedCli || !savedCli.id) return;
+      await ensureSaClientesLoaded(true);
+      if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
+        STATE_SA.enableClientId = String(savedCli.id);
+        renderBody();
+      }
+    });
 
     document.addEventListener(
       'click',

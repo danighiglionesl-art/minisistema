@@ -9707,6 +9707,61 @@ async function openClientModal(clientId = null) {
   dlg.showModal();
 }
 
+window.__MS_GET_CLIENTES_LIST__ = async function () {
+  await loadClientesDatabase();
+  return Array.isArray(STATE.clientes) ? STATE.clientes.slice() : [];
+};
+
+window.__MS_UPSERT_LOCAL_CLIENT__ = function (rawCli) {
+  if (!rawCli || !rawCli.id) return null;
+  const norm = normalizeClientRecord(rawCli, STATE.clientesCatalogs);
+  if (!Array.isArray(STATE.clientes)) STATE.clientes = [];
+  const idx = STATE.clientes.findIndex((c) => Number(c.id) === Number(norm.id));
+  if (idx >= 0) STATE.clientes[idx] = { ...STATE.clientes[idx], ...norm };
+  else STATE.clientes.push(norm);
+  if (typeof updateClientesKpis === 'function') updateClientesKpis();
+  if (typeof renderClientesTable === 'function') renderClientesTable();
+  return norm;
+};
+
+window.__MS_OPEN_ALTA_CLIENTE_PREFILL__ = async function (clientId = null, prefill = null) {
+  await openClientModal(clientId || null);
+  if (!clientId && prefill && typeof prefill === 'object') {
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && v !== undefined && v !== null && String(v).trim() !== '') el.value = String(v);
+    };
+    const nombre = String(prefill.nombre || prefill.fantasyName || prefill.businessName || '').trim().toUpperCase();
+    const razon = String(prefill.razonSocial || prefill.businessName || prefill.fantasyName || '').trim().toUpperCase();
+    setVal('cli-nombre', nombre);
+    setVal('cli-razon-social', razon);
+    const cuitRaw = String(prefill.cuit || prefill.nroDoc || '').trim();
+    const cuitDigits = cuitRaw.replace(/\D/g, '');
+    if (cuitDigits.length === 11) {
+      setVal('cli-tipo-doc', 'CUIT');
+      setVal('cli-nro-doc', cuitRaw);
+    } else if (cuitDigits.length >= 7) {
+      setVal('cli-tipo-doc', 'DNI');
+      setVal('cli-nro-doc', cuitRaw);
+    }
+    if (prefill.contacto) setVal('cli-contacto', String(prefill.contacto).trim().toUpperCase());
+    if (prefill.celular || prefill.telefono) {
+      setPhoneIntlField('cli-celular', 'cli-celular-cod-pais', String(prefill.celular || prefill.telefono));
+    }
+    if (prefill.email) {
+      setVal('cli-email', String(prefill.email).trim().toLowerCase());
+    }
+    if (prefill.localidad) {
+      updateGeoCascade('cli', 'ARGENTINA', 'CÓRDOBA', String(prefill.localidad).trim().toUpperCase(), '');
+      updateGeoCascadeFiscal('ARGENTINA', 'CÓRDOBA', String(prefill.localidad).trim().toUpperCase(), '');
+    }
+    if (prefill.observacion) {
+      setVal('cli-observacion', String(prefill.observacion).trim().toUpperCase());
+    }
+    updateCuitStatusHint();
+  }
+};
+
 function updateCuitStatusHint() {
   const tipoEl = document.getElementById('cli-tipo-doc');
   const nroEl = document.getElementById('cli-nro-doc');
@@ -35723,6 +35778,10 @@ function initApp() {
       if (json && json.ok && json.client) {
         Object.assign(clientObj, normalizeClientRecord(json.client, STATE.clientesCatalogs));
       }
+    } catch {}
+
+    try {
+      window.dispatchEvent(new CustomEvent('ms:client-saved', { detail: { client: { ...clientObj } } }));
     } catch {}
 
     const isNewClient = !existing;
