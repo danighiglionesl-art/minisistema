@@ -9865,8 +9865,10 @@ function renderActiveCtaCteModalContent() {
 
   const btnEditProv = document.getElementById('btn-edit-prov-from-ctacte');
   const btnEditCli = document.getElementById('btn-edit-client-from-ctacte');
+  const btnEmitReciboModal = document.getElementById('btn-modal-ctacte-emitir-recibo');
   if (btnEditProv) btnEditProv.hidden = !client.esProveedor;
   if (btnEditCli) btnEditCli.hidden = !client.esCliente;
+  if (btnEmitReciboModal) btnEmitReciboModal.hidden = Boolean(client.esProveedor && !client.esCliente);
 
   // Preselect sensible default movement type according to role
   const movTipoSel = document.getElementById('ctacte-new-tipo');
@@ -14762,6 +14764,11 @@ function updateTopbarModuleState(targetId) {
         secEl?.querySelector('.btn-back-home[data-open-section]')?.getAttribute('data-open-section') ||
         'sec-inicio';
       if (
+        targetId === 'sec-caja-recibo-pago' &&
+        (STATE.reciboOriginSection === 'sec-detalle-ctacte' || STATE.reciboOriginSection === 'sec-cuentas-corrientes')
+      ) {
+        backTarget = STATE.reciboOriginSection;
+      } else if (
         targetId === 'sec-caja-central' ||
         targetId === 'sec-caja-tesoreria' ||
         targetId === 'sec-fondos-orden-pago' ||
@@ -21919,10 +21926,20 @@ function initApp() {
 
     const activeUserInfo = getActiveUserClosureInfo();
     const isFromFondos = cajaId === 'caja_central';
+    const isFromDetCtaCte = STATE.reciboOriginSection === 'sec-detalle-ctacte';
+    const isFromListCtaCte = STATE.reciboOriginSection === 'sec-cuentas-corrientes';
     const backBtnRecibo = document.querySelector('#sec-caja-recibo-pago .btn-back-home');
     if (backBtnRecibo) {
-      backBtnRecibo.setAttribute('data-open-section', isFromFondos ? 'sec-menu-fondos' : 'sec-submenu-caja');
-      backBtnRecibo.textContent = isFromFondos ? '← Volver a Caja y Bancos' : '← Volver a Caja';
+      if (isFromDetCtaCte) {
+        backBtnRecibo.setAttribute('data-open-section', 'sec-detalle-ctacte');
+        backBtnRecibo.textContent = '← Volver a Detalle Cta. Cte.';
+      } else if (isFromListCtaCte) {
+        backBtnRecibo.setAttribute('data-open-section', 'sec-cuentas-corrientes');
+        backBtnRecibo.textContent = '← Volver a Cuentas Corrientes';
+      } else {
+        backBtnRecibo.setAttribute('data-open-section', isFromFondos ? 'sec-menu-fondos' : 'sec-submenu-caja');
+        backBtnRecibo.textContent = isFromFondos ? '← Volver a Caja y Bancos' : '← Volver a Caja';
+      }
     }
     const breadCaja = document.getElementById('recibo-caja-breadcrumb-caja');
     if (breadCaja) breadCaja.textContent = isFromFondos ? 'Caja y Bancos · Caja Central' : cfg.nombre;
@@ -67448,6 +67465,99 @@ function initApp() {
   }
 
   window.printDetalleCtaCteReport = printDetalleCtaCteReport;
+
+  async function resolveOpenPosCajaForCurrentUser() {
+    const allCajas = getAllPosCajaIds();
+    const findLocalOwnedCaja = () => {
+      if (
+        STATE.activeCajaId &&
+        allCajas.includes(STATE.activeCajaId) &&
+        typeof getActiveShiftAperturaForCaja === 'function' &&
+        getActiveShiftAperturaForCaja(STATE.activeCajaId, true)
+      ) {
+        return STATE.activeCajaId;
+      }
+      for (const cid of allCajas) {
+        if (typeof getActiveShiftAperturaForCaja === 'function' && getActiveShiftAperturaForCaja(cid, true)) {
+          return cid;
+        }
+      }
+      return null;
+    };
+
+    let foundCaja = findLocalOwnedCaja();
+    if (foundCaja) return foundCaja;
+
+    if (typeof syncCierresCajaFromServer === 'function') {
+      try {
+        await syncCierresCajaFromServer();
+      } catch {}
+    }
+
+    foundCaja = findLocalOwnedCaja();
+    if (foundCaja) return foundCaja;
+
+    const userOpenField = String(STATE.currentUser?.cajaAbierta || '').trim().toLowerCase();
+    if (userOpenField && allCajas.includes(userOpenField)) {
+      const otherOwnerAp =
+        typeof getActiveShiftAperturaForCaja === 'function'
+          ? getActiveShiftAperturaForCaja(userOpenField, false)
+          : null;
+      if (!otherOwnerAp || (typeof isAperturaOwnedByUser === 'function' && isAperturaOwnedByUser(otherOwnerAp))) {
+        return userOpenField;
+      }
+    }
+
+    return null;
+  }
+
+  async function openEmitirReciboInUserOpenCaja(clientIdParam = null, originSection = 'sec-detalle-ctacte') {
+    const cidNum = Number(clientIdParam ?? DET_CTACTE_STATE.clientId) || 0;
+    const cli = cidNum > 0 ? STATE.clientes.find((c) => Number(c.id) === cidNum) || null : null;
+
+    if (cli && cli.esProveedor && !cli.esCliente) {
+      showBrandAlertDialog(
+        '⚠️ ENTIDAD PROVEEDOR\n\n' +
+        'La cuenta seleccionada pertenece exclusivamente a un Proveedor.\n' +
+        'Seleccioná un Cliente para emitir un Recibo de Pago en Caja.'
+      );
+      return;
+    }
+
+    const openCajaId = await resolveOpenPosCajaForCurrentUser();
+    if (!openCajaId) {
+      const userInfo = getActiveUserClosureInfo();
+      if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
+      showBrandAlertDialog(
+        '🔒 SIN CAJA ABIERTA\n\n' +
+        `El usuario ${userInfo.displayName} no tiene ninguna Caja con Apertura activa en este momento.\n` +
+        'Realizá primero la Apertura de Caja en tu terminal para emitir el Recibo de Pago.'
+      );
+      return;
+    }
+
+    const detailDlg = document.getElementById('ctacte-detail-dialog');
+    if (detailDlg && detailDlg.open) {
+      detailDlg.close();
+    }
+
+    if (cli) {
+      CAJA_RECIBO_STATE.clientId = cli.id;
+    }
+    STATE.activeCajaId = openCajaId;
+    STATE.reciboOriginSection = originSection;
+    switchSection('sec-caja-recibo-pago');
+    if (cli && typeof selectClientForCajaReciboPago === 'function') {
+      selectClientForCajaReciboPago(cli);
+    }
+  }
+
+  document.getElementById('btn-det-ctacte-emitir-recibo')?.addEventListener('click', () => {
+    openEmitirReciboInUserOpenCaja(DET_CTACTE_STATE.clientId, 'sec-detalle-ctacte');
+  });
+  document.getElementById('btn-modal-ctacte-emitir-recibo')?.addEventListener('click', () => {
+    openEmitirReciboInUserOpenCaja(STATE.activeCtaCteClientId, 'sec-cuentas-corrientes');
+  });
 
   document.getElementById('btn-det-ctacte-print')?.addEventListener('click', () => {
     printDetalleCtaCteReport(null, null);
