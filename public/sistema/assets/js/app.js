@@ -15738,6 +15738,244 @@ function initApp() {
     });
   }
 
+  function showGenericCode20UsageAlert({ addedGenericUid } = {}) {
+    const curUser = STATE.currentUser || {};
+    const rawUsername = String(curUser.username || curUser.user || curUser.name || 'usuario')
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, '');
+    const userKey = rawUsername || 'usuario';
+    const displayName = String(curUser.name || curUser.vendedor || curUser.username || 'Usuario').trim();
+    const activeCaja = STATE.activeCajaId || 'caja1';
+
+    if (!STATE.ventasDb || typeof STATE.ventasDb !== 'object') {
+      STATE.ventasDb = {};
+    }
+    if (!STATE.ventasDb.genericCode20Counters || typeof STATE.ventasDb.genericCode20Counters !== 'object') {
+      STATE.ventasDb.genericCode20Counters = {};
+    }
+    if (!Array.isArray(STATE.ventasDb.genericCode20Explanations)) {
+      STATE.ventasDb.genericCode20Explanations = [];
+    }
+
+    let baseCount = Number(STATE.ventasDb.genericCode20Counters[userKey]);
+    if (!Number.isFinite(baseCount) || baseCount < 0) {
+      let histCount = 0;
+      try {
+        const allUsages = typeof collectAllGenericCode20Usages === 'function' ? collectAllGenericCode20Usages() : [];
+        const dispUp = displayName.toUpperCase();
+        histCount = allUsages.filter((e) => {
+          if (!e) return false;
+          const ek = String(e.username || e.userKey || '').trim().toLowerCase().replace(/^@+/, '');
+          const ed = String(e.userDisplay || '').trim().toUpperCase();
+          return ek === userKey || (dispUp && ed === dispUp);
+        }).length;
+      } catch {}
+      baseCount = histCount;
+    }
+    let currentCount = Math.max(1, Math.round(baseCount) + 1);
+    STATE.ventasDb.genericCode20Counters[userKey] = currentCount;
+
+    let resolvedEntryId = '';
+    const focusGenericNameInput = () => {
+      requestAnimationFrame(() => {
+        if (addedGenericUid !== null && addedGenericUid !== undefined) {
+          const genericNameInp = document.querySelector(`input[data-generic-name-uid="${addedGenericUid}"]`);
+          if (genericNameInp) {
+            genericNameInp.focus();
+            genericNameInp.select();
+            return;
+          }
+        }
+        focusFirstCodeInput();
+      });
+    };
+
+    const buildQuestionText = (cnt) =>
+      `${displayName} ha utilizado ${cnt.toLocaleString('es-AR')} ${cnt === 1 ? 'vez' : 'veces'} el artículo genérico 20, será evaluado por un supervisor, ¿desea brindar una explicación?`;
+
+    let dlg = document.getElementById('erp-generic-code20-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'erp-generic-code20-dialog';
+      dlg.className = 'erp-dialog brand-confirm-dialog';
+      document.body.appendChild(dlg);
+    }
+
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+        ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? '/sistema/assets/img/minisistema/icon-192.png'
+      : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
+    const brandEyebrow = `${ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'} · SISTEMA ERP`;
+
+    dlg.innerHTML = `
+      <header class="brand-confirm-header">
+        <div class="brand-confirm-identity">
+          <div class="brand-confirm-logo-box">
+            <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ACTIVE_BRAND?.fullName || 'Sistema ERP')}" onerror="this.src='${escapeHtml(fallbackLogoSrc)}'" />
+          </div>
+          <div class="brand-confirm-titles">
+            <span class="brand-confirm-eyebrow">${escapeHtml(brandEyebrow)}</span>
+            <h3 class="brand-confirm-title">Artículo Genérico 20</h3>
+          </div>
+        </div>
+        <button type="button" class="brand-confirm-close-x" data-code20-action="accept" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="brand-confirm-body">
+        <p id="erp-code20-msg" class="brand-confirm-question">${escapeHtml(buildQuestionText(currentCount))}</p>
+        <div id="erp-code20-explain-wrap" style="margin-top:0.85rem;" hidden>
+          <textarea
+            id="erp-code20-explanation-input"
+            class="form-input"
+            rows="3"
+            maxlength="500"
+            placeholder="Escribí el motivo del uso del artículo genérico 20..."
+            style="width:100%; min-height:84px; resize:vertical; border-radius:10px; padding:0.65rem 0.75rem;"
+          ></textarea>
+          <p id="erp-code20-explain-err" style="margin:0.35rem 0 0; font-size:0.8rem; color:var(--red-danger, #dc2626);" hidden>
+            Ingresá una explicación antes de guardar.
+          </p>
+        </div>
+      </div>
+      <footer id="erp-code20-footer-step1" class="brand-confirm-footer" style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem;">
+        <button type="button" class="btn-secondary" data-code20-action="accept" style="width:100%; height:40px; justify-content:center; border-radius:10px;">Aceptar</button>
+        <button type="button" class="btn-primary" data-code20-action="explain" style="width:100%; height:40px; justify-content:center; border-radius:10px;">Explicar</button>
+      </footer>
+      <footer id="erp-code20-footer-step2" class="brand-confirm-footer" style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem;" hidden>
+        <button type="button" class="btn-secondary" data-code20-action="cancel-explain" style="width:100%; height:40px; justify-content:center; border-radius:10px;">Cancelar</button>
+        <button type="button" class="btn-primary" data-code20-action="save-explain" style="width:100%; height:40px; justify-content:center; border-radius:10px;">Guardar</button>
+      </footer>
+    `;
+
+    // Persistir incremento de contador en servidor de forma asíncrona (actualiza el número si difiere)
+    const incrementPromise = fetch('api/ventas.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'log_generic_code_20',
+        mode: 'increment',
+        username: userKey,
+        displayName,
+        cajaId: activeCaja
+      })
+    })
+      .then((r) => (r.ok ? r.json().catch(() => null) : null))
+      .then((data) => {
+        if (data && data.ok) {
+          if (data.entryId) {
+            resolvedEntryId = String(data.entryId);
+            const factIt = (STATE.factItems || []).find((x) => x && x.uid === addedGenericUid);
+            if (factIt) factIt.genericLogEntryId = resolvedEntryId;
+          }
+          if (data.genericCode20Counters && typeof data.genericCode20Counters === 'object') {
+            STATE.ventasDb.genericCode20Counters = {
+              ...STATE.ventasDb.genericCode20Counters,
+              ...data.genericCode20Counters
+            };
+          }
+          if (Array.isArray(data.genericCode20Explanations)) {
+            STATE.ventasDb.genericCode20Explanations = data.genericCode20Explanations;
+          }
+          const srvCount = Number(data.count || 0);
+          if (srvCount > 0 && srvCount !== currentCount) {
+            currentCount = srvCount;
+            const msgEl = dlg.querySelector('#erp-code20-msg');
+            if (msgEl) msgEl.textContent = buildQuestionText(currentCount);
+          }
+        }
+        return data;
+      })
+      .catch(() => null);
+
+    const closeModal = () => {
+      try {
+        if (dlg.open) dlg.close();
+      } catch {}
+      focusGenericNameInput();
+    };
+
+    const explainWrap = dlg.querySelector('#erp-code20-explain-wrap');
+    const explainInp = dlg.querySelector('#erp-code20-explanation-input');
+    const explainErr = dlg.querySelector('#erp-code20-explain-err');
+    const footerStep1 = dlg.querySelector('#erp-code20-footer-step1');
+    const footerStep2 = dlg.querySelector('#erp-code20-footer-step2');
+
+    dlg.querySelectorAll('[data-code20-action="accept"]').forEach((btn) => {
+      btn.addEventListener('click', closeModal);
+    });
+
+    dlg.querySelector('[data-code20-action="explain"]')?.addEventListener('click', () => {
+      if (explainWrap) explainWrap.hidden = false;
+      if (footerStep1) footerStep1.hidden = true;
+      if (footerStep2) footerStep2.hidden = false;
+      requestAnimationFrame(() => explainInp?.focus());
+    });
+
+    dlg.querySelector('[data-code20-action="cancel-explain"]')?.addEventListener('click', closeModal);
+
+    dlg.querySelector('[data-code20-action="save-explain"]')?.addEventListener('click', async (ev) => {
+      const text = String(explainInp?.value || '').trim();
+      if (!text) {
+        if (explainErr) explainErr.hidden = false;
+        explainInp?.focus();
+        return;
+      }
+      if (explainErr) explainErr.hidden = true;
+      const saveBtn = ev.currentTarget;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+      }
+
+      const factIt = (STATE.factItems || []).find((x) => x && x.uid === addedGenericUid);
+      if (factIt) {
+        factIt.genericExplanation = text;
+      }
+
+      await incrementPromise;
+      try {
+        const res = await fetch('api/ventas.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'log_generic_code_20',
+            mode: 'update_explanation',
+            entryId: resolvedEntryId,
+            username: userKey,
+            displayName,
+            cajaId: activeCaja,
+            explanation: text,
+            detalleEscrito: factIt?.nombre || ''
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.ok && Array.isArray(data.genericCode20Explanations)) {
+          STATE.ventasDb.genericCode20Explanations = data.genericCode20Explanations;
+        }
+      } catch {}
+
+      closeModal();
+    });
+
+    dlg.oncancel = (ev) => {
+      ev.preventDefault();
+      closeModal();
+    };
+
+    try {
+      if (!dlg.open) dlg.showModal();
+      requestAnimationFrame(() => {
+        dlg.querySelector('[data-code20-action="accept"]')?.focus();
+      });
+    } catch {
+      focusGenericNameInput();
+    }
+  }
+
   function addArticleToInvoice(art, quantity = 1, options = {}) {
     if (!art) return;
     const isScaleTicket = Boolean(options && options.isScaleTicket);
@@ -15809,15 +16047,19 @@ function initApp() {
     renderFactItemsAndTotals();
 
     if (addedGenericUid !== null) {
-      requestAnimationFrame(() => {
-        const genericNameInp = document.querySelector(
-          `input[data-generic-name-uid="${addedGenericUid}"]`
-        );
-        if (genericNameInp) {
-          genericNameInp.focus();
-          genericNameInp.select();
-        }
-      });
+      if (!options?.skipGenericAlert) {
+        showGenericCode20UsageAlert({ addedGenericUid });
+      } else {
+        requestAnimationFrame(() => {
+          const genericNameInp = document.querySelector(
+            `input[data-generic-name-uid="${addedGenericUid}"]`
+          );
+          if (genericNameInp) {
+            genericNameInp.focus();
+            genericNameInp.select();
+          }
+        });
+      }
     } else if (!options?.skipEnvasePrompt && doesArticleUseEnvaseRetornable(art)) {
       promptPosEnvaseRetornable(art, qty);
     } else {
@@ -28027,6 +28269,7 @@ function initApp() {
             c: it.codigo || art?.c || '',
             n: it.nombre || art?.n || 'ARTÍCULO',
             isGeneric: Boolean(it.isGeneric || isGenericArticleCode(it.codigo || art?.c || '')),
+            ...(it.genericExplanation ? { explicacion: String(it.genericExplanation).trim() } : {}),
             enOferta: Boolean(isItemOfferExcluded),
             afinidadDescImp: lineAffDesc,
             rId: Number(art?.r) || Number(art?.rId) || 0,
@@ -45212,6 +45455,7 @@ function initApp() {
           username: userInfo.username,
           codigo: '00020',
           detalleEscrito,
+          explicacion: String(it.explicacion || it.genericExplanation || '').trim(),
           qty,
           unitPrice,
           subtotal,
@@ -45259,11 +45503,32 @@ function initApp() {
         username: userInfo.username,
         codigo: '00020',
         detalleEscrito,
+        explicacion: String(row.explicacion || row.explanation || '').trim(),
         qty: Number(row.qty) || 1,
         unitPrice: round2(Number(row.unitPrice) || 0),
         subtotal,
         saleRef: null
       });
+    });
+
+    // Adjuntar explicaciones registradas en STATE.ventasDb.genericCode20Explanations para evaluación del supervisor
+    const expArr = Array.isArray(STATE.ventasDb?.genericCode20Explanations)
+      ? STATE.ventasDb.genericCode20Explanations
+      : [];
+    expArr.forEach((expRow) => {
+      if (!expRow || !String(expRow.explanation || '').trim()) return;
+      const expText = String(expRow.explanation || '').trim();
+      const expUser = String(expRow.userKey || expRow.username || '').trim().toLowerCase();
+      const expFecha = String(expRow.fechaIso || '').trim();
+      const matchedEntry = entries.find(
+        (en) =>
+          !en.explicacion &&
+          en.fechaIso === expFecha &&
+          (String(en.username || '').toLowerCase() === expUser || String(en.userKey || '').toLowerCase() === expUser)
+      );
+      if (matchedEntry) {
+        matchedEntry.explicacion = expText;
+      }
     });
 
     entries.sort((a, b) => {
@@ -45483,6 +45748,7 @@ function initApp() {
             ${escapeHtml(row.detalleEscrito)}
           </strong>
           ${isDefaultText ? '<span class="art-sub-meta" style="display:block; color:var(--danger);">⚠️ Sin detalle específico escrito (dejó nombre por defecto)</span>' : '<span class="art-sub-meta" style="display:block; color:var(--success);">✓ Detalle escrito por el cajero</span>'}
+          ${row.explicacion ? `<span class="art-sub-meta" style="display:block; margin-top:2px; color:var(--gold-dark, #92400e);"><strong>Explicación:</strong> ${escapeHtml(row.explicacion)}</span>` : ''}
         </td>
         <td class="num-col"><strong>${row.qty.toLocaleString('es-AR')}</strong></td>
         <td class="num-col">$ ${formatArs(row.unitPrice)}</td>

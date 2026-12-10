@@ -2130,6 +2130,178 @@ export async function handleErpVentas(
       );
     }
 
+    if (action === "log_generic_code_20") {
+      const mode = String(payload.mode || "increment").trim().toLowerCase();
+      const rawUser = String(
+        payload.username || payload.userKey || req.headers.get("x-erp-user") || actor || "sistema"
+      )
+        .trim()
+        .toLowerCase()
+        .replace(/^@+/, "");
+      const userKey = rawUser || "sistema";
+      const displayName = String(payload.displayName || payload.usuario || actor || userKey)
+        .trim()
+        .toUpperCase();
+      const cajaId = String(payload.cajaId || "caja1").trim();
+      const explanation = String(payload.explanation || "").trim().slice(0, 500);
+      const detalleEscrito = String(payload.detalleEscrito || "").trim().slice(0, 200);
+
+      if (!db.genericCode20Counters || typeof db.genericCode20Counters !== "object") {
+        db.genericCode20Counters = {};
+      }
+      if (!Array.isArray(db.genericCode20Explanations)) {
+        db.genericCode20Explanations = [];
+      }
+
+      const arNow = new Date(Date.now() - 3 * 60 * 60 * 1000);
+      const yyyy = arNow.getUTCFullYear();
+      const mm = String(arNow.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(arNow.getUTCDate()).padStart(2, "0");
+      const hh = String(arNow.getUTCHours()).padStart(2, "0");
+      const mi = String(arNow.getUTCMinutes()).padStart(2, "0");
+      const fechaIso = `${yyyy}-${mm}-${dd}`;
+      const fechaHora = `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+      const nowIso = new Date().toISOString();
+
+      if (mode === "update_explanation") {
+        const entryId = String(payload.entryId || "").trim();
+        let target = entryId
+          ? db.genericCode20Explanations.find((e: AnyObj) => e && String(e.id) === entryId)
+          : null;
+        if (!target) {
+          target = db.genericCode20Explanations.find(
+            (e: AnyObj) => e && String(e.userKey || "").toLowerCase() === userKey
+          );
+        }
+        if (target) {
+          target.explanation = explanation;
+          if (detalleEscrito) target.detalleEscrito = detalleEscrito;
+          target.updatedAt = nowIso;
+        } else {
+          const fallbackId = entryId || `GC20-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+          db.genericCode20Explanations.unshift({
+            id: fallbackId,
+            fechaIso,
+            fechaHora,
+            userKey,
+            username: userKey,
+            displayName,
+            cajaId,
+            usageCount: Number(db.genericCode20Counters[userKey] || 1),
+            explanation,
+            detalleEscrito,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+        }
+        if (db.genericCode20Explanations.length > 1500) {
+          db.genericCode20Explanations.length = 1500;
+        }
+        return commitVentas(
+          "log_generic_code_20",
+          {
+            entryId: target?.id || entryId,
+            explanation,
+            genericCode20Explanations: db.genericCode20Explanations,
+          },
+          ["genericCode20Explanations"]
+        );
+      }
+
+      // Inicializar contador histórico por usuario la primera vez si aún no existe
+      if (typeof db.genericCode20Counters[userKey] !== "number") {
+        let baseline = 0;
+        const seenHist = new Set<string>();
+        const normU = (v: unknown) =>
+          String(v || "")
+            .trim()
+            .toLowerCase()
+            .replace(/^@+/, "");
+        const matchesUser = (rec: AnyObj) => {
+          const u1 = normU(rec?.username || rec?.userKey || rec?.usuarioKey);
+          const u2 = normU(rec?.usuario || rec?.userDisplay || rec?.vendedor);
+          return (
+            (u1 && u1 === userKey) ||
+            (u2 && (u2 === userKey || u2 === displayName.toLowerCase()))
+          );
+        };
+        const isGenericIt = (it: AnyObj) => {
+          if (!it || typeof it !== "object") return false;
+          const aid = Number(it.artId ?? it.a ?? it.id) || 0;
+          if (aid === 7860) return false;
+          const rawC = String(it.c ?? it.codigo ?? "").replace(/\D/g, "").replace(/^0+/, "");
+          if (rawC === "3000") return false;
+          if (aid === 4407 || rawC === "20" || Boolean(it.isGeneric)) return true;
+          const nm = String(it.n ?? it.nombre ?? "").trim().toUpperCase();
+          return nm === "ART. GENERICO" || nm === "ARTICULO GENERICO" || nm === "ARTÍCULO GENÉRICO";
+        };
+        const compsObj = db.comprobantesPorCaja && typeof db.comprobantesPorCaja === "object"
+          ? db.comprobantesPorCaja
+          : {};
+        for (const cKey of ALL_CAJA_IDS) {
+          const arr = Array.isArray(compsObj[cKey]) ? compsObj[cKey] : [];
+          for (const sale of arr) {
+            if (!sale || !Array.isArray(sale.items) || !matchesUser(sale)) continue;
+            const et = String(sale.entryType || "venta").toLowerCase();
+            if (et === "recibo" || et === "retiro") continue;
+            const pv = String(sale.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+            const nro = Number(sale.nro || 0);
+            sale.items.forEach((it: AnyObj, idx: number) => {
+              if (!isGenericIt(it)) return;
+              const k = `${pv}-${nro}-${idx}`;
+              if (seenHist.has(k)) return;
+              seenHist.add(k);
+              baseline += 1;
+            });
+          }
+        }
+        const logArr = Array.isArray(db.genericCode20Log) ? db.genericCode20Log : [];
+        logArr.forEach((row: AnyObj, idx: number) => {
+          if (!row || !matchesUser(row)) return;
+          const pv = String(row.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+          const nro = Number(row.nro || 0);
+          const k = `${pv}-${nro}-${Number(row.itemIdx ?? idx)}`;
+          if (seenHist.has(k)) return;
+          seenHist.add(k);
+          baseline += 1;
+        });
+        db.genericCode20Counters[userKey] = baseline;
+      }
+
+      const nextCount = Number(db.genericCode20Counters[userKey] || 0) + 1;
+      db.genericCode20Counters[userKey] = nextCount;
+      const entryId = `GC20-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      db.genericCode20Explanations.unshift({
+        id: entryId,
+        fechaIso,
+        fechaHora,
+        userKey,
+        username: userKey,
+        displayName,
+        cajaId,
+        usageCount: nextCount,
+        explanation,
+        detalleEscrito,
+        createdAt: nowIso,
+      });
+      if (db.genericCode20Explanations.length > 1500) {
+        db.genericCode20Explanations.length = 1500;
+      }
+
+      return commitVentas(
+        "log_generic_code_20",
+        {
+          count: nextCount,
+          entryId,
+          userKey,
+          displayName,
+          genericCode20Counters: db.genericCode20Counters,
+          genericCode20Explanations: db.genericCode20Explanations,
+        },
+        ["genericCode20Counters", "genericCode20Explanations"]
+      );
+    }
+
     if (action === "save_fondos_state") {
       db.fondosDb = payload.fondosDb ?? payload.fondos ?? payload;
       return commitVentas("save_fondos_state", { fondosDb: db.fondosDb }, ["fondosDb"]);
