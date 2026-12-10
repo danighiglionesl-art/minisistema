@@ -1212,34 +1212,26 @@ export async function handleErpCatalog(
       });
     }
 
+    // Compactación atómica previa en Postgres (transacción única con advisory lock y FOR UPDATE)
+    // para consolidar ventas POS pendientes antes de mutaciones masivas sin riesgo de doble descuento.
+    await compactCatalogInDb(tenant, {
+      actor: "system",
+      action: "pre_post_atomic_compact",
+    }).catch(() => null);
+
     const [docRes, pendingStockEvents, existingDeltas] = await Promise.all([
-      getTenantDoc<AnyObj>(tenant, "catalog_db", fallback),
+      getTenantDoc<AnyObj>(tenant, "catalog_db", fallback, {
+        bypassTrustWindow: true,
+      }),
       listPendingPosEvents(tenant, "catalog"),
       listCatalogDeltas(tenant),
     ]);
     const withExistingDeltas = applyCatalogDeltas(docRes.payload, existingDeltas);
     const db = applyPendingStockDeltas(withExistingDeltas, pendingStockEvents, false, existingDeltas);
-    const maxStockEvId = pendingStockEvents.reduce(
-      (mx, ev) => Math.max(mx, Number(ev.id || 0)),
-      0
-    );
-    const maxExistingDeltaRev = existingDeltas.reduce(
-      (mx, d) => Math.max(mx, Number(d.rev || 0)),
-      0
-    );
     if (!Array.isArray(db.articulos)) db.articulos = [];
     if (!Array.isArray(db.rubros)) db.rubros = [];
     if (!Array.isArray(db.marcas)) db.marcas = [];
     if (!Array.isArray(db.configuracionesPrecios)) db.configuracionesPrecios = [];
-
-    const deltaArtIds = new Set<number>();
-    for (const ev of pendingStockEvents) {
-      const deltas = Array.isArray(ev.stock_deltas) ? ev.stock_deltas : [];
-      for (const d of deltas) {
-        const aid = Number(d?.artId || 0);
-        if (aid > 0 && Number(d?.delta || 0) !== 0) deltaArtIds.add(aid);
-      }
-    }
 
     const buildCatalogMeta = (actionTag: string) => {
       db.updatedAt = new Date().toISOString();
@@ -1270,18 +1262,9 @@ export async function handleErpCatalog(
       }
     ) => {
       buildCatalogMeta(actionTag);
-      const deleteSet = new Set((opts.deleteIds || []).map((x) => String(x)));
       const upsertMap = new Map<string, AnyObj>();
       for (const u of opts.upserts || []) {
         if (u && u.id !== undefined) upsertMap.set(String(u.id), u);
-      }
-      if (deltaArtIds.size > 0) {
-        for (const a of db.articulos) {
-          const aid = Number(a?.id || 0);
-          if (deltaArtIds.has(aid) && !deleteSet.has(String(aid)) && !upsertMap.has(String(aid))) {
-            upsertMap.set(String(aid), a);
-          }
-        }
       }
       const extraUpserts: AnyObj[] = [];
       if (opts.extraMeta && Object.keys(opts.extraMeta).length > 0) {
@@ -1320,8 +1303,16 @@ export async function handleErpCatalog(
           await triggerMercadoLibreAutoSyncForArtIds(tenant, mlChangedArtIds, actor);
         });
       }
-      if (maxStockEvId > 0) {
-        await markPosEventsCompacted(tenant, maxStockEvId, "catalog");
+      if (
+        pendingStockEvents.length >= AUTO_COMPACT_POS_THRESHOLD ||
+        existingDeltas.length + upsertMap.size >= AUTO_COMPACT_DELTA_THRESHOLD
+      ) {
+        after(async () => {
+          await compactCatalogInDb(tenant, {
+            actor: "system",
+            action: "post_auto_compact",
+          }).catch(() => null);
+        });
       }
       return NextResponse.json({ ok: true, rev: saved.rev, ...responseObj });
     };
@@ -1348,18 +1339,6 @@ export async function handleErpCatalog(
         actor,
         action: actionTag,
       });
-      return NextResponse.json({ ok: true, rev: saved.rev, ...responseObj });
-    };
-
-    const saveAndReply = async (actionTag: string, responseObj: AnyObj) => {
-      buildCatalogMeta(actionTag);
-      const saved = await putTenantDoc(tenant, "catalog_db", db, actor, actionTag);
-      if (maxExistingDeltaRev > 0) {
-        await markCatalogDeltasCompacted(tenant, maxExistingDeltaRev);
-      }
-      if (maxStockEvId > 0) {
-        await markPosEventsCompacted(tenant, maxStockEvId, "catalog");
-      }
       return NextResponse.json({ ok: true, rev: saved.rev, ...responseObj });
     };
 
@@ -1980,7 +1959,7 @@ export async function handleErpCatalog(
         )
       );
       const val = payload.cw ? 1 : 0;
-      const modifiedArts: AnyObj[] = [];
+      const cwPatches: AnyObj[] = [];
       for (const art of db.articulos) {
         if (!art || typeof art !== "object") continue;
         const aid = Number(art.id || 0);
@@ -1990,10 +1969,10 @@ export async function handleErpCatalog(
           : ids.has(aid);
         if (isTarget && Number(art.cw ?? 1) !== val) {
           art.cw = val;
-          modifiedArts.push(art);
+          cwPatches.push({ id: aid, cw: val });
         }
       }
-      if (modifiedArts.length === 0) {
+      if (cwPatches.length === 0) {
         return NextResponse.json({
           ok: true,
           updated: 0,
@@ -2002,16 +1981,28 @@ export async function handleErpCatalog(
           ).length,
         });
       }
-      if (modifiedArts.length > 500) {
-        return saveAndReply("bulk_set_carrito_web", {
-          updated: modifiedArts.length,
+      let lastRev = docRes.rev;
+      for (let i = 0; i < cwPatches.length; i += 800) {
+        const chunkRes = await upsertCatalogDeltas(tenant, {
+          upserts: cwPatches.slice(i, i + 800),
+          actor,
+          action: "bulk_set_carrito_web",
+        });
+        lastRev = chunkRes.rev;
+      }
+      if (cwPatches.length > 400) {
+        after(async () => {
+          await compactCatalogInDb(tenant, {
+            actor,
+            action: "bulk_set_carrito_web_compact",
+          }).catch(() => null);
         });
       }
-      return saveArticlesAndReply(
-        "bulk_set_carrito_web",
-        { updated: modifiedArts.length },
-        { upserts: modifiedArts }
-      );
+      return NextResponse.json({
+        ok: true,
+        rev: lastRev,
+        updated: cwPatches.length,
+      });
     }
 
     if (
@@ -2055,17 +2046,18 @@ export async function handleErpCatalog(
           )
         );
         const cfid = payload.cfid ? 1 : 0;
-        const modifiedArts: AnyObj[] = [];
+        const cfidPatches: AnyObj[] = [];
         for (const art of db.articulos) {
-          if (ids.has(Number(art.id))) {
+          const aid = Number(art.id || 0);
+          if (aid > 0 && ids.has(aid)) {
             art.cfid = cfid;
-            modifiedArts.push(art);
+            cfidPatches.push({ id: aid, cfid });
           }
         }
         return saveArticlesAndReply(
           "bulk_set_canje_fidelizacion",
           {},
-          { upserts: modifiedArts }
+          { upserts: cfidPatches }
         );
       }
       if (postAction === "set_fidelizacion_catalog_config") {
@@ -2078,14 +2070,41 @@ export async function handleErpCatalog(
       }
       if (postAction === "recalc_all_canje_points") {
         const factor = Number(payload.factorCanje || 1.12);
+        const ptsPatches: AnyObj[] = [];
         for (const art of db.articulos) {
-          if (Number(art.p1f || 0) > 0 && !art.pfidManual) {
-            art.pfid = Math.max(1, Math.round(Number(art.p1f) * factor));
-            art.ptsCanje = art.pfid;
+          const aid = Number(art.id || 0);
+          if (aid > 0 && Number(art.p1f || 0) > 0 && !art.pfidManual) {
+            const nextPts = Math.max(1, Math.round(Number(art.p1f) * factor));
+            if (Number(art.pfid) !== nextPts || Number(art.ptsCanje) !== nextPts) {
+              art.pfid = nextPts;
+              art.ptsCanje = nextPts;
+              ptsPatches.push({ id: aid, pfid: nextPts, ptsCanje: nextPts });
+            }
           }
         }
+        let lastRev = docRes.rev;
+        for (let i = 0; i < ptsPatches.length; i += 800) {
+          const chunkRes = await upsertCatalogDeltas(tenant, {
+            upserts: ptsPatches.slice(i, i + 800),
+            actor,
+            action: "recalc_all_canje_points",
+          });
+          lastRev = chunkRes.rev;
+        }
+        if (ptsPatches.length > 400) {
+          after(async () => {
+            await compactCatalogInDb(tenant, {
+              actor,
+              action: "recalc_all_canje_points_compact",
+            }).catch(() => null);
+          });
+        }
+        return NextResponse.json({
+          ok: true,
+          rev: lastRev,
+          updated: ptsPatches.length,
+        });
       }
-      return saveAndReply(postAction, {});
     }
 
     return NextResponse.json(

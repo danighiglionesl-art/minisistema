@@ -1449,7 +1449,11 @@ export async function markPosEventsCompacted(
     p_max_id: maxId,
     p_scope: scope,
   });
-  if (error) return 0;
+  if (error) {
+    throw new Error(
+      `Error marcando eventos POS compactados (${tenant.db_schema}/${scope} <= ${maxId}): ${error.message}`
+    );
+  }
   return Number(data || 0);
 }
 
@@ -1536,7 +1540,11 @@ export async function markCatalogDeltasCompacted(
     p_schema: tenant.db_schema,
     p_max_rev: maxRev,
   });
-  if (error) return 0;
+  if (error) {
+    throw new Error(
+      `Error marcando deltas de catálogo compactados (${tenant.db_schema} <= ${maxRev}): ${error.message}`
+    );
+  }
   return Number(data || 0);
 }
 

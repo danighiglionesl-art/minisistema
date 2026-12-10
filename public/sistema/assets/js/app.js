@@ -51855,14 +51855,18 @@ function initApp() {
       reasons.push(`Cantidad inusualmente alta (+${q} u.)`);
     }
 
-    if (!onlyStock && !keepPrice && newCn > 0 && oldCn > 0) {
-      const ratio = newCn / oldCn;
-      if (ratio >= 2.0) {
-        const pctUp = Math.round((ratio - 1) * 100);
-        reasons.push(`Costo sube +${pctUp}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar si es subtotal o caja`);
-      } else if (ratio <= 0.4) {
-        const pctDown = Math.round((1 - ratio) * 100);
-        reasons.push(`Costo baja -${pctDown}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar que no sea cantidad/código`);
+    if (!onlyStock && !keepPrice && newCn > 0) {
+      if (oldCn > 0) {
+        const ratio = newCn / oldCn;
+        if (ratio >= 2.0) {
+          const pctUp = Math.round((ratio - 1) * 100);
+          reasons.push(`Costo sube +${pctUp}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar si es subtotal o caja`);
+        } else if (ratio <= 0.4) {
+          const pctDown = Math.round((1 - ratio) * 100);
+          reasons.push(`Costo baja -${pctDown}% ($ ${formatArs(oldCn)} → $ ${formatArs(newCn)}) — verificar que no sea cantidad/código`);
+        }
+      } else if (newCn >= 35000) {
+        reasons.push(`Costo unitario elevado en artículo nuevo/sin costo previo ($ ${formatArs(newCn)} neto) — verificar que no sea precio de bulto/caja o decimal sin coma`);
       }
     }
 
@@ -51890,14 +51894,18 @@ function initApp() {
   async function applyFacturaProveedorImpact() {
     const provObj = getSelectedFpProveedorObj();
     if (!provObj) {
-      window.alert('Por favor, seleccioná primero el Proveedor del listado en el Paso 1.');
+      if (typeof showBrandAlertDialog === 'function') {
+        await showBrandAlertDialog('Seleccioná primero el Proveedor del listado en el Paso 1.', { title: 'Factura de Proveedor' });
+      }
       document.getElementById('fp-proveedor-select')?.focus();
       return;
     }
 
     const readyRows = FP_STATE.rows.filter((r) => r.included && r.matchedArtId && r.matchedArt);
     if (readyRows.length === 0) {
-      window.alert('No hay artículos vinculados listos para actualizar.');
+      if (typeof showBrandAlertDialog === 'function') {
+        await showBrandAlertDialog('No hay artículos vinculados listos para actualizar.', { title: 'Factura de Proveedor' });
+      }
       return;
     }
 
@@ -51971,17 +51979,27 @@ function initApp() {
 
     const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
     const updatedArticlesPayload = [];
+    const stockDeltaByArtId = new Map();
     let updatedPriceCount = 0;
     let keptPriceCount = 0;
     let loweredPriceCount = 0;
     let learnedCodesCount = 0;
     let totalUnitsAdded = 0;
 
+    const addRelStockToArt = (targetArt, deltaUnits) => {
+      const d = round2(Number(deltaUnits) || 0);
+      if (!targetArt || d === 0) return;
+      targetArt.sf = round2((Number(targetArt.sf) || 0) + d);
+      targetArt.sc = round2(targetArt.sf - (Number(targetArt.si) || 0));
+      const aid = Number(targetArt.id);
+      stockDeltaByArtId.set(aid, round2((stockDeltaByArtId.get(aid) || 0) + d));
+    };
+
     readyRows.forEach((row) => {
       const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
       if (!art) return;
 
-      // 1. Actualizar Stock (si estamos editando un comprobante del historial, aplicar solo la diferencia de stock)
+      // 1. Actualizar Stock de forma relativa (+addStock) para no pisar ventas concurrentes de Cajas
       const currQty = round2(Number(row.cantidad) || 0);
       totalUnitsAdded = round2(totalUnitsAdded + currQty);
 
@@ -51989,24 +52007,20 @@ function initApp() {
         if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
           const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
           if (oldArt) {
-            oldArt.sc = round2((Number(oldArt.sc) || 0) - Number(row.prevAppliedQty));
-            oldArt.sf = round2((Number(oldArt.si) || 0) + oldArt.sc);
+            addRelStockToArt(oldArt, -Number(row.prevAppliedQty));
             if (!updatedArticlesPayload.includes(oldArt)) {
               updatedArticlesPayload.push(oldArt);
             }
           }
-          art.sc = round2((Number(art.sc) || 0) + currQty);
-          art.sf = round2((Number(art.si) || 0) + art.sc);
+          addRelStockToArt(art, currQty);
         } else {
           const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
           if (deltaQty !== 0) {
-            art.sc = round2((Number(art.sc) || 0) + deltaQty);
-            art.sf = round2((Number(art.si) || 0) + art.sc);
+            addRelStockToArt(art, deltaQty);
           }
         }
       } else {
-        art.sc = round2((Number(art.sc) || 0) + currQty);
-        art.sf = round2((Number(art.si) || 0) + art.sc);
+        addRelStockToArt(art, currQty);
       }
       row.prevAppliedQty = currQty;
       row.prevAppliedArtId = art.id;
@@ -52082,9 +52096,14 @@ function initApp() {
     saveLocalFidelizacionStore();
     saveLocalGondolaQueue();
 
+    const serverFpArticles = updatedArticlesPayload.map((art) => ({
+      ...art,
+      addStock: round2(stockDeltaByArtId.get(Number(art.id)) || 0)
+    }));
+
     const fpPayloadBody = JSON.stringify({
       action: 'bulk_update_from_invoice',
-      articles: updatedArticlesPayload,
+      articles: serverFpArticles,
       supplierConfig: {
         proveedorId: Number(provObj.id),
         modoIva: currentModoIva,
@@ -55159,15 +55178,31 @@ function initApp() {
 
     const provId = Number(provObj.id);
     const updatedArticlesFull = [];
-    const serverStockOnlyPatch = [];
+    const fpsDeltaByArtId = new Map();
+    const fpsMetaByArtId = new Map();
     let totalUnitsAdded = 0;
     let savedCodesCount = 0;
+
+    const addRelFpsStock = (targetArt, deltaUnits) => {
+      const d = round2(Number(deltaUnits) || 0);
+      if (!targetArt) return;
+      if (d !== 0) {
+        targetArt.sf = round2((Number(targetArt.sf) || 0) + d);
+        targetArt.sc = round2(targetArt.sf - (Number(targetArt.si) || 0));
+      }
+      const aid = Number(targetArt.id);
+      fpsDeltaByArtId.set(aid, round2((fpsDeltaByArtId.get(aid) || 0) + d));
+      fpsMetaByArtId.set(aid, targetArt);
+      if (!updatedArticlesFull.includes(targetArt)) {
+        updatedArticlesFull.push(targetArt);
+      }
+    };
 
     includedRows.forEach((row) => {
       const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
       if (!art) return;
 
-      // 1. Actualizar ÚNICAMENTE el Stock (si estamos editando un comprobante del historial, aplicar solo la diferencia)
+      // 1. Actualizar ÚNICAMENTE el Stock de forma relativa (+addStock)
       const currQty = round2(Number(row.cantidad) || 0);
       totalUnitsAdded = round2(totalUnitsAdded + currQty);
 
@@ -55175,31 +55210,15 @@ function initApp() {
         if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
           const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
           if (oldArt) {
-            oldArt.sc = round2((Number(oldArt.sc) || 0) - Number(row.prevAppliedQty));
-            oldArt.sf = round2((Number(oldArt.si) || 0) + oldArt.sc);
-            updatedArticlesFull.push(oldArt);
-            serverStockOnlyPatch.push({
-              id: oldArt.id,
-              si: oldArt.si,
-              sc: oldArt.sc,
-              sf: oldArt.sf,
-              cf: oldArt.cf,
-              p: oldArt.p,
-              pr: oldArt.pr
-            });
+            addRelFpsStock(oldArt, -Number(row.prevAppliedQty));
           }
-          art.sc = round2((Number(art.sc) || 0) + currQty);
-          art.sf = round2((Number(art.si) || 0) + art.sc);
+          addRelFpsStock(art, currQty);
         } else {
           const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
-          if (deltaQty !== 0) {
-            art.sc = round2((Number(art.sc) || 0) + deltaQty);
-            art.sf = round2((Number(art.si) || 0) + art.sc);
-          }
+          addRelFpsStock(art, deltaQty);
         }
       } else {
-        art.sc = round2((Number(art.sc) || 0) + currQty);
-        art.sf = round2((Number(art.si) || 0) + art.sc);
+        addRelFpsStock(art, currQty);
       }
       row.prevAppliedQty = currQty;
       row.prevAppliedArtId = art.id;
@@ -55229,19 +55248,16 @@ function initApp() {
           row.willSaveNewCodProv = false;
         }
       }
-
-      updatedArticlesFull.push(art);
-      serverStockOnlyPatch.push({
-        id: art.id,
-        c: art.c,
-        si: art.si,
-        sc: art.sc,
-        sf: art.sf,
-        cf: art.cf,
-        p: art.p,
-        pr: art.pr
-      });
     });
+
+    const serverStockOnlyPatch = Array.from(fpsMetaByArtId.entries()).map(([aid, art]) => ({
+      id: aid,
+      c: art.c,
+      addStock: round2(fpsDeltaByArtId.get(aid) || 0),
+      cf: art.cf,
+      p: art.p,
+      pr: art.pr
+    }));
 
     saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
 
@@ -83021,8 +83037,8 @@ function initApp() {
           if (addQty === 0 && !hasPriceToUpdate && !hasCodProvChange && !wasAddedManual) return;
 
           if (addQty !== 0) {
-            art.sc = round2((Number(art.sc) || 0) + addQty);
-            art.sf = round2((Number(art.si) || 0) + art.sc);
+            art.sf = round2((Number(art.sf) || 0) + addQty);
+            art.sc = round2(art.sf - (Number(art.si) || 0));
           }
 
           if (hasPriceToUpdate) {
@@ -83102,8 +83118,8 @@ function initApp() {
             if (deltaRev === 0) return;
             const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(removedArtId));
             if (!art) return;
-            art.sc = round2((Number(art.sc) || 0) + deltaRev);
-            art.sf = round2((Number(art.si) || 0) + art.sc);
+            art.sf = round2((Number(art.sf) || 0) + deltaRev);
+            art.sc = round2(art.sf - (Number(art.si) || 0));
             if (!updatedArticlesFull.some((u) => Number(u.id) === Number(art.id))) {
               updatedArticlesFull.push(art);
               serverArticlesPayload.push({
