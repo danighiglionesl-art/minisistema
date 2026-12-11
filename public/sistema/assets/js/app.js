@@ -5235,7 +5235,7 @@ function openArticleModal(art = null, options = {}) {
   if (!isNew && !isDuplicate && Array.isArray(art.bc) && art.bc.length > 0) {
     bcList = [...art.bc];
     if (appendBc && !bcList.some((b) => String(b.c || '').trim().toUpperCase() === appendBc.toUpperCase())) {
-      bcList.push({ c: appendBc, q: 1 });
+      bcList.unshift({ c: appendBc, q: 1 });
     }
   } else if (!isNew && !isDuplicate && appendBc) {
     bcList = [{ c: appendBc, q: 1 }];
@@ -33844,8 +33844,10 @@ function initApp() {
     document.getElementById('suppliers-rows-container').appendChild(createSupplierRowElement(0, ''));
   });
   document.getElementById('btn-add-barcode-row').addEventListener('click', () => {
+    const container = document.getElementById('barcodes-rows-container');
+    if (!container) return;
     const newRow = createBarcodeRowElement('', 1);
-    document.getElementById('barcodes-rows-container').appendChild(newRow);
+    container.prepend(newRow);
     const codeInput = newRow.querySelector('.bc-code-input');
     if (codeInput) codeInput.focus();
   });
@@ -34566,7 +34568,7 @@ function initApp() {
         item.inpEl.style.borderColor = '#dc2626';
         item.inpEl.focus();
         if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-        window.alert(msgInterno);
+        showBrandAlertDialog(msgInterno);
         return;
       }
       seenBarcodesInForm.add(upperBc);
@@ -34580,7 +34582,7 @@ function initApp() {
         item.inpEl.style.backgroundColor = '#fef2f2';
         item.inpEl.focus();
         if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-        window.alert(
+        showBrandAlertDialog(
           `⛔ CÓDIGO DE BARRAS DUPLICADO\n\nEl código de barras "${item.cVal}" ya lo tiene asignado el producto:\n• Código: #${dupBcArt.c}\n• Producto: ${dupBcArt.n}\n\nNo se permite crear ni guardar otro artículo con este código de barras.`
         );
         return;
@@ -58585,12 +58587,16 @@ function initApp() {
         const existingInputs = Array.from(container.querySelectorAll('.bc-code-input'));
         const emptyInp = existingInputs.find((inp) => !inp.value.trim());
         if (emptyInp) {
+          const emptyRow = emptyInp.closest('.barcode-dyn-row');
+          if (emptyRow && container.firstElementChild !== emptyRow) {
+            container.prepend(emptyRow);
+          }
           emptyInp.value = cleaned;
           emptyInp.dispatchEvent(new Event('input', { bubbles: true }));
           emptyInp.focus();
         } else {
           const newRow = createBarcodeRowElement(cleaned, 1);
-          container.appendChild(newRow);
+          container.prepend(newRow);
           const newInp = newRow.querySelector('.bc-code-input');
           if (newInp) {
             newInp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -75397,10 +75403,12 @@ function initApp() {
   // =========================================================================
   // SUBMÓDULO CAJA Y BANCOS: LISTADO DE RETIROS DE CAJA (POR PERÍODO)
   // =========================================================================
+  const FR_PAGE_SIZE = 10;
   const LISTADO_RETIROS_UI = {
     bound: false,
     initialized: false,
     preset: 'mes',
+    page: 1,
     fetchSeq: 0,
     serverRows: [],
     lastFilteredRows: []
@@ -75501,12 +75509,16 @@ function initApp() {
     });
   }
 
-  function renderFondosListadoRetirosTable() {
+  function renderFondosListadoRetirosTable(targetPage = null) {
     const tbody = document.getElementById('fr-retiros-tbody');
     const tfoot = document.getElementById('fr-retiros-tfoot');
     const kpiCount = document.getElementById('fr-kpi-count');
     const kpiTotal = document.getElementById('fr-kpi-total');
     if (!tbody) return;
+
+    if (targetPage !== null && typeof targetPage !== 'object') {
+      LISTADO_RETIROS_UI.page = Math.max(1, Number(targetPage) || 1);
+    }
 
     const cajaFilter = String(document.getElementById('fr-filter-caja')?.value || 'TODAS').trim().toLowerCase();
     const q = normalizeSearchText(document.getElementById('fr-filter-q')?.value || '');
@@ -75531,11 +75543,18 @@ function initApp() {
     if (rows.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" class="table-loading-cell">No hay retiros de caja en el período seleccionado.</td></tr>';
       if (tfoot) tfoot.innerHTML = '';
+      renderTenByTenPaginationBar({ containerId: 'fr-pagination-top', totalItems: 0 });
+      renderTenByTenPaginationBar({ containerId: 'fr-pagination-bottom', totalItems: 0 });
       return;
     }
 
+    const totalPages = Math.max(1, Math.ceil(rows.length / FR_PAGE_SIZE));
+    LISTADO_RETIROS_UI.page = Math.min(Math.max(1, Number(LISTADO_RETIROS_UI.page) || 1), totalPages);
+    const startIdx = (LISTADO_RETIROS_UI.page - 1) * FR_PAGE_SIZE;
+    const pageRows = rows.slice(startIdx, startIdx + FR_PAGE_SIZE);
+
     tbody.innerHTML =
-      rows
+      pageRows
         .map(
           (r) => `<tr>
             <td style="white-space:nowrap;">${escapeHtml(r.fechaHora || '—')}</td>
@@ -75549,11 +75568,21 @@ function initApp() {
         )
         .join('') +
       `<tr style="background:var(--bg-elevated); font-weight:800;">
-        <td colspan="6">TOTAL (${rows.length.toLocaleString('es-AR')} ${rows.length === 1 ? 'retiro' : 'retiros'})</td>
+        <td colspan="6">TOTAL DEL PERÍODO (${rows.length.toLocaleString('es-AR')} ${rows.length === 1 ? 'retiro' : 'retiros'})</td>
         <td class="num-col" style="white-space:nowrap;">$ ${formatArs(totalImp)}</td>
       </tr>`;
 
     if (tfoot) tfoot.innerHTML = '';
+
+    const pagOpts = {
+      totalItems: rows.length,
+      pageSize: FR_PAGE_SIZE,
+      currentPage: LISTADO_RETIROS_UI.page,
+      itemLabel: 'retiros',
+      onPageChange: (nextPage) => renderFondosListadoRetirosTable(nextPage)
+    };
+    renderTenByTenPaginationBar({ ...pagOpts, containerId: 'fr-pagination-top' });
+    renderTenByTenPaginationBar({ ...pagOpts, containerId: 'fr-pagination-bottom' });
   }
 
   async function fetchFondosListadoRetirosFromServer() {
@@ -75583,11 +75612,11 @@ function initApp() {
       } else {
         LISTADO_RETIROS_UI.serverRows = collectLocalRetirosFallback(desdeIso, hastaIso);
       }
-      renderFondosListadoRetirosTable();
+      renderFondosListadoRetirosTable(1);
     } catch {
       if (mySeq !== LISTADO_RETIROS_UI.fetchSeq) return;
       LISTADO_RETIROS_UI.serverRows = collectLocalRetirosFallback(desdeIso, hastaIso);
-      renderFondosListadoRetirosTable();
+      renderFondosListadoRetirosTable(1);
     } finally {
       if (mySeq === LISTADO_RETIROS_UI.fetchSeq && btnRef) {
         btnRef.disabled = false;
@@ -75739,8 +75768,8 @@ function initApp() {
       };
       document.getElementById('fr-filter-desde')?.addEventListener('change', onDateChange);
       document.getElementById('fr-filter-hasta')?.addEventListener('change', onDateChange);
-      document.getElementById('fr-filter-caja')?.addEventListener('change', renderFondosListadoRetirosTable);
-      document.getElementById('fr-filter-q')?.addEventListener('input', renderFondosListadoRetirosTable);
+      document.getElementById('fr-filter-caja')?.addEventListener('change', () => renderFondosListadoRetirosTable(1));
+      document.getElementById('fr-filter-q')?.addEventListener('input', () => renderFondosListadoRetirosTable(1));
       document.getElementById('btn-fr-refresh')?.addEventListener('click', fetchFondosListadoRetirosFromServer);
       document.getElementById('btn-fr-print')?.addEventListener('click', printFondosListadoRetirosA4);
     }

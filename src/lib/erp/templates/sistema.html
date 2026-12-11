@@ -3915,7 +3915,9 @@
           </div>
         </div>
 
-        <div tabindex="0" role="region" aria-label="Listado de retiros de caja" class="table-wrapper">
+        <div id="fr-pagination-top" style="margin-block-end: 0.65rem;" hidden></div>
+
+        <div tabindex="0" role="region" aria-label="Listado de retiros de caja" class="table-wrapper" style="max-block-size:none; overflow-y:visible;">
           <table class="catalog-table">
             <thead>
               <tr>
@@ -3935,6 +3937,8 @@
             </tbody>
           </table>
         </div>
+
+        <div id="fr-pagination-bottom" style="margin-block-start: 0.65rem;" hidden></div>
       </section>
 
       <!-- ================================================================
@@ -15740,11 +15744,11 @@
                     <h4>Códigos de Barras (Código y Cantidad)</h4>
                     <p>Admite desde 1 hasta decenas de códigos por producto (unidad, pack, bulto).</p>
                   </div>
-                  <div style="display:flex; gap:0.45rem; flex-wrap:wrap; align-items:center;">
-                    <button type="button" id="btn-scan-barcode-modal" class="btn-gold btn-sm" style="width:auto;" title="Escanear Código de Barras o QR con la cámara (Android / iOS)">
+                  <div style="display:grid; grid-template-columns:repeat(2, minmax(205px, 1fr)); gap:0.45rem; align-items:stretch;">
+                    <button type="button" id="btn-scan-barcode-modal" class="btn-gold btn-sm" style="width:100%; min-height:36px; justify-content:center;" title="Escanear Código de Barras o QR con la cámara (Android / iOS)">
                       📷 Escanear Código / QR
                     </button>
-                    <button type="button" id="btn-add-barcode-row" class="btn-secondary btn-sm">
+                    <button type="button" id="btn-add-barcode-row" class="btn-secondary btn-sm" style="width:100%; min-height:36px; justify-content:center;">
                       + Agregar Código de Barras
                     </button>
                   </div>
