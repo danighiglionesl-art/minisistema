@@ -83144,6 +83144,7 @@ function initApp() {
 
       // Cuando se elige un proveedor de forma interactiva (nueva carga), limpiar por completo cualquier dato anterior
       if (focusNext) {
+        if (typeof clearFcrDraftServerAutoSyncTimer === 'function') clearFcrDraftServerAutoSyncTimer();
         FCR_STATE.editingMov = null;
         FCR_STATE.activeDraftId = null;
         FCR_STATE.activeDraftSavedAtLabel = '';
@@ -84018,7 +84019,38 @@ function initApp() {
     const FCR_LEGACY_DRAFTS_KEY = 'cn_erp_fcr_drafts_v1';
     const FCR_LEGACY_AUTOSAVE_KEY = 'cn_erp_fcr_active_autosave_v1';
 
+    function clearFcrDraftServerAutoSyncTimer() {
+      if (FCR_STATE.serverAutoSyncTimer) {
+        clearTimeout(FCR_STATE.serverAutoSyncTimer);
+        FCR_STATE.serverAutoSyncTimer = null;
+      }
+    }
+
+    function getFcrDraftContentSignature(d) {
+      if (!d || typeof d !== 'object') return '';
+      const items = Array.isArray(d.items) ? d.items : [];
+      return JSON.stringify({
+        cid: Number(d.prov?.clientId) || 0,
+        f: String(d.fechaIso || ''),
+        t: String(d.tipoComp || ''),
+        n: String(d.nroFactura || ''),
+        imp: round2(Number(d.importeTotalNum) || 0),
+        obs: String(d.obs || ''),
+        iva: String(d.modoIva || ''),
+        cm: String(d.cargaMode || ''),
+        items: items.map((it) => [
+          Number(it.artId) || 0,
+          Number(it.renglonNro) || 0,
+          round2(Number(it.ingreso) || 0),
+          round2(Number(it.precioFactura) || 0),
+          String(it.codProv || ''),
+          Boolean(it.keepCurrentPrice)
+        ])
+      });
+    }
+
     function resetFacturaCargaRapidaForm(keepFecha = false, clearAutoSave = true) {
+      clearFcrDraftServerAutoSyncTimer();
       const wasEditing = Boolean(FCR_STATE.editingMov);
       FCR_STATE.editingMov = null;
       FCR_STATE.activeDraftId = null;
@@ -84095,7 +84127,8 @@ function initApp() {
       }
     }
 
-    function mergeFcrDraftLists(serverList, localList) {
+    function mergeFcrDraftLists(serverList, localList, options = {}) {
+      const preferServer = Boolean(options && options.preferServer);
       const byId = new Map();
       (Array.isArray(serverList) ? serverList : []).forEach((d) => {
         if (!d || !d.id) return;
@@ -84105,13 +84138,31 @@ function initApp() {
         if (!d || !d.id) return;
         const idKey = String(d.id);
         const existing = byId.get(idKey);
+        const localItemsCount = Array.isArray(d.items) ? d.items.length : 0;
         if (!existing) {
-          // Conservar borradores locales que todavía no se subieron (ej: guardados sin conexión)
-          if (!d.syncedServer) {
+          // Conservar únicamente borradores locales con ítems que todavía no se subieron (ej: guardados sin conexión)
+          if (!d.syncedServer && localItemsCount > 0) {
             byId.set(idKey, d);
           }
-        } else if (String(d.savedAtIso || '') > String(existing.savedAtIso || '')) {
-          byId.set(idKey, { ...d, syncedServer: Boolean(d.syncedServer) });
+          return;
+        }
+        if (preferServer) {
+          // En actualización explícita desde el servidor, el servidor es siempre la fuente autoritativa
+          return;
+        }
+        // Si la copia local figuraba sincronizada con el servidor, siempre confiar en la versión del servidor
+        // (evita que una copia local corrupta con fecha más reciente tape la copia sana del servidor)
+        if (d.syncedServer) {
+          return;
+        }
+        const serverItemsCount = Array.isArray(existing.items) ? existing.items.length : 0;
+        const serverCid = Number(existing.prov?.clientId) || 0;
+        const localCid = Number(d.prov?.clientId) || 0;
+        // Nunca permitir que una copia local vacía o de otro proveedor pise un borrador sano del servidor
+        if (serverItemsCount > 0 && localItemsCount === 0) return;
+        if (serverCid > 0 && localCid > 0 && serverCid !== localCid) return;
+        if (String(d.savedAtIso || '') > String(existing.savedAtIso || '')) {
+          byId.set(idKey, { ...d, syncedServer: false });
         }
       });
       return Array.from(byId.values())
@@ -84119,7 +84170,7 @@ function initApp() {
         .slice(0, 50);
     }
 
-    async function syncFcrDraftsFromServer() {
+    async function syncFcrDraftsFromServer(preferServer = false) {
       if (FCR_STATE.draftsSyncing) return;
       FCR_STATE.draftsSyncing = true;
       try {
@@ -84130,9 +84181,22 @@ function initApp() {
         });
         const json = await res.json().catch(() => null);
         if (res.ok && json && json.ok && Array.isArray(json.drafts)) {
-          FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, localBefore);
+          FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, localBefore, { preferServer });
           saveFcrDrafts(false);
           renderFcrDraftsPanel(true);
+
+          // Si el borrador actualmente abierto en pantalla quedó vacío (0 renglones) pero en el servidor tiene renglones, restaurarlo automáticamente
+          if (
+            FCR_STATE.activeDraftId &&
+            !FCR_STATE.isRestoringDraft &&
+            !FCR_STATE.editingMov &&
+            (!Array.isArray(FCR_STATE.invoiceArticles) || FCR_STATE.invoiceArticles.length === 0)
+          ) {
+            const freshActive = FCR_STATE.drafts.find((d) => d && d.id === FCR_STATE.activeDraftId);
+            if (freshActive && Array.isArray(freshActive.items) && freshActive.items.length > 0) {
+              await applyDraftSnapshotToFcrForm(freshActive, false);
+            }
+          }
         }
       } catch {
         // Sin conexión: mantener copia local sin interrumpir
@@ -84155,13 +84219,44 @@ function initApp() {
         const json = await res.json().catch(() => null);
         if (res.ok && json && json.ok) {
           if (Array.isArray(json.drafts)) {
-            FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, []);
+            const otherLocal = (Array.isArray(FCR_STATE.drafts) ? FCR_STATE.drafts : []).filter(
+              (d) => d && d.id !== draftObj?.id && !d.syncedServer
+            );
+            FCR_STATE.drafts = mergeFcrDraftLists(json.drafts, otherLocal, { preferServer: false });
             saveFcrDrafts(true);
+            renderFcrDraftsPanel(true);
           }
           return { ok: true, draft: json.draft || draftObj };
         }
       } catch {}
       return { ok: false, draft: draftObj };
+    }
+
+    function scheduleActiveFcrDraftServerSync(targetDraftId) {
+      clearFcrDraftServerAutoSyncTimer();
+      if (!targetDraftId) return;
+      FCR_STATE.serverAutoSyncTimer = setTimeout(async () => {
+        FCR_STATE.serverAutoSyncTimer = null;
+        if (
+          FCR_STATE.isRestoringDraft ||
+          FCR_STATE.editingMov ||
+          FCR_STATE.submitting ||
+          !FCR_STATE.selectedProv ||
+          FCR_STATE.activeDraftId !== targetDraftId
+        ) {
+          return;
+        }
+        const snap = serializeCurrentFcrStateToDraftObject(targetDraftId);
+        if (!snap || !Array.isArray(snap.items) || snap.items.length === 0) return;
+        loadFcrDrafts();
+        const existing = FCR_STATE.drafts.find((d) => d && d.id === targetDraftId);
+        if (existing) {
+          const prevCid = Number(existing.prov?.clientId) || 0;
+          const snapCid = Number(snap.prov?.clientId) || 0;
+          if (prevCid > 0 && snapCid > 0 && prevCid !== snapCid) return;
+        }
+        await persistFcrDraftToServer(snap);
+      }, 2500);
     }
 
     async function deleteFcrDraftFromServer(draftId, extra = {}) {
@@ -84275,7 +84370,7 @@ function initApp() {
     }
 
     function autoSaveActiveFcrSession() {
-      if (FCR_STATE.editingMov) return;
+      if (FCR_STATE.editingMov || FCR_STATE.isRestoringDraft) return;
       if (!FCR_STATE.selectedProv) {
         try {
           localStorage.removeItem(FCR_ACTIVE_AUTOSAVE_KEY);
@@ -84287,97 +84382,171 @@ function initApp() {
       try {
         localStorage.setItem(FCR_ACTIVE_AUTOSAVE_KEY, JSON.stringify(snap));
       } catch {}
-      // Si la factura ya tenía un Guardado Parcial activo, mantenerlo sincronizado en memoria local
+      // Si la factura ya tenía un Guardado Parcial activo, mantenerlo sincronizado de forma segura
       if (FCR_STATE.activeDraftId) {
         loadFcrDrafts();
         const idx = FCR_STATE.drafts.findIndex((d) => d && d.id === FCR_STATE.activeDraftId);
         if (idx >= 0) {
-          const prevSynced = Boolean(FCR_STATE.drafts[idx].syncedServer);
-          FCR_STATE.drafts[idx] = { ...snap, id: FCR_STATE.activeDraftId, syncedServer: prevSynced };
+          const prevDraft = FCR_STATE.drafts[idx];
+          const prevCid = Number(prevDraft?.prov?.clientId) || 0;
+          const snapCid = Number(snap.prov?.clientId) || 0;
+          // Protección 1: nunca mezclar datos de otro proveedor sobre un borrador existente
+          if (prevCid > 0 && snapCid > 0 && prevCid !== snapCid) {
+            FCR_STATE.activeDraftId = null;
+            FCR_STATE.activeDraftSavedAtLabel = '';
+            return;
+          }
+          const prevItemsCount = Array.isArray(prevDraft?.items) ? prevDraft.items.length : 0;
+          const snapItemsCount = Array.isArray(snap.items) ? snap.items.length : 0;
+          // Protección 2: nunca vaciar a 0 renglones un borrador que ya tenía renglones guardados
+          if (prevItemsCount > 0 && snapItemsCount === 0) {
+            return;
+          }
+          // Protección 3: no sobreescribir fecha/estado si el contenido no cambió realmente
+          if (getFcrDraftContentSignature(prevDraft) === getFcrDraftContentSignature(snap)) {
+            return;
+          }
+          FCR_STATE.drafts[idx] = { ...snap, id: FCR_STATE.activeDraftId, syncedServer: false };
           saveFcrDrafts(false);
           renderFcrDraftsPanel(true);
+          if (snapItemsCount > 0) {
+            scheduleActiveFcrDraftServerSync(FCR_STATE.activeDraftId);
+          }
         }
       }
     }
 
     async function applyDraftSnapshotToFcrForm(draft, isExplicitResume = true) {
       if (!draft || !draft.prov) return;
-      if ((!Array.isArray(STATE.articulos) || STATE.articulos.length === 0) && typeof loadCatalogDatabase === 'function') {
-        try {
-          await loadCatalogDatabase();
-        } catch {}
-      }
-      const allProvs = buildProveedoresDirectoryForFcr();
-      const matchedProv =
-        allProvs.find((p) => Number(p.clientId) > 0 && Number(p.clientId) === Number(draft.prov.clientId)) ||
-        allProvs.find((p) => Number(p.idProveedor) > 0 && Number(p.idProveedor) === Number(draft.prov.idProveedor)) ||
-        allProvs.find((p) => stripAccentsUpper(p.nombre) === stripAccentsUpper(draft.prov.nombre)) ||
-        draft.prov;
+      clearFcrDraftServerAutoSyncTimer();
+      // Congelar snapshot antes de cualquier operación para evitar mutaciones cruzadas durante la restauración
+      const draftSnap = {
+        ...draft,
+        prov: { ...draft.prov },
+        items: Array.isArray(draft.items) ? draft.items.map((x) => ({ ...x })) : []
+      };
 
-      FCR_STATE.editingMov = null;
-      FCR_STATE.activeDraftId = draft.id && draft.id !== 'ACTIVE_SESSION' ? draft.id : null;
-      FCR_STATE.activeDraftSavedAtLabel = draft.savedAtLabel || '';
+      FCR_STATE.isRestoringDraft = true;
+      let matchedProv = draftSnap.prov;
+      let restoredCargaMode = draftSnap.cargaMode === 'solo_stock' ? 'solo_stock' : 'completo';
+      let restoredItems = [];
 
-      selectFcrProveedor(matchedProv, false);
-
-      const fechaInp = document.getElementById('fcr-fecha');
-      const tipoSel = document.getElementById('fcr-tipo-comp');
-      const nroInp = document.getElementById('fcr-nro-factura');
-      const impInp = document.getElementById('fcr-importe-total');
-      const obsInp = document.getElementById('fcr-obs');
-      const radFinal = document.getElementById('fcr-modo-iva-final');
-      const radNeto = document.getElementById('fcr-modo-iva-neto');
-
-      if (fechaInp && draft.fechaIso) fechaInp.value = draft.fechaIso;
-      if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
-      if (nroInp) nroInp.value = draft.nroFactura || '';
-      if (impInp) impInp.value = draft.importeTotalRaw || '';
-      if (obsInp) obsInp.value = draft.obs || '';
-      if (draft.modoIva === 'neto') {
-        if (radNeto) radNeto.checked = true;
-        updateFcrSavedModoIvaBadgeUI('neto', true);
-      } else if (draft.modoIva === 'final') {
-        if (radFinal) radFinal.checked = true;
-        updateFcrSavedModoIvaBadgeUI('final', true);
-      }
-
-      const restoredCargaMode = draft.cargaMode === 'solo_stock' ? 'solo_stock' : 'completo';
-      setFcrCargaMode(restoredCargaMode, { persistAutoSave: false, skipRender: true });
-
-      const { provIdsSet } = getMatchingProvIdsForFcr(matchedProv);
-      const rawItems = Array.isArray(draft.items) ? draft.items : [];
-      const restoredItems = [];
-      rawItems.forEach((savedIt, idx) => {
-        const art =
+      try {
+        const rawItems = draftSnap.items;
+        const findArtForSavedItem = (savedIt) =>
           (STATE.articulos || []).find((a) => Number(a.id) === Number(savedIt.artId)) ||
           (savedIt.codInterno ? (STATE.articulos || []).find((a) => String(a.c) === String(savedIt.codInterno)) : null);
-        if (!art) return;
-        const isAssigned =
-          provIdsSet.has(Number(art.p)) ||
-          (Array.isArray(art.pr) && art.pr.some((x) => provIdsSet.has(Number(x && x.p))));
-        const fallbackRenglon = rawItems.length - idx;
-        const itemObj = {
-          artId: Number(art.id),
-          art,
-          renglonNro: Number(savedIt.renglonNro) > 0 ? Math.floor(Number(savedIt.renglonNro)) : fallbackRenglon,
-          ingreso: round2(Number(savedIt.ingreso) || 0),
-          isAssigned,
-          codProv: savedIt.codProv !== undefined ? String(savedIt.codProv) : getArtSupplierCodeForFcr(art, provIdsSet),
-          codProvModified: Boolean(savedIt.codProvModified),
-          precioFactura: round2(Number(savedIt.precioFactura) || 0),
-          keepCurrentPrice: Boolean(savedIt.keepCurrentPrice),
-          manualKeepDecision: Boolean(savedIt.manualKeepDecision)
-        };
-        recalculateFcrItemPricing(itemObj);
-        restoredItems.push(itemObj);
-      });
 
-      FCR_STATE.invoiceArticles = restoredItems;
-      ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
-      renderFcrSupplierArticlesTable();
-      updateFcrProjectedBalance();
-      renderFcrDraftsPanel(true);
-      autoSaveActiveFcrSession();
+        const needsCatalogReload =
+          !Array.isArray(STATE.articulos) ||
+          STATE.articulos.length === 0 ||
+          rawItems.some((savedIt) => !findArtForSavedItem(savedIt));
+
+        if (needsCatalogReload && typeof loadCatalogDatabase === 'function') {
+          try {
+            await loadCatalogDatabase(true);
+          } catch {}
+        }
+
+        const allProvs = buildProveedoresDirectoryForFcr();
+        matchedProv =
+          allProvs.find((p) => Number(p.clientId) > 0 && Number(p.clientId) === Number(draftSnap.prov.clientId)) ||
+          allProvs.find((p) => Number(p.idProveedor) > 0 && Number(p.idProveedor) === Number(draftSnap.prov.idProveedor)) ||
+          allProvs.find((p) => stripAccentsUpper(p.nombre) === stripAccentsUpper(draftSnap.prov.nombre)) ||
+          draftSnap.prov;
+
+        FCR_STATE.editingMov = null;
+        FCR_STATE.activeDraftId = null;
+        FCR_STATE.activeDraftSavedAtLabel = '';
+        FCR_STATE.invoiceArticles = [];
+
+        selectFcrProveedor(matchedProv, false);
+
+        const fechaInp = document.getElementById('fcr-fecha');
+        const tipoSel = document.getElementById('fcr-tipo-comp');
+        const nroInp = document.getElementById('fcr-nro-factura');
+        const impInp = document.getElementById('fcr-importe-total');
+        const obsInp = document.getElementById('fcr-obs');
+        const radFinal = document.getElementById('fcr-modo-iva-final');
+        const radNeto = document.getElementById('fcr-modo-iva-neto');
+
+        if (fechaInp && draftSnap.fechaIso) fechaInp.value = draftSnap.fechaIso;
+        if (tipoSel && draftSnap.tipoComp) tipoSel.value = draftSnap.tipoComp;
+        if (nroInp) {
+          nroInp.disabled = false;
+          nroInp.value = draftSnap.nroFactura || '';
+        }
+        if (impInp) impInp.value = draftSnap.importeTotalRaw || '';
+        if (obsInp) obsInp.value = draftSnap.obs || '';
+        if (draftSnap.modoIva === 'neto') {
+          if (radNeto) radNeto.checked = true;
+          updateFcrSavedModoIvaBadgeUI('neto', true);
+        } else if (draftSnap.modoIva === 'final') {
+          if (radFinal) radFinal.checked = true;
+          updateFcrSavedModoIvaBadgeUI('final', true);
+        }
+
+        setFcrCargaMode(restoredCargaMode, { persistAutoSave: false, skipRender: true });
+
+        const { provIdsSet } = getMatchingProvIdsForFcr(matchedProv);
+        restoredItems = [];
+        rawItems.forEach((savedIt, idx) => {
+          const foundArt = findArtForSavedItem(savedIt);
+          // Nunca descartar silenciosamente un renglón si el artículo no aparece en caché local
+          const art = foundArt || {
+            id: Number(savedIt.artId) || 0,
+            c: String(savedIt.codInterno || ''),
+            n: String(savedIt.nombre || `ARTÍCULO #${savedIt.artId || idx + 1}`),
+            cfn: round2(Number(savedIt.precioFactura) || 0),
+            cn: round2(Number(savedIt.precioFactura) || 0),
+            p1n: 0,
+            p1f: 0,
+            p2n: 0,
+            p2f: 0,
+            iva: 21,
+            sf: 0,
+            p: 0,
+            pr: []
+          };
+          const isAssigned = foundArt
+            ? provIdsSet.has(Number(art.p)) ||
+              (Array.isArray(art.pr) && art.pr.some((x) => provIdsSet.has(Number(x && x.p))))
+            : Boolean(savedIt.isAssigned);
+          const fallbackRenglon = rawItems.length - idx;
+          const itemObj = {
+            artId: Number(art.id),
+            art,
+            renglonNro: Number(savedIt.renglonNro) > 0 ? Math.floor(Number(savedIt.renglonNro)) : fallbackRenglon,
+            ingreso: round2(Number(savedIt.ingreso) || 0),
+            isAssigned,
+            codProv: savedIt.codProv !== undefined ? String(savedIt.codProv) : getArtSupplierCodeForFcr(art, provIdsSet),
+            codProvModified: Boolean(savedIt.codProvModified),
+            precioFactura: round2(Number(savedIt.precioFactura) || 0),
+            keepCurrentPrice: Boolean(savedIt.keepCurrentPrice),
+            manualKeepDecision: Boolean(savedIt.manualKeepDecision)
+          };
+          recalculateFcrItemPricing(itemObj);
+          restoredItems.push(itemObj);
+        });
+
+        FCR_STATE.invoiceArticles = restoredItems;
+        ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
+        FCR_STATE.activeDraftId = draftSnap.id && draftSnap.id !== 'ACTIVE_SESSION' ? draftSnap.id : null;
+        FCR_STATE.activeDraftSavedAtLabel = draftSnap.savedAtLabel || '';
+
+        renderFcrSupplierArticlesTable();
+        updateFcrProjectedBalance();
+        renderFcrDraftsPanel(true);
+
+        try {
+          const activeSnap = serializeCurrentFcrStateToDraftObject(FCR_STATE.activeDraftId || 'ACTIVE_SESSION');
+          if (activeSnap) {
+            localStorage.setItem(FCR_ACTIVE_AUTOSAVE_KEY, JSON.stringify(activeSnap));
+          }
+        } catch {}
+      } finally {
+        FCR_STATE.isRestoringDraft = false;
+      }
 
       if (isExplicitResume) {
         const nextRenglon = getNextFcrRenglonNro();
@@ -84489,6 +84658,7 @@ function initApp() {
           loadFcrDrafts();
           FCR_STATE.drafts = FCR_STATE.drafts.filter((x) => x && x.id !== d.id);
           if (FCR_STATE.activeDraftId === d.id) {
+            clearFcrDraftServerAutoSyncTimer();
             FCR_STATE.activeDraftId = null;
             FCR_STATE.activeDraftSavedAtLabel = '';
             updateFcrRenglonIndicator();
@@ -84546,8 +84716,8 @@ function initApp() {
           FCR_STATE.drafts.unshift({ ...draftObj, syncedServer: false });
         }
 
+        clearFcrDraftServerAutoSyncTimer();
         saveFcrDrafts(true);
-        autoSaveActiveFcrSession();
         renderFcrDraftsPanel(true);
 
         const serverRes = await persistFcrDraftToServer(draftObj);
@@ -84685,8 +84855,21 @@ function initApp() {
       });
     });
 
-    document.getElementById('btn-fcr-refresh-drafts')?.addEventListener('click', () => {
-      syncFcrDraftsFromServer();
+    document.getElementById('btn-fcr-refresh-drafts')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-fcr-refresh-drafts');
+      const prevTxt = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Actualizando...';
+      }
+      try {
+        await syncFcrDraftsFromServer(true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevTxt || '🔄 Actualizar';
+        }
+      }
     });
 
     document.querySelectorAll('input[name="fcr_modo_iva"]').forEach((rad) => {
@@ -85156,6 +85339,7 @@ function initApp() {
       };
 
       const submitBtn = document.getElementById('btn-fcr-submit');
+      clearFcrDraftServerAutoSyncTimer();
       FCR_STATE.submitting = true;
       if (submitBtn) {
         submitBtn.disabled = true;
