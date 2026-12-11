@@ -3857,80 +3857,83 @@
           </span>
         </div>
 
-        <div class="section-header-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.85rem;">
-          <h2 style="margin:0;">Listado de Retiros</h2>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; min-width:240px;">
-            <button type="button" id="btn-fr-refresh" class="btn-secondary btn-sm" style="width:100%; height:38px; justify-content:center;">
+        <div class="section-header-card">
+          <div>
+            <h2>Listado de Retiros</h2>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; min-width:250px;">
+            <button type="button" id="btn-fr-refresh" class="btn-secondary" style="width:100%; height:40px; justify-content:center;">
               Actualizar
             </button>
-            <button type="button" id="btn-fr-print" class="btn-primary btn-sm" style="width:100%; height:38px; justify-content:center;">
+            <button type="button" id="btn-fr-print" class="btn-primary" style="width:100%; height:40px; justify-content:center;">
               Imprimir
             </button>
           </div>
         </div>
 
-        <div class="filters-card" style="margin-block-end:1rem;">
-          <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0.5rem; max-width:560px; margin-block-end:0.85rem;" role="group" aria-label="Períodos rápidos">
-            <button type="button" class="btn-secondary btn-sm fr-preset-btn" data-fr-preset="hoy" style="width:100%; height:36px; justify-content:center;">Hoy</button>
-            <button type="button" class="btn-primary btn-sm fr-preset-btn" data-fr-preset="mes" style="width:100%; height:36px; justify-content:center;">Este mes</button>
-            <button type="button" class="btn-secondary btn-sm fr-preset-btn" data-fr-preset="mes_ant" style="width:100%; height:36px; justify-content:center;">Mes anterior</button>
-            <button type="button" class="btn-secondary btn-sm fr-preset-btn" data-fr-preset="todo" style="width:100%; height:36px; justify-content:center;">Todo</button>
+        <div class="kpi-strip">
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Total Retirado</span>
+            <strong id="fr-kpi-total" class="kpi-value">$ 0,00</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Cantidad de Retiros</span>
+            <strong id="fr-kpi-count" class="kpi-value">0</strong>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar catalog-toolbar--stacked">
+          <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0.55rem; max-width:560px;" role="group" aria-label="Períodos rápidos">
+            <button type="button" class="btn-secondary fr-preset-btn" data-fr-preset="hoy" style="width:100%; height:38px; justify-content:center;">Hoy</button>
+            <button type="button" class="btn-primary fr-preset-btn" data-fr-preset="mes" style="width:100%; height:38px; justify-content:center;">Este mes</button>
+            <button type="button" class="btn-secondary fr-preset-btn" data-fr-preset="mes_ant" style="width:100%; height:38px; justify-content:center;">Mes anterior</button>
+            <button type="button" class="btn-secondary fr-preset-btn" data-fr-preset="todo" style="width:100%; height:38px; justify-content:center;">Todo</button>
           </div>
 
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.85rem; align-items:flex-end;">
-            <div class="form-group" style="margin:0;">
-              <label for="fr-filter-desde" class="form-label">Fecha Desde</label>
-              <input type="date" id="fr-filter-desde" class="form-input" style="height:40px;">
+          <div class="catalog-toolbar-row--bottom" style="grid-template-columns: 1fr 1fr 1.1fr 1.7fr;">
+            <div class="toolbar-filter">
+              <label for="fr-filter-desde" class="toolbar-label">Fecha Desde</label>
+              <input type="date" id="fr-filter-desde" class="form-input">
             </div>
-            <div class="form-group" style="margin:0;">
-              <label for="fr-filter-hasta" class="form-label">Fecha Hasta</label>
-              <input type="date" id="fr-filter-hasta" class="form-input" style="height:40px;">
+            <div class="toolbar-filter">
+              <label for="fr-filter-hasta" class="toolbar-label">Fecha Hasta</label>
+              <input type="date" id="fr-filter-hasta" class="form-input">
             </div>
-            <div class="form-group" style="margin:0;">
-              <label for="fr-filter-caja" class="form-label">Caja</label>
-              <select id="fr-filter-caja" class="form-select" style="height:40px;">
+            <div class="toolbar-filter">
+              <label for="fr-filter-caja" class="toolbar-label">Caja</label>
+              <select id="fr-filter-caja" class="form-select">
                 <option value="TODAS">Todas las Cajas</option>
                 <option value="caja1">Caja 1</option>
                 <option value="caja2">Caja 2</option>
                 <option value="caja3">Caja 3</option>
               </select>
             </div>
-            <div class="form-group" style="margin:0;">
-              <label for="fr-filter-q" class="form-label">Buscar</label>
-              <input type="search" id="fr-filter-q" class="form-input" placeholder="Destinatario, concepto o usuario..." autocomplete="off" style="height:40px;">
+            <div class="toolbar-search">
+              <label for="fr-filter-q" class="toolbar-label">Buscar destinatario, concepto o usuario</label>
+              <input type="search" id="fr-filter-q" class="form-input" placeholder="Ej: Proveedor, pago pan, usuario..." autocomplete="off">
             </div>
           </div>
         </div>
 
-        <div class="kpi-strip" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); margin-block-end:1rem;">
-          <div class="kpi-box">
-            <span class="kpi-label">Cantidad de Retiros</span>
-            <strong id="fr-kpi-count" class="kpi-value">0</strong>
-          </div>
-          <div class="kpi-box kpi-box--danger">
-            <span class="kpi-label">Total Retirado</span>
-            <strong id="fr-kpi-total" class="kpi-value" style="color:var(--red-danger);">$ 0,00</strong>
-          </div>
-        </div>
-
-        <div class="table-card">
-          <div class="table-scroll">
-            <table class="erp-table" aria-label="Listado de retiros de caja">
-              <thead>
-                <tr>
-                  <th scope="col">Fecha y Hora</th>
-                  <th scope="col">Caja</th>
-                  <th scope="col">N° Comprobante</th>
-                  <th scope="col">Destinatario</th>
-                  <th scope="col">Concepto</th>
-                  <th scope="col">Usuario</th>
-                  <th scope="col" class="num-col">Importe ($)</th>
-                </tr>
-              </thead>
-              <tbody id="fr-retiros-tbody"></tbody>
-              <tfoot id="fr-retiros-tfoot"></tfoot>
-            </table>
-          </div>
+        <div tabindex="0" role="region" aria-label="Listado de retiros de caja" class="table-wrapper">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col">Fecha y Hora</th>
+                <th scope="col">Caja</th>
+                <th scope="col">N° Comprobante</th>
+                <th scope="col">Destinatario</th>
+                <th scope="col">Concepto</th>
+                <th scope="col">Usuario</th>
+                <th scope="col" class="num-col">Importe ($)</th>
+              </tr>
+            </thead>
+            <tbody id="fr-retiros-tbody">
+              <tr>
+                <td colspan="7" class="table-loading-cell">Cargando retiros de caja...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 

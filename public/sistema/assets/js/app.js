@@ -75454,27 +75454,26 @@ function initApp() {
       return;
     }
 
-    tbody.innerHTML = rows
-      .map(
-        (r) => `<tr>
-          <td style="white-space:nowrap;">${escapeHtml(r.fechaHora || '—')}</td>
-          <td style="white-space:nowrap;">${escapeHtml(getFondosListadoRetirosCajaLabel(r.cajaId))}</td>
-          <td style="white-space:nowrap;"><span class="art-code-pill">${escapeHtml(r.numeroCompleto || '—')}</span></td>
-          <td><strong>${escapeHtml(r.cliente || '—')}</strong></td>
-          <td>${escapeHtml(r.concepto || '—')}</td>
-          <td style="white-space:nowrap;">${escapeHtml(r.usuario || '—')}</td>
-          <td class="num-col text-right" style="font-weight:800; color:var(--red-danger);">$ ${formatArs(r.importe || 0)}</td>
-        </tr>`
-      )
-      .join('');
+    tbody.innerHTML =
+      rows
+        .map(
+          (r) => `<tr>
+            <td style="white-space:nowrap;">${escapeHtml(r.fechaHora || '—')}</td>
+            <td style="white-space:nowrap;">${escapeHtml(getFondosListadoRetirosCajaLabel(r.cajaId))}</td>
+            <td style="white-space:nowrap;"><strong style="font-family:monospace; color:var(--gold-dark);">${escapeHtml(r.numeroCompleto || '—')}</strong></td>
+            <td><strong>${escapeHtml(r.cliente || '—')}</strong></td>
+            <td style="color:var(--text-secondary);">${escapeHtml(r.concepto || '—')}</td>
+            <td style="white-space:nowrap;">${escapeHtml(r.usuario || '—')}</td>
+            <td class="num-col" style="font-weight:800; white-space:nowrap;">$ ${formatArs(r.importe || 0)}</td>
+          </tr>`
+        )
+        .join('') +
+      `<tr style="background:var(--bg-elevated); font-weight:800;">
+        <td colspan="6">TOTAL (${rows.length.toLocaleString('es-AR')} ${rows.length === 1 ? 'retiro' : 'retiros'})</td>
+        <td class="num-col" style="white-space:nowrap;">$ ${formatArs(totalImp)}</td>
+      </tr>`;
 
-    if (tfoot) {
-      tfoot.innerHTML = `
-        <tr style="border-top:2px solid var(--border-color); font-weight:800;">
-          <td colspan="6">Total (${rows.length.toLocaleString('es-AR')} retiro/s)</td>
-          <td class="num-col text-right" style="color:var(--red-danger);">$ ${formatArs(totalImp)}</td>
-        </tr>`;
-    }
+    if (tfoot) tfoot.innerHTML = '';
   }
 
   async function fetchFondosListadoRetirosFromServer() {
