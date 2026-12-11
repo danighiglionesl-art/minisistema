@@ -1122,6 +1122,7 @@ export async function handleErpCatalog(
           cfn: round2(artIn.cfn ?? 0),
           cp: Number(artIn.cp ?? 0),
           ucp: Number(artIn.ucp ?? 0),
+          pg: Math.max(0, Number(artIn.pg ?? 0)),
           m1: round2(artIn.m1 ?? 0),
           m2: round2(artIn.m2 ?? 0),
           p1n: round2(artIn.p1n ?? 0),
@@ -1284,6 +1285,70 @@ export async function handleErpCatalog(
           ok: true,
           rev: saved.rev,
           configuracionesPrecios: payload.configuracionesPrecios,
+        });
+      }
+    }
+
+    if (postAction === "save_price_groups") {
+      const rawGroups = Array.isArray(payload.gruposPrecios) ? payload.gruposPrecios : null;
+      if (rawGroups) {
+        const cleanGroups = rawGroups
+          .filter((g: AnyObj) => g && Number(g.id) > 0 && String(g.nombre || "").trim())
+          .map((g: AnyObj) => ({
+            id: Math.round(Number(g.id)),
+            nombre: String(g.nombre || "").trim().toUpperCase(),
+            updatedAt: String(g.updatedAt || new Date().toISOString()),
+          }));
+        const metaUpsert: AnyObj = {
+          id: CATALOG_META_DELTA_ID,
+          gruposPrecios: cleanGroups,
+        };
+        if (payload.gondolaQueue !== undefined) {
+          metaUpsert.gondolaQueue = payload.gondolaQueue;
+        }
+        const upserts: AnyObj[] = [metaUpsert];
+        const priceChangedIds: number[] = [];
+        const rawArts = Array.isArray(payload.articles) ? payload.articles : [];
+        for (const it of rawArts) {
+          if (!it || typeof it !== "object") continue;
+          const aid = Number(it.id || it.artId || 0);
+          if (!Number.isFinite(aid) || aid <= 0) continue;
+          const patch: AnyObj = { id: aid };
+          if (it.pg !== undefined) patch.pg = Math.max(0, Math.round(Number(it.pg || 0)));
+          let touchedPrice = false;
+          if (it.cn !== undefined) { patch.cn = round2(it.cn); touchedPrice = true; }
+          if (it.cfn !== undefined) { patch.cfn = round2(it.cfn); touchedPrice = true; }
+          if (it.m1 !== undefined) { patch.m1 = round2(it.m1); touchedPrice = true; }
+          if (it.m2 !== undefined) { patch.m2 = round2(it.m2); touchedPrice = true; }
+          if (it.p1n !== undefined) { patch.p1n = round2(it.p1n); touchedPrice = true; }
+          if (it.p1f !== undefined) { patch.p1f = round2(it.p1f); touchedPrice = true; }
+          if (it.p2n !== undefined) { patch.p2n = round2(it.p2n); touchedPrice = true; }
+          if (it.p2f !== undefined) { patch.p2f = round2(it.p2f); touchedPrice = true; }
+          if (it.iv !== undefined) patch.iv = Number(it.iv);
+          if (it.iva !== undefined) patch.iva = Number(it.iva);
+          if (it.pfid !== undefined) patch.pfid = Math.max(1, Math.round(Number(it.pfid)));
+          if (it.fup !== undefined) patch.fup = String(it.fup || "");
+          upserts.push(patch);
+          if (touchedPrice) priceChangedIds.push(aid);
+        }
+        const saved = await upsertCatalogDeltas(tenant, {
+          upserts,
+          actor,
+          action: "save_price_groups",
+        });
+        if (priceChangedIds.length > 0) {
+          after(async () => {
+            const { triggerMercadoLibreAutoSyncForArtIds } = await import(
+              "../mercadolibre-service"
+            );
+            await triggerMercadoLibreAutoSyncForArtIds(tenant, priceChangedIds, actor);
+          });
+        }
+        return NextResponse.json({
+          ok: true,
+          rev: saved.rev,
+          gruposPrecios: cleanGroups,
+          updatedArticles: upserts.length - 1,
         });
       }
     }
@@ -1564,6 +1629,7 @@ export async function handleErpCatalog(
         cfn: round2(artIn.cfn ?? prev.cfn ?? 0),
         cp: Number(artIn.cp ?? prev.cp ?? 0),
         ucp: Number(artIn.ucp ?? prev.ucp ?? 0),
+        pg: Math.max(0, Number(artIn.pg ?? prev.pg ?? 0)),
         m1: round2(artIn.m1 ?? prev.m1 ?? 0),
         m2: round2(artIn.m2 ?? prev.m2 ?? 0),
         p1n: round2(artIn.p1n ?? prev.p1n ?? 0),
@@ -1769,7 +1835,9 @@ export async function handleErpCatalog(
           if (it.m1 !== undefined) art.m1 = round2(it.m1);
           if (it.m2 !== undefined) art.m2 = round2(it.m2);
           if (it.pfid !== undefined) art.pfid = Math.max(1, Math.round(Number(it.pfid)));
+          if (it.fup !== undefined) art.fup = String(it.fup || "");
         }
+        if (it.pg !== undefined) art.pg = Math.max(0, Math.round(Number(it.pg || 0)));
         if (Array.isArray(it.pr)) art.pr = it.pr;
         if (it.cf !== undefined) art.cf = String(it.cf || "");
         if (it.p !== undefined) art.p = Number(it.p);

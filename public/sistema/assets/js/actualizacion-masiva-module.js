@@ -835,6 +835,36 @@
 
     if (modifiedArticles.length === 0) return { ok: false, count: 0 };
 
+    // Propagar cambios de precios a hermanos de Precios Agrupados (prevalece el mayor costo si hay varios en el lote)
+    if (b && typeof b.propagatePriceGroupsForUpdatedArticles === 'function') {
+      const { syncedSiblings } = b.propagatePriceGroupsForUpdatedArticles(modifiedArticles, {
+        origenLabel,
+        snapshotFn: (sib) => {
+          if (!undoSnapshots.some((s) => Number(s.id) === Number(sib.id))) {
+            undoSnapshots.push({
+              id: Number(sib.id),
+              cn: r2(sib.cn),
+              cfn: r2(sib.cfn),
+              p1n: r2(sib.p1n),
+              p1f: r2(sib.p1f),
+              p2n: r2(sib.p2n),
+              p2f: r2(sib.p2f),
+              m1: r2(sib.m1),
+              m2: r2(sib.m2),
+              iv: Number(sib.iv || 5),
+              iva: Number(sib.iva ?? 21),
+              pfid: Number(sib.pfid || 1)
+            });
+          }
+        }
+      });
+      syncedSiblings.forEach((sib) => {
+        if (!modifiedArticles.some((m) => Number(m.id) === Number(sib.id))) {
+          modifiedArticles.push(sib);
+        }
+      });
+    }
+
     AM_STATE.lastUndoBatch = {
       label: origenLabel,
       at: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
