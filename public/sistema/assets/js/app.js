@@ -83779,18 +83779,6 @@ function initApp() {
             keepLbl.appendChild(keepChk);
             keepLbl.appendChild(keepSpan);
             priceDetailsBox.appendChild(keepLbl);
-
-            const ventaPreview = document.createElement('span');
-            ventaPreview.style.fontSize = '0.75rem';
-            ventaPreview.style.fontWeight = '700';
-            if (item.keepCurrentPrice) {
-              ventaPreview.style.color = '#15803d';
-              ventaPreview.textContent = `🔒 Queda Min: $ ${formatArs(item.p1fSistema)} | May: $ ${formatArs(item.p2fSistema)}`;
-            } else {
-              ventaPreview.style.color = 'var(--silver-bright)';
-              ventaPreview.innerHTML = `➔ Nuevo Min: <strong>$ ${formatArs(item.nuevoP1f)}</strong> | May: <strong>$ ${formatArs(item.nuevoP2f)}</strong>`;
-            }
-            priceDetailsBox.appendChild(ventaPreview);
           }
         };
 
