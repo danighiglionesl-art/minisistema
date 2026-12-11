@@ -3176,7 +3176,72 @@ export async function handleErpClientes(
         modalidadEntrega,
         todayIso
       );
-      const totalFinalConEnvio = round2(subtotalProductos + shippingQuote.costoFinal);
+
+      let escalaMontoEtiqueta = "";
+      let escalaMontoPorcentaje = 0;
+      let escalaMontoAjuste = 0;
+      try {
+        const { payload: ofertasDoc } = await getTenantDoc<AnyObj>(tenant, "ofertas_db", {});
+        const esc = ofertasDoc?.escalaMonto;
+        if (esc && esc.activa && Array.isArray(esc.tramos) && esc.tramos.length > 0 && subtotalProductos > 0) {
+          const sortedTramos = [...esc.tramos].sort(
+            (a: AnyObj, b: AnyObj) => (Number(a?.montoDesde) || 0) - (Number(b?.montoDesde) || 0)
+          );
+          let matched: AnyObj | null = null;
+          for (const t of sortedTramos) {
+            const desde = Number(t?.montoDesde) || 0;
+            const hasHasta =
+              t?.montoHasta !== null &&
+              t?.montoHasta !== undefined &&
+              String(t.montoHasta).trim() !== "" &&
+              Number(t.montoHasta) > 0;
+            const hasta = hasHasta ? Number(t.montoHasta) : Infinity;
+            if (subtotalProductos >= desde && subtotalProductos <= hasta) {
+              matched = t;
+              break;
+            }
+          }
+          if (!matched) {
+            matched = sortedTramos[0];
+            for (const t of sortedTramos) {
+              if (subtotalProductos >= (Number(t?.montoDesde) || 0)) matched = t;
+            }
+          }
+          if (matched) {
+            escalaMontoEtiqueta = String(matched.etiqueta || "").trim();
+            escalaMontoPorcentaje = round2(Number(matched.porcentaje) || 0);
+            if (escalaMontoPorcentaje !== 0) {
+              const exclSet = new Set(
+                (Array.isArray(esc.rubrosExcluidosDescuento) ? esc.rubrosExcluidosDescuento : []).map(Number)
+              );
+              let baseCalc = subtotalProductos;
+              if (matched.soloElegibles && itemsRawArr.length > 0) {
+                baseCalc = round2(
+                  itemsRawArr.reduce((acc: number, it: AnyObj) => {
+                    const rId = Number(it?.rubroId ?? it?.r ?? 0);
+                    if (rId > 0 && exclSet.has(rId)) return acc;
+                    const lineSub = Number(
+                      it?.sub ??
+                        it?.subtotal ??
+                        Number(it?.qty ?? it?.q ?? it?.cantidad ?? 1) *
+                          Number(it?.pu ?? it?.p ?? it?.precioFinal ?? 0)
+                    );
+                    return acc + (Number.isFinite(lineSub) ? lineSub : 0);
+                  }, 0)
+                );
+              }
+              escalaMontoAjuste = round2(baseCalc * (escalaMontoPorcentaje / 100));
+            }
+          }
+        }
+      } catch {
+        // Si no hay ofertas_db, continúa sin ajuste de escala
+      }
+
+      const totalFinalConEnvio = Math.max(
+        0,
+        round2(subtotalProductos + escalaMontoAjuste + shippingQuote.costoFinal)
+      );
 
       const savedOrder: AnyObj = {
         ...orderIn,
@@ -3194,6 +3259,9 @@ export async function handleErpClientes(
         modalidadEntrega,
         direccionEntrega,
         subtotalProductos,
+        escalaMontoEtiqueta,
+        escalaMontoPorcentaje,
+        escalaMontoAjuste,
         costoEnvioBase: shippingQuote.costoBase,
         costoEnvio: shippingQuote.costoFinal,
         envioBonificacionPct: shippingQuote.bonificacionPct,

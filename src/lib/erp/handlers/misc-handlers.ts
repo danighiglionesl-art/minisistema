@@ -94,16 +94,42 @@ export async function handleErpOfertas(
   req: NextRequest,
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
+  const defaultEscalaMonto: AnyObj = {
+    activa: false,
+    nombre: "Escala por Monto de Compra",
+    rubrosExcluidosDescuento: [] as number[],
+    tramos: [] as AnyObj[],
+    updatedAt: "",
+  };
   const fallback = {
     updatedAt: new Date().toISOString(),
     ofertas: [] as AnyObj[],
     gruposAfinidad: [] as AnyObj[],
+    escalaMonto: defaultEscalaMonto,
   };
   const { payload: db } = await getTenantDoc<AnyObj>(tenant, "ofertas_db", fallback);
   const ofertas: AnyObj[] = Array.isArray(db.ofertas) ? db.ofertas : [];
   const gruposAfinidad: AnyObj[] = Array.isArray(db.gruposAfinidad)
     ? db.gruposAfinidad
     : [];
+  const escalaMonto: AnyObj =
+    db.escalaMonto && typeof db.escalaMonto === "object"
+      ? {
+          activa: Boolean(db.escalaMonto.activa),
+          nombre: String(db.escalaMonto.nombre || "Escala por Monto de Compra").trim() || "Escala por Monto de Compra",
+          rubrosExcluidosDescuento: Array.isArray(db.escalaMonto.rubrosExcluidosDescuento)
+            ? Array.from(
+                new Set(
+                  db.escalaMonto.rubrosExcluidosDescuento
+                    .map((r: unknown) => Number(r))
+                    .filter((r: number) => Number.isInteger(r) && r > 0)
+                )
+              )
+            : [],
+          tramos: Array.isArray(db.escalaMonto.tramos) ? db.escalaMonto.tramos : [],
+          updatedAt: String(db.escalaMonto.updatedAt || ""),
+        }
+      : defaultEscalaMonto;
 
   const computeNext = (list: AnyObj[]) => {
     const used = new Set(
@@ -119,6 +145,7 @@ export async function handleErpOfertas(
       ok: true,
       ofertas,
       gruposAfinidad,
+      escalaMonto,
       nextCodigo: computeNext(ofertas),
     });
   }
@@ -127,6 +154,75 @@ export async function handleErpOfertas(
     const body = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
     const action = String(body.action || "");
     const actor = String(body.usuario || req.headers.get("x-erp-user") || "sistema");
+
+    if (action === "save_escala_monto") {
+      const incoming = (body.escalaMonto || {}) as AnyObj;
+      const activa = Boolean(incoming.activa);
+      const nombre =
+        String(incoming.nombre || "Escala por Monto de Compra").trim().slice(0, 120) ||
+        "Escala por Monto de Compra";
+      const rubrosExcluidosDescuento = Array.isArray(incoming.rubrosExcluidosDescuento)
+        ? Array.from(
+            new Set(
+              incoming.rubrosExcluidosDescuento
+                .map((r: unknown) => Number(r))
+                .filter((r: number) => Number.isInteger(r) && r > 0)
+            )
+          ).sort((a, b) => a - b)
+        : [];
+      const rawTramos = Array.isArray(incoming.tramos) ? incoming.tramos : [];
+      const tramos = rawTramos
+        .map((t: AnyObj, idx: number) => {
+          const montoDesde = Math.max(0, Math.round((Number(t?.montoDesde) || 0) * 100) / 100);
+          const rawHasta = t?.montoHasta;
+          const hasHasta =
+            rawHasta !== null &&
+            rawHasta !== undefined &&
+            String(rawHasta).trim() !== "" &&
+            Number(rawHasta) > 0;
+          const montoHasta = hasHasta
+            ? Math.max(montoDesde, Math.round(Number(rawHasta) * 100) / 100)
+            : null;
+          const rawPct = Number(t?.porcentaje);
+          const porcentaje = Number.isFinite(rawPct)
+            ? Math.max(-99, Math.min(200, Math.round(rawPct * 100) / 100))
+            : 0;
+          return {
+            id: String(t?.id || `tramo_${idx + 1}`).trim() || `tramo_${idx + 1}`,
+            etiqueta: String(t?.etiqueta || "").trim().slice(0, 100),
+            montoDesde,
+            montoHasta,
+            porcentaje,
+            soloElegibles: Boolean(t?.soloElegibles),
+          };
+        })
+        .sort((a: AnyObj, b: AnyObj) => Number(a.montoDesde) - Number(b.montoDesde));
+
+      const savedEscala: AnyObj = {
+        activa,
+        nombre,
+        rubrosExcluidosDescuento,
+        tramos,
+        updatedAt: new Date().toISOString(),
+      };
+
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        {
+          updatedAt: new Date().toISOString(),
+          ofertas,
+          gruposAfinidad,
+          escalaMonto: savedEscala,
+        },
+        actor,
+        "save_escala_monto"
+      );
+      return NextResponse.json({
+        ok: true,
+        escalaMonto: savedEscala,
+      });
+    }
 
     if (action === "save_grupo_afinidad") {
       const incoming = (body.grupo || body.grupoAfinidad || {}) as AnyObj;
@@ -191,7 +287,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
         actor,
         "save_grupo_afinidad"
       );
@@ -212,7 +308,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
         actor,
         "toggle_grupo_afinidad"
       );
@@ -225,7 +321,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad: nextGrupos },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad: nextGrupos, escalaMonto },
         actor,
         "delete_grupo_afinidad"
       );
@@ -253,7 +349,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
         actor,
         "save_oferta"
       );
@@ -271,7 +367,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
         actor,
         "toggle_oferta"
       );
@@ -288,7 +384,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas: nextList, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas: nextList, gruposAfinidad, escalaMonto },
         actor,
         "delete_oferta"
       );
@@ -313,7 +409,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad },
+        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
         actor,
         "consume_oferta"
       );

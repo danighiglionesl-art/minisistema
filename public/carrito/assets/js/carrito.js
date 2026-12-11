@@ -4,6 +4,7 @@
   const CATALOG_API_URL = '../sistema/api/catalog.php';
   const CLIENTES_API_URL = '../sistema/api/clientes.php';
   const BANNERS_API_URL = '../sistema/api/banners.php';
+  const OFERTAS_API_URL = '../sistema/api/ofertas.php';
   const JUEGOS_API_URL = (() => {
     const b = window.__ERP_TENANT_BOOT__;
     if (b && !b.isBase && b.optionType === 2 && b.slug) {
@@ -1549,10 +1550,13 @@
       totalAmount += (Number(item.qty) || 0) * unitPrice;
     }
 
+    const escQuote = computeEscalaMontoForCart(totalAmount);
+    const displayAmount = Math.max(0, Math.round((totalAmount + escQuote.ajuste) * 100) / 100);
+
     if (countBadge) countBadge.textContent = String(totalUnits);
-    if (totalBadge) totalBadge.textContent = formatArs(totalAmount);
+    if (totalBadge) totalBadge.textContent = formatArs(displayAmount);
     if (inlineCountBadge) inlineCountBadge.textContent = String(totalUnits);
-    if (inlineTotalBadge) inlineTotalBadge.textContent = formatArs(totalAmount);
+    if (inlineTotalBadge) inlineTotalBadge.textContent = formatArs(displayAmount);
   };
 
   const CART_PAYMENT_META = {
@@ -1599,6 +1603,83 @@
   };
 
   let shippingConfigLoaded = false;
+  let escalaMontoLoaded = false;
+  const loadEscalaMontoFromApi = async (force = false) => {
+    if (escalaMontoLoaded && !force) return state.escalaMonto || null;
+    try {
+      const res = await fetch(`${OFERTAS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && data.escalaMonto && typeof data.escalaMonto === 'object') {
+        state.escalaMonto = data.escalaMonto;
+        escalaMontoLoaded = true;
+        updateCartBadge();
+        syncCartCheckoutFieldsUi();
+      }
+    } catch (_e) {}
+    return state.escalaMonto || null;
+  };
+
+  const computeEscalaMontoForCart = (subtotalProductos) => {
+    const cfg = state.escalaMonto;
+    const sub = Math.round(Math.max(0, Number(subtotalProductos) || 0) * 100) / 100;
+    if (!cfg || !cfg.activa || !Array.isArray(cfg.tramos) || cfg.tramos.length === 0 || sub <= 0) {
+      return { active: false, etiqueta: '', porcentaje: 0, ajuste: 0, soloElegibles: false, nextHint: '' };
+    }
+    const sorted = [...cfg.tramos].sort((a, b) => (Number(a.montoDesde) || 0) - (Number(b.montoDesde) || 0));
+    let matched = null;
+    for (const t of sorted) {
+      const desde = Number(t.montoDesde) || 0;
+      const hasHasta = t.montoHasta !== null && t.montoHasta !== undefined && String(t.montoHasta).trim() !== '' && Number(t.montoHasta) > 0;
+      const hasta = hasHasta ? Number(t.montoHasta) : Infinity;
+      if (sub >= desde && sub <= hasta) {
+        matched = t;
+        break;
+      }
+    }
+    if (!matched) {
+      matched = sorted[0];
+      for (const t of sorted) {
+        if (sub >= (Number(t.montoDesde) || 0)) matched = t;
+      }
+    }
+    if (!matched) {
+      return { active: false, etiqueta: '', porcentaje: 0, ajuste: 0, soloElegibles: false, nextHint: '' };
+    }
+    const porcentaje = Math.round((Number(matched.porcentaje) || 0) * 100) / 100;
+    const exclSet = new Set((Array.isArray(cfg.rubrosExcluidosDescuento) ? cfg.rubrosExcluidosDescuento : []).map(Number));
+    let baseCalc = sub;
+    if (matched.soloElegibles) {
+      baseCalc = Math.round(
+        state.cart.reduce((acc, item) => {
+          const art = findAnyArticleById(item.id);
+          const rId = Number(art?.r || 0);
+          if (rId > 0 && exclSet.has(rId)) return acc;
+          const unitPrice = art ? getArticleUnitPrice(art) : 0;
+          return acc + unitPrice * (Number(item.qty) || 1);
+        }, 0) * 100
+      ) / 100;
+    }
+    const ajuste = Math.round(baseCalc * (porcentaje / 100) * 100) / 100;
+
+    let nextHint = '';
+    const nextBetter = sorted.find((t) => (Number(t.montoDesde) || 0) > sub && (Number(t.porcentaje) || 0) < porcentaje);
+    if (nextBetter) {
+      const faltante = Math.max(0.01, Math.round((Number(nextBetter.montoDesde) - sub) * 100) / 100);
+      const nextPct = Number(nextBetter.porcentaje) || 0;
+      const goalTxt = nextPct === 0 ? 'Precio Lista (sin recargo)' : `${Math.abs(nextPct)}% de descuento`;
+      nextHint = `Sumá ${formatArs(faltante)} más para acceder a ${goalTxt}.`;
+    }
+
+    return {
+      active: true,
+      etiqueta: String(matched.etiqueta || 'Escala por monto'),
+      porcentaje,
+      ajuste,
+      soloElegibles: Boolean(matched.soloElegibles),
+      nextHint
+    };
+  };
+
   const loadShippingConfigFromApi = async (force = false) => {
     if (shippingConfigLoaded && !force) return state.shippingConfig || DEFAULT_SHIPPING_CONFIG;
     try {
@@ -1879,22 +1960,54 @@
       }
     }
 
-    // Actualizar desglose de totales (Subtotal + Envío = Total)
+    // Actualizar desglose de totales (Subtotal + Escala + Envío = Total)
     const subRow = document.getElementById('cart-subtotal-row');
     const subEl = document.getElementById('cart-modal-subtotal');
+    const escRow = document.getElementById('cart-escala-row');
+    const escLbl = document.getElementById('cart-escala-label');
+    const escAmt = document.getElementById('cart-escala-amount');
+    const escHint = document.getElementById('cart-escala-hint');
     const shipRow = document.getElementById('cart-shipping-row');
     const shipEl = document.getElementById('cart-modal-shipping');
     const modalTotal = document.getElementById('cart-modal-total');
 
+    const escQuote = computeEscalaMontoForCart(subtotal);
     const isDelivery = selectedMode === 'ENVIO_DOMICILIO' && quote.habilitado;
     const shippingCostApplied = isDelivery && state.cart.length > 0 ? quote.costoFinal : 0;
-    const grandTotal = subtotal + shippingCostApplied;
+    const grandTotal = Math.max(0, Math.round((subtotal + escQuote.ajuste + shippingCostApplied) * 100) / 100);
 
     if (subRow && subEl) {
-      const showSub = isDelivery && state.cart.length > 0;
+      const showSub = (isDelivery || escQuote.active) && state.cart.length > 0;
       subRow.hidden = !showSub;
       subRow.style.display = showSub ? 'flex' : 'none';
       subEl.textContent = formatArs(subtotal);
+    }
+    if (escRow && escLbl && escAmt) {
+      const showEsc = escQuote.active && state.cart.length > 0;
+      escRow.hidden = !showEsc;
+      escRow.style.display = showEsc ? 'flex' : 'none';
+      if (showEsc) {
+        const pctSign = escQuote.porcentaje > 0 ? `+${escQuote.porcentaje}%` : `${escQuote.porcentaje}%`;
+        escLbl.textContent = `${escQuote.etiqueta} (${pctSign}):`;
+        if (escQuote.ajuste > 0) {
+          escAmt.textContent = `+${formatArs(escQuote.ajuste)}`;
+          escAmt.style.color = '#b45309';
+        } else if (escQuote.ajuste < 0) {
+          escAmt.textContent = `-${formatArs(Math.abs(escQuote.ajuste))}`;
+          escAmt.style.color = '#059669';
+        } else {
+          escAmt.textContent = '$ 0,00';
+          escAmt.style.color = '#0f172a';
+        }
+      }
+    }
+    if (escHint) {
+      if (escQuote.active && escQuote.nextHint && state.cart.length > 0) {
+        escHint.textContent = escQuote.nextHint;
+        escHint.hidden = false;
+      } else {
+        escHint.hidden = true;
+      }
     }
     if (shipRow && shipEl) {
       const showShip = isDelivery && state.cart.length > 0;
@@ -1919,6 +2032,9 @@
     if (!container || !modalTotal) return;
     if (!shippingConfigLoaded) {
       loadShippingConfigFromApi(false);
+    }
+    if (!escalaMontoLoaded) {
+      loadEscalaMontoFromApi(false);
     }
 
     if (state.cart.length === 0) {
@@ -4451,11 +4567,13 @@
     document.getElementById('btn-open-cart')?.addEventListener('click', () => {
       renderCartModal();
       loadShippingConfigFromApi(true);
+      loadEscalaMontoFromApi(true);
       cartDialog?.showModal();
     });
     document.getElementById('btn-open-cart-inline')?.addEventListener('click', () => {
       renderCartModal();
       loadShippingConfigFromApi(true);
+      loadEscalaMontoFromApi(true);
       cartDialog?.showModal();
     });
 
@@ -4539,6 +4657,8 @@
         return {
           id: item.id,
           artId: item.id,
+          r: Number(art?.r || 0),
+          rubroId: Number(art?.r || 0),
           co: item.co,
           c: item.co,
           no: item.no,
@@ -4552,9 +4672,10 @@
       });
 
       const subtotalProductos = itemsPayload.reduce((acc, it) => acc + it.sub, 0);
+      const escQuote = computeEscalaMontoForCart(subtotalProductos);
       const shipQuote = computeShippingQuoteForCart(subtotalProductos);
       const costoEnvioCalc = modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoFinal : 0;
-      const totalOrder = subtotalProductos + costoEnvioCalc;
+      const totalOrder = Math.max(0, Math.round((subtotalProductos + escQuote.ajuste + costoEnvioCalc) * 100) / 100);
       const notas = (document.getElementById('cart-order-notes')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-submit-order');
       if (submitBtn) submitBtn.disabled = true;
@@ -4578,6 +4699,9 @@
               modalidadEntrega,
               direccionEntrega: modalidadEntrega === 'ENVIO_DOMICILIO' ? direccionEntrega : '',
               subtotalProductos,
+              escalaMontoEtiqueta: escQuote.etiqueta,
+              escalaMontoPorcentaje: escQuote.porcentaje,
+              escalaMontoAjuste: escQuote.ajuste,
               costoEnvioBase: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoBase : 0,
               costoEnvio: costoEnvioCalc,
               envioBonificacionPct: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.bonificacionPct : 0,
@@ -10427,6 +10551,7 @@
     initStoreEvents();
     loadHomepageBanners();
     loadStoreCatalog();
+    loadEscalaMontoFromApi(false);
     loadGeoCatalogFromClientesApi();
     if (state.client) {
       loadClientPortalData();

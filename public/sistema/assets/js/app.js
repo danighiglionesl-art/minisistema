@@ -59,19 +59,20 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'articulos',
     label: 'Artículos, Stock y Precios',
-    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-control-stock', 'sec-stock-negativo', 'sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'],
+    sections: ['sec-menu-articulos', 'sec-articulos', 'sec-config-precios', 'sec-precios-agrupados', 'sec-abm-marcas', 'sec-abm-rubros', 'sec-control-stock', 'sec-stock-negativo', 'sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos', 'sec-precios-gondola', 'sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad', 'sec-ofertas-escala-monto'],
     submodules: [
       { key: 'articulos:listado', label: 'Artículos, Precios y Stock', selector: '#sec-menu-articulos [data-open-section="sec-articulos"]', sections: ['sec-articulos'] },
       { key: 'articulos:nuevo', label: 'Nuevo Artículo', selector: '#card-new-article', sections: [] },
       { key: 'articulos:duplicar', label: 'Duplicar Artículo', selector: '#card-duplicate-article', sections: [] },
       { key: 'articulos:config_precios', label: 'Configuraciones de Precios', selector: '#sec-menu-articulos [data-open-section="sec-config-precios"]', sections: ['sec-config-precios'] },
+      { key: 'articulos:precios_agrupados', label: 'Precios Agrupados', selector: '#sec-menu-articulos [data-open-section="sec-precios-agrupados"]', sections: ['sec-precios-agrupados'] },
       { key: 'articulos:abm_marcas', label: 'ABM Marca', selector: '#sec-menu-articulos [data-open-section="sec-abm-marcas"]', sections: ['sec-abm-marcas'] },
       { key: 'articulos:abm_rubros', label: 'ABM Rubro', selector: '#sec-menu-articulos [data-open-section="sec-abm-rubros"]', sections: ['sec-abm-rubros'] },
       { key: 'articulos:control_stock', label: 'Control de Stock', selector: '#sec-menu-articulos [data-open-section="sec-control-stock"]', sections: ['sec-control-stock'] },
       { key: 'articulos:stock_negativo', label: 'Stock Negativo', selector: '#sec-menu-articulos [data-open-section="sec-stock-negativo"]', sections: ['sec-stock-negativo'] },
       { key: 'articulos:actualizacion_masiva', label: 'Actualización Masiva', selector: '#sec-menu-articulos [data-open-section="sec-menu-actualizacion-masiva"]', sections: ['sec-menu-actualizacion-masiva', 'sec-act-masiva-lista', 'sec-act-masiva-porcentaje', 'sec-act-masiva-productos'] },
       { key: 'articulos:precios_gondola', label: 'Precios en Góndola', selector: '#sec-menu-articulos [data-open-section="sec-precios-gondola"]', sections: ['sec-precios-gondola'] },
-      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad'] }
+      { key: 'articulos:ofertas', label: 'Administración de Ofertas', selector: '#sec-menu-articulos [data-open-section="sec-menu-ofertas"]', sections: ['sec-menu-ofertas', 'sec-ofertas-abm', 'sec-ofertas-afinidad', 'sec-ofertas-escala-monto'] }
     ]
   },
   {
@@ -1441,12 +1442,14 @@ const STATE = {
   proveedores: [],
   marcas: [],
   configuracionesPrecios: [],
+  gruposPrecios: [],
   alicuotasIva: [],
   articulos: [],
   rubrosMap: new Map(),
   proveedoresMap: new Map(),
   marcasMap: new Map(),
   configPreciosMap: new Map(),
+  gruposPreciosMap: new Map(),
   alicuotasMap: new Map(),
   filtered: [],
   currentPage: 1,
@@ -1810,6 +1813,9 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     tenantSet.add('fondos:resumen_gastos');
     tenantSet.add('fondos:listado_retiros');
   }
+  if (tenantSet.has('articulos') || tenantSet.has('articulos:config_precios') || tenantSet.has('articulos:listado')) {
+    tenantSet.add('articulos:precios_agrupados');
+  }
   if (tenantSet.has('carrito')) {
     tenantSet.add('carrito:gestion_compras');
     tenantSet.add('carrito:parametros_envios');
@@ -1879,6 +1885,9 @@ function applyUserAllowedModules(user) {
     tenantModSet.add('fondos:resumen_gastos');
     tenantModSet.add('fondos:listado_retiros');
   }
+  if (tenantModSet.has('articulos') || tenantModSet.has('articulos:config_precios') || tenantModSet.has('articulos:listado')) {
+    tenantModSet.add('articulos:precios_agrupados');
+  }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
@@ -1901,6 +1910,9 @@ function applyUserAllowedModules(user) {
     allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
     allowed.add('fondos:listado_retiros');
+  }
+  if (allowed.has('articulos:config_precios') || allowed.has('articulos:listado')) {
+    allowed.add('articulos:precios_agrupados');
   }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
@@ -2018,6 +2030,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
     tenantModSet.add('fondos:resumen_gastos');
     tenantModSet.add('fondos:listado_retiros');
   }
+  if (tenantModSet.has('articulos') || tenantModSet.has('articulos:config_precios') || tenantModSet.has('articulos:listado')) {
+    tenantModSet.add('articulos:precios_agrupados');
+  }
   if (tenantModSet.has('carrito')) {
     tenantModSet.add('carrito:gestion_compras');
     tenantModSet.add('carrito:parametros_envios');
@@ -2062,6 +2077,9 @@ function isSectionAllowedForCurrentUser(sectionId) {
     allowed.add('fondos:devengar_gastos');
     allowed.add('fondos:resumen_gastos');
     allowed.add('fondos:listado_retiros');
+  }
+  if (allowed.has('articulos:config_precios') || allowed.has('articulos:listado')) {
+    allowed.add('articulos:precios_agrupados');
   }
   if (allowed.has('carrito')) {
     allowed.add('carrito:gestion_compras');
@@ -3103,6 +3121,8 @@ async function loadCatalogDatabase(forceReload = false) {
   STATE.proveedores = data.proveedores || [];
   STATE.marcas = data.marcas || [];
   STATE.configuracionesPrecios = data.configuracionesPrecios || [];
+  STATE.gruposPrecios = Array.isArray(data.gruposPrecios) ? data.gruposPrecios : [];
+  if (typeof rebuildPriceGroupsMap === 'function') rebuildPriceGroupsMap();
   STATE.alicuotasIva = data.alicuotasIva || [];
   if (Array.isArray(data.configCodBarras) && data.configCodBarras.length > 0) {
     STATE.scaleBarcodeConfigs = data.configCodBarras.map((c) => ({
@@ -3945,6 +3965,9 @@ function populateMasterSelects() {
   });
   if (prevArtCfg && Array.from(artConfigPrecio.options).some((o) => o.value === prevArtCfg)) {
     artConfigPrecio.value = prevArtCfg;
+  }
+  if (typeof populatePriceGroupDropdown === 'function') {
+    populatePriceGroupDropdown();
   }
 
   if (document.getElementById('article-dialog')?.open) {
@@ -5482,6 +5505,12 @@ function openArticleModal(art = null, options = {}) {
         ? (art.cp && STATE.configPreciosMap?.has(Number(art.cp)) ? String(art.cp) : defaultFirstCfgId)
         : '0');
   document.getElementById('art-config-precio').value = resolvedCfgVal;
+  const artPriceGroupSel = document.getElementById('art-price-group');
+  if (artPriceGroupSel) {
+    if (typeof populatePriceGroupDropdown === 'function') populatePriceGroupDropdown();
+    const pgVal = isNew ? '0' : String(Number(art?.pg || 0));
+    artPriceGroupSel.value = Array.from(artPriceGroupSel.options).some((o) => o.value === pgVal) ? pgVal : '0';
+  }
 
   const activeModalCfg = usaConfigChecked && Number(resolvedCfgVal) > 0
     ? STATE.configPreciosMap.get(Number(resolvedCfgVal)) || null
@@ -6017,6 +6046,1134 @@ function renderPriceConfigsSection() {
     grid.appendChild(card);
   });
 }
+
+// ============================================================================
+// MÓDULO: PRECIOS AGRUPADOS (SINCRONIZACIÓN POR FAMILIA / SABORES)
+// ============================================================================
+
+const PA_PAGE_SIZE = 10;
+const PRECIOS_AGRUPADOS_UI = {
+  bound: false,
+  page: 1,
+  editingGroupId: 0,
+  selectedArtIds: new Set(),
+  suggestCandidates: []
+};
+
+function rebuildPriceGroupsMap() {
+  if (!Array.isArray(STATE.gruposPrecios)) STATE.gruposPrecios = [];
+  STATE.gruposPrecios = STATE.gruposPrecios
+    .filter((g) => g && Number(g.id) > 0 && String(g.nombre || '').trim())
+    .map((g) => ({
+      id: Math.round(Number(g.id)),
+      nombre: String(g.nombre || '').trim().toUpperCase(),
+      updatedAt: String(g.updatedAt || '')
+    }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-AR'));
+  STATE.gruposPreciosMap.clear();
+  STATE.gruposPrecios.forEach((g) => STATE.gruposPreciosMap.set(Number(g.id), g));
+}
+
+function populatePriceGroupDropdown() {
+  const sel = document.getElementById('art-price-group');
+  if (!sel) return;
+  const prev = String(sel.value || '0');
+  sel.textContent = '';
+  const opt0 = document.createElement('option');
+  opt0.value = '0';
+  opt0.textContent = 'Sin agrupar (precio individual)';
+  sel.appendChild(opt0);
+  (STATE.gruposPrecios || []).forEach((g) => {
+    const opt = document.createElement('option');
+    opt.value = String(g.id);
+    opt.textContent = g.nombre;
+    sel.appendChild(opt);
+  });
+  sel.value = Array.from(sel.options).some((o) => o.value === prev) ? prev : '0';
+}
+
+function getPriceGroupReferenceMetric(art) {
+  if (!art) return 0;
+  const ivaPct = Number(resolveArticleEffectiveIva(art)?.porcentaje ?? art.iva ?? 21);
+  const cfn = round2(Number(art.cfn) || 0);
+  const cn = round2(Number(art.cn) || 0);
+  if (cfn > 0) return cfn;
+  if (cn > 0) return round2(cn * (1 + ivaPct / 100));
+  return round2(Number(art.p1f) || 0);
+}
+
+function applyReferencePriceToGroupedSibling(sib, refArt, opts = {}) {
+  if (!sib || !refArt) return false;
+  const factorCanje = Number(STATE.fidelizacionConfig?.factorCanje || 1.12);
+  const effAlic = resolveArticleEffectiveIva(sib);
+  const ivaPct = Number(effAlic?.porcentaje ?? sib.iva ?? 21);
+  const ivaFrac = ivaPct / 100;
+  const refIvaPct = Number(resolveArticleEffectiveIva(refArt)?.porcentaje ?? refArt.iva ?? 21);
+  const refIvaFrac = refIvaPct / 100;
+
+  const refCn = round2(
+    Number(refArt.cn) > 0
+      ? Number(refArt.cn)
+      : Number(refArt.cfn) > 0
+        ? Number(refArt.cfn) / (1 + refIvaFrac)
+        : 0
+  );
+  const refCfn = round2(
+    Math.abs(ivaPct - refIvaPct) < 0.01 && Number(refArt.cfn) > 0
+      ? Number(refArt.cfn)
+      : refCn * (1 + ivaFrac)
+  );
+  const refP1f = round2(Number(refArt.p1f) || 0);
+  const refP2f = round2(Number(refArt.p2f) || 0);
+  if (!(refCn > 0) && !(refCfn > 0) && !(refP1f > 0)) return false;
+
+  const cfg =
+    Number(sib.ucp) === 1 && Number(sib.cp) > 0 && STATE.configPreciosMap?.has(Number(sib.cp))
+      ? STATE.configPreciosMap.get(Number(sib.cp))
+      : null;
+
+  let nextCn = refCn;
+  let nextCfn = refCfn;
+  let nextM1 = round2(cfg ? Number(cfg.margenMinorista ?? 0) : Number(sib.m1 ?? 0));
+  let nextM2 = round2(cfg ? Number(cfg.margenMayorista ?? 0) : Number(sib.m2 ?? 0));
+  let nextP1n = 0;
+  let nextP1f = 0;
+  let nextP2n = 0;
+  let nextP2f = 0;
+
+  if (cfg && isPriceConfigSuggestedMode(cfg) && refP1f > 0) {
+    nextP1f = refP1f;
+    nextP1n = round2(nextP1f / (1 + ivaFrac));
+    const divMin = 1 + nextM1 / 100;
+    nextCn = divMin > 0 ? round2(nextP1n / divMin) : refCn;
+    nextCfn = round2(nextCn * (1 + ivaFrac));
+    nextP2n = round2(nextCn * (1 + nextM2 / 100));
+    nextP2f = round2(nextP2n * (1 + ivaFrac));
+  } else if (cfg) {
+    nextP1n = round2(nextCn * (1 + nextM1 / 100));
+    nextP1f = round2(nextP1n * (1 + ivaFrac));
+    nextP2n = round2(nextCn * (1 + nextM2 / 100));
+    nextP2f = round2(nextP2n * (1 + ivaFrac));
+  } else {
+    if (nextCn > 0 && nextM1 > 0) {
+      nextP1n = round2(nextCn * (1 + nextM1 / 100));
+      nextP1f = round2(nextP1n * (1 + ivaFrac));
+    } else if (refP1f > 0) {
+      nextP1f = refP1f;
+      nextP1n = round2(nextP1f / (1 + ivaFrac));
+    }
+    if (nextCn > 0 && nextM2 > 0) {
+      nextP2n = round2(nextCn * (1 + nextM2 / 100));
+      nextP2f = round2(nextP2n * (1 + ivaFrac));
+    } else if (refP2f > 0) {
+      nextP2f = refP2f;
+      nextP2n = round2(nextP2f / (1 + ivaFrac));
+    }
+  }
+
+  const changed =
+    Math.abs(round2(sib.cn || 0) - nextCn) >= 0.01 ||
+    Math.abs(round2(sib.cfn || 0) - nextCfn) >= 0.01 ||
+    Math.abs(round2(sib.p1f || 0) - nextP1f) >= 0.01 ||
+    Math.abs(round2(sib.p2f || 0) - nextP2f) >= 0.01;
+  if (!changed) return false;
+
+  if (typeof opts.snapshotFn === 'function') opts.snapshotFn(sib);
+  const oldPriceSnap = { p1f: sib.p1f, p2f: sib.p2f };
+  sib.cn = nextCn;
+  sib.cfn = nextCfn;
+  sib.m1 = nextM1;
+  sib.m2 = nextM2;
+  sib.p1n = nextP1n;
+  sib.p1f = nextP1f;
+  sib.p2n = nextP2n;
+  sib.p2f = nextP2f;
+  if (Number(sib.pfidManual) !== 1 && nextP1f > 0) {
+    sib.pfid = Math.max(1, Math.round(nextP1f * factorCanje));
+  }
+  const groupObj = STATE.gruposPreciosMap.get(Number(sib.pg || 0));
+  const grpLbl = groupObj ? `Grupo: ${groupObj.nombre}` : 'Precio Agrupado';
+  const origen = opts.origenLabel ? `${opts.origenLabel} · ${grpLbl}` : grpLbl;
+  registerGondolaPriceUpdate(sib, oldPriceSnap, origen);
+  return true;
+}
+
+function propagatePriceGroupsForUpdatedArticles(sourceArts, opts = {}) {
+  const list = Array.isArray(sourceArts) ? sourceArts : [];
+  if (list.length === 0 || !STATE.gruposPreciosMap || STATE.gruposPreciosMap.size === 0) {
+    return { syncedSiblings: [], touchedGroupNames: [] };
+  }
+
+  // Si en un mismo lote/factura entran 2+ artículos del mismo grupo con distinto costo, gana SIEMPRE el costo más alto.
+  const winnerByGroup = new Map();
+  list.forEach((art) => {
+    if (!art || art.bl) return;
+    const pgId = Number(art.pg || 0);
+    if (!(pgId > 0) || !STATE.gruposPreciosMap.has(pgId)) return;
+    const metric = getPriceGroupReferenceMetric(art);
+    if (!(metric > 0)) return;
+    const prev = winnerByGroup.get(pgId);
+    if (
+      !prev ||
+      metric > prev.metric + 0.005 ||
+      (Math.abs(metric - prev.metric) <= 0.005 && round2(art.p1f || 0) > round2(prev.art.p1f || 0))
+    ) {
+      winnerByGroup.set(pgId, { art, metric });
+    }
+  });
+
+  if (winnerByGroup.size === 0) return { syncedSiblings: [], touchedGroupNames: [] };
+
+  const syncedSiblings = [];
+  const touchedGroupNames = [];
+
+  winnerByGroup.forEach(({ art: winner }, pgId) => {
+    const groupObj = STATE.gruposPreciosMap.get(pgId);
+    let groupUpdatedCount = 0;
+    (STATE.articulos || []).forEach((sib) => {
+      if (!sib || sib.bl) return;
+      if (Number(sib.pg || 0) !== pgId) return;
+      if (Number(sib.id) === Number(winner.id)) return;
+      if (applyReferencePriceToGroupedSibling(sib, winner, opts)) {
+        syncedSiblings.push(sib);
+        groupUpdatedCount++;
+      }
+    });
+    if (groupUpdatedCount > 0 && groupObj) {
+      touchedGroupNames.push(`${groupObj.nombre} (+${groupUpdatedCount})`);
+    }
+  });
+
+  return { syncedSiblings, touchedGroupNames };
+}
+
+async function persistPriceGroupsToServer(articlePatches = [], includeGondola = false) {
+  const payload = {
+    action: 'save_price_groups',
+    gruposPrecios: STATE.gruposPrecios,
+    articles: articlePatches
+  };
+  if (includeGondola) {
+    payload.gondolaQueue = STATE.gondolaQueue || {};
+  }
+  const res = await fetch('api/catalog.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(txt || `HTTP ${res.status}`);
+  }
+  const json = await res.json().catch(() => null);
+  if (!json || json.ok !== true) {
+    throw new Error((json && (json.message || json.error)) || 'No se pudo guardar el Grupo de Precio.');
+  }
+  if (Array.isArray(json.gruposPrecios)) {
+    STATE.gruposPrecios = json.gruposPrecios;
+    rebuildPriceGroupsMap();
+  }
+  if (includeGondola) {
+    saveLocalGondolaQueue();
+    updateGondolaMenuBadges();
+  }
+  return json;
+}
+
+function getPriceGroupStats(groupId) {
+  const members = (STATE.articulos || []).filter((a) => a && !a.bl && Number(a.pg || 0) === Number(groupId));
+  if (members.length === 0) {
+    return { members, count: 0, minCn: 0, maxCn: 0, minP1f: 0, maxP1f: 0, mismatch: false, highestArt: null };
+  }
+  let minCn = Infinity;
+  let maxCn = 0;
+  let minP1f = Infinity;
+  let maxP1f = 0;
+  let highestArt = members[0];
+  let highestMetric = -1;
+  members.forEach((a) => {
+    const cn = round2(a.cn || 0);
+    const p1f = round2(a.p1f || 0);
+    if (cn < minCn) minCn = cn;
+    if (cn > maxCn) maxCn = cn;
+    if (p1f < minP1f) minP1f = p1f;
+    if (p1f > maxP1f) maxP1f = p1f;
+    const m = getPriceGroupReferenceMetric(a);
+    if (m > highestMetric || (Math.abs(m - highestMetric) <= 0.005 && p1f > round2(highestArt?.p1f || 0))) {
+      highestMetric = m;
+      highestArt = a;
+    }
+  });
+  const mismatch = members.length > 1 && (maxP1f - minP1f >= 0.05 || maxCn - minCn >= 0.05);
+  return {
+    members,
+    count: members.length,
+    minCn: minCn === Infinity ? 0 : minCn,
+    maxCn,
+    minP1f: minP1f === Infinity ? 0 : minP1f,
+    maxP1f,
+    mismatch,
+    highestArt
+  };
+}
+
+function buildArticlePatchForGroupSave(a, includePrices = false) {
+  const p = { id: Number(a.id), pg: Math.max(0, Number(a.pg || 0)) };
+  if (includePrices) {
+    p.cn = round2(a.cn || 0);
+    p.cfn = round2(a.cfn || 0);
+    p.m1 = round2(a.m1 || 0);
+    p.m2 = round2(a.m2 || 0);
+    p.p1n = round2(a.p1n || 0);
+    p.p1f = round2(a.p1f || 0);
+    p.p2n = round2(a.p2n || 0);
+    p.p2f = round2(a.p2f || 0);
+    p.pfid = Math.max(1, Math.round(Number(a.pfid || 1)));
+    if (a.fup) p.fup = String(a.fup);
+  }
+  return p;
+}
+
+function renderPriceGroupsSection(targetPage = null) {
+  rebuildPriceGroupsMap();
+  populatePriceGroupDropdown();
+  const tbody = document.getElementById('pa-groups-tbody');
+  if (!tbody) return;
+
+  if (targetPage !== null && typeof targetPage !== 'object') {
+    PRECIOS_AGRUPADOS_UI.page = Math.max(1, Number(targetPage) || 1);
+  }
+
+  const q = normalizeSearchText(document.getElementById('pa-filter-q')?.value || '');
+  const stateFilter = String(document.getElementById('pa-filter-state')?.value || 'ALL');
+
+  let totalGroupedArts = 0;
+  let totalMismatchGroups = 0;
+  const enriched = (STATE.gruposPrecios || []).map((g) => {
+    const st = getPriceGroupStats(g.id);
+    totalGroupedArts += st.count;
+    if (st.mismatch) totalMismatchGroups++;
+    return { group: g, stats: st };
+  });
+
+  const elKpiGroups = document.getElementById('pa-kpi-groups');
+  const elKpiArts = document.getElementById('pa-kpi-articles');
+  const elKpiMis = document.getElementById('pa-kpi-mismatch');
+  if (elKpiGroups) elKpiGroups.textContent = enriched.length.toLocaleString('es-AR');
+  if (elKpiArts) elKpiArts.textContent = totalGroupedArts.toLocaleString('es-AR');
+  if (elKpiMis) {
+    elKpiMis.textContent = totalMismatchGroups.toLocaleString('es-AR');
+    elKpiMis.style.color = totalMismatchGroups > 0 ? 'var(--red-danger)' : '';
+  }
+
+  const filtered = enriched.filter(({ group, stats }) => {
+    if (stateFilter === 'MISMATCH' && !stats.mismatch) return false;
+    if (q) {
+      const hay = normalizeSearchText(
+        `${group.nombre} ${stats.members.map((a) => `${a.c || ''} ${a.n || ''}`).join(' ')}`
+      );
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML =
+      '<tr><td colspan="6" class="table-loading-cell">No hay grupos de precios para los filtros seleccionados.</td></tr>';
+    renderTenByTenPaginationBar({ containerId: 'pa-pagination-top', totalItems: 0 });
+    renderTenByTenPaginationBar({ containerId: 'pa-pagination-bottom', totalItems: 0 });
+    return;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PA_PAGE_SIZE));
+  PRECIOS_AGRUPADOS_UI.page = Math.min(Math.max(1, PRECIOS_AGRUPADOS_UI.page), totalPages);
+  const startIdx = (PRECIOS_AGRUPADOS_UI.page - 1) * PA_PAGE_SIZE;
+  const pageItems = filtered.slice(startIdx, startIdx + PA_PAGE_SIZE);
+
+  tbody.innerHTML = pageItems
+    .map(({ group, stats }) => {
+      const cnTxt =
+        stats.count === 0
+          ? '—'
+          : stats.maxCn - stats.minCn >= 0.05
+            ? `$ ${formatArs(stats.minCn)} – $ ${formatArs(stats.maxCn)}`
+            : `$ ${formatArs(stats.maxCn)}`;
+      const p1Txt =
+        stats.count === 0
+          ? '—'
+          : stats.maxP1f - stats.minP1f >= 0.05
+            ? `$ ${formatArs(stats.minP1f)} – $ ${formatArs(stats.maxP1f)}`
+            : `$ ${formatArs(stats.maxP1f)}`;
+      const estadoHtml =
+        stats.count === 0
+          ? '<span class="badge" style="background:#f1f5f9; color:#475569;">Sin artículos</span>'
+          : stats.mismatch
+            ? '<span class="badge" style="background:#fee2e2; color:#b91c1c;">Desfasado</span>'
+            : '<span class="badge" style="background:#dcfce7; color:#166534;">Sincronizado</span>';
+
+      const previewNames = stats.members
+        .slice(0, 3)
+        .map((a) => a.n)
+        .join(' · ');
+      const extraCnt = stats.count > 3 ? ` (+${stats.count - 3})` : '';
+      const subPreview = previewNames
+        ? `<div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">${escapeHtml(previewNames)}${escapeHtml(extraCnt)}</div>`
+        : '';
+
+      const btns = [];
+      if (stats.mismatch) {
+        btns.push(
+          `<button type="button" class="btn-primary btn-sm" data-pa-unify="${group.id}" style="width:100%; height:34px; justify-content:center;">Unificar</button>`
+        );
+      }
+      btns.push(
+        `<button type="button" class="btn-secondary btn-sm" data-pa-edit="${group.id}" style="width:100%; height:34px; justify-content:center;">Editar</button>`
+      );
+      btns.push(
+        `<button type="button" class="btn-secondary btn-sm" data-pa-delete="${group.id}" style="width:100%; height:34px; justify-content:center; color:var(--red-danger);">Eliminar</button>`
+      );
+      const colsCss = btns.length === 3 ? '1fr 1fr 1fr' : '1fr 1fr';
+
+      return `<tr>
+        <td><strong>${escapeHtml(group.nombre)}</strong>${subPreview}</td>
+        <td class="num-col" style="font-weight:700;">${stats.count.toLocaleString('es-AR')}</td>
+        <td class="num-col" style="white-space:nowrap;">${cnTxt}</td>
+        <td class="num-col" style="font-weight:800; white-space:nowrap;">${p1Txt}</td>
+        <td style="white-space:nowrap;">${estadoHtml}</td>
+        <td style="width:270px;">
+          <div style="display:grid; grid-template-columns:${colsCss}; gap:0.35rem;">
+            ${btns.join('')}
+          </div>
+        </td>
+      </tr>`;
+    })
+    .join('');
+
+  const pagOpts = {
+    totalItems: filtered.length,
+    pageSize: PA_PAGE_SIZE,
+    currentPage: PRECIOS_AGRUPADOS_UI.page,
+    itemLabel: 'grupos',
+    onPageChange: (nextPage) => renderPriceGroupsSection(nextPage)
+  };
+  renderTenByTenPaginationBar({ ...pagOpts, containerId: 'pa-pagination-top' });
+  renderTenByTenPaginationBar({ ...pagOpts, containerId: 'pa-pagination-bottom' });
+}
+
+function getFilteredPickerArticlesForPriceGroup() {
+  const q = normalizeSearchText(document.getElementById('pa-art-search')?.value || '');
+  const marcaId = Number(document.getElementById('pa-art-marca')?.value || 0);
+  const rubroId = Number(document.getElementById('pa-art-rubro')?.value || 0);
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const active = (STATE.articulos || []).filter((a) => {
+    if (!a || a.bl) return false;
+    if (marcaId > 0 && Number(a.mk || 0) !== marcaId) return false;
+    if (rubroId > 0 && Number(a.r || 0) !== rubroId) return false;
+    if (tokens.length > 0) {
+      const hay = normalizeSearchText(`${a.c || ''} ${a.n || ''}`);
+      if (!tokens.every((t) => hay.includes(t))) return false;
+    }
+    return true;
+  });
+  active.sort((a, b) => {
+    const aSel = PRECIOS_AGRUPADOS_UI.selectedArtIds.has(Number(a.id)) ? 0 : 1;
+    const bSel = PRECIOS_AGRUPADOS_UI.selectedArtIds.has(Number(b.id)) ? 0 : 1;
+    if (aSel !== bSel) return aSel - bSel;
+    return String(a.n || '').localeCompare(String(b.n || ''), 'es-AR');
+  });
+  return active;
+}
+
+function renderPriceGroupPickerTable() {
+  const tbody = document.getElementById('pa-picker-tbody');
+  const countLbl = document.getElementById('pa-sel-count-label');
+  if (!tbody) return;
+  const selCount = PRECIOS_AGRUPADOS_UI.selectedArtIds.size;
+  if (countLbl) {
+    countLbl.textContent = `${selCount.toLocaleString('es-AR')} ${selCount === 1 ? 'artículo seleccionado' : 'artículos seleccionados'}`;
+  }
+  const matches = getFilteredPickerArticlesForPriceGroup();
+  const visible = matches.slice(0, 150);
+  if (visible.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="table-loading-cell">Sin artículos que coincidan con la búsqueda.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = visible
+    .map((a) => {
+      const aid = Number(a.id);
+      const checked = PRECIOS_AGRUPADOS_UI.selectedArtIds.has(aid) ? 'checked' : '';
+      const otherGrpId = Number(a.pg || 0);
+      const otherGrp =
+        otherGrpId > 0 && otherGrpId !== PRECIOS_AGRUPADOS_UI.editingGroupId
+          ? STATE.gruposPreciosMap.get(otherGrpId)
+          : null;
+      const otherTag = otherGrp
+        ? ` <span style="font-size:0.74rem; color:var(--gold-dark); font-weight:700;">(${escapeHtml(otherGrp.nombre)})</span>`
+        : '';
+      return `<tr data-pa-pick-row="${aid}" style="cursor:pointer;">
+        <td style="text-align:center;"><input type="checkbox" class="pa-pick-chk" data-pa-pick-id="${aid}" ${checked} style="width:17px; height:17px; cursor:pointer;"></td>
+        <td style="white-space:nowrap; font-family:monospace;">${escapeHtml(a.c || '')}</td>
+        <td><strong>${escapeHtml(a.n || '')}</strong>${otherTag}</td>
+        <td class="num-col" style="white-space:nowrap;">$ ${formatArs(a.cn || 0)}</td>
+        <td class="num-col" style="font-weight:700; white-space:nowrap;">$ ${formatArs(a.p1f || 0)}</td>
+      </tr>`;
+    })
+    .join('');
+}
+
+function openPriceGroupModal(editGroupId = 0) {
+  const dlg = document.getElementById('price-group-dialog');
+  if (!dlg) return;
+  PRECIOS_AGRUPADOS_UI.editingGroupId = Number(editGroupId || 0);
+  PRECIOS_AGRUPADOS_UI.selectedArtIds = new Set();
+
+  const logoEl = document.getElementById('pa-dialog-brand-logo');
+  if (logoEl) {
+    const logoSrc =
+      ACTIVE_BRAND?.assets?.logoSymbol ||
+      window.__ERP_TENANT_BOOT__?.logoSymbolUrl ||
+      (ACTIVE_BRAND?.isMiniSistema ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+    logoEl.src = logoSrc;
+    logoEl.hidden = !logoSrc;
+  }
+
+  const grp = PRECIOS_AGRUPADOS_UI.editingGroupId > 0 ? STATE.gruposPreciosMap.get(PRECIOS_AGRUPADOS_UI.editingGroupId) : null;
+  document.getElementById('price-group-dialog-title').textContent = grp ? `Editar Grupo · ${grp.nombre}` : 'Nuevo Grupo de Precio';
+  document.getElementById('pa-edit-id').value = grp ? String(grp.id) : '';
+  document.getElementById('pa-group-name').value = grp ? grp.nombre : '';
+  document.getElementById('pa-art-search').value = '';
+  document.getElementById('pa-unify-on-save').checked = true;
+
+  const selMarca = document.getElementById('pa-art-marca');
+  if (selMarca) {
+    selMarca.innerHTML =
+      '<option value="0">Todas las marcas</option>' +
+      (STATE.marcas || []).map((m) => `<option value="${m.id}">${escapeHtml(m.nombre)}</option>`).join('');
+  }
+  const selRubro = document.getElementById('pa-art-rubro');
+  if (selRubro) {
+    selRubro.innerHTML =
+      '<option value="0">Todos los rubros</option>' +
+      (STATE.rubros || []).map((r) => `<option value="${r.id}">${escapeHtml(r.nombre)}</option>`).join('');
+  }
+
+  if (grp) {
+    (STATE.articulos || []).forEach((a) => {
+      if (a && !a.bl && Number(a.pg || 0) === grp.id) {
+        PRECIOS_AGRUPADOS_UI.selectedArtIds.add(Number(a.id));
+      }
+    });
+  }
+
+  renderPriceGroupPickerTable();
+  dlg.showModal();
+  setTimeout(() => document.getElementById('pa-group-name')?.focus(), 40);
+}
+
+async function unifyPriceGroupNow(groupId) {
+  const grp = STATE.gruposPreciosMap.get(Number(groupId));
+  if (!grp) return;
+  const st = getPriceGroupStats(grp.id);
+  if (!st.highestArt || st.members.length < 2) return;
+
+  const ok = await showBrandConfirmDialog(
+    `Se unificarán los ${st.members.length} artículos de "${grp.nombre}" al mayor costo/precio vigente ($ ${formatArs(st.maxP1f)}) y se marcarán para Precios en Góndola.`,
+    { title: 'Unificar Precios del Grupo', confirmText: 'Unificar Ahora' }
+  );
+  if (!ok) return;
+
+  const modifiedPatches = [];
+  const syncedArts = [];
+  st.members.forEach((a) => {
+    if (Number(a.id) === Number(st.highestArt.id)) return;
+    if (applyReferencePriceToGroupedSibling(a, st.highestArt, { origenLabel: 'Unificación de Grupo' })) {
+      syncedArts.push(a);
+      modifiedPatches.push(buildArticlePatchForGroupSave(a, true));
+    }
+  });
+
+  if (modifiedPatches.length === 0) {
+    if (typeof showToast === 'function') showToast('Todos los artículos del grupo ya están sincronizados.', 'info');
+    renderPriceGroupsSection();
+    return;
+  }
+
+  try {
+    await persistPriceGroupsToServer(modifiedPatches, true);
+    saveLocalFacturaProveedorArticleOverrides(syncedArts);
+    saveLocalFidelizacionStore();
+    renderPriceGroupsSection();
+    applyCatalogFilters(STATE.currentPage);
+    if (typeof showToast === 'function') {
+      showToast(`Grupo "${grp.nombre}": ${modifiedPatches.length} artículos unificados y enviados a Góndola.`, 'success');
+    }
+  } catch (err) {
+    showBrandAlertDialog(`No se pudo unificar el grupo: ${err?.message || 'Error de conexión'}`);
+  }
+}
+
+async function deletePriceGroupById(groupId) {
+  const grp = STATE.gruposPreciosMap.get(Number(groupId));
+  if (!grp) return;
+  const st = getPriceGroupStats(grp.id);
+  const ok = await showBrandConfirmDialog(
+    `¿Eliminar el grupo "${grp.nombre}"? Los ${st.count} artículos quedarán desagrupados conservando sus precios actuales.`,
+    { title: 'Eliminar Grupo de Precio', confirmText: 'Eliminar' }
+  );
+  if (!ok) return;
+
+  const prevGroups = [...STATE.gruposPrecios];
+  const patches = [];
+  st.members.forEach((a) => {
+    a.pg = 0;
+    patches.push({ id: Number(a.id), pg: 0 });
+  });
+  STATE.gruposPrecios = STATE.gruposPrecios.filter((g) => Number(g.id) !== grp.id);
+  rebuildPriceGroupsMap();
+
+  try {
+    await persistPriceGroupsToServer(patches, false);
+    populatePriceGroupDropdown();
+    renderPriceGroupsSection();
+    if (typeof showToast === 'function') showToast(`Grupo "${grp.nombre}" eliminado.`, 'success');
+  } catch (err) {
+    STATE.gruposPrecios = prevGroups;
+    st.members.forEach((a) => { a.pg = grp.id; });
+    rebuildPriceGroupsMap();
+    showBrandAlertDialog(`No se pudo eliminar el grupo: ${err?.message || 'Error de conexión'}`);
+  }
+}
+
+const PA_SUGGEST_VARIANT_WORDS = new Set([
+  'CITRUS', 'CUYANO', 'CUY', 'LIMON', 'MANZANA', 'PATAGONICO', 'PATAG', 'POMELO', 'ROSADO', 'RDO', 'SERRANO', 'SER',
+  'NARANJA', 'DURAZNO', 'FRUTILLA', 'VAINILLA', 'CHOCOLATE', 'CHOC', 'MENTA', 'UVA', 'ANANA', 'PERA', 'BANANA', 'COCO',
+  'CAFE', 'CARAMELO', 'FRUTOS', 'ROJOS', 'BOSQUE', 'MARACUYA', 'MANGO', 'SANDIA', 'MELON', 'CEREZA', 'CIRUELA', 'KIWI',
+  'MULTIFRUTA', 'TROPICAL', 'MANDARINA', 'LIMA', 'MORA', 'ARANDANO', 'FRAMBUESA', 'DAMASCO', 'GUARAN', 'GUARANA',
+  'LAVANDA', 'JAZMIN', 'CAMPOS', 'BRISA', 'MARINA', 'FLORAL', 'FLORES', 'BEBE', 'TALCO', 'PINO', 'EUCALIPTO', 'OCEAN',
+  'OCEANO', 'FRESH', 'CLEAN', 'SPA', 'AIRE', 'PURO', 'PRIMAVERA', 'CITRICO', 'VERBENA', 'ORQUIDEA', 'ROSA', 'ROSAS',
+  'ORIGINAL', 'CLASICO', 'CLASICA', 'SUAVE', 'INTENSO', 'INTENSA', 'FUERTE', 'EXTRA', 'LIGHT', 'DIET', 'ZERO', 'CERO',
+  'SA', 'S/A', 'SIN', 'AZUCAR', 'TACC', 'DESCREMADO', 'DESCREMADA', 'ENTERO', 'ENTERA', 'PARCIAL', 'SEMIDESCREMADO',
+  'FIRME', 'BATIDO', 'BEBIBLE', 'CREMOSO', 'CREMA', 'NATURAL', 'CHEDDAR', 'JAMON', 'QUESO', 'CEBOLLA', 'OREGANO',
+  'SALAME', 'PIZZA', 'ASADO', 'POLLO', 'CARNE', 'VERDURA', 'VERDURAS', 'CHOCLO', 'ARVEJA', 'PANCETA', 'FINAS', 'HIERBAS',
+  'ROJO', 'AZUL', 'VERDE', 'AMARILLO', 'NEGRO', 'BLANCO', 'VIOLETA', 'DORADO', 'PLATA', 'CELESTE', 'NARANJAS',
+  'TRADICIONAL', 'ESPECIAL', 'PREMIUM', 'GOLD', 'BLACK', 'WHITE', 'RED', 'BLUE', 'GREEN', 'PINK', 'SOFT', 'SPORT',
+  'MEN', 'WOMAN', 'INVISIBLE', 'DRY', 'PROTECT', 'CARE', 'ACTIVE', 'COOL', 'ICE', 'ULTRA', 'PLUS', 'MAX', 'PRO',
+  'X', 'DE', 'DEL', 'CON', 'EN', 'EL', 'LA', 'LOS', 'LAS', 'Y', 'A', 'AL', 'PARA', 'POR', '0', 'NO'
+]);
+
+function extractPriceGroupSuggestionSignature(art) {
+  const raw = String(art?.n || '')
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const clean = raw
+    .replace(/\bS\s*\/\s*A\b/g, ' SA ')
+    .replace(/([A-Z])\.([A-Z])/g, '$1 $2')
+    .replace(/[^A-Z0-9.,/\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  let sizeKey = '';
+  let sizeLabel = '';
+  let remainder = clean;
+
+  // 1) Formato pack x volumen/peso: ej. 12X1350CC, 12X1350LTS, 12X1350, 24X473CC, 6X1.5L
+  const packMatch = clean.match(/\b(\d{1,2})\s*X\s*(\d+(?:[.,]\d+)?)\s*(CC|ML|LTS?|LT|L|GRS?|GR|G|KG|U|UN|UNID)?\b/);
+  if (packMatch) {
+    const pCnt = packMatch[1];
+    const numVal = Number(String(packMatch[2]).replace(',', '.'));
+    const unitRaw = String(packMatch[3] || '');
+    if (Number.isFinite(numVal) && numVal > 0) {
+      let normNum = String(packMatch[2]).replace(',', '.');
+      let normUnit = unitRaw;
+      if (numVal >= 100 && (!unitRaw || unitRaw === 'LTS' || unitRaw === 'LT' || unitRaw === 'L' || unitRaw === 'ML' || unitRaw === 'CC')) {
+        normUnit = 'CC';
+      } else if (unitRaw === 'ML' || unitRaw === 'CC') {
+        normUnit = 'CC';
+      } else if (unitRaw === 'LTS' || unitRaw === 'LT' || unitRaw === 'L') {
+        normUnit = 'L';
+      } else if (unitRaw === 'GRS' || unitRaw === 'GR' || unitRaw === 'G') {
+        normUnit = 'G';
+      }
+      sizeKey = `${pCnt}X${normNum}${normUnit}`;
+      sizeLabel = `${pCnt}X${normNum}${normUnit}`;
+      remainder = clean.replace(packMatch[0], ' ');
+    }
+  } else {
+    // 2) Formato presentación individual: ej. 1350CC, 1.35L, 360ML, 500G, 1KG
+    const unitMatch = clean.match(/\b(\d+(?:[.,]\d+)?)\s*(CC|ML|LTS?|LT|L|GRS?|GR|G|KG|UNID|UN|U)\b/);
+    if (unitMatch) {
+      const numVal = Number(String(unitMatch[1]).replace(',', '.'));
+      const unitRaw = String(unitMatch[2] || '');
+      if (Number.isFinite(numVal) && numVal > 0) {
+        let normKey = '';
+        let normLbl = '';
+        if (unitRaw === 'L' || unitRaw === 'LT' || unitRaw === 'LTS') {
+          if (numVal >= 100) {
+            normKey = `${Math.round(numVal)}CC`;
+            normLbl = `${Math.round(numVal)}CC`;
+          } else {
+            const cc = Math.round(numVal * 1000);
+            normKey = `${cc}CC`;
+            normLbl = numVal >= 1 ? `${String(unitMatch[1]).replace('.', ',')}L` : `${cc}CC`;
+          }
+        } else if (unitRaw === 'CC' || unitRaw === 'ML') {
+          normKey = `${Math.round(numVal)}CC`;
+          normLbl = `${Math.round(numVal)}CC`;
+        } else if (unitRaw === 'KG') {
+          const gr = Math.round(numVal * 1000);
+          normKey = `${gr}G`;
+          normLbl = `${String(unitMatch[1]).replace('.', ',')}KG`;
+        } else if (unitRaw === 'G' || unitRaw === 'GR' || unitRaw === 'GRS') {
+          normKey = `${Math.round(numVal)}G`;
+          normLbl = `${Math.round(numVal)}G`;
+        } else {
+          normKey = `${Math.round(numVal)}U`;
+          normLbl = `${Math.round(numVal)}U`;
+        }
+        sizeKey = normKey;
+        sizeLabel = normLbl;
+        remainder = clean.replace(unitMatch[0], ' ');
+      }
+    }
+  }
+
+  if (!sizeKey) return null;
+
+  const words = remainder
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, ''))
+    .filter((w) => w.length >= 2 && !/^\d+$/.test(w) && !PA_SUGGEST_VARIANT_WORDS.has(w));
+
+  if (words.length === 0) return null;
+  const stemWords = words.slice(0, 2);
+  const stemKey = stemWords.join(' ');
+  const mkId = Number(art?.mk || 0);
+  const rubId = Number(art?.r || 0);
+  return {
+    key: `${rubId}|${mkId}|${stemKey}|${sizeKey}`,
+    suggestedName: `${stemKey} ${sizeLabel}`.trim()
+  };
+}
+
+function buildPriceGroupSuggestions() {
+  const clusters = new Map();
+  (STATE.articulos || []).forEach((a) => {
+    if (!a || a.bl) return;
+    if (Number(a.pg || 0) > 0) return;
+    const sig = extractPriceGroupSuggestionSignature(a);
+    if (!sig) return;
+    let bucket = clusters.get(sig.key);
+    if (!bucket) {
+      bucket = { key: sig.key, name: sig.suggestedName, articles: [] };
+      clusters.set(sig.key, bucket);
+    }
+    bucket.articles.push(a);
+  });
+
+  const existingNames = new Set((STATE.gruposPrecios || []).map((g) => g.nombre));
+  const out = [];
+  clusters.forEach((b) => {
+    if (b.articles.length < 2) return;
+    b.articles.sort((x, y) => String(x.n || '').localeCompare(String(y.n || ''), 'es-AR'));
+    let baseName = b.name;
+    if (existingNames.has(baseName)) baseName = `${baseName} (2)`;
+    out.push({
+      id: b.key,
+      name: baseName,
+      checked: true,
+      articles: b.articles,
+      selectedIds: new Set(b.articles.map((a) => Number(a.id)))
+    });
+  });
+
+  out.sort((a, b) => b.articles.length - a.articles.length || a.name.localeCompare(b.name, 'es-AR'));
+  return out.slice(0, 80);
+}
+
+function renderPriceGroupSuggestionsList() {
+  const wrap = document.getElementById('pa-suggest-list');
+  const sumEl = document.getElementById('pa-suggest-summary');
+  if (!wrap) return;
+
+  const q = normalizeSearchText(document.getElementById('pa-suggest-search')?.value || '');
+  const list = PRECIOS_AGRUPADOS_UI.suggestCandidates || [];
+  const activeCount = list.filter((c) => c.checked && c.selectedIds.size >= 2).length;
+  const activeArts = list
+    .filter((c) => c.checked && c.selectedIds.size >= 2)
+    .reduce((acc, c) => acc + c.selectedIds.size, 0);
+  if (sumEl) {
+    sumEl.textContent = `${activeCount} ${activeCount === 1 ? 'grupo seleccionado' : 'grupos seleccionados'} (${activeArts} artículos)`;
+  }
+
+  const visible = q
+    ? list.filter((c) =>
+        normalizeSearchText(`${c.name} ${c.articles.map((a) => `${a.c} ${a.n}`).join(' ')}`).includes(q)
+      )
+    : list;
+
+  if (visible.length === 0) {
+    wrap.innerHTML =
+      '<div class="table-loading-cell" style="border:1px solid var(--border-subtle); border-radius:10px;">No se encontraron nuevas sugerencias de agrupación para artículos sin grupo.</div>';
+    return;
+  }
+
+  wrap.innerHTML = visible
+    .map((cand) => {
+      const idx = list.indexOf(cand);
+      const prices = cand.articles.filter((a) => cand.selectedIds.has(Number(a.id))).map((a) => round2(a.p1f || 0));
+      const minP = prices.length ? Math.min(...prices) : 0;
+      const maxP = prices.length ? Math.max(...prices) : 0;
+      const priceNote =
+        maxP - minP >= 0.05
+          ? `<span style="font-size:0.78rem; color:var(--red-danger); font-weight:700;">$ ${formatArs(minP)} – $ ${formatArs(maxP)}</span>`
+          : `<span style="font-size:0.78rem; color:var(--text-secondary); font-weight:700;">$ ${formatArs(maxP)}</span>`;
+      const itemsHtml = cand.articles
+        .map((a) => {
+          const aid = Number(a.id);
+          const isChk = cand.selectedIds.has(aid) ? 'checked' : '';
+          return `<label style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.28rem 0.5rem; border-radius:6px; background:var(--bg-elevated); font-size:0.8rem; cursor:pointer;">
+            <span style="display:flex; align-items:center; gap:0.45rem; min-width:0;">
+              <input type="checkbox" class="pa-sug-art-chk" data-sug-idx="${idx}" data-art-id="${aid}" ${isChk} style="width:15px; height:15px; flex-shrink:0;">
+              <span style="font-family:monospace; color:var(--gold-dark);">${escapeHtml(a.c || '')}</span>
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(a.n || '')}</span>
+            </span>
+            <strong style="white-space:nowrap;">$ ${formatArs(a.p1f || 0)}</strong>
+          </label>`;
+        })
+        .join('');
+
+      return `<div style="border:1px solid var(--border-subtle); border-radius:12px; padding:0.75rem 0.9rem; background:var(--bg-card);">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.55rem;">
+          <div style="display:flex; align-items:center; gap:0.55rem; flex:1; min-width:220px;">
+            <input type="checkbox" class="pa-sug-grp-chk" data-sug-idx="${idx}" ${cand.checked ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">
+            <input type="text" class="form-input pa-sug-grp-name" data-sug-idx="${idx}" value="${escapeHtml(cand.name)}" style="height:36px; font-weight:700; max-width:340px;">
+          </div>
+          <div style="display:flex; align-items:center; gap:0.6rem;">
+            <span style="font-size:0.8rem; font-weight:700;">${cand.selectedIds.size} art.</span>
+            ${priceNote}
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:0.35rem;">
+          ${itemsHtml}
+        </div>
+      </div>`;
+    })
+    .join('');
+}
+
+function openPriceGroupSuggestionsModal() {
+  const dlg = document.getElementById('price-group-suggest-dialog');
+  if (!dlg) return;
+  const logoEl = document.getElementById('pa-suggest-brand-logo');
+  if (logoEl) {
+    const logoSrc =
+      ACTIVE_BRAND?.assets?.logoSymbol ||
+      window.__ERP_TENANT_BOOT__?.logoSymbolUrl ||
+      (ACTIVE_BRAND?.isMiniSistema ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+    logoEl.src = logoSrc;
+    logoEl.hidden = !logoSrc;
+  }
+  const inpSearch = document.getElementById('pa-suggest-search');
+  if (inpSearch) inpSearch.value = '';
+  const chkUnify = document.getElementById('pa-suggest-unify');
+  if (chkUnify) chkUnify.checked = true;
+
+  PRECIOS_AGRUPADOS_UI.suggestCandidates = buildPriceGroupSuggestions();
+  renderPriceGroupSuggestionsList();
+  dlg.showModal();
+}
+
+window.initOrRefreshPreciosAgrupadosSection = function () {
+  if (!PRECIOS_AGRUPADOS_UI.bound) {
+    PRECIOS_AGRUPADOS_UI.bound = true;
+
+    document.getElementById('btn-pa-new')?.addEventListener('click', () => openPriceGroupModal(0));
+    document.getElementById('btn-pa-suggest')?.addEventListener('click', () => openPriceGroupSuggestionsModal());
+    document.getElementById('pa-filter-q')?.addEventListener('input', () => renderPriceGroupsSection(1));
+    document.getElementById('pa-filter-state')?.addEventListener('change', () => renderPriceGroupsSection(1));
+
+    document.getElementById('pa-groups-tbody')?.addEventListener('click', (e) => {
+      const btnEdit = e.target.closest('[data-pa-edit]');
+      if (btnEdit) {
+        openPriceGroupModal(Number(btnEdit.getAttribute('data-pa-edit')));
+        return;
+      }
+      const btnUnify = e.target.closest('[data-pa-unify]');
+      if (btnUnify) {
+        unifyPriceGroupNow(Number(btnUnify.getAttribute('data-pa-unify')));
+        return;
+      }
+      const btnDel = e.target.closest('[data-pa-delete]');
+      if (btnDel) {
+        deletePriceGroupById(Number(btnDel.getAttribute('data-pa-delete')));
+      }
+    });
+
+    const closeGrpDlg = () => {
+      const d = document.getElementById('price-group-dialog');
+      if (d && d.open) d.close();
+    };
+    document.getElementById('btn-close-price-group')?.addEventListener('click', closeGrpDlg);
+    document.getElementById('btn-pa-cancel')?.addEventListener('click', closeGrpDlg);
+
+    document.getElementById('pa-art-search')?.addEventListener('input', renderPriceGroupPickerTable);
+    document.getElementById('pa-art-marca')?.addEventListener('change', renderPriceGroupPickerTable);
+    document.getElementById('pa-art-rubro')?.addEventListener('change', renderPriceGroupPickerTable);
+
+    document.getElementById('btn-pa-select-visible')?.addEventListener('click', () => {
+      getFilteredPickerArticlesForPriceGroup()
+        .slice(0, 150)
+        .forEach((a) => PRECIOS_AGRUPADOS_UI.selectedArtIds.add(Number(a.id)));
+      renderPriceGroupPickerTable();
+    });
+    document.getElementById('btn-pa-clear-sel')?.addEventListener('click', () => {
+      PRECIOS_AGRUPADOS_UI.selectedArtIds.clear();
+      renderPriceGroupPickerTable();
+    });
+
+    document.getElementById('pa-picker-tbody')?.addEventListener('click', (e) => {
+      const chk = e.target.closest('.pa-pick-chk');
+      const row = e.target.closest('[data-pa-pick-row]');
+      if (!row) return;
+      const aid = Number(row.getAttribute('data-pa-pick-row'));
+      if (!aid) return;
+      const nextChecked = chk ? chk.checked : !PRECIOS_AGRUPADOS_UI.selectedArtIds.has(aid);
+      if (nextChecked) PRECIOS_AGRUPADOS_UI.selectedArtIds.add(aid);
+      else PRECIOS_AGRUPADOS_UI.selectedArtIds.delete(aid);
+      renderPriceGroupPickerTable();
+    });
+
+    document.getElementById('price-group-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawName = String(document.getElementById('pa-group-name')?.value || '')
+        .trim()
+        .toUpperCase();
+      if (!rawName) {
+        showBrandAlertDialog('Ingresá un nombre para el Grupo de Precio.');
+        return;
+      }
+      const editId = Number(document.getElementById('pa-edit-id')?.value || 0);
+      const dup = (STATE.gruposPrecios || []).some(
+        (g) => Number(g.id) !== editId && String(g.nombre || '').trim().toUpperCase() === rawName
+      );
+      if (dup) {
+        showBrandAlertDialog(`Ya existe un grupo llamado "${rawName}".`);
+        return;
+      }
+
+      const saveBtn = document.getElementById('btn-pa-save');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+      }
+
+      try {
+        let groupId = editId;
+        const nowIso = new Date().toISOString();
+        if (groupId > 0) {
+          const existing = STATE.gruposPrecios.find((g) => Number(g.id) === groupId);
+          if (existing) {
+            existing.nombre = rawName;
+            existing.updatedAt = nowIso;
+          }
+        } else {
+          groupId =
+            (STATE.gruposPrecios || []).reduce((mx, g) => Math.max(mx, Number(g.id) || 0), 0) + 1;
+          STATE.gruposPrecios.push({ id: groupId, nombre: rawName, updatedAt: nowIso });
+        }
+        rebuildPriceGroupsMap();
+
+        const selectedSet = PRECIOS_AGRUPADOS_UI.selectedArtIds;
+        const changedArts = new Map();
+        const selectedArts = [];
+
+        (STATE.articulos || []).forEach((a) => {
+          if (!a || a.bl) return;
+          const aid = Number(a.id);
+          const wasInGroup = Number(a.pg || 0) === groupId;
+          const isSelected = selectedSet.has(aid);
+          if (isSelected) {
+            selectedArts.push(a);
+            if (!wasInGroup) {
+              a.pg = groupId;
+              changedArts.set(aid, { art: a, priceChanged: false });
+            }
+          } else if (wasInGroup) {
+            a.pg = 0;
+            changedArts.set(aid, { art: a, priceChanged: false });
+          }
+        });
+
+        const shouldUnify = Boolean(document.getElementById('pa-unify-on-save')?.checked);
+        let unifiedCount = 0;
+        if (shouldUnify && selectedArts.length >= 2) {
+          let highestArt = selectedArts[0];
+          let highestMetric = getPriceGroupReferenceMetric(highestArt);
+          selectedArts.forEach((a) => {
+            const m = getPriceGroupReferenceMetric(a);
+            if (m > highestMetric || (Math.abs(m - highestMetric) <= 0.005 && round2(a.p1f || 0) > round2(highestArt?.p1f || 0))) {
+              highestMetric = m;
+              highestArt = a;
+            }
+          });
+          selectedArts.forEach((a) => {
+            if (Number(a.id) === Number(highestArt.id)) return;
+            if (applyReferencePriceToGroupedSibling(a, highestArt, { origenLabel: 'Precios Agrupados' })) {
+              unifiedCount++;
+              changedArts.set(Number(a.id), { art: a, priceChanged: true });
+            }
+          });
+        }
+
+        const patches = Array.from(changedArts.values()).map(({ art, priceChanged }) =>
+          buildArticlePatchForGroupSave(art, priceChanged)
+        );
+        await persistPriceGroupsToServer(patches, unifiedCount > 0);
+        if (unifiedCount > 0) {
+          saveLocalFacturaProveedorArticleOverrides(
+            Array.from(changedArts.values())
+              .filter((x) => x.priceChanged)
+              .map((x) => x.art)
+          );
+          saveLocalFidelizacionStore();
+        }
+        populatePriceGroupDropdown();
+        renderPriceGroupsSection();
+        applyCatalogFilters(STATE.currentPage);
+        closeGrpDlg();
+        if (typeof showToast === 'function') {
+          const extra = unifiedCount > 0 ? ` · ${unifiedCount} precios unificados y enviados a Góndola` : '';
+          showToast(`Grupo "${rawName}" guardado (${selectedArts.length} artículos${extra}).`, 'success');
+        }
+      } catch (err) {
+        showBrandAlertDialog(`Error al guardar el grupo: ${err?.message || 'Error de conexión'}`);
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Guardar Grupo';
+        }
+      }
+    });
+
+    // Modal Sugerencias
+    const closeSugDlg = () => {
+      const d = document.getElementById('price-group-suggest-dialog');
+      if (d && d.open) d.close();
+    };
+    document.getElementById('btn-close-pa-suggest')?.addEventListener('click', closeSugDlg);
+    document.getElementById('btn-pa-suggest-cancel')?.addEventListener('click', closeSugDlg);
+    document.getElementById('pa-suggest-search')?.addEventListener('input', renderPriceGroupSuggestionsList);
+
+    document.getElementById('pa-suggest-list')?.addEventListener('change', (e) => {
+      const grpChk = e.target.closest('.pa-sug-grp-chk');
+      if (grpChk) {
+        const idx = Number(grpChk.getAttribute('data-sug-idx'));
+        if (PRECIOS_AGRUPADOS_UI.suggestCandidates[idx]) {
+          PRECIOS_AGRUPADOS_UI.suggestCandidates[idx].checked = grpChk.checked;
+          renderPriceGroupSuggestionsList();
+        }
+        return;
+      }
+      const artChk = e.target.closest('.pa-sug-art-chk');
+      if (artChk) {
+        const idx = Number(artChk.getAttribute('data-sug-idx'));
+        const aid = Number(artChk.getAttribute('data-art-id'));
+        const cand = PRECIOS_AGRUPADOS_UI.suggestCandidates[idx];
+        if (cand && aid) {
+          if (artChk.checked) cand.selectedIds.add(aid);
+          else cand.selectedIds.delete(aid);
+          if (cand.selectedIds.size < 2) cand.checked = false;
+          renderPriceGroupSuggestionsList();
+        }
+      }
+    });
+
+    document.getElementById('pa-suggest-list')?.addEventListener('input', (e) => {
+      const nameInp = e.target.closest('.pa-sug-grp-name');
+      if (!nameInp) return;
+      const idx = Number(nameInp.getAttribute('data-sug-idx'));
+      if (PRECIOS_AGRUPADOS_UI.suggestCandidates[idx]) {
+        PRECIOS_AGRUPADOS_UI.suggestCandidates[idx].name = String(nameInp.value || '').trim().toUpperCase();
+      }
+    });
+
+    document.getElementById('btn-pa-suggest-apply')?.addEventListener('click', async () => {
+      const chosen = (PRECIOS_AGRUPADOS_UI.suggestCandidates || []).filter(
+        (c) => c.checked && c.selectedIds.size >= 2 && String(c.name || '').trim()
+      );
+      if (chosen.length === 0) {
+        showBrandAlertDialog('Seleccioná al menos un grupo sugerido con 2 o más artículos.');
+        return;
+      }
+      const applyBtn = document.getElementById('btn-pa-suggest-apply');
+      if (applyBtn) {
+        applyBtn.disabled = true;
+        applyBtn.textContent = 'Creando...';
+      }
+      try {
+        const shouldUnify = Boolean(document.getElementById('pa-suggest-unify')?.checked);
+        let nextId = (STATE.gruposPrecios || []).reduce((mx, g) => Math.max(mx, Number(g.id) || 0), 0) + 1;
+        const nowIso = new Date().toISOString();
+        const patches = [];
+        const priceSyncedArts = [];
+
+        chosen.forEach((cand) => {
+          const gid = nextId++;
+          const gName = String(cand.name || '').trim().toUpperCase();
+          STATE.gruposPrecios.push({ id: gid, nombre: gName, updatedAt: nowIso });
+          STATE.gruposPreciosMap.set(gid, { id: gid, nombre: gName, updatedAt: nowIso });
+
+          const members = cand.articles.filter((a) => cand.selectedIds.has(Number(a.id)));
+          let highestArt = members[0];
+          let highestMetric = getPriceGroupReferenceMetric(highestArt);
+          members.forEach((a) => {
+            a.pg = gid;
+            const m = getPriceGroupReferenceMetric(a);
+            if (m > highestMetric || (Math.abs(m - highestMetric) <= 0.005 && round2(a.p1f || 0) > round2(highestArt?.p1f || 0))) {
+              highestMetric = m;
+              highestArt = a;
+            }
+          });
+          members.forEach((a) => {
+            let priceChanged = false;
+            if (shouldUnify && Number(a.id) !== Number(highestArt.id)) {
+              if (applyReferencePriceToGroupedSibling(a, highestArt, { origenLabel: 'Precios Agrupados' })) {
+                priceChanged = true;
+                priceSyncedArts.push(a);
+              }
+            }
+            patches.push(buildArticlePatchForGroupSave(a, priceChanged));
+          });
+        });
+
+        rebuildPriceGroupsMap();
+        await persistPriceGroupsToServer(patches, priceSyncedArts.length > 0);
+        if (priceSyncedArts.length > 0) {
+          saveLocalFacturaProveedorArticleOverrides(priceSyncedArts);
+          saveLocalFidelizacionStore();
+        }
+        populatePriceGroupDropdown();
+        renderPriceGroupsSection(1);
+        applyCatalogFilters(STATE.currentPage);
+        closeSugDlg();
+        if (typeof showToast === 'function') {
+          const extra = priceSyncedArts.length > 0 ? ` · ${priceSyncedArts.length} precios unificados` : '';
+          showToast(`Se crearon ${chosen.length} grupos de precios (${patches.length} artículos${extra}).`, 'success');
+        }
+      } catch (err) {
+        showBrandAlertDialog(`No se pudieron crear los grupos: ${err?.message || 'Error de conexión'}`);
+      } finally {
+        if (applyBtn) {
+          applyBtn.disabled = false;
+          applyBtn.textContent = 'Crear Seleccionados';
+        }
+      }
+    });
+  }
+
+  renderPriceGroupsSection(1);
+};
 
 // ============================================================================
 // MÓDULO: ABM MARCA Y ABM RUBRO (ALTA, BAJA Y MODIFICACIÓN)
@@ -14945,6 +16102,7 @@ const SECTION_TOPBAR_META = {
   'sec-menu-articulos': { title: 'Artículos, Stock y Precios', back: 'sec-inicio' },
   'sec-articulos': { title: 'Listado de Artículos', back: 'sec-menu-articulos' },
   'sec-config-precios': { title: 'Configuraciones de Precios', back: 'sec-menu-articulos' },
+  'sec-precios-agrupados': { title: 'Precios Agrupados', back: 'sec-menu-articulos' },
   'sec-abm-marcas': { title: 'ABM Marca', back: 'sec-menu-articulos' },
   'sec-abm-rubros': { title: 'ABM Rubro', back: 'sec-menu-articulos' },
   'sec-menu-factura-proveedor': { title: 'Factura Proveedor PDF/JPG', back: 'sec-menu-proveedores' },
@@ -14960,6 +16118,7 @@ const SECTION_TOPBAR_META = {
   'sec-menu-ofertas': { title: 'Administración de Ofertas', back: 'sec-menu-articulos' },
   'sec-ofertas-abm': { title: 'Administración de Ofertas', back: 'sec-menu-ofertas' },
   'sec-ofertas-afinidad': { title: 'Grupos Afinidad', back: 'sec-menu-ofertas' },
+  'sec-ofertas-escala-monto': { title: 'Escala por Monto', back: 'sec-menu-ofertas' },
   'sec-menu-clientes': { title: 'Clientes y Cuentas Corrientes', back: 'sec-inicio' },
   'sec-clientes': { title: 'Padrón de Clientes', back: 'sec-menu-clientes' },
   'sec-cuentas-corrientes': { title: 'Cuentas Corrientes', back: 'sec-menu-clientes' },
@@ -15785,6 +16944,13 @@ function initApp() {
     if (targetId === 'sec-fondos-listado-retiros' && typeof window.initOrRefreshFondosListadoRetirosSection === 'function') {
       window.initOrRefreshFondosListadoRetirosSection();
     }
+    if (targetId === 'sec-precios-agrupados') {
+      loadCatalogDatabase().then(() => {
+        if (typeof window.initOrRefreshPreciosAgrupadosSection === 'function') {
+          window.initOrRefreshPreciosAgrupadosSection();
+        }
+      });
+    }
     if (targetId === 'sec-cuentas-bancarias' && typeof window.initOrRefreshCuentasBancariasSection === 'function') {
       window.initOrRefreshCuentasBancariasSection();
     }
@@ -15821,7 +16987,8 @@ function initApp() {
       targetId === 'sec-precios-gondola' ||
       targetId === 'sec-menu-ofertas' ||
       targetId === 'sec-ofertas-abm' ||
-      targetId === 'sec-ofertas-afinidad'
+      targetId === 'sec-ofertas-afinidad' ||
+      targetId === 'sec-ofertas-escala-monto'
     ) {
       loadCatalogDatabase().then(() => {
         if (targetId === 'sec-abm-marcas') {
@@ -15851,7 +17018,7 @@ function initApp() {
         } else if (targetId === 'sec-precios-gondola' && typeof window.initOrRefreshPreciosGondolaSection === 'function') {
           window.initOrRefreshPreciosGondolaSection();
         } else if (
-          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm' || targetId === 'sec-ofertas-afinidad') &&
+          (targetId === 'sec-menu-ofertas' || targetId === 'sec-ofertas-abm' || targetId === 'sec-ofertas-afinidad' || targetId === 'sec-ofertas-escala-monto') &&
           typeof window.initOrRefreshOfertasModule === 'function'
         ) {
           window.initOrRefreshOfertasModule(targetId);
@@ -16775,7 +17942,7 @@ function initApp() {
 
     if (calc) {
       subTotal = calc.subTotal;
-      dtoImp = round2(calc.dtoImpGlobal - calc.afinidadDescuentoImp);
+      dtoImp = round2(calc.dtoImpGlobal + (Number(calc.escalaAjusteImp) || 0) - calc.afinidadDescuentoImp);
       totalGravado = calc.totalGravado;
       totalIva = calc.totalIva;
       totalExento = calc.totalExento;
@@ -16835,6 +18002,13 @@ function initApp() {
     const statusVendedor = document.getElementById('fact-status-vendedor');
     if (statusItems) {
       let itemsTxt = `Items: ${STATE.factItems.length}`;
+      if (calc && calc.escalaApplied && calc.escalaTramo) {
+        const pctEsc = Number(calc.escalaPct) || 0;
+        const adjEsc = Number(calc.escalaAjusteImp) || 0;
+        const pctLabel = pctEsc > 0 ? `+${pctEsc}%` : `${pctEsc}%`;
+        const adjLabel = adjEsc > 0 ? `+$ ${formatArs(adjEsc)}` : adjEsc < 0 ? `-$ ${formatArs(Math.abs(adjEsc))}` : '$ 0,00';
+        itemsTxt += ` · ${calc.escalaTramo.etiqueta || 'Escala'} (${pctLabel}: ${adjLabel})`;
+      }
       if (calc && calc.afinidadGroup) {
         if (calc.afinidadApplied && calc.afinidadDescuentoImp > 0) {
           itemsTxt += ` · 👥 ${calc.afinidadGroup.nombre} (-${calc.afinidadPct}%: -$ ${formatArs(calc.afinidadDescuentoImp)}${calc.afinidadExcluidosOferta > 0 ? `, ${calc.afinidadExcluidosOferta} oferta excl.` : ''})`;
@@ -33347,6 +34521,12 @@ function initApp() {
       action: () => switchSection('sec-ofertas-afinidad')
     },
     {
+      title: 'Escala por Monto de Compra (Recargos y Descuentos por Tramo)',
+      category: 'Artículos, Stock y Precios',
+      keywords: 'escala por monto compra tramos mayorista recargo descuento rubros ofertas politica precios',
+      action: () => switchSection('sec-ofertas-escala-monto')
+    },
+    {
       title: 'Pedidos a Proveedores (Órdenes de Compra y Stock Mínimo)',
       category: 'Proveedores y Ventas',
       keywords: 'pedidos a proveedores orden de compra reposicion faltantes bajo stock minimo sugerido perfumes proveedor',
@@ -35047,6 +36227,7 @@ function initApp() {
       cfn: round2(inpCostoFinal.value),
       cp: activeSaveCfg ? Number(activeSaveCfg.id) : 0,
       ucp: activeSaveCfg ? 1 : 0,
+      pg: Math.max(0, Number(document.getElementById('art-price-group')?.value || 0)),
       m1: activeSaveCfg ? round2(activeSaveCfg.margenMinorista ?? 0) : round2(inpMargenMin.value),
       m2: activeSaveCfg ? round2(activeSaveCfg.margenMayorista ?? 0) : round2(inpMargenMay.value),
       p1n: round2(inpMinNeto.value),
@@ -35189,6 +36370,53 @@ function initApp() {
       STATE.articulos[idx] = newArtObj;
     } else {
       STATE.articulos.unshift(newArtObj);
+    }
+
+    const articlePriceChangedForGroup =
+      Number(newArtObj.pg || 0) > 0 &&
+      (!prevArt
+        ? round2(newArtObj.cn || 0) > 0 || round2(newArtObj.p1f || 0) > 0
+        : Math.abs(round2(newArtObj.cn || 0) - round2(prevArt.cn || 0)) >= 0.01 ||
+          Math.abs(round2(newArtObj.cfn || 0) - round2(prevArt.cfn || 0)) >= 0.01 ||
+          Math.abs(round2(newArtObj.p1f || 0) - round2(prevArt.p1f || 0)) >= 0.01 ||
+          Math.abs(round2(newArtObj.p2f || 0) - round2(prevArt.p2f || 0)) >= 0.01);
+
+    if (articlePriceChangedForGroup && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
+      const { syncedSiblings, touchedGroupNames } = propagatePriceGroupsForUpdatedArticles([newArtObj], {
+        origenLabel: prevArt ? 'Ficha Artículo' : 'Alta de Artículo'
+      });
+      if (syncedSiblings.length > 0) {
+        saveLocalFacturaProveedorArticleOverrides(syncedSiblings);
+        saveLocalGondolaQueue();
+        fetch('api/catalog.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'bulk_update_from_invoice',
+            onlyStock: false,
+            articles: syncedSiblings.map((s) => ({
+              id: Number(s.id),
+              cn: round2(s.cn),
+              cfn: round2(s.cfn),
+              m1: round2(s.m1),
+              m2: round2(s.m2),
+              p1n: round2(s.p1n),
+              p1f: round2(s.p1f),
+              p2n: round2(s.p2n),
+              p2f: round2(s.p2f),
+              pfid: Math.max(1, Math.round(Number(s.pfid || 1))),
+              fup: s.fup || ''
+            }))
+          })
+        }).catch(() => {});
+        syncGondolaQueueToServer().catch(() => {});
+        if (typeof showToast === 'function') {
+          showToast(
+            `Precio agrupado sincronizado: ${touchedGroupNames.join(', ')} (enviados a Góndola).`,
+            'success'
+          );
+        }
+      }
     }
 
     saveLocalFidelizacionStore();
@@ -54075,6 +55303,21 @@ function initApp() {
       }
     });
 
+    // Propagar costos/precios a integrantes de Precios Agrupados (si en la factura vienen 2+ del mismo grupo, prevalece el costo más alto)
+    if (priceUpdatedArtIds.size > 0 && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
+      const fpPriceSources = updatedArticlesPayload.filter((a) => priceUpdatedArtIds.has(Number(a.id)));
+      const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fpPriceSources, {
+        origenLabel: `Factura Proveedor (${provObj.nombre})`,
+        snapshotFn: snapshotFpArtOnce
+      });
+      syncedSiblings.forEach((sib) => {
+        priceUpdatedArtIds.add(Number(sib.id));
+        if (!updatedArticlesPayload.includes(sib)) {
+          updatedArticlesPayload.push(sib);
+        }
+      });
+    }
+
     const tipoComp = document.getElementById('fp-tipo-comprobante')?.value || 'FACTURA A';
     const currentModoIva = getSelectedFpModoIva();
     const nroComp = document.getElementById('fp-nro-comprobante')?.value.trim() || 'S/N';
@@ -54658,6 +55901,20 @@ function initApp() {
           }
         }
       });
+
+      if (priceUpdatedArtIds.size > 0 && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
+        const fpPartialPriceSources = updatedArticlesPayload.filter((a) => priceUpdatedArtIds.has(Number(a.id)));
+        const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fpPartialPriceSources, {
+          origenLabel: `Factura Proveedor Parcial (${provNombre})`,
+          snapshotFn: snapArt
+        });
+        syncedSiblings.forEach((sib) => {
+          priceUpdatedArtIds.add(Number(sib.id));
+          if (!updatedArticlesPayload.includes(sib)) {
+            updatedArticlesPayload.push(sib);
+          }
+        });
+      }
 
       const serverFpArticles = updatedArticlesPayload.map((art) => {
         const aid = Number(art.id);
@@ -63186,12 +64443,19 @@ function initApp() {
     }
   };
 
-  const AFINIDAD_STORAGE_KEY = `cn_erp_afinidad_store_v1_${window.location.host || 'default'}`;
+  const AFINIDAD_STORAGE_KEY = `cn_erp_afinidad_store_v1_${window.location.host || 'default'}_${window.location.pathname.split('/')[1] || 'base'}`;
+  const ESCALA_MONTO_STORAGE_KEY = `cn_erp_escala_monto_v1_${window.location.host || 'default'}_${window.location.pathname.split('/')[1] || 'base'}`;
 
   const OF_STATE = {
     loaded: false,
     ofertas: [],
     gruposAfinidad: [],
+    escalaMonto: {
+      activa: false,
+      nombre: 'Escala por Monto de Compra',
+      rubrosExcluidosDescuento: [],
+      tramos: []
+    },
     activeSubmoduleTipo: 'a_por_b',
     editingOfertaId: null,
     editingAfinidadId: null,
@@ -63227,6 +64491,15 @@ function initApp() {
         }
       }
     } catch {}
+    try {
+      const rawEsc = localStorage.getItem(ESCALA_MONTO_STORAGE_KEY);
+      if (rawEsc) {
+        const parsedEsc = JSON.parse(rawEsc);
+        if (parsedEsc && typeof parsedEsc === 'object') {
+          OF_STATE.escalaMonto = parsedEsc;
+        }
+      }
+    } catch {}
   }
 
   function saveLocalOfertasCache() {
@@ -63235,6 +64508,9 @@ function initApp() {
     } catch {}
     try {
       localStorage.setItem(AFINIDAD_STORAGE_KEY, JSON.stringify(OF_STATE.gruposAfinidad || []));
+    } catch {}
+    try {
+      localStorage.setItem(ESCALA_MONTO_STORAGE_KEY, JSON.stringify(OF_STATE.escalaMonto || {}));
     } catch {}
   }
 
@@ -63250,6 +64526,9 @@ function initApp() {
           }
           if (Array.isArray(json.gruposAfinidad)) {
             OF_STATE.gruposAfinidad = json.gruposAfinidad;
+          }
+          if (json.escalaMonto && typeof json.escalaMonto === 'object') {
+            OF_STATE.escalaMonto = json.escalaMonto;
           }
           saveLocalOfertasCache();
         }
@@ -64538,6 +65817,23 @@ function initApp() {
     return (OF_STATE.gruposAfinidad || []).some((g) => g && g.activa !== false);
   };
 
+  function matchEscalaMontoTramo(subtotal, tramos) {
+    if (!Array.isArray(tramos) || tramos.length === 0) return null;
+    const sorted = [...tramos].sort((a, b) => (Number(a.montoDesde) || 0) - (Number(b.montoDesde) || 0));
+    const amt = round2(Math.max(0, Number(subtotal) || 0));
+    for (const t of sorted) {
+      const desde = Number(t.montoDesde) || 0;
+      const hasHasta = t.montoHasta !== null && t.montoHasta !== undefined && String(t.montoHasta).trim() !== '' && Number(t.montoHasta) > 0;
+      const hasta = hasHasta ? Number(t.montoHasta) : Infinity;
+      if (amt >= desde && amt <= hasta) return t;
+    }
+    let fallbackTramo = sorted[0];
+    for (const t of sorted) {
+      if (amt >= (Number(t.montoDesde) || 0)) fallbackTramo = t;
+    }
+    return fallbackTramo;
+  }
+
   window.computePosTotalsWithAffinity = function computePosTotalsWithAffinity(payMethodOverride = null, combElecOverride = null) {
     let subTotal = 0;
     STATE.factItems.forEach((item) => {
@@ -64549,6 +65845,25 @@ function initApp() {
     const dtoPje = parseFloat(document.getElementById('fact-dto-pje')?.value || '0') || 0;
     const factorGlobal = 1 + dtoPje / 100;
     const dtoImpGlobal = round2(subTotal * (dtoPje / 100));
+
+    const escalaCfg = OF_STATE.escalaMonto;
+    const escalaEnabled = Boolean(
+      escalaCfg &&
+      escalaCfg.activa &&
+      Array.isArray(escalaCfg.tramos) &&
+      escalaCfg.tramos.length > 0 &&
+      STATE.factItems.length > 0 &&
+      subTotal > 0
+    );
+    const escalaBaseTotal = round2(subTotal + dtoImpGlobal);
+    const escalaTramo = escalaEnabled ? matchEscalaMontoTramo(escalaBaseTotal, escalaCfg.tramos) : null;
+    const escalaApplied = Boolean(escalaEnabled && escalaTramo);
+    const escalaPct = escalaApplied ? round2(Number(escalaTramo.porcentaje) || 0) : 0;
+    const escalaSoloElegibles = Boolean(escalaTramo?.soloElegibles);
+    const escalaExcluidosSet = new Set(
+      (Array.isArray(escalaCfg?.rubrosExcluidosDescuento) ? escalaCfg.rubrosExcluidosDescuento : []).map(Number)
+    );
+    let escalaAjusteImp = 0;
 
     const afinidadGroup = window.getSelectedGrupoAfinidad();
     const evalRes = afinidadGroup
@@ -64569,18 +65884,31 @@ function initApp() {
       const lineAfterItemDesc = round2(lineGross * (1 - (Number(item.descPct) || 0) / 100));
       const lineAfterGlobal = lineAfterItemDesc * factorGlobal;
 
+      let lineEscalaAdj = 0;
+      if (escalaApplied && escalaPct !== 0) {
+        const matchedArt = item.artId ? STATE.articulos.find((a) => Number(a.id) === Number(item.artId)) : null;
+        const artRubroId = Number(matchedArt?.r || 0);
+        const itemEligible = !escalaSoloElegibles || (artRubroId <= 0 || !escalaExcluidosSet.has(artRubroId));
+        if (itemEligible) {
+          lineEscalaAdj = round2(lineAfterGlobal * (escalaPct / 100));
+          escalaAjusteImp = round2(escalaAjusteImp + lineEscalaAdj);
+        }
+      }
+
+      const lineAfterEscala = Math.max(0, lineAfterGlobal + lineEscalaAdj);
+
       let lineAffDesc = 0;
       if (afinidadApplied && afinidadPct > 0) {
         if (window.isPosItemExcludedFromAfinidad(item)) {
           afinidadExcluidosOferta += 1;
         } else {
-          afinidadBaseElegible = round2(afinidadBaseElegible + lineAfterGlobal);
-          lineAffDesc = round2(lineAfterGlobal * (afinidadPct / 100));
+          afinidadBaseElegible = round2(afinidadBaseElegible + lineAfterEscala);
+          lineAffDesc = round2(lineAfterEscala * (afinidadPct / 100));
           afinidadDescuentoImp = round2(afinidadDescuentoImp + lineAffDesc);
         }
       }
 
-      const lineFinal = Math.max(0, lineAfterGlobal - lineAffDesc);
+      const lineFinal = Math.max(0, lineAfterEscala - lineAffDesc);
       const ivaRate = Number(item.ivaPct ?? 21);
       if (ivaRate > 0) {
         const neto = lineFinal / (1 + ivaRate / 100);
@@ -64592,7 +65920,7 @@ function initApp() {
       }
     });
 
-    const totalComprobante = Math.max(0, round2(subTotal + dtoImpGlobal - afinidadDescuentoImp));
+    const totalComprobante = Math.max(0, round2(subTotal + dtoImpGlobal + escalaAjusteImp - afinidadDescuentoImp));
     totalGravado = round2(totalGravado);
     totalIva = round2(totalIva);
     totalExento = round2(totalExento);
@@ -64608,6 +65936,10 @@ function initApp() {
       subTotal,
       dtoPje,
       dtoImpGlobal,
+      escalaApplied,
+      escalaTramo,
+      escalaPct,
+      escalaAjusteImp,
       afinidadGroup,
       afinidadApplied,
       afinidadReason: evalRes.reason || '',
@@ -64968,6 +66300,182 @@ function initApp() {
     }
   });
 
+  function setEscalaMontoAlert(msg, isError = true) {
+    const el = document.getElementById('escala-monto-alert');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)';
+    el.style.color = isError ? '#b91c1c' : '#065f46';
+    el.style.borderColor = isError ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)';
+  }
+
+  function appendEscalaMontoTramoRow(tramo = null) {
+    const tbody = document.getElementById('escala-monto-tramos-tbody');
+    if (!tbody) return;
+    const t = tramo || {
+      id: `tramo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      etiqueta: '',
+      montoDesde: 0,
+      montoHasta: null,
+      porcentaje: 0,
+      soloElegibles: false
+    };
+    const tr = document.createElement('tr');
+    tr.dataset.tramoId = String(t.id || '');
+    const desdeTxt = Number(t.montoDesde) > 0 ? formatPeMoneyValue(t.montoDesde) : '0';
+    const hastaTxt =
+      t.montoHasta !== null && t.montoHasta !== undefined && Number(t.montoHasta) > 0
+        ? formatPeMoneyValue(t.montoHasta)
+        : '';
+    const pctVal = Number.isFinite(Number(t.porcentaje)) ? Number(t.porcentaje) : 0;
+
+    tr.innerHTML = `
+      <td><input type="text" class="form-input escala-inp-etiqueta" value="${escapeHtml(t.etiqueta || '')}" placeholder="Ej: Compra menor a $ 900.000"></td>
+      <td><input type="text" inputmode="decimal" autocomplete="off" class="form-input escala-inp-desde" value="${escapeHtml(desdeTxt)}" style="text-align:right;" placeholder="0"></td>
+      <td><input type="text" inputmode="decimal" autocomplete="off" class="form-input escala-inp-hasta" value="${escapeHtml(hastaTxt)}" style="text-align:right;" placeholder="Sin límite"></td>
+      <td><input type="number" step="0.01" min="-99" max="200" class="form-input escala-inp-pct" value="${pctVal}" style="text-align:right;" placeholder="+4 / 0 / -4"></td>
+      <td style="text-align:center;"><input type="checkbox" class="escala-inp-solo" ${t.soloElegibles ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;"></td>
+      <td style="text-align:right;"><button type="button" class="btn-secondary btn-sm escala-btn-del" style="width:auto; min-width:38px; height:36px; color:#b91c1c;" aria-label="Quitar tramo">✕</button></td>
+    `;
+    const desdeInp = tr.querySelector('.escala-inp-desde');
+    const hastaInp = tr.querySelector('.escala-inp-hasta');
+    desdeInp?.addEventListener('input', () => formatPeMoneyLiveInput(desdeInp));
+    hastaInp?.addEventListener('input', () => {
+      if (String(hastaInp.value || '').trim() === '') return;
+      formatPeMoneyLiveInput(hastaInp);
+    });
+    tr.querySelector('.escala-btn-del')?.addEventListener('click', () => tr.remove());
+    tbody.appendChild(tr);
+  }
+
+  function renderEscalaMontoSection() {
+    setEscalaMontoAlert('');
+    const cfg = OF_STATE.escalaMonto || {
+      activa: false,
+      nombre: 'Escala por Monto de Compra',
+      rubrosExcluidosDescuento: [],
+      tramos: []
+    };
+    const nomInp = document.getElementById('escala-monto-nombre');
+    const actInp = document.getElementById('escala-monto-activa');
+    if (nomInp) nomInp.value = String(cfg.nombre || 'Escala por Monto de Compra');
+    if (actInp) actInp.checked = Boolean(cfg.activa);
+
+    const tbody = document.getElementById('escala-monto-tramos-tbody');
+    if (tbody) {
+      tbody.textContent = '';
+      const tramos = Array.isArray(cfg.tramos) ? cfg.tramos : [];
+      if (tramos.length > 0) {
+        tramos.forEach((t) => appendEscalaMontoTramoRow(t));
+      } else {
+        appendEscalaMontoTramoRow({ id: 'tramo_1', etiqueta: 'Compra menor a $ 900.000', montoDesde: 0, montoHasta: 899999.99, porcentaje: 4, soloElegibles: false });
+        appendEscalaMontoTramoRow({ id: 'tramo_2', etiqueta: 'Compra de $ 900.000 a $ 1.400.000', montoDesde: 900000, montoHasta: 1400000, porcentaje: 0, soloElegibles: false });
+        appendEscalaMontoTramoRow({ id: 'tramo_3', etiqueta: 'Compra mayor a $ 1.400.000', montoDesde: 1400000.01, montoHasta: null, porcentaje: -4, soloElegibles: true });
+      }
+    }
+
+    const rubGrid = document.getElementById('escala-monto-rubros-grid');
+    if (rubGrid) {
+      rubGrid.textContent = '';
+      const exclSet = new Set((Array.isArray(cfg.rubrosExcluidosDescuento) ? cfg.rubrosExcluidosDescuento : []).map(Number));
+      const rubros = [...(STATE.rubros || [])].sort((a, b) => String(a.nombre || a.n || '').localeCompare(String(b.nombre || b.n || ''), 'es'));
+      rubros.forEach((r) => {
+        const lbl = document.createElement('label');
+        lbl.className = 'checkbox-pill';
+        lbl.style.margin = '0';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.name = 'escala_rubro_excl';
+        chk.value = String(r.id);
+        chk.checked = exclSet.has(Number(r.id));
+        const sp = document.createElement('span');
+        sp.textContent = String(r.nombre || r.n || `Rubro #${r.id}`);
+        lbl.appendChild(chk);
+        lbl.appendChild(sp);
+        rubGrid.appendChild(lbl);
+      });
+    }
+  }
+
+  async function saveEscalaMontoFromUi() {
+    setEscalaMontoAlert('');
+    const nombre = String(document.getElementById('escala-monto-nombre')?.value || 'Escala por Monto de Compra').trim() || 'Escala por Monto de Compra';
+    const activa = Boolean(document.getElementById('escala-monto-activa')?.checked);
+    const rows = Array.from(document.querySelectorAll('#escala-monto-tramos-tbody tr'));
+    if (rows.length === 0) {
+      setEscalaMontoAlert('Agregá al menos un tramo para guardar la escala.');
+      return;
+    }
+    const tramos = rows.map((tr, idx) => {
+      const etiqueta = String(tr.querySelector('.escala-inp-etiqueta')?.value || '').trim();
+      const montoDesde = parsePeMoney(tr.querySelector('.escala-inp-desde')?.value || '0');
+      const rawHasta = String(tr.querySelector('.escala-inp-hasta')?.value || '').trim();
+      const montoHasta = rawHasta ? parsePeMoney(rawHasta) : null;
+      const pctRaw = Number(String(tr.querySelector('.escala-inp-pct')?.value || '0').replace(',', '.'));
+      const porcentaje = Number.isFinite(pctRaw) ? round2(pctRaw) : 0;
+      const soloElegibles = Boolean(tr.querySelector('.escala-inp-solo')?.checked);
+      return {
+        id: tr.dataset.tramoId || `tramo_${idx + 1}`,
+        etiqueta: etiqueta || `Tramo ${idx + 1}`,
+        montoDesde,
+        montoHasta: montoHasta && montoHasta > 0 ? montoHasta : null,
+        porcentaje,
+        soloElegibles
+      };
+    });
+    const rubrosExcluidosDescuento = Array.from(document.querySelectorAll('input[name="escala_rubro_excl"]:checked'))
+      .map((c) => Number(c.value))
+      .filter((n) => Number.isInteger(n) && n > 0);
+
+    const saveBtn = document.getElementById('btn-escala-save');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const res = await fetch('api/ofertas.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_escala_monto',
+          escalaMonto: {
+            activa,
+            nombre,
+            tramos,
+            rubrosExcluidosDescuento
+          },
+          usuario: STATE.currentUser?.username || 'sistema'
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json || !json.ok) {
+        setEscalaMontoAlert(json?.message || 'No se pudo guardar la Escala por Monto.');
+        return;
+      }
+      OF_STATE.escalaMonto = json.escalaMonto;
+      saveLocalOfertasCache();
+      renderEscalaMontoSection();
+      setEscalaMontoAlert('Escala por Monto guardada correctamente.', false);
+      if (typeof updateInvoiceTotalsDOM === 'function') updateInvoiceTotalsDOM();
+    } catch {
+      setEscalaMontoAlert('Error de conexión al guardar la Escala por Monto.');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-escala-add-tramo')?.addEventListener('click', () => appendEscalaMontoTramoRow(null));
+  document.getElementById('btn-escala-save')?.addEventListener('click', saveEscalaMontoFromUi);
+  document.getElementById('btn-escala-rubros-ninguno')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="escala_rubro_excl"]').forEach((c) => { c.checked = false; });
+  });
+  document.getElementById('btn-escala-rubros-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="escala_rubro_excl"]').forEach((c) => { c.checked = true; });
+  });
+
   window.initOrRefreshOfertasModule = async function initOrRefreshOfertasModule(targetId) {
     await loadOfertasFromServer();
     updateOfertasMenuKpis();
@@ -64976,6 +66484,8 @@ function initApp() {
       renderOfertasAbmTable();
     } else if (targetId === 'sec-ofertas-afinidad') {
       renderGruposAfinidadTable();
+    } else if (targetId === 'sec-ofertas-escala-monto') {
+      renderEscalaMontoSection();
     }
   };
 
@@ -83167,6 +84677,29 @@ function initApp() {
         }
       });
 
+      // Propagar costos/precios a Precios Agrupados en Factura Carga Rápida (prevalece costo más alto si entran varios del mismo grupo)
+      if (!isSoloStock && anyPriceUpdated && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
+        const fcrPriceSources = updatedArticlesFull.filter((a) =>
+          serverArticlesPayload.some((p) => Number(p.id) === Number(a.id) && p.cn !== undefined)
+        );
+        const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fcrPriceSources, {
+          origenLabel: isPartialSave ? `Carga Rápida Parcial (${selProv.nombre})` : `Carga Rápida (${selProv.nombre})`,
+          snapshotFn: snapshotArtOnce
+        });
+        syncedSiblings.forEach((sib) => {
+          if (!updatedArticlesFull.some((u) => Number(u.id) === Number(sib.id))) {
+            updatedArticlesFull.push(sib);
+          }
+          const exIdx = serverArticlesPayload.findIndex((p) => Number(p.id) === Number(sib.id));
+          if (exIdx >= 0) {
+            const keepAddStock = Number(serverArticlesPayload[exIdx].addStock || 0);
+            serverArticlesPayload[exIdx] = { ...sib, addStock: keepAddStock };
+          } else {
+            serverArticlesPayload.push({ ...sib, addStock: 0 });
+          }
+        });
+      }
+
       // Si se quitó de la lista un artículo que ya tenía ingreso previo en esta factura (edición o guardado parcial), revertir su stock anterior
       if (prevAppliedMap.size > 0) {
         prevAppliedMap.forEach((removedPrevQty, removedArtId) => {
@@ -94307,6 +95840,7 @@ window.__ERP_AM_BRIDGE__ = {
   showBrandConfirmDialog: (msg, opts) => showBrandConfirmDialog(msg, opts),
   showToast: (msg, type) => (typeof showToast === 'function' ? showToast(msg, type) : undefined),
   openArticleModal: (art, opts) => openArticleModal(art, opts),
-  normalizeGondolaQueueMap: (q) => normalizeGondolaQueueMap(q)
+  normalizeGondolaQueueMap: (q) => normalizeGondolaQueueMap(q),
+  propagatePriceGroupsForUpdatedArticles: (arts, opts) => propagatePriceGroupsForUpdatedArticles(arts, opts)
 };
 
