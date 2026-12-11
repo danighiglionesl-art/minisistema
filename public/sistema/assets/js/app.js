@@ -15477,6 +15477,28 @@ function initApp() {
     }
 
     updateTopbarModuleState(targetId);
+    if (targetId === 'sec-articulos' && prevSecId !== 'sec-articulos') {
+      const fQ = document.getElementById('filter-q');
+      const fRubro = document.getElementById('filter-rubro');
+      const fProv = document.getElementById('filter-proveedor');
+      const fMarca = document.getElementById('filter-marca');
+      const fCfg = document.getElementById('filter-config');
+      const fEstado = document.getElementById('filter-estado');
+      const btnClear = document.getElementById('btn-clear-search');
+      if (fQ) fQ.value = '';
+      if (btnClear) btnClear.hidden = true;
+      if (fRubro) fRubro.value = '';
+      if (fProv) fProv.value = '';
+      if (fMarca) fMarca.value = '';
+      if (fCfg) fCfg.value = '';
+      if (fEstado) fEstado.value = 'activos';
+      if (typeof syncCatalogProviderFilterByRubro === 'function') {
+        syncCatalogProviderFilterByRubro();
+      }
+      if (typeof applyCatalogFilters === 'function') {
+        applyCatalogFilters(1);
+      }
+    }
     if (isPosCajaOpen || targetId === 'sec-atajos' || targetId === 'sec-menu-facturacion') {
       if (typeof syncGlobalAtajosFromServer === 'function') {
         syncGlobalAtajosFromServer();
