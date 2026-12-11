@@ -47721,7 +47721,8 @@ function initApp() {
     editingHistoryId: null,
     supplierConfigs: {},
     drafts: [],
-    activeDraftId: null
+    activeDraftId: null,
+    partialAppliedStockMap: {}
   };
 
   function extractSupplierDocDigits(rawDoc) {
@@ -53469,11 +53470,19 @@ function initApp() {
       importeFactura > 0
         ? `\n• Importe a cargar en Cuenta Corriente: $ ${formatArs(importeFactura)}`
         : '';
+    const fpPriorPartialInfo = !FP_STATE.editingHistoryId
+      ? getFpDraftTotalPartialStock({ partialAppliedStockMap: FP_STATE.partialAppliedStockMap })
+      : { totalUnits: 0, artCount: 0 };
+    const fpPendingDeltaUnits = round2(totalUnitsConfirm - (fpPriorPartialInfo.totalUnits || 0));
+    const fpConfirmArtLine =
+      fpPriorPartialInfo.artCount > 0
+        ? `• Artículos de la factura: ${readyRows.length} (Total ${totalUnitsConfirm} u. · Ya sumado en parcial: +${fpPriorPartialInfo.totalUnits} u. · Pendiente ahora: ${fpPendingDeltaUnits >= 0 ? '+' : ''}${fpPendingDeltaUnits} u.)`
+        : `• Artículos a actualizar: ${readyRows.length} (+${totalUnitsConfirm} u.)`;
     const okConfirmFp = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Stock y Precios)?\n\n` +
         `• Proveedor: ${provObj.nombre}\n` +
         `• Comprobante: ${tipoCompConfirm} ${nroCompConfirm}\n` +
-        `• Artículos a actualizar: ${readyRows.length} (+${totalUnitsConfirm} u.)${ctaCteConfirmLine}`
+        `${fpConfirmArtLine}${ctaCteConfirmLine}`
     );
     if (!okConfirmFp) return;
 
@@ -53487,23 +53496,86 @@ function initApp() {
       ? FP_STATE.history.find((x) => String(x.id) === String(FP_STATE.editingHistoryId)) || null
       : null;
 
+    const currentModoIvaEarly = getSelectedFpModoIva();
     const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
     const updatedArticlesPayload = [];
+    const priceUpdatedArtIds = new Set();
     const stockDeltaByArtId = new Map();
+    const fpRollbackSnaps = [];
     let updatedPriceCount = 0;
     let keptPriceCount = 0;
     let loweredPriceCount = 0;
     let learnedCodesCount = 0;
     let totalUnitsAdded = 0;
 
+    const snapshotFpArtOnce = (art) => {
+      if (!art || fpRollbackSnaps.some((s) => s.art === art)) return;
+      fpRollbackSnaps.push({
+        art,
+        snap: {
+          sf: art.sf,
+          sc: art.sc,
+          cn: art.cn,
+          cfn: art.cfn,
+          p1n: art.p1n,
+          p1f: art.p1f,
+          p2n: art.p2n,
+          p2f: art.p2f,
+          iv: art.iv,
+          iva: art.iva,
+          m1: art.m1,
+          m2: art.m2,
+          pfid: art.pfid,
+          p: art.p,
+          cf: art.cf,
+          pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
+        }
+      });
+    };
+
     const addRelStockToArt = (targetArt, deltaUnits) => {
       const d = round2(Number(deltaUnits) || 0);
       if (!targetArt || d === 0) return;
+      snapshotFpArtOnce(targetArt);
       targetArt.sf = round2((Number(targetArt.sf) || 0) + d);
       targetArt.sc = round2(targetArt.sf - (Number(targetArt.si) || 0));
       const aid = Number(targetArt.id);
       stockDeltaByArtId.set(aid, round2((stockDeltaByArtId.get(aid) || 0) + d));
+      if (!updatedArticlesPayload.includes(targetArt)) {
+        updatedArticlesPayload.push(targetArt);
+      }
     };
+
+    // Cuando NO se está editando historial, calcular delta de stock contra lo ya impactado en Guardado Parcial
+    const prevPartialMapFp = !editingEntry
+      ? new Map(
+          Object.entries(FP_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+        )
+      : new Map();
+    const desiredQtyByArtIdFp = new Map();
+    if (!editingEntry) {
+      readyRows.forEach((row) => {
+        const aid = Number(row.matchedArtId) || 0;
+        const currQty = round2(Number(row.cantidad) || 0);
+        if (aid > 0) {
+          desiredQtyByArtIdFp.set(aid, round2((desiredQtyByArtIdFp.get(aid) || 0) + currQty));
+        }
+      });
+      const allArtIdsFp = new Set([...desiredQtyByArtIdFp.keys(), ...prevPartialMapFp.keys()]);
+      allArtIdsFp.forEach((aid) => {
+        const desired = round2(desiredQtyByArtIdFp.get(aid) || 0);
+        const already = round2(prevPartialMapFp.get(aid) || 0);
+        const delta = round2(desired - already);
+        if (delta !== 0) {
+          const targetArt = STATE.articulos.find((a) => Number(a.id) === aid);
+          if (targetArt) {
+            addRelStockToArt(targetArt, delta);
+          } else {
+            stockDeltaByArtId.set(aid, delta);
+          }
+        }
+      });
+    }
 
     readyRows.forEach((row) => {
       const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
@@ -53513,33 +53585,46 @@ function initApp() {
       const currQty = round2(Number(row.cantidad) || 0);
       totalUnitsAdded = round2(totalUnitsAdded + currQty);
 
-      if (editingEntry && Number(row.prevAppliedQty) > 0) {
-        if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
-          const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
-          if (oldArt) {
-            addRelStockToArt(oldArt, -Number(row.prevAppliedQty));
-            if (!updatedArticlesPayload.includes(oldArt)) {
-              updatedArticlesPayload.push(oldArt);
+      if (editingEntry) {
+        if (Number(row.prevAppliedQty) > 0) {
+          if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
+            const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
+            if (oldArt) {
+              addRelStockToArt(oldArt, -Number(row.prevAppliedQty));
+            }
+            addRelStockToArt(art, currQty);
+          } else {
+            const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
+            if (deltaQty !== 0) {
+              addRelStockToArt(art, deltaQty);
             }
           }
-          addRelStockToArt(art, currQty);
         } else {
-          const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
-          if (deltaQty !== 0) {
-            addRelStockToArt(art, deltaQty);
-          }
+          addRelStockToArt(art, currQty);
         }
-      } else {
-        addRelStockToArt(art, currQty);
       }
       row.prevAppliedQty = currQty;
       row.prevAppliedArtId = art.id;
 
-      // 2. Actualizar Precios según decisión del operador (tilde "Mantener precio Actual")
+      // 2. Actualizar Precios según decisión del operador (omitiendo los ya aplicados sin cambios en Guardado Parcial)
       const shouldKeepSystemPrice = row.priceDecision === 'mantener';
+      const currPriceSig = getFpRowPriceSignature(row, currentModoIvaEarly);
+      const alreadyAppliedSamePrice =
+        !editingEntry && Boolean(currPriceSig) && currPriceSig === String(row.partialAppliedPriceKey || '');
+      let rowModifiedArt = false;
+
       if (shouldKeepSystemPrice) {
         keptPriceCount++;
+      } else if (alreadyAppliedSamePrice) {
+        if (row.hasPriceAlert && row.priceDecision === 'bajar') {
+          loweredPriceCount++;
+        } else {
+          updatedPriceCount++;
+        }
       } else {
+        snapshotFpArtOnce(art);
+        rowModifiedArt = true;
+        priceUpdatedArtIds.add(Number(art.id));
         const oldPriceSnap = { p1f: art.p1f, p2f: art.p2f };
         if (row.hasPriceAlert && row.priceDecision === 'bajar') {
           loweredPriceCount++;
@@ -53568,27 +53653,33 @@ function initApp() {
 
       // 3. Si tenía código de proveedor nuevo y se vinculó manualmente por Código de Sistema, asociarlo (salvo que esté desvinculado o compartido entre distintos productos)
       if (row.codProveedor && row.saveCodProvLink !== false && !row.ambiguousCodProv && !row.unlinkedCodProv) {
-        if (!Array.isArray(art.pr)) art.pr = [];
         const cleanCf = row.codProveedor.trim();
-        const existingPr = art.pr.find((x) => Number(x.p) === Number(provObj.id));
-        if (existingPr) {
-          if (!existingPr.cf) {
-            existingPr.cf = cleanCf;
+        const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === Number(provObj.id)) : null;
+        const needsPrLink = !existingPrPre || !existingPrPre.cf || !art.cf || !art.p;
+        if (needsPrLink) {
+          snapshotFpArtOnce(art);
+          rowModifiedArt = true;
+          if (!Array.isArray(art.pr)) art.pr = [];
+          const existingPr = art.pr.find((x) => Number(x.p) === Number(provObj.id));
+          if (existingPr) {
+            if (!existingPr.cf) {
+              existingPr.cf = cleanCf;
+              learnedCodesCount++;
+            }
+          } else {
+            art.pr.push({ p: Number(provObj.id), cf: cleanCf });
             learnedCodesCount++;
           }
-        } else {
-          art.pr.push({ p: Number(provObj.id), cf: cleanCf });
-          learnedCodesCount++;
-        }
-        if (!art.cf) {
-          art.cf = cleanCf;
-        }
-        if (!art.p) {
-          art.p = Number(provObj.id);
+          if (!art.cf) {
+            art.cf = cleanCf;
+          }
+          if (!art.p) {
+            art.p = Number(provObj.id);
+          }
         }
       }
 
-      if (!updatedArticlesPayload.includes(art)) {
+      if (rowModifiedArt && !updatedArticlesPayload.includes(art)) {
         updatedArticlesPayload.push(art);
       }
     });
@@ -53602,63 +53693,59 @@ function initApp() {
 
     // Guardar configuración del proveedor (Neto de IVA o Precio Final) y artículos en localStorage + servidor
     saveFpSupplierConfig(provObj.id, currentModoIva, tipoComp);
-    saveLocalFacturaProveedorArticleOverrides(updatedArticlesPayload);
-    saveLocalFidelizacionStore();
-    saveLocalGondolaQueue();
+    if (updatedArticlesPayload.length > 0) {
+      saveLocalFacturaProveedorArticleOverrides(updatedArticlesPayload);
+    }
+    if (priceUpdatedArtIds.size > 0) {
+      saveLocalFidelizacionStore();
+      saveLocalGondolaQueue();
+    }
 
-    const serverFpArticles = updatedArticlesPayload.map((art) => ({
-      ...art,
-      addStock: round2(stockDeltaByArtId.get(Number(art.id)) || 0)
-    }));
-
-    const fpPayloadBody = JSON.stringify({
-      action: 'bulk_update_from_invoice',
-      articles: serverFpArticles,
-      supplierConfig: {
-        proveedorId: Number(provObj.id),
-        modoIva: currentModoIva,
-        tipoComprobante: tipoComp
+    const serverFpArticles = updatedArticlesPayload.map((art) => {
+      const aid = Number(art.id);
+      const delta = round2(stockDeltaByArtId.get(aid) || 0);
+      if (priceUpdatedArtIds.has(aid)) {
+        return { ...art, addStock: delta };
+      }
+      return {
+        id: aid,
+        addStock: delta,
+        pr: art.pr,
+        cf: art.cf,
+        p: art.p
+      };
+    });
+    // Incluir también eventuales reversiones de stock de artículos que no estaban en memoria
+    stockDeltaByArtId.forEach((delta, aid) => {
+      if (delta !== 0 && !serverFpArticles.some((x) => Number(x.id) === Number(aid))) {
+        serverFpArticles.push({ id: Number(aid), addStock: delta });
       }
     });
-    const postFpBulkOnce = () =>
-      fetch('api/catalog.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: fpPayloadBody
-      });
 
     let fpServerOk = false;
     let fpServerErrMsg = '';
-    try {
-      let resFp;
-      try {
-        resFp = await postFpBulkOnce();
-        if (resFp.status === 502 || resFp.status === 503 || resFp.status === 504) {
-          await new Promise((r) => setTimeout(r, 700));
-          resFp = await postFpBulkOnce();
+    if (serverFpArticles.length === 0) {
+      fpServerOk = true;
+    } else {
+      const fpBulkRes = await postFpBulkUpdateWithRetry({
+        action: 'bulk_update_from_invoice',
+        onlyStock: priceUpdatedArtIds.size === 0,
+        articles: serverFpArticles,
+        supplierConfig: {
+          proveedorId: Number(provObj.id),
+          modoIva: currentModoIva,
+          tipoComprobante: tipoComp
         }
-      } catch (_netErr1) {
-        await new Promise((r) => setTimeout(r, 700));
-        resFp = await postFpBulkOnce();
-      }
-      const jsonFp = await resFp.json().catch(() => null);
-      if (resFp.ok && jsonFp && jsonFp.ok === true) {
+      });
+      if (fpBulkRes.ok) {
         fpServerOk = true;
-        if (jsonFp.gondolaQueue) {
-          STATE.gondolaQueue = normalizeGondolaQueueMap(jsonFp.gondolaQueue);
-          saveLocalGondolaQueue();
-          updateGondolaMenuBadges();
-        }
       } else {
-        fpServerErrMsg =
-          (jsonFp && (jsonFp.message || jsonFp.error)) ||
-          `Error del servidor al guardar los artículos (HTTP ${resFp.status}).`;
+        fpServerErrMsg = fpBulkRes.message;
       }
-    } catch (netErr) {
-      fpServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
     }
 
     if (!fpServerOk) {
+      fpRollbackSnaps.forEach(({ art, snap }) => Object.assign(art, snap));
       if (applyBtn) {
         applyBtn.disabled = false;
         applyBtn.textContent = 'Confirmar e Impactar Stock y Precios';
@@ -53669,6 +53756,13 @@ function initApp() {
       );
       return;
     }
+
+    FP_STATE.partialAppliedStockMap = {};
+    FP_STATE.rows.forEach((r) => {
+      r.partialAppliedQty = 0;
+      r.partialAppliedArtId = null;
+      r.partialAppliedPriceKey = '';
+    });
 
     const linkedMovInfo = editingEntry ? findHistoryLinkedCtaCteMovement(editingEntry) : null;
 
@@ -53798,7 +53892,7 @@ function initApp() {
             <strong>✅ ¡Comprobante impactado en Stock, Precios y Cuenta Corriente del Proveedor!</strong><br>
             • <strong>Proveedor:</strong> ${escapeHtml(provObj.nombre)} (${escapeHtml(tipoComp)} ${escapeHtml(nroComp)} · ${escapeHtml(modoIva)})<br>
             • <strong>📒 Importe enviado a Cta. Cte. del Proveedor:</strong> <strong style="color:var(--gold-dark);">$ ${formatArs(importeFactura)}</strong> · <strong>Nuevo Saldo Cta. Cte.:</strong> <strong>$ ${formatArs(saldoActualProv)}</strong> (${saldoActualProv < -0.009 ? 'A PAGAR AL PROVEEDOR' : saldoActualProv > 0.009 ? 'A FAVOR CN' : 'AL DÍA'})<br>
-            • <strong>Stock actualizado en:</strong> ${updatedArticlesPayload.length} artículo(s) (+${totalUnitsAdded} u.).<br>
+            • <strong>Stock total de la factura:</strong> ${readyRows.length} artículo(s) (+${totalUnitsAdded} u.)${fpPriorPartialInfo.artCount > 0 ? ` · <em>Actualizados en este cierre: ${updatedArticlesPayload.length} art.</em>` : ''}.<br>
             • <strong>Precios actualizados:</strong> ${updatedPriceCount + loweredPriceCount} artículo(s) (${loweredPriceCount} por decisión de bajar precio) · <strong>Precios mantenidos:</strong> ${keptPriceCount} artículo(s).${learnedCodesCount > 0 ? `<br>• <strong>Códigos de proveedor aprendidos por IA:</strong> ${learnedCodesCount} nuevo(s) vínculo(s).` : ''}
           </div>
           ${
@@ -53819,6 +53913,133 @@ function initApp() {
   // =========================================================================
   // GUARDADO PARCIAL Y AGREGADO MANUAL DE ARTÍCULOS (FACTURA PROVEEDOR PDF/JPG)
   // =========================================================================
+  function getFpRowPriceSignature(row, modoIva) {
+    if (!row || row.priceDecision === 'mantener') return '';
+    const nc = round2(Number(row.nuevoCostoNeto) || 0);
+    const np = round2(Number(row.nuevoP1f) || 0);
+    if (!(nc > 0) && !(np > 0)) return '';
+    return `${modoIva === 'final' ? 'final' : 'neto'}:${nc.toFixed(2)}:${np.toFixed(2)}:${row.priceDecision || 'actualizar'}`;
+  }
+
+  function normalizeFpPartialStockMap(rawMap, rowsList) {
+    const out = {};
+    if (rawMap && typeof rawMap === 'object') {
+      Object.keys(rawMap).forEach((k) => {
+        const aid = Number(k);
+        const q = round2(Number(rawMap[k]) || 0);
+        if (aid > 0 && q !== 0) out[String(aid)] = q;
+      });
+    }
+    if (Object.keys(out).length === 0 && Array.isArray(rowsList)) {
+      rowsList.forEach((r) => {
+        const aid = Number(r?.partialAppliedArtId || r?.matchedArtId) || 0;
+        const q = round2(Number(r?.partialAppliedQty) || 0);
+        if (aid > 0 && q !== 0) {
+          out[String(aid)] = round2((out[String(aid)] || 0) + q);
+        }
+      });
+    }
+    return out;
+  }
+
+  function getFpDraftTotalPartialStock(draftObj) {
+    const map = normalizeFpPartialStockMap(draftObj?.partialAppliedStockMap, draftObj?.rowsSnapshot);
+    let totalUnits = 0;
+    let artCount = 0;
+    Object.keys(map).forEach((k) => {
+      const q = round2(Number(map[k]) || 0);
+      if (q !== 0) {
+        totalUnits = round2(totalUnits + q);
+        artCount++;
+      }
+    });
+    return { map, totalUnits, artCount };
+  }
+
+  async function postFpBulkUpdateWithRetry(bodyObj) {
+    const bodyStr = JSON.stringify(bodyObj);
+    const postOnce = () =>
+      fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyStr
+      });
+    try {
+      let res;
+      try {
+        res = await postOnce();
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          await new Promise((r) => setTimeout(r, 700));
+          res = await postOnce();
+        }
+      } catch (_netErr1) {
+        await new Promise((r) => setTimeout(r, 700));
+        res = await postOnce();
+      }
+      const json = await res.json().catch(() => null);
+      if (res.ok && json && json.ok === true) {
+        if (json.gondolaQueue) {
+          STATE.gondolaQueue = normalizeGondolaQueueMap(json.gondolaQueue);
+          saveLocalGondolaQueue();
+          updateGondolaMenuBadges();
+        }
+        return { ok: true, json };
+      }
+      return {
+        ok: false,
+        message:
+          (json && (json.message || json.error)) ||
+          `Error del servidor al guardar los artículos (HTTP ${res.status}).`
+      };
+    } catch (netErr) {
+      return {
+        ok: false,
+        message: `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`
+      };
+    }
+  }
+
+  async function revertFpDraftPartialStock(draftObj) {
+    const { map, totalUnits, artCount } = getFpDraftTotalPartialStock(draftObj);
+    if (artCount === 0) return { ok: true, revertedArts: 0, revertedUnits: 0 };
+    const snaps = [];
+    const touchedArts = [];
+    const articles = [];
+    Object.keys(map).forEach((k) => {
+      const aid = Number(k);
+      const q = round2(Number(map[k]) || 0);
+      if (!(aid > 0) || q === 0) return;
+      const deltaRev = round2(-q);
+      const art = (STATE.articulos || []).find((a) => Number(a.id) === aid);
+      if (art) {
+        snaps.push({ art, sf: art.sf, sc: art.sc });
+        art.sf = round2((Number(art.sf) || 0) + deltaRev);
+        art.sc = round2(art.sf - (Number(art.si) || 0));
+        touchedArts.push(art);
+      }
+      articles.push({ id: aid, addStock: deltaRev });
+    });
+    const res = await postFpBulkUpdateWithRetry({
+      action: 'bulk_update_from_invoice',
+      onlyStock: true,
+      articles
+    });
+    if (!res.ok) {
+      snaps.forEach((s) => {
+        s.art.sf = s.sf;
+        s.art.sc = s.sc;
+      });
+      return { ok: false, message: res.message };
+    }
+    if (touchedArts.length > 0) {
+      saveLocalFacturaProveedorArticleOverrides(touchedArts);
+      applyCatalogFilters(STATE.currentPage);
+      updateKpis();
+    }
+    return { ok: true, revertedArts: artCount, revertedUnits: totalUnits };
+  }
+
   function saveFpDraftsLocalCache(allDrafts) {
     try {
       localStorage.setItem(FP_DRAFTS_STORAGE_KEY, JSON.stringify(Array.isArray(allDrafts) ? allDrafts : []));
@@ -53855,13 +54076,17 @@ function initApp() {
         .map((d) => {
           const rowsArr = Array.isArray(d.rowsSnapshot) ? d.rowsSnapshot : [];
           const matchedCnt = rowsArr.filter((r) => r && r.matchedArtId).length;
+          const partialMeta = getFpDraftTotalPartialStock(d);
+          const partialHint = partialMeta.artCount > 0
+            ? `<div class="price-neto-val" style="color:#15803d; font-weight:700;">✓ Parcial sumado: ${partialMeta.artCount} art. (+${partialMeta.totalUnits} u.)</div>`
+            : '';
           const compTxt = `${d.tipoComp || 'FACTURA'} ${d.nroComp || 'S/N'}`.trim();
           const savedLabel = d.savedAtLabel || (d.savedAtIso ? new Date(d.savedAtIso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
           return `<tr>
             <td style="white-space:nowrap;"><strong>${escapeHtml(savedLabel)}</strong></td>
             <td><strong>${escapeHtml(d.provNombre || 'Sin proveedor')}</strong></td>
             <td>${escapeHtml(compTxt)}${d.activeFileName ? `<div class="price-neto-val">${escapeHtml(d.activeFileName)}</div>` : ''}</td>
-            <td><strong>${matchedCnt} / ${rowsArr.length}</strong> vinculados</td>
+            <td><strong>${matchedCnt} / ${rowsArr.length}</strong> vinculados${partialHint}</td>
             <td>${escapeHtml(d.usuario || 'OPERADOR')}</td>
             <td>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
@@ -53903,6 +54128,10 @@ function initApp() {
       await showBrandAlertDialog('No hay renglones cargados en la factura para guardar parcialmente.');
       return;
     }
+    if (FP_STATE.editingHistoryId) {
+      await showBrandAlertDialog('Estás editando un comprobante del historial. Usá "Guardar Cambios" para actualizarlo.');
+      return;
+    }
     const provObj = getSelectedFpProveedorObj();
     const provId = provObj ? Number(provObj.id) : Number(document.getElementById('fp-proveedor-select')?.value || 0);
     const provNombre = provObj ? String(provObj.nombre || '').toUpperCase() : 'SIN PROVEEDOR';
@@ -53915,57 +54144,245 @@ function initApp() {
     const savedAtLabel = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR';
 
-    const rowsSnapshot = FP_STATE.rows.map((r, idx) => ({
-      ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
-      codProveedor: r.codProveedor || '',
-      ambiguousCodProv: Boolean(r.ambiguousCodProv),
-      unlinkedCodProv: Boolean(r.unlinkedCodProv),
-      descripcionFactura: r.descripcionFactura || '',
-      cantidad: round2(Number(r.cantidad) || 1),
-      precioUnitario: round2(Number(r.precioUnitario) || 0),
-      bonifPct: round2(Number(r.bonifPct) || 0),
-      subtotalFactura: round2(Number(r.subtotalFactura) || 0),
-      hasExplicitSubtotalCol: Boolean(r.hasExplicitSubtotalCol),
-      pxqVerified: Boolean(r.pxqVerified),
-      pxqAutoFixed: Boolean(r.pxqAutoFixed),
-      pxqAutoFixReason: r.pxqAutoFixReason || '',
-      pxqOriginalReadPrice: round2(Number(r.pxqOriginalReadPrice) || 0),
-      pxqDismissed: Boolean(r.pxqDismissed),
-      matchedArtId: r.matchedArtId || null,
-      manualSysCode: r.manualSysCode || '',
-      matchSource: r.matchSource || 'none',
-      priceDecision: r.priceDecision || 'actualizar',
-      manualPriceDecision: Boolean(r.manualPriceDecision),
-      priceDecisionConfirmed: Boolean(r.priceDecisionConfirmed),
-      saveProvCodeToArticle: r.saveProvCodeToArticle !== false,
-      included: Boolean(r.included)
-    }));
-
-    const draftObj = {
-      id: FP_STATE.activeDraftId || `FP-DRAFT-${Date.now()}`,
-      modo: 'precios_stock',
-      provId,
-      provNombre,
-      tipoComp,
-      nroComp,
-      modoIva,
-      importeFactura,
-      manualImporteOverride: Boolean(FP_STATE.manualImporteOverride),
-      extractedTotalFromText: round2(Number(FP_STATE.extractedTotalFromText) || 0),
-      sinCodProveedor,
-      activeFileName: FP_STATE.activeFileName || '',
-      rowsSnapshot,
-      savedAtIso: now.toISOString(),
-      savedAtLabel,
-      usuario
-    };
-
     const btn = document.getElementById('btn-fp-save-draft');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Guardando...';
+      btn.textContent = 'Aplicando y guardando...';
     }
     try {
+      // Impactar en servidor solo stock y precios pendientes/modificados de los renglones vinculados e incluidos
+      const readyRows = FP_STATE.rows.filter((r) => r.included && r.matchedArtId && r.matchedArt);
+      readyRows.forEach((r) => recalculateFpRow(r));
+
+      const prevStockMap = new Map(
+        Object.entries(FP_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+      );
+      const desiredQtyByArtId = new Map();
+      readyRows.forEach((r) => {
+        const aid = Number(r.matchedArtId) || 0;
+        const q = round2(Number(r.cantidad) || 0);
+        if (aid > 0) desiredQtyByArtId.set(aid, round2((desiredQtyByArtId.get(aid) || 0) + q));
+      });
+
+      const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
+      const rollbackSnaps = [];
+      const updatedArticlesPayload = [];
+      const priceUpdatedArtIds = new Set();
+      const stockDeltaByArtId = new Map();
+      let stockChangedArts = 0;
+      let stockDeltaUnitsTotal = 0;
+      let priceUpdatedCount = 0;
+
+      const snapArt = (art) => {
+        if (!art || rollbackSnaps.some((s) => s.art === art)) return;
+        rollbackSnaps.push({
+          art,
+          snap: {
+            sf: art.sf,
+            sc: art.sc,
+            cn: art.cn,
+            cfn: art.cfn,
+            p1n: art.p1n,
+            p1f: art.p1f,
+            p2n: art.p2n,
+            p2f: art.p2f,
+            iv: art.iv,
+            iva: art.iva,
+            m1: art.m1,
+            m2: art.m2,
+            pfid: art.pfid,
+            p: art.p,
+            cf: art.cf,
+            pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
+          }
+        });
+      };
+
+      const allArtIds = new Set([...desiredQtyByArtId.keys(), ...prevStockMap.keys()]);
+      allArtIds.forEach((aid) => {
+        const desired = round2(desiredQtyByArtId.get(aid) || 0);
+        const already = round2(prevStockMap.get(aid) || 0);
+        const delta = round2(desired - already);
+        if (delta === 0) return;
+        stockChangedArts++;
+        stockDeltaUnitsTotal = round2(stockDeltaUnitsTotal + delta);
+        stockDeltaByArtId.set(aid, delta);
+        const art = STATE.articulos.find((a) => Number(a.id) === aid);
+        if (art) {
+          snapArt(art);
+          art.sf = round2((Number(art.sf) || 0) + delta);
+          art.sc = round2(art.sf - (Number(art.si) || 0));
+          if (!updatedArticlesPayload.includes(art)) updatedArticlesPayload.push(art);
+        }
+      });
+
+      const rowNextPriceSig = new Map();
+      readyRows.forEach((row) => {
+        const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
+        if (!art) return;
+        const currPriceSig = getFpRowPriceSignature(row, modoIva);
+        const prevPriceSig = String(row.partialAppliedPriceKey || '');
+        const shouldUpdatePrice = row.priceDecision !== 'mantener' && Boolean(currPriceSig) && currPriceSig !== prevPriceSig;
+        rowNextPriceSig.set(row, shouldUpdatePrice ? currPriceSig : prevPriceSig);
+
+        if (shouldUpdatePrice) {
+          snapArt(art);
+          priceUpdatedArtIds.add(Number(art.id));
+          priceUpdatedCount++;
+          const oldPriceSnap = { p1f: art.p1f, p2f: art.p2f };
+          if (row.ivEfectivo) art.iv = Number(row.ivEfectivo);
+          if (row.ivaEfectivo !== undefined) art.iva = Number(row.ivaEfectivo);
+          if (Number(art.ucp) === 1 && Number(art.cp) > 0 && STATE.configPreciosMap.has(Number(art.cp))) {
+            art.m1 = round2(row.m1);
+            art.m2 = round2(row.m2);
+          }
+          art.cn = round2(row.nuevoCostoNeto);
+          art.cfn = round2(row.nuevoCostoFinal);
+          art.p1n = round2(row.nuevoP1n);
+          art.p1f = round2(row.nuevoP1f);
+          art.p2n = round2(row.nuevoP2n);
+          art.p2f = round2(row.nuevoP2f);
+          registerGondolaPriceUpdate(art, oldPriceSnap, `Factura Proveedor Parcial (${provNombre})`);
+          if (Number(art.pfidManual) !== 1) {
+            art.pfid = Math.max(1, Math.round(art.p1f * factorCanje));
+          }
+          if (!updatedArticlesPayload.includes(art)) updatedArticlesPayload.push(art);
+        }
+
+        if (provId > 0 && row.codProveedor && row.saveCodProvLink !== false && !row.ambiguousCodProv && !row.unlinkedCodProv) {
+          const cleanCf = row.codProveedor.trim();
+          const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === provId) : null;
+          if (!existingPrPre || !existingPrPre.cf || !art.cf || !art.p) {
+            snapArt(art);
+            if (!Array.isArray(art.pr)) art.pr = [];
+            const existingPr = art.pr.find((x) => Number(x.p) === provId);
+            if (existingPr) {
+              if (!existingPr.cf) existingPr.cf = cleanCf;
+            } else {
+              art.pr.push({ p: provId, cf: cleanCf });
+            }
+            if (!art.cf) art.cf = cleanCf;
+            if (!art.p) art.p = provId;
+            if (!updatedArticlesPayload.includes(art)) updatedArticlesPayload.push(art);
+          }
+        }
+      });
+
+      const serverFpArticles = updatedArticlesPayload.map((art) => {
+        const aid = Number(art.id);
+        const delta = round2(stockDeltaByArtId.get(aid) || 0);
+        if (priceUpdatedArtIds.has(aid)) {
+          return { ...art, addStock: delta };
+        }
+        return { id: aid, addStock: delta, pr: art.pr, cf: art.cf, p: art.p };
+      });
+      stockDeltaByArtId.forEach((delta, aid) => {
+        if (delta !== 0 && !serverFpArticles.some((x) => Number(x.id) === Number(aid))) {
+          serverFpArticles.push({ id: Number(aid), addStock: delta });
+        }
+      });
+
+      if (serverFpArticles.length > 0) {
+        const bulkRes = await postFpBulkUpdateWithRetry({
+          action: 'bulk_update_from_invoice',
+          onlyStock: priceUpdatedArtIds.size === 0,
+          articles: serverFpArticles,
+          ...(provId > 0
+            ? {
+                supplierConfig: {
+                  proveedorId: provId,
+                  modoIva,
+                  tipoComprobante: tipoComp
+                }
+              }
+            : {})
+        });
+        if (!bulkRes.ok) {
+          rollbackSnaps.forEach(({ art, snap }) => Object.assign(art, snap));
+          await showBrandAlertDialog(
+            `No se pudo actualizar stock/precios en el servidor durante el guardado parcial:\n\n• ${bulkRes.message}`,
+            { title: '⚠️ Error en Guardado Parcial' }
+          );
+          return;
+        }
+        if (updatedArticlesPayload.length > 0) {
+          saveLocalFacturaProveedorArticleOverrides(updatedArticlesPayload);
+        }
+        if (priceUpdatedArtIds.size > 0) {
+          saveLocalFidelizacionStore();
+          saveLocalGondolaQueue();
+        }
+        updateKpis();
+        applyCatalogFilters(STATE.currentPage);
+      }
+
+      const nextPartialStockMap = {};
+      desiredQtyByArtId.forEach((q, aid) => {
+        if (q !== 0) nextPartialStockMap[String(aid)] = q;
+      });
+      FP_STATE.partialAppliedStockMap = nextPartialStockMap;
+      const readySet = new Set(readyRows);
+      FP_STATE.rows.forEach((r) => {
+        if (readySet.has(r)) {
+          r.partialAppliedQty = round2(Number(r.cantidad) || 0);
+          r.partialAppliedArtId = Number(r.matchedArtId) || null;
+          r.partialAppliedPriceKey = rowNextPriceSig.get(r) || '';
+        } else {
+          r.partialAppliedQty = 0;
+          r.partialAppliedArtId = null;
+        }
+        recalculateFpRow(r);
+      });
+
+      const rowsSnapshot = FP_STATE.rows.map((r, idx) => ({
+        ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
+        codProveedor: r.codProveedor || '',
+        ambiguousCodProv: Boolean(r.ambiguousCodProv),
+        unlinkedCodProv: Boolean(r.unlinkedCodProv),
+        descripcionFactura: r.descripcionFactura || '',
+        cantidad: round2(Number(r.cantidad) || 1),
+        precioUnitario: round2(Number(r.precioUnitario) || 0),
+        bonifPct: round2(Number(r.bonifPct) || 0),
+        subtotalFactura: round2(Number(r.subtotalFactura) || 0),
+        hasExplicitSubtotalCol: Boolean(r.hasExplicitSubtotalCol),
+        pxqVerified: Boolean(r.pxqVerified),
+        pxqAutoFixed: Boolean(r.pxqAutoFixed),
+        pxqAutoFixReason: r.pxqAutoFixReason || '',
+        pxqOriginalReadPrice: round2(Number(r.pxqOriginalReadPrice) || 0),
+        pxqDismissed: Boolean(r.pxqDismissed),
+        matchedArtId: r.matchedArtId || null,
+        manualSysCode: r.manualSysCode || '',
+        matchSource: r.matchSource || 'none',
+        priceDecision: r.priceDecision || 'actualizar',
+        manualPriceDecision: Boolean(r.manualPriceDecision),
+        priceDecisionConfirmed: Boolean(r.priceDecisionConfirmed),
+        saveProvCodeToArticle: r.saveProvCodeToArticle !== false,
+        included: Boolean(r.included),
+        partialAppliedQty: round2(Number(r.partialAppliedQty) || 0),
+        partialAppliedArtId: r.partialAppliedArtId || null,
+        partialAppliedPriceKey: String(r.partialAppliedPriceKey || '')
+      }));
+
+      const draftObj = {
+        id: FP_STATE.activeDraftId || `FP-DRAFT-${Date.now()}`,
+        modo: 'precios_stock',
+        provId,
+        provNombre,
+        tipoComp,
+        nroComp,
+        modoIva,
+        importeFactura,
+        manualImporteOverride: Boolean(FP_STATE.manualImporteOverride),
+        extractedTotalFromText: round2(Number(FP_STATE.extractedTotalFromText) || 0),
+        sinCodProveedor,
+        activeFileName: FP_STATE.activeFileName || '',
+        partialAppliedStockMap: nextPartialStockMap,
+        rowsSnapshot,
+        savedAtIso: now.toISOString(),
+        savedAtLabel,
+        usuario
+      };
+
       const res = await fetch('api/catalog.php', {
         method: 'POST',
         credentials: 'include',
@@ -53978,13 +54395,17 @@ function initApp() {
         FP_STATE.drafts = Array.isArray(data.drafts) ? data.drafts : [draftObj, ...FP_STATE.drafts.filter((d) => d.id !== draftObj.id)];
         saveFpDraftsLocalCache(FP_STATE.drafts);
         renderFpDraftsPanels();
+        renderFpInvoiceTableAndAlerts();
         const linkedCnt = rowsSnapshot.filter((r) => r.matchedArtId).length;
+        const deltaSign = stockDeltaUnitsTotal >= 0 ? '+' : '';
+        const stockLine = stockChangedArts > 0 ? `\n• Stock actualizado ahora: ${stockChangedArts} art. (${deltaSign}${stockDeltaUnitsTotal} u.)` : '\n• Stock: sin cambios pendientes';
+        const priceLine = priceUpdatedCount > 0 ? `\n• Precios actualizados ahora: ${priceUpdatedCount} art.` : '\n• Precios: sin cambios pendientes';
         await showBrandAlertDialog(
-          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)\nPodés retomarlo desde cualquier equipo en "Facturas con Guardado Parcial".`,
+          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)${stockLine}${priceLine}\nAl finalizar solo se actualizarán los artículos nuevos o modificados.`,
           { title: 'Guardado Parcial' }
         );
       } else {
-        await showBrandAlertDialog(`No se pudo guardar en el servidor: ${(data && data.message) || `HTTP ${res.status}`}`);
+        await showBrandAlertDialog(`No se pudo guardar el borrador en el servidor: ${(data && data.message) || `HTTP ${res.status}`}`);
       }
     } catch (err) {
       await showBrandAlertDialog(`Error de conexión al guardar parcialmente: ${err?.message || 'Error de red'}`);
@@ -54001,6 +54422,10 @@ function initApp() {
       await showBrandAlertDialog('No hay renglones cargados en la factura para guardar parcialmente.');
       return;
     }
+    if (FPS_STATE.editingHistoryId) {
+      await showBrandAlertDialog('Estás editando un comprobante del historial. Usá "Guardar Cambios" para actualizarlo.');
+      return;
+    }
     const provObj = getSelectedFpsProveedorObj();
     const provId = provObj ? Number(provObj.id) : Number(document.getElementById('fps-proveedor-select')?.value || 0);
     const provNombre = provObj ? String(provObj.nombre || '').toUpperCase() : 'SIN PROVEEDOR';
@@ -54011,39 +54436,167 @@ function initApp() {
     const savedAtLabel = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const usuario = STATE.currentUser?.name || STATE.currentUser?.username || 'OPERADOR';
 
-    const rowsSnapshot = FPS_STATE.rows.map((r, idx) => ({
-      ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
-      codProveedor: r.codProveedor || '',
-      descripcionFactura: r.descripcionFactura || '',
-      cantidad: round2(Number(r.cantidad) || 1),
-      precioUnitarioFactura: round2(Number(r.precioUnitarioFactura) || 0),
-      matchedArtId: r.matchedArtId || null,
-      included: Boolean(r.included)
-    }));
-
-    const draftObj = {
-      id: FPS_STATE.activeDraftId || `FPS-DRAFT-${Date.now()}`,
-      modo: 'solo_stock',
-      provId,
-      provNombre,
-      tipoComp,
-      nroComp,
-      importeFactura,
-      manualImporteOverride: Boolean(FPS_STATE.manualImporteOverride),
-      extractedTotalFromText: round2(Number(FPS_STATE.extractedTotalFromText) || 0),
-      activeFileName: FPS_STATE.activeFileName || '',
-      rowsSnapshot,
-      savedAtIso: now.toISOString(),
-      savedAtLabel,
-      usuario
-    };
-
     const btn = document.getElementById('btn-fps-save-draft');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Guardando...';
+      btn.textContent = 'Aplicando y guardando...';
     }
     try {
+      const includedRows = FPS_STATE.rows.filter((r) => r.included && r.matchedArtId && r.matchedArt);
+      const prevStockMap = new Map(
+        Object.entries(FPS_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+      );
+      const desiredQtyByArtId = new Map();
+      includedRows.forEach((r) => {
+        const aid = Number(r.matchedArtId) || 0;
+        const q = round2(Number(r.cantidad) || 0);
+        if (aid > 0) desiredQtyByArtId.set(aid, round2((desiredQtyByArtId.get(aid) || 0) + q));
+      });
+
+      const rollbackSnaps = [];
+      const updatedArticlesFull = [];
+      const fpsDeltaByArtId = new Map();
+      const fpsMetaByArtId = new Map();
+      let stockChangedArts = 0;
+      let stockDeltaUnitsTotal = 0;
+
+      const snapFpsArt = (art) => {
+        if (!art || rollbackSnaps.some((s) => s.art === art)) return;
+        rollbackSnaps.push({
+          art,
+          snap: {
+            sf: art.sf,
+            sc: art.sc,
+            p: art.p,
+            cf: art.cf,
+            pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
+          }
+        });
+      };
+
+      const allArtIds = new Set([...desiredQtyByArtId.keys(), ...prevStockMap.keys()]);
+      allArtIds.forEach((aid) => {
+        const desired = round2(desiredQtyByArtId.get(aid) || 0);
+        const already = round2(prevStockMap.get(aid) || 0);
+        const delta = round2(desired - already);
+        if (delta === 0) return;
+        stockChangedArts++;
+        stockDeltaUnitsTotal = round2(stockDeltaUnitsTotal + delta);
+        fpsDeltaByArtId.set(aid, delta);
+        const art = STATE.articulos.find((a) => Number(a.id) === aid);
+        if (art) {
+          snapFpsArt(art);
+          art.sf = round2((Number(art.sf) || 0) + delta);
+          art.sc = round2(art.sf - (Number(art.si) || 0));
+          fpsMetaByArtId.set(aid, art);
+          if (!updatedArticlesFull.includes(art)) updatedArticlesFull.push(art);
+        }
+      });
+
+      includedRows.forEach((row) => {
+        const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
+        if (!art || !(provId > 0)) return;
+        const cleanCf = normalizeCodeForMatch(row.codProveedor);
+        if (!cleanCf) return;
+        const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === provId) : null;
+        const needsCf = !existingPrPre || normalizeCodeForMatch(existingPrPre.cf) !== cleanCf || !art.cf || !art.p;
+        if (!needsCf) return;
+        snapFpsArt(art);
+        if (!Array.isArray(art.pr)) art.pr = [];
+        const existingPr = art.pr.find((x) => Number(x.p) === provId);
+        if (existingPr) {
+          existingPr.cf = cleanCf;
+        } else {
+          art.pr.push({ p: provId, cf: cleanCf });
+        }
+        if (!art.cf || Number(art.p) === provId) art.cf = cleanCf;
+        if (!art.p) art.p = provId;
+        fpsMetaByArtId.set(Number(art.id), art);
+        if (!updatedArticlesFull.includes(art)) updatedArticlesFull.push(art);
+      });
+
+      const serverStockOnlyPatch = Array.from(fpsMetaByArtId.entries()).map(([aid, art]) => ({
+        id: aid,
+        c: art.c,
+        addStock: round2(fpsDeltaByArtId.get(aid) || 0),
+        cf: art.cf,
+        p: art.p,
+        pr: art.pr
+      }));
+      fpsDeltaByArtId.forEach((delta, aid) => {
+        if (delta !== 0 && !serverStockOnlyPatch.some((x) => Number(x.id) === Number(aid))) {
+          serverStockOnlyPatch.push({ id: Number(aid), addStock: delta });
+        }
+      });
+
+      if (serverStockOnlyPatch.length > 0) {
+        const bulkRes = await postFpBulkUpdateWithRetry({
+          action: 'bulk_update_from_invoice',
+          onlyStock: true,
+          articles: serverStockOnlyPatch
+        });
+        if (!bulkRes.ok) {
+          rollbackSnaps.forEach(({ art, snap }) => Object.assign(art, snap));
+          await showBrandAlertDialog(
+            `No se pudo actualizar el stock en el servidor durante el guardado parcial:\n\n• ${bulkRes.message}`,
+            { title: '⚠️ Error en Guardado Parcial' }
+          );
+          return;
+        }
+        if (updatedArticlesFull.length > 0) {
+          saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
+        }
+        updateKpis();
+        applyCatalogFilters(STATE.currentPage);
+      }
+
+      const nextPartialStockMap = {};
+      desiredQtyByArtId.forEach((q, aid) => {
+        if (q !== 0) nextPartialStockMap[String(aid)] = q;
+      });
+      FPS_STATE.partialAppliedStockMap = nextPartialStockMap;
+      const incSet = new Set(includedRows);
+      FPS_STATE.rows.forEach((r) => {
+        if (incSet.has(r)) {
+          r.partialAppliedQty = round2(Number(r.cantidad) || 0);
+          r.partialAppliedArtId = Number(r.matchedArtId) || null;
+        } else {
+          r.partialAppliedQty = 0;
+          r.partialAppliedArtId = null;
+        }
+        recalculateFpsRow(r);
+      });
+
+      const rowsSnapshot = FPS_STATE.rows.map((r, idx) => ({
+        ordenFactura: Number(r.ordenFactura) > 0 ? Number(r.ordenFactura) : idx + 1,
+        codProveedor: r.codProveedor || '',
+        descripcionFactura: r.descripcionFactura || '',
+        cantidad: round2(Number(r.cantidad) || 1),
+        precioUnitarioFactura: round2(Number(r.precioUnitarioFactura) || 0),
+        matchedArtId: r.matchedArtId || null,
+        included: Boolean(r.included),
+        partialAppliedQty: round2(Number(r.partialAppliedQty) || 0),
+        partialAppliedArtId: r.partialAppliedArtId || null
+      }));
+
+      const draftObj = {
+        id: FPS_STATE.activeDraftId || `FPS-DRAFT-${Date.now()}`,
+        modo: 'solo_stock',
+        provId,
+        provNombre,
+        tipoComp,
+        nroComp,
+        importeFactura,
+        manualImporteOverride: Boolean(FPS_STATE.manualImporteOverride),
+        extractedTotalFromText: round2(Number(FPS_STATE.extractedTotalFromText) || 0),
+        activeFileName: FPS_STATE.activeFileName || '',
+        partialAppliedStockMap: nextPartialStockMap,
+        rowsSnapshot,
+        savedAtIso: now.toISOString(),
+        savedAtLabel,
+        usuario
+      };
+
       const res = await fetch('api/catalog.php', {
         method: 'POST',
         credentials: 'include',
@@ -54056,9 +54609,12 @@ function initApp() {
         FP_STATE.drafts = Array.isArray(data.drafts) ? data.drafts : [draftObj, ...FP_STATE.drafts.filter((d) => d.id !== draftObj.id)];
         saveFpDraftsLocalCache(FP_STATE.drafts);
         renderFpDraftsPanels();
+        renderFpsInvoiceTableAndAlerts();
         const linkedCnt = rowsSnapshot.filter((r) => r.matchedArtId).length;
+        const deltaSign = stockDeltaUnitsTotal >= 0 ? '+' : '';
+        const stockLine = stockChangedArts > 0 ? `\n• Stock actualizado ahora: ${stockChangedArts} art. (${deltaSign}${stockDeltaUnitsTotal} u.)` : '\n• Stock: sin cambios pendientes';
         await showBrandAlertDialog(
-          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)`,
+          `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)${stockLine}\nAl finalizar solo se actualizarán los artículos nuevos o modificados.`,
           { title: 'Guardado Parcial' }
         );
       } else {
@@ -54122,9 +54678,12 @@ function initApp() {
             }
           }
           if (typeof snap.included === 'boolean') r.included = snap.included;
+          r.partialAppliedQty = round2(Number(snap.partialAppliedQty) || 0);
+          r.partialAppliedArtId = snap.partialAppliedArtId || null;
           recalculateFpsRow(r);
           return r;
         });
+        FPS_STATE.partialAppliedStockMap = normalizeFpPartialStockMap(draft.partialAppliedStockMap, snapRows);
         const okBox = document.getElementById('fps-impact-success');
         if (okBox) okBox.hidden = true;
         const filterSelFps = document.getElementById('fps-row-filter');
@@ -54198,9 +54757,13 @@ function initApp() {
         if (typeof snap.saveProvCodeToArticle === 'boolean') r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
         if (typeof snap.unlinkedCodProv === 'boolean') r.unlinkedCodProv = snap.unlinkedCodProv;
         if (typeof snap.pxqDismissed === 'boolean') r.pxqDismissed = snap.pxqDismissed;
+        r.partialAppliedQty = round2(Number(snap.partialAppliedQty) || 0);
+        r.partialAppliedArtId = snap.partialAppliedArtId || null;
+        r.partialAppliedPriceKey = String(snap.partialAppliedPriceKey || '');
         recalculateFpRow(r);
         return r;
       });
+      FP_STATE.partialAppliedStockMap = normalizeFpPartialStockMap(draft.partialAppliedStockMap, snapRows);
 
       const statusTitle = document.getElementById('fp-file-status-title');
       const statusSub = document.getElementById('fp-file-status-sub');
@@ -54228,17 +54791,46 @@ function initApp() {
   async function deleteFpDraft(draftId, silent = false) {
     const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
     if (!silent) {
+      const pInfo = getFpDraftTotalPartialStock(draft);
+      const confirmMsg = pInfo.artCount > 0
+        ? `¿Eliminar el guardado parcial de "${draft?.provNombre || 'Factura'}" (${draft?.tipoComp || ''} ${draft?.nroComp || 'S/N'})?\n\n⚠️ Este guardado parcial ya había sumado +${pInfo.totalUnits} u. en ${pInfo.artCount} artículo(s). Al eliminarlo se revertirá automáticamente ese stock.`
+        : `¿Eliminar el guardado parcial de "${draft?.provNombre || 'Factura'}" (${draft?.tipoComp || ''} ${draft?.nroComp || 'S/N'})?`;
       const ok = await showBrandConfirmDialog(
-        `¿Eliminar el guardado parcial de "${draft?.provNombre || 'Factura'}" (${draft?.tipoComp || ''} ${draft?.nroComp || 'S/N'})?`,
+        confirmMsg,
         { title: 'Eliminar Guardado Parcial', acceptLabel: 'Eliminar', cancelLabel: 'Cancelar', focusCancel: true }
       );
       if (!ok) return;
+      if (pInfo.artCount > 0) {
+        const revRes = await revertFpDraftPartialStock(draft);
+        if (!revRes.ok) {
+          await showBrandAlertDialog(
+            `No se pudo revertir el stock del guardado parcial en el servidor:\n\n• ${revRes.message}\n\nEl borrador se conservó para evitar diferencias de inventario.`,
+            { title: '⚠️ Error al Revertir Stock' }
+          );
+          return;
+        }
+      }
     }
     if (FP_STATE.activeDraftId && String(FP_STATE.activeDraftId) === String(draftId)) {
       FP_STATE.activeDraftId = null;
+      FP_STATE.partialAppliedStockMap = {};
+      if (!silent) {
+        (FP_STATE.rows || []).forEach((r) => {
+          r.partialAppliedQty = 0;
+          r.partialAppliedArtId = null;
+          r.partialAppliedPriceKey = '';
+        });
+      }
     }
     if (FPS_STATE.activeDraftId && String(FPS_STATE.activeDraftId) === String(draftId)) {
       FPS_STATE.activeDraftId = null;
+      FPS_STATE.partialAppliedStockMap = {};
+      if (!silent) {
+        (FPS_STATE.rows || []).forEach((r) => {
+          r.partialAppliedQty = 0;
+          r.partialAppliedArtId = null;
+        });
+      }
     }
     FP_STATE.drafts = (FP_STATE.drafts || []).filter((d) => d && String(d.id) !== String(draftId));
     saveFpDraftsLocalCache(FP_STATE.drafts);
@@ -54610,6 +55202,7 @@ function initApp() {
   document.getElementById('btn-fp-clear-table')?.addEventListener('click', () => {
     FP_STATE.editingHistoryId = null;
     FP_STATE.activeDraftId = null;
+    FP_STATE.partialAppliedStockMap = {};
     FP_STATE.rows = [];
     FP_STATE.activeFileName = '';
     FP_STATE.extractedTotalFromText = 0;
@@ -54694,7 +55287,8 @@ function initApp() {
     historyPage: 1,
     historyPageSize: 10,
     editingHistoryId: null,
-    activeDraftId: null
+    activeDraftId: null,
+    partialAppliedStockMap: {}
   };
 
   function normalizeFpsHistoryEntry(h, idx = 0) {
@@ -56686,13 +57280,20 @@ function initApp() {
     if (!okDupFps) return;
 
     const totalUnitsConfirm = round2(includedRows.reduce((acc, r) => acc + (Number(r.cantidad) || 0), 0));
+    const fpsPriorPartialInfo = !FPS_STATE.editingHistoryId
+      ? getFpDraftTotalPartialStock({ partialAppliedStockMap: FPS_STATE.partialAppliedStockMap })
+      : { totalUnits: 0, artCount: 0 };
+    const fpsPendingDeltaUnits = round2(totalUnitsConfirm - (fpsPriorPartialInfo.totalUnits || 0));
+    const fpsStockConfirmLine =
+      fpsPriorPartialInfo.artCount > 0
+        ? `• Stock de la factura: ${includedRows.length} artículo(s) (Total ${totalUnitsConfirm} u. · Ya sumado en parcial: +${fpsPriorPartialInfo.totalUnits} u. · Pendiente ahora: ${fpsPendingDeltaUnits >= 0 ? '+' : ''}${fpsPendingDeltaUnits} u.)`
+        : `• Stock a sumar: ${includedRows.length} artículo(s) (+${totalUnitsConfirm} u.)`;
     const okConfirmFps = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Modo Solo Actualiza Stock)?\n\n` +
         `• Proveedor: ${provObj.nombre}\n` +
         `• Comprobante: ${tipoCompConfirm} ${nroCompConfirm}\n` +
-        `• Stock a sumar: ${includedRows.length} artículo(s) (+${totalUnitsConfirm} u.)\n` +
-        `• Importe a cargar en Cuenta Corriente: $ ${formatArs(importeFactura)}\n\n` +
-        `Recién al aceptar se actualizará el Stock y la Cuenta Corriente.`
+        `${fpsStockConfirmLine}\n` +
+        `• Importe a cargar en Cuenta Corriente: $ ${formatArs(importeFactura)}`
     );
     if (!okConfirmFps) return;
 
@@ -56714,13 +57315,29 @@ function initApp() {
     const updatedArticlesFull = [];
     const fpsDeltaByArtId = new Map();
     const fpsMetaByArtId = new Map();
+    const fpsRollbackSnaps = [];
     let totalUnitsAdded = 0;
     let savedCodesCount = 0;
+
+    const snapFpsArtOnce = (art) => {
+      if (!art || fpsRollbackSnaps.some((s) => s.art === art)) return;
+      fpsRollbackSnaps.push({
+        art,
+        snap: {
+          sf: art.sf,
+          sc: art.sc,
+          p: art.p,
+          cf: art.cf,
+          pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
+        }
+      });
+    };
 
     const addRelFpsStock = (targetArt, deltaUnits) => {
       const d = round2(Number(deltaUnits) || 0);
       if (!targetArt) return;
       if (d !== 0) {
+        snapFpsArtOnce(targetArt);
         targetArt.sf = round2((Number(targetArt.sf) || 0) + d);
         targetArt.sc = round2(targetArt.sf - (Number(targetArt.si) || 0));
       }
@@ -56732,6 +57349,31 @@ function initApp() {
       }
     };
 
+    if (!editingEntry) {
+      const prevPartialMapFps = new Map(
+        Object.entries(FPS_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+      );
+      const desiredQtyByArtIdFps = new Map();
+      includedRows.forEach((r) => {
+        const aid = Number(r.matchedArtId) || 0;
+        const q = round2(Number(r.cantidad) || 0);
+        if (aid > 0) desiredQtyByArtIdFps.set(aid, round2((desiredQtyByArtIdFps.get(aid) || 0) + q));
+      });
+      const allArtIdsFps = new Set([...desiredQtyByArtIdFps.keys(), ...prevPartialMapFps.keys()]);
+      allArtIdsFps.forEach((aid) => {
+        const desired = round2(desiredQtyByArtIdFps.get(aid) || 0);
+        const already = round2(prevPartialMapFps.get(aid) || 0);
+        const delta = round2(desired - already);
+        if (delta === 0) return;
+        const targetArt = STATE.articulos.find((a) => Number(a.id) === aid);
+        if (targetArt) {
+          addRelFpsStock(targetArt, delta);
+        } else {
+          fpsDeltaByArtId.set(aid, delta);
+        }
+      });
+    }
+
     includedRows.forEach((row) => {
       const art = STATE.articulos.find((a) => Number(a.id) === Number(row.matchedArtId));
       if (!art) return;
@@ -56740,19 +57382,21 @@ function initApp() {
       const currQty = round2(Number(row.cantidad) || 0);
       totalUnitsAdded = round2(totalUnitsAdded + currQty);
 
-      if (editingEntry && Number(row.prevAppliedQty) > 0) {
-        if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
-          const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
-          if (oldArt) {
-            addRelFpsStock(oldArt, -Number(row.prevAppliedQty));
+      if (editingEntry) {
+        if (Number(row.prevAppliedQty) > 0) {
+          if (row.prevAppliedArtId && Number(row.prevAppliedArtId) !== Number(art.id)) {
+            const oldArt = STATE.articulos.find((a) => Number(a.id) === Number(row.prevAppliedArtId));
+            if (oldArt) {
+              addRelFpsStock(oldArt, -Number(row.prevAppliedQty));
+            }
+            addRelFpsStock(art, currQty);
+          } else {
+            const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
+            addRelFpsStock(art, deltaQty);
           }
-          addRelFpsStock(art, currQty);
         } else {
-          const deltaQty = round2(currQty - (Number(row.prevAppliedQty) || 0));
-          addRelFpsStock(art, deltaQty);
+          addRelFpsStock(art, currQty);
         }
-      } else {
-        addRelFpsStock(art, currQty);
       }
       row.prevAppliedQty = currQty;
       row.prevAppliedArtId = art.id;
@@ -56760,22 +57404,29 @@ function initApp() {
       // 2. Asegurar que el Código de Proveedor quede registrado en el artículo para este proveedor
       const cleanCf = normalizeCodeForMatch(row.codProveedor);
       if (cleanCf) {
-        if (!Array.isArray(art.pr)) art.pr = [];
-        const existingPr = art.pr.find((x) => Number(x.p) === provId);
-        if (existingPr) {
-          if (normalizeCodeForMatch(existingPr.cf) !== cleanCf) {
-            existingPr.cf = cleanCf;
+        const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === provId) : null;
+        const needsCf = !existingPrPre || normalizeCodeForMatch(existingPrPre.cf) !== cleanCf || !art.cf || !art.p;
+        if (needsCf) {
+          snapFpsArtOnce(art);
+          if (!Array.isArray(art.pr)) art.pr = [];
+          const existingPr = art.pr.find((x) => Number(x.p) === provId);
+          if (existingPr) {
+            if (normalizeCodeForMatch(existingPr.cf) !== cleanCf) {
+              existingPr.cf = cleanCf;
+              savedCodesCount++;
+            }
+          } else {
+            art.pr.push({ p: provId, cf: cleanCf });
             savedCodesCount++;
           }
-        } else {
-          art.pr.push({ p: provId, cf: cleanCf });
-          savedCodesCount++;
-        }
-        if (!art.cf || Number(art.p) === provId) {
-          art.cf = cleanCf;
-        }
-        if (!art.p) {
-          art.p = provId;
+          if (!art.cf || Number(art.p) === provId) {
+            art.cf = cleanCf;
+          }
+          if (!art.p) {
+            art.p = provId;
+          }
+          fpsMetaByArtId.set(Number(art.id), art);
+          if (!updatedArticlesFull.includes(art)) updatedArticlesFull.push(art);
         }
         if (row.willSaveNewCodProv) {
           savedCodesCount = Math.max(savedCodesCount, 1);
@@ -56792,48 +57443,35 @@ function initApp() {
       p: art.p,
       pr: art.pr
     }));
-
-    saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
-
-    const fpsPayloadBody = JSON.stringify({
-      action: 'bulk_update_from_invoice',
-      onlyStock: true,
-      articles: serverStockOnlyPatch
+    fpsDeltaByArtId.forEach((delta, aid) => {
+      if (delta !== 0 && !serverStockOnlyPatch.some((x) => Number(x.id) === Number(aid))) {
+        serverStockOnlyPatch.push({ id: Number(aid), addStock: delta });
+      }
     });
-    const postFpsBulkOnce = () =>
-      fetch('api/catalog.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: fpsPayloadBody
-      });
+
+    if (updatedArticlesFull.length > 0) {
+      saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
+    }
 
     let fpsServerOk = false;
     let fpsServerErrMsg = '';
-    try {
-      let resFps;
-      try {
-        resFps = await postFpsBulkOnce();
-        if (resFps.status === 502 || resFps.status === 503 || resFps.status === 504) {
-          await new Promise((r) => setTimeout(r, 700));
-          resFps = await postFpsBulkOnce();
-        }
-      } catch (_netErr1) {
-        await new Promise((r) => setTimeout(r, 700));
-        resFps = await postFpsBulkOnce();
-      }
-      const jsonFps = await resFps.json().catch(() => null);
-      if (resFps.ok && jsonFps && jsonFps.ok === true) {
+    if (serverStockOnlyPatch.length === 0) {
+      fpsServerOk = true;
+    } else {
+      const fpsBulkRes = await postFpBulkUpdateWithRetry({
+        action: 'bulk_update_from_invoice',
+        onlyStock: true,
+        articles: serverStockOnlyPatch
+      });
+      if (fpsBulkRes.ok) {
         fpsServerOk = true;
       } else {
-        fpsServerErrMsg =
-          (jsonFps && (jsonFps.message || jsonFps.error)) ||
-          `Error del servidor al actualizar el stock (HTTP ${resFps.status}).`;
+        fpsServerErrMsg = fpsBulkRes.message;
       }
-    } catch (netErr) {
-      fpsServerErrMsg = `Sin respuesta del servidor al impactar la factura (${netErr?.message || 'error de red'}).`;
     }
 
     if (!fpsServerOk) {
+      fpsRollbackSnaps.forEach(({ art, snap }) => Object.assign(art, snap));
       if (applyBtn) {
         applyBtn.disabled = false;
         applyBtn.textContent = 'Confirmar e Impactar Solo Stock';
@@ -56844,6 +57482,12 @@ function initApp() {
       );
       return;
     }
+
+    FPS_STATE.partialAppliedStockMap = {};
+    FPS_STATE.rows.forEach((r) => {
+      r.partialAppliedQty = 0;
+      r.partialAppliedArtId = null;
+    });
 
     const tipoComp = document.getElementById('fps-tipo-comprobante')?.value || 'FACTURA A';
     const nroComp = document.getElementById('fps-nro-comprobante')?.value.trim() || 'S/N';
@@ -56963,7 +57607,7 @@ function initApp() {
       okBox.innerHTML = `
         <strong>✅ ¡Stock y Cuenta Corriente actualizados con éxito (Precios Sugeridos Intactos)!</strong><br>
         • <strong>Proveedor:</strong> ${escapeHtml(provObj.nombre)} (${escapeHtml(tipoComp)} ${escapeHtml(nroComp)})<br>
-        • <strong>Stock sumado en:</strong> ${updatedArticlesFull.length} artículo(s) (+${totalUnitsAdded} unidades totales).<br>
+        • <strong>Stock total de la factura:</strong> ${includedRows.length} artículo(s) (+${totalUnitsAdded} unidades totales)${fpsPriorPartialInfo.artCount > 0 ? ` · <em>Actualizados en este cierre: ${updatedArticlesFull.length} art.</em>` : ''}.<br>
         • <strong>Precios modificados:</strong> <strong>0 artículos</strong> (todos los costos y precios de venta se mantuvieron sin cambios).${
           savedCodesCount > 0
             ? `<br>• <strong>Códigos de Proveedor registrados:</strong> ${savedCodesCount} artículo(s) quedaron vinculados con su Código de Proveedor.`
@@ -57164,6 +57808,8 @@ function initApp() {
     FPS_STATE.extractedTotalFromText = 0;
     FPS_STATE.editingHistoryId = null;
     FPS_STATE.activeDraftId = null;
+    FPS_STATE.partialAppliedStockMap = {};
+    FPS_STATE.partialAppliedStockMap = {};
     const okBox = document.getElementById('fps-impact-success');
     if (okBox) okBox.hidden = true;
     renderFpsEditingHistoryBanner();
@@ -81766,10 +82412,443 @@ function initApp() {
       histPage: 1,
       activeDraftId: null,
       activeDraftSavedAtLabel: '',
+      partialAppliedStockMap: {},
       drafts: [],
       draftsSyncing: false
     };
     const FCR_HIST_PAGE_SIZE = 10;
+
+    function getFcrItemPriceSignature(item, isSoloStock, modoIva) {
+      if (isSoloStock || !item || item.keepCurrentPrice) return '';
+      const pf = round2(Number(item.precioFactura) || 0);
+      if (!(pf > 0)) return '';
+      const m = modoIva === 'neto' ? 'neto' : 'final';
+      return `${m}:${pf.toFixed(2)}`;
+    }
+
+    function normalizeFcrPartialStockMap(rawMap, itemsList) {
+      const out = {};
+      if (rawMap && typeof rawMap === 'object') {
+        Object.keys(rawMap).forEach((k) => {
+          const idNum = Number(k);
+          const q = round2(Number(rawMap[k]) || 0);
+          if (idNum > 0 && q !== 0) out[String(idNum)] = q;
+        });
+      }
+      (Array.isArray(itemsList) ? itemsList : []).forEach((it) => {
+        const idNum = Number(it?.artId || it?.art?.id) || 0;
+        const q = round2(Number(it?.partialAppliedIngreso) || 0);
+        if (idNum > 0 && q !== 0 && out[String(idNum)] === undefined) {
+          out[String(idNum)] = q;
+        }
+      });
+      return out;
+    }
+
+    function getFcrDraftTotalPartialStock(draftObj) {
+      const map = normalizeFcrPartialStockMap(draftObj?.partialAppliedStockMap, draftObj?.items);
+      let totalUnits = 0;
+      let artCount = 0;
+      Object.keys(map).forEach((k) => {
+        const q = round2(Number(map[k]) || 0);
+        if (q !== 0) {
+          totalUnits = round2(totalUnits + q);
+          artCount++;
+        }
+      });
+      return { map, totalUnits, artCount };
+    }
+
+    async function postFcrBulkUpdateFromInvoice(bodyObj) {
+      const bodyStr = JSON.stringify(bodyObj);
+      const postOnce = () =>
+        fetch('api/catalog.php', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: bodyStr
+        });
+      try {
+        let res;
+        try {
+          res = await postOnce();
+          if (res.status === 502 || res.status === 503 || res.status === 504) {
+            await new Promise((r) => setTimeout(r, 700));
+            res = await postOnce();
+          }
+        } catch (_netErr1) {
+          await new Promise((r) => setTimeout(r, 700));
+          res = await postOnce();
+        }
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok === true) {
+          if (json.gondolaQueue && typeof normalizeGondolaQueueMap === 'function') {
+            STATE.gondolaQueue = normalizeGondolaQueueMap(json.gondolaQueue);
+            if (typeof saveLocalGondolaQueue === 'function') saveLocalGondolaQueue();
+            if (typeof updateGondolaMenuBadges === 'function') updateGondolaMenuBadges();
+          }
+          return { ok: true, json };
+        }
+        return {
+          ok: false,
+          message:
+            (json && (json.message || json.error)) ||
+            `Error del servidor al actualizar el catálogo (HTTP ${res.status}).`
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          message: `Sin respuesta del servidor al actualizar el catálogo (${err?.message || 'error de red'}).`
+        };
+      }
+    }
+
+    async function revertFcrDraftPartialStock(draftObj) {
+      const { map, totalUnits, artCount } = getFcrDraftTotalPartialStock(draftObj);
+      if (artCount === 0) return { ok: true, revertedArts: 0, revertedUnits: 0 };
+      const snapshots = [];
+      const payloadArticles = [];
+      const touchedArts = [];
+      Object.keys(map).forEach((k) => {
+        const aid = Number(k);
+        const qtyApplied = round2(Number(map[k]) || 0);
+        if (!(aid > 0) || qtyApplied === 0) return;
+        const deltaRev = round2(-qtyApplied);
+        const art = (STATE.articulos || []).find((a) => Number(a.id) === aid);
+        if (art) {
+          snapshots.push({ art, sf: art.sf, sc: art.sc });
+          art.sf = round2((Number(art.sf) || 0) + deltaRev);
+          art.sc = round2(art.sf - (Number(art.si) || 0));
+          touchedArts.push(art);
+        }
+        payloadArticles.push({ id: aid, addStock: deltaRev });
+      });
+      const res = await postFcrBulkUpdateFromInvoice({
+        action: 'bulk_update_from_invoice',
+        onlyStock: true,
+        articles: payloadArticles
+      });
+      if (!res.ok) {
+        snapshots.forEach((s) => {
+          s.art.sf = s.sf;
+          s.art.sc = s.sc;
+        });
+        return { ok: false, message: res.message };
+      }
+      if (touchedArts.length > 0) {
+        saveLocalFacturaProveedorArticleOverrides(touchedArts);
+        if (typeof applyCatalogFilters === 'function') applyCatalogFilters(STATE.currentPage || 1);
+        if (typeof updateKpis === 'function') updateKpis();
+      }
+      return { ok: true, revertedArts: artCount, revertedUnits: totalUnits };
+    }
+
+    function computeFcrPendingDeltaStats(isSoloStock, modoIva, editingInfo = null) {
+      const prevMap = editingInfo && editingInfo.prevAppliedIngresoByArtId instanceof Map
+        ? new Map(editingInfo.prevAppliedIngresoByArtId)
+        : new Map(
+            Object.entries(FCR_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+          );
+      let pendingStockArts = 0;
+      let pendingStockUnits = 0;
+      let alreadyAppliedUnits = 0;
+      let pendingPriceArts = 0;
+      let alreadyAppliedPriceArts = 0;
+
+      (FCR_STATE.invoiceArticles || []).forEach((it) => {
+        const aid = Number(it.artId || it.art?.id) || 0;
+        const enteredQty = round2(Number(it.ingreso) || 0);
+        const prevQty = editingInfo
+          ? round2(Number(it.originalAppliedIngreso !== undefined ? it.originalAppliedIngreso : prevMap.get(aid) || 0))
+          : round2(Number(it.partialAppliedIngreso !== undefined ? it.partialAppliedIngreso : prevMap.get(aid) || 0));
+        prevMap.delete(aid);
+        const deltaQty = round2(enteredQty - prevQty);
+        if (!editingInfo && prevQty !== 0) {
+          alreadyAppliedUnits = round2(alreadyAppliedUnits + prevQty);
+        }
+        if (deltaQty !== 0) {
+          pendingStockArts++;
+          pendingStockUnits = round2(pendingStockUnits + deltaQty);
+        }
+        const currPriceSig = getFcrItemPriceSignature(it, isSoloStock, modoIva);
+        const prevPriceSig = editingInfo ? '' : String(it.partialAppliedPriceKey || '');
+        if (currPriceSig) {
+          if (currPriceSig !== prevPriceSig) {
+            pendingPriceArts++;
+          } else {
+            alreadyAppliedPriceArts++;
+          }
+        }
+      });
+
+      prevMap.forEach((removedPrevQty) => {
+        const q = round2(Number(removedPrevQty) || 0);
+        if (q !== 0) {
+          if (!editingInfo) alreadyAppliedUnits = round2(alreadyAppliedUnits + q);
+          pendingStockArts++;
+          pendingStockUnits = round2(pendingStockUnits - q);
+        }
+      });
+
+      return {
+        pendingStockArts,
+        pendingStockUnits,
+        alreadyAppliedUnits,
+        pendingPriceArts,
+        alreadyAppliedPriceArts
+      };
+    }
+
+    async function applyFcrCatalogDeltaBatch({
+      selProv,
+      isSoloStock,
+      modoIva,
+      fechaStr,
+      editingInfo = null,
+      isPartialSave = false
+    }) {
+      const { provIdsSet, primaryProvId } = getMatchingProvIdsForFcr(selProv);
+      const factorCanje = Number(STATE.fidelizacionConfig?.factorCanje) || 1.12;
+      const updatedArticlesFull = [];
+      const serverArticlesPayload = [];
+      const rollbackSnapshots = [];
+      const appliedItemPlans = [];
+      let anyPriceUpdated = false;
+      let stockChangedArts = 0;
+      let stockDeltaUnitsTotal = 0;
+      let priceUpdatedArts = 0;
+
+      const prevAppliedMap = editingInfo && editingInfo.prevAppliedIngresoByArtId instanceof Map
+        ? new Map(editingInfo.prevAppliedIngresoByArtId)
+        : new Map(
+            Object.entries(FCR_STATE.partialAppliedStockMap || {}).map(([k, v]) => [Number(k), round2(Number(v) || 0)])
+          );
+
+      const snapshotArtOnce = (art) => {
+        if (rollbackSnapshots.some((s) => s.art === art)) return;
+        rollbackSnapshots.push({
+          art,
+          snap: {
+            sf: art.sf,
+            sc: art.sc,
+            cn: art.cn,
+            cfn: art.cfn,
+            p1n: art.p1n,
+            p1f: art.p1f,
+            p2n: art.p2n,
+            p2f: art.p2f,
+            iv: art.iv,
+            iva: art.iva,
+            m1: art.m1,
+            m2: art.m2,
+            pfid: art.pfid,
+            p: art.p,
+            cf: art.cf,
+            pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
+          }
+        });
+      };
+
+      (FCR_STATE.invoiceArticles || []).forEach((it) => {
+        const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(it.artId));
+        if (!art) return;
+
+        recalculateFcrItemPricing(it);
+
+        const aid = Number(art.id);
+        const enteredQty = round2(Number(it.ingreso) || 0);
+        const prevQty = editingInfo
+          ? round2(
+              Number(
+                it.originalAppliedIngreso !== undefined
+                  ? it.originalAppliedIngreso
+                  : prevAppliedMap.get(aid) || 0
+              )
+            )
+          : round2(
+              Number(
+                it.partialAppliedIngreso !== undefined
+                  ? it.partialAppliedIngreso
+                  : prevAppliedMap.get(aid) || 0
+              )
+            );
+        prevAppliedMap.delete(aid);
+        const addQty = round2(enteredQty - prevQty);
+
+        const currPriceSig = getFcrItemPriceSignature(it, isSoloStock, modoIva);
+        const prevPriceSig = editingInfo ? '' : String(it.partialAppliedPriceKey || '');
+        const hasPriceToUpdate = Boolean(currPriceSig) && currPriceSig !== prevPriceSig;
+
+        const cleanCodProv = String(it.codProv ?? getArtSupplierCodeForFcr(art, provIdsSet) ?? '').trim();
+        const prevCodProv = editingInfo ? '' : String(it.partialAppliedCodProv || '');
+        const hasCodProvChange = Boolean(it.codProvModified) && cleanCodProv !== prevCodProv;
+        const wasAddedManual = !it.isAssigned && (editingInfo || !it.partialAppliedAt);
+
+        appliedItemPlans.push({
+          item: it,
+          artId: aid,
+          enteredQty,
+          nextPriceSig: hasPriceToUpdate ? currPriceSig : prevPriceSig,
+          nextCodProv: hasCodProvChange || wasAddedManual ? cleanCodProv : prevCodProv
+        });
+
+        if (addQty === 0 && !hasPriceToUpdate && !hasCodProvChange && !wasAddedManual) return;
+
+        snapshotArtOnce(art);
+
+        if (addQty !== 0) {
+          art.sf = round2((Number(art.sf) || 0) + addQty);
+          art.sc = round2(art.sf - (Number(art.si) || 0));
+          stockChangedArts++;
+          stockDeltaUnitsTotal = round2(stockDeltaUnitsTotal + addQty);
+        }
+
+        if (hasPriceToUpdate) {
+          anyPriceUpdated = true;
+          priceUpdatedArts++;
+          const oldPriceSnap = { p1f: art.p1f, p2f: art.p2f };
+          if (it.ivEfectivo) art.iv = Number(it.ivEfectivo);
+          if (it.ivaEfectivo !== undefined) art.iva = Number(it.ivaEfectivo);
+          if (Number(art.ucp) === 1 && Number(art.cp) > 0 && STATE.configPreciosMap?.has(Number(art.cp))) {
+            art.m1 = round2(it.m1);
+            art.m2 = round2(it.m2);
+          }
+          art.cn = round2(it.nuevoCostoNeto);
+          art.cfn = round2(it.nuevoCostoFinal);
+          art.p1n = round2(it.nuevoP1n);
+          art.p1f = round2(it.nuevoP1f);
+          art.p2n = round2(it.nuevoP2n);
+          art.p2f = round2(it.nuevoP2f);
+
+          if (typeof registerGondolaPriceUpdate === 'function') {
+            registerGondolaPriceUpdate(
+              art,
+              oldPriceSnap,
+              isPartialSave ? `Carga Rápida Parcial (${selProv.nombre})` : `Carga Rápida (${selProv.nombre})`
+            );
+          }
+          if (Number(art.pfidManual) !== 1) {
+            art.pfid = Math.max(1, Math.round(art.p1f * factorCanje));
+          }
+        }
+
+        if (primaryProvId > 0) {
+          if (!art.p || Number(art.p) <= 0) {
+            art.p = primaryProvId;
+          }
+          if (!Array.isArray(art.pr)) art.pr = [];
+          const existingPr = art.pr.find((prItem) => provIdsSet.has(Number(prItem && prItem.p)));
+          if (existingPr) {
+            if (hasCodProvChange || (!existingPr.cf && cleanCodProv)) {
+              existingPr.cf = cleanCodProv;
+            }
+            existingPr.fu = fechaStr;
+          } else {
+            art.pr.push({
+              p: primaryProvId,
+              cf: cleanCodProv,
+              cp: 1,
+              d: false,
+              fu: fechaStr
+            });
+          }
+          if (hasCodProvChange && (Number(art.p) === Number(primaryProvId) || !art.cf)) {
+            art.cf = cleanCodProv;
+          }
+        } else if (hasCodProvChange) {
+          art.cf = cleanCodProv;
+        }
+
+        updatedArticlesFull.push(art);
+        if (isSoloStock || !hasPriceToUpdate) {
+          serverArticlesPayload.push({
+            id: aid,
+            addStock: addQty,
+            pr: art.pr,
+            cf: art.cf,
+            p: art.p
+          });
+        } else {
+          serverArticlesPayload.push({
+            ...art,
+            addStock: addQty
+          });
+        }
+      });
+
+      // Si se quitó de la lista un artículo que ya tenía ingreso previo en esta factura (edición o guardado parcial), revertir su stock anterior
+      if (prevAppliedMap.size > 0) {
+        prevAppliedMap.forEach((removedPrevQty, removedArtId) => {
+          const deltaRev = round2(-(Number(removedPrevQty) || 0));
+          if (deltaRev === 0) return;
+          const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(removedArtId));
+          if (art) {
+            snapshotArtOnce(art);
+            art.sf = round2((Number(art.sf) || 0) + deltaRev);
+            art.sc = round2(art.sf - (Number(art.si) || 0));
+            if (!updatedArticlesFull.some((u) => Number(u.id) === Number(art.id))) {
+              updatedArticlesFull.push(art);
+            }
+          }
+          stockChangedArts++;
+          stockDeltaUnitsTotal = round2(stockDeltaUnitsTotal + deltaRev);
+          serverArticlesPayload.push({
+            id: Number(removedArtId),
+            addStock: deltaRev
+          });
+        });
+      }
+
+      if (serverArticlesPayload.length > 0) {
+        const res = await postFcrBulkUpdateFromInvoice({
+          action: 'bulk_update_from_invoice',
+          onlyStock: isSoloStock || !anyPriceUpdated,
+          articles: serverArticlesPayload
+        });
+        if (!res.ok) {
+          rollbackSnapshots.forEach(({ art, snap }) => {
+            Object.assign(art, snap);
+          });
+          return {
+            ok: false,
+            message: res.message
+          };
+        }
+
+        if (updatedArticlesFull.length > 0) {
+          saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
+        }
+        if (anyPriceUpdated) {
+          if (typeof saveLocalFidelizacionStore === 'function') saveLocalFidelizacionStore();
+          if (typeof saveLocalGondolaQueue === 'function') saveLocalGondolaQueue();
+        }
+        if (typeof applyCatalogFilters === 'function') applyCatalogFilters(STATE.currentPage || 1);
+        if (typeof updateKpis === 'function') updateKpis();
+      }
+
+      if (isPartialSave && !editingInfo) {
+        const nowIso = new Date().toISOString();
+        const nextStockMap = {};
+        appliedItemPlans.forEach((pl) => {
+          pl.item.partialAppliedIngreso = pl.enteredQty;
+          pl.item.partialAppliedPriceKey = pl.nextPriceSig;
+          pl.item.partialAppliedCodProv = pl.nextCodProv;
+          pl.item.partialAppliedAt = pl.item.partialAppliedAt || nowIso;
+          if (pl.enteredQty !== 0) {
+            nextStockMap[String(pl.artId)] = pl.enteredQty;
+          }
+        });
+        FCR_STATE.partialAppliedStockMap = nextStockMap;
+      }
+
+      return {
+        ok: true,
+        updatedCount: serverArticlesPayload.length,
+        stockChangedArts,
+        stockDeltaUnitsTotal,
+        priceUpdatedArts
+      };
+    }
 
     function isFcrSoloStockMode() {
       return FCR_STATE.cargaMode === 'solo_stock';
@@ -82475,10 +83554,18 @@ function initApp() {
         const tr = document.createElement('tr');
         tr.dataset.artId = String(art.id);
         const ingresoVal = round2(Number(item.ingreso) || 0);
-        const origAppliedQty = round2(Number(item.originalAppliedIngreso) || 0);
+        const isPartialTracked = !FCR_STATE.editingMov && Boolean(item.partialAppliedAt || Number(item.partialAppliedIngreso || 0) !== 0 || item.partialAppliedPriceKey);
+        const origAppliedQty = FCR_STATE.editingMov
+          ? round2(Number(item.originalAppliedIngreso) || 0)
+          : round2(Number(item.partialAppliedIngreso) || 0);
         const stockActual = round2(Number(art.sf ?? 0));
         const baseStockSinEstaFactura = round2(stockActual - origAppliedQty);
         const hasPriceInput = !isSoloStock && round2(Number(item.precioFactura) || 0) > 0;
+        const currPriceSigRow = getFcrItemPriceSignature(item, isSoloStock, modoIva);
+        const hasPendingPartialDelta =
+          isPartialTracked &&
+          (round2(ingresoVal - origAppliedQty) !== 0 ||
+            (Boolean(currPriceSigRow) && currPriceSigRow !== String(item.partialAppliedPriceKey || '')));
 
         if (ingresoVal > 0 || hasPriceInput) {
           tr.style.background = 'rgba(22, 163, 74, 0.08)';
@@ -82487,7 +83574,12 @@ function initApp() {
         // COL 0: Renglón #
         const tdReng = document.createElement('td');
         tdReng.style.textAlign = 'center';
-        tdReng.innerHTML = `<span class="badge" style="font-size:0.74rem; font-weight:800;">#${escapeHtml(String(item.renglonNro || 1))}</span>`;
+        const partialTagHtml = isPartialTracked
+          ? hasPendingPartialDelta
+            ? '<span class="art-sub-meta" style="display:block; margin-top:2px; font-size:0.65rem; font-weight:800; color:#b45309;">↻ Pendiente</span>'
+            : '<span class="art-sub-meta" style="display:block; margin-top:2px; font-size:0.65rem; font-weight:800; color:#15803d;">✓ Aplicado</span>'
+          : '';
+        tdReng.innerHTML = `<span class="badge" style="font-size:0.74rem; font-weight:800;">#${escapeHtml(String(item.renglonNro || 1))}</span>${partialTagHtml}`;
         tr.appendChild(tdReng);
 
         // COL 1: Código de Sistema
@@ -82574,7 +83666,7 @@ function initApp() {
             if (deltaVsCurrent !== 0) {
               tdNuevo.innerHTML = `<strong style="color:var(--success, #16a34a);">${nextS} (${deltaVsCurrent > 0 ? '+' : ''}${deltaVsCurrent} dif.)</strong>`;
             } else {
-              tdNuevo.innerHTML = `<strong style="color:var(--silver-bright);">${nextS} (sin dif.)</strong>`;
+              tdNuevo.innerHTML = `<strong style="color:var(--silver-bright);">${nextS} (${FCR_STATE.editingMov ? 'sin dif.' : 'ya sumado'})</strong>`;
             }
           } else {
             tdNuevo.innerHTML =
@@ -82866,6 +83958,7 @@ function initApp() {
       const existing = (FCR_STATE.invoiceArticles || []).find((x) => Number(x.artId) === Number(art.id));
       if (!existing) {
         const nextRenglon = getNextFcrRenglonNro();
+        const prevPartialQty = round2(Number(FCR_STATE.partialAppliedStockMap?.[String(art.id)] || 0));
         const newItem = {
           artId: Number(art.id),
           art,
@@ -82873,7 +83966,11 @@ function initApp() {
           ingreso: 1,
           isAssigned: isAssignedToProv,
           codProv: assignCodProv || existingCodProv || '',
-          codProvModified: Boolean(assignCodProv && assignCodProv !== existingCodProv)
+          codProvModified: Boolean(assignCodProv && assignCodProv !== existingCodProv),
+          partialAppliedIngreso: prevPartialQty,
+          partialAppliedPriceKey: '',
+          partialAppliedCodProv: '',
+          partialAppliedAt: prevPartialQty !== 0 ? new Date().toISOString() : ''
         };
         FCR_STATE.invoiceArticles.unshift(newItem);
       } else {
@@ -83257,6 +84354,7 @@ function initApp() {
         FCR_STATE.editingMov = null;
         FCR_STATE.activeDraftId = null;
         FCR_STATE.activeDraftSavedAtLabel = '';
+        FCR_STATE.partialAppliedStockMap = {};
         FCR_STATE.invoiceArticles = [];
 
         const fechaInpClean = document.getElementById('fcr-fecha');
@@ -84153,8 +85251,11 @@ function initApp() {
           round2(Number(it.ingreso) || 0),
           round2(Number(it.precioFactura) || 0),
           String(it.codProv || ''),
-          Boolean(it.keepCurrentPrice)
-        ])
+          Boolean(it.keepCurrentPrice),
+          round2(Number(it.partialAppliedIngreso) || 0),
+          String(it.partialAppliedPriceKey || '')
+        ]),
+        pStock: d.partialAppliedStockMap || {}
       });
     }
 
@@ -84164,6 +85265,7 @@ function initApp() {
       FCR_STATE.editingMov = null;
       FCR_STATE.activeDraftId = null;
       FCR_STATE.activeDraftSavedAtLabel = '';
+      FCR_STATE.partialAppliedStockMap = {};
 
       const searchInp = document.getElementById('fcr-prov-search');
       const fechaInp = document.getElementById('fcr-fecha');
@@ -84443,8 +85545,14 @@ function initApp() {
         codProvModified: Boolean(it.codProvModified),
         precioFactura: round2(Number(it.precioFactura) || 0),
         keepCurrentPrice: Boolean(it.keepCurrentPrice),
-        manualKeepDecision: Boolean(it.manualKeepDecision)
+        manualKeepDecision: Boolean(it.manualKeepDecision),
+        partialAppliedIngreso: round2(Number(it.partialAppliedIngreso) || 0),
+        partialAppliedPriceKey: String(it.partialAppliedPriceKey || ''),
+        partialAppliedCodProv: String(it.partialAppliedCodProv || ''),
+        partialAppliedAt: String(it.partialAppliedAt || '')
       }));
+
+      const partialAppliedStockMap = normalizeFcrPartialStockMap(FCR_STATE.partialAppliedStockMap, items);
 
       return {
         id: forcedId || FCR_STATE.activeDraftId || `FCR-DRAFT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -84474,6 +85582,7 @@ function initApp() {
         cargaMode,
         lastRenglonNro,
         nextRenglonNro: lastRenglonNro + 1,
+        partialAppliedStockMap,
         items
       };
     }
@@ -84567,6 +85676,7 @@ function initApp() {
         FCR_STATE.editingMov = null;
         FCR_STATE.activeDraftId = null;
         FCR_STATE.activeDraftSavedAtLabel = '';
+        FCR_STATE.partialAppliedStockMap = {};
         FCR_STATE.invoiceArticles = [];
 
         selectFcrProveedor(matchedProv, false);
@@ -84632,13 +85742,18 @@ function initApp() {
             codProvModified: Boolean(savedIt.codProvModified),
             precioFactura: round2(Number(savedIt.precioFactura) || 0),
             keepCurrentPrice: Boolean(savedIt.keepCurrentPrice),
-            manualKeepDecision: Boolean(savedIt.manualKeepDecision)
+            manualKeepDecision: Boolean(savedIt.manualKeepDecision),
+            partialAppliedIngreso: round2(Number(savedIt.partialAppliedIngreso) || 0),
+            partialAppliedPriceKey: String(savedIt.partialAppliedPriceKey || ''),
+            partialAppliedCodProv: String(savedIt.partialAppliedCodProv || ''),
+            partialAppliedAt: String(savedIt.partialAppliedAt || '')
           };
           recalculateFcrItemPricing(itemObj);
           restoredItems.push(itemObj);
         });
 
         FCR_STATE.invoiceArticles = restoredItems;
+        FCR_STATE.partialAppliedStockMap = normalizeFcrPartialStockMap(draftSnap.partialAppliedStockMap, restoredItems);
         ensureFcrItemRenglonNumbers(FCR_STATE.invoiceArticles);
         FCR_STATE.activeDraftId = draftSnap.id && draftSnap.id !== 'ACTIVE_SESSION' ? draftSnap.id : null;
         FCR_STATE.activeDraftSavedAtLabel = draftSnap.savedAtLabel || '';
@@ -84712,6 +85827,10 @@ function initApp() {
         const lastItemHint = prog.lastItemName
           ? `<span class="art-sub-meta">Último (#${prog.lastRenglon}): ${escapeHtml(prog.lastItemName.slice(0, 34))}</span>`
           : '';
+        const partialInfo = getFcrDraftTotalPartialStock(d);
+        const partialAppliedHint = partialInfo.artCount > 0
+          ? `<span class="art-sub-meta" style="color:#15803d; font-weight:700;">✓ Stock parcial sumado: ${partialInfo.artCount} art. (+${partialInfo.totalUnits} u.)</span>`
+          : '';
 
         tr.innerHTML = `
           <td>
@@ -84741,6 +85860,7 @@ function initApp() {
             <div class="price-cell-stack">
               <span class="badge badge--gold" style="width:fit-content;">${prog.count} renglón(es) · +${prog.totalUnid} u.</span>
               <span class="art-sub-meta" style="font-weight:700; color:var(--gold-dark);">Siguiente: Renglón #${prog.nextRenglon}</span>
+              ${partialAppliedHint}
               ${lastItemHint}
             </div>
           </td>
@@ -84760,16 +85880,36 @@ function initApp() {
           applyDraftSnapshotToFcrForm(d, true);
         });
         tr.querySelector(`[data-fcr-draft-del="${d.id}"]`)?.addEventListener('click', async () => {
-          const ok = await showBrandConfirmDialog(
-            `¿Descartar el guardado parcial de "${d.prov?.nombre || 'Proveedor'}" (${compLabel})?\n\nSe eliminará también del servidor.`
-          );
+          const pInfo = getFcrDraftTotalPartialStock(d);
+          const confirmMsg = pInfo.artCount > 0
+            ? `¿Descartar el guardado parcial de "${d.prov?.nombre || 'Proveedor'}" (${compLabel})?\n\n⚠️ Este guardado parcial ya había sumado +${pInfo.totalUnits} u. en ${pInfo.artCount} artículo(s). Al descartarlo se revertirá automáticamente ese stock y se eliminará del servidor.`
+            : `¿Descartar el guardado parcial de "${d.prov?.nombre || 'Proveedor'}" (${compLabel})?\n\nSe eliminará también del servidor.`;
+          const ok = await showBrandConfirmDialog(confirmMsg);
           if (!ok) return;
+          if (pInfo.artCount > 0) {
+            const revRes = await revertFcrDraftPartialStock(d);
+            if (!revRes.ok) {
+              await showBrandAlertDialog(
+                `No se pudo revertir el stock del guardado parcial en el servidor:\n\n• ${revRes.message}\n\nEl borrador se conservó para evitar diferencias de inventario.`,
+                { title: '⚠️ Error al Revertir Stock' }
+              );
+              return;
+            }
+          }
           loadFcrDrafts();
           FCR_STATE.drafts = FCR_STATE.drafts.filter((x) => x && x.id !== d.id);
           if (FCR_STATE.activeDraftId === d.id) {
             clearFcrDraftServerAutoSyncTimer();
             FCR_STATE.activeDraftId = null;
             FCR_STATE.activeDraftSavedAtLabel = '';
+            FCR_STATE.partialAppliedStockMap = {};
+            (FCR_STATE.invoiceArticles || []).forEach((it) => {
+              it.partialAppliedIngreso = 0;
+              it.partialAppliedPriceKey = '';
+              it.partialAppliedCodProv = '';
+              it.partialAppliedAt = '';
+            });
+            renderFcrSupplierArticlesTable();
             updateFcrRenglonIndicator();
           }
           saveFcrDrafts(true);
@@ -84792,13 +85932,39 @@ function initApp() {
         document.getElementById('fcr-prov-search')?.focus();
         return;
       }
+      if (FCR_STATE.editingMov) {
+        showFcrAlert('ESTÁS EDITANDO UNA FACTURA YA CARGADA. USÁ "GUARDAR CAMBIOS" PARA ACTUALIZARLA.');
+        return;
+      }
       const btnDraft = document.getElementById('btn-fcr-save-draft');
       const prevBtnTxt = btnDraft ? btnDraft.textContent : '⏸️ Guardado Parcial';
       if (btnDraft) {
         btnDraft.disabled = true;
-        btnDraft.textContent = '⏳ Guardando parcial...';
+        btnDraft.textContent = '⏳ Aplicando y guardando...';
       }
       try {
+        clearFcrDraftServerAutoSyncTimer();
+        const isSoloStock = isFcrSoloStockMode();
+        const currentModoIva = getSelectedFcrModoIva();
+        const fechaIso = String(document.getElementById('fcr-fecha')?.value || getLocalTodayIso()).trim();
+        const fechaStr = isoToDdMmYyyy(fechaIso);
+
+        // Impactar en servidor solo el stock y precios pendientes/modificados (sin impactar Cta. Cte. hasta finalizar)
+        const applyRes = await applyFcrCatalogDeltaBatch({
+          selProv: FCR_STATE.selectedProv,
+          isSoloStock,
+          modoIva: currentModoIva,
+          fechaStr,
+          editingInfo: null,
+          isPartialSave: true
+        });
+        if (!applyRes.ok) {
+          showFcrAlert(
+            `NO SE PUDO ACTUALIZAR STOCK/PRECIOS EN EL SERVIDOR DURANTE EL GUARDADO PARCIAL: ${applyRes.message}`
+          );
+          return;
+        }
+
         loadFcrDrafts();
         const draftObj = serializeCurrentFcrStateToDraftObject(FCR_STATE.activeDraftId);
         if (!draftObj) return;
@@ -84825,8 +85991,8 @@ function initApp() {
           FCR_STATE.drafts.unshift({ ...draftObj, syncedServer: false });
         }
 
-        clearFcrDraftServerAutoSyncTimer();
         saveFcrDrafts(true);
+        renderFcrSupplierArticlesTable();
         renderFcrDraftsPanel(true);
 
         const serverRes = await persistFcrDraftToServer(draftObj);
@@ -84839,10 +86005,19 @@ function initApp() {
         const nextRenglon = draftObj.nextRenglonNro || (draftObj.items.length + 1);
         const modoTxt = draftObj.cargaMode === 'solo_stock' ? ' (Solo Stock)' : '';
         const syncMsg = serverRes.ok
-          ? 'Sincronizado en el servidor: podés cerrar sesión o cambiar de PC y retomar'
-          : 'Guardado localmente (sin conexión al servidor): podés retomar en esta PC';
+          ? 'Sincronizado en el servidor: al finalizar solo se actualizarán los ítems nuevos o modificados'
+          : 'Guardado localmente (pendiente de sync con servidor)';
+        const deltaParts = [];
+        if (applyRes.stockChangedArts > 0) {
+          const sign = applyRes.stockDeltaUnitsTotal >= 0 ? '+' : '';
+          deltaParts.push(`Stock actualizado: ${applyRes.stockChangedArts} art. (${sign}${applyRes.stockDeltaUnitsTotal} u.)`);
+        }
+        if (!isSoloStock && applyRes.priceUpdatedArts > 0) {
+          deltaParts.push(`Precios actualizados: ${applyRes.priceUpdatedArts} art.`);
+        }
+        const deltaMsg = deltaParts.length > 0 ? ` ${deltaParts.join(' · ')}.` : ' Sin cambios nuevos de stock/precios.';
         showFcrAlert(
-          `⏸️ Guardado Parcial registrado para "${draftObj.prov.nombre}"${modoTxt}: ${draftObj.items.length} renglón(es) confirmado(s). ${syncMsg} desde el renglón #${nextRenglon}.`,
+          `⏸️ Guardado Parcial registrado para "${draftObj.prov.nombre}"${modoTxt}: ${draftObj.items.length} renglón(es).${deltaMsg} ${syncMsg} (próximo renglón #${nextRenglon}).`,
           true
         );
       } finally {
@@ -85291,7 +86466,8 @@ function initApp() {
         !(impTotal > 0) &&
         itemsWithIngreso.length === 0 &&
         itemsWithPriceUpdate.length === 0 &&
-        itemsWithCodProvUpdate.length === 0
+        itemsWithCodProvUpdate.length === 0 &&
+        Object.keys(FCR_STATE.partialAppliedStockMap || {}).length === 0
       ) {
         showFcrAlert(
           isSoloStock
@@ -85364,6 +86540,18 @@ function initApp() {
         (acc, it) => round2(acc + (Number(it.ingreso) || 0)),
         0
       );
+      const currentModoIvaConfirm = getSelectedFcrModoIva();
+      const pendingStats = computeFcrPendingDeltaStats(isSoloStock, currentModoIvaConfirm, editingInfo);
+      const hasPriorPartial = !editingInfo && (pendingStats.alreadyAppliedUnits !== 0 || pendingStats.alreadyAppliedPriceArts > 0);
+      const pendingStockSign = pendingStats.pendingStockUnits >= 0 ? '+' : '';
+      const confirmStockLine = hasPriorPartial
+        ? `• Stock pendiente ahora: ${pendingStats.pendingStockArts} artículo(s) (${pendingStockSign}${pendingStats.pendingStockUnits} u.) · Ya sumado en parcial: +${pendingStats.alreadyAppliedUnits} u.`
+        : `• Stock a actualizar: ${itemsWithIngreso.length} artículo(s) (+${totalUnidadesIngresadas} u.)`;
+      const confirmPriceLine = isSoloStock
+        ? '• Precios a actualizar: 0 (Sin cambios · Solo Stock)'
+        : hasPriorPartial
+        ? `• Precios pendientes ahora: ${pendingStats.pendingPriceArts} artículo(s) · Ya actualizados en parcial: ${pendingStats.alreadyAppliedPriceArts}`
+        : `• Precios a actualizar: ${itemsWithPriceUpdate.length} artículo(s)`;
 
       const okConfirmFcr = await showBrandConfirmDialog(
         `¿Confirmás registrar los datos cargados en el sistema?\n\n` +
@@ -85371,8 +86559,8 @@ function initApp() {
           `• Comprobante: ${upperTipo} ${nroFinal !== '0' ? nroFinal : 'S/N'} (${isoToDdMmYyyy(fechaIso)})\n` +
           `• Modo de carga: ${isSoloStock ? 'Solo Stock (sin modificar precios)' : 'Stock y Precios'}\n` +
           `• Importe a Cuenta Corriente: $ ${formatArs(impTotal)}\n` +
-          `• Stock a actualizar: ${itemsWithIngreso.length} artículo(s) (+${totalUnidadesIngresadas} u.)\n` +
-          `• Precios a actualizar: ${isSoloStock ? '0 (Sin cambios · Solo Stock)' : `${itemsWithPriceUpdate.length} artículo(s)`}`
+          `${confirmStockLine}\n` +
+          `${confirmPriceLine}`
       );
       if (!okConfirmFcr) return;
 
@@ -85465,163 +86653,22 @@ function initApp() {
           persistFcrSupplierModoIvaPreference(selProv, getSelectedFcrModoIva());
         }
 
-        // 1) Aplicar ingresos de stock, actualización de precios (solo si no es Solo Stock) y vinculación al proveedor
-        const { provIdsSet, primaryProvId } = getMatchingProvIdsForFcr(selProv);
-        const factorCanje = Number(STATE.fidelizacionConfig?.factorCanje) || 1.12;
-        const updatedArticlesFull = [];
-        const serverArticlesPayload = [];
-        let anyPriceUpdated = false;
-        const prevAppliedMap =
-          editingInfo && editingInfo.prevAppliedIngresoByArtId instanceof Map
-            ? new Map(editingInfo.prevAppliedIngresoByArtId)
-            : new Map();
-
-        (FCR_STATE.invoiceArticles || []).forEach((it) => {
-          const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(it.artId));
-          if (!art) return;
-
-          recalculateFcrItemPricing(it);
-
-          const enteredQty = round2(Number(it.ingreso) || 0);
-          const prevQty = editingInfo
-            ? round2(
-                Number(
-                  it.originalAppliedIngreso !== undefined
-                    ? it.originalAppliedIngreso
-                    : prevAppliedMap.get(Number(art.id)) || 0
-                )
-              )
-            : 0;
-          prevAppliedMap.delete(Number(art.id));
-          const addQty = round2(enteredQty - prevQty);
-          const hasPriceToUpdate = !isSoloStock && round2(Number(it.precioFactura) || 0) > 0 && !it.keepCurrentPrice;
-          const hasCodProvChange = Boolean(it.codProvModified);
-          const wasAddedManual = !it.isAssigned;
-
-          if (addQty === 0 && !hasPriceToUpdate && !hasCodProvChange && !wasAddedManual) return;
-
-          if (addQty !== 0) {
-            art.sf = round2((Number(art.sf) || 0) + addQty);
-            art.sc = round2(art.sf - (Number(art.si) || 0));
-          }
-
-          if (hasPriceToUpdate) {
-            anyPriceUpdated = true;
-            const oldPriceSnap = { p1f: art.p1f, p2f: art.p2f };
-            if (it.ivEfectivo) art.iv = Number(it.ivEfectivo);
-            if (it.ivaEfectivo !== undefined) art.iva = Number(it.ivaEfectivo);
-            if (Number(art.ucp) === 1 && Number(art.cp) > 0 && STATE.configPreciosMap?.has(Number(art.cp))) {
-              art.m1 = round2(it.m1);
-              art.m2 = round2(it.m2);
-            }
-            art.cn = round2(it.nuevoCostoNeto);
-            art.cfn = round2(it.nuevoCostoFinal);
-            art.p1n = round2(it.nuevoP1n);
-            art.p1f = round2(it.nuevoP1f);
-            art.p2n = round2(it.nuevoP2n);
-            art.p2f = round2(it.nuevoP2f);
-
-            if (typeof registerGondolaPriceUpdate === 'function') {
-              registerGondolaPriceUpdate(art, oldPriceSnap, `Carga Rápida (${selProv.nombre})`);
-            }
-            if (Number(art.pfidManual) !== 1) {
-              art.pfid = Math.max(1, Math.round(art.p1f * factorCanje));
-            }
-          }
-
-          const cleanCodProv = String(it.codProv ?? getArtSupplierCodeForFcr(art, provIdsSet) ?? '').trim();
-
-          if (primaryProvId > 0) {
-            if (!art.p || Number(art.p) <= 0) {
-              art.p = primaryProvId;
-            }
-            if (!Array.isArray(art.pr)) art.pr = [];
-            const existingPr = art.pr.find((prItem) => provIdsSet.has(Number(prItem && prItem.p)));
-            if (existingPr) {
-              if (hasCodProvChange || (!existingPr.cf && cleanCodProv)) {
-                existingPr.cf = cleanCodProv;
-              }
-              existingPr.fu = fechaStr;
-            } else {
-              art.pr.push({
-                p: primaryProvId,
-                cf: cleanCodProv,
-                cp: 1,
-                d: false,
-                fu: fechaStr
-              });
-            }
-            if (hasCodProvChange && (Number(art.p) === Number(primaryProvId) || !art.cf)) {
-              art.cf = cleanCodProv;
-            }
-          } else if (hasCodProvChange) {
-            art.cf = cleanCodProv;
-          }
-
-          updatedArticlesFull.push(art);
-          if (isSoloStock || !hasPriceToUpdate) {
-            serverArticlesPayload.push({
-              id: Number(art.id),
-              addStock: addQty,
-              pr: art.pr,
-              cf: art.cf,
-              p: art.p
-            });
-          } else {
-            serverArticlesPayload.push({
-              ...art,
-              addStock: addQty
-            });
-          }
+        // 1) Aplicar ingresos de stock, actualización de precios (solo pendientes / modificados respecto a guardado parcial o edición) y vinculación al proveedor
+        const batchRes = await applyFcrCatalogDeltaBatch({
+          selProv,
+          isSoloStock,
+          modoIva: currentModoIva,
+          fechaStr,
+          editingInfo,
+          isPartialSave: false
         });
-
-        // Si al editar una factura se quitó de la lista un artículo que tenía ingreso previo en esta factura, revertir su stock anterior
-        if (editingInfo && prevAppliedMap.size > 0) {
-          prevAppliedMap.forEach((removedPrevQty, removedArtId) => {
-            const deltaRev = round2(-(Number(removedPrevQty) || 0));
-            if (deltaRev === 0) return;
-            const art = (STATE.articulos || []).find((a) => Number(a.id) === Number(removedArtId));
-            if (!art) return;
-            art.sf = round2((Number(art.sf) || 0) + deltaRev);
-            art.sc = round2(art.sf - (Number(art.si) || 0));
-            if (!updatedArticlesFull.some((u) => Number(u.id) === Number(art.id))) {
-              updatedArticlesFull.push(art);
-              serverArticlesPayload.push({
-                id: Number(art.id),
-                addStock: deltaRev
-              });
-            }
-          });
+        if (!batchRes.ok) {
+          showFcrAlert(
+            `NO SE PUDO ACTUALIZAR STOCK/PRECIOS EN EL SERVIDOR: ${batchRes.message}`
+          );
+          return;
         }
-
-        if (updatedArticlesFull.length > 0) {
-          saveLocalFacturaProveedorArticleOverrides(updatedArticlesFull);
-          if (anyPriceUpdated) {
-            if (typeof saveLocalFidelizacionStore === 'function') saveLocalFidelizacionStore();
-            if (typeof saveLocalGondolaQueue === 'function') saveLocalGondolaQueue();
-          }
-          fetch('api/catalog.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'bulk_update_from_invoice',
-              onlyStock: isSoloStock || !anyPriceUpdated,
-              articles: serverArticlesPayload
-            })
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((jsonFp) => {
-              if (jsonFp && jsonFp.gondolaQueue && typeof normalizeGondolaQueueMap === 'function') {
-                STATE.gondolaQueue = normalizeGondolaQueueMap(jsonFp.gondolaQueue);
-                saveLocalGondolaQueue();
-                if (typeof updateGondolaMenuBadges === 'function') updateGondolaMenuBadges();
-              }
-            })
-            .catch(() => {});
-
-          if (typeof applyCatalogFilters === 'function') applyCatalogFilters(STATE.currentPage || 1);
-          if (typeof updateKpis === 'function') updateKpis();
-        }
+        FCR_STATE.partialAppliedStockMap = {};
 
         // 2) Registrar en Cuenta Corriente del Proveedor si hay importe > 0 o si se está editando
         let updatedClient = null;
