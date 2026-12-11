@@ -2992,6 +2992,31 @@ input[type="email"]::placeholder {
   outline: none !important;
 }
 
+.art-margin-locked,
+.art-margin-locked:disabled {
+  background: rgba(148, 163, 184, 0.14) !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+  color: var(--silver-bright, #0f172a) !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+  outline: none !important;
+  -moz-appearance: textfield;
+}
+
+.art-margin-locked::-webkit-inner-spin-button,
+.art-margin-locked::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+html[data-theme="dark"] .art-margin-locked,
+html[data-theme="dark"] .art-margin-locked:disabled {
+  background: rgba(148, 163, 184, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: var(--silver-bright, #f8fafc) !important;
+}
+
 .erp-card {
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-subtle, #e2e8f0);

@@ -3409,6 +3409,8 @@ function syncArticleModalIvaLockUI() {
   const selAlic = document.getElementById('art-alicuota');
   const chkUsaCfg = document.getElementById('art-usa-config-precio');
   const selCfg = document.getElementById('art-config-precio');
+  const inpMargenMin = document.getElementById('art-margen-min');
+  const inpMargenMay = document.getElementById('art-margen-may');
   const lockBadge = document.getElementById('art-alicuota-lock-badge');
   const lockHint = document.getElementById('art-alicuota-lock-hint');
   const sugBanner = document.getElementById('art-precio-sugerido-banner');
@@ -3436,6 +3438,22 @@ function syncArticleModalIvaLockUI() {
     selAlic.value = String(alic.id);
     selAlic.disabled = true;
     selAlic.title = '';
+    if (inpMargenMin) {
+      inpMargenMin.value = String(cfg.margenMinorista ?? 0);
+      inpMargenMin.readOnly = true;
+      inpMargenMin.disabled = true;
+      inpMargenMin.tabIndex = -1;
+      inpMargenMin.classList.add('art-margin-locked');
+      inpMargenMin.title = `Margen fijo por Configuración de Precios (${cfg.nombre})`;
+    }
+    if (inpMargenMay) {
+      inpMargenMay.value = String(cfg.margenMayorista ?? 0);
+      inpMargenMay.readOnly = true;
+      inpMargenMay.disabled = true;
+      inpMargenMay.tabIndex = -1;
+      inpMargenMay.classList.add('art-margin-locked');
+      inpMargenMay.title = `Margen fijo por Configuración de Precios (${cfg.nombre})`;
+    }
     if (sugBanner) {
       const isSug = isPriceConfigSuggestedMode(cfg);
       sugBanner.hidden = !isSug;
@@ -3449,6 +3467,20 @@ function syncArticleModalIvaLockUI() {
   if (sugBanner) sugBanner.hidden = true;
   selAlic.disabled = false;
   selAlic.title = '';
+  if (inpMargenMin) {
+    inpMargenMin.readOnly = false;
+    inpMargenMin.disabled = false;
+    inpMargenMin.tabIndex = 0;
+    inpMargenMin.classList.remove('art-margin-locked');
+    inpMargenMin.title = '';
+  }
+  if (inpMargenMay) {
+    inpMargenMay.readOnly = false;
+    inpMargenMay.disabled = false;
+    inpMargenMay.tabIndex = 0;
+    inpMargenMay.classList.remove('art-margin-locked');
+    inpMargenMay.title = '';
+  }
   return null;
 }
 
@@ -5249,10 +5281,10 @@ function openArticleModal(art = null, options = {}) {
 
   const modalM1 = isNew
     ? Number(defaultMinMargin)
-    : (activeModalCfg && needRecalcByCfgIva ? Number(activeModalCfg.margenMinorista) : Number(art.m1 ?? 0));
+    : (activeModalCfg ? Number(activeModalCfg.margenMinorista ?? 0) : Number(art.m1 ?? 0));
   const modalM2 = isNew
     ? Number(defaultMayMargin)
-    : (activeModalCfg && needRecalcByCfgIva ? Number(activeModalCfg.margenMayorista) : Number(art.m2 ?? 0));
+    : (activeModalCfg ? Number(activeModalCfg.margenMayorista ?? 0) : Number(art.m2 ?? 0));
 
   const modalCfn = isNew
     ? 0
@@ -33926,11 +33958,15 @@ function initApp() {
     return firstValidOpt ? Number(firstValidOpt.value) : 0;
   }
 
-  function isArticleModalSuggestedMode() {
-    if (!chkUsaConfig || !chkUsaConfig.checked) return false;
+  function getActiveArticleModalPriceConfig() {
+    if (!chkUsaConfig || !chkUsaConfig.checked) return null;
     const cfgId = Number(selConfigPrecio?.value) || 0;
-    if (cfgId <= 0) return false;
-    const cfg = STATE.configPreciosMap.get(cfgId);
+    if (cfgId <= 0) return null;
+    return STATE.configPreciosMap.get(cfgId) || null;
+  }
+
+  function isArticleModalSuggestedMode() {
+    const cfg = getActiveArticleModalPriceConfig();
     return isPriceConfigSuggestedMode(cfg);
   }
 
@@ -34170,10 +34206,11 @@ function initApp() {
     priceConfigDialog?.close();
   });
 
-  // Minorista Margin -> En modo Precios Sugeridos recalcula Costo y Mayorista desde Público; en modo normal recalcula Minorista desde Costo
+  // Minorista Margin -> Bloqueado cuando hay Configuración de Precios activa
   inpMargenMin.addEventListener('input', () => {
-    if (isArticleModalSuggestedMode() && (Number(inpMinFinal.value) || 0) > 0) {
-      recalcInvertedFromSuggestedRetail('final');
+    const activeCfg = getActiveArticleModalPriceConfig();
+    if (activeCfg) {
+      inpMargenMin.value = String(activeCfg.margenMinorista ?? 0);
       return;
     }
     const ivaFrac = getSelectedIvaFraction();
@@ -34187,9 +34224,12 @@ function initApp() {
     }
   });
 
-  // Minorista Neto -> En modo Precios Sugeridos calcula Público Final, Costo y Mayorista; en modo normal actualiza Final y Margen
+  // Minorista Neto -> Si hay Configuración de Precios activa, mantiene los márgenes fijos y recalcula Costo y Mayorista; si no, actualiza Final y Margen
   inpMinNeto.addEventListener('input', () => {
-    if (isArticleModalSuggestedMode()) {
+    const activeCfg = getActiveArticleModalPriceConfig();
+    if (activeCfg) {
+      inpMargenMin.value = String(activeCfg.margenMinorista ?? 0);
+      inpMargenMay.value = String(activeCfg.margenMayorista ?? 0);
       recalcInvertedFromSuggestedRetail('neto');
       return;
     }
@@ -34203,9 +34243,12 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Minorista Final -> En modo Precios Sugeridos calcula Costo (Público / (1+mMin)) y Mayorista (Costo * (1+mMay)); en modo normal actualiza Neto y Margen
+  // Minorista Final -> Si hay Configuración de Precios activa, mantiene los márgenes fijos y recalcula Costo y Mayorista; si no, actualiza Neto y Margen
   inpMinFinal.addEventListener('input', () => {
-    if (isArticleModalSuggestedMode()) {
+    const activeCfg = getActiveArticleModalPriceConfig();
+    if (activeCfg) {
+      inpMargenMin.value = String(activeCfg.margenMinorista ?? 0);
+      inpMargenMay.value = String(activeCfg.margenMayorista ?? 0);
       recalcInvertedFromSuggestedRetail('final');
       return;
     }
@@ -34220,17 +34263,15 @@ function initApp() {
     syncModalAutoCanjePoints();
   });
 
-  // Mayorista Margin -> Mayorista Neto & Final (formato normal desde el Costo)
+  // Mayorista Margin -> Bloqueado cuando hay Configuración de Precios activa
   inpMargenMay.addEventListener('input', () => {
-    const ivaFrac = getSelectedIvaFraction();
-    const mMay = Number(inpMargenMay.value) || 0;
-    if (isArticleModalSuggestedMode() && (Number(inpCostoFinal.value) || 0) > 0) {
-      const costoFinal = Number(inpCostoFinal.value) || 0;
-      const mayFinal = round2(costoFinal * (1 + mMay / 100));
-      inpMayFinal.value = String(mayFinal);
-      inpMayNeto.value = String(round2(mayFinal / (1 + ivaFrac)));
+    const activeCfg = getActiveArticleModalPriceConfig();
+    if (activeCfg) {
+      inpMargenMay.value = String(activeCfg.margenMayorista ?? 0);
       return;
     }
+    const ivaFrac = getSelectedIvaFraction();
+    const mMay = Number(inpMargenMay.value) || 0;
     const costoNeto = Number(inpCostoNeto.value) || 0;
     if (costoNeto > 0) {
       const mayNeto = round2(costoNeto * (1 + mMay / 100));
@@ -34239,23 +34280,62 @@ function initApp() {
     }
   });
 
-  // Mayorista Neto -> Mayorista Final (& update Margin)
+  // Mayorista Neto -> Si hay Configuración de Precios activa, mantiene los márgenes fijos y recalcula Costo y Minorista; si no, actualiza Final y Margen
   inpMayNeto.addEventListener('input', () => {
+    const activeCfg = getActiveArticleModalPriceConfig();
     const ivaFrac = getSelectedIvaFraction();
     const mayNeto = Number(inpMayNeto.value) || 0;
-    inpMayFinal.value = String(round2(mayNeto * (1 + ivaFrac)));
+    const mayFinal = round2(mayNeto * (1 + ivaFrac));
+    inpMayFinal.value = String(mayFinal);
+    if (activeCfg) {
+      const mMin = Number(activeCfg.margenMinorista ?? 0);
+      const mMay = Number(activeCfg.margenMayorista ?? 0);
+      inpMargenMin.value = String(mMin);
+      inpMargenMay.value = String(mMay);
+      if (mayNeto > 0 && 1 + mMay / 100 > 0.0001) {
+        const cn = round2(mayNeto / (1 + mMay / 100));
+        const cfn = round2(cn * (1 + ivaFrac));
+        const p1n = round2(cn * (1 + mMin / 100));
+        const p1f = round2(p1n * (1 + ivaFrac));
+        inpCostoNeto.value = String(cn);
+        inpCostoFinal.value = String(cfn);
+        inpMinNeto.value = String(p1n);
+        inpMinFinal.value = String(p1f);
+        syncModalAutoCanjePoints();
+      }
+      return;
+    }
     const costoNeto = Number(inpCostoNeto.value) || 0;
     if (costoNeto > 0) {
       inpMargenMay.value = String(round2(((mayNeto / costoNeto) - 1) * 100));
     }
   });
 
-  // Mayorista Final -> Mayorista Neto (& update Margin)
+  // Mayorista Final -> Si hay Configuración de Precios activa, mantiene los márgenes fijos y recalcula Costo y Minorista; si no, actualiza Neto y Margen
   inpMayFinal.addEventListener('input', () => {
+    const activeCfg = getActiveArticleModalPriceConfig();
     const ivaFrac = getSelectedIvaFraction();
     const mayFinal = Number(inpMayFinal.value) || 0;
     const mayNeto = round2(mayFinal / (1 + ivaFrac));
     inpMayNeto.value = String(mayNeto);
+    if (activeCfg) {
+      const mMin = Number(activeCfg.margenMinorista ?? 0);
+      const mMay = Number(activeCfg.margenMayorista ?? 0);
+      inpMargenMin.value = String(mMin);
+      inpMargenMay.value = String(mMay);
+      if (mayFinal > 0 && 1 + mMay / 100 > 0.0001) {
+        const cfn = round2(mayFinal / (1 + mMay / 100));
+        const cn = round2(cfn / (1 + ivaFrac));
+        const p1n = round2(cn * (1 + mMin / 100));
+        const p1f = round2(p1n * (1 + ivaFrac));
+        inpCostoNeto.value = String(cn);
+        inpCostoFinal.value = String(cfn);
+        inpMinNeto.value = String(p1n);
+        inpMinFinal.value = String(p1f);
+        syncModalAutoCanjePoints();
+      }
+      return;
+    }
     const costoNeto = Number(inpCostoNeto.value) || 0;
     if (costoNeto > 0) {
       inpMargenMay.value = String(round2(((mayNeto / costoNeto) - 1) * 100));
@@ -34572,10 +34652,10 @@ function initApp() {
       iva: ivaPct,
       cn: round2(inpCostoNeto.value),
       cfn: round2(inpCostoFinal.value),
-      cp: Number(selConfigPrecio.value) || 0,
-      ucp: chkUsaConfig.checked ? 1 : 0,
-      m1: round2(inpMargenMin.value),
-      m2: round2(inpMargenMay.value),
+      cp: activeSaveCfg ? Number(activeSaveCfg.id) : 0,
+      ucp: activeSaveCfg ? 1 : 0,
+      m1: activeSaveCfg ? round2(activeSaveCfg.margenMinorista ?? 0) : round2(inpMargenMin.value),
+      m2: activeSaveCfg ? round2(activeSaveCfg.margenMayorista ?? 0) : round2(inpMargenMay.value),
       p1n: round2(inpMinNeto.value),
       p1f: round2(inpMinFinal.value),
       p2n: round2(inpMayNeto.value),
