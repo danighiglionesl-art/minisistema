@@ -2459,8 +2459,10 @@ function resolveArticleImageUrl(art) {
     }
     return { url: SINERGIAL_IMG_BASE + encodeURIComponent(rawIm), isSystem: true };
   }
-  const mainBc = art && art.bc && art.bc.length > 0 ? art.bc[0].c : '';
-  const query = `${mainBc ? mainBc + ' ' : ''}${(art && art.n) || ''} supermercado producto fondo blanco`.trim();
+  const rawMainBc = art && art.bc && art.bc.length > 0 ? String(art.bc[0].c || '').trim() : '';
+  const numericBc = /^\d{8,14}$/.test(rawMainBc) ? rawMainBc : '';
+  const cleanName = String((art && art.n) || '').replace(/\bX\s+(\d)/gi, '$1').trim();
+  const query = `${numericBc ? numericBc + ' ' : ''}${cleanName} argentina`.trim();
   const hostIdx = ((art && art.id) || 1) % 4 + 1;
   return {
     url: `https://tse${hostIdx}.mm.bing.net/th?q=${encodeURIComponent(query)}&w=400&h=400&c=7&rs=1&p=0`,
@@ -3558,13 +3560,284 @@ function syncProviderFilterSelectByRubro(provSelectId, rubroSelectId, options = 
   return prevVal !== nextVal;
 }
 
+function matchesCatalogSearchQuery(art, tokens, scaleQueryInfo) {
+  if (!tokens || tokens.length === 0) return true;
+  if (scaleQueryInfo && scaleQueryInfo.art && scaleQueryInfo.art.id === art.id) {
+    return true;
+  }
+  const codeRaw = String(art.c || '').trim();
+  const codeStr = codeRaw.toLowerCase();
+  const codePad5 = /^\d+$/.test(codeRaw) && codeRaw.length <= 5 ? codeRaw.padStart(5, '0') : codeStr;
+  const codeNum = /^\d+$/.test(codeRaw) ? String(parseInt(codeRaw, 10)) : '';
+  const nameStr = String(art.n || '').toLowerCase();
+  const cfStr = String(art.cf || '').toLowerCase();
+  const marcaObj = STATE.marcasMap.get(Number(art.mk));
+  const marcaStr = marcaObj ? String(marcaObj.nombre).toLowerCase() : '';
+  const bcJoined = Array.isArray(art.bc)
+    ? art.bc.map((b) => String(b.c).toLowerCase()).join(' ')
+    : '';
+  const prCfJoined = Array.isArray(art.pr)
+    ? art.pr.map((p) => String(p.cf || '').toLowerCase()).join(' ')
+    : '';
+  const scalePrefixesStr = art.fr === 1 ? `21${codePad5} 23${codePad5} balanza fraccionable` : '';
+  const haystack = `${codeStr} ${codePad5} ${codeNum} ${nameStr} ${cfStr} ${marcaStr} ${bcJoined} ${prCfJoined} ${scalePrefixesStr}`;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!haystack.includes(tokens[i])) return false;
+  }
+  return true;
+}
+
+function matchesCatalogProviderFilter(art, provId) {
+  if (provId <= 0) return true;
+  if (Number(art.p) === provId) return true;
+  return Array.isArray(art.pr) && art.pr.some((x) => Number(x.p) === provId);
+}
+
+function matchesCatalogConfigFilter(art, rawCfgVal) {
+  if (!rawCfgVal) return true;
+  const isSinConfig = rawCfgVal === 'SIN_CONFIG' || rawCfgVal === '0';
+  const hasValidCfg = Number(art.ucp) === 1 && Number(art.cp) > 0 && STATE.configPreciosMap.has(Number(art.cp));
+  if (isSinConfig) return !hasValidCfg;
+  return hasValidCfg && Number(art.cp) === Number(rawCfgVal);
+}
+
+function syncCatalogCascadingFilters() {
+  const selRubro = document.getElementById('filter-rubro');
+  const selProv = document.getElementById('filter-proveedor');
+  const selMarca = document.getElementById('filter-marca');
+  const selCfg = document.getElementById('filter-config');
+  const selEstado = document.getElementById('filter-estado');
+  if (!selRubro || !selProv || !selMarca || !selCfg || !selEstado) return;
+
+  const rawQ = String(document.getElementById('filter-q')?.value || '').trim();
+  const q = rawQ.toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const scaleQueryInfo = tokens.length === 1 ? parseScaleBarcode(tokens[0]) : null;
+  const articulos = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+
+  const runPass = (allowAutoReset) => {
+    const rubroId = Number(selRubro.value) || 0;
+    const provId = Number(selProv.value) || 0;
+    const marcaId = Number(selMarca.value) || 0;
+    const rawCfgVal = String(selCfg.value || '');
+    const estado = String(selEstado.value || 'activos');
+
+    const rubroCounts = new Map();
+    const provCounts = new Map();
+    const marcaCounts = new Map();
+    const cfgCounts = new Map();
+    let sinCfgCount = 0;
+    const estadoCounts = {
+      activos: 0,
+      bajo_stock_minimo: 0,
+      envase_retornable: 0,
+      carrito_web: 0,
+      canje_fidelizacion: 0,
+      baja: 0,
+      todos: 0
+    };
+
+    for (let i = 0; i < articulos.length; i += 1) {
+      const art = articulos[i];
+      if (!art) continue;
+      if (tokens.length > 0 && !matchesCatalogSearchQuery(art, tokens, scaleQueryInfo)) continue;
+
+      const okR = rubroId <= 0 || Number(art.r) === rubroId;
+      const okP = matchesCatalogProviderFilter(art, provId);
+      const okM = marcaId <= 0 || Number(art.mk) === marcaId;
+      const okC = matchesCatalogConfigFilter(art, rawCfgVal);
+      const okE = matchesCatalogEstadoFilter(art, estado);
+
+      if (okP && okM && okC && okE) {
+        const rid = Number(art.r) || 0;
+        if (rid > 0) rubroCounts.set(rid, (rubroCounts.get(rid) || 0) + 1);
+      }
+
+      if (okR && okM && okC && okE) {
+        const seenP = new Set();
+        const mainP = Number(art.p) || 0;
+        if (mainP > 0) seenP.add(mainP);
+        if (Array.isArray(art.pr)) {
+          for (let j = 0; j < art.pr.length; j += 1) {
+            const subP = Number(art.pr[j]?.p) || 0;
+            if (subP > 0) seenP.add(subP);
+          }
+        }
+        seenP.forEach((pid) => {
+          provCounts.set(pid, (provCounts.get(pid) || 0) + 1);
+        });
+      }
+
+      if (okR && okP && okC && okE) {
+        const mid = Number(art.mk) || 0;
+        if (mid > 0) marcaCounts.set(mid, (marcaCounts.get(mid) || 0) + 1);
+      }
+
+      if (okR && okP && okM && okE) {
+        const cid = Number(art.cp) || 0;
+        if (Number(art.ucp) === 1 && cid > 0 && STATE.configPreciosMap.has(cid)) {
+          cfgCounts.set(cid, (cfgCounts.get(cid) || 0) + 1);
+        } else {
+          sinCfgCount += 1;
+        }
+      }
+
+      if (okR && okP && okM && okC) {
+        estadoCounts.todos += 1;
+        const isBaja = Number(art.bl) === 1;
+        if (isBaja) {
+          estadoCounts.baja += 1;
+        } else {
+          estadoCounts.activos += 1;
+          if (isArticleBelowStockMinimo(art)) estadoCounts.bajo_stock_minimo += 1;
+          if (Number(art.env) === 1) estadoCounts.envase_retornable += 1;
+          if (isArticlePublishedInCarritoWeb(art)) estadoCounts.carrito_web += 1;
+          if (Number(art.cfid) === 1) estadoCounts.canje_fidelizacion += 1;
+        }
+      }
+    }
+
+    if (allowAutoReset && articulos.length > 0) {
+      let didReset = false;
+      if (provId > 0 && !provCounts.has(provId)) {
+        selProv.value = '';
+        didReset = true;
+      }
+      if (marcaId > 0 && !marcaCounts.has(marcaId)) {
+        selMarca.value = '';
+        didReset = true;
+      }
+      if (rawCfgVal) {
+        const isSin = rawCfgVal === 'SIN_CONFIG' || rawCfgVal === '0';
+        const cfgValid = isSin ? sinCfgCount > 0 : cfgCounts.has(Number(rawCfgVal));
+        if (!cfgValid) {
+          selCfg.value = '';
+          didReset = true;
+        }
+      }
+      if (estado !== 'todos' && (estadoCounts[estado] || 0) === 0 && estadoCounts.todos > 0) {
+        selEstado.value = estadoCounts.activos > 0 ? 'activos' : 'todos';
+        didReset = true;
+      }
+      if (didReset) {
+        return runPass(false);
+      }
+    }
+
+    // 1. Rubros
+    const prevRubro = String(selRubro.value || '');
+    const availRubros = (STATE.rubros || []).filter((r) => rubroCounts.has(Number(r.id)) || String(r.id) === prevRubro);
+    selRubro.textContent = '';
+    const optAllR = document.createElement('option');
+    optAllR.value = '';
+    optAllR.textContent = `Todos los rubros (${availRubros.length.toLocaleString('es-AR')})`;
+    selRubro.appendChild(optAllR);
+    availRubros.forEach((r) => {
+      const cnt = rubroCounts.get(Number(r.id)) || 0;
+      const opt = document.createElement('option');
+      opt.value = String(r.id);
+      opt.textContent = `${Number(r.bl) === 1 ? `${r.nombre} (BAJA)` : r.nombre} (${cnt.toLocaleString('es-AR')})`;
+      selRubro.appendChild(opt);
+    });
+    selRubro.value = prevRubro && availRubros.some((r) => String(r.id) === prevRubro) ? prevRubro : '';
+
+    // 2. Proveedores
+    const prevProv = String(selProv.value || '');
+    const availProvs = (STATE.proveedores || []).filter((p) => provCounts.has(Number(p.id)) || String(p.id) === prevProv);
+    selProv.textContent = '';
+    const optAllP = document.createElement('option');
+    optAllP.value = '';
+    optAllP.textContent = `Todos los proveedores (${availProvs.length.toLocaleString('es-AR')})`;
+    selProv.appendChild(optAllP);
+    availProvs.forEach((p) => {
+      const cnt = provCounts.get(Number(p.id)) || 0;
+      const opt = document.createElement('option');
+      opt.value = String(p.id);
+      const pName = p.nombre || p.razonSocial || `#${p.codigo || p.id}`;
+      opt.textContent = `${pName} (${cnt.toLocaleString('es-AR')})`;
+      selProv.appendChild(opt);
+    });
+    selProv.value = prevProv && availProvs.some((p) => String(p.id) === prevProv) ? prevProv : '';
+
+    // 3. Marcas
+    const prevMarca = String(selMarca.value || '');
+    const availMarcas = (STATE.marcas || []).filter((m) => marcaCounts.has(Number(m.id)) || String(m.id) === prevMarca);
+    selMarca.textContent = '';
+    const optAllM = document.createElement('option');
+    optAllM.value = '';
+    optAllM.textContent = `Todas las marcas (${availMarcas.length.toLocaleString('es-AR')})`;
+    selMarca.appendChild(optAllM);
+    availMarcas.forEach((m) => {
+      const cnt = marcaCounts.get(Number(m.id)) || 0;
+      const opt = document.createElement('option');
+      opt.value = String(m.id);
+      opt.textContent = `${Number(m.bl) === 1 ? `${m.nombre} (BAJA)` : m.nombre} (${cnt.toLocaleString('es-AR')})`;
+      selMarca.appendChild(opt);
+    });
+    selMarca.value = prevMarca && availMarcas.some((m) => String(m.id) === prevMarca) ? prevMarca : '';
+
+    // 4. Configuraciones de Precios
+    const prevCfg = String(selCfg.value || '');
+    const availCfgs = (STATE.configuracionesPrecios || []).filter(
+      (c) => cfgCounts.has(Number(c.id)) || String(c.id) === prevCfg
+    );
+    selCfg.textContent = '';
+    const optAllC = document.createElement('option');
+    optAllC.value = '';
+    optAllC.textContent = `Todas las configuraciones (${availCfgs.length.toLocaleString('es-AR')})`;
+    selCfg.appendChild(optAllC);
+    if (sinCfgCount > 0 || prevCfg === 'SIN_CONFIG' || prevCfg === '0') {
+      const optSin = document.createElement('option');
+      optSin.value = 'SIN_CONFIG';
+      optSin.textContent = `Sin configuración de precios (${sinCfgCount.toLocaleString('es-AR')})`;
+      selCfg.appendChild(optSin);
+    }
+    availCfgs.forEach((c) => {
+      const cnt = cfgCounts.get(Number(c.id)) || 0;
+      const alic = resolveAlicuotaForConfig(c);
+      const sugTag = isPriceConfigSuggestedMode(c) ? ' · 🔄 Sugerido' : '';
+      const opt = document.createElement('option');
+      opt.value = String(c.id);
+      opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)${sugTag} (${cnt.toLocaleString('es-AR')})`;
+      selCfg.appendChild(opt);
+    });
+    const cfgOptionExists =
+      prevCfg === '' ||
+      ((prevCfg === 'SIN_CONFIG' || prevCfg === '0') && (sinCfgCount > 0 || prevCfg === 'SIN_CONFIG')) ||
+      availCfgs.some((c) => String(c.id) === prevCfg);
+    selCfg.value = cfgOptionExists ? (prevCfg === '0' ? 'SIN_CONFIG' : prevCfg) : '';
+
+    // 5. Estado (solo estados con artículos existentes en el subconjunto filtrado + Activos/Todos)
+    const prevEst = String(selEstado.value || 'activos');
+    const estadoDefs = [
+      { value: 'activos', label: 'Solo Activos', count: estadoCounts.activos, always: false },
+      { value: 'bajo_stock_minimo', label: '⚠️ Debajo del Stock Mínimo', count: estadoCounts.bajo_stock_minimo, always: false },
+      { value: 'envase_retornable', label: '🍾 Con Envase Retornable (Cód. 03000)', count: estadoCounts.envase_retornable, always: false },
+      { value: 'carrito_web', label: '🛒 Tildados Carrito Web', count: estadoCounts.carrito_web, always: false },
+      { value: 'canje_fidelizacion', label: '🎁 Incorporados a Catálogo Canje', count: estadoCounts.canje_fidelizacion, always: false },
+      { value: 'baja', label: 'En Baja Lógica (Discontinuados)', count: estadoCounts.baja, always: false },
+      { value: 'todos', label: 'Todos los Artículos', count: estadoCounts.todos, always: true }
+    ];
+    selEstado.textContent = '';
+    estadoDefs.forEach((def) => {
+      if (def.count > 0 || def.always || def.value === prevEst || (articulos.length === 0 && def.value === 'activos')) {
+        const opt = document.createElement('option');
+        opt.value = def.value;
+        opt.textContent = `${def.label} (${def.count.toLocaleString('es-AR')})`;
+        selEstado.appendChild(opt);
+      }
+    });
+    selEstado.value = Array.from(selEstado.options).some((o) => o.value === prevEst)
+      ? prevEst
+      : (estadoCounts.activos > 0 ? 'activos' : 'todos');
+  };
+
+  runPass(true);
+}
+
 function syncCatalogProviderFilterByRubro() {
-  const estado = document.getElementById('filter-estado')?.value || 'activos';
-  return syncProviderFilterSelectByRubro('filter-proveedor', 'filter-rubro', {
-    emptyValue: '',
-    showCount: true,
-    articleFilter: (art) => matchesCatalogEstadoFilter(art, estado),
-  });
+  syncCatalogCascadingFilters();
+  return false;
 }
 
 function syncCwProviderFilterByRubro() {
@@ -3584,64 +3857,7 @@ function syncPgProviderFilterByRubro() {
 }
 
 function populateMasterSelects() {
-  const activeRubros = STATE.rubros.filter((r) => Number(r.bl) !== 1);
-  const activeMarcas = STATE.marcas.filter((m) => Number(m.bl) !== 1);
-
-  // Filter selects
-  const filterRubro = document.getElementById('filter-rubro');
-  const prevFilterRubro = filterRubro ? filterRubro.value : '';
-  filterRubro.textContent = '';
-  const optAllRubros = document.createElement('option');
-  optAllRubros.value = '';
-  optAllRubros.textContent = `Todos los rubros (${activeRubros.length})`;
-  filterRubro.appendChild(optAllRubros);
-  STATE.rubros.forEach((r) => {
-    const opt = document.createElement('option');
-    opt.value = String(r.id);
-    opt.textContent = Number(r.bl) === 1 ? `${r.nombre} (BAJA)` : r.nombre;
-    filterRubro.appendChild(opt);
-  });
-  if (prevFilterRubro) filterRubro.value = prevFilterRubro;
-
-  syncCatalogProviderFilterByRubro();
-
-  const filterMarca = document.getElementById('filter-marca');
-  if (filterMarca) {
-    const prevFilterMarca = filterMarca.value;
-    filterMarca.textContent = '';
-    const optAllMarca = document.createElement('option');
-    optAllMarca.value = '';
-    optAllMarca.textContent = `Todas las marcas (${activeMarcas.length})`;
-    filterMarca.appendChild(optAllMarca);
-    STATE.marcas.forEach((m) => {
-      const opt = document.createElement('option');
-      opt.value = String(m.id);
-      opt.textContent = Number(m.bl) === 1 ? `${m.nombre} (BAJA)` : m.nombre;
-      filterMarca.appendChild(opt);
-    });
-    if (prevFilterMarca) filterMarca.value = prevFilterMarca;
-  }
-
-  const filterConfig = document.getElementById('filter-config');
-  const prevFilterConfig = filterConfig ? filterConfig.value : '';
-  filterConfig.textContent = '';
-  const optAllCfg = document.createElement('option');
-  optAllCfg.value = '';
-  optAllCfg.textContent = `Todas las configuraciones (${STATE.configuracionesPrecios.length})`;
-  filterConfig.appendChild(optAllCfg);
-  const optSinCfg = document.createElement('option');
-  optSinCfg.value = 'SIN_CONFIG';
-  optSinCfg.textContent = 'Sin configuración de precios';
-  filterConfig.appendChild(optSinCfg);
-  STATE.configuracionesPrecios.forEach((c) => {
-    const alic = resolveAlicuotaForConfig(c);
-    const sugTag = isPriceConfigSuggestedMode(c) ? ' · 🔄 Sugerido' : '';
-    const opt = document.createElement('option');
-    opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA ${alic.descripcion} (${c.margenMinorista}% / ${c.margenMayorista}%)${sugTag}`;
-    filterConfig.appendChild(opt);
-  });
-  if (prevFilterConfig) filterConfig.value = prevFilterConfig;
+  syncCatalogCascadingFilters();
 
   // Modal Form Selects
   const artRubro = document.getElementById('art-rubro');
@@ -4569,6 +4785,7 @@ function searchRankedActiveArticles(rawQuery, opts = {}) {
 }
 
 function applyCatalogFilters(page = 1) {
+  syncCatalogCascadingFilters();
   const rawQ = document.getElementById('filter-q').value.trim();
   const q = rawQ.toLowerCase();
   const rubroId = Number(document.getElementById('filter-rubro').value) || 0;
@@ -5118,6 +5335,10 @@ function openArticleModal(art = null, options = {}) {
 
   alertEl.hidden = true;
   document.getElementById('smart-candidates-panel').hidden = true;
+  const smartQReset = document.getElementById('smart-web-query-input');
+  if (smartQReset) smartQReset.value = '';
+  const smartGridReset = document.getElementById('smart-candidates-grid');
+  if (smartGridReset) smartGridReset.textContent = '';
 
   const isNew = !art;
   // When duplicating, we create a brand-new article (editingArticleId = null)
@@ -33761,9 +33982,6 @@ function initApp() {
 
   ['filter-rubro', 'filter-proveedor', 'filter-marca', 'filter-config', 'filter-estado'].forEach((id) => {
     document.getElementById(id)?.addEventListener('change', () => {
-      if (id === 'filter-rubro' || id === 'filter-estado') {
-        syncCatalogProviderFilterByRubro();
-      }
       applyCatalogFilters(1);
     });
   });
@@ -34414,86 +34632,237 @@ function initApp() {
   });
 
   // =========================================================================
-  // SMART WEB IMAGE SEARCH & WHITE-BACKGROUND UPLOAD
+  // SMART WEB IMAGE SEARCH, SERVER IMPORT & WHITE-BACKGROUND UPLOAD / PASTE
   // =========================================================================
-  document.getElementById('btn-smart-web-search').addEventListener('click', async () => {
+  async function uploadAndApplyNormalizedImageFile(file) {
+    if (!file) return;
+    const whiteDataUrl = await normalizeImageFileToWhiteBg(file);
+    STATE.currentEditImage = whiteDataUrl;
+    updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
+
+    const codigo = document.getElementById('art-codigo')?.value.trim() || 'art';
+    const res = await fetch('api/catalog.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'upload_image',
+        codigo,
+        dataUrl: whiteDataUrl
+      })
+    });
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json && json.ok && json.imageUrl) {
+        STATE.currentEditImage = json.imageUrl;
+        updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
+      }
+    }
+  }
+
+  let smartSearchSeq = 0;
+  async function runSmartWebImageSearch(customQuery = '') {
     const panel = document.getElementById('smart-candidates-panel');
     const grid = document.getElementById('smart-candidates-grid');
-    panel.hidden = false;
-    grid.textContent = 'Buscando imágenes en fondo blanco...';
+    const queryInp = document.getElementById('smart-web-query-input');
+    const googleLink = document.getElementById('btn-smart-open-google');
+    const btnMain = document.getElementById('btn-smart-web-search');
+    const btnRetry = document.getElementById('btn-smart-web-retry');
+    if (!panel || !grid) return;
 
-    const nombre = document.getElementById('art-nombre').value.trim();
-    const firstBcInput = document.querySelector('#barcodes-rows-container .bc-code-input');
-    const barcode = firstBcInput ? firstBcInput.value.trim() : '';
+    const mySeq = ++smartSearchSeq;
+    panel.hidden = false;
+    grid.innerHTML = '<span class="smart-candidates-status">Buscando imágenes reales del producto...</span>';
+
+    const nombre = document.getElementById('art-nombre')?.value.trim() || '';
+    const marcaSel = document.getElementById('art-marca');
+    const marcaOptTxt =
+      marcaSel && marcaSel.selectedIndex >= 0 && Number(marcaSel.value) > 0
+        ? String(marcaSel.options[marcaSel.selectedIndex]?.textContent || '').replace(/\s*\(BAJA\)\s*$/i, '').trim()
+        : '';
+    const rubroSel = document.getElementById('art-rubro');
+    const rubroOptTxt =
+      rubroSel && rubroSel.selectedIndex >= 0 && Number(rubroSel.value) > 0
+        ? String(rubroSel.options[rubroSel.selectedIndex]?.textContent || '').replace(/\s*\(BAJA\)\s*$/i, '').trim()
+        : '';
+
+    const bcInputs = Array.from(document.querySelectorAll('#barcodes-rows-container .bc-code-input'));
+    const numericBarcode =
+      bcInputs
+        .map((el) => String(el.value || '').trim())
+        .find((v) => /^\d{8,14}$/.test(v)) || '';
+
+    const cleanCustom = String(customQuery || '').trim();
+    const initialDisplayQ =
+      cleanCustom ||
+      `${marcaOptTxt && !nombre.toUpperCase().includes(marcaOptTxt.toUpperCase()) ? marcaOptTxt + ' ' : ''}${nombre}`
+        .replace(/\bX\s+(\d)/gi, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (queryInp && !cleanCustom) {
+      queryInp.value = initialDisplayQ;
+    }
+    if (googleLink) {
+      const gq = cleanCustom || initialDisplayQ || nombre;
+      googleLink.href = `https://www.google.com/search?tbm=isch&hl=es-419&gl=ar&q=${encodeURIComponent(gq)}`;
+    }
+
+    if (btnMain) btnMain.disabled = true;
+    if (btnRetry) btnRetry.disabled = true;
 
     let candidates = [];
+    let effectiveQuery = initialDisplayQ;
     try {
-      const res = await fetch(
-        `api/catalog.php?action=smart_images&barcode=${encodeURIComponent(barcode)}&nombre=${encodeURIComponent(nombre)}`
-      );
+      const qs = new URLSearchParams({ action: 'smart_images' });
+      if (cleanCustom) {
+        qs.set('q', cleanCustom);
+      } else {
+        if (nombre) qs.set('nombre', nombre);
+        if (marcaOptTxt) qs.set('marca', marcaOptTxt);
+        if (rubroOptTxt) qs.set('rubro', rubroOptTxt);
+        if (numericBarcode) qs.set('barcode', numericBarcode);
+      }
+      const res = await fetch(`api/catalog.php?${qs.toString()}`, { cache: 'no-store' });
       if (res.ok) {
-        const json = await res.json();
-        if (json.ok && Array.isArray(json.candidates)) {
-          candidates = json.candidates;
+        const json = await res.json().catch(() => null);
+        if (json && json.ok && Array.isArray(json.candidates)) {
+          candidates = json.candidates.map((c, idx) =>
+            typeof c === 'string'
+              ? { label: `Opción ${idx + 1}`, url: c, thumbUrl: c }
+              : {
+                  label: c.label || `Opción ${idx + 1}`,
+                  url: c.url,
+                  thumbUrl: c.thumbUrl || c.url,
+                  domain: c.domain || ''
+                }
+          );
+          if (json.effectiveQuery) {
+            effectiveQuery = json.effectiveQuery;
+          }
         }
       }
-    } catch {}
+    } catch {
+      // Network error handled below
+    } finally {
+      if (mySeq === smartSearchSeq) {
+        if (btnMain) btnMain.disabled = false;
+        if (btnRetry) btnRetry.disabled = false;
+      }
+    }
 
-    if (candidates.length === 0) {
-      const q1 = `${barcode} ${nombre} supermercado argentina fondo blanco`.trim();
-      const q2 = `${nombre} producto envase fondo blanco`.trim();
-      candidates = [
-        { label: 'Opción 1', url: `https://tse1.mm.bing.net/th?q=${encodeURIComponent(q1)}&w=400&h=400&c=7&rs=1&p=0` },
-        { label: 'Opción 2', url: `https://tse2.mm.bing.net/th?q=${encodeURIComponent(q2)}&w=400&h=400&c=7&rs=1&p=0` },
-        { label: 'Opción 3', url: `https://tse3.mm.bing.net/th?q=${encodeURIComponent(nombre + ' argentina')}&w=400&h=400&c=7&rs=1&p=0` },
-        { label: 'Opción 4', url: `https://tse4.mm.bing.net/th?q=${encodeURIComponent(barcode + ' producto')}&w=400&h=400&c=7&rs=1&p=0` }
-      ];
+    if (mySeq !== smartSearchSeq) return;
+
+    if (queryInp && !cleanCustom && effectiveQuery) {
+      queryInp.value = effectiveQuery;
+    }
+    if (googleLink && effectiveQuery) {
+      googleLink.href = `https://www.google.com/search?tbm=isch&hl=es-419&gl=ar&q=${encodeURIComponent(effectiveQuery)}`;
     }
 
     grid.textContent = '';
+    if (candidates.length === 0) {
+      grid.innerHTML =
+        '<span class="smart-candidates-status">Sin resultados exactos. Probá editar la búsqueda o copiá una foto desde Google Imágenes y pegala con Ctrl+V.</span>';
+      return;
+    }
+
     candidates.forEach((cand) => {
+      if (!cand || !cand.url) return;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'candidate-thumb-btn';
-      btn.title = cand.label;
+      btn.title = cand.domain ? `${cand.label} (${cand.domain})` : cand.label;
       const im = document.createElement('img');
-      im.src = cand.url;
+      im.loading = 'lazy';
+      im.referrerPolicy = 'no-referrer';
+      im.src = cand.thumbUrl || cand.url;
       im.alt = cand.label;
+      let triedPrimary = im.src === cand.url;
+      im.onerror = () => {
+        if (!triedPrimary && cand.url && im.src !== cand.url) {
+          triedPrimary = true;
+          im.src = cand.url;
+          return;
+        }
+        btn.remove();
+        if (grid.children.length === 0) {
+          grid.innerHTML =
+            '<span class="smart-candidates-status">No se pudieron cargar vistas previas. Usá Google Imágenes y pegá con Ctrl+V.</span>';
+        }
+      };
       btn.appendChild(im);
-      btn.addEventListener('click', () => {
-        STATE.currentEditImage = cand.url;
+      btn.addEventListener('click', async () => {
+        grid.querySelectorAll('.candidate-thumb-btn.is-selected').forEach((el) => el.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        const immediateUrl = cand.url || cand.thumbUrl;
+        STATE.currentEditImage = immediateUrl;
         updateModalImagePreview({ id: STATE.editingArticleId || 1, n: nombre, bc: [] });
+
+        // Persistir la foto elegida en el servidor para evitar enlaces externos caídos
+        const badgeEl = document.getElementById('art-img-source-badge');
+        if (badgeEl) badgeEl.textContent = '⏳ Guardando fotografía...';
+        try {
+          const impRes = await fetch('api/catalog.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'import_web_image',
+              imageUrl: cand.url,
+              fallbackUrl: cand.thumbUrl
+            })
+          });
+          if (impRes.ok) {
+            const impJson = await impRes.json().catch(() => null);
+            if (impJson && impJson.ok && impJson.imageUrl && STATE.currentEditImage === immediateUrl) {
+              STATE.currentEditImage = impJson.imageUrl;
+              updateModalImagePreview({ id: STATE.editingArticleId || 1, n: nombre, bc: [] });
+              return;
+            }
+          }
+        } catch {}
+        if (STATE.currentEditImage === immediateUrl) {
+          updateModalImagePreview({ id: STATE.editingArticleId || 1, n: nombre, bc: [] });
+        }
       });
       grid.appendChild(btn);
     });
+  }
+
+  document.getElementById('btn-smart-web-search')?.addEventListener('click', () => {
+    runSmartWebImageSearch('');
+  });
+
+  document.getElementById('btn-smart-web-retry')?.addEventListener('click', () => {
+    const qVal = document.getElementById('smart-web-query-input')?.value.trim() || '';
+    runSmartWebImageSearch(qVal);
+  });
+
+  document.getElementById('smart-web-query-input')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      runSmartWebImageSearch(ev.currentTarget.value.trim());
+    }
+  });
+
+  // Pegar imagen directamente con Ctrl+V desde el portapapeles (ej: Copiar imagen desde Google Imágenes)
+  document.getElementById('article-dialog')?.addEventListener('paste', async (ev) => {
+    const items = ev.clipboardData && ev.clipboardData.items ? Array.from(ev.clipboardData.items) : [];
+    const imgItem = items.find((it) => it && it.type && it.type.startsWith('image/'));
+    if (!imgItem) return;
+    const file = imgItem.getAsFile();
+    if (!file) return;
+    ev.preventDefault();
+    try {
+      await uploadAndApplyNormalizedImageFile(file);
+    } catch {}
   });
 
   document.getElementById('art-file-upload').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
-      const whiteDataUrl = await normalizeImageFileToWhiteBg(file);
-      STATE.currentEditImage = whiteDataUrl;
-      updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
-
-      // Upload to server if available
-      const codigo = document.getElementById('art-codigo').value.trim() || 'art';
-      const res = await fetch('api/catalog.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'upload_image',
-          codigo,
-          dataUrl: whiteDataUrl
-        })
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.ok && json.imageUrl) {
-          STATE.currentEditImage = json.imageUrl;
-          updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
-        }
-      }
+      await uploadAndApplyNormalizedImageFile(file);
     } catch {} finally {
       e.target.value = '';
     }

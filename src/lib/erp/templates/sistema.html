@@ -5122,10 +5122,10 @@
             <div class="toolbar-filter">
               <label for="filter-estado" class="toolbar-label">Estado</label>
               <select id="filter-estado" class="form-select">
-                <option value="activos">Solo Activos (11.335)</option>
+                <option value="activos">Solo Activos</option>
                 <option value="bajo_stock_minimo">⚠️ Debajo del Stock Mínimo</option>
                 <option value="envase_retornable">🍾 Con Envase Retornable (Cód. 03000)</option>
-                <option value="carrito_web">🛒 Tildados Carrito Web (11.335)</option>
+                <option value="carrito_web">🛒 Tildados Carrito Web</option>
                 <option value="canje_fidelizacion">🎁 Incorporados a Catálogo Canje</option>
                 <option value="baja">En Baja Lógica (Discontinuados)</option>
                 <option value="todos">Todos los Artículos</option>
@@ -15913,8 +15913,31 @@
 
               <!-- Galería de sugerencias inteligentes de la web -->
               <div id="smart-candidates-panel" class="smart-candidates-panel" hidden>
-                <span class="field-hint">Elegí una imagen web:</span>
+                <div class="smart-search-bar">
+                  <input
+                    type="search"
+                    id="smart-web-query-input"
+                    class="form-input"
+                    placeholder="Refinar búsqueda..."
+                    autocomplete="off"
+                    spellcheck="false"
+                  >
+                  <button type="button" id="btn-smart-web-retry" class="btn-secondary btn-sm">
+                    Buscar
+                  </button>
+                </div>
                 <div id="smart-candidates-grid" class="smart-candidates-grid"></div>
+                <div class="smart-candidates-footer">
+                  <a
+                    id="btn-smart-open-google"
+                    class="btn-secondary btn-sm smart-google-link"
+                    href="https://www.google.com/imghp?hl=es-419&gl=ar"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Ver en Google Imágenes ↗
+                  </a>
+                </div>
               </div>
             </fieldset>
           </aside>

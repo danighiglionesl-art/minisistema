@@ -18,6 +18,10 @@ import {
   type ErpPosEventRecord,
 } from "../supabase-server";
 import type { ErpTenantRecord } from "../types";
+import {
+  downloadRemoteProductImage,
+  searchSmartProductImages,
+} from "../smart-image-search";
 
 export const CATALOG_META_DELTA_ID = -1;
 export const CATALOG_FP_SUPPLIER_CONFIGS_DELTA_ID = -2;
@@ -378,17 +382,30 @@ export async function handleErpCatalog(
 
     if (action === "smart_images") {
       const q = (req.nextUrl.searchParams.get("q") || "").trim();
-      const candidates = q
-        ? [
-            `https://tse2.mm.bing.net/th?q=${encodeURIComponent(
-              `${q} producto fondo blanco`
-            )}&w=400&h=400&c=7&rs=1&p=0`,
-            `https://tse4.mm.bing.net/th?q=${encodeURIComponent(
-              `${q} envase supermercado argentina`
-            )}&w=400&h=400&c=7&rs=1&p=0`,
-          ]
-        : [];
-      return NextResponse.json({ ok: true, candidates });
+      const nombre = (req.nextUrl.searchParams.get("nombre") || "").trim();
+      const marca = (req.nextUrl.searchParams.get("marca") || "").trim();
+      const rubro = (req.nextUrl.searchParams.get("rubro") || "").trim();
+      const barcode = (req.nextUrl.searchParams.get("barcode") || "").trim();
+      const result = await searchSmartProductImages({
+        q,
+        nombre,
+        marca,
+        rubro,
+        barcode,
+      });
+      return NextResponse.json(
+        {
+          ok: true,
+          effectiveQuery: result.effectiveQuery,
+          usedGoogleGrounding: result.usedGoogleGrounding,
+          candidates: result.candidates,
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        }
+      );
     }
 
     if (action === "lookup") {
@@ -968,6 +985,39 @@ export async function handleErpCatalog(
         category: "products",
         mime_type: mimeType,
         data_b64: m[2],
+      });
+
+      const publicUrl = `/sistema/assets/products/${fileKey}?tenant=${encodeURIComponent(
+        tenant.slug
+      )}`;
+      return NextResponse.json({
+        ok: true,
+        filename: fileKey,
+        imageUrl: publicUrl,
+        im: publicUrl,
+        ims: "web",
+      });
+    }
+
+    if (postAction === "import_web_image") {
+      const imageUrl = String(payload.imageUrl || "").trim();
+      const fallbackUrl = String(payload.fallbackUrl || "").trim();
+      const downloaded = await downloadRemoteProductImage(imageUrl, fallbackUrl);
+      if (!downloaded) {
+        return NextResponse.json(
+          { ok: false, message: "No se pudo descargar la imagen remota" },
+          { status: 422 }
+        );
+      }
+      const fileKey = `prod_${Date.now()}_${Math.random()
+        .toString(36)
+        .slice(2, 7)}.${downloaded.ext}`;
+
+      await putTenantMediaInDb(tenant, {
+        media_key: fileKey,
+        category: "products",
+        mime_type: downloaded.mimeType,
+        data_b64: downloaded.base64,
       });
 
       const publicUrl = `/sistema/assets/products/${fileKey}?tenant=${encodeURIComponent(
