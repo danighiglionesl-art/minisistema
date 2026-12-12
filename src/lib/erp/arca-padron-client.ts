@@ -162,7 +162,7 @@ function pemToDer(pem: string): Buffer {
   return Buffer.from(clean, "base64");
 }
 
-function buildCmsSignedDataBase64(
+export function buildCmsSignedDataBase64(
   xmlData: string,
   certPem: string,
   keyPem: string

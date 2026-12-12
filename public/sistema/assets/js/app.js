@@ -28901,20 +28901,28 @@ function initApp() {
     });
   }
 
-  function computeArcaCodeAndQrData({ pv, nro, tipoBase, letra, importe, fechaIso, nroDocCliente }) {
+  function computeArcaCodeAndQrData({ pv, nro, tipoBase, letra, importe, fechaIso, nroDocCliente, cae = '', caeVto = '' }) {
     let codArca = 6; // Factura B
     if (letra === 'A') {
       codArca = tipoBase === 'Nota de Crédito' ? 3 : tipoBase === 'Nota de Débito' ? 2 : 1;
+    } else if (letra === 'C') {
+      codArca = tipoBase === 'Nota de Crédito' ? 13 : tipoBase === 'Nota de Débito' ? 12 : 11;
     } else {
       codArca = tipoBase === 'Nota de Crédito' ? 8 : tipoBase === 'Nota de Débito' ? 7 : 6;
     }
 
-    // Generar CAE de 14 dígitos consistente con formato ARCA (ej: 86451894541535) y Vencimiento a +10 días
-    const seed = String(Number(pv) * 1000000 + Number(nro)).padStart(8, '0');
-    const cae = `864518${seed}`.slice(0, 14);
-    const vtoDate = new Date();
-    vtoDate.setDate(vtoDate.getDate() + 10);
-    const caeVto = `${String(vtoDate.getDate()).padStart(2, '0')}/${String(vtoDate.getMonth() + 1).padStart(2, '0')}/${vtoDate.getFullYear()}`;
+    // NUNCA generar CAE simulados (864518...). El CAE y QR sólo existen si provienen de ARCA real.
+    const cleanCae = String(cae || '').trim();
+    const hasRealCae = /^\d{14}$/.test(cleanCae) && !/^864518\d{8}$/.test(cleanCae);
+    if (!hasRealCae) {
+      return {
+        codArca: String(codArca).padStart(2, '0'),
+        cae: '',
+        caeVto: '',
+        arcaQrUrl: '',
+        qrImgSrc: ''
+      };
+    }
 
     const cleanDoc = String(nroDocCliente || '').replace(/\D/g, '');
     const tipoDocRec = cleanDoc.length === 11 ? 80 : cleanDoc.length >= 7 ? 96 : 99;
@@ -28933,7 +28941,7 @@ function initApp() {
       tipoDocRec,
       nroDocRec,
       tipoCodAut: 'E',
-      codAut: Number(cae)
+      codAut: Number(cleanCae)
     };
 
     let base64Payload = '';
@@ -28947,8 +28955,8 @@ function initApp() {
 
     return {
       codArca: String(codArca).padStart(2, '0'),
-      cae,
-      caeVto,
+      cae: cleanCae,
+      caeVto: String(caeVto || '').trim(),
       arcaQrUrl,
       qrImgSrc
     };
@@ -30934,25 +30942,17 @@ function initApp() {
             STATE.arcaServicioEstado === 'contingencia');
 
         const arcaMeta = isFiscal
-          ? (emitPendingArca
-            ? {
-                codArca: letra === 'A'
-                  ? (tipoBase === 'Nota de Crédito' ? '03' : tipoBase === 'Nota de Débito' ? '02' : '01')
+          ? {
+              codArca: letra === 'A'
+                ? (tipoBase === 'Nota de Crédito' ? '03' : tipoBase === 'Nota de Débito' ? '02' : '01')
+                : letra === 'C'
+                  ? (tipoBase === 'Nota de Crédito' ? '13' : tipoBase === 'Nota de Débito' ? '12' : '11')
                   : (tipoBase === 'Nota de Crédito' ? '08' : tipoBase === 'Nota de Débito' ? '07' : '06'),
-                cae: '',
-                caeVto: '',
-                arcaQrUrl: '',
-                qrImgSrc: ''
-              }
-            : computeArcaCodeAndQrData({
-                pv,
-                nro,
-                tipoBase,
-                letra,
-                importe,
-                fechaIso,
-                nroDocCliente: cliDoc
-              }))
+              cae: '',
+              caeVto: '',
+              arcaQrUrl: '',
+              qrImgSrc: ''
+            }
           : { codArca: '99', cae: '', caeVto: '', arcaQrUrl: '', qrImgSrc: '' };
 
         const obsComprobante = document.getElementById('fact-observacion-txt')?.value.trim().toUpperCase() || '';
@@ -30973,7 +30973,7 @@ function initApp() {
           fechaHora,
           fechaIso,
           isFiscal,
-          estadoArca: isFiscal ? (emitPendingArca ? 'pendiente' : 'informado') : 'interno',
+          estadoArca: isFiscal ? 'pendiente' : 'interno',
           tipoBase,
           letra,
           tipo,
@@ -30992,6 +30992,7 @@ function initApp() {
           codArca: arcaMeta.codArca,
           cae: arcaMeta.cae,
           caeVto: arcaMeta.caeVto,
+          arcaQrUrl: arcaMeta.arcaQrUrl,
           qrImgSrc: arcaMeta.qrImgSrc,
           cliente,
           clienteCodigo: selectedCliObj?.codigo || document.getElementById('fact-cli-codigo')?.value || '1',
@@ -31041,6 +31042,64 @@ function initApp() {
             footerValoresLine
           }
         };
+
+        // 0. Autorización REAL en ARCA Producción (WSFEv1 FECAESolicitar) antes de imprimir/cerrar
+        if (isFiscal && !emitPendingArca) {
+          try {
+            const arcaCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const arcaTimer = arcaCtrl ? setTimeout(() => arcaCtrl.abort(), 25000) : null;
+            const arcaRes = await fetch('api/arca_comprobantes.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: arcaCtrl ? arcaCtrl.signal : undefined,
+              body: JSON.stringify({
+                action: 'solicitar_cae',
+                usuario: activeClosureUser.displayName,
+                comprobante: saleRecord
+              })
+            });
+            if (arcaTimer) clearTimeout(arcaTimer);
+            const arcaJson = await arcaRes.json().catch(() => null);
+            if (
+              arcaRes.ok &&
+              arcaJson &&
+              arcaJson.ok &&
+              arcaJson.comprobante &&
+              /^\d{14}$/.test(String(arcaJson.comprobante.cae || '')) &&
+              !/^864518\d{8}$/.test(String(arcaJson.comprobante.cae || ''))
+            ) {
+              const authComp = arcaJson.comprobante;
+              saleRecord.nro = Number(authComp.nro || saleRecord.nro);
+              saleRecord.numeroCompleto = authComp.numeroCompleto || `${pv}-${String(saleRecord.nro).padStart(8, '0')}`;
+              saleRecord.codArca = authComp.codArca || saleRecord.codArca;
+              saleRecord.cae = authComp.cae;
+              saleRecord.caeVto = authComp.caeVto || '';
+              saleRecord.arcaQrUrl = authComp.arcaQrUrl || '';
+              saleRecord.qrImgSrc = authComp.qrImgSrc || '';
+              saleRecord.estadoArca = 'informado';
+              saleRecord.arcaReal = true;
+              saleRecord.alreadyPersistedInArca = true;
+              if (authComp.totalGravado !== undefined) saleRecord.totalGravado = Number(authComp.totalGravado);
+              if (authComp.totalIva !== undefined) saleRecord.totalIva = Number(authComp.totalIva);
+              if (STATE.ventasDb && STATE.ventasDb.nextCorrelativos) {
+                STATE.ventasDb.nextCorrelativos[correlKey] = Math.max(
+                  Number(STATE.ventasDb.nextCorrelativos[correlKey] || 0),
+                  saleRecord.nro + 1
+                );
+              }
+            } else {
+              saleRecord.estadoArca = 'pendiente';
+              saleRecord.arcaReal = false;
+              saleRecord.arcaError = arcaJson?.message || 'ARCA no autorizó el comprobante en este momento.';
+            }
+          } catch (arcaErr) {
+            saleRecord.estadoArca = 'pendiente';
+            saleRecord.arcaReal = false;
+            saleRecord.arcaError = arcaErr?.name === 'AbortError'
+              ? 'Tiempo de espera agotado conectando con ARCA. Guardado como Pendiente.'
+              : (arcaErr?.message || 'Error de conexión con ARCA. Guardado como Pendiente.');
+          }
+        }
 
         // 1. Cerrar modal de cobro, registrar venta en la Caja y mostrar el Ticket de inmediato (sin bloqueo de red)
         STATE.turnosCajas[cajaId].unshift(saleRecord);
@@ -56401,7 +56460,10 @@ function initApp() {
             : '';
           const compTxt = `${d.tipoComp || 'FACTURA'} ${d.nroComp || 'S/N'}`.trim();
           const savedLabel = d.savedAtLabel || (d.savedAtIso ? new Date(d.savedAtIso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
-          return `<tr>
+          const activeId = modo === 'solo_stock' ? FPS_STATE.activeDraftId : FP_STATE.activeDraftId;
+          const isCurrentDraft = Boolean(activeId && String(activeId) === String(d.id));
+          const resumeLabel = isCurrentDraft ? 'En curso' : 'Retomar';
+          return `<tr${isCurrentDraft ? ' style="background:rgba(212,160,23,0.08);"' : ''}>
             <td style="white-space:nowrap;"><strong>${escapeHtml(savedLabel)}</strong></td>
             <td><strong>${escapeHtml(d.provNombre || 'Sin proveedor')}</strong></td>
             <td>${escapeHtml(compTxt)}${d.activeFileName ? `<div class="price-neto-val">${escapeHtml(d.activeFileName)}</div>` : ''}</td>
@@ -56409,7 +56471,7 @@ function initApp() {
             <td>${escapeHtml(d.usuario || 'OPERADOR')}</td>
             <td>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
-                <button type="button" class="btn-primary btn-sm" data-fp-resume-draft="${escapeHtml(d.id)}" data-fp-draft-modo="${escapeHtml(modo)}" style="width:100%; height:32px; justify-content:center;">Retomar</button>
+                <button type="button" class="btn-primary btn-sm" data-fp-resume-draft="${escapeHtml(d.id)}" data-fp-draft-modo="${escapeHtml(modo)}" style="width:100%; height:32px; justify-content:center;">${resumeLabel}</button>
                 <button type="button" class="btn-secondary btn-sm" data-fp-del-draft="${escapeHtml(d.id)}" style="width:100%; height:32px; justify-content:center; color:var(--red-danger);">Eliminar</button>
               </div>
             </td>
@@ -56964,15 +57026,51 @@ function initApp() {
   }
 
   async function ensureCatalogLoaded() {
+    const tasks = [];
     if ((!STATE.loaded || !Array.isArray(STATE.articulos) || STATE.articulos.length === 0) && typeof loadCatalogDatabase === 'function') {
-      await loadCatalogDatabase();
+      tasks.push(loadCatalogDatabase());
+    }
+    if ((!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) && typeof loadClientesDatabase === 'function') {
+      tasks.push(loadClientesDatabase().catch(() => null));
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
     }
   }
 
-  async function resumeFpDraft(draftId) {
+  function selectFpProveedorForDraft(selectEl, draft) {
+    if (!selectEl || !draft) return;
+    if (draft.provId && Array.from(selectEl.options).some((o) => o.value === String(draft.provId))) {
+      selectEl.value = String(draft.provId);
+      return;
+    }
+    const targetNorm = normalizeSearchText(draft.provNombre || '');
+    if (!targetNorm) return;
+    const matchOpt = Array.from(selectEl.options).find((o) => {
+      if (!o.value) return false;
+      return normalizeSearchText(o.textContent || '').includes(targetNorm);
+    });
+    if (matchOpt) selectEl.value = matchOpt.value;
+  }
+
+  async function resumeFpDraft(draftId, triggerBtn = null) {
+    const prevBtnTxt = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'Retomando...';
+    }
     try {
-      const draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
-      if (!draft) return;
+      let draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
+      if (!draft) {
+        await loadFpDraftsFromServer();
+        draft = (FP_STATE.drafts || []).find((d) => d && String(d.id) === String(draftId));
+      }
+      if (!draft) {
+        await showBrandAlertDialog('No se encontró el borrador del guardado parcial seleccionado. Probá actualizar el listado.', {
+          title: 'Guardado Parcial'
+        });
+        return;
+      }
       await ensureCatalogLoaded();
 
       if (String(draft.modo || 'precios_stock') === 'solo_stock') {
@@ -56984,7 +57082,7 @@ function initApp() {
 
         populateFpsProveedoresSelect();
         const provSel = document.getElementById('fps-proveedor-select');
-        if (provSel && draft.provId) provSel.value = String(draft.provId);
+        selectFpProveedorForDraft(provSel, draft);
         const tipoSel = document.getElementById('fps-tipo-comprobante');
         if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
         const nroInp = document.getElementById('fps-nro-comprobante');
@@ -57009,6 +57107,9 @@ function initApp() {
               r.matchedArtId = artHit.id;
               r.matchedArt = artHit;
             }
+          } else {
+            r.matchedArtId = null;
+            r.matchedArt = null;
           }
           if (typeof snap.included === 'boolean') r.included = snap.included;
           r.partialAppliedQty = round2(Number(snap.partialAppliedQty) || 0);
@@ -57025,8 +57126,13 @@ function initApp() {
         if (typeof syncFpsImporteFacturaInput === 'function' && !(Number(draft.importeFactura) > 0)) {
           syncFpsImporteFacturaInput(false);
         }
+        renderFpDraftsPanels();
         renderFpsInvoiceTableAndAlerts();
-        document.getElementById('fps-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (typeof showToast === 'function') {
+          showToast(`Guardado parcial retomado: ${draft.tipoComp || 'FACTURA'} ${draft.nroComp || 'S/N'} (${FPS_STATE.rows.length} renglones).`, 'success');
+        }
+        const scrollAnchorFps = document.getElementById('fps-status-msg') || document.getElementById('fps-items-tbody');
+        scrollAnchorFps?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
 
@@ -57038,7 +57144,7 @@ function initApp() {
 
       populateFpProveedoresSelect();
       const provSel = document.getElementById('fp-proveedor-select');
-      if (provSel && draft.provId) provSel.value = String(draft.provId);
+      selectFpProveedorForDraft(provSel, draft);
       const tipoSel = document.getElementById('fp-tipo-comprobante');
       if (tipoSel && draft.tipoComp) tipoSel.value = draft.tipoComp;
       const nroInp = document.getElementById('fp-nro-comprobante');
@@ -57080,6 +57186,10 @@ function initApp() {
             r.manualSysCode = artHit.c;
             r.matchSource = snap.matchSource || 'manual_cod_sistema';
           }
+        } else {
+          r.matchedArtId = null;
+          r.matchedArt = null;
+          r.matchSource = 'none';
         }
         if (snap.priceDecision) {
           r.priceDecision = snap.priceDecision;
@@ -57087,7 +57197,10 @@ function initApp() {
         }
         if (typeof snap.priceDecisionConfirmed === 'boolean') r.priceDecisionConfirmed = snap.priceDecisionConfirmed;
         if (typeof snap.included === 'boolean') r.included = snap.included;
-        if (typeof snap.saveProvCodeToArticle === 'boolean') r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
+        if (typeof snap.saveProvCodeToArticle === 'boolean') {
+          r.saveProvCodeToArticle = snap.saveProvCodeToArticle;
+          r.saveCodProvLink = snap.saveProvCodeToArticle;
+        }
         if (typeof snap.unlinkedCodProv === 'boolean') r.unlinkedCodProv = snap.unlinkedCodProv;
         if (typeof snap.pxqDismissed === 'boolean') r.pxqDismissed = snap.pxqDismissed;
         r.partialAppliedQty = round2(Number(snap.partialAppliedQty) || 0);
@@ -57111,13 +57224,25 @@ function initApp() {
       if (typeof syncFpImporteFacturaInput === 'function' && !(Number(draft.importeFactura) > 0)) {
         syncFpImporteFacturaInput(false);
       }
+      renderFpDraftsPanels();
       renderFpEditingHistoryBanner();
       renderFpInvoiceTableAndAlerts();
-      document.getElementById('fp-items-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (typeof showToast === 'function') {
+        showToast(`Guardado parcial retomado: ${draft.tipoComp || 'FACTURA'} ${draft.nroComp || 'S/N'} (${FP_STATE.rows.length} renglones).`, 'success');
+      }
+      const scrollAnchorFp = document.getElementById('fp-status-msg') || document.getElementById('fp-items-tbody');
+      scrollAnchorFp?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       await showBrandAlertDialog(`No se pudo retomar la factura guardada parcialmente: ${err?.message || 'Error inesperado'}`, {
         title: 'Guardado Parcial'
       });
+    } finally {
+      if (triggerBtn && triggerBtn.isConnected) {
+        triggerBtn.disabled = false;
+        if (triggerBtn.textContent === 'Retomando...') {
+          triggerBtn.textContent = prevBtnTxt || 'Retomar';
+        }
+      }
     }
   }
 
@@ -57422,7 +57547,7 @@ function initApp() {
   document.getElementById('fp-drafts-tbody')?.addEventListener('click', (e) => {
     const resumeBtn = e.target.closest('[data-fp-resume-draft]');
     if (resumeBtn) {
-      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'));
+      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'), resumeBtn);
       return;
     }
     const delBtn = e.target.closest('[data-fp-del-draft]');
@@ -60092,7 +60217,7 @@ function initApp() {
   document.getElementById('fps-drafts-tbody')?.addEventListener('click', (e) => {
     const resumeBtn = e.target.closest('[data-fp-resume-draft]');
     if (resumeBtn) {
-      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'));
+      resumeFpDraft(resumeBtn.getAttribute('data-fp-resume-draft'), resumeBtn);
       return;
     }
     const delBtn = e.target.closest('[data-fp-del-draft]');
@@ -64016,21 +64141,7 @@ function initApp() {
     let qrImgSrc = String(raw.qrImgSrc || '').trim();
     let codArca = String(raw.codArca || '').trim();
 
-    if (!isPending && !cae) {
-      const generated = computeArcaCodeAndQrData({
-        pv,
-        nro,
-        tipoBase,
-        letra,
-        importe,
-        fechaIso,
-        nroDocCliente: cliDoc
-      });
-      cae = generated.cae;
-      caeVto = generated.caeVto;
-      qrImgSrc = generated.qrImgSrc;
-      codArca = generated.codArca;
-    }
+    const effectivePending = isPending || !cae;
 
     return Object.assign({}, raw, {
       uid,
@@ -64044,15 +64155,15 @@ function initApp() {
       tipoBase,
       letra,
       tipo: `${tipoBase.toUpperCase()} ${letra}`,
-      codArca: codArca || (letra === 'A' ? '01' : '06'),
+      codArca: codArca || (letra === 'A' ? '01' : letra === 'C' ? '11' : '06'),
       cliente: String(raw.cliente || 'CONSUMIDOR FINAL').toUpperCase(),
       clienteCodigo: String(raw.clienteCodigo || '1'),
       clienteDoc: cliDoc,
       importe,
-      estadoArca: isPending ? 'pendiente' : 'informado',
-      cae: isPending ? '' : cae,
-      caeVto: isPending ? '' : caeVto,
-      qrImgSrc: isPending ? '' : qrImgSrc
+      estadoArca: effectivePending ? 'pendiente' : 'informado',
+      cae: effectivePending ? '' : cae,
+      caeVto: effectivePending ? '' : caeVto,
+      qrImgSrc: effectivePending ? '' : qrImgSrc
     });
   }
 
@@ -64247,6 +64358,11 @@ function initApp() {
     }
     saveLocalAceCache();
     refreshArcaMenuPendingBadge();
+
+    // Si ya fue autorizado y persistido por action=solicitar_cae, evitar doble registro
+    if (saleRecord.alreadyPersistedInArca) {
+      return;
+    }
 
     try {
       const outboxRes = await postPosWithOutbox(
@@ -64533,7 +64649,9 @@ function initApp() {
     if (btnInf) btnInf.disabled = true;
 
     const usuarioActual = STATE.currentUser?.name || STATE.currentUser?.username || 'Administrador';
-    let informadosResp = null;
+    let informadosResp = [];
+    let rechazadosResp = [];
+    let serverErrorMsg = '';
 
     try {
       const res = await fetch('api/arca_comprobantes.php', {
@@ -64545,63 +64663,62 @@ function initApp() {
           comprobantes: pendingToEmit
         })
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.ok && Array.isArray(json.informados)) {
-          informadosResp = json.informados;
-          if (json.servicioArcaEstado) STATE.arcaServicioEstado = json.servicioArcaEstado;
-          if (Array.isArray(json.auditoria)) aceAuditoriaLog = json.auditoria;
+      const json = await res.json().catch(() => null);
+      if (json) {
+        if (Array.isArray(json.informados)) informadosResp = json.informados;
+        if (Array.isArray(json.rechazados)) rechazadosResp = json.rechazados;
+        if (json.servicioArcaEstado) STATE.arcaServicioEstado = json.servicioArcaEstado;
+        if (Array.isArray(json.auditoria)) aceAuditoriaLog = json.auditoria;
+        if (!res.ok || !json.ok) {
+          serverErrorMsg =
+            json.message ||
+            (Array.isArray(json.errores) && json.errores[0]) ||
+            rechazadosResp[0]?.arcaError ||
+            `Error ARCA (HTTP ${res.status})`;
         }
+      } else {
+        serverErrorMsg = `Respuesta inválida del servidor ARCA (HTTP ${res.status}).`;
       }
-    } catch {}
-
-    // Fallback local si hubo corte momentáneo al guardar
-    if (!informadosResp) {
-      STATE.arcaServicioEstado = 'online';
-      informadosResp = pendingToEmit.map((comp) => {
-        const meta = computeArcaCodeAndQrData({
-          pv: comp.pv,
-          nro: comp.nro,
-          tipoBase: comp.tipoBase,
-          letra: comp.letra,
-          importe: comp.importe,
-          fechaIso: comp.fechaIso,
-          nroDocCliente: comp.clienteDoc
-        });
-        return Object.assign({}, comp, {
-          estadoArca: 'informado',
-          codArca: meta.codArca,
-          cae: meta.cae,
-          caeVto: meta.caeVto,
-          qrImgSrc: meta.qrImgSrc,
-          fechaInformado: `${todayFormatted()} ${new Date().toTimeString().slice(0, 8)}`,
-          informadoPor: usuarioActual
-        });
-      });
+    } catch (err) {
+      serverErrorMsg = err?.message || 'No se pudo conectar con el servicio de ARCA Producción.';
     }
 
-    informadosResp.forEach((upd) => {
-      aceSelectedUids.delete(upd.uid);
-      const idx = aceServerComprobantes.findIndex((c) => c.uid === upd.uid);
-      if (idx >= 0) aceServerComprobantes[idx] = Object.assign({}, aceServerComprobantes[idx], upd);
-      else aceServerComprobantes.unshift(upd);
-    });
+    if (informadosResp.length > 0) {
+      informadosResp.forEach((upd) => {
+        if (upd.originalUid) aceSelectedUids.delete(upd.originalUid);
+        aceSelectedUids.delete(upd.uid);
+        let idx = upd.originalUid
+          ? aceServerComprobantes.findIndex((c) => c.uid === upd.originalUid)
+          : -1;
+        if (idx < 0) idx = aceServerComprobantes.findIndex((c) => c.uid === upd.uid);
+        if (idx >= 0) aceServerComprobantes[idx] = Object.assign({}, aceServerComprobantes[idx], upd);
+        else aceServerComprobantes.unshift(upd);
+      });
 
-    syncLocalTurnosWithUpdatedArcaComprobantes(informadosResp);
-    saveLocalAceCache();
-    refreshArcaMenuPendingBadge();
-    applyAceFiltersAndRender();
+      syncLocalTurnosWithUpdatedArcaComprobantes(informadosResp);
+      saveLocalAceCache();
+      refreshArcaMenuPendingBadge();
+      applyAceFiltersAndRender();
+    }
 
     if (btnInf) btnInf.disabled = false;
 
-    if (okEl) {
+    if (informadosResp.length > 0 && okEl) {
       const resumenCaes = informadosResp
         .slice(0, 4)
         .map((c) => `<strong>${escapeHtml(c.tipo)} ${escapeHtml(c.numeroCompleto)}</strong> (CAE: <code>${escapeHtml(c.cae)}</code>)`)
         .join(' · ');
       const extraTxt = informadosResp.length > 4 ? ` y ${informadosResp.length - 4} más` : '';
-      okEl.innerHTML = `✅ <strong>¡Proceso finalizado en ARCA!</strong> Se emitieron e informaron correctamente <strong>${informadosResp.length} comprobante(s)</strong>: ${resumenCaes}${extraTxt}.`;
+      okEl.innerHTML = `✅ <strong>¡Autorizado en ARCA Producción!</strong> Se obtuvieron CAE reales para <strong>${informadosResp.length} comprobante(s)</strong>: ${resumenCaes}${extraTxt}.`;
       okEl.hidden = false;
+    }
+
+    if ((rechazadosResp.length > 0 || (informadosResp.length === 0 && serverErrorMsg)) && alertEl) {
+      const detalleRech = rechazadosResp.length > 0
+        ? `Rechazados por ARCA (${rechazadosResp.length}): ${rechazadosResp.slice(0, 3).map((r) => `${r.numeroCompleto || '#' + r.nro}: ${r.arcaError || 'Sin detalle'}`).join(' · ')}`
+        : serverErrorMsg;
+      alertEl.textContent = `❌ ${detalleRech}`;
+      alertEl.hidden = false;
     }
   }
 
@@ -64752,90 +64869,89 @@ function initApp() {
   async function consultarUltimoNumeroAutorizadoArca() {
     if (!aceInfoDialog) return;
     aceActiveModalSale = null;
-    const rawPv = document.getElementById('ace-pto-venta')?.value || '0004';
-    const pv = rawPv === 'TODOS' ? '0004' : rawPv;
+    const rawPv = document.getElementById('ace-pto-venta')?.value || '0002';
+    const pv = rawPv === 'TODOS' ? '0002' : rawPv;
     const tipoBase = document.getElementById('ace-tipo-comp')?.value || 'Factura';
     const letra = (document.getElementById('ace-letra')?.value || 'B').toUpperCase();
-
-    const allFiscal = collectAllFiscalComprobantes().filter(
-      (c) => c.pv === pv && c.tipoBase === tipoBase && c.letra === letra && c.estadoArca === 'informado'
-    );
-    const maxFromList = allFiscal.reduce((mx, c) => Math.max(mx, Number(c.nro) || 0), 0);
-    const nextCorrel = getNextCorrelativoForFact(pv, tipoBase, letra);
-    const ultimoAutorizado = Math.max(maxFromList, nextCorrel - 1, 0);
 
     const badge = document.getElementById('ace-info-dialog-badge');
     const title = document.getElementById('ace-info-dialog-title');
     const body = document.getElementById('ace-info-dialog-body');
     const btnPrint = document.getElementById('btn-ace-info-print');
 
-    if (badge) badge.textContent = 'ARCA · FECompUltimoAutorizado';
+    if (badge) badge.textContent = 'ARCA PRODUCCIÓN · FECompUltimoAutorizado';
     if (title) title.textContent = `Último Número Autorizado en ARCA (PV ${pv})`;
     if (btnPrint) btnPrint.hidden = true;
-
-    const filasResumen = ['0002', '0003', '0004']
-      .map((p) => {
-        const lastB = Math.max(0, getNextCorrelativoForFact(p, 'Factura', 'B') - 1);
-        const lastA = Math.max(0, getNextCorrelativoForFact(p, 'Factura', 'A') - 1);
-        const lastNcB = Math.max(0, getNextCorrelativoForFact(p, 'Nota de Crédito', 'B') - 1);
-        return `
-          <tr>
-            <td><strong>PV ${p}</strong></td>
-            <td><code>${p}-${String(lastB).padStart(8, '0')}</code></td>
-            <td><code>${p}-${String(lastA).padStart(8, '0')}</code></td>
-            <td><code>${p}-${String(lastNcB).padStart(8, '0')}</code></td>
-          </tr>
-        `;
-      })
-      .join('');
-
     if (body) {
-      body.innerHTML = `
-        <div class="sub-panel" style="margin:0 0 0.85rem; text-align:center;">
-          <div style="font-size:0.84rem; color:var(--silver-muted);">Consulta WSFEv1 · ${escapeHtml(tipoBase.toUpperCase())} "${escapeHtml(letra)}" · Punto de Venta ${escapeHtml(pv)}</div>
-          <div style="font-size:1.75rem; font-weight:900; margin:0.35rem 0; font-family:monospace; color:var(--gold-dark);">
-            ${escapeHtml(pv)}-${String(ultimoAutorizado).padStart(8, '0')}
-          </div>
-          <div style="font-size:0.84rem;">Próximo comprobante a emitir: <strong>${escapeHtml(pv)}-${String(ultimoAutorizado + 1).padStart(8, '0')}</strong></div>
-        </div>
-        <div class="table-wrapper">
-          <table class="catalog-table">
-            <thead>
-              <tr>
-                <th scope="col">Punto de Venta</th>
-                <th scope="col">Última Factura B</th>
-                <th scope="col">Última Factura A</th>
-                <th scope="col">Última Nota Créd. B</th>
-              </tr>
-            </thead>
-            <tbody>${filasResumen}</tbody>
-          </table>
-        </div>
-      `;
+      body.innerHTML = `<div class="sub-panel" style="margin:0; text-align:center; padding:1.25rem;">⏳ Consultando en vivo a servidores de ARCA Producción...</div>`;
     }
-
     if (!aceInfoDialog.open) aceInfoDialog.showModal();
 
-    fetch('api/arca_comprobantes.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'registrar_consulta_ultimo',
-        pv,
-        tipoBase,
-        letra,
-        ultimoNro: ultimoAutorizado,
-        usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'Administrador'
-      })
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (j && Array.isArray(j.auditoria)) {
-          aceAuditoriaLog = j.auditoria;
-          saveLocalAceCache();
+    try {
+      const res = await fetch('api/arca_comprobantes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'consultar_ultimo',
+          pv,
+          tipoBase,
+          letra,
+          usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'Administrador'
+        })
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j || !j.ok) {
+        if (body) {
+          body.innerHTML = `<div class="sub-panel" style="margin:0; color:#b91c1c;">❌ ${escapeHtml(j?.message || 'No se pudo consultar FECompUltimoAutorizado en ARCA.')}</div>`;
         }
-      })
-      .catch(() => {});
+        return;
+      }
+
+      const ultimoAutorizado = Number(j.ultimoNro || 0);
+      const filasResumen = (Array.isArray(j.resumen) ? j.resumen : [])
+        .map((row) => {
+          const p = String(row.pv || '').padStart(4, '0');
+          const fmt = (v) => (v === null || v === undefined ? '—' : `<code>${p}-${String(v).padStart(8, '0')}</code>`);
+          return `
+            <tr>
+              <td><strong>PV ${escapeHtml(p)}</strong></td>
+              <td>${fmt(row.ultimoFB)}</td>
+              <td>${fmt(row.ultimoFA)}</td>
+              <td>${fmt(row.ultimoNCB)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      if (body) {
+        body.innerHTML = `
+          <div class="sub-panel" style="margin:0 0 0.85rem; text-align:center;">
+            <div style="font-size:0.84rem; color:var(--silver-muted);">Consulta WSFEv1 en vivo · ${escapeHtml(tipoBase.toUpperCase())} "${escapeHtml(letra)}" · Punto de Venta ${escapeHtml(pv)}</div>
+            <div style="font-size:1.75rem; font-weight:900; margin:0.35rem 0; font-family:monospace; color:var(--gold-dark);">
+              ${escapeHtml(pv)}-${String(ultimoAutorizado).padStart(8, '0')}
+            </div>
+            <div style="font-size:0.84rem;">Próximo comprobante a emitir: <strong>${escapeHtml(pv)}-${String(ultimoAutorizado + 1).padStart(8, '0')}</strong></div>
+          </div>
+          <div class="table-wrapper">
+            <table class="catalog-table">
+              <thead>
+                <tr>
+                  <th scope="col">Punto de Venta</th>
+                  <th scope="col">Última Factura B</th>
+                  <th scope="col">Última Factura A</th>
+                  <th scope="col">Última Nota Créd. B</th>
+                </tr>
+              </thead>
+              <tbody>${filasResumen}</tbody>
+            </table>
+          </div>
+        `;
+      }
+    } catch (err) {
+      if (body) {
+        body.innerHTML = `<div class="sub-panel" style="margin:0; color:#b91c1c;">❌ ${escapeHtml(err?.message || 'Error de conexión consultando ARCA.')}</div>`;
+      }
+    }
   }
 
   function abrirAuditoriaArcaModal() {

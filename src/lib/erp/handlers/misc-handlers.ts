@@ -7,6 +7,18 @@ import {
 } from "../erp-session";
 import { lookupOfficialArcaByCuitOrDni } from "../arca-padron-client";
 import {
+  arcaWsfeConsultarComprobante,
+  arcaWsfeDummy,
+  arcaWsfePtosVenta,
+  arcaWsfeResolveCbteTipo,
+  arcaWsfeSolicitarCaeLote,
+  arcaWsfeUltimoAutorizado,
+  getArcaWsfeTa,
+  getArgentinaDateIso,
+  resolveTenantArcaWsfeCredentials,
+  stripCertSecretsForClient,
+} from "../arca-wsfe-client";
+import {
   lookupArgentineTaxpayerByCuitOrDni,
   lookupExternalArgentinePersonByDni,
 } from "../external-dni-lookup";
@@ -700,74 +712,180 @@ function formatArDateTimeSeconds(): string {
 }
 
 function resolveArcaCbteCode(tipoBase: string, letra: string): number {
-  const tb = String(tipoBase || "Factura").toLowerCase();
-  const l = String(letra || "B").toUpperCase();
-  if (tb.includes("crédito") || tb.includes("credito")) {
-    return l === "A" ? 3 : l === "C" ? 13 : 8;
-  }
-  if (tb.includes("débito") || tb.includes("debito")) {
-    return l === "A" ? 2 : l === "C" ? 12 : 7;
-  }
-  return l === "A" ? 1 : l === "C" ? 11 : 6;
+  return arcaWsfeResolveCbteTipo(tipoBase, letra);
 }
 
-function generateArcaAuthorization(comp: AnyObj, tenant: ErpTenantRecord) {
-  const pvNum = Math.max(1, Number(String(comp.pv || "2").replace(/\D/g, "")) || 2);
-  const nro = Math.max(1, Number(comp.nro || 1) || 1);
-  const letra = String(comp.letra || "B").trim().toUpperCase();
-  const tipoBase = String(comp.tipoBase || "Factura").trim() || "Factura";
-  const codArca = resolveArcaCbteCode(tipoBase, letra);
+function isSimulatedArcaCae(cae: unknown): boolean {
+  const s = String(cae || "").trim();
+  return /^864518\d{8}$/.test(s);
+}
 
-  const seed = String((pvNum * 1_000_000 + nro) % 100_000_000).padStart(8, "0");
-  const cae = `864518${seed}`.slice(0, 14);
+function arcaCorrelKey(pv: string, tipoBase: string, letra: string): string {
+  const pv4 = String(pv || "0002").replace(/\D/g, "").padStart(4, "0");
+  const l = String(letra || "B").trim().toUpperCase();
+  const tb = String(tipoBase || "Factura").trim().toUpperCase();
+  const isNc = tb.includes("CRÉDITO") || tb.includes("CREDITO") || tb === "NC";
+  const isNd = tb.includes("DÉBITO") || tb.includes("DEBITO") || tb === "ND";
+  if (isNc) return `${pv4}-NC-${l}`;
+  if (isNd) return `${pv4}-ND-${l}`;
+  if (l === "A") return `${pv4}-A`;
+  if (l === "C") return `${pv4}-C`;
+  return pv4;
+}
 
-  const vtoDate = new Date(Date.now() + 10 * 86400_000);
-  const caeVto = vtoDate.toLocaleDateString("es-AR", {
-    timeZone: "America/Argentina/Cordoba",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+async function syncVentasNextCorrelativosAfterArca(
+  tenant: ErpTenantRecord,
+  updates: Record<string, number>,
+  usuario: string
+): Promise<void> {
+  const keys = Object.keys(updates);
+  if (keys.length === 0) return;
+  try {
+    const { payload: vdb } = await getTenantDoc<AnyObj>(tenant, "ventas_db", {
+      nextCorrelativos: {},
+      comprobantesPorCaja: {},
+    });
+    if (!vdb.nextCorrelativos || typeof vdb.nextCorrelativos !== "object") {
+      vdb.nextCorrelativos = {};
+    }
+    let changed = false;
+    for (const k of keys) {
+      const targetNext = Number(updates[k] || 0);
+      const curNext = Number(vdb.nextCorrelativos[k] || 0);
+      if (targetNext > curNext) {
+        vdb.nextCorrelativos[k] = targetNext;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await putTenantDoc(tenant, "ventas_db", vdb, usuario, "arca_sync_correlativos");
+    }
+  } catch (err) {
+    console.warn("[ARCA] No se pudo sincronizar nextCorrelativos en ventas_db:", err);
+  }
+}
 
-  const tenantCuitDigits = String(tenant.branding?.cuitFmt || "").replace(/\D/g, "");
-  const emisorCuit = tenantCuitDigits.length === 11 ? Number(tenantCuitDigits) : 27054570509;
-  const docRecDigits = String(comp.clienteDoc || comp.docNro || "").replace(/\D/g, "");
-  const tipoDocRec = docRecDigits.length === 11 ? 80 : docRecDigits.length >= 7 ? 96 : 99;
-  const nroDocRec = docRecDigits ? Number(docRecDigits) : 0;
-
-  let fechaIso = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Argentina/Cordoba",
-  });
-  const rawFecha = String(comp.fecha || "").trim();
-  const mDmy = rawFecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (mDmy) {
-    fechaIso = `${mDmy[3]}-${mDmy[2].padStart(2, "0")}-${mDmy[1].padStart(2, "0")}`;
-  } else if (/^\d{4}-\d{2}-\d{2}/.test(rawFecha)) {
-    fechaIso = rawFecha.slice(0, 10);
+async function runWsfeDiagnostic(
+  tenant: ErpTenantRecord,
+  fallback: AnyObj
+): Promise<NextResponse> {
+  let creds = await resolveTenantArcaWsfeCredentials(tenant);
+  if (!creds) {
+    const { payload: db } = await getTenantDoc<AnyObj>(
+      tenant,
+      "arca_comprobantes_db",
+      fallback
+    );
+    creds = await resolveTenantArcaWsfeCredentials(tenant, db?.certificado);
   }
 
-  const qrPayload = {
-    ver: 1,
-    fecha: fechaIso,
-    cuit: emisorCuit,
-    ptoVta: pvNum,
-    tipoCmp: codArca,
-    nroCmp: nro,
-    importe: Math.round((Number(comp.total || 0) || 0) * 100) / 100,
-    moneda: "PES",
-    ctz: 1,
-    tipoDocRec,
-    nroDocRec,
-    tipoCodAut: "E",
-    codAut: Number(cae),
-  };
-  const b64 = Buffer.from(JSON.stringify(qrPayload), "utf8").toString("base64");
-  const arcaQrUrl = `https://www.afip.gob.ar/fe/qr/?p=${encodeURIComponent(b64)}`;
-  const qrImgSrc = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&ecc=M&margin=2&data=${encodeURIComponent(
-    arcaQrUrl
-  )}`;
+  const entornoMode = creds?.entornoMode || "produccion";
+  const dummy = await arcaWsfeDummy(entornoMode);
 
-  return { codArca, cae, caeVto, arcaQrUrl, qrImgSrc };
+  if (!creds) {
+    return NextResponse.json({
+      ok: false,
+      arcaReal: true,
+      entorno: entornoMode,
+      dummy,
+      message: `No hay certificado digital ARCA (certPem/keyPem) configurado para el comercio "${tenant.slug}".`,
+    });
+  }
+
+  let ta;
+  try {
+    ta = await getArcaWsfeTa(creds);
+  } catch (err) {
+    return NextResponse.json({
+      ok: false,
+      arcaReal: true,
+      entorno: entornoMode,
+      cuit: creds.cuit,
+      dummy,
+      wsaa: {
+        ok: false,
+        error: err instanceof Error ? err.message : "Error obteniendo TA WSAA",
+      },
+    });
+  }
+
+  const ptosRes = await arcaWsfePtosVenta(ta);
+  const pvsToQuery =
+    ptosRes.ok && ptosRes.ptosVenta.length > 0
+      ? ptosRes.ptosVenta
+          .filter((p) => p.nro > 0 && p.bloqueado !== "S" && !p.fchBaja)
+          .map((p) => p.nro)
+      : [2, 3, 4];
+
+  // Garantizar consulta de PV 2, 3, 4 si existen o si no vino listado
+  const uniquePvs = Array.from(new Set(pvsToQuery.length > 0 ? pvsToQuery : [2, 3, 4])).sort(
+    (a, b) => a - b
+  );
+  const tiposToQuery = [
+    { cbteTipo: 6, label: "Factura B" },
+    { cbteTipo: 1, label: "Factura A" },
+    { cbteTipo: 8, label: "Nota de Crédito B" },
+    { cbteTipo: 3, label: "Nota de Crédito A" },
+  ];
+
+  const ultimos: Record<string, AnyObj> = {};
+  const latestConsultas: AnyObj[] = [];
+
+  await Promise.all(
+    uniquePvs.map(async (pvNum) => {
+      const pvKey = String(pvNum).padStart(4, "0");
+      ultimos[pvKey] = {};
+      await Promise.all(
+        tiposToQuery.map(async ({ cbteTipo, label }) => {
+          const u = await arcaWsfeUltimoAutorizado(ta, pvNum, cbteTipo);
+          ultimos[pvKey][label] = u.ok
+            ? { ok: true, cbteTipo, ultimoNro: u.cbteNro, proximoNro: u.cbteNro + 1 }
+            : { ok: false, cbteTipo, error: u.error || "Error" };
+
+          if (u.ok && u.cbteNro > 0 && (cbteTipo === 6 || cbteTipo === 1)) {
+            const det = await arcaWsfeConsultarComprobante(ta, pvNum, cbteTipo, u.cbteNro);
+            if (det.ok) {
+              latestConsultas.push({
+                pv: pvKey,
+                tipo: label,
+                cbteTipo,
+                cbteNro: u.cbteNro,
+                cbteFch: det.cbteFch,
+                cae: det.cae,
+                fchVto: det.fchVto,
+                impTotal: det.impTotal,
+                impNeto: det.impNeto,
+                impIVA: det.impIVA,
+                resultado: det.resultado,
+                emisionTipo: det.emisionTipo,
+              });
+            }
+          }
+        })
+      );
+    })
+  );
+
+  latestConsultas.sort((a, b) => `${a.pv}-${a.cbteTipo}`.localeCompare(`${b.pv}-${b.cbteTipo}`));
+
+  return NextResponse.json({
+    ok: Boolean(dummy.ok),
+    arcaReal: true,
+    entorno: entornoMode,
+    cuit: creds.cuit,
+    titular: creds.titular || tenant.business_name,
+    vencimientoCert: creds.vencimiento || "",
+    dummy,
+    wsaa: {
+      ok: true,
+      cached: Boolean(ta.cached),
+      generationTime: ta.generationTime,
+      expirationTime: ta.expirationTime,
+    },
+    ptosVenta: ptosRes,
+    ultimos,
+    latestConsultas,
+  });
 }
 
 export async function handleErpArcaComprobantes(
@@ -777,14 +895,280 @@ export async function handleErpArcaComprobantes(
   const fallback = buildCleanTenantSeed({ businessName: tenant.business_name }).docs
     .arca_comprobantes_db as AnyObj;
 
-  // Vía rápida quirúrgica en POST register_comprobante (~1 KB en PostgreSQL sin descargar ni subir 4,4 MB)
+  // Vía rápida GET para diagnóstico en vivo y consulta puntual sin descargar arca_comprobantes_db (6,6 MB)
+  if (req.method === "GET") {
+    const getAction = String(req.nextUrl.searchParams.get("action") || "").trim().toLowerCase();
+    if (getAction === "wsfe_diag" || getAction === "diag") {
+      return runWsfeDiagnostic(tenant, fallback);
+    }
+    if (getAction === "consultar_comprobante") {
+      const pvNum = Number(String(req.nextUrl.searchParams.get("pv") || "2").replace(/\D/g, "")) || 2;
+      const cbteTipo = Number(req.nextUrl.searchParams.get("cbteTipo") || 6) || 6;
+      const nro = Number(req.nextUrl.searchParams.get("nro") || 0);
+      if (nro <= 0) {
+        return NextResponse.json({ ok: false, message: "Indicá un número de comprobante válido." }, { status: 400 });
+      }
+      let creds = await resolveTenantArcaWsfeCredentials(tenant);
+      if (!creds) {
+        const { payload: db } = await getTenantDoc<AnyObj>(tenant, "arca_comprobantes_db", fallback);
+        creds = await resolveTenantArcaWsfeCredentials(tenant, db?.certificado);
+      }
+      if (!creds) {
+        return NextResponse.json({ ok: false, message: "Certificado ARCA no configurado para este comercio." }, { status: 400 });
+      }
+      const ta = await getArcaWsfeTa(creds);
+      const res = await arcaWsfeConsultarComprobante(ta, pvNum, cbteTipo, nro);
+      return NextResponse.json({ ...res, arcaReal: true });
+    }
+  }
+
+  // Vías rápidas quirúrgicas en POST (~1 KB en PostgreSQL sin descargar ni subir 6,6 MB)
   let parsedPostBody: AnyObj | null = null;
   if (req.method === "POST") {
     parsedPostBody = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
-    if (String(parsedPostBody.action || "") === "register_comprobante") {
-      const usuario = String(
-        parsedPostBody.usuario || req.headers.get("x-erp-user") || "Administrador"
-      );
+    const fastAction = String(parsedPostBody.action || "").trim();
+    const fastUsuario = String(
+      parsedPostBody.usuario || req.headers.get("x-erp-user") || "Administrador"
+    );
+
+    if (fastAction === "wsfe_diag") {
+      return runWsfeDiagnostic(tenant, fallback);
+    }
+
+    if (fastAction === "consultar_ultimo" || fastAction === "registrar_consulta_ultimo") {
+      const pv = String(parsedPostBody.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+      const pvNum = Math.max(1, Number(pv) || 2);
+      const tipoBase = String(parsedPostBody.tipoBase || parsedPostBody.tipo || "Factura").trim();
+      const letra = String(parsedPostBody.letra || "B").trim().toUpperCase();
+      const cbteTipo = arcaWsfeResolveCbteTipo(tipoBase, letra);
+
+      let creds = await resolveTenantArcaWsfeCredentials(tenant);
+      if (!creds) {
+        const { payload: db } = await getTenantDoc<AnyObj>(tenant, "arca_comprobantes_db", fallback);
+        creds = await resolveTenantArcaWsfeCredentials(tenant, db?.certificado);
+      }
+      if (!creds) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message: "No hay certificado digital ARCA configurado para consultar FECompUltimoAutorizado.",
+          },
+          { status: 400 }
+        );
+      }
+
+      try {
+        const ta = await getArcaWsfeTa(creds);
+        const mainRes = await arcaWsfeUltimoAutorizado(ta, pvNum, cbteTipo);
+        if (!mainRes.ok) {
+          return NextResponse.json(
+            {
+              ok: false,
+              arcaReal: true,
+              message: mainRes.error || "ARCA no devolvió el último número autorizado.",
+              errors: mainRes.errors,
+            },
+            { status: 502 }
+          );
+        }
+
+        // Consultar resumen rápido de PVs 0002, 0003, 0004 (FB, FA, NCB) en paralelo
+        const pvsResumen = Array.from(new Set([2, 3, 4, pvNum])).sort((a, b) => a - b);
+        const resumen: AnyObj[] = await Promise.all(
+          pvsResumen.map(async (p) => {
+            const [fb, fa, ncb] = await Promise.all([
+              arcaWsfeUltimoAutorizado(ta, p, 6),
+              arcaWsfeUltimoAutorizado(ta, p, 1),
+              arcaWsfeUltimoAutorizado(ta, p, 8),
+            ]);
+            return {
+              pv: String(p).padStart(4, "0"),
+              ultimoFB: fb.ok ? fb.cbteNro : null,
+              ultimoFA: fa.ok ? fa.cbteNro : null,
+              ultimoNCB: ncb.ok ? ncb.cbteNro : null,
+            };
+          })
+        );
+
+        return NextResponse.json({
+          ok: true,
+          arcaReal: true,
+          pv,
+          tipoBase,
+          letra,
+          cbteTipo,
+          ultimoNro: mainRes.cbteNro,
+          proximoNro: mainRes.cbteNro + 1,
+          resumen,
+        });
+      } catch (err) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message:
+              err instanceof Error
+                ? err.message
+                : "Error comunicando con ARCA FECompUltimoAutorizado.",
+          },
+          { status: 502 }
+        );
+      }
+    }
+
+    if (fastAction === "solicitar_cae") {
+      const rawComp = { ...((parsedPostBody.comprobante || {}) as AnyObj) };
+      const pv = String(rawComp.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+      const pvNum = Math.max(1, Number(pv) || 2);
+      const letra = String(rawComp.letra || "B").trim().toUpperCase();
+      const tipoBase = String(rawComp.tipoBase || "Factura").trim() || "Factura";
+      const cbteTipo = arcaWsfeResolveCbteTipo(tipoBase, letra);
+      const fechaIso =
+        typeof rawComp.fechaIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawComp.fechaIso.trim())
+          ? rawComp.fechaIso.trim()
+          : getArgentinaDateIso();
+
+      let creds = await resolveTenantArcaWsfeCredentials(tenant);
+      if (!creds) {
+        const { payload: db } = await getTenantDoc<AnyObj>(tenant, "arca_comprobantes_db", fallback);
+        creds = await resolveTenantArcaWsfeCredentials(tenant, db?.certificado);
+      }
+      if (!creds) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message: "No hay certificado digital ARCA configurado para este comercio.",
+          },
+          { status: 400 }
+        );
+      }
+
+      try {
+        const ta = await getArcaWsfeTa(creds);
+        const ult = await arcaWsfeUltimoAutorizado(ta, pvNum, cbteTipo);
+        if (!ult.ok) {
+          return NextResponse.json(
+            {
+              ok: false,
+              arcaReal: true,
+              message: ult.error || "No se pudo consultar el último número autorizado en ARCA.",
+              errors: ult.errors,
+            },
+            { status: 502 }
+          );
+        }
+
+        const cbteNro = ult.cbteNro + 1;
+        const loteRes = await arcaWsfeSolicitarCaeLote(ta, pvNum, cbteTipo, [
+          { comp: rawComp, cbteNro, fechaIso },
+        ]);
+        const det = loteRes.resultsByNro[cbteNro];
+
+        if (!loteRes.ok || !det || !det.ok || !det.cae) {
+          const errMsgs: string[] = [];
+          if (loteRes.error) errMsgs.push(loteRes.error);
+          if (det?.observaciones?.length) {
+            errMsgs.push(...det.observaciones.map((o) => `[${o.code}] ${o.msg}`));
+          }
+          if (loteRes.errors?.length) {
+            errMsgs.push(...loteRes.errors.map((e) => `[${e.code}] ${e.msg}`));
+          }
+          const finalMsg =
+            Array.from(new Set(errMsgs)).join(" | ") ||
+            "ARCA rechazó la autorización del comprobante (sin CAE otorgado).";
+          return NextResponse.json(
+            {
+              ok: false,
+              arcaReal: true,
+              ultimoArca: ult.cbteNro,
+              cbteNroIntentado: cbteNro,
+              message: finalMsg,
+              errors: loteRes.errors,
+              observaciones: det?.observaciones || loteRes.observaciones,
+            },
+            { status: 422 }
+          );
+        }
+
+        const numeroCompleto = `${pv}-${String(cbteNro).padStart(8, "0")}`;
+        const uid = `${pv}-${tipoBase}-${letra}-${String(cbteNro).padStart(8, "0")}`;
+        const nowStr = formatArDateTimeSeconds();
+
+        const updatedComp: AnyObj = {
+          ...rawComp,
+          uid,
+          pv,
+          nro: cbteNro,
+          letra,
+          tipoBase,
+          tipo: `${tipoBase.toUpperCase()} ${letra}`,
+          numeroCompleto,
+          fechaIso,
+          codArca: det.codArca,
+          cae: det.cae,
+          caeVto: det.caeVto,
+          arcaQrUrl: det.arcaQrUrl,
+          qrImgSrc: det.qrImgSrc,
+          totalGravado: det.impNeto,
+          totalIva: det.impIVA,
+          importe: det.impTotal,
+          estadoArca: "informado",
+          arcaReal: true,
+          fechaInformado: nowStr,
+          informadoPor: fastUsuario,
+          arcaObservaciones: det.observaciones || [],
+        };
+
+        const auditEntry: AnyObj = {
+          fechaHora: nowStr,
+          operacion: "FECAESolicitar (Producción ARCA)",
+          comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
+          resultado: "AUTORIZADO",
+          detalle: `CAE real ARCA: ${det.cae} · Vto: ${det.caeVto}`,
+          usuario: fastUsuario,
+        };
+
+        await upsertArcaComprobanteInDb(
+          tenant,
+          updatedComp,
+          auditEntry,
+          fastUsuario,
+          "solicitar_cae",
+          fallback
+        );
+
+        await syncVentasNextCorrelativosAfterArca(
+          tenant,
+          { [arcaCorrelKey(pv, tipoBase, letra)]: cbteNro + 1 },
+          fastUsuario
+        );
+
+        return NextResponse.json({
+          ok: true,
+          arcaReal: true,
+          ultimoArca: ult.cbteNro,
+          cbteNro,
+          comprobante: updatedComp,
+          observaciones: det.observaciones || [],
+        });
+      } catch (err) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message:
+              err instanceof Error
+                ? err.message
+                : "Error comunicando con ARCA WSFEv1 al solicitar CAE.",
+          },
+          { status: 502 }
+        );
+      }
+    }
+
+    if (fastAction === "register_comprobante") {
       const comp = { ...((parsedPostBody.comprobante || {}) as AnyObj) };
       const pv = String(comp.pv || "0002").replace(/\D/g, "").padStart(4, "0");
       const nro = Number(comp.nro || 1);
@@ -792,7 +1176,12 @@ export async function handleErpArcaComprobantes(
       const tipoBase = String(comp.tipoBase || "Factura").trim() || "Factura";
       const numeroCompleto = `${pv}-${String(nro).padStart(8, "0")}`;
       const uid = `${pv}-${tipoBase}-${letra}-${String(nro).padStart(8, "0")}`;
-      const esPendiente = comp.estadoArca === "pendiente" || !comp.cae;
+
+      // NUNCA aceptar CAE simulados (864518...) como informados en ARCA
+      const rawCae = String(comp.cae || "").trim();
+      const hasValidRealCae = /^\d{14}$/.test(rawCae) && !isSimulatedArcaCae(rawCae);
+      const esPendiente = comp.estadoArca === "pendiente" || !hasValidRealCae;
+
       comp.pv = pv;
       comp.nro = nro;
       comp.letra = letra;
@@ -800,6 +1189,13 @@ export async function handleErpArcaComprobantes(
       comp.numeroCompleto = numeroCompleto;
       comp.uid = uid;
       comp.estadoArca = esPendiente ? "pendiente" : "informado";
+      if (esPendiente) {
+        comp.cae = "";
+        comp.caeVto = "";
+        comp.arcaQrUrl = "";
+        comp.qrImgSrc = "";
+        comp.arcaReal = false;
+      }
 
       const auditEntry: AnyObj = {
         fechaHora: formatArDateTimeSeconds(),
@@ -809,16 +1205,16 @@ export async function handleErpArcaComprobantes(
         comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
         resultado: esPendiente ? "PENDIENTE" : "AUTORIZADO",
         detalle: esPendiente
-          ? "Servicio ARCA sin respuesta al momento de la venta. Guardado como Pendiente de informar."
-          : `CAE otorgado: ${comp.cae || ""} · Vto: ${comp.caeVto || ""}`,
-        usuario,
+          ? "Comprobante guardado como Pendiente de informar a ARCA (sin CAE otorgado)."
+          : `CAE real ARCA: ${comp.cae || ""} · Vto: ${comp.caeVto || ""}`,
+        usuario: fastUsuario,
       };
 
       await upsertArcaComprobanteInDb(
         tenant,
         comp,
         auditEntry,
-        usuario,
+        fastUsuario,
         "register_comprobante",
         fallback
       );
@@ -834,7 +1230,12 @@ export async function handleErpArcaComprobantes(
   if (!Array.isArray(db.comprobantes)) db.comprobantes = [];
   if (!Array.isArray(db.auditoria)) db.auditoria = [];
 
-  const findExistingArcaIdx = (uid: string, numeroCompleto: string, letra: string, tipoBase: string) =>
+  const findExistingArcaIdx = (
+    uid: string,
+    numeroCompleto: string,
+    letra: string,
+    tipoBase: string
+  ) =>
     db.comprobantes.findIndex((existing: AnyObj) => {
       const exTipoBase = String(existing?.tipoBase || "Factura").trim() || "Factura";
       return (
@@ -846,10 +1247,12 @@ export async function handleErpArcaComprobantes(
     });
 
   if (req.method === "GET") {
+    const safeCert = stripCertSecretsForClient(db.certificado || fallback.certificado);
     return jsonResponseMaybeGzip(req, {
       ok: true,
+      arcaReal: true,
       servicioArcaEstado: db.servicioArcaEstado || "online",
-      certificado: db.certificado || fallback.certificado,
+      certificado: safeCert,
       comprobantes: db.comprobantes,
       auditoria: db.auditoria.slice(0, 120),
     });
@@ -879,119 +1282,259 @@ export async function handleErpArcaComprobantes(
       });
     }
 
-    if (action === "register_comprobante") {
-      const comp = { ...((payload.comprobante || {}) as AnyObj) };
-      const pv = String(comp.pv || "0002").replace(/\D/g, "").padStart(4, "0");
-      const nro = Number(comp.nro || 1);
-      const letra = String(comp.letra || "B").trim().toUpperCase();
-      const tipoBase = String(comp.tipoBase || "Factura").trim() || "Factura";
-      const numeroCompleto = `${pv}-${String(nro).padStart(8, "0")}`;
-      const uid = `${pv}-${tipoBase}-${letra}-${String(nro).padStart(8, "0")}`;
-      const esPendiente = comp.estadoArca === "pendiente" || !comp.cae;
-      comp.pv = pv;
-      comp.nro = nro;
-      comp.letra = letra;
-      comp.tipoBase = tipoBase;
-      comp.numeroCompleto = numeroCompleto;
-      comp.uid = uid;
-      comp.estadoArca = esPendiente ? "pendiente" : "informado";
-
-      const foundIdx = findExistingArcaIdx(uid, numeroCompleto, letra, tipoBase);
-      if (foundIdx >= 0) {
-        db.comprobantes[foundIdx] = { ...db.comprobantes[foundIdx], ...comp };
-      } else {
-        db.comprobantes.unshift(comp);
-      }
-
-      db.auditoria.unshift({
-        fechaHora: formatArDateTimeSeconds(),
-        operacion: esPendiente
-          ? "Contingencia (Pendiente ARCA)"
-          : "FECAESolicitar (Directo Caja)",
-        comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
-        resultado: esPendiente ? "PENDIENTE" : "AUTORIZADO",
-        detalle: esPendiente
-          ? "Servicio ARCA sin respuesta al momento de la venta. Guardado como Pendiente de informar."
-          : `CAE otorgado: ${comp.cae || ""} · Vto: ${comp.caeVto || ""}`,
-        usuario,
-      });
-      db.auditoria = db.auditoria.slice(0, 500);
-
-      await putTenantDoc(tenant, "arca_comprobantes_db", db, usuario, action);
-      return NextResponse.json({ ok: true, comprobante: comp });
-    }
-
     if (action === "informar_comprobantes") {
       const items = Array.isArray(payload.comprobantes) ? payload.comprobantes : [];
       if (items.length === 0) {
         return NextResponse.json(
           {
             ok: false,
-            message:
-              "Seleccioná al menos un comprobante pendiente para informar a ARCA.",
+            arcaReal: true,
+            message: "Seleccioná al menos un comprobante pendiente para informar a ARCA.",
           },
           { status: 400 }
         );
       }
 
-      db.servicioArcaEstado = "online";
-      const informados: AnyObj[] = [];
+      const creds = await resolveTenantArcaWsfeCredentials(tenant, db.certificado);
+      if (!creds) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message: "No hay certificado digital ARCA configurado para emitir comprobantes reales.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let ta;
+      try {
+        ta = await getArcaWsfeTa(creds);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            ok: false,
+            arcaReal: true,
+            message:
+              err instanceof Error ? err.message : "No se pudo autenticar en ARCA WSAA.",
+          },
+          { status: 502 }
+        );
+      }
+
+      const overrideFechaIso =
+        typeof payload.overrideFechaIso === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(payload.overrideFechaIso.trim())
+          ? payload.overrideFechaIso.trim()
+          : "";
+      const reassignCorrelativo = payload.reassignCorrelativo !== false;
+
+      // Agrupar comprobantes por (pvNum, cbteTipo) porque FECAESolicitar exige lotes homogéneos
+      const groups = new Map<
+        string,
+        { pv: string; pvNum: number; cbteTipo: number; tipoBase: string; letra: string; list: AnyObj[] }
+      >();
 
       for (const it of items) {
         if (!it || typeof it !== "object") continue;
-        const pv = String(it.pv || "0004").replace(/\D/g, "").padStart(4, "0");
-        const nro = Number(it.nro || 0);
-        if (nro <= 0) continue;
+        const pv = String(it.pv || "0002").replace(/\D/g, "").padStart(4, "0");
+        const pvNum = Math.max(1, Number(pv) || 2);
         const letra = String(it.letra || "B").trim().toUpperCase();
         const tipoBase = String(it.tipoBase || "Factura").trim() || "Factura";
-        const numeroCompleto = `${pv}-${String(nro).padStart(8, "0")}`;
-        const uid = `${pv}-${tipoBase}-${letra}-${String(nro).padStart(8, "0")}`;
-
-        const auth = generateArcaAuthorization(it, tenant);
-        const nowStr = formatArDateTimeSeconds();
-        const updatedComp: AnyObj = {
-          ...it,
-          uid,
-          pv,
-          nro,
-          letra,
-          tipoBase,
-          numeroCompleto,
-          estadoArca: "informado",
-          codArca: auth.codArca,
-          cae: auth.cae,
-          caeVto: auth.caeVto,
-          arcaQrUrl: auth.arcaQrUrl,
-          qrImgSrc: auth.qrImgSrc,
-          fechaInformado: nowStr,
-          informadoPor: usuario,
-        };
-
-        const foundIdx = findExistingArcaIdx(uid, numeroCompleto, letra, tipoBase);
-        if (foundIdx >= 0) {
-          db.comprobantes[foundIdx] = { ...db.comprobantes[foundIdx], ...updatedComp };
-        } else {
-          db.comprobantes.unshift(updatedComp);
+        const cbteTipo = arcaWsfeResolveCbteTipo(tipoBase, letra);
+        const gKey = `${pvNum}:${cbteTipo}`;
+        if (!groups.has(gKey)) {
+          groups.set(gKey, { pv, pvNum, cbteTipo, tipoBase, letra, list: [] });
         }
-        informados.push(updatedComp);
-
-        db.auditoria.unshift({
-          fechaHora: nowStr,
-          operacion: "FECAESolicitar (Reproceso)",
-          comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
-          resultado: "AUTORIZADO",
-          detalle: `Emisión finalizada en ARCA · CAE: ${auth.cae} · Vto: ${auth.caeVto}`,
-          usuario,
-        });
+        groups.get(gKey)!.list.push(it);
       }
 
+      const informados: AnyObj[] = [];
+      const rechazados: AnyObj[] = [];
+      const erroresGlobales: string[] = [];
+      const correlUpdates: Record<string, number> = {};
+      const nowStr = formatArDateTimeSeconds();
+      const todayArIso = getArgentinaDateIso();
+
+      for (const grp of groups.values()) {
+        // Ordenar ascendente por número original para preservar secuencia cronológica
+        grp.list.sort((a, b) => Number(a.nro || 0) - Number(b.nro || 0));
+
+        const ult = await arcaWsfeUltimoAutorizado(ta, grp.pvNum, grp.cbteTipo);
+        if (!ult.ok) {
+          const msg = `PV ${grp.pv} tipo ${grp.cbteTipo}: ${ult.error || "Error consultando FECompUltimoAutorizado"}`;
+          erroresGlobales.push(msg);
+          for (const it of grp.list) {
+            rechazados.push({ ...it, arcaError: msg });
+          }
+          continue;
+        }
+
+        let nextNro = ult.cbteNro + 1;
+        const CHUNK_SIZE = 25;
+
+        for (let offset = 0; offset < grp.list.length; offset += CHUNK_SIZE) {
+          const chunk = grp.list.slice(offset, offset + CHUNK_SIZE);
+          const entries = chunk.map((it) => {
+            const assignedNro = reassignCorrelativo ? nextNro++ : Math.max(1, Number(it.nro || 0));
+            const rawFecha =
+              overrideFechaIso ||
+              (typeof it.fechaIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.fechaIso.trim())
+                ? it.fechaIso.trim()
+                : todayArIso);
+            return {
+              comp: it,
+              cbteNro: assignedNro,
+              fechaIso: rawFecha,
+              originalUid: String(it.uid || ""),
+              originalNumeroCompleto: String(it.numeroCompleto || ""),
+              originalNro: Number(it.nro || 0),
+            };
+          });
+
+          const loteRes = await arcaWsfeSolicitarCaeLote(
+            ta,
+            grp.pvNum,
+            grp.cbteTipo,
+            entries.map((e) => ({ comp: e.comp, cbteNro: e.cbteNro, fechaIso: e.fechaIso }))
+          );
+
+          if (loteRes.error) {
+            erroresGlobales.push(`PV ${grp.pv} tipo ${grp.cbteTipo}: ${loteRes.error}`);
+          }
+
+          let maxApprovedNro = ult.cbteNro;
+
+          for (const e of entries) {
+            const det = loteRes.resultsByNro[e.cbteNro];
+            const letra = String(e.comp.letra || grp.letra).trim().toUpperCase();
+            const tipoBase = String(e.comp.tipoBase || grp.tipoBase).trim() || grp.tipoBase;
+
+            if (det && det.ok && det.cae) {
+              const numeroCompleto = `${grp.pv}-${String(e.cbteNro).padStart(8, "0")}`;
+              const newUid = `${grp.pv}-${tipoBase}-${letra}-${String(e.cbteNro).padStart(8, "0")}`;
+
+              const updatedComp: AnyObj = {
+                ...e.comp,
+                uid: newUid,
+                originalUid: e.originalUid || undefined,
+                pv: grp.pv,
+                nro: e.cbteNro,
+                nroOriginal: e.originalNro && e.originalNro !== e.cbteNro ? e.originalNro : e.comp.nroOriginal,
+                letra,
+                tipoBase,
+                tipo: `${tipoBase.toUpperCase()} ${letra}`,
+                numeroCompleto,
+                fechaIso: e.fechaIso,
+                estadoArca: "informado",
+                arcaReal: true,
+                codArca: det.codArca,
+                cae: det.cae,
+                caeVto: det.caeVto,
+                arcaQrUrl: det.arcaQrUrl,
+                qrImgSrc: det.qrImgSrc,
+                totalGravado: det.impNeto,
+                totalIva: det.impIVA,
+                importe: det.impTotal,
+                fechaInformado: nowStr,
+                informadoPor: usuario,
+                arcaObservaciones: det.observaciones || [],
+              };
+
+              // Actualizar registro existente (por UID original o nuevo) sin duplicar
+              let foundIdx = e.originalUid
+                ? db.comprobantes.findIndex((c: AnyObj) => String(c?.uid || "") === e.originalUid)
+                : -1;
+              if (foundIdx < 0) {
+                foundIdx = findExistingArcaIdx(newUid, numeroCompleto, letra, tipoBase);
+              }
+              if (foundIdx >= 0) {
+                db.comprobantes[foundIdx] = { ...db.comprobantes[foundIdx], ...updatedComp };
+              } else {
+                db.comprobantes.unshift(updatedComp);
+              }
+
+              informados.push(updatedComp);
+              if (e.cbteNro > maxApprovedNro) maxApprovedNro = e.cbteNro;
+
+              db.auditoria.unshift({
+                fechaHora: nowStr,
+                operacion: "FECAESolicitar (Lote ARCA Real)",
+                comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
+                resultado: "AUTORIZADO",
+                detalle: `CAE real ARCA: ${det.cae} · Vto: ${det.caeVto}${
+                  e.originalNro && e.originalNro !== e.cbteNro
+                    ? ` (renumerado desde #${e.originalNro})`
+                    : ""
+                }`,
+                usuario,
+              });
+            } else {
+              const reasonParts: string[] = [];
+              if (det?.observaciones?.length) {
+                reasonParts.push(...det.observaciones.map((o) => `[${o.code}] ${o.msg}`));
+              }
+              if (loteRes.errors?.length) {
+                reasonParts.push(...loteRes.errors.map((er) => `[${er.code}] ${er.msg}`));
+              }
+              if (loteRes.error) reasonParts.push(loteRes.error);
+              const reason =
+                Array.from(new Set(reasonParts)).join(" | ") ||
+                "Rechazado por ARCA sin detalle adicional.";
+
+              rechazados.push({
+                ...e.comp,
+                cbteNroIntentado: e.cbteNro,
+                arcaError: reason,
+                observaciones: det?.observaciones || [],
+              });
+
+              db.auditoria.unshift({
+                fechaHora: nowStr,
+                operacion: "FECAESolicitar (Lote ARCA Real)",
+                comprobante: `${tipoBase.toUpperCase()} ${letra} ${grp.pv}-${String(e.cbteNro).padStart(8, "0")}`,
+                resultado: "RECHAZADO",
+                detalle: reason,
+                usuario,
+              });
+            }
+          }
+
+          if (maxApprovedNro > ult.cbteNro) {
+            const cKey = arcaCorrelKey(grp.pv, grp.tipoBase, grp.letra);
+            correlUpdates[cKey] = Math.max(correlUpdates[cKey] || 0, maxApprovedNro + 1);
+            nextNro = maxApprovedNro + 1;
+          } else {
+            // Re-sincronizar nextNro con ARCA si el chunk falló antes de continuar
+            const ultRetry = await arcaWsfeUltimoAutorizado(ta, grp.pvNum, grp.cbteTipo);
+            if (ultRetry.ok) nextNro = ultRetry.cbteNro + 1;
+          }
+        }
+      }
+
+      if (informados.length > 0) {
+        db.servicioArcaEstado = "online";
+      }
       db.auditoria = db.auditoria.slice(0, 500);
       await putTenantDoc(tenant, "arca_comprobantes_db", db, usuario, action);
-      return jsonResponseMaybeGzip(req, {
-        ok: true,
-        servicioArcaEstado: db.servicioArcaEstado,
+      await syncVentasNextCorrelativosAfterArca(tenant, correlUpdates, usuario);
+
+      return NextResponse.json({
+        ok: informados.length > 0,
+        arcaReal: true,
+        servicioArcaEstado: db.servicioArcaEstado || "online",
+        totalSolicitados: items.length,
+        totalInformados: informados.length,
+        totalRechazados: rechazados.length,
         informados,
-        comprobantes: db.comprobantes,
+        rechazados,
+        errores: Array.from(new Set(erroresGlobales)),
+        message:
+          informados.length > 0
+            ? `Se autorizaron ${informados.length} de ${items.length} comprobante(s) en ARCA Producción.`
+            : rechazados[0]?.arcaError ||
+              erroresGlobales[0] ||
+              "ARCA rechazó todos los comprobantes del lote.",
         auditoria: db.auditoria.slice(0, 120),
       });
     }
@@ -1024,6 +1567,7 @@ export async function handleErpArcaComprobantes(
             caeVto: "",
             arcaQrUrl: "",
             qrImgSrc: "",
+            arcaReal: false,
           };
 
           const foundIdx = findExistingArcaIdx(uid, numeroCompleto, letra, tipoBase);
@@ -1055,41 +1599,17 @@ export async function handleErpArcaComprobantes(
           found.arcaQrUrl = "";
           found.qrImgSrc = "";
           found.estadoArca = "pendiente";
+          found.arcaReal = false;
           actualizados.push(found);
         }
       }
 
       db.auditoria = db.auditoria.slice(0, 500);
       await putTenantDoc(tenant, "arca_comprobantes_db", db, usuario, action);
-      return jsonResponseMaybeGzip(req, {
+      return NextResponse.json({
         ok: true,
         actualizados,
         comprobante: actualizados[0] || null,
-        comprobantes: db.comprobantes,
-        auditoria: db.auditoria.slice(0, 120),
-      });
-    }
-
-    if (action === "registrar_consulta_ultimo") {
-      const pv = String(payload.pv || "0004").replace(/\D/g, "").padStart(4, "0");
-      const tipoBase = String(payload.tipoBase || payload.tipo || "Factura").trim();
-      const letra = String(payload.letra || "B").trim().toUpperCase();
-      const ultimoNro = Number(payload.ultimoNro ?? 0);
-      db.auditoria.unshift({
-        fechaHora: formatArDateTimeSeconds(),
-        operacion: "FECompUltimoAutorizado",
-        comprobante: `${tipoBase.toUpperCase()} ${letra} · PV ${pv}`,
-        resultado: "OK",
-        detalle: `Último comprobante autorizado en ARCA: ${pv}-${String(ultimoNro).padStart(
-          8,
-          "0"
-        )} (Próximo: ${ultimoNro + 1})`,
-        usuario,
-      });
-      db.auditoria = db.auditoria.slice(0, 500);
-      await putTenantDoc(tenant, "arca_comprobantes_db", db, usuario, action);
-      return NextResponse.json({
-        ok: true,
         auditoria: db.auditoria.slice(0, 120),
       });
     }
