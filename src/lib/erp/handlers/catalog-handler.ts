@@ -1318,6 +1318,8 @@ export async function handleErpCatalog(
           let touchedPrice = false;
           if (it.cn !== undefined) { patch.cn = round2(it.cn); touchedPrice = true; }
           if (it.cfn !== undefined) { patch.cfn = round2(it.cfn); touchedPrice = true; }
+          if (it.ucp !== undefined) patch.ucp = Number(it.ucp || 0) === 1 ? 1 : 0;
+          if (it.cp !== undefined) patch.cp = Math.max(0, Math.round(Number(it.cp || 0)));
           if (it.m1 !== undefined) { patch.m1 = round2(it.m1); touchedPrice = true; }
           if (it.m2 !== undefined) { patch.m2 = round2(it.m2); touchedPrice = true; }
           if (it.p1n !== undefined) { patch.p1n = round2(it.p1n); touchedPrice = true; }
@@ -1834,6 +1836,8 @@ export async function handleErpCatalog(
           if (it.iva !== undefined) art.iva = Number(it.iva);
           if (it.m1 !== undefined) art.m1 = round2(it.m1);
           if (it.m2 !== undefined) art.m2 = round2(it.m2);
+          if (it.ucp !== undefined) art.ucp = Number(it.ucp || 0) === 1 ? 1 : 0;
+          if (it.cp !== undefined) art.cp = Math.max(0, Math.round(Number(it.cp || 0)));
           if (it.pfid !== undefined) art.pfid = Math.max(1, Math.round(Number(it.pfid)));
           if (it.fup !== undefined) art.fup = String(it.fup || "");
         }

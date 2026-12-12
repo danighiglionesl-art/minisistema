@@ -6127,21 +6127,29 @@ function applyReferencePriceToGroupedSibling(sib, refArt, opts = {}) {
   const refP2f = round2(Number(refArt.p2f) || 0);
   if (!(refCn > 0) && !(refCfn > 0) && !(refP1f > 0)) return false;
 
-  const cfg =
-    Number(sib.ucp) === 1 && Number(sib.cp) > 0 && STATE.configPreciosMap?.has(Number(sib.cp))
-      ? STATE.configPreciosMap.get(Number(sib.cp))
+  const refCfg =
+    Number(refArt.ucp) === 1 && Number(refArt.cp) > 0 && STATE.configPreciosMap?.has(Number(refArt.cp))
+      ? STATE.configPreciosMap.get(Number(refArt.cp))
       : null;
 
+  const sameIva = Math.abs(ivaPct - refIvaPct) < 0.01;
+  const nextUcp = refCfg ? 1 : 0;
+  const nextCp = refCfg ? Number(refCfg.id) : 0;
   let nextCn = refCn;
   let nextCfn = refCfn;
-  let nextM1 = round2(cfg ? Number(cfg.margenMinorista ?? 0) : Number(sib.m1 ?? 0));
-  let nextM2 = round2(cfg ? Number(cfg.margenMayorista ?? 0) : Number(sib.m2 ?? 0));
+  let nextM1 = round2(refCfg ? Number(refCfg.margenMinorista ?? 0) : Number(refArt.m1 ?? 0));
+  let nextM2 = round2(refCfg ? Number(refCfg.margenMayorista ?? 0) : Number(refArt.m2 ?? 0));
   let nextP1n = 0;
   let nextP1f = 0;
   let nextP2n = 0;
   let nextP2f = 0;
 
-  if (cfg && isPriceConfigSuggestedMode(cfg) && refP1f > 0) {
+  if (sameIva && refP1f > 0) {
+    nextP1f = refP1f;
+    nextP1n = round2(Number(refArt.p1n) > 0 ? Number(refArt.p1n) : nextP1f / (1 + ivaFrac));
+    nextP2f = refP2f;
+    nextP2n = round2(Number(refArt.p2n) > 0 ? Number(refArt.p2n) : nextP2f / (1 + ivaFrac));
+  } else if (refCfg && isPriceConfigSuggestedMode(refCfg) && refP1f > 0) {
     nextP1f = refP1f;
     nextP1n = round2(nextP1f / (1 + ivaFrac));
     const divMin = 1 + nextM1 / 100;
@@ -6149,39 +6157,30 @@ function applyReferencePriceToGroupedSibling(sib, refArt, opts = {}) {
     nextCfn = round2(nextCn * (1 + ivaFrac));
     nextP2n = round2(nextCn * (1 + nextM2 / 100));
     nextP2f = round2(nextP2n * (1 + ivaFrac));
-  } else if (cfg) {
+  } else {
     nextP1n = round2(nextCn * (1 + nextM1 / 100));
     nextP1f = round2(nextP1n * (1 + ivaFrac));
     nextP2n = round2(nextCn * (1 + nextM2 / 100));
     nextP2f = round2(nextP2n * (1 + ivaFrac));
-  } else {
-    if (nextCn > 0 && nextM1 > 0) {
-      nextP1n = round2(nextCn * (1 + nextM1 / 100));
-      nextP1f = round2(nextP1n * (1 + ivaFrac));
-    } else if (refP1f > 0) {
-      nextP1f = refP1f;
-      nextP1n = round2(nextP1f / (1 + ivaFrac));
-    }
-    if (nextCn > 0 && nextM2 > 0) {
-      nextP2n = round2(nextCn * (1 + nextM2 / 100));
-      nextP2f = round2(nextP2n * (1 + ivaFrac));
-    } else if (refP2f > 0) {
-      nextP2f = refP2f;
-      nextP2n = round2(nextP2f / (1 + ivaFrac));
-    }
   }
 
   const changed =
     Math.abs(round2(sib.cn || 0) - nextCn) >= 0.01 ||
     Math.abs(round2(sib.cfn || 0) - nextCfn) >= 0.01 ||
     Math.abs(round2(sib.p1f || 0) - nextP1f) >= 0.01 ||
-    Math.abs(round2(sib.p2f || 0) - nextP2f) >= 0.01;
+    Math.abs(round2(sib.p2f || 0) - nextP2f) >= 0.01 ||
+    Math.abs(round2(sib.m1 || 0) - nextM1) >= 0.01 ||
+    Math.abs(round2(sib.m2 || 0) - nextM2) >= 0.01 ||
+    Number(sib.ucp || 0) !== nextUcp ||
+    Number(sib.cp || 0) !== nextCp;
   if (!changed) return false;
 
   if (typeof opts.snapshotFn === 'function') opts.snapshotFn(sib);
   const oldPriceSnap = { p1f: sib.p1f, p2f: sib.p2f };
   sib.cn = nextCn;
   sib.cfn = nextCfn;
+  sib.ucp = nextUcp;
+  sib.cp = nextCp;
   sib.m1 = nextM1;
   sib.m2 = nextM2;
   sib.p1n = nextP1n;
@@ -6322,6 +6321,8 @@ function buildArticlePatchForGroupSave(a, includePrices = false) {
   if (includePrices) {
     p.cn = round2(a.cn || 0);
     p.cfn = round2(a.cfn || 0);
+    p.ucp = Number(a.ucp || 0) === 1 ? 1 : 0;
+    p.cp = Math.max(0, Number(a.cp || 0));
     p.m1 = round2(a.m1 || 0);
     p.m2 = round2(a.m2 || 0);
     p.p1n = round2(a.p1n || 0);
@@ -36879,6 +36880,8 @@ function initApp() {
               id: Number(s.id),
               cn: round2(s.cn),
               cfn: round2(s.cfn),
+              ucp: Number(s.ucp || 0) === 1 ? 1 : 0,
+              cp: Math.max(0, Number(s.cp || 0)),
               m1: round2(s.m1),
               m2: round2(s.m2),
               p1n: round2(s.p1n),
