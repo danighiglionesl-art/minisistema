@@ -1225,7 +1225,8 @@ export async function handleErpArcaComprobantes(
   const { payload: db } = await getTenantDoc<AnyObj>(
     tenant,
     "arca_comprobantes_db",
-    fallback
+    fallback,
+    req.method === "POST" ? { bypassTrustWindow: true } : undefined
   );
   if (!Array.isArray(db.comprobantes)) db.comprobantes = [];
   if (!Array.isArray(db.auditoria)) db.auditoria = [];
@@ -1414,6 +1415,15 @@ export async function handleErpArcaComprobantes(
               const numeroCompleto = `${grp.pv}-${String(e.cbteNro).padStart(8, "0")}`;
               const newUid = `${grp.pv}-${tipoBase}-${letra}-${String(e.cbteNro).padStart(8, "0")}`;
 
+              const originalFechaIso =
+                typeof e.comp.fechaIsoOriginal === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(e.comp.fechaIsoOriginal.trim())
+                  ? e.comp.fechaIsoOriginal.trim()
+                  : typeof e.comp.fechaIso === "string" &&
+                      /^\d{4}-\d{2}-\d{2}$/.test(e.comp.fechaIso.trim())
+                    ? e.comp.fechaIso.trim()
+                    : e.fechaIso;
+
               const updatedComp: AnyObj = {
                 ...e.comp,
                 uid: newUid,
@@ -1425,7 +1435,10 @@ export async function handleErpArcaComprobantes(
                 tipoBase,
                 tipo: `${tipoBase.toUpperCase()} ${letra}`,
                 numeroCompleto,
-                fechaIso: e.fechaIso,
+                // Conservar la fecha real de la venta en el ERP (`fechaIso`) y guardar aparte la fecha fiscal presentada a ARCA (`fechaArcaIso`)
+                fechaIso: originalFechaIso,
+                fechaIsoOriginal: originalFechaIso,
+                fechaArcaIso: e.fechaIso,
                 estadoArca: "informado",
                 arcaReal: true,
                 codArca: det.codArca,

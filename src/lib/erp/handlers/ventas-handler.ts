@@ -1052,6 +1052,22 @@ export async function handleErpVentas(
         return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
       };
 
+      const normalizeTipoDisplay = (rawTipo: string, rawTipoBase?: string, rawLetra?: string): string => {
+        const up = String(rawTipo || "").trim().toUpperCase();
+        const letra = String(rawLetra || (/\bA\b/.test(up) ? "A" : /\bC\b/.test(up) ? "C" : "B")).toUpperCase();
+        if (up === "FACTURA B" || up === "FACTURA A" || up === "FACTURA C") {
+          return `Factura ${letra}`;
+        }
+        if (up.startsWith("NOTA DE CRÉDITO") || up.startsWith("NOTA DE CREDITO")) {
+          return up.includes("INTERNA") ? `Nota de Crédito Interna ${letra}` : `Nota de Crédito ${letra}`;
+        }
+        if (up.startsWith("NOTA DE DÉBITO") || up.startsWith("NOTA DE DEBITO")) {
+          return up.includes("INTERNA") ? `Nota de Débito Interna ${letra}` : `Nota de Débito ${letra}`;
+        }
+        if (rawTipoBase && !rawTipo) return `${rawTipoBase} ${letra}`;
+        return String(rawTipo || "Factura B").trim();
+      };
+
       const mapByKey = new Map<string, AnyObj>();
       const pushComp = (raw: AnyObj, defaultCajaId: string | null) => {
         if (!raw || typeof raw !== "object") return;
@@ -1062,8 +1078,8 @@ export async function handleErpVentas(
         if (desde && (!fechaIso || fechaIso < desde)) return;
         if (hasta && (!fechaIso || fechaIso > hasta)) return;
         const pv = String(raw.pv || "0002").replace(/\D/g, "").padStart(4, "0");
-        const tipo = String(raw.tipo || "Factura B").trim();
-        const key = `${pv}-${String(nro).padStart(8, "0")}-${tipo}`;
+        const tipo = normalizeTipoDisplay(String(raw.tipo || ""), String(raw.tipoBase || ""), String(raw.letra || ""));
+        const key = `${pv}-${String(nro).padStart(8, "0")}-${tipo.toUpperCase()}`;
         const copy: AnyObj = {
           ...raw,
           pv,
@@ -1077,18 +1093,33 @@ export async function handleErpVentas(
         if (!existing) {
           mapByKey.set(key, copy);
         } else {
-          mapByKey.set(key, {
+          const merged: AnyObj = {
             ...copy,
             ...existing,
             fechaIso: existing.fechaIso || copy.fechaIso,
-          });
+          };
+          // Si alguno de los dos tiene CAE real de ARCA, prevalece ese CAE/Vto/QR
+          if (copy.arcaReal && copy.cae && !existing.arcaReal) {
+            merged.cae = copy.cae;
+            merged.caeVto = copy.caeVto;
+            merged.arcaQrUrl = copy.arcaQrUrl;
+            merged.arcaReal = true;
+            merged.estadoArca = "informado";
+            if (copy.fechaArcaIso) merged.fechaArcaIso = copy.fechaArcaIso;
+          }
+          mapByKey.set(key, merged);
         }
       };
 
       if (!desde || desde < bootCutoffIso) {
-        const archiveRes = await getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
-          comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
-        });
+        const [archiveRes, arcaRes] = await Promise.all([
+          getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
+            comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
+          }),
+          getTenantDoc<AnyObj>(tenant, "arca_comprobantes_db", {
+            comprobantes: [],
+          }).catch(() => ({ payload: { comprobantes: [] } })),
+        ]);
         if (
           archiveRes.payload?.comprobantesPorCaja &&
           typeof archiveRes.payload.comprobantesPorCaja === "object"
@@ -1100,6 +1131,17 @@ export async function handleErpVentas(
             for (const item of arr) {
               pushComp(item as AnyObj, ck);
             }
+          }
+        }
+        // Incluir comprobantes fiscales históricos de arca_comprobantes_db (ej. 10/11 a 21/11)
+        // y priorizar fechaIsoOriginal (fecha real de venta) + CAE real actualizado
+        if (Array.isArray(arcaRes.payload?.comprobantes)) {
+          for (const rawArca of arcaRes.payload.comprobantes as AnyObj[]) {
+            if (!rawArca || typeof rawArca !== "object") continue;
+            const normArca = rawArca.fechaIsoOriginal
+              ? { ...rawArca, fechaIso: rawArca.fechaIsoOriginal }
+              : rawArca;
+            pushComp(normArca, rawArca.cajaId ? String(rawArca.cajaId) : null);
           }
         }
       }
