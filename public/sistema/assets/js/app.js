@@ -6495,25 +6495,28 @@ function renderPriceGroupPickerTable() {
   const matches = getFilteredPickerArticlesForPriceGroup();
   const visible = matches.slice(0, 150);
   if (visible.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="table-loading-cell">Sin artículos que coincidan con la búsqueda.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="table-loading-cell">Sin artículos que coincidan con la búsqueda.</td></tr>';
     return;
   }
   tbody.innerHTML = visible
     .map((a) => {
       const aid = Number(a.id);
       const checked = PRECIOS_AGRUPADOS_UI.selectedArtIds.has(aid) ? 'checked' : '';
-      const otherGrpId = Number(a.pg || 0);
-      const otherGrp =
-        otherGrpId > 0 && otherGrpId !== PRECIOS_AGRUPADOS_UI.editingGroupId
-          ? STATE.gruposPreciosMap.get(otherGrpId)
-          : null;
-      const otherTag = otherGrp
-        ? ` <span style="font-size:0.74rem; color:var(--gold-dark); font-weight:700;">(${escapeHtml(otherGrp.nombre)})</span>`
-        : '';
+      const curGrpId = Number(a.pg || 0);
+      const curGrp = curGrpId > 0 ? STATE.gruposPreciosMap.get(curGrpId) : null;
+      const isSameGroup = Boolean(curGrp && curGrpId === PRECIOS_AGRUPADOS_UI.editingGroupId);
+      const grpCellHtml = curGrp
+        ? `<span style="display:inline-block; padding:0.18rem 0.55rem; border-radius:8px; font-size:0.75rem; font-weight:700; line-height:1.25; ${
+            isSameGroup
+              ? 'background:rgba(16,185,129,0.12); color:#047857; border:1px solid rgba(16,185,129,0.32);'
+              : 'background:rgba(212,164,30,0.14); color:#92400e; border:1px solid rgba(212,164,30,0.38);'
+          }">${escapeHtml(curGrp.nombre)}</span>`
+        : '<span style="color:var(--text-muted, #94a3b8);">—</span>';
       return `<tr data-pa-pick-row="${aid}" style="cursor:pointer;">
         <td style="text-align:center;"><input type="checkbox" class="pa-pick-chk" data-pa-pick-id="${aid}" ${checked} style="width:17px; height:17px; cursor:pointer;"></td>
         <td style="white-space:nowrap; font-family:monospace;">${escapeHtml(a.c || '')}</td>
-        <td><strong>${escapeHtml(a.n || '')}</strong>${otherTag}</td>
+        <td><strong>${escapeHtml(a.n || '')}</strong></td>
+        <td>${grpCellHtml}</td>
         <td class="num-col" style="white-space:nowrap;">$ ${formatArs(a.cn || 0)}</td>
         <td class="num-col" style="font-weight:700; white-space:nowrap;">$ ${formatArs(a.p1f || 0)}</td>
       </tr>`;
