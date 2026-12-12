@@ -12085,7 +12085,7 @@ function renderCarritoUsuariosSection(page = null) {
   if (list.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.className = 'table-loading-cell';
     td.textContent = 'No se encontraron usuarios para el filtro seleccionado.';
     tr.appendChild(td);
@@ -12137,15 +12137,6 @@ function renderCarritoUsuariosSection(page = null) {
     const tdDoc = document.createElement('td');
     tdDoc.innerHTML = `<div class="price-cell-stack"><strong>${escapeHtml(c.tipoDoc)}: ${escapeHtml(c.nroDoc)}</strong><span class="art-sub-meta">${escapeHtml(c.respIva)}</span></div>`;
     tr.appendChild(tdDoc);
-
-    const tdContacto = document.createElement('td');
-    const phoneVal = String(c.celular || c.telefono || '').trim();
-    const emailLower = String(c.email || '').trim().toLowerCase();
-    const contactoTxt = phoneVal || emailLower;
-    tdContacto.innerHTML = contactoTxt
-      ? `<strong style="text-transform:none;">${escapeHtml(contactoTxt)}</strong>`
-      : `<span class="art-sub-meta">—</span>`;
-    tr.appendChild(tdContacto);
 
     const tdAcc = document.createElement('td');
     const btnEdit = document.createElement('button');
