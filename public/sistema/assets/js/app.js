@@ -65231,11 +65231,28 @@ function initApp() {
     loadLocalOfertasCache();
     if (OF_STATE.loading) return OF_STATE.ofertas;
     OF_STATE.loading = true;
+    let fetchedOk = false;
     try {
-      const res = await fetch(`api/ofertas.php?_t=${Date.now()}`, { cache: 'no-store' });
-      if (res.ok) {
+      const fetchOnce = () =>
+        fetch(`api/ofertas.php?_t=${Date.now()}`, {
+          cache: 'no-store',
+          credentials: 'include'
+        });
+      let res;
+      try {
+        res = await fetchOnce();
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+          await new Promise((r) => setTimeout(r, 600));
+          res = await fetchOnce();
+        }
+      } catch (_netErr) {
+        await new Promise((r) => setTimeout(r, 600));
+        res = await fetchOnce();
+      }
+      if (res && res.ok) {
         const json = await res.json();
         if (json && json.ok) {
+          fetchedOk = true;
           if (Array.isArray(json.ofertas)) {
             OF_STATE.ofertas = json.ofertas;
           }
@@ -65251,7 +65268,9 @@ function initApp() {
     } catch {} finally {
       OF_STATE.loading = false;
     }
-    OF_STATE.loaded = true;
+    if (fetchedOk) {
+      OF_STATE.loaded = true;
+    }
     if (typeof window.populatePosAfinidadSelects === 'function') {
       window.populatePosAfinidadSelects();
     }
