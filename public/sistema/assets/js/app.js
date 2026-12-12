@@ -16954,8 +16954,13 @@ function initApp() {
     if (targetId === 'sec-caja-facturador-movil' && typeof initOrRefreshCajaFacturadorMovilSection === 'function') {
       initOrRefreshCajaFacturadorMovilSection(STATE.activeCajaId || 'caja1');
     }
-    if (targetId === 'sec-caja-pos' && typeof pollOpenCajaWebOrdersOnce === 'function') {
-      pollOpenCajaWebOrdersOnce();
+    if (targetId === 'sec-caja-pos') {
+      if (typeof pollOpenCajaWebOrdersOnce === 'function') {
+        pollOpenCajaWebOrdersOnce();
+      }
+      if (typeof window.loadOfertasFromServerForPos === 'function') {
+        window.loadOfertasFromServerForPos();
+      }
     }
     if (targetId === 'sec-caja-central') {
       renderCajaCentralView();
@@ -17901,13 +17906,16 @@ function initApp() {
     // Si es código 20 (Artículo Genérico) o un ticket pesado de balanza individual, agregamos fila independiente para respetar el importe exacto de cada etiqueta
     const existing = (!isGeneric && !isScaleTicket)
       ? STATE.factItems.find(
-          (item) =>
-            !item.isGeneric &&
-            !item.isScaleTicket &&
-            !item.isPremioCatalogo &&
-            item.artId === art.id &&
-            Math.abs(item.precioFinal - unitPrice) < 0.001 &&
-            (item.descPct === 0 || Boolean(item.premioDescApplied))
+          (item) => {
+            if (item.isGeneric || item.isScaleTicket || item.isPremioCatalogo || item.artId !== art.id) return false;
+            const baseUnitPrice = item.precioBaseSinOferta !== undefined ? item.precioBaseSinOferta : item.precioFinal;
+            if (Math.abs(baseUnitPrice - unitPrice) >= 0.001) return false;
+            return (
+              item.descPct === 0 ||
+              Boolean(item.premioDescApplied) ||
+              Boolean(item.ofertaAutoApplied)
+            );
+          }
         )
       : null;
 
@@ -18090,6 +18098,18 @@ function initApp() {
     if (!tbody) return;
     tbody.textContent = '';
 
+    const rowSyncHandlers = [];
+    const reEvaluatePosOffersAndSyncRows = () => {
+      if (typeof window.evaluateActiveOffersOnPosCart === 'function') {
+        window.evaluateActiveOffersOnPosCart();
+      }
+      if (typeof syncActivePremioDiscountOnFactItems === 'function') {
+        syncActivePremioDiscountOnFactItems();
+      }
+      rowSyncHandlers.forEach((fn) => fn());
+      updateInvoiceTotalsDOM();
+    };
+
     STATE.factItems.forEach((item, idx) => {
       const isGeneric =
         Boolean(item.isGeneric) ||
@@ -18112,10 +18132,33 @@ function initApp() {
       const tdName = document.createElement('td');
       const inpQty = document.createElement('input');
       const inpPrice = document.createElement('input');
+      const inpDesc = document.createElement('input');
       const tdTotal = document.createElement('td');
       const dot = document.createElement('span');
 
-      const refreshRowAndTotals = () => {
+      const renderRowNameHtml = () => {
+        if (isGeneric) return;
+        const scaleBadgeHtml = item.isScaleTicket
+          ? ` <span class="mini-tag mini-tag--frac" style="margin-inline-start:0.35rem; font-size:0.68rem;">⚖️ PLU ${item.codigo}</span>`
+          : '';
+        const ofertaBadgeHtml = item.ofertaLabel
+          ? ` <span class="badge badge--gold" style="margin-inline-start:0.35rem; font-size:0.68rem;">🏷️ ${escapeHtml(item.ofertaLabel)}</span>`
+          : '';
+        const artObjForRow = STATE.articulos.find((a) => a.id === item.artId) || null;
+        const envBadgeHtml = artObjForRow && doesArticleUseEnvaseRetornable(artObjForRow)
+          ? ` <span class="mini-tag" style="margin-inline-start:0.35rem; font-size:0.68rem; background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.4);">🍾 Envase Retornable</span>`
+          : '';
+        tdName.innerHTML = `<strong>${escapeHtml(item.nombre)}</strong>${scaleBadgeHtml}${envBadgeHtml}${ofertaBadgeHtml}`;
+      };
+
+      const syncRowDomValuesOnly = () => {
+        renderRowNameHtml();
+        if (document.activeElement !== inpDesc) {
+          inpDesc.value = (Number(item.descPct) || 0).toFixed(2);
+        }
+        if (document.activeElement !== inpPrice) {
+          inpPrice.value = inpPrice.readOnly ? formatArs(item.precioFinal) : Number(item.precioFinal || 0).toFixed(4);
+        }
         const lineTotal = calcRowLineTotal();
         tdTotal.innerHTML = `<span class="price-final-val">${formatArs(lineTotal)}</span>`;
         const isServiceItem = Boolean(item.isService || item.itemType === 'service');
@@ -18127,6 +18170,11 @@ function initApp() {
             ? 'Artículo de carga manual'
             : `Existencia en depósito: ${item.stock}`;
         dot.textContent = hasStock ? '✓' : '↓';
+      };
+      rowSyncHandlers.push(syncRowDomValuesOnly);
+
+      const refreshRowAndTotals = () => {
+        syncRowDomValuesOnly();
         updateInvoiceTotalsDOM();
       };
 
@@ -18159,17 +18207,7 @@ function initApp() {
         });
         tdName.appendChild(inpName);
       } else {
-        const scaleBadgeHtml = item.isScaleTicket
-          ? ` <span class="mini-tag mini-tag--frac" style="margin-inline-start:0.35rem; font-size:0.68rem;">⚖️ PLU ${item.codigo}</span>`
-          : '';
-        const ofertaBadgeHtml = item.ofertaLabel
-          ? ` <span class="badge badge--gold" style="margin-inline-start:0.35rem; font-size:0.68rem;">🏷️ ${escapeHtml(item.ofertaLabel)}</span>`
-          : '';
-        const artObjForRow = STATE.articulos.find((a) => a.id === item.artId) || null;
-        const envBadgeHtml = artObjForRow && doesArticleUseEnvaseRetornable(artObjForRow)
-          ? ` <span class="mini-tag" style="margin-inline-start:0.35rem; font-size:0.68rem; background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.4);">🍾 Envase Retornable</span>`
-          : '';
-        tdName.innerHTML = `<strong>${escapeHtml(item.nombre)}</strong>${scaleBadgeHtml}${envBadgeHtml}${ofertaBadgeHtml}`;
+        renderRowNameHtml();
       }
       tr.appendChild(tdName);
 
@@ -18195,7 +18233,7 @@ function initApp() {
         const v = parseFloat(inpQty.value);
         if (isFinite(v) && v > 0) {
           item.cantidad = allowRowFrac ? Math.round(v * 1000) / 1000 : Math.max(1, Math.round(v));
-          refreshRowAndTotals();
+          reEvaluatePosOffersAndSyncRows();
         }
       });
       const commitRowQtyChange = (fromEnterKey = false) => {
@@ -18210,7 +18248,7 @@ function initApp() {
         prevCommittedQty = newQty;
         item.cantidad = newQty;
         inpQty.value = allowRowFrac ? item.cantidad.toFixed(3) : String(item.cantidad);
-        refreshRowAndTotals();
+        reEvaluatePosOffersAndSyncRows();
         const artObjForRow = STATE.articulos.find((a) => a.id === item.artId) || null;
         if (deltaQty > 0 && artObjForRow && doesArticleUseEnvaseRetornable(artObjForRow)) {
           promptPosEnvaseRetornable(artObjForRow, deltaQty);
@@ -18296,7 +18334,6 @@ function initApp() {
       tr.appendChild(tdPrice);
 
       const tdDesc = document.createElement('td');
-      const inpDesc = document.createElement('input');
       inpDesc.type = 'number';
       inpDesc.step = '0.01';
       inpDesc.min = '0';
@@ -18313,6 +18350,14 @@ function initApp() {
         const v = parseFloat(inpDesc.value);
         if (isFinite(v) && v >= 0 && v <= 100) {
           item.descPct = v;
+          if (v > 0) {
+            item.manualDescOverride = true;
+            delete item.ofertaAutoApplied;
+            delete item.ofertaLabel;
+            delete item.ofertaId;
+          } else {
+            delete item.manualDescOverride;
+          }
           refreshRowAndTotals();
         }
       });
@@ -18320,7 +18365,16 @@ function initApp() {
         const v = parseFloat(inpDesc.value);
         item.descPct = isFinite(v) && v >= 0 && v <= 100 ? v : 0;
         inpDesc.value = item.descPct.toFixed(2);
-        refreshRowAndTotals();
+        if (item.descPct > 0) {
+          item.manualDescOverride = true;
+          delete item.ofertaAutoApplied;
+          delete item.ofertaLabel;
+          delete item.ofertaId;
+          refreshRowAndTotals();
+        } else {
+          delete item.manualDescOverride;
+          reEvaluatePosOffersAndSyncRows();
+        }
       });
       inpDesc.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -18328,7 +18382,16 @@ function initApp() {
           const v = parseFloat(inpDesc.value);
           item.descPct = isFinite(v) && v >= 0 && v <= 100 ? v : 0;
           inpDesc.value = item.descPct.toFixed(2);
-          refreshRowAndTotals();
+          if (item.descPct > 0) {
+            item.manualDescOverride = true;
+            delete item.ofertaAutoApplied;
+            delete item.ofertaLabel;
+            delete item.ofertaId;
+            refreshRowAndTotals();
+          } else {
+            delete item.manualDescOverride;
+            reEvaluatePosOffersAndSyncRows();
+          }
           focusFirstCodeInput();
         }
       });
@@ -64883,7 +64946,7 @@ function initApp() {
   // =========================================================================
   // SUBMÓDULOS DE ADMINISTRACIÓN DE OFERTAS (7 CATEGORÍAS SINERGIAL)
   // =========================================================================
-  const OFERTAS_STORAGE_KEY = 'cn_erp_ofertas_store_v1';
+  const OFERTAS_STORAGE_KEY = `cn_erp_ofertas_store_v1_${window.location.host || 'default'}_${window.location.pathname.split('/')[1] || 'base'}`;
   const DIAS_SEMANA_NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
   const OFERTA_TYPES_META = {
@@ -65060,7 +65123,7 @@ function initApp() {
       if (res.ok) {
         const json = await res.json();
         if (json && json.ok) {
-          if (Array.isArray(json.ofertas) && (json.ofertas.length > 0 || OF_STATE.ofertas.length === 0)) {
+          if (Array.isArray(json.ofertas)) {
             OF_STATE.ofertas = json.ofertas;
           }
           if (Array.isArray(json.gruposAfinidad)) {
@@ -65077,8 +65140,15 @@ function initApp() {
     if (typeof window.populatePosAfinidadSelects === 'function') {
       window.populatePosAfinidadSelects();
     }
+    if (!document.getElementById('sec-caja-pos')?.hidden && Array.isArray(STATE.factItems) && STATE.factItems.length > 0 && typeof renderFactItemsAndTotals === 'function') {
+      renderFactItemsAndTotals();
+    }
     return OF_STATE.ofertas;
   }
+
+  window.loadOfertasFromServerForPos = function loadOfertasFromServerForPos() {
+    return loadOfertasFromServer();
+  };
 
   function findNextFreeOfertaCode(excludeId = null) {
     const used = new Set();
@@ -66091,7 +66161,7 @@ function initApp() {
       .forEach((o) => {
         const groupSet = new Set((o.artIds || []).map(Number));
         const matchingItems = STATE.factItems.filter(
-          (it) => !it.isGeneric && !it.isPremioCatalogo && !lockedItemUids.has(it.uid) && groupSet.has(Number(it.artId))
+          (it) => !it.isGeneric && !it.isPremioCatalogo && !it.manualDescOverride && !lockedItemUids.has(it.uid) && groupSet.has(Number(it.artId))
         );
         const sumQty = matchingItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
         const minCant = Math.max(2, Number(o.config?.pfgMinCant) || 5);
@@ -66115,31 +66185,48 @@ function initApp() {
         const cfg = o.config || {};
         const artSet = new Set((o.artIds || []).map(Number));
 
-        if (o.tipo === 'a_mas_b' && cfg.ambArtBId) {
-          const itemA = STATE.factItems.find((it) => !it.isGeneric && !it.isPremioCatalogo && artSet.has(Number(it.artId)));
-          const itemB = STATE.factItems.find(
-            (it) => !it.isGeneric && !it.isPremioCatalogo && !lockedItemUids.has(it.uid) && Number(it.artId) === Number(cfg.ambArtBId)
+        if (o.tipo === 'a_mas_b' && Number(cfg.ambArtBId) > 0) {
+          const targetBId = Number(cfg.ambArtBId);
+          const itemsA = STATE.factItems.filter(
+            (it) => !it.isGeneric && !it.isPremioCatalogo && artSet.has(Number(it.artId))
+          );
+          const itemsB = STATE.factItems.filter(
+            (it) =>
+              !it.isGeneric &&
+              !it.isPremioCatalogo &&
+              !it.manualDescOverride &&
+              !lockedItemUids.has(it.uid) &&
+              Number(it.artId) === targetBId
           );
           const reqA = Math.max(1, Number(cfg.ambCantA) || 1);
           const bonifB = Math.max(1, Number(cfg.ambCantB) || 1);
           const pctB = round2(Number(cfg.ambPctB) || 0);
-          if (itemA && itemB && Number(itemA.cantidad) >= reqA && pctB > 0) {
-            const combosCount = Math.floor(Number(itemA.cantidad) / reqA);
-            const eligibleBQty = Math.min(Number(itemB.cantidad), combosCount * bonifB);
-            const effPct = round2((eligibleBQty * pctB) / Number(itemB.cantidad));
-            if (effPct > 0) {
-              itemB.descPct = effPct;
-              itemB.ofertaAutoApplied = true;
-              itemB.ofertaId = o.id;
-              itemB.ofertaLabel = `${o.nombre || buildOfertaAutoDescription(o.tipo, cfg, o.artIds)}`;
-              lockedItemUids.add(itemB.uid);
-            }
+          const totalQtyA = itemsA.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
+          const totalQtyB = itemsB.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
+          if (itemsA.length > 0 && itemsB.length > 0 && totalQtyA >= reqA && totalQtyB > 0 && pctB > 0) {
+            const combosCount = Math.floor(totalQtyA / reqA);
+            let remainingEligibleB = Math.min(totalQtyB, combosCount * bonifB);
+            const labelTxt = `${o.nombre || buildOfertaAutoDescription(o.tipo, cfg, o.artIds)}`;
+            itemsB.forEach((itemB) => {
+              const rowQty = Number(itemB.cantidad) || 0;
+              if (rowQty <= 0 || remainingEligibleB <= 0) return;
+              const appliedOnRow = Math.min(rowQty, remainingEligibleB);
+              remainingEligibleB = round2(remainingEligibleB - appliedOnRow);
+              const effPct = round2((appliedOnRow * pctB) / rowQty);
+              if (effPct > 0) {
+                itemB.descPct = effPct;
+                itemB.ofertaAutoApplied = true;
+                itemB.ofertaId = o.id;
+                itemB.ofertaLabel = labelTxt;
+                lockedItemUids.add(itemB.uid);
+              }
+            });
           }
           return;
         }
 
         STATE.factItems.forEach((it) => {
-          if (it.isGeneric || it.isPremioCatalogo || lockedItemUids.has(it.uid) || !artSet.has(Number(it.artId))) return;
+          if (it.isGeneric || it.isPremioCatalogo || it.manualDescOverride || lockedItemUids.has(it.uid) || !artSet.has(Number(it.artId))) return;
           const qty = Number(it.cantidad) || 0;
 
           if (o.tipo === 'a_por_b') {
