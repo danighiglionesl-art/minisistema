@@ -18132,14 +18132,32 @@ function initApp() {
         const scaleBadgeHtml = item.isScaleTicket
           ? ` <span class="mini-tag mini-tag--frac" style="margin-inline-start:0.35rem; font-size:0.68rem;">⚖️ PLU ${item.codigo}</span>`
           : '';
-        const ofertaBadgeHtml = item.ofertaLabel
-          ? ` <span class="badge badge--gold" style="margin-inline-start:0.35rem; font-size:0.68rem;">🏷️ ${escapeHtml(item.ofertaLabel)}</span>`
-          : '';
+        let ofertaBadgeHtml = '';
+        if (item.ofertaLabel) {
+          ofertaBadgeHtml = ` <span class="badge badge--gold" style="margin-inline-start:0.35rem; font-size:0.68rem;">🏷️ ${escapeHtml(item.ofertaLabel)}</span>`;
+        } else if (!item.isPremioCatalogo && typeof window.getPosPendingOfferHintForItem === 'function') {
+          const hint = window.getPosPendingOfferHintForItem(item);
+          if (hint && hint.label) {
+            ofertaBadgeHtml = ` <button type="button" class="badge badge--gold fact-pending-offer-chip" data-apply-offer-qty="${hint.targetQty}" title="${escapeHtml(hint.title || hint.label)}" style="margin-inline-start:0.35rem; font-size:0.68rem; cursor:pointer; border:1px dashed var(--gold-dark, #b45309); opacity:0.9;">🏷️ ${escapeHtml(hint.label)}</button>`;
+          }
+        }
         const artObjForRow = STATE.articulos.find((a) => a.id === item.artId) || null;
         const envBadgeHtml = artObjForRow && doesArticleUseEnvaseRetornable(artObjForRow)
           ? ` <span class="mini-tag" style="margin-inline-start:0.35rem; font-size:0.68rem; background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.4);">🍾 Envase Retornable</span>`
           : '';
         tdName.innerHTML = `<strong>${escapeHtml(item.nombre)}</strong>${scaleBadgeHtml}${envBadgeHtml}${ofertaBadgeHtml}`;
+        const pendingChip = tdName.querySelector('.fact-pending-offer-chip');
+        if (pendingChip) {
+          pendingChip.addEventListener('click', () => {
+            const targetQ = Number(pendingChip.getAttribute('data-apply-offer-qty') || 0);
+            if (targetQ > 0) {
+              item.cantidad = allowRowFrac ? Math.round(targetQ * 1000) / 1000 : Math.max(1, Math.round(targetQ));
+              inpQty.value = allowRowFrac ? item.cantidad.toFixed(3) : String(item.cantidad);
+              reEvaluatePosOffersAndSyncRows();
+              focusFirstCodeInput();
+            }
+          });
+        }
       };
 
       const syncRowDomValuesOnly = () => {
@@ -27162,6 +27180,15 @@ function initApp() {
     }
   });
 
+  function addFactSuggestionEntry(entry, mult = 1, options = {}) {
+    if (!entry) return;
+    if (entry.__isOfferSuggestion && entry.oferta && typeof window.applyOfferComboToPosCart === 'function') {
+      window.applyOfferComboToPosCart(entry.oferta, mult);
+      return;
+    }
+    addArticleToInvoice(entry, mult, options);
+  }
+
   function renderFactSuggestions(rawSearch, previewMultiplier = null) {
     if (!factSuggestionsBox) return;
     const cleanRaw = String(rawSearch || '').trim();
@@ -27175,12 +27202,19 @@ function initApp() {
     const scaleMatchedArt =
       scaleSugInfo && scaleSugInfo.art && scaleSugInfo.isFractionableArt ? scaleSugInfo.art : null;
 
+    const offerSugEntries =
+      !scaleMatchedArt && typeof window.searchPosVigenteOffers === 'function'
+        ? window.searchPosVigenteOffers(cleanRaw)
+        : [];
+
     // Evaluar relevancia sobre todo el catálogo antes de limitar a 20 resultados
     // (evita que artículos recién creados al final del catálogo queden fuera del slice antes del sort)
-    factSugMatches = searchRankedActiveArticles(cleanRaw, {
+    const artMatches = searchRankedActiveArticles(cleanRaw, {
       limit: 20,
       scaleMatchedArt
     });
+
+    factSugMatches = [...offerSugEntries, ...artMatches];
 
     if (factSugMatches.length === 0) {
       factSuggestionsBox.hidden = true;
@@ -27205,14 +27239,22 @@ function initApp() {
     const effMult = scaleQty !== null ? Math.round(baseMult * scaleQty * 1000) / 1000 : baseMult;
 
     // Preview first match in entry row
-    const topArt = factSugMatches[0];
-    const topPrice = getArticleUnitPriceForActiveList(topArt);
-    const topPreviewTotal = scaleMatchedArt && topArt.id === scaleMatchedArt.id
-      ? Math.round(topPrice * effMult)
-      : round2(topPrice * effMult);
-    document.getElementById('fact-entry-preview-price').textContent = formatArs4(topPrice);
-    document.getElementById('fact-entry-preview-total').textContent = formatArs(topPreviewTotal);
-    document.getElementById('fact-entry-preview-stock').textContent = String(topArt.sf ?? 0);
+    const topEntry = factSugMatches[0];
+    if (topEntry && topEntry.__isOfferSuggestion) {
+      const comboMult = Math.max(1, Math.round(baseMult));
+      const comboUnitTotal = round2(Number(topEntry.comboTotal) || 0);
+      document.getElementById('fact-entry-preview-price').textContent = formatArs4(comboUnitTotal);
+      document.getElementById('fact-entry-preview-total').textContent = formatArs(round2(comboUnitTotal * comboMult));
+      document.getElementById('fact-entry-preview-stock').textContent = String(topEntry.stockDisplay ?? '—');
+    } else if (topEntry) {
+      const topPrice = getArticleUnitPriceForActiveList(topEntry);
+      const topPreviewTotal = scaleMatchedArt && topEntry.id === scaleMatchedArt.id
+        ? Math.round(topPrice * effMult)
+        : round2(topPrice * effMult);
+      document.getElementById('fact-entry-preview-price').textContent = formatArs4(topPrice);
+      document.getElementById('fact-entry-preview-total').textContent = formatArs(topPreviewTotal);
+      document.getElementById('fact-entry-preview-stock').textContent = String(topEntry.sf ?? 0);
+    }
 
     // Cabecera de la ventana emergente de búsqueda
     const headerEl = document.createElement('div');
@@ -27237,12 +27279,45 @@ function initApp() {
     const listEl = document.createElement('div');
     listEl.className = 'fact-sug-modal-list';
 
-    factSugMatches.forEach((art, idx) => {
+    factSugMatches.forEach((entry, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'fact-sug-item' + (idx === factSugIndex ? ' is-highlighted' : '');
       btn.setAttribute('role', 'option');
 
+      if (entry && entry.__isOfferSuggestion) {
+        const o = entry.oferta;
+        const comboMult = Math.max(1, Math.round(baseMult));
+        const totalCombo = round2((Number(entry.comboTotal) || 0) * comboMult);
+        btn.style.background = idx === factSugIndex ? '' : 'rgba(212, 160, 23, 0.08)';
+
+        const left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.alignItems = 'center';
+        left.style.gap = '0.5rem';
+        left.style.flexWrap = 'wrap';
+        left.innerHTML = `<span class="badge badge--gold" style="font-size:0.72rem;">🏷️ OFERTA #${escapeHtml(String(o.codigo || ''))}</span><strong>${escapeHtml(o.nombre || '')}</strong><span class="price-neto-val">(${escapeHtml(entry.detailText || '')})</span>`;
+
+        const right = document.createElement('div');
+        right.style.display = 'flex';
+        right.style.alignItems = 'center';
+        right.style.gap = '0.75rem';
+        right.innerHTML = `<span class="price-neto-val">${escapeHtml(entry.qtyBadge || '')}</span><span class="price-final-val" style="color:var(--gold-dark, #b45309);">$ ${formatArs(totalCombo)}</span>`;
+
+        btn.appendChild(left);
+        btn.appendChild(right);
+
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          hideFactMissingBarcodeAlert();
+          addFactSuggestionEntry(entry, comboMult);
+        });
+
+        listEl.appendChild(btn);
+        return;
+      }
+
+      const art = entry;
       const price = getArticleUnitPriceForActiveList(art);
       const isThisScaleArt = Boolean(scaleMatchedArt && art.id === scaleMatchedArt.id);
       const allowSugFrac = isThisScaleArt || doesArticleAllowFraction(art);
@@ -27254,12 +27329,19 @@ function initApp() {
         : (Array.isArray(art.bc) && art.bc.length > 0
           ? art.bc[0].c
           : (art.fr === 1 ? `⚖️ 21${art.c}... / 23${art.c}...` : 'S/EAN'));
+      const artOffers = typeof window.getPosVigenteOffersForArticle === 'function'
+        ? window.getPosVigenteOffersForArticle(art.id)
+        : [];
+      const offerTagHtml = artOffers.length > 0
+        ? `<span class="badge badge--gold" style="font-size:0.68rem;">🏷️ ${escapeHtml(artOffers[0].nombre || 'OFERTA')}</span>`
+        : '';
 
       const left = document.createElement('div');
       left.style.display = 'flex';
       left.style.alignItems = 'center';
       left.style.gap = '0.55rem';
-      left.innerHTML = `<span class="art-code-pill">#${art.c}</span><strong>${art.n}</strong><span class="price-neto-val">(${mainBc})</span>`;
+      left.style.flexWrap = 'wrap';
+      left.innerHTML = `<span class="art-code-pill">#${art.c}</span><strong>${art.n}</strong><span class="price-neto-val">(${mainBc})</span>${offerTagHtml}`;
 
       const right = document.createElement('div');
       right.style.display = 'flex';
@@ -27413,8 +27495,18 @@ function initApp() {
         // 2. Si no era un código de barras numérico y hay sugerencia resaltada en el desplegable
         if (factSuggestionsBox && !factSuggestionsBox.hidden && factSugMatches[factSugIndex]) {
           hideFactMissingBarcodeAlert();
-          addArticleToInvoice(factSugMatches[factSugIndex], effectiveMult);
+          addFactSuggestionEntry(factSugMatches[factSugIndex], effectiveMult);
           return;
+        }
+
+        // 2b. Coincidencia directa por código de oferta vigente (ej. 00002)
+        if (typeof window.findPosVigenteOfferByCode === 'function') {
+          const directOffer = window.findPosVigenteOfferByCode(parsed.term);
+          if (directOffer && typeof window.applyOfferComboToPosCart === 'function') {
+            hideFactMissingBarcodeAlert();
+            window.applyOfferComboToPosCart(directOffer, effectiveMult);
+            return;
+          }
         }
 
         triggerFactMissingBarcodeAlert(parsed.term, exactHit?.scaleInfo || null, effectiveMult);
@@ -27506,7 +27598,7 @@ function initApp() {
         const isNumericBarcodeScan = /^\d{6,}$/.test(sanitizeScannerBarcode(parsed.term));
         if (!isNumericBarcodeScan && factSuggestionsBox && !factSuggestionsBox.hidden && factSugMatches[factSugIndex]) {
           hideFactMissingBarcodeAlert();
-          addArticleToInvoice(factSugMatches[factSugIndex], effMult);
+          addFactSuggestionEntry(factSugMatches[factSugIndex], effMult);
           return;
         }
         triggerFactMissingBarcodeAlert(parsed.term, exactHit?.scaleInfo || null, effMult);
@@ -28642,7 +28734,7 @@ function initApp() {
               : (Number(STATE.factActiveMultiplier) !== 1
                 ? Number(STATE.factActiveMultiplier)
                 : (parseFloat(document.getElementById('fact-first-qty-input')?.value || '1') || 1));
-            addArticleToInvoice(factSugMatches[factSugIndex], effectiveMult);
+            addFactSuggestionEntry(factSugMatches[factSugIndex], effectiveMult);
           }
         }
       }
@@ -61721,6 +61813,8 @@ function initApp() {
     selectedIds: new Set(),
     draftStockById: {},
     filteredRows: [],
+    page: 1,
+    pageSize: 10,
     initializedFilters: false
   };
 
@@ -61955,9 +62049,13 @@ function initApp() {
     renderStockNegativoTable();
   }
 
-  function renderStockNegativoTable() {
+  function renderStockNegativoTable(page = null) {
     const tbody = document.getElementById('sn-tbody');
     if (!tbody) return;
+
+    if (typeof page === 'number' && Number.isFinite(page)) {
+      SN_STATE.page = Math.max(1, Math.floor(page));
+    }
 
     const { allNeg, filtered } = getNegativeStockArticlesList();
     SN_STATE.filteredRows = filtered;
@@ -61981,15 +62079,27 @@ function initApp() {
         : 'No se encontraron artículos con stock negativo para los filtros seleccionados.';
       tr.appendChild(td);
       tbody.appendChild(tr);
+      renderTenByTenPaginationBar({
+        containerId: 'sn-pagination-bar',
+        totalItems: 0,
+        pageSize: SN_STATE.pageSize,
+        currentPage: 1,
+        itemLabel: 'artículos'
+      });
       return;
     }
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / SN_STATE.pageSize));
+    if (SN_STATE.page > totalPages) SN_STATE.page = totalPages;
+    const startIdx = (SN_STATE.page - 1) * SN_STATE.pageSize;
+    const pageRows = filtered.slice(startIdx, startIdx + SN_STATE.pageSize);
 
     const rubMap = new Map((Array.isArray(STATE.rubros) ? STATE.rubros : []).map((r) => [Number(r.id), r.nombre || '']));
     const marMap = new Map((Array.isArray(STATE.marcas) ? STATE.marcas : []).map((m) => [Number(m.id), m.nombre || '']));
     const provMap = new Map((Array.isArray(STATE.proveedores) ? STATE.proveedores : []).map((p) => [Number(p.id), p.nombre || p.razonSocial || '']));
 
     const frag = document.createDocumentFragment();
-    filtered.forEach((art) => {
+    pageRows.forEach((art) => {
       const aid = Number(art.id);
       const isChecked = SN_STATE.selectedIds.has(aid);
       const currentSf = round2(Number(art.sf) || 0);
@@ -62062,6 +62172,15 @@ function initApp() {
     });
 
     tbody.appendChild(frag);
+
+    renderTenByTenPaginationBar({
+      containerId: 'sn-pagination-bar',
+      totalItems: filtered.length,
+      pageSize: SN_STATE.pageSize,
+      currentPage: SN_STATE.page,
+      itemLabel: 'artículos',
+      onPageChange: (nextPage) => renderStockNegativoTable(nextPage)
+    });
   }
 
   window.initOrRefreshStockNegativoSection = function initOrRefreshStockNegativoSection() {
@@ -62071,18 +62190,18 @@ function initApp() {
     if (SN_STATE.selectedIds.size === 0 && allNeg.length > 0) {
       allNeg.forEach((a) => SN_STATE.selectedIds.add(Number(a.id)));
     }
-    renderStockNegativoTable();
+    renderStockNegativoTable(1);
   };
 
   // Listeners de filtros y acciones del módulo Stock Negativo
-  document.getElementById('sn-search-input')?.addEventListener('input', () => renderStockNegativoTable());
+  document.getElementById('sn-search-input')?.addEventListener('input', () => renderStockNegativoTable(1));
   document.getElementById('sn-filter-rubro')?.addEventListener('change', () => {
     syncSnProviderFilterByRubro();
-    renderStockNegativoTable();
+    renderStockNegativoTable(1);
   });
-  document.getElementById('sn-filter-marca')?.addEventListener('change', () => renderStockNegativoTable());
-  document.getElementById('sn-filter-proveedor')?.addEventListener('change', () => renderStockNegativoTable());
-  document.getElementById('sn-sort-select')?.addEventListener('change', () => renderStockNegativoTable());
+  document.getElementById('sn-filter-marca')?.addEventListener('change', () => renderStockNegativoTable(1));
+  document.getElementById('sn-filter-proveedor')?.addEventListener('change', () => renderStockNegativoTable(1));
+  document.getElementById('sn-sort-select')?.addEventListener('change', () => renderStockNegativoTable(1));
 
   document.getElementById('btn-sn-refresh')?.addEventListener('click', async () => {
     await loadCatalogDatabase(true);
@@ -65041,6 +65160,7 @@ function initApp() {
 
   const OF_STATE = {
     loaded: false,
+    loading: false,
     ofertas: [],
     gruposAfinidad: [],
     escalaMonto: {
@@ -65109,6 +65229,8 @@ function initApp() {
 
   async function loadOfertasFromServer() {
     loadLocalOfertasCache();
+    if (OF_STATE.loading) return OF_STATE.ofertas;
+    OF_STATE.loading = true;
     try {
       const res = await fetch(`api/ofertas.php?_t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
@@ -65126,13 +65248,25 @@ function initApp() {
           saveLocalOfertasCache();
         }
       }
-    } catch {}
+    } catch {} finally {
+      OF_STATE.loading = false;
+    }
     OF_STATE.loaded = true;
     if (typeof window.populatePosAfinidadSelects === 'function') {
       window.populatePosAfinidadSelects();
     }
-    if (!document.getElementById('sec-caja-pos')?.hidden && Array.isArray(STATE.factItems) && STATE.factItems.length > 0 && typeof renderFactItemsAndTotals === 'function') {
-      renderFactItemsAndTotals();
+    if (!document.getElementById('sec-caja-pos')?.hidden) {
+      if (Array.isArray(STATE.factItems) && STATE.factItems.length > 0 && typeof renderFactItemsAndTotals === 'function') {
+        renderFactItemsAndTotals();
+      }
+      const sugBox = document.getElementById('fact-art-suggestions');
+      const codeInp = document.getElementById('fact-first-code-input');
+      const artInp = document.getElementById('fact-first-art-input');
+      const activeSearch = (codeInp?.value || artInp?.value || '').trim();
+      if (sugBox && !sugBox.hidden && activeSearch && typeof renderFactSuggestions === 'function') {
+        const parsed = typeof parseFactCodeExpression === 'function' ? parseFactCodeExpression(activeSearch) : { term: activeSearch, multiplier: null };
+        renderFactSuggestions(parsed.term, parsed.multiplier);
+      }
     }
     return OF_STATE.ofertas;
   }
@@ -66100,6 +66234,249 @@ function initApp() {
     suggBox.hidden = false;
   }
 
+  function getCandidatePosOffers() {
+    if (!OF_STATE.loaded && !OF_STATE.loading) {
+      loadOfertasFromServer();
+    }
+    if (!Array.isArray(OF_STATE.ofertas) || OF_STATE.ofertas.length === 0) return [];
+    const todayIso = getTodayIsoLocal();
+    const dow = new Date().getDay();
+    const activeLista = document.getElementById('fact-lista-precio')?.value || 'MINORISTA';
+    const cliObj = STATE.clientes.find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
+    const cliCat = String(cliObj?.categoria || 'CONSUMIDOR FINAL').toUpperCase();
+    const isClubMember = Boolean(cliObj && Number(cliObj.id) > 1);
+
+    return OF_STATE.ofertas.filter((o) => {
+      if (!isOfertaVigenteHoy(o, todayIso)) return false;
+      const r = o.restricciones || {};
+      if (r.limitarPrecio && Array.isArray(r.listas) && !r.listas.includes(activeLista)) return false;
+      if (r.limitarCanal && Array.isArray(r.canales) && !r.canales.includes('SALON_POS')) return false;
+      if (r.limitarDias && Array.isArray(r.dias) && !r.dias.map(Number).includes(dow)) return false;
+      if (r.limitarCategoria && Array.isArray(r.categorias)) {
+        const matchCat =
+          r.categorias.includes(cliCat) ||
+          (isClubMember && (r.categorias.includes('SOCIO CLUB CACHITA') || r.categorias.includes('SOCIO CLUB FIDEL')));
+        if (!matchCat) return false;
+      }
+      return true;
+    });
+  }
+
+  window.getPosVigenteOffersForArticle = function getPosVigenteOffersForArticle(artId) {
+    const aid = Number(artId || 0);
+    if (!(aid > 0)) return [];
+    return getCandidatePosOffers().filter((o) => {
+      const ids = Array.isArray(o.artIds) ? o.artIds.map(Number) : [];
+      if (ids.includes(aid)) return true;
+      if (o.tipo === 'a_mas_b' && Number(o.config?.ambArtBId || 0) === aid) return true;
+      return false;
+    });
+  };
+
+  window.getPosPendingOfferHintForItem = function getPosPendingOfferHintForItem(item) {
+    if (!item || !item.artId) return null;
+    const aid = Number(item.artId);
+    const qty = Number(item.cantidad) || 0;
+    const offers = window.getPosVigenteOffersForArticle(aid);
+    for (const o of offers) {
+      const cfg = o.config || {};
+      if (o.tipo === 'a_mas_b' && Number(cfg.ambArtBId) === aid) {
+        const reqA = Math.max(1, Number(cfg.ambCantA) || 1);
+        const ids = Array.isArray(o.artIds) ? o.artIds.map(Number) : [];
+        if (ids.includes(aid) && qty < reqA) {
+          return {
+            targetQty: reqA,
+            label: `Oferta x${reqA}`,
+            title: `${o.nombre || 'Oferta'}: clic para llevar ${reqA} u. y aplicar el descuento`
+          };
+        }
+      } else if (o.tipo === 'a_por_b') {
+        const lleva = Math.max(2, Number(cfg.axbLleva) || 3);
+        if (qty < lleva) {
+          return { targetQty: lleva, label: `Oferta ${lleva}x${Math.max(1, Number(cfg.axbPaga) || 2)}`, title: o.nombre || 'Aplicar oferta' };
+        }
+      } else if (o.tipo === 'pct_fijo_unidad') {
+        const minC = Math.max(1, Number(cfg.pfuMinCant) || 5);
+        if (qty < minC) {
+          return { targetQty: minC, label: `Oferta x${minC} (-${round2(cfg.pfuPct || 0)}%)`, title: o.nombre || 'Aplicar oferta' };
+        }
+      } else if (o.tipo === 'pct_var_unidad') {
+        const cadaN = Math.max(2, Number(cfg.pvuCadaN) || 2);
+        if (qty < cadaN) {
+          return { targetQty: cadaN, label: `Oferta x${cadaN}`, title: o.nombre || 'Aplicar oferta' };
+        }
+      } else if (o.tipo === 'pct_var_cantidad') {
+        const c1 = Math.max(1, Number(cfg.pvcCant1) || 5);
+        if (qty < c1) {
+          return { targetQty: c1, label: `Oferta x${c1}`, title: o.nombre || 'Aplicar oferta' };
+        }
+      }
+    }
+    return null;
+  };
+
+  function buildOfferSuggestionEntry(o) {
+    const cfg = o.config || {};
+    const ids = Array.isArray(o.artIds) ? o.artIds.map(Number).filter((x) => x > 0) : [];
+    const artA = ids.length > 0 ? STATE.articulos.find((a) => Number(a.id) === ids[0] && Number(a.bl) !== 1) : null;
+    if (!artA) return null;
+    const priceA = getArticleUnitPriceForActiveList(artA);
+    let comboTotal = priceA;
+    let qtyBadge = '1x';
+    let stockDisplay = artA.sf ?? 0;
+
+    if (o.tipo === 'a_mas_b') {
+      const artBId = Number(cfg.ambArtBId || 0);
+      const artB = STATE.articulos.find((a) => Number(a.id) === artBId && Number(a.bl) !== 1);
+      if (!artB) return null;
+      const reqA = Math.max(1, Number(cfg.ambCantA) || 1);
+      const bonifB = Math.max(1, Number(cfg.ambCantB) || 1);
+      const pctB = round2(Number(cfg.ambPctB) || 0);
+      const priceB = getArticleUnitPriceForActiveList(artB);
+      if (artA.id === artB.id) {
+        const elig = Math.min(reqA, bonifB);
+        const effPct = round2((elig * pctB) / reqA);
+        comboTotal = round2(priceA * reqA * (1 - effPct / 100));
+        qtyBadge = `${reqA}x`;
+      } else {
+        comboTotal = round2(priceA * reqA + priceB * bonifB * (1 - pctB / 100));
+        qtyBadge = `${reqA}+${bonifB}`;
+        stockDisplay = Math.min(Number(artA.sf ?? 0), Number(artB.sf ?? 0));
+      }
+    } else if (o.tipo === 'a_por_b') {
+      const lleva = Math.max(2, Number(cfg.axbLleva) || 3);
+      const paga = Math.max(1, Number(cfg.axbPaga) || 2);
+      const effPct = round2(((lleva - paga) / lleva) * 100);
+      comboTotal = round2(priceA * lleva * (1 - effPct / 100));
+      qtyBadge = `${lleva}x`;
+    } else if (o.tipo === 'pct_fijo_unidad') {
+      const minC = Math.max(1, Number(cfg.pfuMinCant) || 5);
+      const pct = round2(Number(cfg.pfuPct) || 0);
+      comboTotal = round2(priceA * minC * (1 - pct / 100));
+      qtyBadge = `${minC}x`;
+    } else if (o.tipo === 'pct_var_unidad') {
+      const cadaN = Math.max(2, Number(cfg.pvuCadaN) || 2);
+      const pctU = round2(Number(cfg.pvuPctUltima) || 0);
+      const effPct = round2(((pctU / 100) / cadaN) * 100);
+      comboTotal = round2(priceA * cadaN * (1 - effPct / 100));
+      qtyBadge = `${cadaN}x`;
+    } else if (o.tipo === 'pct_var_cantidad') {
+      const c1 = Math.max(1, Number(cfg.pvcCant1) || 5);
+      const p1 = round2(Number(cfg.pvcPct1) || 0);
+      comboTotal = round2(priceA * c1 * (1 - p1 / 100));
+      qtyBadge = `${c1}x`;
+    } else if (o.tipo === 'precio_temporal') {
+      const pt = round2(Number(cfg.ptPrecio) || 0);
+      comboTotal = pt > 0 && pt < priceA ? pt : priceA;
+      qtyBadge = '1x';
+    } else {
+      return null;
+    }
+
+    return {
+      __isOfferSuggestion: true,
+      oferta: o,
+      comboTotal,
+      qtyBadge,
+      stockDisplay,
+      detailText: buildOfertaAutoDescription(o.tipo, cfg, o.artIds)
+    };
+  }
+
+  window.searchPosVigenteOffers = function searchPosVigenteOffers(rawQuery) {
+    const clean = String(rawQuery || '').trim();
+    const norm = normalizeStr(clean);
+    if (!norm || norm.length < 2) return [];
+    const tokens = norm.split(/\s+/).filter(Boolean);
+    const digitsOnly = clean.replace(/\D/g, '');
+    const candidates = getCandidatePosOffers();
+    const results = [];
+
+    for (const o of candidates) {
+      if (o.tipo === 'pct_fijo_grupo') continue;
+      const codNorm = String(o.codigo || '').trim();
+      const codStripped = codNorm.replace(/^0+/, '');
+      const ids = Array.isArray(o.artIds) ? o.artIds.map(Number) : [];
+      const linkedArts = ids
+        .map((id) => STATE.articulos.find((a) => Number(a.id) === id))
+        .filter(Boolean);
+      if (o.tipo === 'a_mas_b' && Number(o.config?.ambArtBId) > 0) {
+        const bArt = STATE.articulos.find((a) => Number(a.id) === Number(o.config.ambArtBId));
+        if (bArt && !linkedArts.some((x) => Number(x.id) === Number(bArt.id))) linkedArts.push(bArt);
+      }
+      const haystack = normalizeStr(
+        [
+          'oferta',
+          codNorm,
+          o.nombre || '',
+          o.descripcion || '',
+          ...linkedArts.map((a) => `${a.c || ''} ${a.n || ''}`)
+        ].join(' ')
+      );
+      const codeMatch =
+        digitsOnly.length > 0 &&
+        (codNorm === digitsOnly.padStart(5, '0') || (codStripped && codStripped === digitsOnly.replace(/^0+/, '')));
+      const textMatch = tokens.every((tk) => haystack.includes(tk));
+      if (codeMatch || textMatch) {
+        const entry = buildOfferSuggestionEntry(o);
+        if (entry) results.push(entry);
+      }
+    }
+    return results.slice(0, 6);
+  };
+
+  window.findPosVigenteOfferByCode = function findPosVigenteOfferByCode(rawCode) {
+    const digits = String(rawCode || '').trim().replace(/\D/g, '');
+    if (!digits) return null;
+    const padded = digits.padStart(5, '0');
+    return (
+      getCandidatePosOffers().find((o) => {
+        if (o.tipo === 'pct_fijo_grupo') return false;
+        const c = String(o.codigo || '').trim().padStart(5, '0');
+        return c === padded;
+      }) || null
+    );
+  };
+
+  window.applyOfferComboToPosCart = function applyOfferComboToPosCart(o, mult = 1) {
+    if (!o) return;
+    const m = Math.max(1, Math.round(Number(mult) || 1));
+    const cfg = o.config || {};
+    const ids = Array.isArray(o.artIds) ? o.artIds.map(Number).filter((x) => x > 0) : [];
+    const artA = ids.length > 0 ? STATE.articulos.find((a) => Number(a.id) === ids[0] && Number(a.bl) !== 1) : null;
+    if (!artA) return;
+
+    if (o.tipo === 'a_mas_b') {
+      const artB = STATE.articulos.find((a) => Number(a.id) === Number(cfg.ambArtBId || 0) && Number(a.bl) !== 1);
+      const reqA = Math.max(1, Number(cfg.ambCantA) || 1);
+      const bonifB = Math.max(1, Number(cfg.ambCantB) || 1);
+      if (artB && artB.id !== artA.id) {
+        addArticleToInvoice(artA, reqA * m);
+        addArticleToInvoice(artB, bonifB * m);
+      } else {
+        addArticleToInvoice(artA, reqA * m);
+      }
+      return;
+    }
+    if (o.tipo === 'a_por_b') {
+      addArticleToInvoice(artA, Math.max(2, Number(cfg.axbLleva) || 3) * m);
+      return;
+    }
+    if (o.tipo === 'pct_fijo_unidad') {
+      addArticleToInvoice(artA, Math.max(1, Number(cfg.pfuMinCant) || 5) * m);
+      return;
+    }
+    if (o.tipo === 'pct_var_unidad') {
+      addArticleToInvoice(artA, Math.max(2, Number(cfg.pvuCadaN) || 2) * m);
+      return;
+    }
+    if (o.tipo === 'pct_var_cantidad') {
+      addArticleToInvoice(artA, Math.max(1, Number(cfg.pvcCant1) || 5) * m);
+      return;
+    }
+    addArticleToInvoice(artA, m);
+  };
+
   // Motor Evaluador Automático de Ofertas en Cajas POS (respeta Prioridad Máxima de Grupo)
   window.evaluateActiveOffersOnPosCart = function evaluateActiveOffersOnPosCart() {
     if (!Array.isArray(STATE.factItems) || STATE.factItems.length === 0) return;
@@ -66118,30 +66495,7 @@ function initApp() {
       }
     });
 
-    if (!Array.isArray(OF_STATE.ofertas) || OF_STATE.ofertas.length === 0) return;
-
-    const todayIso = getTodayIsoLocal();
-    const dow = new Date().getDay();
-    const activeLista = document.getElementById('fact-lista-precio')?.value || 'MINORISTA';
-    const cliObj = STATE.clientes.find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
-    const cliCat = String(cliObj?.categoria || 'CONSUMIDOR FINAL').toUpperCase();
-    const isClubMember = Boolean(cliObj && Number(cliObj.id) > 1);
-
-    const candidateOffers = OF_STATE.ofertas.filter((o) => {
-      if (!isOfertaVigenteHoy(o, todayIso)) return false;
-      const r = o.restricciones || {};
-      if (r.limitarPrecio && Array.isArray(r.listas) && !r.listas.includes(activeLista)) return false;
-      if (r.limitarCanal && Array.isArray(r.canales) && !r.canales.includes('SALON_POS')) return false;
-      if (r.limitarDias && Array.isArray(r.dias) && !r.dias.map(Number).includes(dow)) return false;
-      if (r.limitarCategoria && Array.isArray(r.categorias)) {
-        const matchCat =
-          r.categorias.includes(cliCat) ||
-          (isClubMember && r.categorias.includes('SOCIO CLUB CACHITA'));
-        if (!matchCat) return false;
-      }
-      return true;
-    });
-
+    const candidateOffers = getCandidatePosOffers();
     if (candidateOffers.length === 0) return;
 
     const lockedItemUids = new Set();
