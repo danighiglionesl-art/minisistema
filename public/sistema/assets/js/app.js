@@ -51145,16 +51145,26 @@ function initApp() {
       const fpSearchDlg = document.getElementById('fp-sys-search-dialog');
       if (meta && meta.isNew && savedArt && savedArt.id && fpSearchDlg && fpSearchDlg.open && FP_STATE.activeSearchRowId) {
         const targetFpRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
-        fpSearchDlg.close();
         if (targetFpRow) {
+          targetFpRow.isPendingManualAdd = false;
           targetFpRow.matchedArtId = savedArt.id;
           targetFpRow.manualSysCode = savedArt.c;
           targetFpRow.matchSource = 'manual_cod_sistema';
+          if (!targetFpRow.descripcionFactura) {
+            targetFpRow.descripcionFactura = String(savedArt.n || '').trim().toUpperCase();
+          }
+          if (!(Number(targetFpRow.precioUnitario) > 0)) {
+            const modoIva = getSelectedFpModoIva();
+            targetFpRow.precioUnitario = round2(modoIva === 'neto' ? (Number(savedArt.cn) || 0) : (Number(savedArt.cfn) || 0));
+          }
           targetFpRow.included = true;
+          fpSearchDlg.close();
           if (typeof recalculateFpRow === 'function') recalculateFpRow(targetFpRow);
           if (typeof renderFpInvoiceTableAndAlerts === 'function') {
             renderFpInvoiceTableAndAlerts({ anchorRowId: targetFpRow.rowId });
           }
+        } else {
+          fpSearchDlg.close();
         }
       } else {
         if (typeof recalculateAllFpRows === 'function') recalculateAllFpRows();
@@ -51180,15 +51190,21 @@ function initApp() {
       ) {
         const targetFpsRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
         const typedCod = String(document.getElementById('fps-modal-cod-prov-input')?.value || '').trim().toUpperCase();
-        fpsModalDlg.close();
         if (targetFpsRow) {
+          targetFpsRow.isPendingManualAdd = false;
           if (typedCod && !targetFpsRow.codProveedor) targetFpsRow.codProveedor = typedCod;
+          if (!targetFpsRow.descripcionFactura) {
+            targetFpsRow.descripcionFactura = String(savedArt.n || '').trim().toUpperCase();
+          }
           targetFpsRow.assignedArtId = savedArt.id;
           targetFpsRow.matchedArtId = savedArt.id;
           targetFpsRow.matchedArt = savedArt;
           targetFpsRow.included = true;
+          fpsModalDlg.close();
           if (typeof recalculateFpsRow === 'function') recalculateFpsRow(targetFpsRow);
           if (typeof renderFpsInvoiceTableAndAlerts === 'function') renderFpsInvoiceTableAndAlerts();
+        } else {
+          fpsModalDlg.close();
         }
       } else {
         if (typeof recalculateAllFpsRows === 'function') recalculateAllFpsRows();
@@ -53311,8 +53327,8 @@ function initApp() {
       btnPick.textContent = `✓ Usar #${art.c}`;
       btnPick.addEventListener('click', () => {
         const targetRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
-        document.getElementById('fp-sys-search-dialog')?.close();
         if (targetRow) {
+          targetRow.isPendingManualAdd = false;
           targetRow.matchedArtId = art.id;
           targetRow.manualSysCode = art.c;
           targetRow.matchSource = 'manual_cod_sistema';
@@ -53323,17 +53339,18 @@ function initApp() {
             const provObj = getSelectedFpProveedorObj();
             const provId = provObj ? Number(provObj.id) : 0;
             if (provId > 0 && Array.isArray(art.pr)) {
-              const hitPr = art.pr.find((x) => x && Number(x.p) === provId && x.cp);
-              if (hitPr && hitPr.cp) targetRow.codProveedor = String(hitPr.cp).trim();
+              const hitPr = art.pr.find((x) => x && Number(x.p) === provId && x.cf);
+              if (hitPr && hitPr.cf) targetRow.codProveedor = String(hitPr.cf).trim();
             }
-            if (!targetRow.codProveedor && art.cp) {
-              targetRow.codProveedor = String(art.cp).trim();
+            if (!targetRow.codProveedor && art.cf) {
+              targetRow.codProveedor = String(art.cf).trim();
             }
           }
           if (!(Number(targetRow.precioUnitario) > 0)) {
             const modoIva = getSelectedFpModoIva();
             targetRow.precioUnitario = round2(modoIva === 'neto' ? (Number(art.cn) || 0) : (Number(art.cfn) || 0));
           }
+          document.getElementById('fp-sys-search-dialog')?.close();
           recalculateFpRow(targetRow);
           renderFpInvoiceTableAndAlerts({ anchorRowId: targetRow.rowId });
           requestAnimationFrame(() => {
@@ -53347,6 +53364,8 @@ function initApp() {
               }
             }
           });
+        } else {
+          document.getElementById('fp-sys-search-dialog')?.close();
         }
       });
 
@@ -57313,44 +57332,76 @@ function initApp() {
     } catch {}
   }
 
-  async function addFpManualArticleRow() {
-    await ensureCatalogLoaded();
-    const filterSel = document.getElementById('fp-row-filter');
-    if (filterSel && filterSel.value !== 'todos') {
-      filterSel.value = 'todos';
-      const btnAll = document.getElementById('btn-fp-filter-all');
-      if (btnAll) btnAll.hidden = true;
+  async function addFpManualArticleRow(triggerBtn = null) {
+    const prevHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
     }
-    const newRow = createFpInvoiceRow({
-      codProveedor: '',
-      descripcionFactura: '',
-      cantidad: 1,
-      precioUnitario: 0,
-      ordenFactura: FP_STATE.rows.length + 1
-    });
-    FP_STATE.rows.push(newRow);
-    renderFpInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
-    openFpSystemCodeSearchModal(newRow.rowId, '');
+    try {
+      await ensureCatalogLoaded();
+      const filterSel = document.getElementById('fp-row-filter');
+      if (filterSel && filterSel.value !== 'todos') {
+        filterSel.value = 'todos';
+        const btnAll = document.getElementById('btn-fp-filter-all');
+        if (btnAll) btnAll.hidden = true;
+      }
+      const newRow = createFpInvoiceRow({
+        codProveedor: '',
+        descripcionFactura: '',
+        cantidad: 1,
+        precioUnitario: 0,
+        ordenFactura: FP_STATE.rows.length + 1
+      });
+      newRow.isPendingManualAdd = true;
+      FP_STATE.rows.push(newRow);
+      renderFpInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
+      openFpSystemCodeSearchModal(newRow.rowId, '');
+    } catch (err) {
+      await showBrandAlertDialog(`No se pudo abrir el buscador para agregar un renglón manual: ${err?.message || 'Error inesperado'}`, {
+        title: 'Agregar Renglón Manual'
+      });
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        if (prevHtml) triggerBtn.innerHTML = prevHtml;
+      }
+    }
   }
 
-  async function addFpsManualArticleRow() {
-    await ensureCatalogLoaded();
-    const filterSel = document.getElementById('fps-row-filter');
-    if (filterSel && filterSel.value !== 'todos') {
-      filterSel.value = 'todos';
-      const btnAll = document.getElementById('btn-fps-filter-all');
-      if (btnAll) btnAll.hidden = true;
+  async function addFpsManualArticleRow(triggerBtn = null) {
+    const prevHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
     }
-    const newRow = createFpsInvoiceRow({
-      codProveedor: '',
-      descripcionFactura: '',
-      cantidad: 1,
-      ordenFactura: FPS_STATE.rows.length + 1
-    });
-    FPS_STATE.rows.push(newRow);
-    renderFpsInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
-    if (typeof openFpsAssignProvCodeModal === 'function') {
-      openFpsAssignProvCodeModal(newRow.rowId);
+    try {
+      await ensureCatalogLoaded();
+      const filterSel = document.getElementById('fps-row-filter');
+      if (filterSel && filterSel.value !== 'todos') {
+        filterSel.value = 'todos';
+        const btnAll = document.getElementById('btn-fps-filter-all');
+        if (btnAll) btnAll.hidden = true;
+      }
+      const newRow = createFpsInvoiceRow({
+        codProveedor: '',
+        descripcionFactura: '',
+        cantidad: 1,
+        ordenFactura: FPS_STATE.rows.length + 1
+      });
+      newRow.isPendingManualAdd = true;
+      FPS_STATE.rows.push(newRow);
+      renderFpsInvoiceTableAndAlerts({ anchorRowId: newRow.rowId });
+      if (typeof openFpsAssignProvCodeModal === 'function') {
+        openFpsAssignProvCodeModal(newRow.rowId);
+      }
+    } catch (err) {
+      await showBrandAlertDialog(`No se pudo abrir el buscador para agregar un renglón manual: ${err?.message || 'Error inesperado'}`, {
+        title: 'Agregar Renglón Manual'
+      });
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        if (prevHtml) triggerBtn.innerHTML = prevHtml;
+      }
     }
   }
 
@@ -57533,8 +57584,9 @@ function initApp() {
   });
 
   ['btn-fp-add-manual-row', 'btn-fp-add-manual-top', 'btn-fp-add-manual-bottom'].forEach((btnId) => {
-    document.getElementById(btnId)?.addEventListener('click', () => {
-      addFpManualArticleRow();
+    const btnEl = document.getElementById(btnId);
+    btnEl?.addEventListener('click', () => {
+      addFpManualArticleRow(btnEl);
     });
   });
 
@@ -57698,6 +57750,23 @@ function initApp() {
   });
   document.getElementById('btn-cancel-fp-sys-search')?.addEventListener('click', () => {
     document.getElementById('fp-sys-search-dialog')?.close();
+  });
+  document.getElementById('fp-sys-search-dialog')?.addEventListener('close', () => {
+    const activeId = FP_STATE.activeSearchRowId;
+    if (!activeId) return;
+    const idx = FP_STATE.rows.findIndex(
+      (r) =>
+        r &&
+        r.rowId === activeId &&
+        r.isPendingManualAdd &&
+        !r.matchedArtId &&
+        !r.codProveedor &&
+        !r.descripcionFactura
+    );
+    if (idx >= 0) {
+      FP_STATE.rows.splice(idx, 1);
+      renderFpInvoiceTableAndAlerts();
+    }
   });
   document.getElementById('btn-fp-sys-create-new-art')?.addEventListener('click', () => {
     const activeRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
@@ -59006,8 +59075,11 @@ function initApp() {
           if (codInp) codInp.value = typedCod;
         }
 
-        // Si no tiene código de proveedor ni en el casillero ni en el artículo, pedir que lo cargue obligatoriamente
-        if (!typedCod) {
+        const targetRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
+        const isManualAdd = Boolean(targetRow && targetRow.isPendingManualAdd);
+
+        // Si no tiene código de proveedor ni en el casillero ni en el artículo, pedir que lo cargue salvo en agregado manual
+        if (!typedCod && !isManualAdd) {
           if (errBox) {
             errBox.textContent =
               `⚠️ El artículo "${art.n}" no tiene Código de Proveedor cargado. Ingresá el Código de Proveedor en el casillero 1 para guardarlo y vincular el Stock.`;
@@ -59020,18 +59092,26 @@ function initApp() {
           return;
         }
 
-        saveSupplierCodeOnArticleImmediate(art, provId, typedCod);
-
-        const targetRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
-        if (targetRow) {
-          targetRow.codProveedor = typedCod;
-          targetRow.assignedArtId = art.id;
-          targetRow.matchedArtId = art.id;
-          targetRow.willSaveNewCodProv = true;
+        if (typedCod) {
+          saveSupplierCodeOnArticleImmediate(art, provId, typedCod);
         }
 
-        recalculateAllFpsRows();
+        if (targetRow) {
+          targetRow.isPendingManualAdd = false;
+          if (typedCod) {
+            targetRow.codProveedor = typedCod;
+            targetRow.willSaveNewCodProv = true;
+          }
+          if (!targetRow.descripcionFactura) {
+            targetRow.descripcionFactura = String(art.n || '').trim().toUpperCase();
+          }
+          targetRow.assignedArtId = art.id;
+          targetRow.matchedArtId = art.id;
+          targetRow.matchedArt = art;
+        }
+
         document.getElementById('fps-assign-provcode-dialog')?.close();
+        recalculateAllFpsRows();
       });
 
       const btnEditArt = document.createElement('button');
@@ -60203,8 +60283,9 @@ function initApp() {
   });
 
   ['btn-fps-add-manual-row', 'btn-fps-add-manual-top', 'btn-fps-add-manual-bottom'].forEach((btnId) => {
-    document.getElementById(btnId)?.addEventListener('click', () => {
-      addFpsManualArticleRow();
+    const btnEl = document.getElementById(btnId);
+    btnEl?.addEventListener('click', () => {
+      addFpsManualArticleRow(btnEl);
     });
   });
 
@@ -60305,6 +60386,23 @@ function initApp() {
   });
   document.getElementById('btn-cancel-fps-provcode-dialog')?.addEventListener('click', () => {
     document.getElementById('fps-assign-provcode-dialog')?.close();
+  });
+  document.getElementById('fps-assign-provcode-dialog')?.addEventListener('close', () => {
+    const activeId = FPS_STATE.activeModalRowId;
+    if (!activeId) return;
+    const idx = FPS_STATE.rows.findIndex(
+      (r) =>
+        r &&
+        r.rowId === activeId &&
+        r.isPendingManualAdd &&
+        !r.matchedArtId &&
+        !r.codProveedor &&
+        !r.descripcionFactura
+    );
+    if (idx >= 0) {
+      FPS_STATE.rows.splice(idx, 1);
+      renderFpsInvoiceTableAndAlerts();
+    }
   });
   document.getElementById('btn-fps-modal-create-new-art')?.addEventListener('click', () => {
     const activeRow = FPS_STATE.rows.find((r) => r.rowId === FPS_STATE.activeModalRowId);
