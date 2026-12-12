@@ -23,6 +23,11 @@ import {
   isAlcoholicArticleOrPremio,
   isMinorFromBirthDate,
 } from "../alcohol-age-guard";
+import {
+  createSipagoCheckoutOrderForWebOrder,
+  fetchSipagoCheckoutOrderStatus,
+  resolveTenantSipagoConfig,
+} from "../sipago-service";
 
 type AnyObj = Record<string, any>;
 
@@ -1475,9 +1480,11 @@ export async function handleErpClientes(
     }
 
     if (action === "shipping_config") {
+      const sipagoCfg = await resolveTenantSipagoConfig(tenant);
       return NextResponse.json({
         ok: true,
         enviosConfig: normalizeShippingConfig(db.enviosConfig),
+        sipagoConfigured: Boolean(sipagoCfg.enabled),
         todayIso: getArDateParts().iso,
       });
     }
@@ -1687,6 +1694,9 @@ export async function handleErpClientes(
         tag === "create_web_order_mp_preference" ||
         tag === "confirm_web_order_mp_payment" ||
         tag === "verify_web_order_mp_payment" ||
+        tag === "create_web_order_sipago_checkout" ||
+        tag === "confirm_web_order_sipago_payment" ||
+        tag === "verify_web_order_sipago_payment" ||
         tag === "confirm_web_order_manual_payment" ||
         tag === "change_web_order_payment_method" ||
         tag === "mark_web_order_dispatched" ||
@@ -3122,6 +3132,7 @@ export async function handleErpClientes(
       const FORMA_PAGO_LABELS: Record<string, string> = {
         EFECTIVO: "Efectivo",
         TARJETA: "Tarjeta (Débito / Crédito)",
+        SIPAGO: "SiPago (Tarjeta Débito / Crédito Online)",
         MERCADO_PAGO: "Mercado Pago / QR / Plataforma Online",
         TRANSFERENCIA: "Transferencia Bancaria",
         CUENTA_CORRIENTE: "Cuenta Corriente",
@@ -3148,7 +3159,14 @@ export async function handleErpClientes(
           );
         }
       }
-      const plataformaPago = String(orderIn.plataformaPago || (formaPago === "MERCADO_PAGO" ? "Mercado Pago" : "")).trim();
+      const plataformaPago = String(
+        orderIn.plataformaPago ||
+          (formaPago === "MERCADO_PAGO"
+            ? "Mercado Pago"
+            : formaPago === "SIPAGO"
+              ? "SiPago"
+              : "")
+      ).trim();
       const formaPagoLabel =
         String(orderIn.formaPagoLabel || orderIn.medioPago || FORMA_PAGO_LABELS[formaPago] || "A coordinar").trim();
       const estadoPago = toUpperUtf8(orderIn.estadoPago || "PENDIENTE") || "PENDIENTE";
@@ -3304,11 +3322,15 @@ export async function handleErpClientes(
       savedOrder.whatsappProvider = "";
       savedOrder.openCajaCashiers = [];
 
-      // Si eligió Mercado Pago / Plataforma Online, generar preferencia real de Checkout Pro
+      // Si eligió Mercado Pago o SiPago Checkout, generar orden de pago online real
       let mpCheckoutUrl = "";
       let mpPreferenceId = "";
       let mpConfigured = false;
       let mpError = "";
+      let sipagoCheckoutUrl = "";
+      let sipagoOrderUuid = "";
+      let sipagoConfigured = false;
+      let sipagoError = "";
       if (formaPago === "MERCADO_PAGO" && totalFinalConEnvio > 0) {
         const originUrl = req.nextUrl?.origin || "";
         const returnUrl = String(orderIn.returnUrl || payload.returnUrl || "").trim();
@@ -3327,6 +3349,28 @@ export async function handleErpClientes(
         } else if (mpRes.error) {
           mpError = mpRes.error;
         }
+      } else if (formaPago === "SIPAGO" && totalFinalConEnvio > 0) {
+        const originUrl = req.nextUrl?.origin || "";
+        const returnUrl = String(orderIn.returnUrl || payload.returnUrl || "").trim();
+        const spRes = await createSipagoCheckoutOrderForWebOrder(
+          tenant,
+          savedOrder,
+          returnUrl,
+          originUrl
+        );
+        sipagoConfigured = spRes.sipagoConfigured;
+        if (spRes.defaultCajaId) {
+          savedOrder.cajaAsignada = spRes.defaultCajaId;
+        }
+        if (spRes.ok && spRes.checkoutUrl) {
+          sipagoCheckoutUrl = spRes.checkoutUrl;
+          sipagoOrderUuid = spRes.orderUuid || "";
+          savedOrder.sipagoOrderUuid = sipagoOrderUuid;
+          savedOrder.sipagoOrderNumber = spRes.sipagoOrderNumber || "";
+          savedOrder.sipagoCheckoutUrl = sipagoCheckoutUrl;
+        } else if (spRes.error) {
+          sipagoError = spRes.error;
+        }
       }
 
       db.pedidosWeb.unshift(savedOrder);
@@ -3340,6 +3384,202 @@ export async function handleErpClientes(
         mpPreferenceId,
         mpConfigured,
         mpError,
+        sipagoCheckoutUrl,
+        sipagoOrderUuid,
+        sipagoConfigured,
+        sipagoError,
+      });
+    }
+
+    if (postAction === "create_web_order_sipago_checkout") {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+
+      // Si ya tenía una orden en SiPago, consultar si ya se pagó o sigue PENDING y reutilizable
+      if (found.sipagoOrderUuid) {
+        const checkExisting = await fetchSipagoCheckoutOrderStatus(
+          tenant,
+          String(found.sipagoOrderUuid)
+        );
+        if (checkExisting.ok && checkExisting.isPaid) {
+          found.estadoPago = "PAGADO";
+          found.sipagoOrderStatus = checkExisting.orderStatus;
+          if (checkExisting.paymentId) found.sipagoPaymentId = checkExisting.paymentId;
+          if (checkExisting.referenceNumber) found.sipagoPaymentRef = checkExisting.referenceNumber;
+          if (checkExisting.authorizationCode) found.sipagoAuthCode = checkExisting.authorizationCode;
+          found.sipagoPaidAt = found.sipagoPaidAt || new Date().toISOString();
+          found.updatedAt = new Date().toISOString();
+          return commit("confirm_web_order_sipago_payment", {
+            order: found,
+            alreadyPaid: true,
+            estadoPago: "PAGADO",
+          });
+        }
+        if (
+          checkExisting.ok &&
+          checkExisting.orderStatus === "PENDING" &&
+          (checkExisting.checkoutUrl || found.sipagoCheckoutUrl)
+        ) {
+          return NextResponse.json({
+            ok: true,
+            order: found,
+            sipagoCheckoutUrl: checkExisting.checkoutUrl || found.sipagoCheckoutUrl,
+            sipagoOrderUuid: String(found.sipagoOrderUuid),
+            sipagoConfigured: true,
+          });
+        }
+      }
+
+      const originUrl = req.nextUrl?.origin || "";
+      const returnUrl = String(payload.returnUrl || "").trim();
+      const spRes = await createSipagoCheckoutOrderForWebOrder(tenant, found, returnUrl, originUrl);
+      if (!spRes.ok || !spRes.checkoutUrl) {
+        return NextResponse.json(
+          {
+            ok: false,
+            sipagoConfigured: spRes.sipagoConfigured,
+            message: spRes.error || "No se pudo generar el enlace de cobro en SiPago.",
+          },
+          { status: 400 }
+        );
+      }
+      found.sipagoOrderUuid = spRes.orderUuid || "";
+      found.sipagoOrderNumber = spRes.sipagoOrderNumber || "";
+      found.sipagoCheckoutUrl = spRes.checkoutUrl;
+      found.updatedAt = new Date().toISOString();
+      return commit("create_web_order_sipago_checkout", {
+        order: found,
+        sipagoCheckoutUrl: spRes.checkoutUrl,
+        sipagoOrderUuid: spRes.orderUuid || "",
+        sipagoConfigured: true,
+      });
+    }
+
+    if (
+      postAction === "confirm_web_order_sipago_payment" ||
+      postAction === "verify_web_order_sipago_payment"
+    ) {
+      const orderId = String(payload.id || payload.orderId || payload.nroPedido || "").trim();
+      const found = db.pedidosWeb.find(
+        (o: AnyObj) =>
+          String(o.id ?? "") === orderId ||
+          String(o.nroPedido ?? "") === orderId ||
+          String(o.numero ?? "") === orderId
+      );
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Pedido web no encontrado." },
+          { status: 404 }
+        );
+      }
+      const orderNum = String(found.numero || `WEB-${String(found.id || 1).padStart(5, "0")}`);
+      if (toUpperUtf8(found.estadoPago) === "PAGADO") {
+        return NextResponse.json({
+          ok: true,
+          paid: true,
+          estadoPago: "PAGADO",
+          status: "SUCCESS",
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: `✅ El pedido ${orderNum} ya figura PAGADO en SiPago.`,
+        });
+      }
+
+      const orderUuid = String(found.sipagoOrderUuid || payload.orderUuid || "").trim();
+      if (!orderUuid) {
+        return NextResponse.json({
+          ok: true,
+          paid: false,
+          estadoPago: found.estadoPago || "PENDIENTE",
+          status: "NO_ORDER_UUID",
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: `⛔ El pedido ${orderNum} aún no registra una orden de pago iniciada en SiPago.`,
+        });
+      }
+
+      const verified = await fetchSipagoCheckoutOrderStatus(tenant, orderUuid);
+      if (!verified.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            paid: false,
+            sipagoConfigured: verified.sipagoConfigured,
+            message: verified.error || "No se pudo consultar el estado de la orden en SiPago.",
+          },
+          { status: verified.sipagoConfigured ? 502 : 400 }
+        );
+      }
+
+      const { fmt: todayFmt, hora } = getArDateParts();
+      found.sipagoLastCheckAt = new Date().toISOString();
+      found.sipagoOrderStatus = verified.orderStatus;
+
+      if (verified.isPaid) {
+        found.estadoPago = "PAGADO";
+        found.plataformaPago = "SiPago";
+        if (verified.paymentId) found.sipagoPaymentId = verified.paymentId;
+        if (verified.referenceNumber) found.sipagoPaymentRef = verified.referenceNumber;
+        if (verified.authorizationCode) found.sipagoAuthCode = verified.authorizationCode;
+        if (verified.paidAmountArs > 0) found.sipagoPaidAmount = verified.paidAmountArs;
+        found.sipagoPaidAt = found.sipagoPaidAt || new Date().toISOString();
+        found.updatedAt = new Date().toISOString();
+        if (!Array.isArray(found.historialEstados)) found.historialEstados = [];
+        const refTag = verified.referenceNumber || verified.paymentId || orderUuid.slice(0, 8);
+        const alreadyLogged = found.historialEstados.some(
+          (h: AnyObj) =>
+            String(h?.nota || "").includes(refTag) && String(h?.nota || "").includes("SiPago")
+        );
+        if (!alreadyLogged) {
+          found.historialEstados.push({
+            estado: found.estado || "PENDIENTE",
+            fechaHora: `${todayFmt} ${hora}`,
+            at: new Date().toISOString(),
+            por: "SiPago",
+            nota: `Pago acreditado en SiPago Checkout (Ref. ${refTag}${verified.authorizationCode ? ` · Aut. ${verified.authorizationCode}` : ""})`,
+          });
+        }
+        return commit(postAction, {
+          paid: true,
+          estadoPago: "PAGADO",
+          status: verified.orderStatus,
+          order: found,
+          pedidosWeb: db.pedidosWeb,
+          message: `✅ ¡Pago acreditado en SiPago (Ref. ${refTag})! Ya podés facturar y despachar ${orderNum} en Caja 1.`,
+        });
+      }
+
+      const rawRetSt = String(payload.status || "").trim().toLowerCase();
+      if (verified.isFailed || rawRetSt === "failed") {
+        found.estadoPago = "RECHAZADO";
+      } else if (verified.hasPendingPayment) {
+        found.estadoPago = "EN_PROCESO";
+      }
+      found.updatedAt = new Date().toISOString();
+
+      return commit(postAction, {
+        paid: false,
+        estadoPago: found.estadoPago,
+        status: verified.orderStatus,
+        order: found,
+        pedidosWeb: db.pedidosWeb,
+        message:
+          found.estadoPago === "RECHAZADO"
+            ? `⛔ SiPago informa que el intento de pago de ${orderNum} no fue aprobado (${verified.paymentStatus || verified.orderStatus}). NO despachar.`
+            : verified.hasPendingPayment
+              ? `⏳ SiPago informa un pago en proceso para ${orderNum}. Aguardá confirmación antes de despachar.`
+              : `⛔ SiPago aún NO registra pago aprobado para ${orderNum} (estado: ${verified.orderStatus}).`,
       });
     }
 
@@ -3677,6 +3917,7 @@ export async function handleErpClientes(
       const FORMA_PAGO_LABELS_CHANGE: Record<string, string> = {
         EFECTIVO: "Efectivo",
         TARJETA: "Tarjeta (Débito / Crédito)",
+        SIPAGO: "SiPago (Tarjeta Débito / Crédito Online)",
         MERCADO_PAGO: "Mercado Pago / QR / Plataforma Online",
         TRANSFERENCIA: "Transferencia Bancaria",
         CUENTA_CORRIENTE: "Cuenta Corriente",
@@ -3743,9 +3984,10 @@ export async function handleErpClientes(
             (postAction === "mark_web_order_dispatched" ? "DESPACHADO" : found.estado || "PENDIENTE")
         );
 
-        // Control obligatorio de pago acreditado antes de despachar pedidos con pago online (Mercado Pago / Transferencia)
+        // Control obligatorio de pago acreditado antes de despachar pedidos con pago online (SiPago / Mercado Pago / Transferencia)
         const orderFp = toUpperUtf8(found.formaPago || "");
-        const requiresPrepaid = orderFp === "MERCADO_PAGO" || orderFp === "TRANSFERENCIA";
+        const requiresPrepaid =
+          orderFp === "MERCADO_PAGO" || orderFp === "SIPAGO" || orderFp === "TRANSFERENCIA";
         const isPaidAlready =
           toUpperUtf8(found.estadoPago || "") === "PAGADO" ||
           toUpperUtf8(payload.estadoPago || "") === "PAGADO" ||
@@ -3757,7 +3999,11 @@ export async function handleErpClientes(
           nextEstado === "EN_CAMINO";
         if (requiresPrepaid && !isPaidAlready && isDispatchTransition && postAction !== "assign_web_order_caja") {
           const payMethodDesc =
-            orderFp === "MERCADO_PAGO" ? "Mercado Pago" : "Transferencia Bancaria";
+            orderFp === "SIPAGO"
+              ? "SiPago"
+              : orderFp === "MERCADO_PAGO"
+                ? "Mercado Pago"
+                : "Transferencia Bancaria";
           return NextResponse.json(
             {
               ok: false,

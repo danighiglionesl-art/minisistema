@@ -18048,6 +18048,9 @@ function initApp() {
       statusVendedor.textContent = document.getElementById('fact-vendedor')?.value || 'ADMINISTRADOR';
     }
     updatePosFidelizacionStrip();
+    if (typeof scheduleFactCartAutosave === 'function') {
+      scheduleFactCartAutosave();
+    }
     return calc;
   }
 
@@ -18976,8 +18979,429 @@ function initApp() {
     }
   }
 
-  function resetInvoiceToDefaults() {
-    STATE.factItems = [];
+  // =========================================================================
+  // AUTOGUARDADO Y RESCATE EN TIEMPO REAL DEL CARRITO DEL FACTURADOR (POS)
+  // =========================================================================
+  const FACT_AUTOSAVE_PREFIX = ACTIVE_BRAND.storagePrefix + 'erp_fact_autosave_v1_';
+  const FACT_AUTOSAVE_HIST_PREFIX = ACTIVE_BRAND.storagePrefix + 'erp_fact_autosave_hist_v1_';
+  const FACT_AUTOSAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+  let _factAutosaveTimer = null;
+  let _factAutosaveSuppress = false;
+
+  function getFactAutosaveKey(cajaId) {
+    return FACT_AUTOSAVE_PREFIX + String(cajaId || STATE.activeCajaId || 'caja1');
+  }
+
+  function getFactAutosaveHistKey(cajaId) {
+    return FACT_AUTOSAVE_HIST_PREFIX + String(cajaId || STATE.activeCajaId || 'caja1');
+  }
+
+  function readFactAutosaveDraft(cajaId) {
+    try {
+      const raw = localStorage.getItem(getFactAutosaveKey(cajaId));
+      if (!raw) return null;
+      const snap = JSON.parse(raw);
+      if (!snap || !Array.isArray(snap.items) || snap.items.length === 0) return null;
+      const age = Date.now() - new Date(snap.savedAt || 0).getTime();
+      if (Number.isFinite(age) && age > FACT_AUTOSAVE_MAX_AGE_MS) {
+        localStorage.removeItem(getFactAutosaveKey(cajaId));
+        return null;
+      }
+      return snap;
+    } catch {
+      return null;
+    }
+  }
+
+  function readFactAutosaveHistory(cajaId) {
+    try {
+      const raw = localStorage.getItem(getFactAutosaveHistKey(cajaId));
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      const now = Date.now();
+      return arr.filter((s) => {
+        if (!s || !Array.isArray(s.items) || s.items.length === 0) return false;
+        const age = now - new Date(s.savedAt || 0).getTime();
+        return !Number.isFinite(age) || age <= FACT_AUTOSAVE_MAX_AGE_MS;
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  function buildFactAutosaveSnapshot(reason = 'autoguardado') {
+    const items = Array.isArray(STATE.factItems) ? STATE.factItems : [];
+    if (items.length === 0) return null;
+    const cajaId = String(STATE.activeCajaId || 'caja1');
+    const cliCode = String(document.getElementById('fact-cli-codigo')?.value || '1').trim();
+    const cliName = String(document.getElementById('pos-cliente-input')?.value || 'CONSUMIDOR FINAL').trim();
+    const totalNum = Number(document.getElementById('pos-importe-input')?.value || 0) || 0;
+    const safeItems = items.map((it) => ({
+      artId: Number(it.artId || 0),
+      codigo: String(it.codigo || ''),
+      nombre: String(it.nombre || ''),
+      cantidad: Number(it.cantidad || 1),
+      precioFinal: Number(it.precioFinal ?? it.precioUnitario ?? 0),
+      precioOriginal: Number(it.precioOriginal ?? it.precioFinal ?? 0),
+      descPct: Number(it.descPct || 0),
+      ivaPct: Number(it.ivaPct ?? 21),
+      stock: Number(it.stock ?? 0),
+      isGeneric: Boolean(it.isGeneric),
+      isService: Boolean(it.isService),
+      itemType: it.itemType || '',
+      isScaleTicket: Boolean(it.isScaleTicket),
+      scaleWeightKg: it.scaleWeightKg ?? null,
+      scaleTotalPrice: it.scaleTotalPrice ?? null,
+      isPremioCatalogo: Boolean(it.isPremioCatalogo),
+      premioCodigo: it.premioCodigo || '',
+      ofertaLabel: it.ofertaLabel || '',
+      ofertaId: it.ofertaId || '',
+      enOferta: Boolean(it.enOferta)
+    }));
+
+    return {
+      id: `draft_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      cajaId,
+      savedAt: new Date().toISOString(),
+      reason,
+      usuario: String(STATE.currentUser?.username || document.getElementById('fact-vendedor')?.value || ''),
+      total: round2(totalNum),
+      itemsCount: safeItems.length,
+      items: safeItems,
+      client: {
+        id: Number(STATE.factSelectedClientId || 0),
+        codigo: cliCode,
+        nombre: cliName,
+        tipoDoc: String(document.getElementById('fact-cli-tipodoc')?.value || 'OTRO'),
+        nroDoc: String(document.getElementById('fact-cli-nrodoc')?.value || '00.000.000'),
+        respIva: String(document.getElementById('fact-cli-respiva')?.value || 'Consumidor Final'),
+        calle: String(document.getElementById('fact-cli-calle')?.value || '...'),
+        numero: String(document.getElementById('fact-cli-nro')?.value || '0'),
+        localidad: String(document.getElementById('fact-cli-localidad-ocasional')?.value || ''),
+        isOccasional: Boolean(STATE.factIsOccasionalClient),
+        occasionalMeta: STATE.factOccasionalMeta ? { ...STATE.factOccasionalMeta } : null
+      },
+      medioPago: String(document.getElementById('pos-medio-pago')?.value || 'Contado'),
+      tipoComp: String(document.getElementById('pos-tipo-comp')?.value || 'Factura'),
+      pv: String(document.getElementById('pos-select-pv')?.value || ''),
+      dtoPje: String(document.getElementById('fact-dto-pje')?.value || '0.00'),
+      afinidadGrupoId: String(STATE.factAfinidadGrupoId || ''),
+      activePremio: STATE.factActivePremio ? { ...STATE.factActivePremio } : null,
+      observacion: String(document.getElementById('fact-observacion-txt')?.value || '')
+    };
+  }
+
+  function pushFactAutosaveToHistory(snap, reason = 'respaldo') {
+    if (!snap || !Array.isArray(snap.items) || snap.items.length === 0) return;
+    try {
+      const cajaId = snap.cajaId || STATE.activeCajaId || 'caja1';
+      const hist = readFactAutosaveHistory(cajaId);
+      const sig = `${snap.client?.nombre || ''}|${snap.items.length}|${snap.total}|${snap.items.map((x) => `${x.codigo}:${x.cantidad}`).join(',')}`;
+      const filtered = hist.filter((h) => {
+        const hSig = `${h.client?.nombre || ''}|${(h.items || []).length}|${h.total}|${(h.items || []).map((x) => `${x.codigo}:${x.cantidad}`).join(',')}`;
+        return hSig !== sig;
+      });
+      filtered.unshift({ ...snap, reason, archivedAt: new Date().toISOString() });
+      localStorage.setItem(getFactAutosaveHistKey(cajaId), JSON.stringify(filtered.slice(0, 8)));
+    } catch {}
+  }
+
+  function saveFactCartAutosaveNow() {
+    if (_factAutosaveSuppress) return;
+    const cajaId = String(STATE.activeCajaId || 'caja1');
+    if (!Array.isArray(STATE.factItems) || STATE.factItems.length === 0) {
+      refreshFactAutosaveUI(cajaId);
+      return;
+    }
+    const snap = buildFactAutosaveSnapshot('en_curso');
+    if (!snap) return;
+    try {
+      localStorage.setItem(getFactAutosaveKey(cajaId), JSON.stringify(snap));
+    } catch {}
+    const banner = document.getElementById('fact-autosave-banner');
+    if (banner) banner.hidden = true;
+    refreshFactAutosaveRescueBtn(cajaId);
+  }
+
+  function scheduleFactCartAutosave() {
+    if (_factAutosaveSuppress) return;
+    clearTimeout(_factAutosaveTimer);
+    _factAutosaveTimer = setTimeout(() => {
+      saveFactCartAutosaveNow();
+    }, 220);
+  }
+
+  function clearActiveFactAutosave(cajaId, archiveFirst = false, reason = 'limpiado') {
+    const cId = String(cajaId || STATE.activeCajaId || 'caja1');
+    clearTimeout(_factAutosaveTimer);
+    if (archiveFirst) {
+      const currentSnap = buildFactAutosaveSnapshot(reason) || readFactAutosaveDraft(cId);
+      if (currentSnap) pushFactAutosaveToHistory(currentSnap, reason);
+    }
+    try {
+      localStorage.removeItem(getFactAutosaveKey(cId));
+    } catch {}
+    refreshFactAutosaveUI(cId);
+  }
+
+  function formatDraftHourAr(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('es-AR', {
+      timeZone: 'America/Argentina/Cordoba',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+  }
+
+  function refreshFactAutosaveRescueBtn(cajaId) {
+    const btn = document.getElementById('btn-fact-rescue-drafts');
+    if (!btn) return;
+    const cId = String(cajaId || STATE.activeCajaId || 'caja1');
+    const hasActive = Boolean(readFactAutosaveDraft(cId));
+    const hist = readFactAutosaveHistory(cId);
+    const totalAvail = (hasActive && STATE.factItems.length === 0 ? 1 : 0) + hist.length;
+    btn.hidden = totalAvail === 0;
+  }
+
+  function refreshFactAutosaveUI(cajaId) {
+    const cId = String(cajaId || STATE.activeCajaId || 'caja1');
+    const banner = document.getElementById('fact-autosave-banner');
+    const infoEl = document.getElementById('fact-autosave-banner-info');
+    const draft = readFactAutosaveDraft(cId);
+    const hasLiveItems = Array.isArray(STATE.factItems) && STATE.factItems.length > 0;
+
+    if (banner && infoEl) {
+      if (!hasLiveItems && draft && draft.items.length > 0) {
+        const hhmm = formatDraftHourAr(draft.savedAt);
+        const cliLbl = draft.client?.nombre || 'CONSUMIDOR FINAL';
+        infoEl.textContent = `💾 Borrador autoguardado (${hhmm}) · ${cliLbl} · ${draft.items.length} ítems · $ ${formatArs(draft.total || 0)}`;
+        banner.hidden = false;
+      } else {
+        banner.hidden = true;
+      }
+    }
+    refreshFactAutosaveRescueBtn(cId);
+  }
+
+  function restoreFactAutosaveSnapshot(snap) {
+    if (!snap || !Array.isArray(snap.items) || snap.items.length === 0) return;
+    _factAutosaveSuppress = true;
+    try {
+      // 1. Restaurar Cliente
+      const cliData = snap.client || {};
+      if (cliData.isOccasional && typeof activateOccasionalClientMode === 'function') {
+        activateOccasionalClientMode({ focusField: 'none', autoLookup: false });
+        const nInp = document.getElementById('pos-cliente-input');
+        const tdInp = document.getElementById('fact-cli-tipodoc');
+        const ndInp = document.getElementById('fact-cli-nrodoc');
+        const cInp = document.getElementById('fact-cli-calle');
+        const nrInp = document.getElementById('fact-cli-nro');
+        const lInp = document.getElementById('fact-cli-localidad-ocasional');
+        if (nInp && cliData.nombre) nInp.value = cliData.nombre;
+        if (tdInp && cliData.tipoDoc) tdInp.value = cliData.tipoDoc;
+        if (ndInp && cliData.nroDoc) ndInp.value = cliData.nroDoc;
+        if (cInp && cliData.calle) cInp.value = cliData.calle;
+        if (nrInp && cliData.numero) nrInp.value = cliData.numero;
+        if (lInp && cliData.localidad) lInp.value = cliData.localidad;
+        if (cliData.respIva && typeof setFactCliRespIvaValue === 'function') {
+          setFactCliRespIvaValue(cliData.respIva, false);
+        }
+        STATE.factOccasionalMeta = cliData.occasionalMeta || null;
+      } else {
+        const foundCli =
+          (cliData.id > 0 && (STATE.clientes || []).find((c) => Number(c.id) === Number(cliData.id))) ||
+          (cliData.codigo && (STATE.clientes || []).find((c) => String(c.codigo) === String(cliData.codigo))) ||
+          null;
+        if (foundCli) {
+          selectClientForInvoice(foundCli);
+        }
+      }
+
+      // 2. Restaurar comprobante, PV, forma de pago, descuento, afinidad, premio y observación
+      const tipoCompEl = document.getElementById('pos-tipo-comp');
+      if (tipoCompEl && snap.tipoComp) tipoCompEl.value = snap.tipoComp;
+      const pvSel = document.getElementById('pos-select-pv');
+      if (pvSel && snap.pv && Array.from(pvSel.options).some((o) => o.value === snap.pv)) {
+        pvSel.value = snap.pv;
+      }
+      const mpSel = document.getElementById('pos-medio-pago');
+      if (mpSel && snap.medioPago && Array.from(mpSel.options).some((o) => o.value === snap.medioPago && !o.disabled)) {
+        mpSel.value = snap.medioPago;
+      }
+      const dtoEl = document.getElementById('fact-dto-pje');
+      if (dtoEl && snap.dtoPje !== undefined) dtoEl.value = snap.dtoPje;
+      const afSel = document.getElementById('fact-grupo-afinidad');
+      if (afSel && snap.afinidadGrupoId !== undefined) afSel.value = snap.afinidadGrupoId;
+      STATE.factAfinidadGrupoId = String(snap.afinidadGrupoId || '');
+      const obsEl = document.getElementById('fact-observacion-txt');
+      if (obsEl && snap.observacion !== undefined) obsEl.value = snap.observacion;
+      if (snap.activePremio && snap.activePremio.codigo) {
+        STATE.factActivePremio = { ...snap.activePremio };
+        if (typeof renderFactPremioDropdownUI === 'function') renderFactPremioDropdownUI();
+      }
+
+      // 3. Restaurar artículos con stock actualizado del catálogo en vivo
+      STATE.factItems = snap.items.map((it, idx) => {
+        const liveArt = it.artId > 0 ? (STATE.articulos || []).find((a) => Number(a.id) === Number(it.artId)) : null;
+        return {
+          uid: Date.now() + idx + Math.random(),
+          artId: Number(it.artId || 0),
+          codigo: String(it.codigo || ''),
+          nombre: String(it.nombre || ''),
+          cantidad: Number(it.cantidad || 1),
+          precioFinal: Number(it.precioFinal || 0),
+          precioOriginal: Number(it.precioOriginal ?? it.precioFinal ?? 0),
+          descPct: Number(it.descPct || 0),
+          ivaPct: Number(it.ivaPct ?? 21),
+          stock: liveArt ? Number(liveArt.sf ?? it.stock ?? 0) : Number(it.stock ?? 0),
+          isGeneric: Boolean(it.isGeneric),
+          isService: Boolean(it.isService),
+          itemType: it.itemType || '',
+          isScaleTicket: Boolean(it.isScaleTicket),
+          scaleWeightKg: it.scaleWeightKg ?? null,
+          scaleTotalPrice: it.scaleTotalPrice ?? null,
+          isPremioCatalogo: Boolean(it.isPremioCatalogo),
+          premioCodigo: it.premioCodigo || '',
+          ofertaLabel: it.ofertaLabel || '',
+          ofertaId: it.ofertaId || '',
+          enOferta: Boolean(it.enOferta)
+        };
+      });
+
+      updateFactLetraAndNumber();
+      renderFactItemsAndTotals();
+      if (typeof updatePosFidelizacionPreview === 'function') {
+        updatePosFidelizacionPreview();
+      }
+    } finally {
+      _factAutosaveSuppress = false;
+    }
+    saveFactCartAutosaveNow();
+    const banner = document.getElementById('fact-autosave-banner');
+    if (banner) banner.hidden = true;
+    focusFirstCodeInput();
+  }
+
+  function openFactRescueDraftsModal() {
+    const existing = document.getElementById('ms-fact-rescue-modal');
+    if (existing) existing.remove();
+
+    const cajaId = String(STATE.activeCajaId || 'caja1');
+    const activeDraft = STATE.factItems.length === 0 ? readFactAutosaveDraft(cajaId) : null;
+    const hist = readFactAutosaveHistory(cajaId);
+    const list = [];
+    if (activeDraft) list.push({ ...activeDraft, _isActive: true });
+    hist.forEach((h) => list.push(h));
+
+    const ov = document.createElement('div');
+    ov.id = 'ms-fact-rescue-modal';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.style.cssText =
+      'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.62);backdrop-filter:blur(3px);' +
+      'display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;';
+
+    const rowsHtml = list.length === 0
+      ? '<div style="text-align:center;padding:1.5rem;opacity:0.75;font-size:0.86rem;">No hay borradores autoguardados en las últimas 24 horas para esta caja.</div>'
+      : list
+          .map((d, idx) => {
+            const hhmm = formatDraftHourAr(d.savedAt);
+            const cli = escapeHtml(d.client?.nombre || 'CONSUMIDOR FINAL');
+            const previewItems = (d.items || [])
+              .slice(0, 3)
+              .map((it) => `${it.cantidad}x ${escapeHtml(it.nombre)}`)
+              .join(' · ');
+            const moreTxt = (d.items || []).length > 3 ? ` (+${d.items.length - 3} más)` : '';
+            const tagTxt = d._isActive ? 'Autoguardado activo' : d.reason === 'descartado' ? 'Descartado' : 'Respaldo reciente';
+            return (
+              `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.75rem 0.9rem;border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;background:var(--bg-card,#fff);">` +
+                `<div style="min-width:0;flex:1;">` +
+                  `<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">` +
+                    `<strong style="font-size:0.88rem;">${cli}</strong>` +
+                    `<span class="badge badge--gold" style="font-size:0.7rem;">${hhmm} · ${tagTxt}</span>` +
+                  `</div>` +
+                  `<div style="font-size:0.77rem;opacity:0.8;margin-top:0.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${previewItems}${moreTxt}</div>` +
+                  `<div style="font-size:0.8rem;font-weight:800;margin-top:0.22rem;">${(d.items || []).length} ítems · $ ${formatArs(d.total || 0)} · ${escapeHtml(d.medioPago || 'Contado')}</div>` +
+                `</div>` +
+                `<button type="button" class="btn-primary btn-sm" data-rescue-idx="${idx}" style="height:34px;border-radius:9px;flex-shrink:0;">↩️ Recuperar</button>` +
+              `</div>`
+            );
+          })
+          .join('');
+
+    ov.innerHTML =
+      `<div style="width:100%;max-width:680px;max-height:85vh;background:var(--bg-card,#fff);border-radius:16px;border:1.5px solid var(--border-subtle,#cbd5e1);box-shadow:0 24px 64px rgba(15,23,42,0.38);display:flex;flex-direction:column;overflow:hidden;">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.15rem;background:linear-gradient(135deg,#112D3A 0%,#1a4254 100%);color:#fff;">` +
+          `<strong style="font-size:0.98rem;">💾 Borradores Autoguardados · ${escapeHtml((CAJAS_CONFIG[cajaId]?.nombre || cajaId).toUpperCase())}</strong>` +
+          `<button type="button" data-rescue-close style="width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.28);background:transparent;color:#fff;cursor:pointer;font-weight:800;">✕</button>` +
+        `</div>` +
+        `<div style="padding:1rem 1.15rem;overflow-y:auto;display:grid;gap:0.6rem;background:var(--bg-body,#f8fafc);">${rowsHtml}</div>` +
+        `<div style="display:flex;justify-content:flex-end;padding:0.75rem 1.15rem;border-top:1px solid var(--border-subtle,#e2e8f0);background:var(--bg-card,#fff);">` +
+          `<button type="button" class="btn-secondary btn-sm" data-rescue-close style="height:34px;border-radius:9px;">Cerrar</button>` +
+        `</div>` +
+      `</div>`;
+
+    document.body.appendChild(ov);
+    const close = () => {
+      ov.remove();
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onEsc = (ev) => { if (ev.key === 'Escape') close(); };
+    document.addEventListener('keydown', onEsc);
+    ov.querySelectorAll('[data-rescue-close]').forEach((b) => b.addEventListener('click', close));
+    ov.addEventListener('click', (ev) => { if (ev.target === ov) close(); });
+    ov.querySelectorAll('[data-rescue-idx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-rescue-idx'));
+        const chosen = list[idx];
+        close();
+        if (chosen) restoreFactAutosaveSnapshot(chosen);
+      });
+    });
+  }
+
+  document.getElementById('btn-fact-autosave-restore')?.addEventListener('click', () => {
+    const draft = readFactAutosaveDraft(STATE.activeCajaId || 'caja1');
+    if (draft) restoreFactAutosaveSnapshot(draft);
+  });
+  document.getElementById('btn-fact-autosave-discard')?.addEventListener('click', () => {
+    clearActiveFactAutosave(STATE.activeCajaId || 'caja1', true, 'descartado');
+  });
+  document.getElementById('btn-fact-rescue-drafts')?.addEventListener('click', () => {
+    openFactRescueDraftsModal();
+  });
+  window.addEventListener('beforeunload', () => {
+    if (Array.isArray(STATE.factItems) && STATE.factItems.length > 0) {
+      saveFactCartAutosaveNow();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (Array.isArray(STATE.factItems) && STATE.factItems.length > 0) {
+      saveFactCartAutosaveNow();
+    }
+  });
+
+  ['pos-medio-pago', 'pos-tipo-comp', 'pos-select-pv', 'fact-observacion-txt'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(id === 'fact-observacion-txt' ? 'input' : 'change', () => {
+      scheduleFactCartAutosave();
+    });
+  });
+
+  function resetInvoiceToDefaults(opts = {}) {
+    const wasEmitted = Boolean(opts && opts.emitted);
+    if (!wasEmitted && Array.isArray(STATE.factItems) && STATE.factItems.length > 0) {
+      clearActiveFactAutosave(STATE.activeCajaId || 'caja1', true, 'limpiado');
+    } else if (wasEmitted) {
+      clearActiveFactAutosave(STATE.activeCajaId || 'caja1', false, 'emitido');
+    }
+    _factAutosaveSuppress = true;
+    try {
+      STATE.factItems = [];
     STATE.pendingNcSourceRecord = null;
     setFactMultiplier(1);
     const tipoCompEl = document.getElementById('pos-tipo-comp');
@@ -19014,7 +19438,11 @@ function initApp() {
       listaPrecio: 'MINORISTA',
       habilitarCtaCte: false
     };
-    selectClientForInvoice(cfCli);
+      selectClientForInvoice(cfCli);
+    } finally {
+      _factAutosaveSuppress = false;
+    }
+    refreshFactAutosaveUI(STATE.activeCajaId || 'caja1');
   }
 
   let factPremioFetchSeq = 0;
@@ -19662,6 +20090,9 @@ function initApp() {
     updateFactLetraAndNumber();
     renderCajaPosView();
     renderFactItemsAndTotals();
+    if (typeof refreshFactAutosaveUI === 'function') {
+      refreshFactAutosaveUI(cajaId);
+    }
     if (typeof window.refreshPosWebOrderUiState === 'function') {
       window.refreshPosWebOrderUiState();
     }
@@ -28215,21 +28646,37 @@ function initApp() {
     const allowCtaCte = doesClientAllowCtaCte(selectedCliObj);
     if (ctaCteCard) ctaCteCard.hidden = !allowCtaCte;
 
-    // Preseleccionar método de pago predictivo según lo que haya elegido el cajero (Contado vs Cuenta Corriente)
+    // Preseleccionar método de pago predictivo según lo que haya elegido el cajero o el Pedido Web cargado (ej. SiPago / Mercado Pago en Caja 1)
     const radEfectivo = document.getElementById('pos-pay-method-efectivo');
+    const radDebito = document.getElementById('pos-pay-method-debito');
+    const radQr = document.getElementById('pos-pay-method-qr');
+    const radTransf = document.getElementById('pos-pay-method-transferencia');
     const radCtaCte = document.getElementById('pos-pay-method-ctacte');
+    const activeWebFp = String(STATE.activeWebOrderForPos?.formaPago || '').toUpperCase();
+    const activeWebPaid = String(STATE.activeWebOrderForPos?.estadoPago || '').toUpperCase() === 'PAGADO';
     const ncSrcPayMethod = String(STATE.pendingNcSourceRecord?.payment?.method || '').toLowerCase();
     const ncSrcWasCtaCte =
       ncSrcPayMethod === 'ctacte' ||
       /cuenta\s*corriente/i.test(String(STATE.pendingNcSourceRecord?.medioPago || ''));
-    if (allowCtaCte && (formaPagoPos === 'Cuenta Corriente' || ncSrcWasCtaCte) && radCtaCte) {
+    if (allowCtaCte && (formaPagoPos === 'Cuenta Corriente' || ncSrcWasCtaCte || activeWebFp === 'CUENTA_CORRIENTE') && radCtaCte) {
       radCtaCte.checked = true;
+    } else if ((activeWebFp === 'SIPAGO' || activeWebFp === 'TARJETA') && radDebito) {
+      radDebito.checked = true;
+    } else if (activeWebFp === 'MERCADO_PAGO' && radQr) {
+      radQr.checked = true;
+    } else if (activeWebFp === 'TRANSFERENCIA' && radTransf) {
+      radTransf.checked = true;
     } else if (radEfectivo) {
       radEfectivo.checked = true;
     }
 
-    // Preseleccionar último Posnet usado en esta Caja
-    const savedPosnet = getSavedPosnetForCaja(cajaId);
+    // Preseleccionar Posnet (SiPago si el pedido web vino por SiPago, Mercado Pago si vino por MP, o el último usado en esta Caja)
+    const savedPosnet =
+      activeWebFp === 'SIPAGO'
+        ? 'SiPago'
+        : activeWebFp === 'MERCADO_PAGO'
+          ? 'Mercado Pago'
+          : getSavedPosnetForCaja(cajaId);
     document.querySelectorAll('input[name="pos_pay_posnet"]').forEach((r) => {
       r.checked = r.value === savedPosnet;
     });
@@ -28249,14 +28696,23 @@ function initApp() {
       entregaInp.value = formatArs(importeFinalModal);
     }
     const obsInp = document.getElementById('pos-pay-obs');
-    if (obsInp) obsInp.value = '';
+    if (obsInp) {
+      if (STATE.activeWebOrderForPos && activeWebFp === 'SIPAGO') {
+        const spRef = STATE.activeWebOrderForPos.sipagoPaymentRef
+          ? ` · REF ${STATE.activeWebOrderForPos.sipagoPaymentRef}`
+          : '';
+        obsInp.value = `PEDIDO WEB ${formatWebOrderCode(STATE.activeWebOrderForPos)} · SIPAGO${spRef}`;
+      } else {
+        obsInp.value = '';
+      }
+    }
 
     // Preparar estado Mercado Pago Point Smart para la Caja actual
     stopMpPointPolling(true);
     const mpPrintChk = document.getElementById('pos-mp-print-ticket-chk');
     if (mpPrintChk) mpPrintChk.checked = getMpPrintTicketPref(cajaId);
     const mpBypassChk = document.getElementById('pos-mp-manual-bypass-chk');
-    if (mpBypassChk) mpBypassChk.checked = false;
+    if (mpBypassChk) mpBypassChk.checked = Boolean(activeWebPaid && activeWebFp === 'MERCADO_PAGO');
     refreshMpPointServerStatus();
 
     refreshPosPaymentModalUI(true);
@@ -30448,7 +30904,7 @@ function initApp() {
           );
         }
         renderCajaPosView();
-        resetInvoiceToDefaults();
+        resetInvoiceToDefaults({ emitted: true });
 
         if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
           fetch('api/juegos.php', {
@@ -42003,7 +42459,7 @@ function initApp() {
 
   function doesWebOrderRequirePrepaidConfirmation(order) {
     const fp = String(order?.formaPago || '').toUpperCase();
-    return fp === 'MERCADO_PAGO' || fp === 'TRANSFERENCIA';
+    return fp === 'MERCADO_PAGO' || fp === 'SIPAGO' || fp === 'TRANSFERENCIA';
   }
 
   function isWebOrderPaymentBlocked(order) {
@@ -42014,17 +42470,20 @@ function initApp() {
 
   async function verifyWebOrderMpPaymentLive(orderId, triggerBtn = null) {
     if (!orderId) return null;
+    const ord = (STATE.pedidosWeb || []).find((o) => String(o.id) === String(orderId));
+    const isSipago = String(ord?.formaPago || '').toUpperCase() === 'SIPAGO';
+    const providerLabel = isSipago ? 'SiPago' : 'Mercado Pago';
     const origText = triggerBtn ? triggerBtn.textContent : '';
     if (triggerBtn) {
       triggerBtn.disabled = true;
-      triggerBtn.textContent = '⏳ Consultando MP...';
+      triggerBtn.textContent = isSipago ? '⏳ Consultando SiPago...' : '⏳ Consultando MP...';
     }
     try {
       const res = await fetch('api/clientes.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'verify_web_order_mp_payment',
+          action: isSipago ? 'verify_web_order_sipago_payment' : 'verify_web_order_mp_payment',
           orderId
         })
       });
@@ -42039,10 +42498,15 @@ function initApp() {
       if (CW_STATE.activeDetailOrderId && String(CW_STATE.activeDetailOrderId) === String(orderId) && !document.getElementById('modal-cw-detail')?.hidden) {
         openCwOrderDetailModal(orderId);
       }
-      alert(data?.message || (data?.paid ? '✅ Pago acreditado en Mercado Pago.' : '⛔ Mercado Pago aún no registra el pago aprobado.'));
+      showBrandAlertDialog(
+        data?.message ||
+          (data?.paid
+            ? `✅ Pago acreditado en ${providerLabel}.`
+            : `⛔ ${providerLabel} aún no registra el pago aprobado.`)
+      );
       return data;
     } catch {
-      alert('No se pudo consultar Mercado Pago en este momento.');
+      showBrandAlertDialog(`No se pudo consultar ${providerLabel} en este momento.`);
       return null;
     } finally {
       if (triggerBtn) {
@@ -42233,7 +42697,9 @@ function initApp() {
     const isCaja1 = curCajaId === 'caja1';
     const isDerivada = !isCaja1 && String(order.derivadoDesdeCaja || '').trim();
     const payBlocked = isWebOrderPaymentBlocked(order);
-    const isMpOrder = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+    const orderFpUp = String(order.formaPago || '').toUpperCase();
+    const isMpOrder = orderFpUp === 'MERCADO_PAGO';
+    const isSipagoOrder = orderFpUp === 'SIPAGO';
     const isPaid = String(order.estadoPago || '').toUpperCase() === 'PAGADO';
 
     activePendingDispatchOrder = order;
@@ -42247,8 +42713,13 @@ function initApp() {
     }
     if (metaEl) {
       const entregaIcon = String(order.modalidadEntrega || '').toUpperCase() === 'ENVIO_DOMICILIO' ? '🚚' : '🏪';
+      const paidRefSuffix = order.mpPaymentId
+        ? ` (MP #${order.mpPaymentId})`
+        : order.sipagoPaymentRef
+          ? ` (SiPago Ref. ${order.sipagoPaymentRef})`
+          : '';
       const paidTag = isPaid
-        ? `  |  ✅ PAGADO${order.mpPaymentId ? ` (MP #${order.mpPaymentId})` : ''}`
+        ? `  |  ✅ PAGADO${paidRefSuffix}`
         : payBlocked
           ? `  |  ⛔ PAGO NO ACREDITADO`
           : '';
@@ -42262,7 +42733,8 @@ function initApp() {
       banner.style.background = '';
     }
     if (btnVerifyMp) {
-      btnVerifyMp.hidden = !(isMpOrder && !isPaid);
+      btnVerifyMp.hidden = !((isMpOrder || isSipagoOrder) && !isPaid);
+      btnVerifyMp.textContent = isSipagoOrder ? '🔄 Verificar SiPago' : '🔄 Verificar Pago en MP';
     }
     if (btnMarkDispatched) {
       btnMarkDispatched.disabled = payBlocked;
@@ -42336,9 +42808,16 @@ function initApp() {
 
     // Control de pago online antes de facturar / despachar
     if (isWebOrderPaymentBlocked(order)) {
-      const fpLbl = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia Bancaria';
+      const ordFp = String(order.formaPago || '').toUpperCase();
+      const fpLbl =
+        ordFp === 'SIPAGO'
+          ? 'SiPago'
+          : ordFp === 'MERCADO_PAGO'
+            ? 'Mercado Pago'
+            : 'Transferencia Bancaria';
+      const verifyHint = ordFp === 'SIPAGO' ? 'Verificar SiPago' : 'Verificar Pago';
       const allowManual = await showBrandConfirmDialog(
-        `El pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago todavía no ingresó.\n• Si el cliente aún no pagó: tocá Cancelar y usá "Verificar Pago en MP" (no despaches la mercadería).\n• Si abona presencialmente ahora en Caja: tocá Aceptar para facturar.`,
+        `El pedido ${formatWebOrderCode(order)} (${order.clNo || 'Cliente'}) eligió ${fpLbl}, pero el pago todavía no ingresó.\n• Si el cliente aún no pagó: tocá Cancelar y usá "${verifyHint}" (no despaches la mercadería).\n• Si abona presencialmente ahora en Caja: tocá Aceptar para facturar.`,
         {
           title: '⛔ Atención — Pago No Acreditado',
           acceptLabel: '✅ Aceptar',
@@ -42492,6 +42971,7 @@ function initApp() {
       const mapPay = {
         EFECTIVO: 'efectivo',
         TARJETA: 'debito',
+        SIPAGO: 'debito',
         MERCADO_PAGO: 'mercadopago',
         TRANSFERENCIA: 'transferencia',
         CUENTA_CORRIENTE: 'ctacte'
@@ -42839,7 +43319,7 @@ function initApp() {
               <strong>${escapeHtml(formatWebOrderPaymentLabel(o))}</strong>
               ${
                 String(o.estadoPago || '').toUpperCase() === 'PAGADO'
-                  ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✅ PAGADO${o.mpPaymentId ? ` · MP #${escapeHtml(o.mpPaymentId)}` : ''}</span>`
+                  ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:1px 6px; border-radius:999px;">✅ PAGADO${o.mpPaymentId ? ` · MP #${escapeHtml(o.mpPaymentId)}` : o.sipagoPaymentRef ? ` · SiPago Ref. ${escapeHtml(o.sipagoPaymentRef)}` : ''}</span>`
                   : isWebOrderPaymentBlocked(o)
                     ? `<br><span style="display:inline-block; margin-top:2px; font-size:0.72rem; font-weight:800; color:#991b1b; background:#fee2e2; border:1px solid #f87171; padding:1px 6px; border-radius:999px;">⛔ ${String(o.estadoPago || '').toUpperCase() === 'RECHAZADO' ? 'PAGO RECHAZADO' : 'PAGO NO INGRESADO'}</span>`
                     : ''
@@ -42860,9 +43340,12 @@ function initApp() {
                   👁️ Ver
                 </button>
                 ${
-                  isPending && isWebOrderPaymentBlocked(o) && String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO'
-                    ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" style="border-color:#009ee3; color:#0369a1; background:#e0f2fe;" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo a Mercado Pago si el pago ya ingresó">
-                        🔄 Verificar MP
+                  isPending &&
+                  isWebOrderPaymentBlocked(o) &&
+                  (String(o.formaPago || '').toUpperCase() === 'MERCADO_PAGO' ||
+                    String(o.formaPago || '').toUpperCase() === 'SIPAGO')
+                    ? `<button type="button" class="btn-secondary btn-sm cw-action-btn" style="border-color:${String(o.formaPago || '').toUpperCase() === 'SIPAGO' ? '#7c3aed' : '#009ee3'}; color:${String(o.formaPago || '').toUpperCase() === 'SIPAGO' ? '#5b21b6' : '#0369a1'}; background:${String(o.formaPago || '').toUpperCase() === 'SIPAGO' ? '#f3e8ff' : '#e0f2fe'};" data-cw-action="verify_mp" data-cw-id="${escapeHtml(String(o.id))}" title="Consultar en vivo si el pago online ya ingresó">
+                        🔄 ${String(o.formaPago || '').toUpperCase() === 'SIPAGO' ? 'Verificar SiPago' : 'Verificar MP'}
                       </button>`
                     : ''
                 }
@@ -42913,7 +43396,9 @@ function initApp() {
 
     CW_STATE.activeDetailOrderId = String(order.id);
     const payBlocked = isWebOrderPaymentBlocked(order);
-    const isMp = String(order.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+    const ordFpDetail = String(order.formaPago || '').toUpperCase();
+    const isMp = ordFpDetail === 'MERCADO_PAGO';
+    const isSipago = ordFpDetail === 'SIPAGO';
     if (titleEl) {
       titleEl.textContent = `📦 Pedido Web ${formatWebOrderCode(order)} · ${order.clNo || order.clienteNombre || 'CLIENTE'}`;
     }
@@ -42933,7 +43418,8 @@ function initApp() {
       }
     }
     if (verifyMpBtn) {
-      verifyMpBtn.hidden = !(payBlocked && isMp);
+      verifyMpBtn.hidden = !(payBlocked && (isMp || isSipago));
+      verifyMpBtn.textContent = isSipago ? '🔄 Verificar Pago SiPago' : '🔄 Verificar Pago MP';
     }
     if (confirmPayBtn) {
       confirmPayBtn.hidden = !(payBlocked && isWebOrderPendingDispatch(order));
@@ -42983,7 +43469,7 @@ function initApp() {
         <div><span style="color:#64748b;">Cliente:</span><br><strong>${escapeHtml(order.clNo || order.clienteNombre || 'CLIENTE WEB')}</strong>${order.clienteCodigo ? ` (Cód. #${escapeHtml(order.clienteCodigo)})` : ''}</div>
         <div><span style="color:#64748b;">Fecha / Hora:</span><br><strong>${escapeHtml(order.fechaHora || order.fecha || '')}</strong> · ${escapeHtml(order.lp || 'MINORISTA')}</div>
         <div><span style="color:#64748b;">Modalidad de Entrega:</span><br><strong>${escapeHtml(formatWebOrderDeliveryLabel(order))}</strong></div>
-        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong>${String(order.estadoPago || '').toUpperCase() === 'PAGADO' ? ` <span style="color:#166534; font-weight:800;">(✅ PAGADO${order.mpPaymentId ? ` · MP #${escapeHtml(order.mpPaymentId)}` : ''})</span>` : ''}</div>
+        <div><span style="color:#64748b;">Forma de Pago:</span><br><strong>${escapeHtml(formatWebOrderPaymentLabel(order))}</strong>${String(order.estadoPago || '').toUpperCase() === 'PAGADO' ? ` <span style="color:#166534; font-weight:800;">(✅ PAGADO${order.mpPaymentId ? ` · MP #${escapeHtml(order.mpPaymentId)}` : order.sipagoPaymentRef ? ` · SiPago Ref. ${escapeHtml(order.sipagoPaymentRef)}` : ''})</span>` : ''}</div>
         ${order.facturaNumero ? `<div><span style="color:#64748b;">Comprobante Asociado:</span><br><strong style="color:#15803d;">🧾 ${escapeHtml(order.facturaNumero)}</strong></div>` : ''}
         <div><span style="color:#64748b;">Caja Asignada:</span><br><strong>🖥️ ${escapeHtml(formatWebOrderCajaLabel(getWebOrderAssignedCaja(order)))}</strong>${order.derivadoDesdeCaja ? ` <small style="color:#475569;">(desde ${escapeHtml(formatWebOrderCajaLabel(order.derivadoDesdeCaja))})</small>` : ''}</div>
         <div><span style="color:#64748b;">Estado Actual:</span><br>${getCwStatusBadgeHtml(order.estado || order.estadoDespacho)}</div>

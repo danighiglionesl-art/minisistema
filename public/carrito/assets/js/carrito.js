@@ -1568,6 +1568,10 @@
       label: 'Tarjeta (Débito / Crédito)',
       hint: 'Pagás con tarjeta de débito o crédito en caja o mediante terminal al entregar.'
     },
+    SIPAGO: {
+      label: 'SiPago (Tarjeta Débito / Crédito Online)',
+      hint: 'Pagás online ahora con tarjeta de débito o crédito a través del checkout seguro de SiPago.'
+    },
     MERCADO_PAGO: {
       label: 'Mercado Pago / QR / Plataforma Online',
       hint: 'Podés abonar con QR / Link de Pago de Mercado Pago o plataforma online al confirmar en caja.'
@@ -1687,6 +1691,7 @@
       const data = await res.json();
       if (data && data.ok && data.enviosConfig) {
         state.shippingConfig = { ...DEFAULT_SHIPPING_CONFIG, ...data.enviosConfig };
+        state.sipagoConfigured = Boolean(data.sipagoConfigured);
         shippingConfigLoaded = true;
         renderCartModal();
       }
@@ -1941,6 +1946,25 @@
     const paySel = document.getElementById('cart-payment-method');
     const payHint = document.getElementById('cart-payment-hint');
     if (paySel) {
+      const allowSipago = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : false;
+      let optSipago = paySel.querySelector('option[value="SIPAGO"]');
+      if (!allowSipago) {
+        if (paySel.value === 'SIPAGO') {
+          paySel.value = 'EFECTIVO';
+        }
+        if (optSipago) optSipago.remove();
+      } else if (!optSipago) {
+        optSipago = document.createElement('option');
+        optSipago.value = 'SIPAGO';
+        optSipago.textContent = '💳 SiPago — Tarjeta Débito / Crédito Online';
+        const refOpt = paySel.querySelector('option[value="MERCADO_PAGO"]');
+        if (refOpt) {
+          paySel.insertBefore(optSipago, refOpt);
+        } else {
+          paySel.appendChild(optSipago);
+        }
+      }
+
       const allowCtaCte = isClientCtaCteEnabled(state.client);
       let optCtaCte = paySel.querySelector('option[value="CUENTA_CORRIENTE"]');
       if (!allowCtaCte) {
@@ -4649,7 +4673,8 @@
 
       const formaPago = document.getElementById('cart-payment-method')?.value || 'EFECTIVO';
       const payMeta = CART_PAYMENT_META[formaPago] || CART_PAYMENT_META.EFECTIVO;
-      const plataformaPago = formaPago === 'MERCADO_PAGO' ? 'Mercado Pago' : '';
+      const plataformaPago =
+        formaPago === 'MERCADO_PAGO' ? 'Mercado Pago' : formaPago === 'SIPAGO' ? 'SiPago' : '';
 
       const itemsPayload = state.cart.map((item) => {
         const art = findAnyArticleById(item.id);
@@ -4736,6 +4761,8 @@
 
         const orderCodeLabel = savedOrder.numero || `WEB-${String(savedOrder.id || 1).padStart(5, '0')}`;
         const mpCheckoutUrl = String(data.mpCheckoutUrl || savedOrder.mpCheckoutUrl || '').trim();
+        const sipagoCheckoutUrl = String(data.sipagoCheckoutUrl || savedOrder.sipagoCheckoutUrl || '').trim();
+        const onlineCheckoutUrl = formaPago === 'SIPAGO' ? sipagoCheckoutUrl : mpCheckoutUrl;
 
         let statusNoticeHtml = '';
         if (formaPago === 'MERCADO_PAGO') {
@@ -4744,6 +4771,13 @@
           } else {
             const reasonTxt = data.mpError ? ` (${escapeHtml(data.mpError)})` : '';
             statusNoticeHtml = `<div style="padding:0.6rem 0.8rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido ingresó correctamente en Caja 1. El pago online con Mercado Pago aún no está habilitado en este comercio${reasonTxt}; podés abonarlo al confirmar en caja o desde <strong>Mis Pedidos Web</strong>.</div>`;
+          }
+        } else if (formaPago === 'SIPAGO') {
+          if (sipagoCheckoutUrl) {
+            statusNoticeHtml = `<div style="padding:0.65rem 0.85rem; border-radius:8px; background:#f3e8ff; border:1px solid #c084fc; color:#5b21b6; font-size:0.84rem; font-weight:700;">💳 Redirigiendo a <strong>SiPago</strong> para completar el pago con tarjeta de forma segura...</div>`;
+          } else {
+            const reasonTxt = data.sipagoError ? ` (${escapeHtml(data.sipagoError)})` : '';
+            statusNoticeHtml = `<div style="padding:0.6rem 0.8rem; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.82rem;">📥 Tu pedido ingresó correctamente en Caja 1. No se pudo abrir SiPago en este momento${reasonTxt}; podés reintentarlo desde <strong>Mis Pedidos Web</strong> o abonar en Caja 1.</div>`;
           }
         } else {
           statusNoticeHtml = `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:#ecfdf5; border:1px solid #86efac; color:#166534; font-size:0.82rem;">🔔 Tu pedido ya ingresó en <strong>Caja 1</strong> para preparación y facturación. Podés seguir su estado en tiempo real desde <strong>Mis Compras</strong>.</div>`;
@@ -4784,8 +4818,17 @@
             ${statusNoticeHtml}
           `;
           if (confMpBtn) {
-            if (mpCheckoutUrl) {
-              confMpBtn.href = mpCheckoutUrl;
+            if (onlineCheckoutUrl) {
+              confMpBtn.href = onlineCheckoutUrl;
+              if (formaPago === 'SIPAGO') {
+                confMpBtn.textContent = '💳 Pagar con SiPago';
+                confMpBtn.style.background = '#5b21b6';
+                confMpBtn.style.borderColor = '#5b21b6';
+              } else {
+                confMpBtn.textContent = '💳 Pagar con Mercado Pago';
+                confMpBtn.style.background = '#009ee3';
+                confMpBtn.style.borderColor = '#009ee3';
+              }
               confMpBtn.hidden = false;
             } else {
               confMpBtn.hidden = true;
@@ -4794,13 +4837,15 @@
           confDialog.showModal();
         }
         showToast(
-          mpCheckoutUrl
-            ? `💳 Pedido ${orderCodeLabel} creado. Abriendo Mercado Pago...`
-            : `✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`
+          formaPago === 'SIPAGO' && sipagoCheckoutUrl
+            ? `💳 Pedido ${orderCodeLabel} creado. Abriendo SiPago...`
+            : mpCheckoutUrl
+              ? `💳 Pedido ${orderCodeLabel} creado. Abriendo Mercado Pago...`
+              : `✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`
         );
-        if (formaPago === 'MERCADO_PAGO' && mpCheckoutUrl) {
+        if ((formaPago === 'MERCADO_PAGO' || formaPago === 'SIPAGO') && onlineCheckoutUrl) {
           setTimeout(() => {
-            window.location.href = mpCheckoutUrl;
+            window.location.href = onlineCheckoutUrl;
           }, 650);
         }
       } catch (err) {
@@ -4852,6 +4897,41 @@
           ['mp_web_order', 'mp_status', 'payment_id', 'collection_id', 'collection_status', 'status', 'preference_id', 'external_reference', 'merchant_order_id', 'payment_type', 'site_id', 'processing_mode', 'merchant_account_id'].forEach((k) =>
             cleanUrl.searchParams.delete(k)
           );
+          window.history.replaceState({}, '', cleanUrl.toString());
+        } catch (_e) {}
+        await loadClientPortalData();
+        if (state.client) openClientPortalSection('compras');
+      })();
+    }
+
+    // Retorno automático desde SiPago Checkout
+    const spWebOrderReturnId = urlParams.get('sp_web_order');
+    if (spWebOrderReturnId) {
+      const spRetStatus = urlParams.get('sp_status') || 'pending';
+      (async () => {
+        try {
+          const resConfirm = await fetch(CLIENTES_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'confirm_web_order_sipago_payment',
+              orderId: spWebOrderReturnId,
+              status: spRetStatus
+            })
+          });
+          const cData = await resConfirm.json();
+          const estPago = String(cData?.estadoPago || '').toUpperCase();
+          if (estPago === 'PAGADO') {
+            showToast('✅ ¡Pago acreditado en SiPago! Tu pedido ya figura PAGADO en Caja 1.');
+          } else if (estPago === 'RECHAZADO') {
+            showToast('⚠️ El pago en SiPago no se aprobó. Podés reintentarlo desde Mis Pedidos Web.');
+          } else {
+            showToast('⏳ Verificando estado de tu pago en SiPago...');
+          }
+        } catch (_e) {}
+        try {
+          const cleanUrl = new URL(window.location.href);
+          ['sp_web_order', 'sp_status'].forEach((k) => cleanUrl.searchParams.delete(k));
           window.history.replaceState({}, '', cleanUrl.toString());
         } catch (_e) {}
         await loadClientPortalData();
@@ -7947,15 +8027,22 @@
           : '';
         const pagoLabel = pw.formaPagoLabel || pw.medioPago || 'A coordinar';
         const estPagoUp = String(pw.estadoPago || 'PENDIENTE').toUpperCase();
-        const isMpOrder = String(pw.formaPago || '').toUpperCase() === 'MERCADO_PAGO';
+        const fpUp = String(pw.formaPago || '').toUpperCase();
+        const isMpOrder = fpUp === 'MERCADO_PAGO';
+        const isSipagoOrder = fpUp === 'SIPAGO';
+        const paidRefDetail = pw.mpPaymentId
+          ? ` (MP #${escapeHtml(pw.mpPaymentId)})`
+          : pw.sipagoPaymentRef
+            ? ` (SiPago Ref. ${escapeHtml(pw.sipagoPaymentRef)})`
+            : '';
         const payStatusPill =
           estPagoUp === 'PAGADO'
-            ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#dcfce7; color:#166534;">✅ Pagado${pw.mpPaymentId ? ` (MP #${escapeHtml(pw.mpPaymentId)})` : ''}</span>`
+            ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#dcfce7; color:#166534;">✅ Pagado${paidRefDetail}</span>`
             : estPagoUp === 'EN_PROCESO'
               ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#e0f2fe; color:#0369a1;">⏳ Pago en proceso</span>`
               : estPagoUp === 'RECHAZADO'
                 ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#b91c1c;">❌ Pago no realizado / rechazado</span>`
-                : isMpOrder
+                : isMpOrder || isSipagoOrder
                   ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#991b1b;">⛔ Pago pendiente (necesario para despachar)</span>`
                   : '';
         const canPayWithMp =
@@ -7963,16 +8050,30 @@
           estPagoUp !== 'PAGADO' &&
           String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
           Number(pw.total || 0) > 0;
+        const canPayWithSipago =
+          isSipagoOrder &&
+          estPagoUp !== 'PAGADO' &&
+          String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
+          Number(pw.total || 0) > 0;
         const payMpActionHtml = canPayWithMp
-          ? `<div style="margin-top:0.25rem; display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
-              <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800;">
+          ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.45rem; align-items:stretch;">
+              <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
                 💳 Pagar ahora con Mercado Pago
               </button>
-              <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="padding:0.36rem 0.75rem; font-size:0.78rem; font-weight:700;">
+              <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:36px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
                 💵 Cambiar a Pago en Efectivo / Caja
               </button>
             </div>`
-          : '';
+          : canPayWithSipago
+            ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.45rem; align-items:stretch;">
+                <button type="button" class="btn-primary-theme" data-pay-sipago-order-id="${escapeHtml(String(pw.id))}" style="background:#5b21b6; border-color:#5b21b6; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
+                  💳 Pagar ahora con SiPago
+                </button>
+                <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:36px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
+                  💵 Cambiar a Pago en Efectivo / Caja
+                </button>
+              </div>`
+            : '';
         const items = Array.isArray(pw.items) ? pw.items : [];
         const itemsHtml = items
           .map((it) => {
@@ -8046,12 +8147,56 @@
       });
     });
 
+    listEl.querySelectorAll('button[data-pay-sipago-order-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const orderId = btn.getAttribute('data-pay-sipago-order-id');
+        if (!orderId) return;
+        const origTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳ Abriendo SiPago...';
+        try {
+          const res = await fetch(CLIENTES_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'create_web_order_sipago_checkout',
+              orderId,
+              returnUrl: window.location.href
+            })
+          });
+          const data = await res.json();
+          if (data?.alreadyPaid) {
+            showToast('✅ ¡Este pedido ya registra pago acreditado en SiPago!');
+            await loadClientPortalData();
+            return;
+          }
+          if (!data || !data.ok || !data.sipagoCheckoutUrl) {
+            throw new Error(data?.message || 'No se pudo iniciar el pago en SiPago.');
+          }
+          window.location.href = data.sipagoCheckoutUrl;
+        } catch (err) {
+          showToast(`⚠️ ${err.message || 'No se pudo abrir SiPago.'}`);
+          btn.disabled = false;
+          btn.textContent = origTxt;
+        }
+      });
+    });
+
     listEl.querySelectorAll('button[data-change-pay-order-id]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const orderId = btn.getAttribute('data-change-pay-order-id');
         if (!orderId) return;
-        const ok = window.confirm('¿Querés cambiar la forma de pago de este pedido a Efectivo (para abonar al retirar o recibir)?');
-        if (!ok) return;
+        if (btn.getAttribute('data-confirm-armed') !== '1') {
+          btn.setAttribute('data-confirm-armed', '1');
+          btn.textContent = '✓ Confirmar cambio a Efectivo';
+          setTimeout(() => {
+            if (btn.isConnected && !btn.disabled) {
+              btn.removeAttribute('data-confirm-armed');
+              btn.textContent = '💵 Cambiar a Pago en Efectivo / Caja';
+            }
+          }, 4500);
+          return;
+        }
         btn.disabled = true;
         try {
           const res = await fetch(CLIENTES_API_URL, {
