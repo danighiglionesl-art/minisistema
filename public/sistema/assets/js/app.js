@@ -50266,6 +50266,11 @@ function initApp() {
       meta.nroComprobante = `${String(pvCompMatch[1]).padStart(4, '0')}-${String(pvCompMatch[2]).padStart(8, '0')}`;
     } else if (nroMatch) {
       meta.nroComprobante = nroMatch[1].replace(/\s+/g, '');
+    } else if (fileNameStr) {
+      const fnShortNro = fileNameStr.match(/(?:^|[\s_-])(\d{1,5})\s*-\s*(\d{3,8})(?:$|[\s_.-])/);
+      if (fnShortNro) {
+        meta.nroComprobante = `${String(fnShortNro[1]).padStart(4, '0')}-${String(fnShortNro[2]).padStart(8, '0')}`;
+      }
     }
     if (/\bCOD\.?\s*0?1\b|\bFACTURA\s+A\b/i.test(text)) {
       meta.tipoComprobante = 'FACTURA A';
@@ -54611,7 +54616,10 @@ function initApp() {
       .filter((l) => l.length >= 4);
 
     const parsedItems = [];
-    const forceNoCode = Boolean(document.getElementById('fp-sin-cod-proveedor-chk')?.checked);
+    const forceNoCode =
+      typeof fileMeta?.overrideForceNoCode === 'boolean'
+        ? fileMeta.overrideForceNoCode
+        : Boolean(document.getElementById('fp-sin-cod-proveedor-chk')?.checked);
 
     for (let i = 0; i < lines.length; i++) {
       const parsed = parseSingleInvoiceLineUniversal(lines[i], {
@@ -54806,12 +54814,297 @@ function initApp() {
     return demoRows;
   }
 
+  // =========================================================================
+  // CARGADORES RESILIENTES MULTI-CDN PARA PDF.JS + TESSERACT OCR + EXTRACTOR JPEG NATIVO
+  // =========================================================================
+  let erpPdfJsLoadPromise = null;
+  let erpPdfWorkerBlobUrl = '';
+  let erpTesseractScriptPromise = null;
+  let erpTesseractWorkerPromise = null;
+  let erpActiveOcrProgressCb = null;
+
+  function loadExternalScriptResilient(urls, globalCheckFn, timeoutMs = 25000) {
+    if (globalCheckFn()) return Promise.resolve(true);
+    return (async () => {
+      for (const srcUrl of urls) {
+        if (globalCheckFn()) return true;
+        try {
+          await Promise.race([
+            new Promise((resolve, reject) => {
+              const existing = Array.from(document.querySelectorAll('script[src]')).find(
+                (el) => el.getAttribute('src') === srcUrl
+              );
+              if (existing && globalCheckFn()) {
+                resolve(true);
+                return;
+              }
+              const s = document.createElement('script');
+              s.src = srcUrl;
+              s.async = true;
+              s.crossOrigin = 'anonymous';
+              s.onload = () => resolve(true);
+              s.onerror = () => {
+                try {
+                  s.remove();
+                } catch {}
+                reject(new Error(`Error cargando script: ${srcUrl}`));
+              };
+              document.head.appendChild(s);
+            }),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error(`Timeout cargando: ${srcUrl}`)), timeoutMs)
+            )
+          ]);
+          if (globalCheckFn()) return true;
+        } catch {}
+      }
+      return Boolean(globalCheckFn());
+    })();
+  }
+
+  async function ensureErpPdfJsLoaded() {
+    if (!window.pdfjsLib) {
+      if (!erpPdfJsLoadPromise) {
+        erpPdfJsLoadPromise = loadExternalScriptResilient(
+          [
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+            'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+            'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+          ],
+          () => Boolean(window.pdfjsLib),
+          25000
+        ).finally(() => {
+          erpPdfJsLoadPromise = null;
+        });
+      }
+      await erpPdfJsLoadPromise;
+    }
+
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+      if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        const workerCdnUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        try {
+          if (!erpPdfWorkerBlobUrl && typeof Blob === 'function' && typeof URL?.createObjectURL === 'function') {
+            const blob = new Blob(
+              [
+                `try { importScripts("${workerCdnUrl}"); } catch (e) { importScripts("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"); }`
+              ],
+              { type: 'application/javascript' }
+            );
+            erpPdfWorkerBlobUrl = URL.createObjectURL(blob);
+          }
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = erpPdfWorkerBlobUrl || workerCdnUrl;
+        } catch {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerCdnUrl;
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function openPdfDocumentResilient(arrayBuffer) {
+    const ok = await ensureErpPdfJsLoaded();
+    if (!ok || !window.pdfjsLib) return null;
+    try {
+      return await window.pdfjsLib.getDocument({
+        data: new Uint8Array(arrayBuffer.slice(0))
+      }).promise;
+    } catch {
+      try {
+        return await window.pdfjsLib.getDocument({
+          data: new Uint8Array(arrayBuffer.slice(0)),
+          disableWorker: true
+        }).promise;
+      } catch {
+        return null;
+      }
+    }
+  }
+
   /**
-   * Carga Tesseract.js dinámicamente y ejecuta OCR sobre una imagen o canvas
-   * con preprocesamiento de contraste suave para preservar tipografías finas.
+   * Extrae imágenes JPEG (/DCTDecode) embebidas directamente en el binario de un PDF escaneado
+   * (ej. HP Scan / escáneres de oficina) como respaldo nativo cuando PDF.js no está disponible
+   * o el trailer del PDF viene malformado.
+   */
+  function extractEmbeddedJpegBlobsFromPdfBuffer(arrayBuffer, maxImages = 8) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const blobs = [];
+    let pos = 0;
+    const len = bytes.length;
+    while (pos < len - 4 && blobs.length < maxImages) {
+      if (bytes[pos] === 0xff && bytes[pos + 1] === 0xd8 && bytes[pos + 2] === 0xff) {
+        let endPos = -1;
+        let scan = pos + 3;
+        while (scan < len - 1) {
+          if (bytes[scan] === 0xff && bytes[scan + 1] === 0xd9) {
+            endPos = scan + 2;
+            // Verificar si enseguida termina el stream PDF para no cortar miniaturas EXIF internas
+            let look = endPos;
+            while (look < Math.min(len, endPos + 16) && (bytes[look] === 0x0d || bytes[look] === 0x0a || bytes[look] === 0x20)) {
+              look++;
+            }
+            if (
+              look + 9 <= len &&
+              bytes[look] === 0x65 && // 'e'
+              bytes[look + 1] === 0x6e && // 'n'
+              bytes[look + 2] === 0x64 && // 'd'
+              bytes[look + 3] === 0x73 && // 's'
+              bytes[look + 4] === 0x74 // 't' (endstream)
+            ) {
+              break;
+            }
+          }
+          scan++;
+        }
+        if (endPos > pos + 2048) {
+          const slice = bytes.slice(pos, endPos);
+          blobs.push(new Blob([slice], { type: 'image/jpeg' }));
+          pos = endPos;
+          continue;
+        }
+      }
+      pos++;
+    }
+    return blobs;
+  }
+
+  function reconstructTabularLinesFromOcrWords(words) {
+    if (!Array.isArray(words) || words.length === 0) return '';
+    const valid = [];
+    const heights = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const txt = String(w?.text || '').trim();
+      const bb = w?.bbox;
+      if (!txt || !bb) continue;
+      const x0 = Number(bb.x0) || 0;
+      const y0 = Number(bb.y0) || 0;
+      const x1 = Number(bb.x1) || x0;
+      const y1 = Number(bb.y1) || y0;
+      const h = Math.max(1, y1 - y0);
+      valid.push({ txt, x0, x1, y0, y1, yc: (y0 + y1) / 2, h });
+      heights.push(h);
+    }
+    if (valid.length === 0) return '';
+    heights.sort((a, b) => a - b);
+    const medianH = heights[Math.floor(heights.length / 2)] || 14;
+    const rowTol = Math.max(5.5, medianH * 0.54);
+
+    valid.sort((a, b) => a.yc - b.yc || a.x0 - b.x0);
+    const rows = [];
+    for (const item of valid) {
+      let bestRow = null;
+      let bestDist = Infinity;
+      for (let rIdx = Math.max(0, rows.length - 4); rIdx < rows.length; rIdx++) {
+        const cand = rows[rIdx];
+        const dist = Math.abs(item.yc - cand.avgYc);
+        if (dist <= rowTol && Math.abs(item.yc - cand.anchorYc) <= rowTol * 1.35 && dist < bestDist) {
+          bestDist = dist;
+          bestRow = cand;
+        }
+      }
+      if (bestRow) {
+        bestRow.items.push(item);
+        bestRow.avgYc = bestRow.items.reduce((acc, el) => acc + el.yc, 0) / bestRow.items.length;
+      } else {
+        rows.push({ anchorYc: item.yc, avgYc: item.yc, items: [item] });
+      }
+    }
+
+    rows.sort((a, b) => a.avgYc - b.avgYc);
+    const outLines = [];
+    for (const row of rows) {
+      row.items.sort((a, b) => a.x0 - b.x0);
+      let line = '';
+      for (let k = 0; k < row.items.length; k++) {
+        const cur = row.items[k];
+        if (k === 0) {
+          line = cur.txt;
+        } else {
+          const prev = row.items[k - 1];
+          const gap = cur.x0 - prev.x1;
+          line += (gap > medianH * 1.15 ? '   ' : ' ') + cur.txt;
+        }
+      }
+      if (line.trim()) outLines.push(line.trim());
+    }
+    return outLines.join('\n');
+  }
+
+  async function ensureErpTesseractLoaded() {
+    if (!window.Tesseract) {
+      if (!erpTesseractScriptPromise) {
+        erpTesseractScriptPromise = loadExternalScriptResilient(
+          [
+            'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+            'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js'
+          ],
+          () => Boolean(window.Tesseract),
+          25000
+        ).finally(() => {
+          erpTesseractScriptPromise = null;
+        });
+      }
+      await erpTesseractScriptPromise;
+    }
+    return Boolean(window.Tesseract);
+  }
+
+  async function getOrInitErpTesseractWorker() {
+    const ok = await ensureErpTesseractLoaded();
+    if (!ok || !window.Tesseract) return null;
+    if (erpTesseractWorkerPromise) {
+      try {
+        return await erpTesseractWorkerPromise;
+      } catch {
+        erpTesseractWorkerPromise = null;
+      }
+    }
+    if (typeof window.Tesseract.createWorker !== 'function') return null;
+
+    erpTesseractWorkerPromise = (async () => {
+      const worker = await Promise.race([
+        window.Tesseract.createWorker('spa', 1, {
+          logger: (m) => {
+            if (
+              typeof erpActiveOcrProgressCb === 'function' &&
+              m &&
+              m.status === 'recognizing text' &&
+              typeof m.progress === 'number'
+            ) {
+              erpActiveOcrProgressCb(Math.round(m.progress * 100));
+            }
+          }
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('OCR worker init timeout')), 65000))
+      ]);
+      try {
+        if (typeof worker.setParameters === 'function') {
+          await worker.setParameters({
+            tessedit_pageseg_mode: '6',
+            preserve_interword_spaces: '1'
+          });
+        }
+      } catch {}
+      return worker;
+    })();
+
+    try {
+      return await erpTesseractWorkerPromise;
+    } catch {
+      erpTesseractWorkerPromise = null;
+      return null;
+    }
+  }
+
+  /**
+   * Carga Tesseract.js dinámicamente (con respaldo multi-CDN y worker reutilizable PSM 6)
+   * y ejecuta OCR reconstruyendo renglones tabulares por coordenadas Y de palabras.
    */
   async function extractTextFromImageOrCanvasWithOCR(imageSource, onProgress, fileMeta = {}) {
     let preprocessedDataUrl = '';
+    let sharpPlainDataUrl = '';
     let imgWidth = 0;
     let imgHeight = 0;
 
@@ -54835,107 +55128,153 @@ function initApp() {
       imgHeight = imgEl.height || imgEl.naturalHeight || 0;
       if (imgWidth > 0 && imgHeight > 0) {
         fileMeta.isPortraitInvoicePhoto = imgHeight > imgWidth * 1.12;
-        const scale = imgWidth < 2000 ? Math.min(2.2, 2000 / imgWidth) : 1;
+        const scale = imgWidth < 2200 ? Math.min(2.4, 2200 / imgWidth) : 1;
+        const targetW = Math.round(imgWidth * scale);
+        const targetH = Math.round(imgHeight * scale);
+
+        const cSharp = document.createElement('canvas');
+        cSharp.width = targetW;
+        cSharp.height = targetH;
+        const ctxSharp = cSharp.getContext('2d');
+        ctxSharp.fillStyle = '#ffffff';
+        ctxSharp.fillRect(0, 0, targetW, targetH);
+        ctxSharp.imageSmoothingEnabled = true;
+        ctxSharp.imageSmoothingQuality = 'high';
+        ctxSharp.drawImage(imgEl, 0, 0, targetW, targetH);
+        sharpPlainDataUrl = cSharp.toDataURL('image/png');
+
         const c = document.createElement('canvas');
-        c.width = Math.round(imgWidth * scale);
-        c.height = Math.round(imgHeight * scale);
+        c.width = targetW;
+        c.height = targetH;
         const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         try {
-          ctx.filter = 'grayscale(1) contrast(1.32) brightness(1.03)';
+          ctx.filter = 'grayscale(1) contrast(1.18)';
         } catch {}
-        ctx.drawImage(imgEl, 0, 0, c.width, c.height);
+        ctx.drawImage(imgEl, 0, 0, targetW, targetH);
         preprocessedDataUrl = c.toDataURL('image/png');
       }
     } catch {}
 
-    if (!window.Tesseract) {
-      try {
-        await Promise.race([
-          new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-            s.onload = resolve;
-            s.onerror = reject;
-            document.head.appendChild(s);
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('OCR script timeout')), 15000))
-        ]);
-      } catch {}
+    const okTess = await ensureErpTesseractLoaded();
+    if (!okTess || !window.Tesseract) {
+      fileMeta.lastExtractError = 'No se pudo descargar el motor OCR (verificar conexión a internet).';
+      return '';
     }
 
-    let rawOcrText = '';
-    if (window.Tesseract) {
-      let ocrFinished = false;
-      const runOcrPass = async (srcTarget) => {
-        const res = await Promise.race([
+    let ocrFinished = false;
+    erpActiveOcrProgressCb = (pct) => {
+      if (!ocrFinished && typeof onProgress === 'function') {
+        onProgress(pct);
+      }
+    };
+
+    const runSingleOcrTarget = async (srcTarget) => {
+      let res = null;
+      const worker = await getOrInitErpTesseractWorker();
+      if (worker) {
+        try {
+          res = await Promise.race([
+            worker.recognize(srcTarget),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('OCR recognize timeout')), 75000))
+          ]);
+        } catch {
+          erpTesseractWorkerPromise = null;
+          try {
+            await worker.terminate();
+          } catch {}
+        }
+      }
+      if (!res && typeof window.Tesseract.recognize === 'function') {
+        res = await Promise.race([
           window.Tesseract.recognize(srcTarget, 'spa', {
-            preserve_interword_spaces: '1',
             logger: (m) => {
               if (!ocrFinished && onProgress && m && m.status === 'recognizing text' && typeof m.progress === 'number') {
                 onProgress(Math.round(m.progress * 100));
               }
             }
           }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('OCR recognize timeout')), 60000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error('OCR recognize timeout')), 75000))
         ]);
-        return String(res?.data?.text || '').trim();
-      };
+      }
+      const rawTxt = String(res?.data?.text || '').trim();
+      const bboxTxt = reconstructTabularLinesFromOcrWords(res?.data?.words);
+      if (bboxTxt && rawTxt) {
+        const normRaw = normalizeAndEnhanceExtractedInvoiceText(rawTxt, fileMeta);
+        const normBbox = normalizeAndEnhanceExtractedInvoiceText(bboxTxt, fileMeta);
+        const rowsRaw = parseInvoiceTextLinesWithAI(normRaw, { ...fileMeta, overrideForceNoCode: false });
+        const rowsBbox = parseInvoiceTextLinesWithAI(normBbox, { ...fileMeta, overrideForceNoCode: false });
+        const pxqRaw = rowsRaw.filter((r) => r.pxqVerified).length;
+        const pxqBbox = rowsBbox.filter((r) => r.pxqVerified).length;
+        if (pxqBbox > pxqRaw || (pxqBbox === pxqRaw && rowsBbox.length > rowsRaw.length)) {
+          return normBbox;
+        }
+        return normRaw;
+      }
+      return normalizeAndEnhanceExtractedInvoiceText(bboxTxt || rawTxt, fileMeta);
+    };
 
-      try {
-        const primaryTarget =
-          preprocessedDataUrl ||
-          (imageSource instanceof HTMLCanvasElement ? imageSource.toDataURL('image/png') : imageSource);
-        rawOcrText = await runOcrPass(primaryTarget);
-      } catch {}
+    let bestText = '';
+    try {
+      const primaryTarget =
+        preprocessedDataUrl ||
+        sharpPlainDataUrl ||
+        (imageSource instanceof HTMLCanvasElement ? imageSource.toDataURL('image/png') : imageSource);
+      bestText = await runSingleOcrTarget(primaryTarget);
+      if (
+        sharpPlainDataUrl &&
+        sharpPlainDataUrl !== primaryTarget &&
+        (!bestText || parseInvoiceTextLinesWithAI(bestText, { ...fileMeta, overrideForceNoCode: false }).length === 0)
+      ) {
+        const altText = await runSingleOcrTarget(sharpPlainDataUrl);
+        if (altText && altText.length > bestText.length) {
+          bestText = altText;
+        }
+      }
+    } catch (errOcr) {
+      fileMeta.lastExtractError = String(errOcr?.message || 'Error ejecutando lectura OCR.');
+    } finally {
       ocrFinished = true;
+      erpActiveOcrProgressCb = null;
     }
 
-    return normalizeAndEnhanceExtractedInvoiceText(rawOcrText, fileMeta);
+    return bestText;
   }
+  window.__erpExtractTextWithOCR = extractTextFromImageOrCanvasWithOCR;
+  window.__erpOpenPdfDocumentResilient = openPdfDocumentResilient;
+  window.__erpExtractEmbeddedJpegsFromPdf = extractEmbeddedJpegBlobsFromPdfBuffer;
 
   /**
    * Extrae texto de un archivo PDF en el navegador respetando el orden exacto de arriba hacia abajo
-   * (usando PDF.js con agrupamiento dinámico de coordenadas Y, más fallback OCR si el PDF es escaneado)
+   * (usando PDF.js resiliente + fallback de imágenes JPEG nativas embebidas + OCR tabular PSM 6)
    */
   async function extractTextAndPreviewFromPdfFile(file, previewContainer, onProgress, fileMeta = {}) {
     const arrayBuffer = await file.arrayBuffer();
+    const pdf = await openPdfDocumentResilient(arrayBuffer);
 
-    // Intentar cargar PDF.js dinámicamente si hay conexión
-    if (!window.pdfjsLib) {
+    if (pdf) {
       try {
-        await Promise.race([
-          new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.head.appendChild(script);
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('PDF.js timeout')), 12000))
-        ]);
-        if (window.pdfjsLib) {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-      } catch {}
-    }
-
-    if (window.pdfjsLib) {
-      try {
-        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const allLines = [];
         const renderedCanvases = [];
 
         for (let pageNum = 1; pageNum <= Math.min(pdf.numPages, 8); pageNum++) {
           const page = await pdf.getPage(pageNum);
           if (pageNum <= 6) {
-            const viewport = page.getViewport({ scale: 2.6 });
+            const baseVp = page.getViewport({ scale: 1 });
+            const optimalScale =
+              baseVp.width > 0
+                ? Math.max(2.6, Math.min(4.0, 2250 / baseVp.width))
+                : 2.8;
+            const viewport = page.getViewport({ scale: optimalScale });
             const canvas = document.createElement('canvas');
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
+            canvas.width = Math.max(1, Math.round(viewport.width));
+            canvas.height = Math.max(1, Math.round(viewport.height));
             const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             await page.render({ canvasContext: ctx, viewport }).promise;
             renderedCanvases.push(canvas);
             if (pageNum === 1 && previewContainer) {
@@ -54954,7 +55293,6 @@ function initApp() {
             rawItems.push({ x, y, str });
           });
 
-          // Ordenar estrictamente de arriba hacia abajo (Y descendente transitivo) y agrupar renglones por coordenada Y
           rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
 
           const rows = [];
@@ -54969,7 +55307,6 @@ function initApp() {
             }
           });
 
-          // Asegurar orden estricto de arriba hacia abajo de las filas y de izquierda a derecha de las columnas
           rows.sort((a, b) => b.avgY - a.avgY);
           rows.forEach((row) => {
             row.items.sort((a, b) => a.x - b.x);
@@ -54982,8 +55319,8 @@ function initApp() {
         const enhancedPdfText = normalizeAndEnhanceExtractedInvoiceText(joinedPdfText, fileMeta);
         if (
           enhancedPdfText &&
-          (parseInvoiceTextLinesWithAI(enhancedPdfText).length > 0 ||
-            parseInvoiceTextLinesForStockOnly(enhancedPdfText).length > 0)
+          (parseInvoiceTextLinesWithAI(enhancedPdfText, fileMeta).length > 0 ||
+            parseInvoiceTextLinesForStockOnly(enhancedPdfText, fileMeta).length > 0)
         ) {
           return enhancedPdfText;
         }
@@ -55008,13 +55345,53 @@ function initApp() {
         if (enhancedPdfText) {
           return enhancedPdfText;
         }
-      } catch {}
+      } catch (errPdfRender) {
+        fileMeta.lastExtractError = String(errPdfRender?.message || '');
+      }
     }
 
-    // Fallback: extracción de cadenas literales de texto dentro del binario PDF
+    // Respaldo nativo para PDFs escaneados (HP Scan / escáneres): extraer imágenes JPEG (/DCTDecode) embebidas y aplicar OCR
+    try {
+      const embeddedJpegs = extractEmbeddedJpegBlobsFromPdfBuffer(arrayBuffer, 6);
+      if (embeddedJpegs.length > 0) {
+        const ocrFromJpegs = [];
+        for (let ji = 0; ji < embeddedJpegs.length; ji++) {
+          const blobUrl = URL.createObjectURL(embeddedJpegs[ji]);
+          try {
+            if (ji === 0 && previewContainer && previewContainer.children.length === 0) {
+              const prevImg = document.createElement('img');
+              prevImg.src = blobUrl;
+              prevImg.alt = `Vista previa escaneada de ${file.name}`;
+              previewContainer.textContent = '';
+              previewContainer.appendChild(prevImg);
+            }
+            const pageProg = (p) => {
+              if (onProgress) {
+                const overall = Math.round(((ji + p / 100) / embeddedJpegs.length) * 100);
+                onProgress(overall);
+              }
+            };
+            const txtJpg = await extractTextFromImageOrCanvasWithOCR(blobUrl, pageProg, fileMeta);
+            if (txtJpg) ocrFromJpegs.push(txtJpg);
+          } finally {
+            if (ji > 0) {
+              try {
+                URL.revokeObjectURL(blobUrl);
+              } catch {}
+            }
+          }
+        }
+        const joinedJpgOcr = ocrFromJpegs.join('\n').trim();
+        if (joinedJpgOcr) return joinedJpgOcr;
+      }
+    } catch {}
+
+    // Fallback final de texto literal (excluyendo bloques binarios stream...endstream para no leer basura JPEG)
     try {
       const decoder = new TextDecoder('latin1');
-      const rawPdfStr = decoder.decode(new Uint8Array(arrayBuffer));
+      const rawPdfStr = decoder
+        .decode(new Uint8Array(arrayBuffer))
+        .replace(/stream[\r\n][\s\S]*?endstream/g, ' ');
       const extracted = [];
       const litRegex = /\(([^()\\]{3,120})\)/g;
       let m;
@@ -55167,6 +55544,28 @@ function initApp() {
       }
     } catch (_errMeta) {}
 
+    // Si estaba tildado "NO trae código de proveedor" de un remito anterior pero este archivo sí trae columna explícita de códigos de proveedor, destildar automáticamente
+    const chkSinCodEl = document.getElementById('fp-sin-cod-proveedor-chk');
+    if (extractedText && chkSinCodEl && chkSinCodEl.checked) {
+      const probeWithCodes = parseInvoiceTextLinesWithAI(extractedText, {
+        ...fileMeta,
+        overrideForceNoCode: false
+      });
+      const rowsWithCode = probeWithCodes.filter((it) => Boolean(it.codProveedor));
+      const hasExplicitCodeHeader = /(?:^|\n)\s*c[oó]d(?:igo|\.)?\s+descripci[oó]n\b/i.test(extractedText);
+      const paddedCodeCount = rowsWithCode.filter((it) => /^0\d{3,7}$/.test(String(it.codProveedor || ''))).length;
+      const provIdCheck = Number(fileMeta.selectedProvId) || 0;
+      const catalogMatchedCount = rowsWithCode.filter(
+        (it) => Boolean(findArticleBySupplierCodeAI(it.codProveedor, provIdCheck)?.art)
+      ).length;
+      if (
+        rowsWithCode.length >= 2 &&
+        (hasExplicitCodeHeader || catalogMatchedCount >= 1 || paddedCodeCount >= 3)
+      ) {
+        chkSinCodEl.checked = false;
+      }
+    }
+
     let parsedItems = extractedText ? parseInvoiceTextLinesWithAI(extractedText, fileMeta) : [];
     FP_STATE.extractedTotalFromText = extractedText ? extractTotalAmountFromInvoiceText(extractedText) : 0;
 
@@ -55207,7 +55606,9 @@ function initApp() {
       statusSub.textContent =
         FP_STATE.rows.length > 0
           ? `Se cargaron ${FP_STATE.rows.length} productos en la tabla inferior. Revisá alertas e importe antes de confirmar.`
-          : 'Presioná "🤖 Re-analizar Archivo con IA" o cargá los renglones manualmente con "➕ Agregar Renglón Manualmente".';
+          : fileMeta.lastExtractError
+            ? `${fileMeta.lastExtractError} Presioná "🤖 Re-analizar Archivo con IA" para reintentar.`
+            : 'Presioná "🤖 Re-analizar Archivo con IA" o cargá los renglones manualmente con "➕ Agregar Renglón Manualmente".';
     }
 
     const tbodyEl = document.getElementById('fp-items-tbody');

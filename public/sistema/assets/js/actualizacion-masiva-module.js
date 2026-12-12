@@ -611,24 +611,49 @@
   // EXTRACCIÓN DE ARCHIVOS (PDF MULTIPÁGINA, EXCEL XLSX/XLS, CSV, TXT, IMAGEN OCR)
   // =========================================================================
   async function ensurePdfJsLoaded() {
-    if (window.pdfjsLib) return true;
-    try {
-      await Promise.race([
-        new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('PDF.js timeout')), 15000))
-      ]);
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        return true;
+    if (typeof window.__erpOpenPdfDocumentResilient === 'function') {
+      const probe = await window.__erpOpenPdfDocumentResilient(new ArrayBuffer(0)).catch(() => null);
+      void probe;
+      if (window.pdfjsLib) return true;
+    }
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions?.workerSrc) return true;
+    const urls = [
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+      'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+    ];
+    for (const u of urls) {
+      if (window.pdfjsLib) break;
+      try {
+        await Promise.race([
+          new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = u;
+            script.async = true;
+            script.crossOrigin = 'anonymous';
+            script.onload = resolve;
+            script.onerror = () => {
+              try { script.remove(); } catch {}
+              reject(new Error('PDF.js load error'));
+            };
+            document.head.appendChild(script);
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('PDF.js timeout')), 22000))
+        ]);
+      } catch {}
+    }
+    if (window.pdfjsLib) {
+      if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        const wUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        try {
+          const blob = new Blob([`importScripts("${wUrl}");`], { type: 'application/javascript' });
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+        } catch {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = wUrl;
+        }
       }
-    } catch {}
+      return true;
+    }
     return false;
   }
 
@@ -658,56 +683,127 @@
     const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name);
 
     if (isPdf) {
-      const okPdf = await ensurePdfJsLoaded();
-      if (!okPdf) throw new Error('No se pudo cargar el lector de PDF (verificar conexión).');
       const buf = await file.arrayBuffer();
-      const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
-      const totalPages = Math.min(pdf.numPages, 120);
-      const allLines = [];
-
-      for (let p = 1; p <= totalPages; p++) {
-        if (onProgress) onProgress(`Leyendo página ${p} de ${totalPages}...`);
-        const page = await pdf.getPage(p);
-        const textContent = await page.getTextContent();
-        const rawItems = [];
-        textContent.items.forEach((it) => {
-          const str = String(it.str || '').trim();
-          if (!str) return;
-          const x = it.transform ? Number(it.transform[4]) || 0 : 0;
-          const y = it.transform ? Number(it.transform[5]) || 0 : 0;
-          const width = Number(it.width) || 0;
-          rawItems.push({ x, y, width, str });
-        });
-
-        rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
-        const rows = [];
-        rawItems.forEach((it) => {
-          const lastRow = rows.length > 0 ? rows[rows.length - 1] : null;
-          if (lastRow && Math.abs(it.y - lastRow.anchorY) <= 3.8 && Math.abs(it.y - lastRow.avgY) <= 4.2) {
-            lastRow.items.push(it);
-            lastRow.avgY = lastRow.items.reduce((acc, el) => acc + el.y, 0) / lastRow.items.length;
-          } else {
-            rows.push({ anchorY: it.y, avgY: it.y, items: [it] });
+      let pdf = null;
+      if (typeof window.__erpOpenPdfDocumentResilient === 'function') {
+        pdf = await window.__erpOpenPdfDocumentResilient(buf);
+      } else {
+        const okPdf = await ensurePdfJsLoaded();
+        if (okPdf && window.pdfjsLib) {
+          try {
+            pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+          } catch {
+            pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)), disableWorker: true }).promise;
           }
-        });
-        rows.sort((a, b) => b.avgY - a.avgY);
-        rows.forEach((row) => {
-          row.items.sort((a, b) => a.x - b.x);
-          let lineStr = '';
-          for (let k = 0; k < row.items.length; k++) {
-            const cur = row.items[k];
-            if (k === 0) {
-              lineStr = cur.str;
+        }
+      }
+
+      const allLines = [];
+      let totalPages = 0;
+
+      if (pdf) {
+        totalPages = Math.min(pdf.numPages, 120);
+        const ocrCanvases = [];
+        for (let p = 1; p <= totalPages; p++) {
+          if (onProgress) onProgress(`Leyendo página ${p} de ${totalPages}...`);
+          const page = await pdf.getPage(p);
+          const textContent = await page.getTextContent();
+          const rawItems = [];
+          textContent.items.forEach((it) => {
+            const str = String(it.str || '').trim();
+            if (!str) return;
+            const x = it.transform ? Number(it.transform[4]) || 0 : 0;
+            const y = it.transform ? Number(it.transform[5]) || 0 : 0;
+            const width = Number(it.width) || 0;
+            rawItems.push({ x, y, width, str });
+          });
+
+          if (rawItems.length === 0 && p <= 10) {
+            const baseVp = page.getViewport({ scale: 1 });
+            const sc = baseVp.width > 0 ? Math.max(2.6, Math.min(4.0, 2250 / baseVp.width)) : 2.8;
+            const vp = page.getViewport({ scale: sc });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(vp.width));
+            canvas.height = Math.max(1, Math.round(vp.height));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            ocrCanvases.push(canvas);
+            continue;
+          }
+
+          rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
+          const rows = [];
+          rawItems.forEach((it) => {
+            const lastRow = rows.length > 0 ? rows[rows.length - 1] : null;
+            if (lastRow && Math.abs(it.y - lastRow.anchorY) <= 3.8 && Math.abs(it.y - lastRow.avgY) <= 4.2) {
+              lastRow.items.push(it);
+              lastRow.avgY = lastRow.items.reduce((acc, el) => acc + el.y, 0) / lastRow.items.length;
             } else {
-              const prev = row.items[k - 1];
-              const gap = cur.x - (prev.x + prev.width);
-              lineStr += (gap > 8 ? '\t' : ' ') + cur.str;
+              rows.push({ anchorY: it.y, avgY: it.y, items: [it] });
+            }
+          });
+          rows.sort((a, b) => b.avgY - a.avgY);
+          rows.forEach((row) => {
+            row.items.sort((a, b) => a.x - b.x);
+            let lineStr = '';
+            for (let k = 0; k < row.items.length; k++) {
+              const cur = row.items[k];
+              if (k === 0) {
+                lineStr = cur.str;
+              } else {
+                const prev = row.items[k - 1];
+                const gap = cur.x - (prev.x + prev.width);
+                lineStr += (gap > 8 ? '\t' : ' ') + cur.str;
+              }
+            }
+            if (lineStr.trim()) allLines.push(lineStr.trim());
+          });
+        }
+
+        if (allLines.length === 0 && ocrCanvases.length > 0 && typeof window.__erpExtractTextWithOCR === 'function') {
+          for (let ci = 0; ci < ocrCanvases.length; ci++) {
+            const txtOcr = await window.__erpExtractTextWithOCR(
+              ocrCanvases[ci],
+              (pct) => {
+                if (onProgress) onProgress(`Leyendo PDF escaneado con OCR IA (pág. ${ci + 1}/${ocrCanvases.length} · ${pct}%)...`);
+              },
+              { fileName: file.name, fileSize: file.size }
+            );
+            if (txtOcr) {
+              txtOcr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => allLines.push(l));
             }
           }
-          if (lineStr.trim()) allLines.push(lineStr.trim());
-        });
+        }
       }
-      return { lines: allLines, pages: totalPages };
+
+      if (allLines.length === 0 && typeof window.__erpExtractEmbeddedJpegsFromPdf === 'function' && typeof window.__erpExtractTextWithOCR === 'function') {
+        const jpegs = window.__erpExtractEmbeddedJpegsFromPdf(buf, 8);
+        totalPages = Math.max(totalPages, jpegs.length);
+        for (let ji = 0; ji < jpegs.length; ji++) {
+          const u = URL.createObjectURL(jpegs[ji]);
+          try {
+            const txtOcr = await window.__erpExtractTextWithOCR(
+              u,
+              (pct) => {
+                if (onProgress) onProgress(`Leyendo imagen escaneada del PDF (${pct}%)...`);
+              },
+              { fileName: file.name, fileSize: file.size }
+            );
+            if (txtOcr) {
+              txtOcr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => allLines.push(l));
+            }
+          } finally {
+            try { URL.revokeObjectURL(u); } catch {}
+          }
+        }
+      }
+
+      if (!pdf && allLines.length === 0) {
+        throw new Error('No se pudo abrir el archivo PDF (verificar conexión a internet).');
+      }
+      return { lines: allLines, pages: Math.max(1, totalPages) };
     }
 
     if (isExcel) {
