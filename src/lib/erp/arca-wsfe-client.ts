@@ -10,6 +10,7 @@
  * exacta al centavo de `ImpNeto + ImpIVA = ImpTotal` para alícuotas múltiples.
  */
 
+import https from "node:https";
 import { buildCmsSignedDataBase64 } from "./arca-padron-client";
 import { getPlatformSupabase } from "./supabase-server";
 import type { ErpTenantRecord } from "./types";
@@ -186,36 +187,85 @@ function parseErrorsAndObs(xml: string): {
   return { errors, observaciones };
 }
 
+// Agente HTTPS compatible con el handshake DH heredado de servicios1.afip.gov.ar en Node.js 20 / OpenSSL 3
+const AFIP_HTTPS_AGENT = new https.Agent({
+  keepAlive: true,
+  maxSockets: 12,
+  ciphers: "DEFAULT:@SECLEVEL=1",
+});
+
 async function httpPostSoap(
   url: string,
   soapAction: string,
   xmlBody: string,
   timeoutMs = 25_000
 ): Promise<{ ok: boolean; status: number; body: string; error?: string }> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/xml; charset=utf-8",
-        SOAPAction: `"${soapAction}"`,
-        Accept: "text/xml, application/xml, */*",
-      },
-      body: xmlBody,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const body = await res.text();
-    if (!body) {
-      return { ok: false, status: res.status, body: "", error: `Respuesta vacía de ARCA (HTTP ${res.status})` };
+  return new Promise((resolve) => {
+    try {
+      const payloadBuf = Buffer.from(xmlBody, "utf8");
+      const req = https.request(
+        url,
+        {
+          method: "POST",
+          agent: AFIP_HTTPS_AGENT,
+          headers: {
+            "Content-Type": "text/xml; charset=utf-8",
+            SOAPAction: `"${soapAction}"`,
+            Accept: "text/xml, application/xml, */*",
+            "Content-Length": String(payloadBuf.byteLength),
+          },
+          timeout: timeoutMs,
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer | string) => {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          });
+          res.on("end", () => {
+            const body = Buffer.concat(chunks).toString("utf8");
+            const status = res.statusCode || 0;
+            if (!body) {
+              resolve({
+                ok: false,
+                status,
+                body: "",
+                error: `Respuesta vacía de ARCA (HTTP ${status})`,
+              });
+              return;
+            }
+            resolve({
+              ok: status >= 200 && status < 300,
+              status,
+              body,
+            });
+          });
+        }
+      );
+
+      req.on("timeout", () => {
+        req.destroy(new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) conectando con ARCA`));
+      });
+
+      req.on("error", (err) => {
+        resolve({
+          ok: false,
+          status: 0,
+          body: "",
+          error: err instanceof Error ? err.message : "Error de red comunicando con ARCA",
+        });
+      });
+
+      req.write(payloadBuf);
+      req.end();
+    } catch (err) {
+      resolve({
+        ok: false,
+        status: 0,
+        body: "",
+        error: err instanceof Error ? err.message : "Error preparando solicitud SOAP ARCA",
+      });
     }
-    return { ok: res.ok, status: res.status, body };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      body: "",
-      error: err instanceof Error ? err.message : "Error de red comunicando con ARCA",
-    };
-  }
+  });
 }
 
 // ----------------------------------------------------------------------------
