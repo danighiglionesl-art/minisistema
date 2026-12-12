@@ -6600,7 +6600,9 @@ async function unifyPriceGroupNow(groupId) {
 
   try {
     await persistPriceGroupsToServer(modifiedPatches, true);
-    saveLocalFacturaProveedorArticleOverrides(syncedArts);
+    if (typeof window.saveLocalFacturaProveedorArticleOverrides === 'function') {
+      window.saveLocalFacturaProveedorArticleOverrides(syncedArts);
+    }
     saveLocalFidelizacionStore();
     renderPriceGroupsSection();
     applyCatalogFilters(STATE.currentPage);
@@ -6781,7 +6783,7 @@ function buildPriceGroupSuggestions() {
     out.push({
       id: b.key,
       name: baseName,
-      checked: true,
+      checked: false,
       articles: b.articles,
       selectedIds: new Set(b.articles.map((a) => Number(a.id)))
     });
@@ -7031,11 +7033,13 @@ window.initOrRefreshPreciosAgrupadosSection = function () {
         );
         await persistPriceGroupsToServer(patches, unifiedCount > 0);
         if (unifiedCount > 0) {
-          saveLocalFacturaProveedorArticleOverrides(
-            Array.from(changedArts.values())
-              .filter((x) => x.priceChanged)
-              .map((x) => x.art)
-          );
+          if (typeof window.saveLocalFacturaProveedorArticleOverrides === 'function') {
+            window.saveLocalFacturaProveedorArticleOverrides(
+              Array.from(changedArts.values())
+                .filter((x) => x.priceChanged)
+                .map((x) => x.art)
+            );
+          }
           saveLocalFidelizacionStore();
         }
         populatePriceGroupDropdown();
@@ -7064,6 +7068,22 @@ window.initOrRefreshPreciosAgrupadosSection = function () {
     document.getElementById('btn-close-pa-suggest')?.addEventListener('click', closeSugDlg);
     document.getElementById('btn-pa-suggest-cancel')?.addEventListener('click', closeSugDlg);
     document.getElementById('pa-suggest-search')?.addEventListener('input', renderPriceGroupSuggestionsList);
+    document.getElementById('btn-pa-suggest-check-vis')?.addEventListener('click', () => {
+      const q = normalizeSearchText(document.getElementById('pa-suggest-search')?.value || '');
+      (PRECIOS_AGRUPADOS_UI.suggestCandidates || []).forEach((c) => {
+        if (c.selectedIds.size < 2) return;
+        if (!q || normalizeSearchText(`${c.name} ${c.articles.map((a) => `${a.c} ${a.n}`).join(' ')}`).includes(q)) {
+          c.checked = true;
+        }
+      });
+      renderPriceGroupSuggestionsList();
+    });
+    document.getElementById('btn-pa-suggest-uncheck-all')?.addEventListener('click', () => {
+      (PRECIOS_AGRUPADOS_UI.suggestCandidates || []).forEach((c) => {
+        c.checked = false;
+      });
+      renderPriceGroupSuggestionsList();
+    });
 
     document.getElementById('pa-suggest-list')?.addEventListener('change', (e) => {
       const grpChk = e.target.closest('.pa-sug-grp-chk');
@@ -7150,7 +7170,9 @@ window.initOrRefreshPreciosAgrupadosSection = function () {
         rebuildPriceGroupsMap();
         await persistPriceGroupsToServer(patches, priceSyncedArts.length > 0);
         if (priceSyncedArts.length > 0) {
-          saveLocalFacturaProveedorArticleOverrides(priceSyncedArts);
+          if (typeof window.saveLocalFacturaProveedorArticleOverrides === 'function') {
+            window.saveLocalFacturaProveedorArticleOverrides(priceSyncedArts);
+          }
           saveLocalFidelizacionStore();
         }
         populatePriceGroupDropdown();
@@ -50381,12 +50403,14 @@ function initApp() {
           si: art.si,
           sc: art.sc,
           sf: art.sf,
-          pfid: art.pfid
+          pfid: art.pfid,
+          pg: Math.max(0, Number(art.pg || 0))
         };
       });
       localStorage.setItem(FP_OVERRIDES_STORAGE_KEY, JSON.stringify(overridesMap));
     } catch {}
   }
+  window.saveLocalFacturaProveedorArticleOverrides = saveLocalFacturaProveedorArticleOverrides;
 
   window.refreshFacturaProveedorViewsAfterArticleSave = function refreshFacturaProveedorViewsAfterArticleSave(savedArt, meta = {}) {
     if (savedArt && savedArt.id) {
@@ -95829,7 +95853,7 @@ window.__ERP_AM_BRIDGE__ = {
   resolveArticleEffectiveIva: (art) => resolveArticleEffectiveIva(art),
   registerGondolaPriceUpdate: (art, oldSnap, origen) => registerGondolaPriceUpdate(art, oldSnap, origen),
   saveLocalGondolaQueue: () => saveLocalGondolaQueue(),
-  saveLocalFacturaProveedorArticleOverrides: (arts) => saveLocalFacturaProveedorArticleOverrides(arts),
+  saveLocalFacturaProveedorArticleOverrides: (arts) => (typeof window.saveLocalFacturaProveedorArticleOverrides === 'function' ? window.saveLocalFacturaProveedorArticleOverrides(arts) : undefined),
   saveLocalFidelizacionStore: () => saveLocalFidelizacionStore(),
   updateGondolaMenuBadges: () => updateGondolaMenuBadges(),
   updateKpis: () => updateKpis(),
