@@ -19925,7 +19925,9 @@ function initApp() {
           uid: `premio_${rec.codigo}_${Date.now()}`,
           artId: matchedArt ? Number(matchedArt.id) : (rec.articuloId || null),
           codigo: matchedArt ? String(matchedArt.c || rec.codigo) : (rec.articuloCodigo || rec.codigo),
-          nombre: `PREMIO ${rec.codigo} · ${matchedArt ? matchedArt.n : (rec.articuloNombre || rec.premioNombre)}`,
+          nombre: matchedArt
+            ? String(matchedArt.n || rec.articuloNombre || rec.premioNombre || '')
+            : String(rec.articuloNombre || rec.premioNombre || ''),
           cantidad: 1,
           precioFinal: 0,
           descPct: 0,
