@@ -6574,7 +6574,7 @@ function openPriceGroupModal(editGroupId = 0) {
   setTimeout(() => document.getElementById('pa-group-name')?.focus(), 40);
 }
 
-async function unifyPriceGroupNow(groupId) {
+async function unifyPriceGroupNow(groupId, triggerBtn = null) {
   const grp = STATE.gruposPreciosMap.get(Number(groupId));
   if (!grp) return;
   const st = getPriceGroupStats(grp.id);
@@ -6582,9 +6582,15 @@ async function unifyPriceGroupNow(groupId) {
 
   const ok = await showBrandConfirmDialog(
     `Se unificarán los ${st.members.length} artículos de "${grp.nombre}" al mayor costo/precio vigente ($ ${formatArs(st.maxP1f)}) y se marcarán para Precios en Góndola.`,
-    { title: 'Unificar Precios del Grupo', confirmText: 'Unificar Ahora' }
+    { title: 'Unificar Precios del Grupo', acceptLabel: '✅ Unificar Ahora' }
   );
   if (!ok) return;
+
+  const prevBtnTxt = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = 'Unificando...';
+  }
 
   const modifiedPatches = [];
   const syncedArts = [];
@@ -6597,24 +6603,39 @@ async function unifyPriceGroupNow(groupId) {
   });
 
   if (modifiedPatches.length === 0) {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = prevBtnTxt || 'Unificar';
+    }
     if (typeof showToast === 'function') showToast('Todos los artículos del grupo ya están sincronizados.', 'info');
     renderPriceGroupsSection();
     return;
   }
 
+  // Incluir también la referencia para asegurar consistencia total entre base y deltas en el servidor
+  modifiedPatches.push(buildArticlePatchForGroupSave(st.highestArt, true));
+
   try {
     await persistPriceGroupsToServer(modifiedPatches, true);
     if (typeof window.saveLocalFacturaProveedorArticleOverrides === 'function') {
-      window.saveLocalFacturaProveedorArticleOverrides(syncedArts);
+      window.saveLocalFacturaProveedorArticleOverrides([...syncedArts, st.highestArt]);
     }
     saveLocalFidelizacionStore();
     renderPriceGroupsSection();
     applyCatalogFilters(STATE.currentPage);
     if (typeof showToast === 'function') {
-      showToast(`Grupo "${grp.nombre}": ${modifiedPatches.length} artículos unificados y enviados a Góndola.`, 'success');
+      showToast(
+        `Grupo "${grp.nombre}": ${syncedArts.length} artículos unificados a $ ${formatArs(st.highestArt.p1f || st.maxP1f)} y enviados a Góndola.`,
+        'success'
+      );
     }
   } catch (err) {
     showBrandAlertDialog(`No se pudo unificar el grupo: ${err?.message || 'Error de conexión'}`);
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = prevBtnTxt || 'Unificar';
+    }
   }
 }
 
@@ -6907,7 +6928,7 @@ window.initOrRefreshPreciosAgrupadosSection = function () {
       }
       const btnUnify = e.target.closest('[data-pa-unify]');
       if (btnUnify) {
-        unifyPriceGroupNow(Number(btnUnify.getAttribute('data-pa-unify')));
+        unifyPriceGroupNow(Number(btnUnify.getAttribute('data-pa-unify')), btnUnify);
         return;
       }
       const btnDel = e.target.closest('[data-pa-delete]');
@@ -50886,6 +50907,8 @@ function initApp() {
           iva: art.iva,
           cn: art.cn,
           cfn: art.cfn,
+          ucp: Number(art.ucp || 0) === 1 ? 1 : 0,
+          cp: Math.max(0, Number(art.cp || 0)),
           m1: art.m1,
           m2: art.m2,
           p1n: art.p1n,
