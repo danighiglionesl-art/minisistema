@@ -6203,7 +6203,20 @@ function propagatePriceGroupsForUpdatedArticles(sourceArts, opts = {}) {
     return { syncedSiblings: [], touchedGroupNames: [] };
   }
 
-  // Si en un mismo lote/factura entran 2+ artículos del mismo grupo con distinto costo, gana SIEMPRE el costo más alto.
+  const protectedIdSet = new Set(
+    Array.from(opts.protectedIds || [])
+      .map((id) => Number(id))
+      .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  const keptPriceIdSet = new Set(
+    Array.from(opts.keptPriceIds || [])
+      .map((id) => Number(id))
+      .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  const detachConflictingProtected = Boolean(opts.detachConflictingProtected);
+
+  // Si en un mismo lote/factura entran 2+ artículos del mismo grupo con distinto costo, gana el costo más alto,
+  // pero respetando SIEMPRE los artículos cuya baja de precio fue confirmada explícitamente por el operador.
   const winnerByGroup = new Map();
   list.forEach((art) => {
     if (!art || art.bl) return;
@@ -6226,13 +6239,33 @@ function propagatePriceGroupsForUpdatedArticles(sourceArts, opts = {}) {
   const syncedSiblings = [];
   const touchedGroupNames = [];
 
-  winnerByGroup.forEach(({ art: winner }, pgId) => {
+  winnerByGroup.forEach(({ art: winner, metric: winnerMetric }, pgId) => {
     const groupObj = STATE.gruposPreciosMap.get(pgId);
     let groupUpdatedCount = 0;
     (STATE.articulos || []).forEach((sib) => {
       if (!sib || sib.bl) return;
       if (Number(sib.pg || 0) !== pgId) return;
-      if (Number(sib.id) === Number(winner.id)) return;
+      const sibId = Number(sib.id);
+      if (sibId === Number(winner.id)) return;
+      // Nunca sobrescribir un artículo que el operador decidió bajar explícitamente en el mismo comprobante
+      if (protectedIdSet.has(sibId)) {
+        if (detachConflictingProtected) {
+          const sibMetric = getPriceGroupReferenceMetric(sib);
+          if (winnerMetric > sibMetric + 0.005) {
+            if (typeof opts.snapshotFn === 'function') opts.snapshotFn(sib);
+            sib.pg = 0;
+            syncedSiblings.push(sib);
+          }
+        }
+        return;
+      }
+      // Si el operador marcó "Mantener precio Actual" en este artículo, no bajarlo por propagación de otro hermano
+      if (keptPriceIdSet.has(sibId)) {
+        const sibMetric = getPriceGroupReferenceMetric(sib);
+        if (winnerMetric < sibMetric - 0.005) {
+          return;
+        }
+      }
       if (applyReferencePriceToGroupedSibling(sib, winner, opts)) {
         syncedSiblings.push(sib);
         groupUpdatedCount++;
@@ -56337,6 +56370,8 @@ function initApp() {
     const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
     const updatedArticlesPayload = [];
     const priceUpdatedArtIds = new Set();
+    const fpExplicitLowerArtIds = new Set();
+    const fpKeptPriceArtIds = new Set();
     const stockDeltaByArtId = new Map();
     const fpRollbackSnaps = [];
     let updatedPriceCount = 0;
@@ -56363,6 +56398,7 @@ function initApp() {
           m1: art.m1,
           m2: art.m2,
           pfid: art.pfid,
+          pg: art.pg,
           p: art.p,
           cf: art.cf,
           pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
@@ -56452,16 +56488,28 @@ function initApp() {
 
       if (shouldKeepSystemPrice) {
         keptPriceCount++;
+        fpKeptPriceArtIds.add(Number(art.id));
       } else if (alreadyAppliedSamePrice) {
         if (row.hasPriceAlert && row.priceDecision === 'bajar') {
           loweredPriceCount++;
+          fpExplicitLowerArtIds.add(Number(art.id));
         } else {
+          if (row.priceDecision === 'bajar') fpExplicitLowerArtIds.add(Number(art.id));
           updatedPriceCount++;
         }
       } else {
         snapshotFpArtOnce(art);
         rowModifiedArt = true;
         priceUpdatedArtIds.add(Number(art.id));
+        const prevCn = round2(art.cn || 0);
+        const prevCfn = round2(art.cfn || 0);
+        const isLowerPrice =
+          row.priceDecision === 'bajar' ||
+          (Number(row.nuevoCostoNeto) > 0 && round2(row.nuevoCostoNeto) < prevCn - 0.005) ||
+          (Number(row.nuevoCostoFinal) > 0 && round2(row.nuevoCostoFinal) < prevCfn - 0.005);
+        if (isLowerPrice) {
+          fpExplicitLowerArtIds.add(Number(art.id));
+        }
         const oldPriceSnap = { p1f: art.p1f, p2f: art.p2f };
         if (row.hasPriceAlert && row.priceDecision === 'bajar') {
           loweredPriceCount++;
@@ -56521,12 +56569,15 @@ function initApp() {
       }
     });
 
-    // Propagar costos/precios a integrantes de Precios Agrupados (si en la factura vienen 2+ del mismo grupo, prevalece el costo más alto)
+    // Propagar costos/precios a integrantes de Precios Agrupados (respetando bajas explícitas confirmadas por el operador)
     if (priceUpdatedArtIds.size > 0 && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
       const fpPriceSources = updatedArticlesPayload.filter((a) => priceUpdatedArtIds.has(Number(a.id)));
       const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fpPriceSources, {
         origenLabel: `Factura Proveedor (${provObj.nombre})`,
-        snapshotFn: snapshotFpArtOnce
+        snapshotFn: snapshotFpArtOnce,
+        protectedIds: fpExplicitLowerArtIds,
+        keptPriceIds: fpKeptPriceArtIds,
+        detachConflictingProtected: true
       });
       syncedSiblings.forEach((sib) => {
         priceUpdatedArtIds.add(Number(sib.id));
@@ -57023,6 +57074,8 @@ function initApp() {
       const rollbackSnaps = [];
       const updatedArticlesPayload = [];
       const priceUpdatedArtIds = new Set();
+      const fpPartialExplicitLowerIds = new Set();
+      const fpPartialKeptIds = new Set();
       const stockDeltaByArtId = new Map();
       let stockChangedArts = 0;
       let stockDeltaUnitsTotal = 0;
@@ -57046,6 +57099,7 @@ function initApp() {
             m1: art.m1,
             m2: art.m2,
             pfid: art.pfid,
+            pg: art.pg,
             p: art.p,
             cf: art.cf,
             pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
@@ -57079,6 +57133,17 @@ function initApp() {
         const prevPriceSig = String(row.partialAppliedPriceKey || '');
         const shouldUpdatePrice = row.priceDecision !== 'mantener' && Boolean(currPriceSig) && currPriceSig !== prevPriceSig;
         rowNextPriceSig.set(row, shouldUpdatePrice ? currPriceSig : prevPriceSig);
+
+        if (row.priceDecision === 'mantener') {
+          fpPartialKeptIds.add(Number(art.id));
+        } else if (
+          row.priceDecision === 'bajar' ||
+          (shouldUpdatePrice &&
+            ((Number(row.nuevoCostoNeto) > 0 && round2(row.nuevoCostoNeto) < round2(art.cn || 0) - 0.005) ||
+              (Number(row.nuevoCostoFinal) > 0 && round2(row.nuevoCostoFinal) < round2(art.cfn || 0) - 0.005)))
+        ) {
+          fpPartialExplicitLowerIds.add(Number(art.id));
+        }
 
         if (shouldUpdatePrice) {
           snapArt(art);
@@ -57127,7 +57192,10 @@ function initApp() {
         const fpPartialPriceSources = updatedArticlesPayload.filter((a) => priceUpdatedArtIds.has(Number(a.id)));
         const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fpPartialPriceSources, {
           origenLabel: `Factura Proveedor Parcial (${provNombre})`,
-          snapshotFn: snapArt
+          snapshotFn: snapArt,
+          protectedIds: fpPartialExplicitLowerIds,
+          keptPriceIds: fpPartialKeptIds,
+          detachConflictingProtected: true
         });
         syncedSiblings.forEach((sib) => {
           priceUpdatedArtIds.add(Number(sib.id));
@@ -86914,6 +86982,8 @@ function initApp() {
       const serverArticlesPayload = [];
       const rollbackSnapshots = [];
       const appliedItemPlans = [];
+      const explicitLowerArtIds = new Set();
+      const keptPriceArtIds = new Set();
       let anyPriceUpdated = false;
       let stockChangedArts = 0;
       let stockDeltaUnitsTotal = 0;
@@ -86943,6 +87013,7 @@ function initApp() {
             m1: art.m1,
             m2: art.m2,
             pfid: art.pfid,
+            pg: art.pg,
             p: art.p,
             cf: art.cf,
             pr: Array.isArray(art.pr) ? art.pr.map((x) => ({ ...x })) : art.pr
@@ -86979,6 +87050,18 @@ function initApp() {
         const currPriceSig = getFcrItemPriceSignature(it, isSoloStock, modoIva);
         const prevPriceSig = editingInfo ? '' : String(it.partialAppliedPriceKey || '');
         const hasPriceToUpdate = Boolean(currPriceSig) && currPriceSig !== prevPriceSig;
+
+        if (!isSoloStock) {
+          if (it.keepCurrentPrice) {
+            keptPriceArtIds.add(aid);
+          } else if (
+            Boolean(it.manualKeepDecision) ||
+            (Number(it.nuevoCostoNeto) > 0 && round2(it.nuevoCostoNeto) < round2(art.cn || 0) - 0.005) ||
+            (Number(it.nuevoCostoFinal) > 0 && round2(it.nuevoCostoFinal) < round2(art.cfn || 0) - 0.005)
+          ) {
+            explicitLowerArtIds.add(aid);
+          }
+        }
 
         const cleanCodProv = String(it.codProv ?? getArtSupplierCodeForFcr(art, provIdsSet) ?? '').trim();
         const prevCodProv = editingInfo ? '' : String(it.partialAppliedCodProv || '');
@@ -87077,14 +87160,17 @@ function initApp() {
         }
       });
 
-      // Propagar costos/precios a Precios Agrupados en Factura Carga Rápida (prevalece costo más alto si entran varios del mismo grupo)
+      // Propagar costos/precios a Precios Agrupados en Factura Carga Rápida (respetando bajas explícitas confirmadas por el operador)
       if (!isSoloStock && anyPriceUpdated && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
         const fcrPriceSources = updatedArticlesFull.filter((a) =>
           serverArticlesPayload.some((p) => Number(p.id) === Number(a.id) && p.cn !== undefined)
         );
         const { syncedSiblings } = propagatePriceGroupsForUpdatedArticles(fcrPriceSources, {
           origenLabel: isPartialSave ? `Carga Rápida Parcial (${selProv.nombre})` : `Carga Rápida (${selProv.nombre})`,
-          snapshotFn: snapshotArtOnce
+          snapshotFn: snapshotArtOnce,
+          protectedIds: explicitLowerArtIds,
+          keptPriceIds: keptPriceArtIds,
+          detachConflictingProtected: true
         });
         syncedSiblings.forEach((sib) => {
           if (!updatedArticlesFull.some((u) => Number(u.id) === Number(sib.id))) {
