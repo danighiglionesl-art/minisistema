@@ -62547,10 +62547,58 @@ function initApp() {
     syncSnProviderFilterByRubro();
   }
 
+  function getSnStockMode() {
+    const raw = String(document.getElementById('sn-filter-stock-mode')?.value || 'negative').trim();
+    if (raw === 'zero' || raw === 'zero_or_negative') return raw;
+    return 'negative';
+  }
+
+  function getSnStockModeMeta(mode = getSnStockMode()) {
+    if (mode === 'zero') {
+      return {
+        mode: 'zero',
+        nounPlural: 'en stock 0',
+        nounSingular: 'en stock 0',
+        titleLabel: 'Stock en 0',
+        csvPrefix: 'stock_cero',
+        emptyAllHtml: '🎉 <strong>¡Excelente! No hay ningún artículo en Stock 0 en el padrón.</strong>',
+        emptyFilteredText: 'No se encontraron artículos en stock 0 para los filtros seleccionados.'
+      };
+    }
+    if (mode === 'zero_or_negative') {
+      return {
+        mode: 'zero_or_negative',
+        nounPlural: 'con stock ≤ 0',
+        nounSingular: 'con stock ≤ 0',
+        titleLabel: 'Stock Negativo y en 0',
+        csvPrefix: 'stock_cero_y_negativo',
+        emptyAllHtml: '🎉 <strong>¡Excelente! No hay artículos con Stock Negativo ni en 0 en el padrón.</strong>',
+        emptyFilteredText: 'No se encontraron artículos con stock negativo o en 0 para los filtros seleccionados.'
+      };
+    }
+    return {
+      mode: 'negative',
+      nounPlural: 'con stock negativo',
+      nounSingular: 'con stock negativo',
+      titleLabel: 'Stock Negativo',
+      csvPrefix: 'stock_negativo',
+      emptyAllHtml: '🎉 <strong>¡Excelente! No hay ningún artículo con Stock Negativo en el padrón.</strong>',
+      emptyFilteredText: 'No se encontraron artículos con stock negativo para los filtros seleccionados.'
+    };
+  }
+
+  function doesSfMatchSnMode(sf, mode = getSnStockMode()) {
+    const val = round2(Number(sf) || 0);
+    if (mode === 'zero') return Math.abs(val) <= 0.0001;
+    if (mode === 'zero_or_negative') return val <= 0.0001;
+    return val < -0.0001;
+  }
+
   function getNegativeStockArticlesList() {
     const qRaw = String(document.getElementById('sn-search-input')?.value || '').trim();
     const qNorm = normalizeStr(qRaw);
     const tokens = qNorm.split(/\s+/).filter(Boolean);
+    const stockMode = getSnStockMode();
     const rubId = Number(document.getElementById('sn-filter-rubro')?.value || 0);
     const marId = Number(document.getElementById('sn-filter-marca')?.value || 0);
     const provId = Number(document.getElementById('sn-filter-proveedor')?.value || 0);
@@ -62561,8 +62609,7 @@ function initApp() {
       const aid = Number(a.id) || 0;
       const codeClean = String(a.c || '').replace(/\D/g, '').replace(/^0+/, '');
       if (aid === 4407 || aid === 7860 || codeClean === '20' || codeClean === '3000') return false;
-      const sf = round2(Number(a.sf) || 0);
-      return sf < -0.0001;
+      return doesSfMatchSnMode(a.sf, stockMode);
     });
 
     const filtered = allNeg.filter((a) => {
@@ -62627,9 +62674,14 @@ function initApp() {
         ? 'Todos los listados seleccionados'
         : `De ${filtered.length.toLocaleString('es-AR')} visibles`;
     }
+    const modeMeta = getSnStockModeMeta();
+    const btnFixZero = document.getElementById('btn-sn-fix-all-zero');
+    if (btnFixZero) {
+      btnFixZero.hidden = modeMeta.mode === 'zero';
+    }
     if (totalCostEl) totalCostEl.textContent = formatARS(sumNegCost);
     if (badgeEl) {
-      badgeEl.textContent = `${filtered.length.toLocaleString('es-AR')} artículo${filtered.length === 1 ? '' : 's'} con stock negativo`;
+      badgeEl.textContent = `${filtered.length.toLocaleString('es-AR')} artículo${filtered.length === 1 ? '' : 's'} ${filtered.length === 1 ? modeMeta.nounSingular : modeMeta.nounPlural}`;
     }
     if (checkHeader) {
       checkHeader.checked = filtered.length > 0 && visibleSelectedCount === filtered.length;
@@ -62672,7 +62724,7 @@ function initApp() {
         art.sc = round2(nuevoStock - (Number(art.si) || 0));
         modifiedArticles.push(art);
         delete SN_STATE.draftStockById[aid];
-        if (nuevoStock >= 0) {
+        if (!doesSfMatchSnMode(nuevoStock)) {
           SN_STATE.selectedIds.delete(aid);
         }
 
@@ -62687,7 +62739,7 @@ function initApp() {
           stockAnterior,
           diferencia: diff,
           stockNuevo: art.sf,
-          motivo: 'CORRECCIÓN STOCK NEGATIVO',
+          motivo: stockAnterior < 0 ? 'CORRECCIÓN STOCK NEGATIVO' : 'CORRECCIÓN STOCK 0',
           usuario
         });
       }
@@ -62746,6 +62798,7 @@ function initApp() {
 
     updateStockNegativoKpis(allNeg, filtered);
 
+    const modeMeta = getSnStockModeMeta();
     tbody.textContent = '';
     if (filtered.length === 0) {
       const tr = document.createElement('tr');
@@ -62753,8 +62806,8 @@ function initApp() {
       td.colSpan = 8;
       td.className = 'table-loading-cell';
       td.innerHTML = allNeg.length === 0
-        ? '🎉 <strong>¡Excelente! No hay ningún artículo con Stock Negativo en el padrón.</strong>'
-        : 'No se encontraron artículos con stock negativo para los filtros seleccionados.';
+        ? modeMeta.emptyAllHtml
+        : modeMeta.emptyFilteredText;
       tr.appendChild(td);
       tbody.appendChild(tr);
       renderTenByTenPaginationBar({
@@ -62818,9 +62871,11 @@ function initApp() {
           </div>
         </td>
         <td class="num-col">
-          <span class="mini-tag mini-tag--baja" style="font-size:0.95rem; font-weight:800; padding:0.25rem 0.6rem;">
-            ${currentSf.toLocaleString('es-AR')} u.
-          </span>
+          ${
+            currentSf < -0.0001
+              ? `<span class="mini-tag mini-tag--baja" style="font-size:0.95rem; font-weight:800; padding:0.25rem 0.6rem;">${currentSf.toLocaleString('es-AR')} u.</span>`
+              : `<span class="mini-tag" style="font-size:0.95rem; font-weight:800; padding:0.25rem 0.6rem; background:rgba(212,160,23,0.16); color:var(--gold-dark,#b45309); border:1px solid rgba(212,160,23,0.4); border-radius:8px;">0 u.</span>`
+          }
         </td>
         <td class="num-col">
           <div style="display:inline-flex; align-items:center; gap:0.3rem; justify-content:flex-end;">
@@ -62873,6 +62928,14 @@ function initApp() {
 
   // Listeners de filtros y acciones del módulo Stock Negativo
   document.getElementById('sn-search-input')?.addEventListener('input', () => renderStockNegativoTable(1));
+  document.getElementById('sn-filter-stock-mode')?.addEventListener('change', () => {
+    SN_STATE.selectedIds.clear();
+    const { allNeg } = getNegativeStockArticlesList();
+    if (getSnStockMode() === 'negative') {
+      allNeg.forEach((a) => SN_STATE.selectedIds.add(Number(a.id)));
+    }
+    renderStockNegativoTable(1);
+  });
   document.getElementById('sn-filter-rubro')?.addEventListener('change', () => {
     syncSnProviderFilterByRubro();
     renderStockNegativoTable(1);
@@ -62922,14 +62985,15 @@ function initApp() {
 
   document.getElementById('btn-sn-fix-all-zero')?.addEventListener('click', async () => {
     const selectedVisible = SN_STATE.filteredRows.filter((a) => SN_STATE.selectedIds.has(Number(a.id)));
-    const targetList = selectedVisible.length > 0 ? selectedVisible : SN_STATE.filteredRows;
+    const baseList = selectedVisible.length > 0 ? selectedVisible : SN_STATE.filteredRows;
+    const targetList = baseList.filter((a) => round2(Number(a.sf) || 0) < -0.0001);
     if (targetList.length === 0) {
-      showStockNegativoFeedback('⚠️ No hay artículos con stock negativo para corregir.', true);
+      showStockNegativoFeedback('⚠️ No hay artículos con stock negativo para llevar a 0.', true);
       return;
     }
     const scopeText = selectedVisible.length > 0
-      ? `${selectedVisible.length} artículo(s) seleccionado(s)`
-      : `los ${targetList.length} artículo(s) listados`;
+      ? `${targetList.length} artículo(s) seleccionado(s) con stock negativo`
+      : `los ${targetList.length} artículo(s) listados con stock negativo`;
     if (!(await showBrandConfirmDialog(`¿Confirmás llevar a Stock 0 de forma general a ${scopeText}?`))) {
       return;
     }
@@ -63051,7 +63115,8 @@ function initApp() {
     const marMap = new Map((Array.isArray(STATE.marcas) ? STATE.marcas : []).map((m) => [Number(m.id), m.nombre || '']));
     const provMap = new Map((Array.isArray(STATE.proveedores) ? STATE.proveedores : []).map((p) => [Number(p.id), p.nombre || p.razonSocial || '']));
 
-    const header = ['Codigo', 'EAN', 'Articulo', 'Rubro', 'Marca', 'Proveedor', 'Costo Final', 'Precio Publico', 'Stock Actual Negativo'];
+    const modeMeta = getSnStockModeMeta();
+    const header = ['Codigo', 'EAN', 'Articulo', 'Rubro', 'Marca', 'Proveedor', 'Costo Final', 'Precio Publico', 'Stock Actual'];
     const csvLines = [header.join(';')];
     rows.forEach((a) => {
       const ean = Array.isArray(a.bc) && a.bc.length > 0 ? a.bc[0].c : '';
@@ -63069,7 +63134,7 @@ function initApp() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `stock_negativo_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `${modeMeta.csvPrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -63082,27 +63147,31 @@ function initApp() {
       showStockNegativoFeedback('⚠️ No hay artículos en el listado para imprimir.', true);
       return;
     }
+    const modeMeta = getSnStockModeMeta();
+    const brandName = (typeof ACTIVE_BRAND !== 'undefined' && ACTIVE_BRAND && ACTIVE_BRAND.name) ? ACTIVE_BRAND.name : 'MiniSistema ERP';
     const rubMap = new Map((Array.isArray(STATE.rubros) ? STATE.rubros : []).map((r) => [Number(r.id), r.nombre || '']));
     const marMap = new Map((Array.isArray(STATE.marcas) ? STATE.marcas : []).map((m) => [Number(m.id), m.nombre || '']));
     const trs = rows.map((a, idx) => {
       const ean = Array.isArray(a.bc) && a.bc.length > 0 ? a.bc[0].c : '';
+      const sfVal = round2(Number(a.sf) || 0);
+      const sfColor = sfVal < 0 ? '#b91c1c' : '#b45309';
       return `<tr>
         <td style="padding:5px 8px;border:1px solid #ccc;text-align:center;">${idx + 1}</td>
         <td style="padding:5px 8px;border:1px solid #ccc;font-family:monospace;">#${escapeHtml(a.c || '')}<br><small>${escapeHtml(ean)}</small></td>
         <td style="padding:5px 8px;border:1px solid #ccc;"><strong>${escapeHtml(a.n || '')}</strong></td>
         <td style="padding:5px 8px;border:1px solid #ccc;">${escapeHtml(rubMap.get(Number(a.r)) || '')} / ${escapeHtml(marMap.get(Number(a.mk ?? a.m)) || '')}</td>
-        <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;color:#b91c1c;font-weight:bold;">${round2(Number(a.sf) || 0)}</td>
+        <td style="padding:5px 8px;border:1px solid #ccc;text-align:right;color:${sfColor};font-weight:bold;">${sfVal.toLocaleString('es-AR')}</td>
         <td style="padding:5px 8px;border:1px solid #ccc;width:90px;"></td>
       </tr>`;
     }).join('');
 
     const w = window.open('', '_blank', 'width=960,height=720');
     if (!w) return;
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Listado de Stock Negativo</title>
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Listado de ${escapeHtml(modeMeta.titleLabel)}</title>
       <style>body{font-family:Arial,sans-serif;font-size:12px;margin:20px;color:#111}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#f3f4f6;padding:6px 8px;border:1px solid #ccc;text-align:left}</style>
     </head><body>
-      <h2 style="margin:0 0 4px;">📉 Listado General de Stock Negativo (${rows.length} artículos)</h2>
-      <p style="margin:0 0 10px;color:#555;">Fecha: ${todayFormatted()} · Casa Nueva ERP</p>
+      <h2 style="margin:0 0 4px;">📉 Listado General de ${escapeHtml(modeMeta.titleLabel)} (${rows.length.toLocaleString('es-AR')} artículos)</h2>
+      <p style="margin:0 0 10px;color:#555;">Fecha: ${todayFormatted()} · ${escapeHtml(brandName)}</p>
       <table>
         <thead><tr><th>#</th><th>Cód. / EAN</th><th>Artículo</th><th>Rubro / Marca</th><th style="text-align:right;">Stock Actual</th><th>Conteo Físico</th></tr></thead>
         <tbody>${trs}</tbody>
