@@ -57987,14 +57987,34 @@ function initApp() {
     });
   }
 
+  // Evitar que presionar Enter en Total de Factura, Nº Comprobante o cualquier input del Paso 1 relea el PDF y pise los renglones (CRM-0030)
   document.getElementById('fp-upload-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const file = fpFileInput?.files?.[0] || FP_STATE.lastUploadedFile;
-    if (file) {
-      processUploadedInvoiceFile(file);
-    } else {
-      recalculateAllFpRows();
+  });
+  document.getElementById('fp-upload-form')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      if (e.target.id === 'fp-importe-factura') {
+        FP_STATE.manualImporteOverride = true;
+        syncFpImporteFacturaInput(false);
+        e.target.blur();
+      }
     }
+  });
+  document.getElementById('btn-fp-reanalyze')?.addEventListener('click', async () => {
+    const file = fpFileInput?.files?.[0] || FP_STATE.lastUploadedFile;
+    if (!file) {
+      recalculateAllFpRows();
+      return;
+    }
+    if (FP_STATE.rows.length > 0) {
+      const ok = await showBrandConfirmDialog(
+        `¿Re-analizar el archivo "${file.name || 'PDF/JPG'}" con IA?\n\nSe reemplazarán los ${FP_STATE.rows.length} renglón(es) actualmente cargados en la tabla y sus modificaciones pendientes.`,
+        { title: 'Re-analizar Archivo con IA', acceptLabel: 'Re-analizar PDF', cancelLabel: 'Cancelar', focusCancel: true }
+      );
+      if (!ok) return;
+    }
+    processUploadedInvoiceFile(file);
   });
 
   // Botones de simulación rápida IA y agregado manual
@@ -60707,14 +60727,34 @@ function initApp() {
     });
   }
 
+  // Evitar que presionar Enter en Total de Factura, Nº Comprobante o cualquier input del Paso 1 relea el PDF y pise los renglones (CRM-0030)
   document.getElementById('fps-upload-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const file = fpsFileInput?.files?.[0] || FPS_STATE.lastUploadedFile;
-    if (file) {
-      processUploadedSoloStockFile(file);
-    } else {
-      recalculateAllFpsRows();
+  });
+  document.getElementById('fps-upload-form')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      if (e.target.id === 'fps-importe-factura') {
+        FPS_STATE.manualImporteOverride = true;
+        renderFpsInvoiceTableAndAlerts();
+        e.target.blur();
+      }
     }
+  });
+  document.getElementById('btn-fps-reanalyze')?.addEventListener('click', async () => {
+    const file = fpsFileInput?.files?.[0] || FPS_STATE.lastUploadedFile;
+    if (!file) {
+      recalculateAllFpsRows();
+      return;
+    }
+    if (FPS_STATE.rows.length > 0) {
+      const ok = await showBrandConfirmDialog(
+        `¿Re-analizar el archivo "${file.name || 'PDF/JPG'}" con IA?\n\nSe reemplazarán los ${FPS_STATE.rows.length} renglón(es) actualmente cargados en la tabla y sus modificaciones pendientes.`,
+        { title: 'Re-analizar Archivo con IA', acceptLabel: 'Re-analizar PDF', cancelLabel: 'Cancelar', focusCancel: true }
+      );
+      if (!ok) return;
+    }
+    processUploadedSoloStockFile(file);
   });
 
   document.getElementById('btn-fps-demo-stock')?.addEventListener('click', () => {
@@ -84533,6 +84573,137 @@ function initApp() {
     };
   }
 
+  function printPpSupplierProductsList() {
+    const provId = Number(ppState.selectedProvId) || 0;
+    if (provId <= 0) {
+      showPpFeedback('⚠️ Seleccioná primero un proveedor para imprimir su listado.', true);
+      return;
+    }
+    const items = Array.isArray(ppState.supplierFiltered) ? ppState.supplierFiltered : [];
+    if (items.length === 0) {
+      showPpFeedback('⚠️ No hay productos en el listado actual para imprimir.', true);
+      return;
+    }
+    const win = window.open('', '_blank', 'width=1020,height=780');
+    if (!win) {
+      showPpFeedback('⚠️ Habilitá las ventanas emergentes del navegador para imprimir.', true);
+      return;
+    }
+
+    const provObj = (STATE.proveedores || []).find((p) => Number(p.id) === provId) || null;
+    const provNombre = provObj ? String(provObj.nombre || '').trim() : 'PROVEEDOR';
+    const provCuit = provObj && provObj.cuit ? String(provObj.cuit).trim() : '';
+    const brandTitle = String(ACTIVE_BRAND?.fullName || ACTIVE_BRAND?.upperName || 'MINISISTEMA').toUpperCase();
+    const stockSel = document.getElementById('pp-stock-mode');
+    const stockModeLabel = stockSel && stockSel.selectedIndex >= 0
+      ? String(stockSel.options[stockSel.selectedIndex].textContent || '').replace(/⚠️\s*/g, '').trim()
+      : 'Todos los asignados';
+    const rubroSel = document.getElementById('pp-filter-rubro');
+    const rubroLabel = rubroSel && rubroSel.value && rubroSel.selectedIndex >= 0
+      ? String(rubroSel.options[rubroSel.selectedIndex].textContent || '').trim()
+      : 'Todos los rubros';
+    const qVal = String(document.getElementById('pp-filter-q')?.value || '').trim();
+    const nowDate = new Date();
+    const fechaHoraTxt = `${todayFormatted()} ${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
+    const bajoMinCount = items.filter((a) => isArticleBelowStockMinimo(a)).length;
+
+    const rowsHtml = items.map((art, idx) => {
+      const sf = round2(Number(art.sf ?? 0));
+      const sm = getArticleStockMinimo(art);
+      const isLow = sf < sm;
+      const faltante = isLow ? Math.max(1, round2(sm - sf)) : 0;
+      const codProv = getArtSupplierCode(art, provId);
+      const marcaNom = STATE.marcasMap?.get(Number(art.mk))?.nombre || '';
+      const rubroNom = STATE.rubrosMap?.get(Number(art.r))?.nombre || '';
+      const subTxt = [marcaNom, rubroNom].filter(Boolean).join(' · ');
+      const codHtml = `<div style="font-weight:700; font-family:monospace;">#${escapeHtmlPp(art.c || '')}</div>` +
+        (codProv ? `<div style="font-size:10px; color:#4b5563;">Prov: ${escapeHtmlPp(codProv)}</div>` : '');
+      const sfTxt = sf.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      const smTxt = sm.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      const faltTxt = faltante > 0
+        ? faltante.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+        : '—';
+      return `<tr>
+        <td style="text-align:center; color:#6b7280;">${idx + 1}</td>
+        <td>${codHtml}</td>
+        <td>
+          <div style="font-weight:700;">${escapeHtmlPp(art.n || '')}</div>
+          ${subTxt ? `<div style="font-size:10px; color:#6b7280;">${escapeHtmlPp(subTxt)}</div>` : ''}
+        </td>
+        <td style="text-align:right; font-weight:${isLow ? '800' : '600'}; color:${isLow ? '#b91c1c' : '#111827'};">${sfTxt}</td>
+        <td style="text-align:right;">${smTxt}</td>
+        <td style="text-align:right; font-weight:${faltante > 0 ? '800' : '400'}; color:${faltante > 0 ? '#92400e' : '#6b7280'};">${faltTxt}</td>
+        <td class="write-cell"></td>
+        <td class="write-cell"></td>
+      </tr>`;
+    }).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <title>Verificación por Góndola - ${escapeHtmlPp(provNombre)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111827; margin: 18px; font-size: 11.5px; }
+    .head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #d4a41e; padding-bottom:10px; margin-bottom:12px; gap:12px; }
+    .brand h1 { margin:0; font-size:17px; letter-spacing:0.03em; }
+    .brand p { margin:3px 0 0; color:#4b5563; font-size:12px; font-weight:700; }
+    .meta { text-align:right; font-size:11px; color:#374151; line-height:1.45; }
+    .info-bar { background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; font-size:11px; }
+    table { width:100%; border-collapse:collapse; }
+    thead { display:table-header-group; }
+    tr { page-break-inside:avoid; }
+    th, td { border:1px solid #d1d5db; padding:5px 7px; vertical-align:middle; }
+    th { background:#f3f4f6; text-transform:uppercase; font-size:10px; letter-spacing:0.03em; text-align:left; }
+    .write-cell { min-width:64px; background:#ffffff; }
+    .foot { margin-top:10px; display:flex; justify-content:space-between; font-size:11px; color:#4b5563; }
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print { body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      <h1>${escapeHtmlPp(brandTitle)}</h1>
+      <p>Listado de Verificación por Góndola</p>
+    </div>
+    <div class="meta">
+      <div>Fecha: <strong>${escapeHtmlPp(fechaHoraTxt)}</strong></div>
+      <div>Productos: <strong>${items.length.toLocaleString('es-AR')}</strong> · Bajo mín.: <strong>${bajoMinCount.toLocaleString('es-AR')}</strong></div>
+    </div>
+  </div>
+  <div class="info-bar">
+    <div><strong>PROVEEDOR:</strong> ${escapeHtmlPp(provNombre)}${provCuit ? ` (CUIT: ${escapeHtmlPp(provCuit)})` : ''}</div>
+    <div><strong>Stock:</strong> ${escapeHtmlPp(stockModeLabel)} · <strong>Rubro:</strong> ${escapeHtmlPp(rubroLabel)}${qVal ? ` · <strong>Búsqueda:</strong> ${escapeHtmlPp(qVal)}` : ''}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:30px; text-align:center;">#</th>
+        <th style="width:92px;">Cód. / Prov.</th>
+        <th>Producto / Marca / Rubro</th>
+        <th style="width:62px; text-align:right;">Stock</th>
+        <th style="width:52px; text-align:right;">Mín.</th>
+        <th style="width:54px; text-align:right;">Falt.</th>
+        <th style="width:74px; text-align:center;">Góndola</th>
+        <th style="width:68px; text-align:center;">Pedir</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="foot">
+    <span>Controlado por: ______________________________</span>
+    <span>Total: ${items.length.toLocaleString('es-AR')} producto(s)</span>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
   function printSupplierOrderDocument(orderObj, includeCosts = false) {
     if (!orderObj || !Array.isArray(orderObj.items) || orderObj.items.length === 0) {
       showPpFeedback('⚠️ Agregá al menos un producto antes de imprimir la Nota de Pedido.', true);
@@ -85170,6 +85341,10 @@ function initApp() {
       document.getElementById('pp-stock-mode')?.addEventListener('change', () => applyPpSupplierFilters(1));
       document.getElementById('pp-filter-rubro')?.addEventListener('change', () => applyPpSupplierFilters(1));
       document.getElementById('pp-filter-q')?.addEventListener('input', () => applyPpSupplierFilters(1));
+
+      document.getElementById('btn-pp-print-supplier-list')?.addEventListener('click', () => {
+        printPpSupplierProductsList();
+      });
 
       document.getElementById('btn-pp-toggle-low-only')?.addEventListener('click', () => {
         const selMode = document.getElementById('pp-stock-mode');
