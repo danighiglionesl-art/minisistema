@@ -2079,12 +2079,12 @@
         return `
           <div class="cart-item-row">
             <div class="cart-item-info">
-              <strong>${escapeHtml(item.no)}</strong>
-              <small>Cód. #${escapeHtml(item.co)} · Unitario: ${formatArs(unitPrice)}</small>
+              <strong class="cart-item-title">${escapeHtml(item.no)}</strong>
+              <small class="cart-item-meta">Cód. #${escapeHtml(item.co)} · Unit. ${formatArs(unitPrice)}</small>
             </div>
-            <input type="number" class="qty-stepper" style="border:1px solid var(--surface-border); border-radius:6px; width:64px;" min="1" max="999" value="${item.qty}" data-cart-qty-id="${item.id}" />
-            <strong style="font-family: var(--font-mono); min-width: 105px; text-align:right;">${formatArs(subtotal)}</strong>
-            <button type="button" class="btn-ghost-danger" data-cart-remove-id="${item.id}" title="Quitar">✕</button>
+            <input type="number" class="qty-stepper cart-item-qty" min="1" max="999" value="${item.qty}" data-cart-qty-id="${item.id}" aria-label="Cantidad" />
+            <strong class="cart-item-price">${formatArs(subtotal)}</strong>
+            <button type="button" class="btn-ghost-danger cart-item-remove" data-cart-remove-id="${item.id}" title="Quitar" aria-label="Quitar producto">✕</button>
           </div>
         `;
       })
@@ -4719,7 +4719,7 @@
               clienteCodigo: state.client.codigo || state.client.co || '',
               clNo: state.client.nombre || state.client.no,
               clienteTel: state.client.celular || state.client.telefono || '',
-              clienteEmail: state.client.email || state.client.em || '',
+              clienteEmail: String(state.client.email || state.client.em || '').trim().toLowerCase(),
               lp: getClientListaLabel(),
               modalidadEntrega,
               direccionEntrega: modalidadEntrega === 'ENVIO_DOMICILIO' ? direccionEntrega : '',

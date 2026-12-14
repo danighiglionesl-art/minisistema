@@ -244,12 +244,9 @@ async function createMpCheckoutPreferenceForWebOrder(
   if (isHttpsOrigin) {
     prefBody.notification_url = `${cleanOrigin}/api/mercadopago/webhook?tenant=${encodeURIComponent(tenant.slug)}&source=web_order&orderId=${encodeURIComponent(String(order.id))}`;
   }
-  if (order?.clienteEmail && String(order.clienteEmail).includes("@")) {
-    prefBody.payer = {
-      name: String(order.clNo || order.clienteNombre || "").trim(),
-      email: String(order.clienteEmail).trim().toLowerCase(),
-    };
-  }
+  // No pre-fijar payer.email en Checkout Pro: si coincide con el titular/colaborador del comercio
+  // o difiere del mail logueado en la app de Mercado Pago del comprador, MP oculta/bloquea
+  // la opción de pagar con cuenta Mercado Pago. La conciliación usa external_reference y metadata.
 
   try {
     const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
