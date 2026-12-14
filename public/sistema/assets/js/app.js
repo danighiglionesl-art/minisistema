@@ -84704,6 +84704,263 @@ function initApp() {
     win.document.close();
   }
 
+  function buildSupplierOrderDocumentParts(orderObj, includeCosts = false) {
+    const brandDisplay = String(
+      ACTIVE_BRAND?.upperName || ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'
+    ).trim();
+    const accentColor = ACTIVE_BRAND?.isMiniSistema
+      ? '#56D7A1'
+      : String(ACTIVE_BRAND?.accentHex || '#d4a41e');
+    const primaryColor = ACTIVE_BRAND?.isMiniSistema
+      ? '#112D3A'
+      : String(ACTIVE_BRAND?.themeColor || '#1f2937');
+    const numColor = ACTIVE_BRAND?.isMiniSistema ? '#112D3A' : '#92660a';
+    const obsBg = ACTIVE_BRAND?.isMiniSistema ? '#f0fdf4' : '#fffbeb';
+    const logoUrl = String(
+      ACTIVE_BRAND?.assets?.logo1x1 ||
+        ACTIVE_BRAND?.assets?.logoHorizontal ||
+        '/sistema/assets/img/casanueva/logo-full.png'
+    );
+
+    const fmtQty = (val) => {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return escapeHtmlPp(val ?? '0');
+      return n.toLocaleString('es-AR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      });
+    };
+
+    const totalUnitsCalc =
+      Number(orderObj.totalUnidades) ||
+      orderObj.items.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
+
+    const rowsHtml = orderObj.items
+      .map((it, i) => {
+        const codCell = [
+          it.codProveedor ? `<strong>${escapeHtmlPp(it.codProveedor)}</strong>` : '',
+          it.codigo ? `#${escapeHtmlPp(it.codigo)}` : '',
+          it.ean ? `EAN: ${escapeHtmlPp(it.ean)}` : ''
+        ]
+          .filter(Boolean)
+          .join('<br>');
+        const costCols = includeCosts
+          ? `<td style="text-align:right; white-space:nowrap;">$ ${formatArs(it.costoUnitario || 0)}</td>
+             <td style="text-align:right; font-weight:700; white-space:nowrap;">$ ${formatArs(
+               (Number(it.cantidad) || 0) * (Number(it.costoUnitario) || 0)
+             )}</td>`
+          : '';
+        return `<tr>
+          <td style="text-align:center; color:#4b5563;">${(i + 1).toLocaleString('es-AR')}</td>
+          <td style="font-size:11px;">${codCell || '—'}</td>
+          <td><strong>${escapeHtmlPp(it.descripcion)}</strong>${
+            it.marca ? ` <span style="color:#4b5563;">(${escapeHtmlPp(it.marca)})</span>` : ''
+          }${
+            it.nota
+              ? `<div style="font-size:11px; color:#374151; margin-top:2px;">Nota: ${escapeHtmlPp(it.nota)}</div>`
+              : ''
+          }</td>
+          <td style="text-align:center; font-size:13.5px; font-weight:800;">${fmtQty(it.cantidad)}</td>
+          ${costCols}
+        </tr>`;
+      })
+      .join('');
+
+    const rawNum =
+      String(orderObj.numero && orderObj.numero !== 'BORRADOR' ? orderObj.numero : 'PEDIDO')
+        .replace(/[^A-Za-z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'PEDIDO';
+    const rawProv =
+      String(orderObj.proveedorNombre || 'PROVEEDOR')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Za-z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 36) || 'PROVEEDOR';
+    const fileName = `Nota_Pedido_${rawNum}_${rawProv}.pdf`;
+    const titleText = `Nota de Pedido ${orderObj.numero || ''} - ${orderObj.proveedorNombre || ''}`.trim();
+
+    const stylesCss = `
+      .pp-doc-sheet, .pp-doc-sheet * { box-sizing: border-box; }
+      .pp-doc-sheet {
+        font-family: 'Trebuchet MS', Tahoma, Verdana, sans-serif;
+        color: #111827;
+        background: #ffffff;
+        padding: 24px 28px;
+        font-size: 12.2px;
+        line-height: 1.4;
+      }
+      .pp-doc-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2.5px solid ${accentColor};
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+        gap: 16px;
+      }
+      .pp-doc-brand-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .pp-doc-logo {
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+        border-radius: 10px;
+        background: ${primaryColor};
+        padding: 4px;
+      }
+      .pp-doc-brand h1 {
+        margin: 0;
+        font-size: 18.5px;
+        letter-spacing: 0.02em;
+        color: #111827;
+      }
+      .pp-doc-brand p {
+        margin: 3px 0 0;
+        color: #4b5563;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .pp-doc-meta {
+        text-align: right;
+        font-size: 11.8px;
+      }
+      .pp-doc-meta .pp-doc-num {
+        font-size: 17.5px;
+        font-weight: 800;
+        color: ${numColor};
+        margin-bottom: 2px;
+      }
+      .pp-doc-prov-box {
+        background: #f9fafb;
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+      }
+      .pp-doc-table-wrap {
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 12px;
+      }
+      .pp-doc-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .pp-doc-table thead {
+        display: table-header-group;
+      }
+      .pp-doc-table tr {
+        page-break-inside: avoid;
+      }
+      .pp-doc-table th, .pp-doc-table td {
+        border-bottom: 1px solid #e5e7eb;
+        border-right: 1px solid #e5e7eb;
+        padding: 7px 9px;
+        vertical-align: top;
+      }
+      .pp-doc-table th:last-child, .pp-doc-table td:last-child {
+        border-right: none;
+      }
+      .pp-doc-table tbody tr:last-child td {
+        border-bottom: none;
+      }
+      .pp-doc-table th {
+        background: #f3f4f6;
+        text-transform: uppercase;
+        font-size: 10.8px;
+        letter-spacing: 0.03em;
+        text-align: left;
+        color: #1f2937;
+      }
+      .pp-doc-totals {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 18px;
+        font-size: 13px;
+        font-weight: 700;
+        background: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 9px 14px;
+      }
+      .pp-doc-obs {
+        margin-top: 12px;
+        padding: 9px 13px;
+        border-left: 3.5px solid ${accentColor};
+        border-radius: 8px;
+        background: ${obsBg};
+        font-size: 11.8px;
+      }
+    `;
+
+    const sheetHtml = `
+      <div class="pp-doc-sheet">
+        <div class="pp-doc-head">
+          <div class="pp-doc-brand-wrap">
+            <img class="pp-doc-logo" src="${escapeHtmlPp(logoUrl)}" alt="${escapeHtmlPp(brandDisplay)}" onerror="this.style.display='none'" />
+            <div class="pp-doc-brand">
+              <h1>${escapeHtmlPp(brandDisplay)}</h1>
+              <p>Nota de Pedido a Proveedor</p>
+            </div>
+          </div>
+          <div class="pp-doc-meta">
+            <div class="pp-doc-num">${escapeHtmlPp(
+              orderObj.numero && orderObj.numero !== 'BORRADOR' ? orderObj.numero : 'NOTA DE PEDIDO'
+            )}</div>
+            <div>Fecha: <strong>${escapeHtmlPp(orderObj.fecha || todayFormatted())}</strong></div>
+            <div>Estado: <strong>${escapeHtmlPp(orderObj.estado || 'PENDIENTE')}</strong></div>
+          </div>
+        </div>
+        <div class="pp-doc-prov-box">
+          <div><strong>PROVEEDOR:</strong> ${escapeHtmlPp(orderObj.proveedorNombre || '—')}${
+            orderObj.proveedorCuit ? ` (CUIT: ${escapeHtmlPp(orderObj.proveedorCuit)})` : ''
+          }</div>
+          <div><strong>Operador:</strong> ${escapeHtmlPp(orderObj.operador || '')}</div>
+        </div>
+        <div class="pp-doc-table-wrap">
+          <table class="pp-doc-table">
+            <thead>
+              <tr>
+                <th style="width:36px; text-align:center;">#</th>
+                <th style="width:136px;">Cód. Prov. / Interno</th>
+                <th>Descripción del Producto</th>
+                <th style="width:82px; text-align:center;">Cantidad</th>
+                ${
+                  includeCosts
+                    ? '<th style="width:102px; text-align:right;">Costo Unit.</th><th style="width:112px; text-align:right;">Subtotal Est.</th>'
+                    : ''
+                }
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div class="pp-doc-totals">
+          <span>Ítems: ${orderObj.items.length.toLocaleString('es-AR')}</span>
+          <span>Unidades: ${fmtQty(totalUnitsCalc)}</span>
+          ${includeCosts ? `<span>Total Estimado: $ ${formatArs(orderObj.totalCostoEstimado || 0)}</span>` : ''}
+        </div>
+        ${
+          orderObj.observaciones
+            ? `<div class="pp-doc-obs"><strong>Observaciones:</strong> ${escapeHtmlPp(orderObj.observaciones)}</div>`
+            : ''
+        }
+      </div>
+    `;
+
+    return { stylesCss, sheetHtml, titleText, fileName, brandDisplay };
+  }
+
   function printSupplierOrderDocument(orderObj, includeCosts = false) {
     if (!orderObj || !Array.isArray(orderObj.items) || orderObj.items.length === 0) {
       showPpFeedback('⚠️ Agregá al menos un producto antes de imprimir la Nota de Pedido.', true);
@@ -84714,80 +84971,21 @@ function initApp() {
       showPpFeedback('⚠️ Habilitá las ventanas emergentes del navegador para imprimir.', true);
       return;
     }
-    const rowsHtml = orderObj.items.map((it, i) => {
-      const codCell = [
-        it.codProveedor ? `<strong>${escapeHtmlPp(it.codProveedor)}</strong>` : '',
-        it.codigo ? `#${escapeHtmlPp(it.codigo)}` : '',
-        it.ean ? `EAN: ${escapeHtmlPp(it.ean)}` : ''
-      ].filter(Boolean).join('<br>');
-      const costCols = includeCosts
-        ? `<td style="text-align:right;">$ ${formatArs(it.costoUnitario || 0)}</td>
-           <td style="text-align:right; font-weight:700;">$ ${formatArs((Number(it.cantidad) || 0) * (Number(it.costoUnitario) || 0))}</td>`
-        : '';
-      return `<tr>
-        <td style="text-align:center;">${i + 1}</td>
-        <td style="font-size:11px;">${codCell || '—'}</td>
-        <td><strong>${escapeHtmlPp(it.descripcion)}</strong>${it.marca ? ` <span style="color:#555;">(${escapeHtmlPp(it.marca)})</span>` : ''}${it.nota ? `<div style="font-size:11px;color:#444;">Nota: ${escapeHtmlPp(it.nota)}</div>` : ''}</td>
-        <td style="text-align:center; font-size:14px; font-weight:800;">${escapeHtmlPp(it.cantidad)}</td>
-        ${costCols}
-      </tr>`;
-    }).join('');
-
+    const { stylesCss, sheetHtml, titleText } = buildSupplierOrderDocumentParts(orderObj, includeCosts);
     const html = `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8">
-  <title>Nota de Pedido ${escapeHtmlPp(orderObj.numero || '')} - ${escapeHtmlPp(orderObj.proveedorNombre)}</title>
+  <title>${escapeHtmlPp(titleText)}</title>
   <style>
-    body { font-family: Arial, Helvetica, sans-serif; color: #111827; margin: 24px; font-size: 12.5px; }
-    .head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2px solid #d4a41e; padding-bottom: 12px; margin-bottom: 16px; }
-    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.03em; }
-    .brand p { margin: 3px 0 0; color: #4b5563; font-size: 12px; }
-    .meta { text-align:right; }
-    .meta .num { font-size: 18px; font-weight: 800; color: #92660a; }
-    .prov-box { background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-    table { width:100%; border-collapse:collapse; margin-bottom:14px; }
-    th, td { border:1px solid #d1d5db; padding:7px 9px; vertical-align:top; }
-    th { background:#f3f4f6; text-transform:uppercase; font-size:11px; letter-spacing:0.04em; text-align:left; }
-    .totals { display:flex; justify-content:flex-end; gap:20px; font-size:13.5px; font-weight:700; margin-top:8px; }
-    .obs { margin-top:12px; padding:9px 12px; border-left:3px solid #d4a41e; background:#fffbeb; }
-    @media print { body { margin: 10mm; } }
+    body { margin: 0; background: #ffffff; }
+    ${stylesCss}
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print { .pp-doc-sheet { padding: 0; } }
   </style>
 </head>
 <body>
-  <div class="head">
-    <div class="brand">
-      <h1>CASA NUEVA SUPERMERCADO</h1>
-      <p>Orden / Nota de Pedido a Proveedor</p>
-    </div>
-    <div class="meta">
-      <div class="num">${escapeHtmlPp(orderObj.numero || 'NOTA DE PEDIDO')}</div>
-      <div>Fecha: <strong>${escapeHtmlPp(orderObj.fecha || todayFormatted())}</strong></div>
-      <div>Estado: <strong>${escapeHtmlPp(orderObj.estado || 'PENDIENTE')}</strong></div>
-    </div>
-  </div>
-  <div class="prov-box">
-    <div><strong>PROVEEDOR:</strong> ${escapeHtmlPp(orderObj.proveedorNombre || '—')} ${orderObj.proveedorCuit ? `(CUIT: ${escapeHtmlPp(orderObj.proveedorCuit)})` : ''}</div>
-    <div><strong>Operador:</strong> ${escapeHtmlPp(orderObj.operador || '')}</div>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:36px; text-align:center;">#</th>
-        <th style="width:140px;">Cód. Prov. / Interno</th>
-        <th>Descripción del Producto</th>
-        <th style="width:85px; text-align:center;">Cantidad</th>
-        ${includeCosts ? '<th style="width:105px; text-align:right;">Costo Unit.</th><th style="width:115px; text-align:right;">Subtotal Est.</th>' : ''}
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="totals">
-    <span>Total Renglones: ${orderObj.items.length}</span>
-    <span>Total Unidades: ${escapeHtmlPp(orderObj.totalUnidades)}</span>
-    ${includeCosts ? `<span>Total Estimado: $ ${formatArs(orderObj.totalCostoEstimado || 0)}</span>` : ''}
-  </div>
-  ${orderObj.observaciones ? `<div class="obs"><strong>Observaciones:</strong> ${escapeHtmlPp(orderObj.observaciones)}</div>` : ''}
+  ${sheetHtml}
   <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
 </body>
 </html>`;
@@ -84796,35 +84994,328 @@ function initApp() {
     win.document.close();
   }
 
-  function sendSupplierOrderViaWhatsapp(orderObj) {
+  async function generateSupplierOrderPdfBlob(orderObj, includeCosts = false) {
+    const ready = await ensureHtml2PdfLibrary();
+    if (!ready) {
+      throw new Error('No se pudo inicializar el motor PDF.');
+    }
+    const { stylesCss, sheetHtml, fileName } = buildSupplierOrderDocumentParts(orderObj, includeCosts);
+    const targetWidthPx = 794;
+    const tempContainer = document.createElement('div');
+    tempContainer.style.position = 'fixed';
+    tempContainer.style.left = '0px';
+    tempContainer.style.top = '0px';
+    tempContainer.style.width = `${targetWidthPx}px`;
+    tempContainer.style.minWidth = `${targetWidthPx}px`;
+    tempContainer.style.maxWidth = `${targetWidthPx}px`;
+    tempContainer.style.margin = '0';
+    tempContainer.style.padding = '0';
+    tempContainer.style.background = '#ffffff';
+    tempContainer.style.opacity = '0';
+    tempContainer.style.pointerEvents = 'none';
+    tempContainer.style.zIndex = '-9999';
+    tempContainer.innerHTML = `<style>${stylesCss}</style>${sheetHtml}`;
+
+    let pdfWorker = null;
+    try {
+      document.body.appendChild(tempContainer);
+      const imgs = Array.from(tempContainer.querySelectorAll('img'));
+      if (imgs.length > 0) {
+        await Promise.race([
+          Promise.all(
+            imgs.map((img) => {
+              const src = img.getAttribute('src') || '';
+              if (/^https?:\/\//i.test(src)) img.crossOrigin = 'anonymous';
+              if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+              return new Promise((resolve) => {
+                img.addEventListener('load', resolve, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+              });
+            })
+          ),
+          new Promise((resolve) => setTimeout(resolve, 1200))
+        ]);
+      }
+
+      const sheetEl = tempContainer.querySelector('.pp-doc-sheet') || tempContainer;
+      const measuredRect = sheetEl.getBoundingClientRect();
+      const adaptiveScale = measuredRect.height > 2200 ? 1.3 : 1.65;
+      const adaptiveQuality = measuredRect.height > 2200 ? 0.91 : 0.95;
+
+      const ignoreNonPdfElements = (el) => {
+        if (!el || el.parentElement !== document.body) return false;
+        const overlay = pdfWorker?.prop?.overlay || null;
+        if (el === tempContainer || el === overlay || el === sheetEl) return false;
+        if (overlay && (overlay.contains(el) || el.contains(overlay))) return false;
+        if (tempContainer && (tempContainer.contains(el) || el.contains(tempContainer))) return false;
+        return true;
+      };
+
+      const fixClonedPdfLayout = (clonedDoc) => {
+        try {
+          if (clonedDoc.head) {
+            const st = clonedDoc.createElement('style');
+            st.textContent = stylesCss;
+            clonedDoc.head.appendChild(st);
+          }
+          clonedDoc.querySelectorAll('.html2pdf__overlay, .html2pdf__container').forEach((el) => {
+            el.style.left = '0px';
+            el.style.top = '0px';
+            el.style.right = 'auto';
+            el.style.margin = '0';
+            el.style.width = `${targetWidthPx}px`;
+          });
+        } catch (_e) {}
+      };
+
+      const opt = {
+        margin: [6, 0, 6, 0],
+        filename: fileName,
+        image: { type: 'jpeg', quality: adaptiveQuality },
+        html2canvas: {
+          scale: adaptiveScale,
+          logging: false,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: '#ffffff',
+          x: 0,
+          y: 0,
+          scrollX: 0,
+          scrollY: 0,
+          width: targetWidthPx,
+          windowWidth: targetWidthPx,
+          ignoreElements: ignoreNonPdfElements,
+          onclone: fixClonedPdfLayout
+        },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: {
+          mode: ['css', 'legacy'],
+          avoid: ['tr', '.pp-doc-totals', '.pp-doc-obs']
+        }
+      };
+
+      pdfWorker = window.html2pdf().set(opt).from(sheetEl);
+      await pdfWorker.toContainer();
+      if (pdfWorker.prop?.overlay) {
+        pdfWorker.prop.overlay.style.left = '0px';
+        pdfWorker.prop.overlay.style.top = '0px';
+        pdfWorker.prop.overlay.style.right = 'auto';
+        pdfWorker.prop.overlay.style.width = `${targetWidthPx}px`;
+      }
+      if (pdfWorker.prop?.container) {
+        pdfWorker.prop.container.style.position = 'relative';
+        pdfWorker.prop.container.style.left = '0px';
+        pdfWorker.prop.container.style.top = '0px';
+        pdfWorker.prop.container.style.right = 'auto';
+        pdfWorker.prop.container.style.margin = '0';
+        pdfWorker.prop.container.style.width = `${targetWidthPx}px`;
+      }
+      const blob = await pdfWorker.outputPdf('blob');
+      return { blob, fileName };
+    } finally {
+      if (pdfWorker?.prop?.overlay?.parentNode) {
+        pdfWorker.prop.overlay.parentNode.removeChild(pdfWorker.prop.overlay);
+      }
+      if (tempContainer.parentNode) {
+        tempContainer.parentNode.removeChild(tempContainer);
+      }
+    }
+  }
+
+  function convertBlobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Error leyendo archivo PDF.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function triggerLocalPdfDownload(blob, fileName) {
+    try {
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    } catch (_e) {}
+  }
+
+  function resolveOrderSupplierWhatsappDigits(orderObj) {
+    let raw = String(orderObj?.proveedorWhatsapp || '').trim();
+    const ordProvId = Number(orderObj?.proveedorId) || 0;
+    if (!raw && ordProvId > 0) {
+      if (ordProvId === Number(ppState.selectedProvId)) {
+        raw = String(document.getElementById('pp-proveedor-whatsapp')?.value || '').trim();
+      }
+      if (!raw) {
+        const provObj = getCombinedProveedoresList().find((p) => Number(p.id) === ordProvId) || null;
+        if (provObj) {
+          raw = String(
+            provObj.whatsapp || provObj.celular || provObj.telefono || resolveSupplierWhatsapp(provObj) || ''
+          ).trim();
+        }
+      }
+    } else if (!raw) {
+      raw = String(document.getElementById('pp-proveedor-whatsapp')?.value || '').trim();
+    }
+    if (!raw) return '';
+    if (typeof normalizePhoneForWa === 'function') {
+      return String(normalizePhoneForWa(raw) || '').replace(/\D+/g, '');
+    }
+    let digits = raw.replace(/\D+/g, '');
+    if (digits.length === 10 && !digits.startsWith('54')) {
+      digits = '549' + digits;
+    }
+    return digits;
+  }
+
+  async function sendSupplierOrderViaWhatsapp(orderObj, triggerBtn = null) {
     if (!orderObj || !Array.isArray(orderObj.items) || orderObj.items.length === 0) {
       showPpFeedback('⚠️ Agregá al menos un producto al pedido antes de enviarlo por WhatsApp.', true);
       return;
     }
-    let phoneRaw = String(orderObj.proveedorWhatsapp || document.getElementById('pp-proveedor-whatsapp')?.value || '').replace(/\D+/g, '');
-    if (phoneRaw && phoneRaw.length === 10 && !phoneRaw.startsWith('54')) {
-      phoneRaw = '549' + phoneRaw;
+    if (triggerBtn && triggerBtn.disabled) return;
+
+    const includeCosts = Boolean(document.getElementById('pp-print-with-costs')?.checked);
+    const brandDisplay = String(
+      ACTIVE_BRAND?.upperName || ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'
+    ).trim();
+    const isMobileShareCapable =
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function';
+
+    const prevText = triggerBtn ? triggerBtn.textContent : '';
+    const isCompactIconBtn = Boolean(triggerBtn && prevText && prevText.trim().length <= 3);
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = isCompactIconBtn ? '⏳' : '⏳ Generando PDF...';
     }
-    const lines = [
-      `Hola *${orderObj.proveedorNombre}*, te compartimos el pedido *${orderObj.numero && orderObj.numero !== 'BORRADOR' ? orderObj.numero : ''}* de *CASA NUEVA SUPERMERCADO* (${orderObj.fecha || todayFormatted()}):`,
-      ''
-    ];
-    orderObj.items.forEach((it) => {
-      const cod = it.codProveedor ? `[Cód: ${it.codProveedor}] ` : (it.ean ? `[EAN: ${it.ean}] ` : '');
-      const notaTxt = it.nota ? ` _(${it.nota})_` : '';
-      lines.push(`• *${it.cantidad} u.* - ${cod}${it.descripcion}${notaTxt}`);
-    });
-    if (orderObj.observaciones) {
-      lines.push('');
-      lines.push(`📌 *Obs:* ${orderObj.observaciones}`);
+
+    let waWin = null;
+    if (!isMobileShareCapable) {
+      waWin = window.open('', '_blank');
+      try {
+        if (waWin) {
+          waWin.opener = null;
+          const accent = ACTIVE_BRAND?.isMiniSistema ? '#56D7A1' : String(ACTIVE_BRAND?.accentHex || '#d4a41e');
+          const primary = ACTIVE_BRAND?.isMiniSistema ? '#112D3A' : '#1f2937';
+          waWin.document.open();
+          waWin.document.write(
+            `<!DOCTYPE html><html lang="es-AR"><head><meta charset="UTF-8"><title>Generando PDF...</title></head>` +
+              `<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f6;font-family:'Trebuchet MS',Tahoma,sans-serif;color:#111827;">` +
+              `<div style="background:#ffffff;border:1.5px solid ${accent};border-radius:14px;padding:26px 32px;max-width:420px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,0.08);">` +
+              `<div style="display:inline-block;background:${primary};color:#ffffff;font-weight:800;font-size:12px;padding:5px 12px;border-radius:8px;letter-spacing:0.04em;margin-bottom:12px;">${escapeHtmlPp(brandDisplay)}</div>` +
+              `<h2 style="margin:0 0 6px;font-size:17px;">Generando PDF de Nota de Pedido...</h2>` +
+              `<p style="margin:0;font-size:13px;color:#4b5563;">Preparando documento PDF para WhatsApp.</p>` +
+              `</div></body></html>`
+          );
+          waWin.document.close();
+        }
+      } catch (_e) {}
     }
-    lines.push('');
-    lines.push('¡Muchas gracias!');
-    const textEncoded = encodeURIComponent(lines.join('\n'));
-    const waUrl = phoneRaw
-      ? `https://wa.me/${phoneRaw}?text=${textEncoded}`
-      : `https://wa.me/?text=${textEncoded}`;
-    window.open(waUrl, '_blank', 'noopener');
+
+    try {
+      let effectiveOrder = { ...orderObj };
+      if (!effectiveOrder.id || !effectiveOrder.numero || effectiveOrder.numero === 'BORRADOR') {
+        try {
+          const saveRes = await fetch('api/pedidos_proveedores.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save_pedido', pedido: effectiveOrder })
+          });
+          const saveJson = await saveRes.json().catch(() => null);
+          if (saveJson && saveJson.ok && saveJson.pedido) {
+            effectiveOrder = saveJson.pedido;
+            ppState.editingOrderId = saveJson.pedido.id;
+            ppState.editingOrderNumero = saveJson.pedido.numero;
+            if (Array.isArray(saveJson.items)) {
+              ppState.historyItems = saveJson.items;
+            }
+            renderPpHistoryTable();
+            updatePpKpis();
+          }
+        } catch (_saveErr) {}
+      }
+
+      const { blob, fileName } = await generateSupplierOrderPdfBlob(effectiveOrder, includeCosts);
+      const phoneRaw = resolveOrderSupplierWhatsappDigits(effectiveOrder);
+      const numLabel =
+        effectiveOrder.numero && effectiveOrder.numero !== 'BORRADOR'
+          ? ` *${effectiveOrder.numero}*`
+          : '';
+
+      if (isMobileShareCapable) {
+        try {
+          const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
+          if (navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({
+              files: [pdfFile],
+              title: fileName,
+              text: `Nota de Pedido ${effectiveOrder.numero && effectiveOrder.numero !== 'BORRADOR' ? effectiveOrder.numero : ''} - ${brandDisplay}`.trim()
+            });
+            showPpFeedback(`✅ PDF ${fileName} listo para enviar por WhatsApp.`);
+            return;
+          }
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === 'AbortError') {
+            return;
+          }
+        }
+      }
+
+      const pdfDataUrl = await convertBlobToDataUrl(blob);
+      const uploadRes = await fetch('api/pedidos_proveedores.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'upload_pedido_pdf',
+          orderId: effectiveOrder.id || '',
+          numero: effectiveOrder.numero || 'PEDIDO',
+          proveedorNombre: effectiveOrder.proveedorNombre || 'PROVEEDOR',
+          pdfBase64: pdfDataUrl
+        })
+      });
+      const uploadJson = await uploadRes.json().catch(() => null);
+      if (!uploadRes.ok || !uploadJson || !uploadJson.ok || !uploadJson.pdfPath) {
+        throw new Error(uploadJson?.message || 'No se pudo publicar el PDF del pedido.');
+      }
+
+      const fullPdfUrl = `${window.location.origin}${uploadJson.pdfPath}`;
+      triggerLocalPdfDownload(blob, uploadJson.fileName || fileName);
+
+      const waLines = [
+        `Hola *${effectiveOrder.proveedorNombre || 'Proveedor'}*, adjuntamos en PDF la Nota de Pedido${numLabel} de *${brandDisplay}* (${effectiveOrder.fecha || todayFormatted()}):`,
+        fullPdfUrl
+      ];
+      const textEncoded = encodeURIComponent(waLines.join('\n'));
+      const waUrl = phoneRaw
+        ? `https://wa.me/${phoneRaw}?text=${textEncoded}`
+        : `https://wa.me/?text=${textEncoded}`;
+
+      if (waWin && !waWin.closed) {
+        waWin.location.replace(waUrl);
+      } else {
+        window.open(waUrl, '_blank', 'noopener');
+      }
+      showPpFeedback(`✅ PDF del pedido ${effectiveOrder.numero || ''} generado y enviado a WhatsApp.`);
+    } catch (err) {
+      if (waWin && !waWin.closed) {
+        try {
+          waWin.close();
+        } catch (_e) {}
+      }
+      showPpFeedback(`⚠️ ${err?.message || 'No se pudo generar el PDF para WhatsApp.'}`, true);
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevText;
+      }
+    }
   }
 
   function exportSupplierOrderCsv(orderObj) {
@@ -85001,8 +85492,8 @@ function initApp() {
       btnWa.type = 'button';
       btnWa.className = 'btn-secondary btn-sm';
       btnWa.textContent = '💬';
-      btnWa.title = 'Enviar pedido por WhatsApp';
-      btnWa.addEventListener('click', () => sendSupplierOrderViaWhatsapp(ord));
+      btnWa.title = 'Enviar PDF del pedido por WhatsApp';
+      btnWa.addEventListener('click', () => sendSupplierOrderViaWhatsapp(ord, btnWa));
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
@@ -85413,11 +85904,16 @@ function initApp() {
         }
       });
 
-      document.getElementById('btn-pp-add-free-item')?.addEventListener('click', () => {
-        const desc = window.prompt('Descripción del producto libre / no catalogado a pedir:');
+      document.getElementById('btn-pp-add-free-item')?.addEventListener('click', async () => {
+        const desc = await showBrandPromptDialog('Descripción del producto libre / no catalogado a pedir:', '', {
+          title: 'Agregar Ítem Libre'
+        });
         if (!desc || !desc.trim()) return;
-        const qtyRaw = window.prompt('Cantidad a pedir:', '1');
-        const qty = Math.max(0.01, round2(Number(qtyRaw) || 1));
+        const qtyRaw = await showBrandPromptDialog('Cantidad a pedir:', '1', {
+          title: 'Cantidad a Pedir'
+        });
+        if (qtyRaw === null) return;
+        const qty = Math.max(0.01, round2(Number(String(qtyRaw).replace(',', '.')) || 1));
         ppState.orderItems.push({
           rowKey: 'free_' + Date.now(),
           artId: 0,
@@ -85501,8 +85997,9 @@ function initApp() {
         printSupplierOrderDocument(buildCurrentOrderPayload(), withCosts);
       });
 
-      document.getElementById('btn-pp-whatsapp-order')?.addEventListener('click', () => {
-        sendSupplierOrderViaWhatsapp(buildCurrentOrderPayload());
+      const btnPpWaOrder = document.getElementById('btn-pp-whatsapp-order');
+      btnPpWaOrder?.addEventListener('click', () => {
+        sendSupplierOrderViaWhatsapp(buildCurrentOrderPayload(), btnPpWaOrder);
       });
 
       document.getElementById('btn-pp-export-csv')?.addEventListener('click', () => {

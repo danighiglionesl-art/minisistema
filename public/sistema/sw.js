@@ -1,5 +1,5 @@
-const CACHE_NAME = 'minisistema-erp-v326.131';
-const SHELL_CACHE_NAME = 'minisistema-shell-v326.131';
+const CACHE_NAME = 'minisistema-erp-v326.135';
+const SHELL_CACHE_NAME = 'minisistema-shell-v326.135';
 const ACTIVE_CACHES = [CACHE_NAME, SHELL_CACHE_NAME];
 const ASSETS_TO_CACHE = [];
 

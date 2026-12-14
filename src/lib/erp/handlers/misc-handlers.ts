@@ -438,21 +438,81 @@ export async function handleErpPedidosProveedores(
   req: NextRequest,
   tenant: ErpTenantRecord
 ): Promise<NextResponse> {
-  const fallback = { updatedAt: new Date().toISOString(), lastSeq: 0, items: [] as AnyObj[] };
-  const { payload: db } = await getTenantDoc<AnyObj>(tenant, "pedidos_proveedores", fallback);
-  if (!Array.isArray(db.items)) db.items = [];
-
   if (req.method === "GET") {
+    const fallback = { updatedAt: new Date().toISOString(), lastSeq: 0, items: [] as AnyObj[] };
+    const { payload: db } = await getTenantDoc<AnyObj>(tenant, "pedidos_proveedores", fallback);
     return NextResponse.json({
       ok: true,
       updatedAt: db.updatedAt || new Date().toISOString(),
-      items: db.items,
+      items: Array.isArray(db.items) ? db.items : [],
     });
   }
 
   if (req.method === "POST") {
     const payload = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
     const action = String(payload.action || "");
+
+    if (action === "upload_pedido_pdf") {
+      const sess = extractErpSessionFromRequest(req, tenant.slug);
+      if (!sess) {
+        return NextResponse.json(
+          { ok: false, message: "Sesión expirada o no válida." },
+          { status: 401 }
+        );
+      }
+      const rawPdf = String(payload.pdfBase64 || "").trim();
+      const mPdf = rawPdf.match(/^(?:data:application\/pdf;base64,)?([A-Za-z0-9+/=\r\n]+)$/);
+      const cleanB64 = mPdf ? mPdf[1].replace(/[\r\n]+/g, "") : "";
+      if (!cleanB64 || cleanB64.length < 100) {
+        return NextResponse.json(
+          { ok: false, message: "No se recibió un archivo PDF válido." },
+          { status: 400 }
+        );
+      }
+      if (cleanB64.length > 4_400_000) {
+        return NextResponse.json(
+          { ok: false, message: "El PDF supera el tamaño máximo permitido (3 MB)." },
+          { status: 400 }
+        );
+      }
+
+      const rawNum = String(payload.numero || "PEDIDO")
+        .trim()
+        .replace(/[^A-Za-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 24) || "PEDIDO";
+      const rawProv = String(payload.proveedorNombre || "PROVEEDOR")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Za-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 36) || "PROVEEDOR";
+      const token = crypto.randomBytes(6).toString("hex");
+      const mediaKey = `pp_pdf_${rawNum.toLowerCase()}_${token}.pdf`;
+      const downloadFileName = `Nota_Pedido_${rawNum}_${rawProv}.pdf`;
+
+      await putTenantMediaInDb(tenant, {
+        media_key: mediaKey,
+        category: "banners",
+        mime_type: "application/pdf",
+        data_b64: cleanB64,
+      });
+
+      const pdfPath = `/api/pedidos-proveedores/pdf/${encodeURIComponent(
+        tenant.slug
+      )}/${encodeURIComponent(mediaKey)}/${encodeURIComponent(downloadFileName)}`;
+
+      return NextResponse.json({
+        ok: true,
+        mediaKey,
+        fileName: downloadFileName,
+        pdfPath,
+      });
+    }
+
+    const fallback = { updatedAt: new Date().toISOString(), lastSeq: 0, items: [] as AnyObj[] };
+    const { payload: db } = await getTenantDoc<AnyObj>(tenant, "pedidos_proveedores", fallback);
+    if (!Array.isArray(db.items)) db.items = [];
     const actor = String(payload.operador || req.headers.get("x-erp-user") || "sistema");
 
     if (action === "save_pedido") {
