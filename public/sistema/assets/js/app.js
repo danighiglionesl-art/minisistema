@@ -31135,8 +31135,41 @@ function initApp() {
             (p) => String(p.codigo || '').toUpperCase() !== redeemedCodeUpper
           );
         }
+        // Capturar y limpiar de inmediato cualquier Pedido Web activo antes de resetear el formulario POS
+        const billedWebOrder =
+          STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id
+            ? { ...STATE.activeWebOrderForPos }
+            : null;
+        if (billedWebOrder) {
+          STATE.activeWebOrderForPos = null;
+          if (!(STATE.recentlyBilledWebOrderIds instanceof Map)) {
+            STATE.recentlyBilledWebOrderIds = new Map();
+          }
+          STATE.recentlyBilledWebOrderIds.set(String(billedWebOrder.id), Date.now());
+          const activeBarElNow = document.getElementById('pos-web-order-active-bar');
+          if (activeBarElNow) activeBarElNow.hidden = true;
+          const localOrdMatch = (STATE.pedidosWeb || []).find(
+            (o) => String(o?.id) === String(billedWebOrder.id)
+          );
+          if (localOrdMatch) {
+            localOrdMatch.estado = 'FACTURADO';
+            localOrdMatch.estadoDespacho = 'DESPACHADO';
+            localOrdMatch.estadoPago = 'PAGADO';
+            localOrdMatch.facturaNumero = `${tipoBase} ${letra} ${saleRecord.numeroCompleto || `${pv}-${String(nro).padStart(8, '0')}`}`.trim();
+            localOrdMatch.facturaUid = saleRecord.uid || '';
+            if (method === 'ctacte') {
+              localOrdMatch.formaPago = 'CUENTA_CORRIENTE';
+              localOrdMatch.formaPagoLabel = 'Cuenta Corriente';
+              localOrdMatch.medioPago = 'Cuenta Corriente';
+            }
+          }
+        }
+
         renderCajaPosView();
         resetInvoiceToDefaults({ emitted: true });
+        if (billedWebOrder && typeof window.refreshPosWebOrderUiState === 'function') {
+          window.refreshPosWebOrderUiState();
+        }
 
         if (pendingRedeemedPremio && pendingRedeemedPremio.codigo) {
           fetch('api/juegos.php', {
@@ -31283,38 +31316,50 @@ function initApp() {
         STATE.pendingServiceBillingContext = null;
 
         // Si esta venta corresponde a un Pedido Web cargado en el Facturador POS, marcarlo automáticamente como FACTURADO / DESPACHADO
-        if (STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id) {
-          const billedWebOrder = STATE.activeWebOrderForPos;
-          STATE.activeWebOrderForPos = null;
-          const activeBarEl = document.getElementById('pos-web-order-active-bar');
-          if (activeBarEl) activeBarEl.hidden = true;
+        // Encadenar después de Cta. Cte. y usar Outbox con reintento automático para evitar condiciones de carrera sobre clientes_db
+        if (billedWebOrder && billedWebOrder.id) {
           const facturaRefLabel = `${tipoBase} ${letra} ${saleRecord.numeroCompleto || `${pv}-${String(nro).padStart(8, '0')}`}`.trim();
           const activeUserForWeb = getActiveUserClosureInfo();
-          fetch('api/clientes.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'update_web_order_status',
-              orderId: billedWebOrder.id,
-              estado: 'FACTURADO',
-              estadoPago: 'PAGADO',
-              cajaAsignada: cajaId,
-              facturaNumero: facturaRefLabel,
-              facturaUid: saleRecord.uid || '',
-              dispatchedBy: activeUserForWeb?.displayName || STATE.currentUser?.name || STATE.currentUser?.username || 'Caja',
-              nota: `Facturado desde ${cfg?.nombre || 'Caja POS'} (${facturaRefLabel})`
-            })
-          })
-            .then((r) => r.json())
-            .then((resp) => {
-              if (resp && Array.isArray(resp.pedidosWeb)) {
-                STATE.pedidosWeb = resp.pedidosWeb;
-              }
-              if (typeof window.refreshPosWebOrderUiState === 'function') {
-                window.refreshPosWebOrderUiState();
-              }
-            })
-            .catch(() => {});
+          const webFormaPagoMap = {
+            ctacte: 'CUENTA_CORRIENTE',
+            efectivo: 'EFECTIVO',
+            debito: 'TARJETA',
+            credito: 'TARJETA',
+            qr: 'MERCADO_PAGO',
+            transferencia: 'TRANSFERENCIA',
+            combinado: 'COMBINADO'
+          };
+          const formaPagoFacturada = webFormaPagoMap[method] || String(method || '').toUpperCase();
+          ctaCtePromise.finally(() => {
+            postPosWithOutbox(
+              'api/clientes.php',
+              {
+                action: 'update_web_order_status',
+                orderId: billedWebOrder.id,
+                estado: 'FACTURADO',
+                estadoPago: 'PAGADO',
+                cajaAsignada: cajaId,
+                facturaNumero: facturaRefLabel,
+                facturaUid: saleRecord.uid || '',
+                formaPagoFacturada,
+                medioPagoFacturado: medioPagoResumen,
+                dispatchedBy: activeUserForWeb?.displayName || STATE.currentUser?.name || STATE.currentUser?.username || 'Caja',
+                nota: `Facturado desde ${cfg?.nombre || 'Caja POS'} (${facturaRefLabel} · ${medioPagoResumen})`
+              },
+              `weborder:${billedWebOrder.id}:${saleRecord.uid || facturaRefLabel}`,
+              `Pedido Web ${formatWebOrderCode(billedWebOrder)}`
+            )
+              .then((outRes) => {
+                const resp = outRes?.ok ? outRes.data : null;
+                if (resp && Array.isArray(resp.pedidosWeb)) {
+                  STATE.pedidosWeb = resp.pedidosWeb;
+                }
+                if (typeof window.refreshPosWebOrderUiState === 'function') {
+                  window.refreshPosWebOrderUiState();
+                }
+              })
+              .catch(() => {});
+          });
         }
 
         if (
@@ -42687,6 +42732,13 @@ function initApp() {
 
   function isWebOrderPendingDispatch(order) {
     if (!order) return false;
+    if (STATE.recentlyBilledWebOrderIds instanceof Map && order.id != null) {
+      const billedAt = STATE.recentlyBilledWebOrderIds.get(String(order.id));
+      if (billedAt) {
+        if (Date.now() - billedAt < 45000) return false;
+        STATE.recentlyBilledWebOrderIds.delete(String(order.id));
+      }
+    }
     const est = String(order.estado || order.estadoDespacho || 'PENDIENTE').toUpperCase();
     return est !== 'DESPACHADO' && est !== 'FACTURADO' && est !== 'CANCELADO';
   }

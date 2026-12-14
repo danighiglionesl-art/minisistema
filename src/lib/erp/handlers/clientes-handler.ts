@@ -1730,6 +1730,14 @@ export async function handleErpClientes(
           movimientosFidelizacion: targetDb.movimientosFidelizacion,
         };
       } else if (
+        tag === "add_ctacte_movement"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          clientes: targetDb.clientes,
+          movimientosCtaCte: targetDb.movimientosCtaCte,
+        };
+      } else if (
         tag === "update_client_profile" ||
         tag === "update_client_fidelizacion_contact" ||
         tag === "recover_client_password" ||
@@ -4051,6 +4059,26 @@ export async function handleErpClientes(
         }
         if (payload.facturaUid) {
           found.facturaUid = String(payload.facturaUid).trim();
+        }
+        if (payload.formaPagoFacturada) {
+          const fpFact = toUpperUtf8(payload.formaPagoFacturada);
+          const mpFactLabel = String(payload.medioPagoFacturado || "").trim();
+          found.formaPagoFacturada = fpFact;
+          if (mpFactLabel) {
+            found.medioPagoFacturado = mpFactLabel;
+          }
+          // Si el pedido se facturó en caja con otro medio de pago (ej: Cuenta Corriente en lugar de Mercado Pago pendiente), reflejarlo en el pedido preservando el original
+          if (nextEstado === "FACTURADO" && fpFact && fpFact !== toUpperUtf8(found.formaPago || "")) {
+            if (!found.formaPagoOriginal) {
+              found.formaPagoOriginal = found.formaPago || "";
+              found.formaPagoOriginalLabel = found.formaPagoLabel || found.medioPago || "";
+            }
+            found.formaPago = fpFact;
+            if (mpFactLabel) {
+              found.formaPagoLabel = mpFactLabel;
+              found.medioPago = mpFactLabel;
+            }
+          }
         }
         if (payload.notaInterna !== undefined) {
           found.notaInterna = String(payload.notaInterna || "").trim();
