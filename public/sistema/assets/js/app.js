@@ -21047,6 +21047,47 @@ function initApp() {
     return inferred.method === selectedMedio;
   }
 
+  function normalizeComprobanteClienteName(item) {
+    const raw = String(item?.cliente || '').trim().toUpperCase();
+    return raw || 'CONSUMIDOR FINAL';
+  }
+
+  function syncComprobantesEmitidosClienteOptions(dateScopedItems, clienteSel) {
+    if (!clienteSel) return 'TODOS';
+    const prevValue = String(clienteSel.value || 'TODOS');
+    const countsByCliente = new Map();
+    (Array.isArray(dateScopedItems) ? dateScopedItems : []).forEach((item) => {
+      const cliName = normalizeComprobanteClienteName(item);
+      countsByCliente.set(cliName, (countsByCliente.get(cliName) || 0) + 1);
+    });
+    const sortedNames = Array.from(countsByCliente.keys()).sort((a, b) =>
+      a.localeCompare(b, 'es-AR', { sensitivity: 'base' })
+    );
+    const nextValue =
+      prevValue !== 'TODOS' && countsByCliente.has(prevValue) ? prevValue : 'TODOS';
+
+    const frag = document.createDocumentFragment();
+    const optAll = document.createElement('option');
+    optAll.value = 'TODOS';
+    optAll.textContent =
+      sortedNames.length > 0
+        ? `Todos los Clientes (${sortedNames.length})`
+        : 'Todos los Clientes';
+    frag.appendChild(optAll);
+
+    sortedNames.forEach((cliName) => {
+      const opt = document.createElement('option');
+      opt.value = cliName;
+      opt.textContent = `${cliName} (${countsByCliente.get(cliName)})`;
+      frag.appendChild(opt);
+    });
+
+    clienteSel.textContent = '';
+    clienteSel.appendChild(frag);
+    clienteSel.value = nextValue;
+    return nextValue;
+  }
+
   function renderComprobantesEmitidosView(page = null) {
     const tbody = document.getElementById('ce-ventas-tbody');
     if (!tbody) return;
@@ -21058,6 +21099,7 @@ function initApp() {
     const hastaInp = document.getElementById('ce-filter-hasta');
     const pvSel = document.getElementById('ce-filter-pv');
     const medioSel = document.getElementById('ce-filter-medio');
+    const clienteSel = document.getElementById('ce-filter-cliente');
     const statusEl = document.getElementById('ce-status-msg');
     const totalBadgeEl = document.getElementById('ce-total-badge');
 
@@ -21071,11 +21113,20 @@ function initApp() {
     const selectedMedio = medioSel?.value || 'TODOS';
 
     const allItems = getAllComprobantesEmitidos();
-    const filtered = allItems.filter((item) => {
+    const dateScopedItems = allItems.filter((item) => {
       if (desdeIso && item.fechaIso && item.fechaIso < desdeIso) {
         return false;
       }
       if (hastaIso && item.fechaIso && item.fechaIso > hastaIso) {
+        return false;
+      }
+      return true;
+    });
+
+    const selectedCliente = syncComprobantesEmitidosClienteOptions(dateScopedItems, clienteSel);
+
+    const filtered = dateScopedItems.filter((item) => {
+      if (selectedCliente !== 'TODOS' && normalizeComprobanteClienteName(item) !== selectedCliente) {
         return false;
       }
       if (!matchesComprobanteMedioPagoFilter(item, selectedMedio)) {
@@ -21139,6 +21190,8 @@ function initApp() {
       selectedMedio !== 'TODOS' && medioSel?.options?.[medioSel.selectedIndex]?.text
         ? ` · ${medioSel.options[medioSel.selectedIndex].text.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '').trim()}`
         : '';
+    const clienteOptionText =
+      selectedCliente !== 'TODOS' ? ` · ${selectedCliente}` : '';
 
     if (statusEl) {
       const countText = recibosCount > 0
@@ -21157,7 +21210,7 @@ function initApp() {
       const td = document.createElement('td');
       td.colSpan = 6;
       td.className = 'table-loading-cell';
-      td.textContent = `No hay comprobantes emitidos en el período (${periodoLabel}) para ${pvOptionText}${medioOptionText}.`;
+      td.textContent = `No hay comprobantes emitidos en el período (${periodoLabel}) para ${pvOptionText}${medioOptionText}${clienteOptionText}.`;
       tr.appendChild(td);
       tbody.appendChild(tr);
       renderTenByTenPaginationBar({ containerId: 'ce-pagination-top', totalItems: 0 });
@@ -21393,6 +21446,7 @@ function initApp() {
     const hastaInp = document.getElementById('ce-filter-hasta');
     const pvSel = document.getElementById('ce-filter-pv');
     const medioSel = document.getElementById('ce-filter-medio');
+    const clienteSel = document.getElementById('ce-filter-cliente');
     const btnHoy = document.getElementById('btn-ce-hoy');
     const btnRefresh = document.getElementById('btn-ce-refresh');
     const form = document.getElementById('ce-filters-form');
@@ -21400,6 +21454,7 @@ function initApp() {
     // Por defecto cada vez que se ingrese al módulo poner la fecha de hoy
     ceUserChangedDates = false;
     applySmartDefaultDatesForComprobantesEmitidos(true);
+    if (clienteSel) clienteSel.value = 'TODOS';
 
     if (!ceListenersBound) {
       ceListenersBound = true;
@@ -21427,6 +21482,7 @@ function initApp() {
       });
       pvSel?.addEventListener('change', () => renderComprobantesEmitidosView(1));
       medioSel?.addEventListener('change', () => renderComprobantesEmitidosView(1));
+      clienteSel?.addEventListener('change', () => renderComprobantesEmitidosView(1));
       btnHoy?.addEventListener('click', () => {
         ceUserChangedDates = true;
         const todayIso = getLocalTodayIsoStr();
@@ -21435,6 +21491,7 @@ function initApp() {
           hastaInp.value = todayIso;
           hastaInp.min = todayIso;
         }
+        if (clienteSel) clienteSel.value = 'TODOS';
         renderComprobantesEmitidosView(1);
         refreshComprobantesEmitidosFromServer({ resetPage: true });
       });
