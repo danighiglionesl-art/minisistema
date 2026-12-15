@@ -26531,6 +26531,16 @@ function initApp() {
         if (ent) impInp?.focus();
       });
 
+      impInp?.addEventListener('input', () => {
+        formatPeMoneyLiveInput(impInp);
+      });
+      impInp?.addEventListener('blur', () => {
+        if (String(impInp.value || '').trim()) {
+          const parsed = parsePeMoney(impInp.value);
+          impInp.value = parsed > 0 ? formatPeMoneyValue(parsed) : '';
+        }
+      });
+
       formEl?.addEventListener('submit', (e) => {
         e.preventDefault();
         const alertEl = document.getElementById('retiro-caja-alert');
@@ -26546,7 +26556,7 @@ function initApp() {
           return;
         }
 
-        const monto = round2(Number(impInp?.value) || 0);
+        const monto = round2(parsePeMoney(impInp?.value));
         if (monto <= 0) {
           if (alertEl) {
             alertEl.textContent = '⚠️ Ingresá un importe de retiro en efectivo mayor a $ 0,00.';
