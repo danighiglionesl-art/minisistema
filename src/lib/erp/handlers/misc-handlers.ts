@@ -1315,6 +1315,7 @@ export async function handleErpArcaComprobantes(
       servicioArcaEstado: db.servicioArcaEstado || "online",
       certificado: safeCert,
       comprobantes: db.comprobantes,
+      descartados: Array.isArray(db.descartados) ? db.descartados : [],
       auditoria: db.auditoria.slice(0, 120),
     });
   }

@@ -1058,9 +1058,13 @@ export async function upsertArcaComprobanteInDb(
     );
   }
 
-  const res = data as { rev?: number; updated_at?: string };
+  const res = data as { rev?: number; updated_at?: string; ignored?: boolean; discarded?: boolean };
   const rev = Number(res.rev || 1);
   const updatedAt = String(res.updated_at || new Date().toISOString());
+
+  if (res.ignored || res.discarded) {
+    return { rev, updatedAt };
+  }
 
   statusMemoryCache.delete(tenant.db_schema);
 

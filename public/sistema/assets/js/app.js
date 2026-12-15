@@ -65045,10 +65045,13 @@ function initApp() {
           if (Array.isArray(json.comprobantes)) {
             const serverList = json.comprobantes;
             const serverUids = new Set(serverList.map((c) => c && (c.uid || c.numeroCompleto)).filter(Boolean));
+            const discardedUids = new Set(Array.isArray(json.descartados) ? json.descartados.filter(Boolean) : []);
+            discardedUids.forEach((uid) => aceSelectedUids.delete(uid));
             const localUnsynced = (aceServerComprobantes || []).filter((lc) => {
               if (!lc) return false;
               const lk = lc.uid || lc.numeroCompleto;
               if (!lk || serverUids.has(lk)) return false;
+              if (discardedUids.has(lk) || (lc.uid && discardedUids.has(lc.uid))) return false;
               backupRescueItem('arca_local_only', lk, lc);
               enqueuePosSyncJob(
                 'api/arca_comprobantes.php',
