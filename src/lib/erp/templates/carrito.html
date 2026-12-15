@@ -54,7 +54,7 @@
     html[data-juegos-kiosco="1"] #nx-subview-juegos-sorteos { display: block !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v65-20261214215000';
+    window.CARRITO_APP_VERSION = 'v66-20261215104000';
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -2575,7 +2575,7 @@
             <select id="cart-payment-method" style="width:100%; padding:0.62rem 0.75rem; border:1px solid var(--surface-border, #cbd5e1); border-radius:8px; font-size:0.9rem; font-weight:600; background:#fff; color:#0f172a;">
               <option value="EFECTIVO">💵 Efectivo (al retirar o al recibir)</option>
               <option value="TARJETA">💳 Tarjeta de Débito / Crédito (en caja / entrega)</option>
-              <option value="SIPAGO">💳 SiPago — Tarjeta Débito / Crédito Online</option>
+              <option value="SIPAGO">💳 SiPago (Débito / Crédito Online)</option>
               <option value="MERCADO_PAGO">📲 Mercado Pago / QR / Plataforma Online</option>
               <option value="TRANSFERENCIA">🏦 Transferencia Bancaria</option>
               <option value="CUENTA_CORRIENTE">📒 Cuenta Corriente</option>
@@ -2609,11 +2609,10 @@
             </div>
           </div>
         </div>
-
-        <div id="cart-feedback" class="form-feedback" hidden></div>
       </div>
 
       <footer class="dialog-footer">
+        <div id="cart-feedback" class="form-feedback" style="width:100%;" hidden></div>
         <button type="button" class="btn-ghost-danger" id="btn-clear-cart">
           🗑️ Vaciar Carrito
         </button>

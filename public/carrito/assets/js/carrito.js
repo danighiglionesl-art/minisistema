@@ -1963,7 +1963,7 @@
         } else if (!optSipago) {
           optSipago = document.createElement('option');
           optSipago.value = 'SIPAGO';
-          optSipago.textContent = '💳 SiPago — Tarjeta Débito / Crédito Online';
+          optSipago.textContent = '💳 SiPago (Débito / Crédito Online)';
           const refOpt = paySel.querySelector('option[value="MERCADO_PAGO"]');
           if (refOpt) {
             paySel.insertBefore(optSipago, refOpt);
@@ -1993,6 +1993,16 @@
       if (payHint) {
         const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
         payHint.textContent = meta.hint;
+      }
+      const submitBtnEl = document.getElementById('btn-submit-order');
+      if (submitBtnEl && !submitBtnEl.disabled) {
+        if (paySel.value === 'SIPAGO') {
+          submitBtnEl.textContent = '💳 Confirmar y Pagar con SiPago';
+        } else if (paySel.value === 'MERCADO_PAGO') {
+          submitBtnEl.textContent = '📲 Confirmar y Pagar con Mercado Pago';
+        } else {
+          submitBtnEl.textContent = '✅ Confirmar y Enviar Pedido';
+        }
       }
     }
 
@@ -4657,6 +4667,15 @@
 
     document.getElementById('btn-submit-order')?.addEventListener('click', async () => {
       const feedback = document.getElementById('cart-feedback');
+      const showCartInlineError = (msg) => {
+        if (feedback) {
+          feedback.textContent = msg;
+          feedback.className = 'form-feedback is-error';
+          feedback.hidden = false;
+          try { feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_e) {}
+        }
+        showToast(`⚠️ ${msg}`);
+      };
       if (feedback) feedback.hidden = true;
       if (!state.client) {
         cartDialog?.close();
@@ -4664,7 +4683,7 @@
         return;
       }
       if (state.cart.length === 0) {
-        showToast('Agregá al menos un producto al pedido.');
+        showCartInlineError('Agregá al menos un producto al pedido.');
         return;
       }
 
@@ -4674,11 +4693,7 @@
         .trim()
         .toUpperCase();
       if (modalidadEntrega === 'ENVIO_DOMICILIO' && !direccionEntrega) {
-        if (feedback) {
-          feedback.textContent = 'Ingresá la dirección de entrega para el envío a domicilio.';
-          feedback.className = 'form-feedback is-error';
-          feedback.hidden = false;
-        }
+        showCartInlineError('Ingresá la dirección de entrega para el envío a domicilio.');
         document.getElementById('cart-delivery-address')?.focus();
         return;
       }
@@ -4715,10 +4730,19 @@
       const totalOrder = Math.max(0, Math.round((subtotalProductos + escQuote.ajuste + costoEnvioCalc) * 100) / 100);
       const notas = (document.getElementById('cart-order-notes')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-submit-order');
-      if (submitBtn) submitBtn.disabled = true;
+      const prevSubmitText = submitBtn ? submitBtn.textContent : '✅ Confirmar y Enviar Pedido';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent =
+          formaPago === 'MERCADO_PAGO'
+            ? '⏳ Abriendo Mercado Pago...'
+            : formaPago === 'SIPAGO'
+              ? '⏳ Abriendo SiPago...'
+              : '⏳ Enviando pedido...';
+      }
 
       try {
-        const res = await fetch(CLIENTES_API_URL, {
+        const fetchOpts = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4753,11 +4777,21 @@
               ob: notas
             }
           })
-        });
-        const data = await res.json();
+        };
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+          fetchOpts.signal = AbortSignal.timeout(22000);
+        }
+        const res = await fetch(CLIENTES_API_URL, fetchOpts);
+        const rawText = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_parseErr) {
+          throw new Error(`El servidor no respondió correctamente (HTTP ${res.status}). Intentá nuevamente.`);
+        }
         const savedOrder = data?.order || data?.pedido;
-        if (!data || !data.ok || !savedOrder) {
-          throw new Error(data?.message || data?.error || 'No se pudo enviar el pedido');
+        if (!res.ok || !data || !data.ok || !savedOrder) {
+          throw new Error(data?.message || data?.error || `No se pudo enviar el pedido (HTTP ${res.status}).`);
         }
         const finalOrderTotal = Number(savedOrder.total ?? totalOrder);
         const finalShipCost = Number(savedOrder.costoEnvio ?? costoEnvioCalc);
@@ -4856,18 +4890,20 @@
               : `✅ ¡Pedido ${orderCodeLabel} enviado con éxito!`
         );
         if ((formaPago === 'MERCADO_PAGO' || formaPago === 'SIPAGO') && onlineCheckoutUrl) {
-          setTimeout(() => {
-            window.location.href = onlineCheckoutUrl;
-          }, 650);
+          window.location.assign(onlineCheckoutUrl);
         }
       } catch (err) {
-        if (feedback) {
-          feedback.textContent = err.message || 'Error al enviar el pedido.';
-          feedback.className = 'form-feedback is-error';
-          feedback.hidden = false;
-        }
+        const errMsg =
+          err?.name === 'TimeoutError'
+            ? 'La conexión tardó demasiado. Verificá tu señal e intentá nuevamente.'
+            : err?.message || 'Error al enviar el pedido.';
+        showCartInlineError(errMsg);
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevSubmitText;
+          syncCartCheckoutFieldsUi();
+        }
       }
     });
 
@@ -8060,24 +8096,28 @@
         const canPayOnlinePending =
           estPagoUp !== 'PAGADO' &&
           !['CANCELADO', 'FACTURADO', 'DESPACHADO', 'ENTREGADO'].includes(String(pw.estado || '').toUpperCase()) &&
-          Number(pw.total || 0) > 0 &&
-          (isMpOrder || isSipagoOrder);
-        const allowSipagoRetry = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : isSipagoOrder;
+          Number(pw.total || 0) > 0;
+        const allowSipagoRetry = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : true;
+        const showChangeToCash = isMpOrder || isSipagoOrder;
         const payMpActionHtml = canPayOnlinePending
-          ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:0.45rem; align-items:stretch;">
+          ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.45rem; align-items:stretch;">
               ${
                 allowSipagoRetry
-                  ? `<button type="button" class="btn-primary-theme" data-pay-sipago-order-id="${escapeHtml(String(pw.id))}" style="background:#5b21b6; border-color:#5b21b6; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
+                  ? `<button type="button" class="btn-primary-theme" data-pay-sipago-order-id="${escapeHtml(String(pw.id))}" style="background:#5b21b6; border-color:#5b21b6; color:#fff; min-height:38px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
                       💳 Pagar con SiPago
                     </button>`
                   : ''
               }
-              <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
-                💳 Pagar con Mercado Pago
+              <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; min-height:38px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
+                📲 Pagar con Mercado Pago
               </button>
-              <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:36px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
-                💵 Cambiar a Efectivo / Caja
-              </button>
+              ${
+                showChangeToCash
+                  ? `<button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:38px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
+                      💵 Cambiar a Efectivo / Caja
+                    </button>`
+                  : ''
+              }
             </div>`
           : '';
         const items = Array.isArray(pw.items) ? pw.items : [];
