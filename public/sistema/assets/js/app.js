@@ -84803,11 +84803,18 @@ function initApp() {
       Number(orderObj.totalUnidades) ||
       orderObj.items.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
 
+    const ordProvId = Number(orderObj.proveedorId) || 0;
     const rowsHtml = orderObj.items
       .map((it, i) => {
+        let codProvVal = String(it.codProveedor || '').trim();
+        if (!codProvVal && Number(it.artId) > 0 && Array.isArray(STATE.articulos)) {
+          const artMatch = STATE.articulos.find((a) => Number(a.id) === Number(it.artId));
+          if (artMatch) {
+            codProvVal = String(getArtSupplierCode(artMatch, ordProvId) || '').trim();
+          }
+        }
         const codCell = [
-          it.codProveedor ? `<strong>${escapeHtmlPp(it.codProveedor)}</strong>` : '',
-          it.codigo ? `#${escapeHtmlPp(it.codigo)}` : '',
+          codProvVal ? `<strong>${escapeHtmlPp(codProvVal)}</strong>` : '',
           it.ean ? `EAN: ${escapeHtmlPp(it.ean)}` : ''
         ]
           .filter(Boolean)
@@ -85000,7 +85007,7 @@ function initApp() {
             <thead>
               <tr>
                 <th style="width:36px; text-align:center;">#</th>
-                <th style="width:136px;">Cód. Prov. / Interno</th>
+                <th style="width:136px;">Cód. Prov. / EAN</th>
                 <th>Descripción del Producto</th>
                 <th style="width:82px; text-align:center;">Cantidad</th>
                 ${
