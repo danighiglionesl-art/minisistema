@@ -3459,6 +3459,10 @@ export async function handleErpClientes(
           { status: 400 }
         );
       }
+      found.formaPago = "SIPAGO";
+      found.plataformaPago = "SiPago";
+      found.formaPagoLabel = "SiPago (Tarjeta Débito / Crédito Online)";
+      found.medioPago = found.formaPagoLabel;
       found.sipagoOrderUuid = spRes.orderUuid || "";
       found.sipagoOrderNumber = spRes.sipagoOrderNumber || "";
       found.sipagoCheckoutUrl = spRes.checkoutUrl;
@@ -3615,6 +3619,10 @@ export async function handleErpClientes(
           { status: 400 }
         );
       }
+      found.formaPago = "MERCADO_PAGO";
+      found.plataformaPago = "Mercado Pago";
+      found.formaPagoLabel = "Mercado Pago / QR / Plataforma Online";
+      found.medioPago = found.formaPagoLabel;
       found.mpPreferenceId = mpRes.preferenceId || "";
       found.mpCheckoutUrl = mpRes.checkoutUrl;
       found.updatedAt = new Date().toISOString();

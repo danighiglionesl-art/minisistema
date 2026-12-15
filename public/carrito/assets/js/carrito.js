@@ -1693,7 +1693,10 @@
         state.shippingConfig = { ...DEFAULT_SHIPPING_CONFIG, ...data.enviosConfig };
         state.sipagoConfigured = Boolean(data.sipagoConfigured);
         shippingConfigLoaded = true;
-        renderCartModal();
+        syncCartCheckoutFieldsUi();
+        if (state.activePortalSec === 'compras') {
+          renderPortalWebOrdersSection();
+        }
       }
     } catch (_e) {
       if (!state.shippingConfig) state.shippingConfig = { ...DEFAULT_SHIPPING_CONFIG };
@@ -1946,37 +1949,46 @@
     const paySel = document.getElementById('cart-payment-method');
     const payHint = document.getElementById('cart-payment-hint');
     if (paySel) {
-      const allowSipago = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : false;
+      const prevPayVal = paySel.value;
+      const isPayPickerFocused = document.activeElement === paySel;
+      // Mientras carga shipping_config no borrar SiPago para evitar que desaparezca o reinicie el select en Android
+      const allowSipago = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : true;
       let optSipago = paySel.querySelector('option[value="SIPAGO"]');
-      if (!allowSipago) {
-        if (paySel.value === 'SIPAGO') {
-          paySel.value = 'EFECTIVO';
+      if (!isPayPickerFocused) {
+        if (!allowSipago) {
+          if (paySel.value === 'SIPAGO') {
+            paySel.value = 'EFECTIVO';
+          }
+          if (optSipago) optSipago.remove();
+        } else if (!optSipago) {
+          optSipago = document.createElement('option');
+          optSipago.value = 'SIPAGO';
+          optSipago.textContent = '💳 SiPago — Tarjeta Débito / Crédito Online';
+          const refOpt = paySel.querySelector('option[value="MERCADO_PAGO"]');
+          if (refOpt) {
+            paySel.insertBefore(optSipago, refOpt);
+          } else {
+            paySel.appendChild(optSipago);
+          }
         }
-        if (optSipago) optSipago.remove();
-      } else if (!optSipago) {
-        optSipago = document.createElement('option');
-        optSipago.value = 'SIPAGO';
-        optSipago.textContent = '💳 SiPago — Tarjeta Débito / Crédito Online';
-        const refOpt = paySel.querySelector('option[value="MERCADO_PAGO"]');
-        if (refOpt) {
-          paySel.insertBefore(optSipago, refOpt);
-        } else {
-          paySel.appendChild(optSipago);
-        }
-      }
 
-      const allowCtaCte = isClientCtaCteEnabled(state.client);
-      let optCtaCte = paySel.querySelector('option[value="CUENTA_CORRIENTE"]');
-      if (!allowCtaCte) {
-        if (paySel.value === 'CUENTA_CORRIENTE') {
-          paySel.value = 'EFECTIVO';
+        const allowCtaCte = isClientCtaCteEnabled(state.client);
+        let optCtaCte = paySel.querySelector('option[value="CUENTA_CORRIENTE"]');
+        if (!allowCtaCte) {
+          if (paySel.value === 'CUENTA_CORRIENTE') {
+            paySel.value = 'EFECTIVO';
+          }
+          if (optCtaCte) optCtaCte.remove();
+        } else if (!optCtaCte) {
+          optCtaCte = document.createElement('option');
+          optCtaCte.value = 'CUENTA_CORRIENTE';
+          optCtaCte.textContent = '📒 Cuenta Corriente';
+          paySel.appendChild(optCtaCte);
         }
-        if (optCtaCte) optCtaCte.remove();
-      } else if (!optCtaCte) {
-        optCtaCte = document.createElement('option');
-        optCtaCte.value = 'CUENTA_CORRIENTE';
-        optCtaCte.textContent = '📒 Cuenta Corriente';
-        paySel.appendChild(optCtaCte);
+
+        if (prevPayVal && paySel.querySelector(`option[value="${prevPayVal}"]`)) {
+          paySel.value = prevPayVal;
+        }
       }
       if (payHint) {
         const meta = CART_PAYMENT_META[paySel.value] || CART_PAYMENT_META.EFECTIVO;
@@ -8045,35 +8057,29 @@
                 : isMpOrder || isSipagoOrder
                   ? `<span style="font-size:0.74rem; font-weight:800; padding:0.16rem 0.55rem; border-radius:999px; background:#fee2e2; color:#991b1b;">⛔ Pago pendiente (necesario para despachar)</span>`
                   : '';
-        const canPayWithMp =
-          isMpOrder &&
+        const canPayOnlinePending =
           estPagoUp !== 'PAGADO' &&
-          String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
-          Number(pw.total || 0) > 0;
-        const canPayWithSipago =
-          isSipagoOrder &&
-          estPagoUp !== 'PAGADO' &&
-          String(pw.estado || '').toUpperCase() !== 'CANCELADO' &&
-          Number(pw.total || 0) > 0;
-        const payMpActionHtml = canPayWithMp
-          ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.45rem; align-items:stretch;">
+          !['CANCELADO', 'FACTURADO', 'DESPACHADO', 'ENTREGADO'].includes(String(pw.estado || '').toUpperCase()) &&
+          Number(pw.total || 0) > 0 &&
+          (isMpOrder || isSipagoOrder);
+        const allowSipagoRetry = shippingConfigLoaded ? Boolean(state.sipagoConfigured) : isSipagoOrder;
+        const payMpActionHtml = canPayOnlinePending
+          ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:0.45rem; align-items:stretch;">
+              ${
+                allowSipagoRetry
+                  ? `<button type="button" class="btn-primary-theme" data-pay-sipago-order-id="${escapeHtml(String(pw.id))}" style="background:#5b21b6; border-color:#5b21b6; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
+                      💳 Pagar con SiPago
+                    </button>`
+                  : ''
+              }
               <button type="button" class="btn-primary-theme" data-pay-mp-order-id="${escapeHtml(String(pw.id))}" style="background:#009ee3; border-color:#009ee3; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
-                💳 Pagar ahora con Mercado Pago
+                💳 Pagar con Mercado Pago
               </button>
               <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:36px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
-                💵 Cambiar a Pago en Efectivo / Caja
+                💵 Cambiar a Efectivo / Caja
               </button>
             </div>`
-          : canPayWithSipago
-            ? `<div style="margin-top:0.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.45rem; align-items:stretch;">
-                <button type="button" class="btn-primary-theme" data-pay-sipago-order-id="${escapeHtml(String(pw.id))}" style="background:#5b21b6; border-color:#5b21b6; color:#fff; min-height:36px; border-radius:8px; padding:0.38rem 0.85rem; font-size:0.8rem; font-weight:800; justify-content:center;">
-                  💳 Pagar ahora con SiPago
-                </button>
-                <button type="button" class="btn-outline-theme" data-change-pay-order-id="${escapeHtml(String(pw.id))}" style="min-height:36px; border-radius:8px; padding:0.38rem 0.75rem; font-size:0.8rem; font-weight:700; justify-content:center;">
-                  💵 Cambiar a Pago en Efectivo / Caja
-                </button>
-              </div>`
-            : '';
+          : '';
         const items = Array.isArray(pw.items) ? pw.items : [];
         const itemsHtml = items
           .map((it) => {
@@ -10696,6 +10702,7 @@
     initStoreEvents();
     loadHomepageBanners();
     loadStoreCatalog();
+    loadShippingConfigFromApi(false);
     loadEscalaMontoFromApi(false);
     loadGeoCatalogFromClientesApi();
     if (state.client) {
