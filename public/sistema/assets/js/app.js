@@ -84652,16 +84652,31 @@ function initApp() {
     const prevBtn = document.getElementById('btn-pp-prev-page');
     const nextBtn = document.getElementById('btn-pp-next-page');
     const pageInd = document.getElementById('pp-page-indicator');
+    const statusBottomEl = document.getElementById('pp-supplier-status-bottom');
+    const prevBtnBottom = document.getElementById('btn-pp-prev-page-bottom');
+    const nextBtnBottom = document.getElementById('btn-pp-next-page-bottom');
+    const pageIndBottom = document.getElementById('pp-page-indicator-bottom');
     if (!tbody) return;
+
+    const goToPpSupplierPage = (nextPage) => {
+      applyPpSupplierFilters(nextPage);
+      const scrollWrap = tbody.closest('.pp-table-scroll');
+      if (scrollWrap) scrollWrap.scrollTop = 0;
+    };
 
     const provId = Number(ppState.selectedProvId) || 0;
     tbody.textContent = '';
 
     if (provId <= 0) {
-      if (statusEl) statusEl.textContent = 'Elegí un proveedor arriba para listar todos sus productos asignados.';
+      const emptyStatusText = 'Elegí un proveedor arriba para listar todos sus productos asignados.';
+      if (statusEl) statusEl.textContent = emptyStatusText;
+      if (statusBottomEl) statusBottomEl.textContent = emptyStatusText;
       if (pageInd) pageInd.textContent = 'Página 1';
+      if (pageIndBottom) pageIndBottom.textContent = 'Página 1';
       if (prevBtn) prevBtn.disabled = true;
       if (nextBtn) nextBtn.disabled = true;
+      if (prevBtnBottom) prevBtnBottom.disabled = true;
+      if (nextBtnBottom) nextBtnBottom.disabled = true;
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 7;
@@ -84677,12 +84692,11 @@ function initApp() {
     const start = (ppState.currentPage - 1) * PP_PAGE_SIZE;
     const pageItems = ppState.supplierFiltered.slice(start, start + PP_PAGE_SIZE);
 
-    if (statusEl) {
-      statusEl.textContent = `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos asignados al proveedor`;
-    }
-    syncUnifiedPaginationControls(pageInd, prevBtn, nextBtn, ppState.currentPage, totalPages, (nextPage) => {
-      applyPpSupplierFilters(nextPage);
-    });
+    const statusText = `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos asignados al proveedor`;
+    if (statusEl) statusEl.textContent = statusText;
+    if (statusBottomEl) statusBottomEl.textContent = statusText;
+    syncUnifiedPaginationControls(pageInd, prevBtn, nextBtn, ppState.currentPage, totalPages, goToPpSupplierPage);
+    syncUnifiedPaginationControls(pageIndBottom, prevBtnBottom, nextBtnBottom, ppState.currentPage, totalPages, goToPpSupplierPage);
 
     if (pageItems.length === 0) {
       const tr = document.createElement('tr');
@@ -86286,11 +86300,22 @@ function initApp() {
         }
       });
 
+      const goToPpPageWithTopScroll = (nextPage) => {
+        applyPpSupplierFilters(nextPage);
+        const scrollWrap = document.getElementById('pp-supplier-products-tbody')?.closest('.pp-table-scroll');
+        if (scrollWrap) scrollWrap.scrollTop = 0;
+      };
       document.getElementById('btn-pp-prev-page')?.addEventListener('click', () => {
-        if (ppState.currentPage > 1) applyPpSupplierFilters(ppState.currentPage - 1);
+        if (ppState.currentPage > 1) goToPpPageWithTopScroll(ppState.currentPage - 1);
       });
       document.getElementById('btn-pp-next-page')?.addEventListener('click', () => {
-        applyPpSupplierFilters(ppState.currentPage + 1);
+        goToPpPageWithTopScroll(ppState.currentPage + 1);
+      });
+      document.getElementById('btn-pp-prev-page-bottom')?.addEventListener('click', () => {
+        if (ppState.currentPage > 1) goToPpPageWithTopScroll(ppState.currentPage - 1);
+      });
+      document.getElementById('btn-pp-next-page-bottom')?.addEventListener('click', () => {
+        goToPpPageWithTopScroll(ppState.currentPage + 1);
       });
 
       const extraInput = document.getElementById('pp-extra-search-input');
