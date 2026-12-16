@@ -10787,8 +10787,6 @@ function printCuentasCorrientesUnificadasReport() {
         <td><strong>#${escapeHtml(String(code))}</strong></td>
         <td><strong>${escapeHtml(c.nombre || '')}</strong><br><small style="color:#64748b;">${escapeHtml(c.localidad || '')}${c.provincia ? ' (' + escapeHtml(c.provincia) + ')' : ''}</small></td>
         <td>${escapeHtml(rolTxt)}</td>
-        <td style="text-align:right;">$ ${formatArs(debe)}</td>
-        <td style="text-align:right;">$ ${formatArs(haber)}</td>
         <td style="text-align:right; font-weight:700; color:${saldoColor};">$ ${formatArs(saldo)}<br><small style="font-weight:600;">${estadoTxt}</small></td>
         <td style="text-align:center;">${escapeHtml(ultStr)}<br><small style="color:#64748b;">${Number(c.cantMovs) || 0} comp.</small></td>
       </tr>`;
@@ -10812,7 +10810,7 @@ function printCuentasCorrientesUnificadasReport() {
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #d4a017; padding-bottom: 8px; margin-bottom: 10px; }
     h1 { font-size: 14pt; margin: 0 0 3px; color: #0f172a; }
     .subtitle { font-size: 8.5pt; color: #475569; margin: 0; }
-    .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
     .kpi-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; }
     .kpi-card--gold { background: #fffbeb; border-color: #f59e0b; }
     .kpi-label { display: block; font-size: 7.5pt; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 2px; }
@@ -10854,14 +10852,6 @@ function printCuentasCorrientesUnificadasReport() {
       <span class="kpi-val">$ ${formatArs(isProv ? sumSaldoPagar : sumSaldoCobrar)}</span>
     </div>
     <div class="kpi-card">
-      <span class="kpi-label">Total Debe (+)</span>
-      <span class="kpi-val">$ ${formatArs(sumDebe)}</span>
-    </div>
-    <div class="kpi-card">
-      <span class="kpi-label">Total Haber (-)</span>
-      <span class="kpi-val">$ ${formatArs(sumHaber)}</span>
-    </div>
-    <div class="kpi-card">
       <span class="kpi-label">Saldo Neto Listado</span>
       <span class="kpi-val">$ ${formatArs(sumSaldoNeto)}</span>
     </div>
@@ -10873,20 +10863,16 @@ function printCuentasCorrientesUnificadasReport() {
         <th style="width:65px;">Cód.</th>
         <th>${isProv ? 'Proveedor' : 'Cliente'}</th>
         <th style="width:85px;">Rol</th>
-        <th style="text-align:right; width:105px;">Total Debe ($)</th>
-        <th style="text-align:right; width:105px;">Total Haber ($)</th>
-        <th style="text-align:right; width:115px;">Saldo ($)</th>
-        <th style="text-align:center; width:85px;">Último Mov.</th>
+        <th style="text-align:right; width:130px;">Saldo ($)</th>
+        <th style="text-align:center; width:95px;">Último Mov.</th>
       </tr>
     </thead>
     <tbody>
-      ${rowsHtml || '<tr><td colspan="8" style="text-align:center; padding:14px;">No se encontraron cuentas corrientes con saldo distinto de cero para el filtro seleccionado.</td></tr>'}
+      ${rowsHtml || '<tr><td colspan="6" style="text-align:center; padding:14px;">No se encontraron cuentas corrientes con saldo distinto de cero para el filtro seleccionado.</td></tr>'}
     </tbody>
     <tfoot>
       <tr>
         <td colspan="4" style="text-align:right;">TOTALES DEL REPORTE (${printList.length} cuentas):</td>
-        <td style="text-align:right;">$ ${formatArs(sumDebe)}</td>
-        <td style="text-align:right;">$ ${formatArs(sumHaber)}</td>
         <td style="text-align:right;">$ ${formatArs(sumSaldoNeto)}</td>
         <td></td>
       </tr>
@@ -10965,7 +10951,7 @@ function renderCuentasCorrientesSection(page = null) {
   if (total === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 7;
+    td.colSpan = 5;
     td.className = 'table-loading-cell';
     td.textContent = 'No se encontraron cuentas corrientes para el filtro seleccionado.';
     tr.appendChild(td);
@@ -10975,9 +10961,9 @@ function renderCuentasCorrientesSection(page = null) {
   }
 
   const applyUniformCtaCteBtnStyle = (btn) => {
-    btn.style.width = '170px';
-    btn.style.minWidth = '170px';
-    btn.style.maxWidth = '170px';
+    btn.style.width = '168px';
+    btn.style.minWidth = '168px';
+    btn.style.maxWidth = '168px';
     btn.style.height = '34px';
     btn.style.minHeight = '34px';
     btn.style.padding = '0 0.65rem';
@@ -11025,16 +11011,6 @@ function renderCuentasCorrientesSection(page = null) {
     tdCond.innerHTML = `<div class="price-cell-stack">${rolBadge}<span class="art-sub-meta">${limText}</span></div>`;
     tr.appendChild(tdCond);
 
-    const tdDebe = document.createElement('td');
-    tdDebe.className = 'num-col';
-    tdDebe.innerHTML = `<strong>$ ${formatArs(c.totalDebe)}</strong>`;
-    tr.appendChild(tdDebe);
-
-    const tdHaber = document.createElement('td');
-    tdHaber.className = 'num-col';
-    tdHaber.innerHTML = `<strong style="color:var(--success);">$ ${formatArs(c.totalHaber)}</strong>`;
-    tr.appendChild(tdHaber);
-
     const tdSaldo = document.createElement('td');
     tdSaldo.className = 'num-col';
     const saldo = Number(c.saldoActual) || 0;
@@ -11049,12 +11025,9 @@ function renderCuentasCorrientesSection(page = null) {
     tr.appendChild(tdUlt);
 
     const tdAcc = document.createElement('td');
+    const canEmitRecibo = Boolean(c.esCliente);
     const wrap = document.createElement('div');
-    wrap.className = 'ctacte-actions-stack';
-    wrap.style.display = 'flex';
-    wrap.style.flexDirection = 'column';
-    wrap.style.gap = '0.38rem';
-    wrap.style.width = '170px';
+    wrap.className = canEmitRecibo ? 'ctacte-actions-stack is-grid-2x2' : 'ctacte-actions-stack';
 
     const btnVer = document.createElement('button');
     btnVer.type = 'button';
@@ -11062,6 +11035,23 @@ function renderCuentasCorrientesSection(page = null) {
     applyUniformCtaCteBtnStyle(btnVer);
     btnVer.textContent = '📒 Ver Cuenta';
     btnVer.addEventListener('click', () => openCtaCteModal(c.id));
+
+    wrap.appendChild(btnVer);
+
+    if (canEmitRecibo) {
+      const btnRecibo = document.createElement('button');
+      btnRecibo.type = 'button';
+      btnRecibo.className = 'btn-primary btn-sm';
+      applyUniformCtaCteBtnStyle(btnRecibo);
+      btnRecibo.textContent = '💵 Emitir Recibo';
+      btnRecibo.title = 'Emitir Recibo de Pago en la Caja que tiene abierta el usuario';
+      btnRecibo.addEventListener('click', () => {
+        if (typeof window.openEmitirReciboInUserOpenCaja === 'function') {
+          window.openEmitirReciboInUserOpenCaja(c.id, 'sec-cuentas-corrientes');
+        }
+      });
+      wrap.appendChild(btnRecibo);
+    }
 
     const btnDet = document.createElement('button');
     btnDet.type = 'button';
@@ -11086,7 +11076,6 @@ function renderCuentasCorrientesSection(page = null) {
       else openClientModal(c.id);
     });
 
-    wrap.appendChild(btnVer);
     wrap.appendChild(btnDet);
     wrap.appendChild(btnFicha);
     tdAcc.appendChild(wrap);
@@ -72357,6 +72346,7 @@ function initApp() {
       selectClientForCajaReciboPago(cli);
     }
   }
+  window.openEmitirReciboInUserOpenCaja = openEmitirReciboInUserOpenCaja;
 
   document.getElementById('btn-det-ctacte-emitir-recibo')?.addEventListener('click', () => {
     openEmitirReciboInUserOpenCaja(DET_CTACTE_STATE.clientId, 'sec-detalle-ctacte');
