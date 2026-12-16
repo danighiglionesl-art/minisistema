@@ -40813,6 +40813,18 @@ function initApp() {
       return;
     }
 
+    if (editId === 0) {
+      const confirmedCreate = await showBrandConfirmDialog(
+        `¿Realmente deseás crear esta marca?\n• Código: #${finalCode}\n• Nombre: ${nombre}`,
+        {
+          title: 'Confirmar Alta de Marca',
+          acceptLabel: '✅ Crear Marca',
+          cancelLabel: 'Cancelar'
+        }
+      );
+      if (!confirmedCreate) return;
+    }
+
     const saveBtn = document.getElementById('btn-abm-marca-save');
     if (saveBtn) saveBtn.disabled = true;
 
@@ -40970,6 +40982,16 @@ function initApp() {
       document.getElementById('quick-abm-marca-codigo')?.focus();
       return;
     }
+
+    const confirmedQuickCreate = await showBrandConfirmDialog(
+      `¿Realmente deseás crear esta marca?\n• Código: #${finalCode}\n• Nombre: ${nombre}`,
+      {
+        title: 'Confirmar Alta de Marca',
+        acceptLabel: '✅ Crear Marca',
+        cancelLabel: 'Cancelar'
+      }
+    );
+    if (!confirmedQuickCreate) return;
 
     const saveBtn = document.getElementById('btn-save-quick-abm-marca');
     if (saveBtn) saveBtn.disabled = true;
