@@ -387,6 +387,21 @@ function isPremioEligibleForAge(
   return true;
 }
 
+function isEmittedPrizeAlcoholic(
+  rec: PremioEmitidoRecord | null | undefined,
+  alcoholArtIds: Set<number> | null
+): boolean {
+  if (!rec) return false;
+  if (rec.tipo === "descuento_pct") return false;
+  if (Number(rec.articuloId) > 0 && alcoholArtIds?.has(Number(rec.articuloId))) {
+    return true;
+  }
+  return isAlcoholicArticleOrPremio({
+    nombre: rec.premioNombre,
+    articuloNombre: rec.articuloNombre,
+  });
+}
+
 function cleanInt(v: unknown, min = 0, max = 9999999): number {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n)) return min;
@@ -1188,11 +1203,15 @@ export async function handleErpJuegos(
           ? await lookupClientWebStatusByDni(tenant, clienteDni, clienteId > 1 ? clienteId : null, "")
           : null;
       const esMenorDe18 = Boolean(clientAgeCheck?.esMenorDe18);
+      // Bloquear bebidas alcohólicas tanto para menores de 18 como para DNI aún no registrados (edad no verificada)
+      const blockAlcoholPublic =
+        !isDemoDni &&
+        (esMenorDe18 || ((Boolean(clienteDni) || clienteId > 1) && !clientAgeCheck?.found));
       const hasCatalogPrizes = (activeGame?.premios || []).some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
       const liveCatalogMeta =
-        hasCatalogPrizes || esMenorDe18
+        hasCatalogPrizes || blockAlcoholPublic
           ? await loadLiveCanjeCatalogWithStock(tenant)
           : null;
       const stockMap = liveCatalogMeta ? liveCatalogMeta.stockByArtId : null;
@@ -1200,7 +1219,7 @@ export async function handleErpJuegos(
       const premiosPublicos = (activeGame?.premios || [])
         .filter((p) => {
           if (!p.activo) return false;
-          if (!isPremioEligibleForAge(p, esMenorDe18, alcoholArtIds)) return false;
+          if (!isPremioEligibleForAge(p, blockAlcoholPublic, alcoholArtIds)) return false;
           if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && stockMap) {
             return (stockMap.get(Number(p.articuloId)) ?? 0) > 0;
           }
@@ -1215,7 +1234,8 @@ export async function handleErpJuegos(
                 (c) =>
                   !c.esDemo &&
                   ((clienteDni && cleanDniDigits(c.clienteDni) === clienteDni) ||
-                    (clienteId > 0 && Number(c.clienteId) === clienteId))
+                    (clienteId > 0 && Number(c.clienteId) === clienteId)) &&
+                  !(esMenorDe18 && c.estado === "PENDIENTE" && isEmittedPrizeAlcoholic(c, alcoholArtIds))
               )
               .slice(0, 30)
           : [];
@@ -1292,6 +1312,9 @@ export async function handleErpJuegos(
       const docKeySet = new Set<string>(regCheck.docKeys);
       const nowMs = Date.now();
       let dirtyLink = false;
+      const clientPrizesAlcoholIds = regCheck.esMenorDe18
+        ? (await loadLiveCanjeCatalogWithStock(tenant)).alcoholArtIds
+        : null;
 
       const matchingVigentes: PremioEmitidoRecord[] = [];
       for (const c of db.codigos) {
@@ -1314,6 +1337,11 @@ export async function handleErpJuegos(
         const matchesDni =
           docKeySet.size > 0 && cDocKeys.some((k) => docKeySet.has(k));
         if (!matchesId && !matchesDni) continue;
+
+        // Bloquear premios de bebidas alcohólicas para menores de 18 años incluso si fueron emitidos antes del filtro o sin registro previo
+        if (regCheck.esMenorDe18 && isEmittedPrizeAlcoholic(c, clientPrizesAlcoholIds)) {
+          continue;
+        }
 
         if (
           !c.clienteRegistradoWeb ||
@@ -1428,6 +1456,20 @@ export async function handleErpJuegos(
           reason: `El DNI ${rec.clienteDni} aún no está registrado como cliente. Tiene plazo hasta el ${fmtDateAr(rec.expiresAt)} (7 días desde otorgado) para registrarse.`,
           record: { ...rec, clienteRegistradoWeb: false },
         });
+      }
+
+      if (webCheck.esMenorDe18) {
+        const lookupCatalogMeta = await loadLiveCanjeCatalogWithStock(tenant);
+        if (isEmittedPrizeAlcoholic(rec, lookupCatalogMeta.alcoholArtIds)) {
+          return NextResponse.json({
+            ok: true,
+            found: true,
+            valid: false,
+            minorBlocked: true,
+            reason: `⛔ No se puede entregar el premio ${code} (${rec.articuloNombre || rec.premioNombre}): los productos del rubro Bebidas Alcohólicas están prohibidos para menores de 18 años.`,
+            record: rec,
+          });
+        }
       }
 
       // Si el Facturador envió un cliente seleccionado, validar que sea ese cliente registrado
@@ -1631,7 +1673,8 @@ export async function handleErpJuegos(
             .trim()
             .slice(0, 120);
 
-      const esMenorDe18Play = !isDemoDni && Boolean(webStatus.esMenorDe18);
+      // Excluir bebidas alcohólicas para menores de 18 años Y para DNI aún no registrados (edad sin verificar)
+      const esMenorDe18Play = !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
       const hasCatalogPrizesPlay = activeGame.premios.some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
@@ -1914,7 +1957,8 @@ export async function handleErpJuegos(
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
       }
 
-      const esMenorDe18Truco = !isDemoDni && Boolean(webStatus.esMenorDe18);
+      // Excluir bebidas alcohólicas para menores de 18 años Y para DNI aún no registrados (edad sin verificar)
+      const esMenorDe18Truco = !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
       const deal = dealTrucoSixCards();
       const handId = `tr_${Date.now()}_${crypto.randomBytes(5).toString("hex")}`;
       const handToken = signTrucoHandToken({
@@ -2064,7 +2108,9 @@ export async function handleErpJuegos(
           payload.clienteCodigo
         );
         const esMenorDe18Finish =
-          Boolean(payload.esMenorDe18) || Boolean(liveCheck.esMenorDe18);
+          Boolean(payload.esMenorDe18) ||
+          Boolean(liveCheck.esMenorDe18) ||
+          !(liveCheck.registeredWeb && liveCheck.found);
         const hasTrucoCatalogPrizes = (trucoGame.premios || []).some(
           (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
         );
@@ -2250,6 +2296,20 @@ export async function handleErpJuegos(
           },
           { status: 403 }
         );
+      }
+
+      if (webCheck.esMenorDe18) {
+        const redeemCatalogMeta = await loadLiveCanjeCatalogWithStock(tenant);
+        if (isEmittedPrizeAlcoholic(rec, redeemCatalogMeta.alcoholArtIds)) {
+          return NextResponse.json(
+            {
+              ok: false,
+              minorBlocked: true,
+              message: `⛔ Prohibida la entrega del premio ${code} (${rec.articuloNombre || rec.premioNombre}) a menores de 18 años (rubro Bebidas Alcohólicas).`,
+            },
+            { status: 403 }
+          );
+        }
       }
 
       rec.clienteRegistradoWeb = true;
