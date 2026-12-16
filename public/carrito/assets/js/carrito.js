@@ -4710,6 +4710,93 @@
       await loadClientPortalData();
       showToast('✅ Estado de tus pedidos web actualizado.');
     });
+    let lastConfirmedOrderState = { orderId: '', mpUrl: '', sipagoUrl: '' };
+
+    document.getElementById('btn-confirmed-pay-mp')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-confirmed-pay-mp');
+      if (!btn || btn.disabled) return;
+      if (lastConfirmedOrderState.mpUrl && /^https?:\/\//i.test(lastConfirmedOrderState.mpUrl)) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Abriendo Mercado Pago...';
+        window.location.assign(lastConfirmedOrderState.mpUrl);
+        return;
+      }
+      if (!lastConfirmedOrderState.orderId) {
+        showToast('⚠️ No se encontró el pedido para iniciar el pago en Mercado Pago.');
+        return;
+      }
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Abriendo Mercado Pago...';
+      try {
+        const res = await fetch(CLIENTES_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_web_order_mp_preference',
+            orderId: lastConfirmedOrderState.orderId,
+            returnUrl: window.location.href
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok || !data.mpCheckoutUrl) {
+          throw new Error(data?.message || 'No se pudo iniciar el pago en Mercado Pago.');
+        }
+        lastConfirmedOrderState.mpUrl = String(data.mpCheckoutUrl);
+        window.location.assign(data.mpCheckoutUrl);
+      } catch (err) {
+        showToast(`⚠️ ${err.message || 'No se pudo abrir Mercado Pago.'}`);
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    });
+
+    document.getElementById('btn-confirmed-pay-sipago')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-confirmed-pay-sipago');
+      if (!btn || btn.disabled) return;
+      if (lastConfirmedOrderState.sipagoUrl && /^https?:\/\//i.test(lastConfirmedOrderState.sipagoUrl)) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Abriendo SiPago...';
+        window.location.assign(lastConfirmedOrderState.sipagoUrl);
+        return;
+      }
+      if (!lastConfirmedOrderState.orderId) {
+        showToast('⚠️ No se encontró el pedido para iniciar el pago en SiPago.');
+        return;
+      }
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Abriendo SiPago...';
+      try {
+        const res = await fetch(CLIENTES_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_web_order_sipago_checkout',
+            orderId: lastConfirmedOrderState.orderId,
+            returnUrl: window.location.href
+          })
+        });
+        const data = await res.json();
+        if (data?.alreadyPaid) {
+          showToast('✅ ¡Este pedido ya registra pago acreditado en SiPago!');
+          document.getElementById('web-order-confirmed-dialog')?.close();
+          await loadClientPortalData();
+          openClientPortalSection('compras');
+          return;
+        }
+        if (!data || !data.ok || !data.sipagoCheckoutUrl) {
+          throw new Error(data?.message || 'No se pudo iniciar el pago en SiPago.');
+        }
+        lastConfirmedOrderState.sipagoUrl = String(data.sipagoCheckoutUrl);
+        window.location.assign(data.sipagoCheckoutUrl);
+      } catch (err) {
+        showToast(`⚠️ ${err.message || 'No se pudo abrir SiPago.'}`);
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    });
+
     document.getElementById('btn-confirmed-go-orders')?.addEventListener('click', () => {
       document.getElementById('web-order-confirmed-dialog')?.close();
       openClientPortalSection('compras');
@@ -4888,6 +4975,19 @@
         const confDialog = document.getElementById('web-order-confirmed-dialog');
         const confBody = document.getElementById('web-order-confirmed-body');
         const confMpBtn = document.getElementById('btn-confirmed-pay-mp');
+        const confSipagoBtn = document.getElementById('btn-confirmed-pay-sipago');
+        lastConfirmedOrderState = {
+          orderId: String(savedOrder.id || savedOrder.nroPedido || savedOrder.numero || ''),
+          mpUrl: mpCheckoutUrl,
+          sipagoUrl: sipagoCheckoutUrl
+        };
+        const canPayOnlineFromModal =
+          finalOrderTotal > 0 &&
+          String(savedOrder.estadoPago || '').toUpperCase() !== 'PAGADO' &&
+          formaPago !== 'CUENTA_CORRIENTE';
+        const allowSipagoModal =
+          canPayOnlineFromModal &&
+          (shippingConfigLoaded ? Boolean(state.sipagoConfigured) : true);
         if (confDialog && confBody) {
           const confShipRow =
             modalidadEntrega === 'ENVIO_DOMICILIO'
@@ -4919,22 +5019,15 @@
             </div>
             ${statusNoticeHtml}
           `;
+          if (confSipagoBtn) {
+            confSipagoBtn.disabled = false;
+            confSipagoBtn.textContent = '💳 Pagar con SiPago';
+            confSipagoBtn.hidden = !allowSipagoModal;
+          }
           if (confMpBtn) {
-            if (onlineCheckoutUrl) {
-              confMpBtn.href = onlineCheckoutUrl;
-              if (formaPago === 'SIPAGO') {
-                confMpBtn.textContent = '💳 Pagar con SiPago';
-                confMpBtn.style.background = '#5b21b6';
-                confMpBtn.style.borderColor = '#5b21b6';
-              } else {
-                confMpBtn.textContent = '💳 Pagar con Mercado Pago';
-                confMpBtn.style.background = '#009ee3';
-                confMpBtn.style.borderColor = '#009ee3';
-              }
-              confMpBtn.hidden = false;
-            } else {
-              confMpBtn.hidden = true;
-            }
+            confMpBtn.disabled = false;
+            confMpBtn.textContent = '📲 Pagar con Mercado Pago';
+            confMpBtn.hidden = !canPayOnlineFromModal;
           }
           confDialog.showModal();
         }

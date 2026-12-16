@@ -38,6 +38,10 @@
   --shadow-header: 0 0 20px rgba(89, 102, 122, 0.1);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
   --surface-ground: #050507;
@@ -311,6 +315,22 @@ body {
 .btn-primary-theme:hover {
   background-color: var(--theme-default-hover);
   border-color: var(--theme-default-hover);
+}
+
+.confirmed-order-actions {
+  display: grid !important;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.confirmed-action-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  justify-content: center;
 }
 
 .btn-outline-theme {

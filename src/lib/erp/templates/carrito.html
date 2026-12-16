@@ -2641,11 +2641,14 @@
         <button type="button" class="dialog-close-btn" data-close-dialog="web-order-confirmed-dialog" aria-label="Cerrar">✕</button>
       </header>
       <div class="dialog-body" id="web-order-confirmed-body" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
-      <footer class="dialog-footer" style="justify-content:flex-end; gap:0.55rem; flex-wrap:wrap;">
-        <a id="btn-confirmed-pay-mp" href="#" class="btn-primary-theme" style="text-decoration:none; background:#009ee3; border-color:#009ee3; color:#ffffff; font-weight:800;" hidden>
-          💳 Pagar con Mercado Pago
-        </a>
-        <button type="button" class="btn-primary-theme" id="btn-confirmed-go-orders">
+      <footer class="dialog-footer confirmed-order-actions">
+        <button type="button" id="btn-confirmed-pay-sipago" class="btn-primary-theme confirmed-action-btn" style="background:#5b21b6; border-color:#5b21b6; color:#ffffff;" hidden>
+          💳 Pagar con SiPago
+        </button>
+        <button type="button" id="btn-confirmed-pay-mp" class="btn-primary-theme confirmed-action-btn" style="background:#009ee3; border-color:#009ee3; color:#ffffff;" hidden>
+          📲 Pagar con Mercado Pago
+        </button>
+        <button type="button" class="btn-primary-theme confirmed-action-btn" id="btn-confirmed-go-orders">
           📦 Ver Mis Pedidos Web
         </button>
       </footer>
