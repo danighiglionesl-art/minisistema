@@ -37,6 +37,25 @@ const fullCatalogGzipCache = new Map<
 
 type AnyObj = Record<string, any>;
 
+function normalizeProductUnitsForTenant(
+  tenant: Pick<ErpTenantRecord, "slug" | "is_base">,
+  rawName: string
+): string {
+  const slug = String(tenant?.slug || "").trim().toLowerCase();
+  if (tenant?.is_base || (slug !== "casanueva" && slug !== "casa-nueva")) {
+    return rawName;
+  }
+  let s = String(rawName || "");
+  s = s.replace(/(\d\s*)K\s+GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1KG");
+  s = s.replace(/(\d)\s*G\s+GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1 G");
+  s = s.replace(/(\d[0O]*\s*)GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1G");
+  s = s.replace(/(\bX\s+)GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1G");
+  s = s.replace(/(\d[0O]*\s*)(?:C\.?C\.?|CM\s*3|CM³)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1ML");
+  s = s.replace(/(\bX\s+)(?:C\.?C\.?|CM\s*3|CM³)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1ML");
+  s = s.replace(/(\d\s*)L\.?(?=(?:[\s)/.,;-]|$))/gi, "$1LT");
+  return s;
+}
+
 export function applyCatalogDeltas(
   db: AnyObj,
   deltas: ErpCatalogDeltaRecord[]
@@ -1087,9 +1106,12 @@ export async function handleErpCatalog(
       const artIn = (payload.article || payload.articulo || payload) as AnyObj;
       const isNewReq = Boolean(payload.isNew || artIn.isNew);
       const rawCode = String(artIn.c ?? artIn.codigo ?? "").trim();
-      const rawName = String(artIn.n ?? artIn.nombre ?? "")
-        .trim()
-        .toUpperCase();
+      const rawName = normalizeProductUnitsForTenant(
+        tenant,
+        String(artIn.n ?? artIn.nombre ?? "")
+          .trim()
+          .toUpperCase()
+      );
       if (!rawCode || !rawName) {
         return NextResponse.json(
           { ok: false, message: "Código y Nombre son obligatorios" },
@@ -1541,9 +1563,12 @@ export async function handleErpCatalog(
       const artIn = (payload.article || payload.articulo || payload) as AnyObj;
       const isNewReq = Boolean(payload.isNew || artIn.isNew) || Number(artIn.id || 0) <= 0;
       const rawCode = String(artIn.c ?? artIn.codigo ?? "").trim();
-      const rawName = String(artIn.n ?? artIn.nombre ?? "")
-        .trim()
-        .toUpperCase();
+      const rawName = normalizeProductUnitsForTenant(
+        tenant,
+        String(artIn.n ?? artIn.nombre ?? "")
+          .trim()
+          .toUpperCase()
+      );
       if (!rawCode || !rawName) {
         return NextResponse.json(
           { ok: false, message: "Código y Nombre son obligatorios" },
@@ -1777,7 +1802,10 @@ export async function handleErpCatalog(
           (itCode5 ? db.articulos.find((a: AnyObj) => String(a.c || "").trim() === itCode5) : null);
 
         if (!art) {
-          const itName = String(it.n ?? it.nombre ?? "").trim().toUpperCase();
+          const itName = normalizeProductUnitsForTenant(
+            tenant,
+            String(it.n ?? it.nombre ?? "").trim().toUpperCase()
+          );
           if (!onlyStock && itCode5 && itName) {
             const assignedId = id > 0 ? id : nextAllocId++;
             art = {
