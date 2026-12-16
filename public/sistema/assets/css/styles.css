@@ -9517,12 +9517,15 @@ html[data-theme="dark"] .oferta-def-banner {
 }
 
 .recibo-action-chip {
+  flex: 1 1 0;
+  min-width: 128px;
   width: auto !important;
   min-height: 42px;
   padding: 0 0.85rem;
   font-size: 0.82rem;
   font-weight: 700;
   white-space: nowrap;
+  justify-content: center;
 }
 
 .recibo-monto-label {
