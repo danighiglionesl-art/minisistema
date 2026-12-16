@@ -2116,8 +2116,82 @@ export async function handleErpCatalog(
 
     if (postAction === "delete_marca") {
       const id = Number(payload.id || 0);
-      db.marcas = db.marcas.filter((m: AnyObj) => Number(m.id) !== id);
-      return saveMetaKeysAndReply("delete_marca", { deleted: true, id }, { marcas: db.marcas });
+      const mode = String(payload.mode || "auto").trim().toLowerCase();
+      if (id <= 0) {
+        return NextResponse.json(
+          { ok: false, message: "ID de marca inválido." },
+          { status: 400 }
+        );
+      }
+      const found = db.marcas.find((m: AnyObj) => Number(m.id) === id);
+      if (!found) {
+        return NextResponse.json(
+          { ok: false, message: "Marca no encontrada." },
+          { status: 404 }
+        );
+      }
+      let linkedCount = 0;
+      for (const a of db.articulos) {
+        if (Number(a?.mk ?? a?.m ?? 0) === id) linkedCount++;
+      }
+      if (mode === "delete") {
+        if (linkedCount > 0) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `No se puede eliminar una marca que tiene productos asociados (${linkedCount}).`,
+            },
+            { status: 409 }
+          );
+        }
+        db.marcas = db.marcas.filter((m: AnyObj) => Number(m.id) !== id);
+        return saveMetaKeysAndReply("delete_marca", { deleted: true, id }, { marcas: db.marcas });
+      }
+      const currentBl = Number(found.bl) === 1 ? 1 : 0;
+      if (currentBl === 0 && linkedCount > 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: `No se puede dar de baja una marca que tiene productos asociados (${linkedCount}).`,
+          },
+          { status: 409 }
+        );
+      }
+      found.bl = currentBl === 1 ? 0 : 1;
+      if (found.bl === 1) {
+        found.fb = new Date().toLocaleDateString("es-AR");
+      } else {
+        delete found.fb;
+      }
+      return saveMetaKeysAndReply(
+        "toggle_marca",
+        { deleted: false, marca: found, linkedCount },
+        { marcas: db.marcas }
+      );
+    }
+
+    if (postAction === "purge_inactive_empty_marcas") {
+      const linkedMarcaIds = new Set<number>();
+      for (const a of db.articulos) {
+        const mk = Number(a?.mk ?? a?.m ?? 0);
+        if (mk > 0) linkedMarcaIds.add(mk);
+      }
+      const beforeCount = db.marcas.length;
+      db.marcas = db.marcas.filter((m: AnyObj) => {
+        const isInactive = Number(m?.bl) === 1;
+        if (!isInactive) return true;
+        return linkedMarcaIds.has(Number(m?.id || 0));
+      });
+      const deletedCount = beforeCount - db.marcas.length;
+      return saveMetaKeysAndReply(
+        "purge_inactive_empty_marcas",
+        {
+          deletedCount,
+          remainingCount: db.marcas.length,
+          marcas: db.marcas,
+        },
+        { marcas: db.marcas }
+      );
     }
 
     if (postAction === "save_price_configs") {

@@ -7778,11 +7778,29 @@ function applyAbmMarcasFilters(page = 1) {
 
   let activeCount = 0;
   let bajaCount = 0;
+  let bajaEmptyCount = 0;
   let withArtsCount = 0;
   for (const m of STATE.marcas) {
-    if (Number(m.bl) === 1) bajaCount++;
-    else activeCount++;
-    if ((counts.get(Number(m.id)) || 0) > 0) withArtsCount++;
+    const linked = counts.get(Number(m.id)) || 0;
+    if (Number(m.bl) === 1) {
+      bajaCount++;
+      if (linked === 0) bajaEmptyCount++;
+    } else {
+      activeCount++;
+    }
+    if (linked > 0) withArtsCount++;
+  }
+
+  const purgeBtn = document.getElementById('btn-abm-marca-purge-inactive');
+  if (purgeBtn) {
+    if (bajaEmptyCount > 0) {
+      purgeBtn.hidden = false;
+      purgeBtn.style.display = 'inline-flex';
+      purgeBtn.textContent = `🗑️ Eliminar Inactivas (${bajaEmptyCount.toLocaleString('es-AR')})`;
+    } else {
+      purgeBtn.hidden = true;
+      purgeBtn.style.display = 'none';
+    }
   }
 
   const kpiActive = document.getElementById('kpi-marcas-active');
@@ -7990,6 +8008,18 @@ function renderAbmMarcasTable(countsMap = null) {
     }
     actWrap.appendChild(btnBaja);
 
+    if (isBaja && artCount === 0) {
+      const btnDelInactive = document.createElement('button');
+      btnDelInactive.type = 'button';
+      btnDelInactive.className = 'btn-secondary btn-sm';
+      btnDelInactive.style.cssText = uniformAbmBtnStyle;
+      btnDelInactive.style.borderColor = 'rgba(240, 82, 82, 0.45)';
+      btnDelInactive.style.color = 'var(--danger)';
+      btnDelInactive.textContent = '🗑️ Eliminar';
+      btnDelInactive.addEventListener('click', () => deleteInactiveEmptyMarca(m));
+      actWrap.appendChild(btnDelInactive);
+    }
+
     tdAct.appendChild(actWrap);
     tr.appendChild(tdAct);
 
@@ -7997,6 +8027,122 @@ function renderAbmMarcasTable(countsMap = null) {
   });
 
   tbody.appendChild(frag);
+}
+
+async function deleteInactiveEmptyMarca(marca) {
+  if (!marca) return;
+  const alertEl = document.getElementById('abm-marca-alert');
+  const okEl = document.getElementById('abm-marca-success');
+  if (alertEl) alertEl.hidden = true;
+  if (okEl) okEl.hidden = true;
+
+  const confirmed = await showBrandConfirmDialog(
+    `¿Confirmás eliminar definitivamente la marca inactiva "${marca.nombre}" (#${marca.codigo ?? marca.id}) sin productos asociados?`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch('api/catalog.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'delete_marca',
+        id: marca.id,
+        mode: 'delete'
+      })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) {
+      if (alertEl) {
+        alertEl.textContent = data?.message || 'No se pudo eliminar la marca en el servidor.';
+        alertEl.hidden = false;
+      }
+      return;
+    }
+  } catch {
+    if (alertEl) {
+      alertEl.textContent = 'Error de red al intentar eliminar la marca.';
+      alertEl.hidden = false;
+    }
+    return;
+  }
+
+  STATE.marcas = STATE.marcas.filter((m) => Number(m.id) !== Number(marca.id));
+  if (okEl) {
+    okEl.innerHTML = `<strong>Marca eliminada:</strong> Se eliminó definitivamente <strong>#${marca.codigo ?? marca.id} — ${marca.nombre}</strong>.`;
+    okEl.hidden = false;
+  }
+  if (STATE.editingMarcaId === Number(marca.id)) {
+    resetAbmMarcaForm();
+  }
+  rebuildRubrosAndMarcasMaps();
+  saveLocalAbmCatalogOverrides();
+  populateMasterSelects();
+  updateKpis();
+  applyAbmMarcasFilters(STATE.abmMarcasPage || 1);
+  applyCatalogFilters(STATE.currentPage);
+}
+
+async function purgeAllInactiveEmptyMarcas() {
+  const alertEl = document.getElementById('abm-marca-alert');
+  const okEl = document.getElementById('abm-marca-success');
+  if (alertEl) alertEl.hidden = true;
+  if (okEl) okEl.hidden = true;
+
+  const { counts } = countArticlesByMarcaMap();
+  const candidates = STATE.marcas.filter(
+    (m) => Number(m.bl) === 1 && (counts.get(Number(m.id)) || 0) === 0
+  );
+  if (candidates.length === 0) return;
+
+  const confirmed = await showBrandConfirmDialog(
+    `¿Confirmás eliminar definitivamente las ${candidates.length.toLocaleString('es-AR')} marca(s) en baja lógica que no tienen productos asociados?`
+  );
+  if (!confirmed) return;
+
+  const btn = document.getElementById('btn-abm-marca-purge-inactive');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('api/catalog.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'purge_inactive_empty_marcas' })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) {
+      if (alertEl) {
+        alertEl.textContent = data?.message || 'No se pudieron eliminar las marcas inactivas.';
+        alertEl.hidden = false;
+      }
+      return;
+    }
+    if (Array.isArray(data.marcas)) {
+      STATE.marcas = data.marcas;
+    } else {
+      const delSet = new Set(candidates.map((m) => Number(m.id)));
+      STATE.marcas = STATE.marcas.filter((m) => !delSet.has(Number(m.id)));
+    }
+    if (okEl) {
+      okEl.innerHTML = `<strong>Limpieza completada:</strong> Se eliminaron definitivamente <strong>${Number(data.deletedCount ?? candidates.length).toLocaleString('es-AR')}</strong> marca(s) inactivas sin productos asociados.`;
+      okEl.hidden = false;
+    }
+    if (STATE.editingMarcaId && !STATE.marcas.some((m) => Number(m.id) === Number(STATE.editingMarcaId))) {
+      resetAbmMarcaForm();
+    }
+    rebuildRubrosAndMarcasMaps();
+    saveLocalAbmCatalogOverrides();
+    populateMasterSelects();
+    updateKpis();
+    applyAbmMarcasFilters(1);
+    applyCatalogFilters(STATE.currentPage);
+  } catch {
+    if (alertEl) {
+      alertEl.textContent = 'Error de red al eliminar las marcas inactivas.';
+      alertEl.hidden = false;
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function toggleOrDeleteMarca(marca, linkedCount) {
@@ -40573,6 +40719,10 @@ function initApp() {
   document.getElementById('btn-abm-marca-new-focus')?.addEventListener('click', () => {
     resetAbmMarcaForm();
     document.getElementById('abm-marca-nombre')?.focus();
+  });
+
+  document.getElementById('btn-abm-marca-purge-inactive')?.addEventListener('click', () => {
+    purgeAllInactiveEmptyMarcas();
   });
 
   let abmMarcaDebounce = null;
