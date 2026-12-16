@@ -10961,9 +10961,9 @@ function renderCuentasCorrientesSection(page = null) {
   }
 
   const applyUniformCtaCteBtnStyle = (btn) => {
-    btn.style.width = '168px';
-    btn.style.minWidth = '168px';
-    btn.style.maxWidth = '168px';
+    btn.style.width = '184px';
+    btn.style.minWidth = '184px';
+    btn.style.maxWidth = '184px';
     btn.style.height = '34px';
     btn.style.minHeight = '34px';
     btn.style.padding = '0 0.65rem';
@@ -11025,9 +11025,18 @@ function renderCuentasCorrientesSection(page = null) {
     tr.appendChild(tdUlt);
 
     const tdAcc = document.createElement('td');
-    const canEmitRecibo = Boolean(c.esCliente);
+    const canUserEmitOp =
+      typeof isSectionAllowedForCurrentUser === 'function' &&
+      isSectionAllowedForCurrentUser('sec-fondos-orden-pago');
+    const isProvContextNow = STATE.ctacteContext === 'proveedores';
+    const showEmitOrdenPago = Boolean(
+      c.esProveedor &&
+      canUserEmitOp &&
+      (isProvContextNow || !c.esCliente)
+    );
+    const canEmitRecibo = Boolean(c.esCliente && !showEmitOrdenPago);
     const wrap = document.createElement('div');
-    wrap.className = canEmitRecibo ? 'ctacte-actions-stack is-grid-2x2' : 'ctacte-actions-stack';
+    wrap.className = (canEmitRecibo || showEmitOrdenPago) ? 'ctacte-actions-stack is-grid-2x2' : 'ctacte-actions-stack';
 
     const btnVer = document.createElement('button');
     btnVer.type = 'button';
@@ -11051,6 +11060,19 @@ function renderCuentasCorrientesSection(page = null) {
         }
       });
       wrap.appendChild(btnRecibo);
+    } else if (showEmitOrdenPago) {
+      const btnOp = document.createElement('button');
+      btnOp.type = 'button';
+      btnOp.className = 'btn-primary btn-sm';
+      applyUniformCtaCteBtnStyle(btnOp);
+      btnOp.textContent = '📤 Emitir Orden de Pago';
+      btnOp.title = 'Emitir Orden de Pago desde Caja Central';
+      btnOp.addEventListener('click', () => {
+        if (typeof window.openEmitirOrdenPagoInCajaCentral === 'function') {
+          window.openEmitirOrdenPagoInCajaCentral(c.id, 'sec-cuentas-corrientes');
+        }
+      });
+      wrap.appendChild(btnOp);
     }
 
     const btnDet = document.createElement('button');
@@ -11497,9 +11519,14 @@ function renderActiveCtaCteModalContent() {
   const btnEditProv = document.getElementById('btn-edit-prov-from-ctacte');
   const btnEditCli = document.getElementById('btn-edit-client-from-ctacte');
   const btnEmitReciboModal = document.getElementById('btn-modal-ctacte-emitir-recibo');
+  const btnEmitOpModal = document.getElementById('btn-modal-ctacte-emitir-op');
+  const canUserEmitOpModal =
+    typeof isSectionAllowedForCurrentUser === 'function' &&
+    isSectionAllowedForCurrentUser('sec-fondos-orden-pago');
   if (btnEditProv) btnEditProv.hidden = !client.esProveedor;
   if (btnEditCli) btnEditCli.hidden = !client.esCliente;
   if (btnEmitReciboModal) btnEmitReciboModal.hidden = Boolean(client.esProveedor && !client.esCliente);
+  if (btnEmitOpModal) btnEmitOpModal.hidden = !(Boolean(client.esProveedor) && canUserEmitOpModal);
 
   // Preselect sensible default movement type according to role
   const movTipoSel = document.getElementById('ctacte-new-tipo');
@@ -16394,6 +16421,11 @@ function updateTopbarModuleState(targetId) {
       ) {
         backTarget = STATE.reciboOriginSection;
       } else if (
+        targetId === 'sec-fondos-orden-pago' &&
+        (STATE.ordenPagoOriginSection === 'sec-detalle-ctacte' || STATE.ordenPagoOriginSection === 'sec-cuentas-corrientes')
+      ) {
+        backTarget = STATE.ordenPagoOriginSection;
+      } else if (
         targetId === 'sec-caja-central' ||
         targetId === 'sec-caja-tesoreria' ||
         targetId === 'sec-fondos-orden-pago' ||
@@ -17132,6 +17164,9 @@ function initApp() {
     }
     if (targetId === 'sec-caja-tesoreria' && typeof window.initOrRefreshCajaTesoreriaSection === 'function') {
       window.initOrRefreshCajaTesoreriaSection();
+    }
+    if (targetId === 'sec-menu-fondos') {
+      STATE.ordenPagoOriginSection = null;
     }
     if (targetId === 'sec-fondos-orden-pago') {
       if (typeof window.initOrRefreshFondosOrdenPagoSection === 'function') {
@@ -71487,6 +71522,14 @@ function initApp() {
       elCliMeta.textContent = `${codeTag} · ${client.tipoDoc || 'DOC'}: ${client.nroDoc || 'S/D'} · ${client.respIva || ''} · ${client.localidad || ''}${regSuffix}`;
     }
 
+    const btnDetRecibo = document.getElementById('btn-det-ctacte-emitir-recibo');
+    const btnDetOp = document.getElementById('btn-det-ctacte-emitir-op');
+    const canDetOp =
+      typeof isSectionAllowedForCurrentUser === 'function' &&
+      isSectionAllowedForCurrentUser('sec-fondos-orden-pago');
+    if (btnDetRecibo) btnDetRecibo.hidden = Boolean(client.esProveedor && !client.esCliente);
+    if (btnDetOp) btnDetOp.hidden = !(Boolean(client.esProveedor) && canDetOp);
+
     const elDebe = document.getElementById('det-kpi-debe');
     const elDebeSub = document.getElementById('det-kpi-debe-sub');
     if (elDebe) elDebe.textContent = `$ ${formatArs(sumDebe)}`;
@@ -72353,6 +72396,16 @@ function initApp() {
   });
   document.getElementById('btn-modal-ctacte-emitir-recibo')?.addEventListener('click', () => {
     openEmitirReciboInUserOpenCaja(STATE.activeCtaCteClientId, 'sec-cuentas-corrientes');
+  });
+  document.getElementById('btn-det-ctacte-emitir-op')?.addEventListener('click', () => {
+    if (typeof window.openEmitirOrdenPagoInCajaCentral === 'function') {
+      window.openEmitirOrdenPagoInCajaCentral(DET_CTACTE_STATE.clientId, 'sec-detalle-ctacte');
+    }
+  });
+  document.getElementById('btn-modal-ctacte-emitir-op')?.addEventListener('click', () => {
+    if (typeof window.openEmitirOrdenPagoInCajaCentral === 'function') {
+      window.openEmitirOrdenPagoInCajaCentral(STATE.activeCtaCteClientId, 'sec-cuentas-corrientes');
+    }
   });
 
   document.getElementById('btn-det-ctacte-print')?.addEventListener('click', () => {
@@ -79401,6 +79454,65 @@ function initApp() {
     }
   }
   window.initOrRefreshFondosOrdenPagoSection = initOrRefreshFondosOrdenPagoSection;
+
+  async function openEmitirOrdenPagoInCajaCentral(provIdParam = null, originSection = 'sec-cuentas-corrientes') {
+    const allowedOp =
+      typeof isSectionAllowedForCurrentUser === 'function' &&
+      isSectionAllowedForCurrentUser('sec-fondos-orden-pago');
+    if (!allowedOp) {
+      showBrandAlertDialog(
+        '🔒 SIN PERMISOS\n\n' +
+        'Tu usuario no tiene habilitado el acceso a Orden de Pago en Caja Central.\n' +
+        'Solicitá el permiso de Fondos → Orden de Pago al Administrador.'
+      );
+      return;
+    }
+
+    const pidNum = Number(provIdParam ?? STATE.activeCtaCteClientId ?? DET_CTACTE_STATE?.clientId) || 0;
+    const provEntity = pidNum > 0 ? (STATE.clientes || []).find((c) => Number(c.id) === pidNum) || null : null;
+
+    if (provEntity && !provEntity.esProveedor) {
+      showBrandAlertDialog(
+        '⚠️ ENTIDAD NO PROVEEDOR\n\n' +
+        'La cuenta seleccionada no está habilitada como Proveedor.\n' +
+        'Seleccioná un Proveedor para emitir una Orden de Pago desde Caja Central.'
+      );
+      return;
+    }
+
+    const ctaDlg = document.getElementById('ctacte-dialog');
+    if (ctaDlg && ctaDlg.open) {
+      ctaDlg.close();
+    }
+    const detailDlg = document.getElementById('ctacte-detail-dialog');
+    if (detailDlg && detailDlg.open) {
+      detailDlg.close();
+    }
+
+    ORDEN_PAGO_UI.modo = 'COMPRA_MERCADERIA';
+    STATE.ordenPagoOriginSection = originSection || 'sec-cuentas-corrientes';
+    switchSection('sec-fondos-orden-pago');
+    applyOrdenPagoModeSwitch('COMPRA_MERCADERIA');
+
+    await ensureOpProveedoresDatabasesLoaded();
+    populateOpProvQuickSelect();
+
+    if (provEntity) {
+      const resolvedProv =
+        (typeof findOpProveedorByKey === 'function' &&
+          (findOpProveedorByKey(`cli:${provEntity.id}`) || findOpProveedorByKey(String(provEntity.id)))) ||
+        provEntity;
+      await selectOpProveedor(resolvedProv);
+      requestAnimationFrame(() => {
+        const montoInp = document.getElementById('op-prov-monto-input');
+        if (montoInp) {
+          montoInp.focus();
+          montoInp.select?.();
+        }
+      });
+    }
+  }
+  window.openEmitirOrdenPagoInCajaCentral = openEmitirOrdenPagoInCajaCentral;
 
   function bindOrdenPagoModeToggleOnce() {
     const chkMerc = document.getElementById('op-chk-compra-mercaderia');

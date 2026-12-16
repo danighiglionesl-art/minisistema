@@ -2491,25 +2491,25 @@ input[type="email"]::placeholder {
   display: flex;
   flex-direction: column;
   gap: 0.38rem;
-  width: 168px;
+  width: 184px;
 }
 
 .ctacte-actions-stack.is-grid-2x2 {
   display: grid;
-  grid-template-columns: repeat(2, 168px);
+  grid-template-columns: repeat(2, 184px);
   gap: 0.38rem;
   width: max-content;
 }
 
 @container (max-width: 920px) {
   .ctacte-actions-stack.is-grid-2x2 {
-    grid-template-columns: 168px;
+    grid-template-columns: 184px;
   }
 }
 
 @media (max-width: 960px) {
   .ctacte-actions-stack.is-grid-2x2 {
-    grid-template-columns: 168px;
+    grid-template-columns: 184px;
   }
 }
 
