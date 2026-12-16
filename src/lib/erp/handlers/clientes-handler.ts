@@ -40,6 +40,93 @@ function toUpperUtf8(val: unknown): string {
   return String(val ?? "").trim().toUpperCase();
 }
 
+function normalizeGeoAsciiUpper(val: unknown): string {
+  return String(val ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Guard estricto de instancia: devuelve true ÚNICAMENTE para Casa Nueva ERP (`casanueva`).
+ * Excluye MiniSistema base, Paseo Alberdi y cualquier otro comercio habilitado.
+ */
+function isCasaNuevaOnlyTenant(tenant: ErpTenantRecord): boolean {
+  const slug = String(tenant?.slug || "").trim().toLowerCase();
+  return !tenant?.is_base && (slug === "casanueva" || slug === "casa-nueva");
+}
+
+/**
+ * Regla exclusiva Casa Nueva ERP:
+ * Código Postal 5800 (5800 / X5800 / X5800AAA) O domicilio en la ciudad de Río Cuarto, Córdoba.
+ */
+function isCasaNuevaRioCuartoOrCp5800(
+  tenant: ErpTenantRecord,
+  cli: AnyObj
+): boolean {
+  if (!isCasaNuevaOnlyTenant(tenant)) return false;
+
+  for (const cpField of ["cp", "cpFiscal"]) {
+    const cpNorm = normalizeGeoAsciiUpper(cli?.[cpField]);
+    if (cpNorm && /^(?:[A-Z]\s*)?5800(?:\s*[A-Z]{3})?$/.test(cpNorm)) {
+      return true;
+    }
+  }
+
+  for (const [locField, provField] of [
+    ["localidad", "provincia"],
+    ["localidadFiscal", "provinciaFiscal"],
+  ] as const) {
+    const locNorm = normalizeGeoAsciiUpper(cli?.[locField]);
+    const provNorm = normalizeGeoAsciiUpper(cli?.[provField]);
+    if (!locNorm) continue;
+    if (/\bCP\s*:?\s*5800\b/.test(locNorm)) return true;
+    if (/\bRIO\s+(?:CUARTO|IV|4TO|4)\b/.test(locNorm)) {
+      if (!provNorm || /\b(?:CORDOBA|CBA)\b/.test(provNorm)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Asigna automáticamente Lista Mayorista (ID 2) cuando el cliente se registra o completa su perfil
+ * en la App de Clientes de Casa Nueva ERP con CP 5800 o domicilio en Río Cuarto, Córdoba.
+ * Nunca degrada a Minorista a quien ya tenga Mayorista ni modifica cuentas genéricas #1/#2/#3.
+ */
+function applyCasaNuevaAutoMayoristaIfEligible(
+  tenant: ErpTenantRecord,
+  cli: AnyObj
+): boolean {
+  if (!cli || typeof cli !== "object") return false;
+  const code = Number(cli.codigo || 0);
+  const nomUpper = toUpperUtf8(cli.nombre);
+  if (
+    code === 1 ||
+    code === 2 ||
+    code === 3 ||
+    nomUpper === "CONSUMIDOR FINAL" ||
+    nomUpper === "CLIENTE OCASIONAL" ||
+    nomUpper === "CLIENTE MAYORISTA"
+  ) {
+    return false;
+  }
+  if (!isCasaNuevaRioCuartoOrCp5800(tenant, cli)) {
+    return false;
+  }
+  cli.listaPrecios = 2;
+  cli.listaPrecioId = 2;
+  cli.listaPrecio = "MAYORISTA";
+  cli.listaPreciosSecundaria = 2;
+  cli.listaPrecioSecId = 2;
+  cli.listaPrecioSec = "MAYORISTA";
+  return true;
+}
+
 function cleanDocDigits(raw: unknown): string {
   return String(raw || "").replace(/\D/g, "");
 }
@@ -1880,6 +1967,9 @@ export async function handleErpClientes(
         cliRef.razonSocial = cliRef.razonSocial || cliRef.nombre;
         cliRef.nombreFantasia = cliRef.nombre;
       }
+      if (postAction === "update_client_profile") {
+        applyCasaNuevaAutoMayoristaIfEligible(tenant, cliRef);
+      }
 
       return commit(`${postAction}:${cId}`, { client: cliRef, cliente: cliRef });
     }
@@ -1995,6 +2085,21 @@ export async function handleErpClientes(
           ? 1
           : Number(incoming.accesoWebHabilitado ?? prev.accesoWebHabilitado ?? 0),
       };
+
+      if (isNewOnlineReg) {
+        if (wasExisting) {
+          const prevWasMayorista =
+            toUpperUtf8(prev.listaPrecio).includes("MAYORISTA") ||
+            Number(prev.listaPrecioId) === 2 ||
+            Number(prev.listaPrecios) === 2;
+          if (prevWasMayorista) {
+            merged.listaPrecios = 2;
+            merged.listaPrecioId = 2;
+            merged.listaPrecio = "MAYORISTA";
+          }
+        }
+        applyCasaNuevaAutoMayoristaIfEligible(tenant, merged);
+      }
 
       let targetIdx = idx;
       if (idx >= 0) {
@@ -2232,6 +2337,7 @@ export async function handleErpClientes(
           cli.usuarioWeb = baseUser || `CLI${cli.codigo}`;
         }
         cli.accesoWebHabilitado = 1;
+        applyCasaNuevaAutoMayoristaIfEligible(tenant, cli);
 
         return commit("client_google_auth", {
           isNew: false,
@@ -2354,6 +2460,7 @@ export async function handleErpClientes(
         puntosCanjeadosHist: 0,
         canalFidelizacion: "WHATSAPP",
       };
+      applyCasaNuevaAutoMayoristaIfEligible(tenant, newCli);
 
       db.clientes.push(newCli);
       const newCliIdx = db.clientes.length - 1;

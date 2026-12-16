@@ -170,13 +170,60 @@
     return mod === Number(digits[10]);
   };
 
-  const getClientListaLabel = () => {
-    if (!state.client) return 'MINORISTA';
-    const rawLista = String(state.client.listaPrecio || state.client.lp || '').toUpperCase();
-    if (rawLista.includes('MAYORISTA') || Number(state.client.listaPrecioId) === 2) {
+  const getClientListaLabel = (cli = state.client) => {
+    if (!cli) return 'MINORISTA';
+    const rawLista = String(cli.listaPrecio || cli.lp || '').toUpperCase();
+    if (
+      rawLista.includes('MAYORISTA') ||
+      Number(cli.listaPrecioId) === 2 ||
+      Number(cli.listaPrecios) === 2
+    ) {
       return 'MAYORISTA';
     }
     return 'MINORISTA';
+  };
+
+  const stripGeoAccentsUpper = (val) =>
+    String(val || '')
+      .trim()
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+
+  const isCasaNuevaOnlyBrand = () => {
+    if (STORE_BRAND.isPaseoAlberdi || STORE_BRAND.isBase) return false;
+    const bootSlug = String(
+      window.__ERP_TENANT_BOOT__?.slug || STORE_BRAND.slug || STORE_BRAND.id || ''
+    )
+      .trim()
+      .toLowerCase();
+    if (bootSlug) {
+      return bootSlug === 'casanueva' || bootSlug === 'casa-nueva';
+    }
+    return Boolean(STORE_BRAND.isCasaNueva) || STORE_BRAND.storagePrefix === 'cn_';
+  };
+
+  // Regla exclusiva Casa Nueva ERP: CP 5800 o domicilio en Río Cuarto, Córdoba -> Lista Mayorista
+  const isCasaNuevaRioCuartoMayoristaEligible = (addr = {}) => {
+    if (!isCasaNuevaOnlyBrand()) return false;
+    const checkCp = (rawCp) => /^(?:[A-Z]\s*)?5800(?:\s*[A-Z]{3})?$/.test(stripGeoAccentsUpper(rawCp));
+    const checkCityProv = (rawLoc, rawProv) => {
+      const loc = stripGeoAccentsUpper(rawLoc);
+      const prov = stripGeoAccentsUpper(rawProv);
+      if (!loc) return false;
+      if (/\bCP\s*:?\s*5800\b/.test(loc)) return true;
+      if (/\bRIO\s+(?:CUARTO|IV|4TO|4)\b/.test(loc)) {
+        return !prov || /\b(?:CORDOBA|CBA)\b/.test(prov);
+      }
+      return false;
+    };
+    return (
+      checkCp(addr.cp) ||
+      checkCp(addr.cpFiscal) ||
+      checkCityProv(addr.localidad, addr.provincia) ||
+      checkCityProv(addr.localidadFiscal, addr.provinciaFiscal)
+    );
   };
 
   const COMMON_AR_FIRST_NAMES = new Set([
@@ -4509,6 +4556,14 @@
 
       // Utilizar el correo con que se registra como usuarioWeb
       const usuarioWeb = email || (document.getElementById('reg-usuario-web')?.value || '').trim().toLowerCase();
+      const autoMayorista = isCasaNuevaRioCuartoMayoristaEligible({
+        cp,
+        cpFiscal,
+        localidad,
+        localidadFiscal,
+        provincia,
+        provinciaFiscal
+      });
 
       const payload = {
         action: 'register_online_client',
@@ -4560,8 +4615,9 @@
           canalFidelizacion: whatsappRegistrado ? 'WHATSAPP' : 'EMAIL',
           origenRegistro: googleSub ? 'GOOGLE_OAUTH' : 'CARRITO_WEB',
           codigoReferido: getPendingRefCode(),
-          listaPrecio: 'MINORISTA',
-          listaPrecioId: 1
+          listaPrecio: autoMayorista ? 'MAYORISTA' : 'MINORISTA',
+          listaPrecioId: autoMayorista ? 2 : 1,
+          listaPrecios: autoMayorista ? 2 : 1
         }
       };
 
@@ -5276,12 +5332,17 @@
       if (data && data.ok) {
         if (data.client) {
           const prevCod = state.client.codigo || state.client.co || '';
+          const prevLista = getClientListaLabel(state.client);
           state.client = { ...state.client, ...data.client };
           try {
             localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state.client));
           } catch (_e) {}
-          if (String(prevCod) !== String(state.client.codigo || '')) {
+          const nextLista = getClientListaLabel(state.client);
+          if (String(prevCod) !== String(state.client.codigo || '') || prevLista !== nextLista) {
             syncAuthUi();
+            if (prevLista !== nextLista) {
+              renderCatalogGrid();
+            }
           }
         }
         state.portalData.fidelizacionConfig = data.fidelizacionConfig || state.portalData.fidelizacionConfig;
@@ -9692,6 +9753,7 @@
       }
 
       try {
+        const prevLista = getClientListaLabel(state.client);
         const res = await fetch(CLIENTES_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -9706,8 +9768,11 @@
           throw new Error(data?.message || 'No se pudo actualizar el perfil.');
         }
         saveSession(data.client);
+        const promotedMayorista = prevLista !== 'MAYORISTA' && getClientListaLabel(data.client) === 'MAYORISTA';
         if (fb) {
-          fb.textContent = '✅ ¡Cambios guardados correctamente en Mi Perfil!';
+          fb.textContent = promotedMayorista
+            ? '✅ ¡Cambios guardados correctamente en Mi Perfil! Lista Mayorista habilitada.'
+            : '✅ ¡Cambios guardados correctamente en Mi Perfil!';
           fb.className = 'form-feedback is-success';
           fb.hidden = false;
           fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -9726,7 +9791,11 @@
             saveBtn.textContent = '💾 Guardar Cambios en Mi Perfil';
           }, 3500);
         }
-        showToast('✅ ¡Tus datos de Mi Perfil se guardaron correctamente!');
+        showToast(
+          promotedMayorista
+            ? '✅ ¡Tus datos de Mi Perfil se guardaron correctamente! Lista Mayorista habilitada.'
+            : '✅ ¡Tus datos de Mi Perfil se guardaron correctamente!'
+        );
       } catch (err) {
         if (saveBtn) {
           saveBtn.disabled = false;
