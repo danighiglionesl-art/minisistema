@@ -6279,6 +6279,83 @@ function propagatePriceGroupsForUpdatedArticles(sourceArts, opts = {}) {
   return { syncedSiblings, touchedGroupNames };
 }
 
+async function notifyDesyncedPriceGroupsIfAny(affectedArticles, opts = {}) {
+  const list = Array.isArray(affectedArticles) ? affectedArticles : [];
+  if (!STATE.gruposPreciosMap || STATE.gruposPreciosMap.size === 0) return false;
+
+  const groupIdSet = new Set();
+  list.forEach((art) => {
+    const pgId = Number(art?.pg || 0);
+    if (pgId > 0 && STATE.gruposPreciosMap.has(pgId)) {
+      groupIdSet.add(pgId);
+    }
+  });
+  (Array.isArray(opts.extraGroupIds) ? opts.extraGroupIds : []).forEach((id) => {
+    const pgId = Number(id || 0);
+    if (pgId > 0 && STATE.gruposPreciosMap.has(pgId)) {
+      groupIdSet.add(pgId);
+    }
+  });
+
+  if (groupIdSet.size === 0) return false;
+
+  const desynced = [];
+  groupIdSet.forEach((pgId) => {
+    const grp = STATE.gruposPreciosMap.get(pgId);
+    const stats = getPriceGroupStats(pgId);
+    if (grp && stats && stats.mismatch) {
+      desynced.push({ grp, stats });
+    }
+  });
+
+  if (desynced.length === 0) return false;
+
+  const pathLabel = 'Menú Principal → Artículos, Stock y Precios → Precios Agrupados';
+  const maxLines = 5;
+  const bullets = desynced.slice(0, maxLines).map(({ grp, stats }) => {
+    const rangeTxt =
+      stats.maxP1f - stats.minP1f >= 0.05
+        ? `$ ${formatArs(stats.minP1f)} – $ ${formatArs(stats.maxP1f)}`
+        : `Costo $ ${formatArs(stats.minCn)} – $ ${formatArs(stats.maxCn)}`;
+    return `• ${grp.nombre}: ${rangeTxt}`;
+  });
+  if (desynced.length > maxLines) {
+    bullets.push(`• Otros grupos desfasados: +${desynced.length - maxLines}`);
+  }
+
+  const msg = [
+    `Debe sincronizar los precios agrupados, dirigirse a ${pathLabel}.`,
+    ...bullets
+  ].join('\n');
+
+  const canOpenPreciosAgrupados =
+    typeof window.__MS_HAS_MODULE_ACCESS__ === 'function'
+      ? window.__MS_HAS_MODULE_ACCESS__('articulos', 'precios_agrupados')
+      : true;
+
+  if (canOpenPreciosAgrupados && typeof window.__MS_SWITCH_SECTION__ === 'function') {
+    const goNow = await showBrandConfirmDialog(msg, {
+      title: 'Precios Agrupados Desfasados',
+      acceptLabel: 'Ir a Precios Agrupados',
+      cancelLabel: 'Cerrar'
+    });
+    if (goNow) {
+      const stateSel = document.getElementById('pa-filter-state');
+      if (stateSel) stateSel.value = 'MISMATCH';
+      window.__MS_SWITCH_SECTION__('sec-precios-agrupados');
+      if (typeof renderPriceGroupsSection === 'function') {
+        renderPriceGroupsSection(1);
+      }
+    }
+  } else {
+    await showBrandAlertDialog(msg, {
+      title: 'Precios Agrupados Desfasados',
+      acceptLabel: 'Entendido'
+    });
+  }
+  return true;
+}
+
 async function persistPriceGroupsToServer(articlePatches = [], includeGondola = false) {
   const payload = {
     action: 'save_price_groups',
@@ -6494,13 +6571,19 @@ function renderPriceGroupsSection(targetPage = null) {
   renderTenByTenPaginationBar({ ...pagOpts, containerId: 'pa-pagination-bottom' });
 }
 
-function getFilteredPickerArticlesForPriceGroup() {
+function getFilteredPickerArticlesForPriceGroup(opts = {}) {
+  const includeOtherGroups = Boolean(opts && opts.includeOtherGroups);
+  const editingGid = Number(PRECIOS_AGRUPADOS_UI.editingGroupId || 0);
   const q = normalizeSearchText(document.getElementById('pa-art-search')?.value || '');
   const marcaId = Number(document.getElementById('pa-art-marca')?.value || 0);
   const rubroId = Number(document.getElementById('pa-art-rubro')?.value || 0);
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const active = (STATE.articulos || []).filter((a) => {
     if (!a || a.bl) return false;
+    const curGrpId = Number(a.pg || 0);
+    if (!includeOtherGroups && curGrpId > 0 && STATE.gruposPreciosMap.has(curGrpId) && curGrpId !== editingGid) {
+      return false;
+    }
     if (marcaId > 0 && Number(a.mk || 0) !== marcaId) return false;
     if (rubroId > 0 && Number(a.r || 0) !== rubroId) return false;
     if (tokens.length > 0) {
@@ -6529,7 +6612,11 @@ function renderPriceGroupPickerTable() {
   const matches = getFilteredPickerArticlesForPriceGroup();
   const visible = matches.slice(0, 150);
   if (visible.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-loading-cell">Sin artículos que coincidan con la búsqueda.</td></tr>';
+    const anyInOtherGroups = getFilteredPickerArticlesForPriceGroup({ includeOtherGroups: true }).length > 0;
+    const emptyMsg = anyInOtherGroups
+      ? 'Los artículos que coinciden con la búsqueda ya pertenecen a un Grupo de Precio.'
+      : 'Sin artículos disponibles que coincidan con la búsqueda.';
+    tbody.innerHTML = `<tr><td colspan="6" class="table-loading-cell">${emptyMsg}</td></tr>`;
     return;
   }
   tbody.innerHTML = visible
@@ -6820,7 +6907,7 @@ function buildPriceGroupSuggestions() {
   const clusters = new Map();
   (STATE.articulos || []).forEach((a) => {
     if (!a || a.bl) return;
-    if (Number(a.pg || 0) > 0) return;
+    if (Number(a.pg || 0) > 0 && STATE.gruposPreciosMap.has(Number(a.pg))) return;
     const sig = extractPriceGroupSuggestionSignature(a);
     if (!sig) return;
     let bucket = clusters.get(sig.key);
@@ -6831,13 +6918,17 @@ function buildPriceGroupSuggestions() {
     bucket.articles.push(a);
   });
 
-  const existingNames = new Set((STATE.gruposPrecios || []).map((g) => g.nombre));
+  const existingNames = new Set((STATE.gruposPrecios || []).map((g) => String(g.nombre || '').trim().toUpperCase()));
   const out = [];
   clusters.forEach((b) => {
     if (b.articles.length < 2) return;
     b.articles.sort((x, y) => String(x.n || '').localeCompare(String(y.n || ''), 'es-AR'));
-    let baseName = b.name;
-    if (existingNames.has(baseName)) baseName = `${baseName} (2)`;
+    let baseName = String(b.name || '').trim().toUpperCase();
+    let suffix = 2;
+    while (existingNames.has(baseName)) {
+      baseName = `${String(b.name || '').trim().toUpperCase()} (${suffix++})`;
+    }
+    existingNames.add(baseName);
     out.push({
       id: b.key,
       name: baseName,
@@ -7051,7 +7142,10 @@ window.initOrRefreshPreciosAgrupadosSection = function () {
         (STATE.articulos || []).forEach((a) => {
           if (!a || a.bl) return;
           const aid = Number(a.id);
-          const wasInGroup = Number(a.pg || 0) === groupId;
+          const curPg = Number(a.pg || 0);
+          const wasInGroup = curPg === groupId;
+          const inAnotherValidGroup = curPg > 0 && curPg !== groupId && STATE.gruposPreciosMap.has(curPg);
+          if (inAnotherValidGroup) return;
           const isSelected = selectedSet.has(aid);
           if (isSelected) {
             selectedArts.push(a);
@@ -36564,6 +36658,7 @@ function initApp() {
       return;
     }
 
+    let touchedArtsByPriceConfig = [];
     if (editId > 0) {
       const targetCfg = STATE.configuracionesPrecios.find((c) => Number(c.id) === editId);
       if (targetCfg) {
@@ -36578,6 +36673,7 @@ function initApp() {
 
         STATE.articulos.forEach((a) => {
           if (Number(a.cp) === editId && Number(a.ucp) === 1) {
+            touchedArtsByPriceConfig.push(a);
             const oldSnap = { p1f: a.p1f, p2f: a.p2f };
             a.iv = targetCfg.idAlicuotaIva;
             a.iva = targetCfg.iva;
@@ -36651,6 +36747,9 @@ function initApp() {
     applyCatalogFilters(STATE.currentPage);
     renderPriceConfigsSection();
     priceConfigDialog?.close();
+    if (touchedArtsByPriceConfig.length > 0 && typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+      notifyDesyncedPriceGroupsIfAny(touchedArtsByPriceConfig);
+    }
   });
 
   // Minorista Margin -> Bloqueado cuando hay Configuración de Precios activa
@@ -37467,6 +37566,11 @@ function initApp() {
     }
     if (typeof window.refreshStockValorizadoAfterArticleSave === 'function') {
       window.refreshStockValorizadoAfterArticleSave();
+    }
+    if (typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+      notifyDesyncedPriceGroupsIfAny([newArtObj], {
+        extraGroupIds: prevArt && Number(prevArt.pg || 0) > 0 ? [Number(prevArt.pg)] : []
+      });
     }
     if (typeof window.refreshFacturaCargaRapidaAfterArticleSave === 'function') {
       window.refreshFacturaCargaRapidaAfterArticleSave(newArtObj);
@@ -57074,6 +57178,13 @@ function initApp() {
         if (cid > 0 && typeof openCtaCteModal === 'function') openCtaCteModal(cid);
       });
     }
+    if (priceUpdatedArtIds.size > 0 && typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+      const fpCheckedArts = [
+        ...updatedArticlesPayload,
+        ...readyRows.map((r) => STATE.articulos.find((a) => Number(a.id) === Number(r.matchedArtId))).filter(Boolean)
+      ];
+      await notifyDesyncedPriceGroupsIfAny(fpCheckedArts);
+    }
   }
 
   // =========================================================================
@@ -57604,6 +57715,13 @@ function initApp() {
           `Guardado parcial registrado correctamente.\n• Proveedor: ${provNombre}\n• Comprobante: ${tipoComp} ${nroComp || 'S/N'}\n• Renglones: ${rowsSnapshot.length} (${linkedCnt} vinculados)${stockLine}${priceLine}\nAl finalizar solo se actualizarán los artículos nuevos o modificados.`,
           { title: 'Guardado Parcial' }
         );
+        if (priceUpdatedArtIds.size > 0 && typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+          const fpPartialCheckedArts = [
+            ...updatedArticlesPayload,
+            ...readyRows.map((r) => STATE.articulos.find((a) => Number(a.id) === Number(r.matchedArtId))).filter(Boolean)
+          ];
+          await notifyDesyncedPriceGroupsIfAny(fpPartialCheckedArts);
+        }
       } else {
         await showBrandAlertDialog(`No se pudo guardar el borrador en el servidor: ${(data && data.message) || `HTTP ${res.status}`}`);
       }
@@ -87627,12 +87745,28 @@ function initApp() {
         FCR_STATE.partialAppliedStockMap = nextStockMap;
       }
 
+      const touchedGroupIds = !isSoloStock && anyPriceUpdated
+        ? Array.from(
+            new Set(
+              [
+                ...updatedArticlesFull,
+                ...(FCR_STATE.invoiceArticles || [])
+                  .map((it) => (STATE.articulos || []).find((a) => Number(a.id) === Number(it.artId)))
+                  .filter(Boolean)
+              ]
+                .map((a) => Number(a?.pg || 0))
+                .filter((pgId) => pgId > 0)
+            )
+          )
+        : [];
+
       return {
         ok: true,
         updatedCount: serverArticlesPayload.length,
         stockChangedArts,
         stockDeltaUnitsTotal,
-        priceUpdatedArts
+        priceUpdatedArts,
+        touchedGroupIds
       };
     }
 
@@ -90794,6 +90928,9 @@ function initApp() {
           `⏸️ Guardado Parcial registrado para "${draftObj.prov.nombre}"${modoTxt}: ${draftObj.items.length} renglón(es).${deltaMsg} ${syncMsg} (próximo renglón #${nextRenglon}).`,
           true
         );
+        if (!isSoloStock && applyRes.touchedGroupIds?.length > 0 && typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+          await notifyDesyncedPriceGroupsIfAny([], { extraGroupIds: applyRes.touchedGroupIds });
+        }
       } finally {
         if (btnDraft) {
           btnDraft.disabled = false;
@@ -91597,6 +91734,9 @@ function initApp() {
           );
         }
         document.getElementById('fcr-prov-search')?.focus();
+        if (!isSoloStock && batchRes?.touchedGroupIds?.length > 0 && typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+          await notifyDesyncedPriceGroupsIfAny([], { extraGroupIds: batchRes.touchedGroupIds });
+        }
       } catch {
         showFcrAlert('ERROR DE CONEXIÓN AL GUARDAR EN CUENTA CORRIENTE. REINTENTE.');
       } finally {
@@ -98703,6 +98843,7 @@ window.__ERP_AM_BRIDGE__ = {
   showToast: (msg, type) => (typeof showToast === 'function' ? showToast(msg, type) : undefined),
   openArticleModal: (art, opts) => openArticleModal(art, opts),
   normalizeGondolaQueueMap: (q) => normalizeGondolaQueueMap(q),
-  propagatePriceGroupsForUpdatedArticles: (arts, opts) => propagatePriceGroupsForUpdatedArticles(arts, opts)
+  propagatePriceGroupsForUpdatedArticles: (arts, opts) => propagatePriceGroupsForUpdatedArticles(arts, opts),
+  notifyDesyncedPriceGroupsIfAny: (arts, opts) => notifyDesyncedPriceGroupsIfAny(arts, opts)
 };
 
