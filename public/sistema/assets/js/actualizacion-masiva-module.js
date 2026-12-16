@@ -1026,6 +1026,9 @@
     if (b) {
       b.updateKpis();
       b.applyCatalogFilters(st.currentPage || 1);
+      if (typeof b.notifyDesyncedPriceGroupsIfAny === 'function') {
+        await b.notifyDesyncedPriceGroupsIfAny(modifiedArticles);
+      }
     }
 
     return { ok: serverOk, count: modifiedArticles.length };
