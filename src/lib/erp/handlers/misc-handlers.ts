@@ -2709,6 +2709,14 @@ function doesCrmReportBelongToTenantServer(
   if (currentSlug === "paseoalberdi") {
     return repMarca.includes("paseo") || repSuc.includes("paseo");
   }
+  if (currentSlug === "mate-matica") {
+    return (
+      repSlug === "mate-matica" ||
+      repMarca.includes("mate") ||
+      repSuc.includes("mate") ||
+      String(report.username || "").trim().toLowerCase() === "mate-matica"
+    );
+  }
   if (currentSlug === "minisistema") {
     return repMarca.includes("minisistema") || repSuc.includes("minisistema");
   }
@@ -2744,6 +2752,35 @@ export async function handleErpManualAi(
   const session = extractErpSessionFromRequest(req, tenant.slug);
   const isGlobalMaster = isGlobalCrmMasterSession(session, tenant);
 
+  const EXTERNAL_SATELLITE_CRM_SLUGS = new Set(["mate-matica"]);
+  const requestedExternalSlug = String(
+    req.headers.get("x-erp-tenant") ||
+      req.nextUrl.searchParams.get("tenant") ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+  const effectiveCrmTenant: ErpTenantRecord =
+    tenant.is_base &&
+    !isGlobalMaster &&
+    EXTERNAL_SATELLITE_CRM_SLUGS.has(requestedExternalSlug)
+      ? {
+          ...tenant,
+          is_base: false,
+          slug: requestedExternalSlug,
+          fantasy_name:
+            req.headers.get("x-erp-brand") ||
+            (requestedExternalSlug === "mate-matica"
+              ? "Mate-Mática"
+              : requestedExternalSlug),
+          business_name:
+            req.headers.get("x-erp-brand") ||
+            (requestedExternalSlug === "mate-matica"
+              ? "Mate-Mática"
+              : requestedExternalSlug),
+        }
+      : tenant;
+
   const fallback = { updates: [] as AnyObj[] };
   const { payload: db } = await getTenantDoc<AnyObj>(
     tenant,
@@ -2755,7 +2792,11 @@ export async function handleErpManualAi(
   if (req.method === "GET") {
     const getAction = (req.nextUrl.searchParams.get("action") || "").trim();
     const { reports: mergedReports } = await getCentralCrmReports();
-    const scopedReports = scopeCrmReportsForRequest(mergedReports, tenant, session);
+    const scopedReports = scopeCrmReportsForRequest(
+      mergedReports,
+      effectiveCrmTenant,
+      session
+    );
 
     if (getAction === "crm_reports") {
       return NextResponse.json(
@@ -2997,7 +3038,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: newReport,
-          reports: scopeCrmReportsForRequest(reports, tenant, session),
+          reports: scopeCrmReportsForRequest(reports, effectiveCrmTenant, session),
         },
         { headers: corsHeaders }
       );
@@ -3009,7 +3050,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let changed = false;
       for (const item of batch) {
         if (!item || typeof item !== "object") continue;
-        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(item, tenant)) {
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(item, effectiveCrmTenant)) {
           continue;
         }
         const tTit = String(item.titulo || "").trim();
@@ -3078,7 +3119,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         );
       }
       return NextResponse.json(
-        { ok: true, reports: scopeCrmReportsForRequest(reports, tenant, session) },
+        { ok: true, reports: scopeCrmReportsForRequest(reports, effectiveCrmTenant, session) },
         { headers: corsHeaders }
       );
     }
@@ -3328,7 +3369,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let confirmedItem: AnyObj | null = null;
       for (const rep of reports) {
         if (!rep || typeof rep !== "object") continue;
-        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, tenant)) continue;
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, effectiveCrmTenant)) continue;
         const isMatch =
           (id &&
             (String(rep.id || "") === id || String(rep.codigo || "") === id)) ||
@@ -3366,7 +3407,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: confirmedItem,
-          reports: scopeCrmReportsForRequest(reports, tenant, session),
+          reports: scopeCrmReportsForRequest(reports, effectiveCrmTenant, session),
         },
         { headers: corsHeaders }
       );
@@ -3398,7 +3439,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
       let reopenedItem: AnyObj | null = null;
       for (const rep of reports) {
         if (!rep || typeof rep !== "object") continue;
-        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, tenant)) continue;
+        if (!isGlobalMaster && !doesCrmReportBelongToTenantServer(rep, effectiveCrmTenant)) continue;
         const isMatch =
           (id &&
             (String(rep.id || "") === id || String(rep.codigo || "") === id)) ||
@@ -3452,7 +3493,7 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
         {
           ok: true,
           report: reopenedItem,
-          reports: scopeCrmReportsForRequest(reports, tenant, session),
+          reports: scopeCrmReportsForRequest(reports, effectiveCrmTenant, session),
         },
         { headers: corsHeaders }
       );
