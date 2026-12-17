@@ -271,8 +271,10 @@
       '.ml-kpi{background:var(--bg-card,#fff);border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;padding:0.8rem 0.95rem;}' +
       '.ml-kpi-label{font-size:0.72rem;font-weight:800;text-transform:uppercase;color:var(--text-secondary,#64748b);}' +
       '.ml-kpi-val{font-size:1.5rem;font-weight:900;color:var(--text-primary,#112D3A);margin-top:0.15rem;}' +
-      '.ml-tabs{display:flex;gap:0.45rem;flex-wrap:wrap;}' +
-      '.ml-tab{height:38px;padding:0 1rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-weight:800;font-size:0.83rem;cursor:pointer;}' +
+      '.ml-tabs{display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;}' +
+      '.ml-cmd-bar{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;}' +
+      '.ml-cmd-bar .ml-tab,.ml-cmd-bar .ml-btn{height:38px;padding:0 0.8rem;border-radius:10px;font-size:0.81rem;font-weight:800;white-space:nowrap;}' +
+      '.ml-tab{height:38px;padding:0 0.85rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-weight:800;font-size:0.81rem;cursor:pointer;white-space:nowrap;}' +
       '.ml-tab.is-active{background:#112D3A;color:#fff;border-color:#112D3A;}' +
       '.ml-input,.ml-select{width:100%;height:38px;padding:0 0.75rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-size:0.86rem;box-sizing:border-box;text-align:left;}' +
       '.ml-input--num{text-align:right !important;font-variant-numeric:tabular-nums;}' +
@@ -1185,19 +1187,10 @@
     root.innerHTML =
       '<div class="ml-wrap">' +
         bannerHtml +
-        '<div class="ml-card">' +
-          '<div class="ml-header-bar">' +
-            '<div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">' +
-              '<strong style="font-size:1.02rem;">Mercado Libre</strong>' +
-              statusPill +
-            '</div>' +
-            '<div class="ml-actions-row">' +
-              (isConnected
-                ? '<button type="button" class="ml-btn ml-btn--outline" id="ml-btn-import">Importar Publicaciones ML</button>' +
-                  '<button type="button" class="ml-btn ml-btn--primary" id="ml-btn-sync-all">Sincronizar Todo</button>' +
-                  '<button type="button" class="ml-btn ml-btn--danger" id="ml-btn-disconnect">Desconectar</button>'
-                : '<button type="button" class="ml-btn ml-btn--primary" id="ml-btn-connect"' + (ML_STATE.platformConfigured ? '' : ' disabled') + '>Conectar Mercado Libre</button>') +
-            '</div>' +
+        '<div class="ml-card" style="padding:0.65rem 1rem;">' +
+          '<div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">' +
+            '<strong style="font-size:1rem;">Mercado Libre</strong>' +
+            statusPill +
           '</div>' +
         '</div>' +
         '<div class="ml-kpis">' +
@@ -1206,11 +1199,20 @@
           '<div class="ml-kpi"><div class="ml-kpi-label">Sin Vincular</div><div class="ml-kpi-val">' + esc(fmtNum(ML_STATE.summary.unmatchedLinks)) + '</div></div>' +
           '<div class="ml-kpi"><div class="ml-kpi-label">Pedidos ML</div><div class="ml-kpi-val">' + esc(fmtNum(ML_STATE.summary.totalOrders)) + '</div></div>' +
         '</div>' +
-        '<div class="ml-tabs">' +
-          '<button type="button" class="ml-tab' + (ML_STATE.tab === 'links' ? ' is-active' : '') + '" data-ml-tab="links">Publicaciones y Vínculos</button>' +
-          '<button type="button" class="ml-tab' + (ML_STATE.tab === 'publish' ? ' is-active' : '') + '" data-ml-tab="publish">Publicar en ML</button>' +
-          '<button type="button" class="ml-tab' + (ML_STATE.tab === 'orders' ? ' is-active' : '') + '" data-ml-tab="orders">Pedidos Mercado Libre</button>' +
-          '<button type="button" class="ml-tab' + (ML_STATE.tab === 'config' ? ' is-active' : '') + '" data-ml-tab="config">Reglas de Sincronización</button>' +
+        '<div class="ml-cmd-bar">' +
+          '<div class="ml-tabs">' +
+            '<button type="button" class="ml-tab' + (ML_STATE.tab === 'links' ? ' is-active' : '') + '" data-ml-tab="links">Publicaciones y Vínculos</button>' +
+            '<button type="button" class="ml-tab' + (ML_STATE.tab === 'publish' ? ' is-active' : '') + '" data-ml-tab="publish">Publicar en ML</button>' +
+            '<button type="button" class="ml-tab' + (ML_STATE.tab === 'orders' ? ' is-active' : '') + '" data-ml-tab="orders">Pedidos ML</button>' +
+            '<button type="button" class="ml-tab' + (ML_STATE.tab === 'config' ? ' is-active' : '') + '" data-ml-tab="config">Reglas</button>' +
+          '</div>' +
+          '<div class="ml-actions-row">' +
+            (isConnected
+              ? '<button type="button" class="ml-btn ml-btn--outline" id="ml-btn-import">Importar ML</button>' +
+                '<button type="button" class="ml-btn ml-btn--primary" id="ml-btn-sync-all">Sincronizar Todo</button>' +
+                '<button type="button" class="ml-btn ml-btn--danger" id="ml-btn-disconnect">Desconectar</button>'
+              : '<button type="button" class="ml-btn ml-btn--primary" id="ml-btn-connect"' + (ML_STATE.platformConfigured ? '' : ' disabled') + '>Conectar Mercado Libre</button>') +
+          '</div>' +
         '</div>' +
         (ML_STATE.loading && !ML_STATE.loaded
           ? '<div class="ml-card" style="text-align:center;padding:1.5rem;">Cargando estado de Mercado Libre...</div>'
