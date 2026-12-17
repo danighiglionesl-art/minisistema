@@ -38732,7 +38732,14 @@ function initApp() {
       if (json && json.ok && json.client) {
         Object.assign(clientObj, normalizeClientRecord(json.client, STATE.clientesCatalogs));
       }
-    } catch {}
+    } catch (saveErr) {
+      btnSave.disabled = false;
+      btnSave.textContent = '✅ Aceptar (Guardar Cliente)';
+      switchClientDialogTab('cli-tab-generales');
+      alertEl.textContent = `No se pudo guardar el cliente en el servidor (${saveErr?.message || 'error de conexión'}). Reintentá nuevamente.`;
+      alertEl.hidden = false;
+      return;
+    }
 
     try {
       window.dispatchEvent(new CustomEvent('ms:client-saved', { detail: { client: { ...clientObj } } }));

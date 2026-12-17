@@ -321,40 +321,61 @@ async function fetchDocMetaFromDb(
   | { ok: true; meta: { rev: number; updatedAt: string; sizeBytes: number } | null }
   | { ok: false; errorMessage: string }
 > {
-  try {
-    const { data, error } = await sb
-      .rpc("erp_get_doc_meta", {
-        p_schema: schema,
-        p_doc_key: docKey,
-      })
-      .abortSignal(AbortSignal.timeout(5_000));
-    if (error) {
-      if (
-        error.code === "PGRST202" ||
-        (error.message && error.message.includes("erp_get_doc_meta"))
-      ) {
+  const timeoutsMs = [9_000, 12_000];
+  let lastErrorMessage = "Timeout en erp_get_doc_meta";
+
+  for (let attempt = 0; attempt < timeoutsMs.length; attempt++) {
+    try {
+      const { data, error } = await sb
+        .rpc("erp_get_doc_meta", {
+          p_schema: schema,
+          p_doc_key: docKey,
+        })
+        .abortSignal(AbortSignal.timeout(timeoutsMs[attempt]));
+      if (error) {
+        if (
+          error.code === "PGRST202" ||
+          (error.message && error.message.includes("erp_get_doc_meta"))
+        ) {
+          return { ok: true, meta: null };
+        }
+        lastErrorMessage = error.message || "Error en erp_get_doc_meta";
+        const isTransient =
+          /timeout|aborted|fetch failed|network|502|503|504|connection/i.test(
+            lastErrorMessage
+          );
+        if (isTransient && attempt < timeoutsMs.length - 1) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        return { ok: false, errorMessage: lastErrorMessage };
+      }
+      if (!data || typeof data !== "object" || !("rev" in data)) {
         return { ok: true, meta: null };
       }
-      return { ok: false, errorMessage: error.message || "Error en erp_get_doc_meta" };
+      const row = data as { rev?: number; updated_at?: string; size_bytes?: number };
+      return {
+        ok: true,
+        meta: {
+          rev: Number(row.rev || 1),
+          updatedAt: String(row.updated_at || new Date().toISOString()),
+          sizeBytes: Number(row.size_bytes || 0),
+        },
+      };
+    } catch (err) {
+      lastErrorMessage =
+        err instanceof Error ? err.message : "Timeout en erp_get_doc_meta";
+      if (attempt < timeoutsMs.length - 1) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
     }
-    if (!data || typeof data !== "object" || !("rev" in data)) {
-      return { ok: true, meta: null };
-    }
-    const row = data as { rev?: number; updated_at?: string; size_bytes?: number };
-    return {
-      ok: true,
-      meta: {
-        rev: Number(row.rev || 1),
-        updatedAt: String(row.updated_at || new Date().toISOString()),
-        sizeBytes: Number(row.size_bytes || 0),
-      },
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      errorMessage: err instanceof Error ? err.message : "Timeout en erp_get_doc_meta",
-    };
   }
+
+  return {
+    ok: false,
+    errorMessage: lastErrorMessage,
+  };
 }
 
 async function downloadStoragePathBuffer(

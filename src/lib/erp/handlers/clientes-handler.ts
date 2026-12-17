@@ -1817,6 +1817,22 @@ export async function handleErpClientes(
           movimientosFidelizacion: targetDb.movimientosFidelizacion,
         };
       } else if (
+        tag === "save_client" ||
+        tag === "save_proveedor"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          clientes: targetDb.clientes,
+        };
+      } else if (
+        tag === "register_online_client"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          clientes: targetDb.clientes,
+          movimientosFidelizacion: targetDb.movimientosFidelizacion,
+        };
+      } else if (
         tag === "add_ctacte_movement"
       ) {
         partialPatch = {
@@ -2119,7 +2135,17 @@ export async function handleErpClientes(
         }
       }
 
-      if (merged.esProveedor) {
+      const provIdentityChanged =
+        !wasExisting ||
+        Boolean(prev.esProveedor) !== Boolean(merged.esProveedor) ||
+        Boolean(prev.esCliente) !== Boolean(merged.esCliente) ||
+        Boolean(prev.bajaLogica) !== Boolean(merged.bajaLogica) ||
+        Number(prev.codigo || 0) !== Number(merged.codigo || 0) ||
+        Number(prev.idProveedor || 0) !== Number(merged.idProveedor || 0) ||
+        String(prev.nombre || "") !== String(merged.nombre || "") ||
+        String(prev.nroDoc || "") !== String(merged.nroDoc || "");
+
+      if (merged.esProveedor && provIdentityChanged) {
         await syncProveedoresToCatalog(tenant, db.clientes, actor);
       }
 
