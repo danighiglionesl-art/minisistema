@@ -13,6 +13,7 @@ import {
   loadLiveErpArticles,
   ML_REDIRECT_URI,
   ML_WEBHOOK_URL,
+  normalizeMlFixedFeeTiers,
   processMercadoLibreOrderById,
   sanitizeMlConfigForClient,
   saveTenantMercadoLibreConfig,
@@ -164,6 +165,29 @@ export async function handleErpMercadoLibre(
         body.roundingStep ?? prev.priceRule.roundingStep ?? 10
       );
       const roundingStep = [0, 1, 10, 50, 100].includes(rawStep) ? rawStep : 10;
+      const extraFixedFee = Math.max(
+        0,
+        Math.min(
+          10000000,
+          Number(body.extraFixedFee ?? prev.priceRule.extraFixedFee ?? 0) || 0
+        )
+      );
+      const freeShippingOffset = Math.max(
+        0,
+        Math.min(
+          10000000,
+          Number(
+            body.freeShippingOffset ?? prev.priceRule.freeShippingOffset ?? 0
+          ) || 0
+        )
+      );
+      const useMlFixedFeeTiers =
+        typeof body.useMlFixedFeeTiers === "boolean"
+          ? body.useMlFixedFeeTiers
+          : Boolean(prev.priceRule.useMlFixedFeeTiers);
+      const mlFixedFeeTiers = normalizeMlFixedFeeTiers(
+        body.mlFixedFeeTiers ?? prev.priceRule.mlFixedFeeTiers
+      );
 
       const nextCfg = {
         ...prev,
@@ -171,6 +195,10 @@ export async function handleErpMercadoLibre(
           baseList: baseList as "minorista" | "mayorista",
           markupPct: Number.isFinite(markupPct) ? markupPct : 0,
           roundingStep,
+          extraFixedFee: Math.round(extraFixedFee * 100) / 100,
+          useMlFixedFeeTiers,
+          mlFixedFeeTiers,
+          freeShippingOffset: Math.round(freeShippingOffset * 100) / 100,
         },
         autoSyncStock: body.autoSyncStock !== false,
         autoSyncPrice: body.autoSyncPrice !== false,

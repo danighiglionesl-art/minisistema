@@ -42,10 +42,102 @@
     return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  var DEFAULT_ML_TIERS = [
+    { maxPrice: 14999, fee: 1330 },
+    { maxPrice: 23999, fee: 2740 },
+    { maxPrice: 32999, fee: 3320 }
+  ];
+
   function fmtNum(num) {
     var n = Number(num);
     if (!Number.isFinite(n)) return '—';
     return n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  }
+
+  function fmtMoneyInputAr(num) {
+    var n = Number(num);
+    if (!Number.isFinite(n) || n <= 0) return '0';
+    var hasDec = Math.abs(n - Math.round(n)) > 0.001;
+    return n.toLocaleString('es-AR', {
+      minimumFractionDigits: hasDec ? 2 : 0,
+      maximumFractionDigits: hasDec ? 2 : 0
+    });
+  }
+
+  function formatLiveMoneyAr(raw) {
+    var s = String(raw == null ? '' : raw).replace(/[^0-9,]/g, '');
+    if (!s) return '';
+    var parts = s.split(',');
+    var intPart = (parts[0] || '').replace(/^0+(?=\d)/, '');
+    if (!intPart && parts.length > 1) intPart = '0';
+    var withDots = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (parts.length > 1) {
+      return withDots + ',' + parts.slice(1).join('').slice(0, 2);
+    }
+    return withDots;
+  }
+
+  function parseMoneyAr(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return 0;
+    var cleaned = s.replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
+    var n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  }
+
+  function getRuleTiers(rule) {
+    var raw = rule && Array.isArray(rule.mlFixedFeeTiers) && rule.mlFixedFeeTiers.length > 0
+      ? rule.mlFixedFeeTiers
+      : DEFAULT_ML_TIERS;
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      var src = raw[i] || DEFAULT_ML_TIERS[i];
+      out.push({
+        maxPrice: Math.max(0, Number(src && src.maxPrice) || DEFAULT_ML_TIERS[i].maxPrice),
+        fee: Math.max(0, Number(src && src.fee) || 0)
+      });
+    }
+    return out;
+  }
+
+  function computeMlPricePreview(base, rule) {
+    var b = Number(base);
+    if (!Number.isFinite(b) || b <= 0) return 0;
+    var pct = Number(rule.markupPct || 0);
+    var mult = 1 + pct / 100;
+    var extraFixed = Math.max(0, Number(rule.extraFixedFee || 0));
+    var useTiers = Boolean(rule.useMlFixedFeeTiers);
+    var freeShip = Math.max(0, Number(rule.freeShippingOffset || 0));
+    var raw = (b + extraFixed) * mult;
+
+    if (useTiers && Array.isArray(rule.mlFixedFeeTiers) && rule.mlFixedFeeTiers.length > 0) {
+      var sorted = rule.mlFixedFeeTiers
+        .filter(function (t) { return Number(t.maxPrice) > 0; })
+        .slice()
+        .sort(function (a, c) { return Number(a.maxPrice) - Number(c.maxPrice); });
+      if (sorted.length > 0) {
+        var matched = null;
+        for (var i = 0; i < sorted.length; i++) {
+          var cand = (b + extraFixed + Math.max(0, Number(sorted[i].fee || 0))) * mult;
+          if (cand <= Number(sorted[i].maxPrice)) {
+            matched = cand;
+            break;
+          }
+        }
+        if (matched !== null) {
+          raw = matched;
+        } else {
+          var lastMax = Number(sorted[sorted.length - 1].maxPrice);
+          raw = Math.max(lastMax + 1, (b + extraFixed + freeShip) * mult);
+        }
+      }
+    }
+
+    var step = Number(rule.roundingStep || 0);
+    if (step >= 1) {
+      return Math.max(step, Math.round(raw / step) * step);
+    }
+    return Math.round(raw * 100) / 100;
   }
 
   function fmtDateAr(iso) {
@@ -144,7 +236,11 @@
       '.ml-tabs{display:flex;gap:0.45rem;flex-wrap:wrap;}' +
       '.ml-tab{height:38px;padding:0 1rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-weight:800;font-size:0.83rem;cursor:pointer;}' +
       '.ml-tab.is-active{background:#112D3A;color:#fff;border-color:#112D3A;}' +
-      '.ml-input,.ml-select{width:100%;height:38px;padding:0 0.75rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-size:0.86rem;box-sizing:border-box;}' +
+      '.ml-input,.ml-select{width:100%;height:38px;padding:0 0.75rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-size:0.86rem;box-sizing:border-box;text-align:left;}' +
+      '.ml-tier-box{border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;padding:0.85rem 1rem;display:grid;gap:0.65rem;background:rgba(148,163,184,0.05);}' +
+      '.ml-tier-row{display:grid;grid-template-columns:130px 1fr 1fr;gap:0.65rem;align-items:center;}' +
+      '@media(max-width:640px){.ml-tier-row{grid-template-columns:1fr;}}' +
+      '.ml-preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding-top:0.65rem;border-top:1px solid var(--border-subtle,#e2e8f0);}' +
       '.ml-label{display:block;font-size:0.76rem;font-weight:800;color:var(--text-secondary,#334155);margin-bottom:0.28rem;}' +
       '.ml-table{width:100%;border-collapse:collapse;font-size:0.83rem;}' +
       '.ml-table th{text-align:left;padding:0.55rem 0.6rem;border-bottom:2px solid var(--border-subtle,#cbd5e1);font-size:0.74rem;text-transform:uppercase;color:var(--text-secondary,#475569);}' +
@@ -462,10 +558,49 @@
   }
 
   function renderConfigTab(cfg) {
-    var rule = (cfg && cfg.priceRule) || { baseList: 'minorista', markupPct: 20, roundingStep: 10 };
+    var rule = (cfg && cfg.priceRule) || {
+      baseList: 'minorista',
+      markupPct: 22,
+      roundingStep: 100,
+      extraFixedFee: 0,
+      useMlFixedFeeTiers: true,
+      mlFixedFeeTiers: DEFAULT_ML_TIERS,
+      freeShippingOffset: 0
+    };
+    var useTiers = rule.useMlFixedFeeTiers !== false;
+    var tiers = getRuleTiers(rule);
+    var lastThreshold = Math.max(0, Number(tiers[tiers.length - 1].maxPrice || 32999)) + 1;
+    var sampleBase = 3870;
+    var samplePreview = computeMlPricePreview(sampleBase, {
+      markupPct: rule.markupPct,
+      roundingStep: rule.roundingStep,
+      extraFixedFee: rule.extraFixedFee || 0,
+      useMlFixedFeeTiers: useTiers,
+      mlFixedFeeTiers: tiers,
+      freeShippingOffset: rule.freeShippingOffset || 0
+    });
+
+    var tierRowsHtml = tiers
+      .map(function (t, idx) {
+        return (
+          '<div class="ml-tier-row">' +
+            '<strong style="font-size:0.82rem;">Tramo ' + (idx + 1) + '</strong>' +
+            '<div>' +
+              '<label class="ml-label">Hasta precio ML ($)</label>' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money data-tier-max="' + idx + '" value="' + esc(fmtMoneyInputAr(t.maxPrice)) + '">' +
+            '</div>' +
+            '<div>' +
+              '<label class="ml-label">Cargo fijo ML ($)</label>' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money data-tier-fee="' + idx + '" value="' + esc(fmtMoneyInputAr(t.fee)) + '">' +
+            '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
+
     return (
       '<form id="ml-config-form" class="ml-card" style="display:grid;gap:1rem;">' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.75rem;">' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.75rem;">' +
           '<div>' +
             '<label class="ml-label">Lista de precio base ERP</label>' +
             '<select class="ml-select" name="baseList">' +
@@ -476,6 +611,10 @@
           '<div>' +
             '<label class="ml-label">Recargo para Mercado Libre (%)</label>' +
             '<input type="number" step="0.5" min="-90" max="500" class="ml-input" name="markupPct" value="' + esc(rule.markupPct) + '">' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Cargo fijo adicional ($)</label>' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money name="extraFixedFee" value="' + esc(fmtMoneyInputAr(rule.extraFixedFee || 0)) + '">' +
           '</div>' +
           '<div>' +
             '<label class="ml-label">Redondeo de precio</label>' +
@@ -490,6 +629,36 @@
           '<div>' +
             '<label class="ml-label">Stock de resguardo (mostrador)</label>' +
             '<input type="number" step="1" min="0" max="999" class="ml-input" name="minStockBuffer" value="' + esc((cfg && cfg.minStockBuffer) || 0) + '">' +
+          '</div>' +
+        '</div>' +
+        '<div class="ml-tier-box">' +
+          '<div class="ml-header-bar">' +
+            '<label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.86rem;font-weight:800;">' +
+              '<input type="checkbox" name="useMlFixedFeeTiers" id="ml-chk-use-tiers" style="width:17px;height:17px;cursor:pointer;"' + (useTiers ? ' checked' : '') + '>' +
+              '<span>Tramos automáticos de cargo fijo ML</span>' +
+            '</label>' +
+            '<button type="button" class="ml-btn ml-btn--outline ml-btn--sm" id="ml-btn-reset-tiers">Restaurar ML 2026</button>' +
+          '</div>' +
+          '<div id="ml-tiers-fields" style="display:' + (useTiers ? 'grid' : 'none') + ';gap:0.65rem;">' +
+            tierRowsHtml +
+            '<div class="ml-tier-row">' +
+              '<strong style="font-size:0.82rem;">Envío gratis</strong>' +
+              '<div>' +
+                '<label class="ml-label">Desde precio ML ($)</label>' +
+                '<input type="text" class="ml-input" id="ml-free-ship-from" readonly value="' + esc(fmtMoneyInputAr(lastThreshold)) + '">' +
+              '</div>' +
+              '<div>' +
+                '<label class="ml-label">Plus envío gratis ($)</label>' +
+                '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money name="freeShippingOffset" value="' + esc(fmtMoneyInputAr(rule.freeShippingOffset || 0)) + '">' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ml-preview-bar">' +
+            '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
+              '<label class="ml-label" style="margin:0;">Simular precio ERP ($)</label>' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money id="ml-sim-base" value="' + esc(fmtMoneyInputAr(sampleBase)) + '" style="width:140px;">' +
+            '</div>' +
+            '<div style="font-size:0.88rem;font-weight:800;">Precio ML calculado: <span id="ml-sim-result" style="font-size:1rem;">' + esc(fmtArs(samplePreview)) + '</span></div>' +
           '</div>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.6rem;">' +
@@ -718,6 +887,90 @@
 
     var cfgForm = root.querySelector('#ml-config-form');
     if (cfgForm) {
+      function readTiersFromForm() {
+        var tiers = [];
+        for (var i = 0; i < 3; i++) {
+          var maxEl = cfgForm.querySelector('[data-tier-max="' + i + '"]');
+          var feeEl = cfgForm.querySelector('[data-tier-fee="' + i + '"]');
+          var maxVal = maxEl ? parseMoneyAr(maxEl.value) : 0;
+          var feeVal = feeEl ? parseMoneyAr(feeEl.value) : 0;
+          if (maxVal > 0) {
+            tiers.push({ maxPrice: maxVal, fee: feeVal });
+          }
+        }
+        return tiers;
+      }
+
+      function refreshPriceSim() {
+        var tiers = readTiersFromForm();
+        var fromEl = cfgForm.querySelector('#ml-free-ship-from');
+        if (fromEl && tiers.length > 0) {
+          var maxMax = tiers.reduce(function (acc, t) { return Math.max(acc, t.maxPrice); }, 0);
+          fromEl.value = fmtMoneyInputAr(maxMax + 1);
+        }
+        var simBaseEl = cfgForm.querySelector('#ml-sim-base');
+        var simResEl = cfgForm.querySelector('#ml-sim-result');
+        if (!simBaseEl || !simResEl) return;
+        var baseVal = parseMoneyAr(simBaseEl.value);
+        var preview = computeMlPricePreview(baseVal, {
+          markupPct: Number((cfgForm.querySelector('[name="markupPct"]') || {}).value || 0),
+          roundingStep: Number((cfgForm.querySelector('[name="roundingStep"]') || {}).value || 0),
+          extraFixedFee: parseMoneyAr((cfgForm.querySelector('[name="extraFixedFee"]') || {}).value || 0),
+          useMlFixedFeeTiers: Boolean((cfgForm.querySelector('#ml-chk-use-tiers') || {}).checked),
+          mlFixedFeeTiers: tiers,
+          freeShippingOffset: parseMoneyAr((cfgForm.querySelector('[name="freeShippingOffset"]') || {}).value || 0)
+        });
+        simResEl.textContent = fmtArs(preview);
+      }
+
+      cfgForm.querySelectorAll('[data-ml-money]').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var formatted = formatLiveMoneyAr(inp.value);
+          inp.value = formatted;
+          refreshPriceSim();
+        });
+        inp.addEventListener('blur', function () {
+          inp.value = fmtMoneyInputAr(parseMoneyAr(inp.value));
+          refreshPriceSim();
+        });
+      });
+
+      var chkTiers = cfgForm.querySelector('#ml-chk-use-tiers');
+      var tiersFields = cfgForm.querySelector('#ml-tiers-fields');
+      if (chkTiers && tiersFields) {
+        chkTiers.addEventListener('change', function () {
+          tiersFields.style.display = chkTiers.checked ? 'grid' : 'none';
+          refreshPriceSim();
+        });
+      }
+
+      var resetTiersBtn = cfgForm.querySelector('#ml-btn-reset-tiers');
+      if (resetTiersBtn) {
+        resetTiersBtn.addEventListener('click', function () {
+          DEFAULT_ML_TIERS.forEach(function (t, idx) {
+            var maxEl = cfgForm.querySelector('[data-tier-max="' + idx + '"]');
+            var feeEl = cfgForm.querySelector('[data-tier-fee="' + idx + '"]');
+            if (maxEl) maxEl.value = fmtMoneyInputAr(t.maxPrice);
+            if (feeEl) feeEl.value = fmtMoneyInputAr(t.fee);
+          });
+          var fsEl = cfgForm.querySelector('[name="freeShippingOffset"]');
+          if (fsEl) fsEl.value = '0';
+          if (chkTiers && !chkTiers.checked) {
+            chkTiers.checked = true;
+            if (tiersFields) tiersFields.style.display = 'grid';
+          }
+          refreshPriceSim();
+        });
+      }
+
+      ['[name="markupPct"]', '[name="roundingStep"]'].forEach(function (sel) {
+        var el = cfgForm.querySelector(sel);
+        if (el) {
+          el.addEventListener('input', refreshPriceSim);
+          el.addEventListener('change', refreshPriceSim);
+        }
+      });
+
       cfgForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         var submitBtn = cfgForm.querySelector('#ml-btn-save-cfg');
@@ -730,7 +983,11 @@
           action: 'save_config',
           baseList: String(fd.get('baseList') || 'minorista'),
           markupPct: Number(fd.get('markupPct') || 0),
-          roundingStep: Number(fd.get('roundingStep') || 10),
+          roundingStep: Number(fd.get('roundingStep') || 100),
+          extraFixedFee: parseMoneyAr((cfgForm.querySelector('[name="extraFixedFee"]') || {}).value || 0),
+          useMlFixedFeeTiers: Boolean((cfgForm.querySelector('#ml-chk-use-tiers') || {}).checked),
+          mlFixedFeeTiers: readTiersFromForm(),
+          freeShippingOffset: parseMoneyAr((cfgForm.querySelector('[name="freeShippingOffset"]') || {}).value || 0),
           minStockBuffer: Number(fd.get('minStockBuffer') || 0),
           autoSyncStock: Boolean(cfgForm.querySelector('[name="autoSyncStock"]').checked),
           autoSyncPrice: Boolean(cfgForm.querySelector('[name="autoSyncPrice"]').checked),

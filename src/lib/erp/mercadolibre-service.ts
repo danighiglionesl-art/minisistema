@@ -27,10 +27,25 @@ export const ML_REDIRECT_URI =
 export const ML_WEBHOOK_URL =
   "https://www.minisistema.com.ar/api/webhooks/mercadolibre";
 
+export interface MercadoLibreFixedFeeTier {
+  maxPrice: number;
+  fee: number;
+}
+
+export const DEFAULT_ML_FIXED_FEE_TIERS: MercadoLibreFixedFeeTier[] = [
+  { maxPrice: 14999, fee: 1330 },
+  { maxPrice: 23999, fee: 2740 },
+  { maxPrice: 32999, fee: 3320 },
+];
+
 export interface MercadoLibrePriceRule {
   baseList: "minorista" | "mayorista";
   markupPct: number;
   roundingStep: number; // 0 = exacto (2 dec), 1, 10, 50, 100
+  extraFixedFee?: number; // Cargo fijo adicional en ARS para todos los productos
+  useMlFixedFeeTiers?: boolean; // Tramos automáticos de cargo fijo ML
+  mlFixedFeeTiers?: MercadoLibreFixedFeeTier[];
+  freeShippingOffset?: number; // Plus opcional en ARS por encima del último tramo (envío gratis)
 }
 
 export interface MercadoLibreTenantConfig {
@@ -133,8 +148,12 @@ export function defaultMercadoLibreConfig(): MercadoLibreTenantConfig {
     lastWebhookAt: "",
     priceRule: {
       baseList: "minorista",
-      markupPct: 20,
-      roundingStep: 10,
+      markupPct: 22,
+      roundingStep: 100,
+      extraFixedFee: 0,
+      useMlFixedFeeTiers: true,
+      mlFixedFeeTiers: DEFAULT_ML_FIXED_FEE_TIERS.map((t) => ({ ...t })),
+      freeShippingOffset: 0,
     },
     autoSyncStock: true,
     autoSyncPrice: true,
@@ -189,6 +208,28 @@ export async function getMercadoLibrePlatformCredentials(): Promise<{
   };
 }
 
+export function normalizeMlFixedFeeTiers(
+  raw: unknown
+): MercadoLibreFixedFeeTier[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_ML_FIXED_FEE_TIERS.map((t) => ({ ...t }));
+  }
+  const clean: MercadoLibreFixedFeeTier[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const maxPrice = Math.max(0, round2(Number((item as AnyObj).maxPrice || 0)));
+    const fee = Math.max(0, round2(Number((item as AnyObj).fee || 0)));
+    if (maxPrice > 0) {
+      clean.push({ maxPrice, fee });
+    }
+  }
+  if (clean.length === 0) {
+    return DEFAULT_ML_FIXED_FEE_TIERS.map((t) => ({ ...t }));
+  }
+  clean.sort((a, b) => a.maxPrice - b.maxPrice);
+  return clean.slice(0, 6);
+}
+
 export async function getTenantMercadoLibreConfig(
   tenant: ErpTenantRecord
 ): Promise<MercadoLibreTenantConfig> {
@@ -198,13 +239,29 @@ export async function getTenantMercadoLibreConfig(
     "mercadolibre_config",
     def
   );
+  const mergedRule: MercadoLibrePriceRule = {
+    ...def.priceRule,
+    ...((payload && payload.priceRule) || {}),
+  };
+  mergedRule.extraFixedFee = Math.max(
+    0,
+    round2(Number(mergedRule.extraFixedFee || 0))
+  );
+  mergedRule.freeShippingOffset = Math.max(
+    0,
+    round2(Number(mergedRule.freeShippingOffset || 0))
+  );
+  mergedRule.useMlFixedFeeTiers =
+    typeof mergedRule.useMlFixedFeeTiers === "boolean"
+      ? mergedRule.useMlFixedFeeTiers
+      : true;
+  mergedRule.mlFixedFeeTiers = normalizeMlFixedFeeTiers(
+    mergedRule.mlFixedFeeTiers
+  );
   return {
     ...def,
     ...(payload || {}),
-    priceRule: {
-      ...def.priceRule,
-      ...((payload && payload.priceRule) || {}),
-    },
+    priceRule: mergedRule,
   };
 }
 
@@ -733,6 +790,51 @@ export async function loadLiveErpArticles(
   return Array.isArray(catDb?.articulos) ? catDb.articulos : [];
 }
 
+export function computeMlPriceFromBase(
+  base: number,
+  ruleInput?: Partial<MercadoLibrePriceRule> | null
+): number {
+  if (!Number.isFinite(base) || base <= 0) return 0;
+  const defRule = defaultMercadoLibreConfig().priceRule;
+  const rule: MercadoLibrePriceRule = {
+    ...defRule,
+    ...(ruleInput || {}),
+  };
+
+  const pct = Number(rule.markupPct || 0);
+  const mult = 1 + pct / 100;
+  const extraFixed = Math.max(0, Number(rule.extraFixedFee || 0));
+  const useTiers = Boolean(rule.useMlFixedFeeTiers);
+  const tiers = useTiers ? normalizeMlFixedFeeTiers(rule.mlFixedFeeTiers) : [];
+  const freeShippingOffset = Math.max(0, Number(rule.freeShippingOffset || 0));
+
+  let raw = (base + extraFixed) * mult;
+
+  if (useTiers && tiers.length > 0) {
+    let matched: number | null = null;
+    for (const tier of tiers) {
+      const candidate = (base + extraFixed + tier.fee) * mult;
+      if (candidate <= tier.maxPrice) {
+        matched = candidate;
+        break;
+      }
+    }
+    if (matched !== null) {
+      raw = matched;
+    } else {
+      const lastMax = tiers[tiers.length - 1].maxPrice;
+      const aboveCandidate = (base + extraFixed + freeShippingOffset) * mult;
+      raw = Math.max(lastMax + 1, aboveCandidate);
+    }
+  }
+
+  const step = Number(rule.roundingStep || 0);
+  if (step >= 1) {
+    return Math.max(step, Math.round(raw / step) * step);
+  }
+  return round2(raw);
+}
+
 export function computeMlPriceFromArticle(
   art: AnyObj,
   cfg: MercadoLibreTenantConfig
@@ -742,15 +844,7 @@ export function computeMlPriceFromArticle(
   const pMay = Number(art?.p2f || 0);
   const base =
     rule.baseList === "mayorista" && pMay > 0 ? pMay : pMin > 0 ? pMin : pMay;
-  if (!Number.isFinite(base) || base <= 0) return 0;
-
-  const pct = Number(rule.markupPct || 0);
-  const raw = base * (1 + pct / 100);
-  const step = Number(rule.roundingStep || 0);
-  if (step >= 1) {
-    return Math.max(step, Math.round(raw / step) * step);
-  }
-  return round2(raw);
+  return computeMlPriceFromBase(base, rule);
 }
 
 export function computeMlStockFromArticle(
