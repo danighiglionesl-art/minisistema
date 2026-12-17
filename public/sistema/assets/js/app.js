@@ -11319,6 +11319,18 @@ async function openClientModal(clientId = null) {
     const genericRule = getGenericSystemClientRule(existing);
     const cliListaEl = document.getElementById('cli-lista-precio');
     const cliListaSecEl = document.getElementById('cli-lista-precio-sec');
+    const ensurePriceListOpts = (sel) => {
+      if (!sel) return;
+      const vals = Array.from(sel.options).map((o) => String(o.value));
+      if (!vals.includes('1') || !vals.includes('2')) {
+        populateSelectOptions(sel, [
+          { id: 1, nombre: 'MINORISTA' },
+          { id: 2, nombre: 'MAYORISTA' }
+        ], 'id', 'nombre');
+      }
+    };
+    ensurePriceListOpts(cliListaEl);
+    ensurePriceListOpts(cliListaSecEl);
     if (cliListaEl) {
       cliListaEl.value = String(genericRule ? genericRule.listaId : (existing.listaPrecioId || 1));
       cliListaEl.disabled = Boolean(genericRule);
@@ -38582,23 +38594,36 @@ function initApp() {
       }
     }
 
+    const showClientFormError = (msg, tabId = 'cli-tab-generales') => {
+      switchClientDialogTab(tabId);
+      alertEl.textContent = msg;
+      alertEl.hidden = false;
+      try {
+        alertEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch {}
+    };
+
     const dupCode = STATE.clientes.find(
-      (c) => (String(c.codigo) === String(codigo) || String(c.codigoProveedor) === String(codigo)) && c.id !== STATE.editingClientId
+      (c) =>
+        (String(c.codigo) === String(codigo) || String(c.codigoProveedor) === String(codigo)) &&
+        Number(c.id) !== Number(STATE.editingClientId)
     );
     if (dupCode) {
-      switchClientDialogTab('cli-tab-generales');
-      alertEl.textContent = `EL CÓDIGO #${codigo} YA ESTÁ ASIGNADO A "${dupCode.nombre}". USÁ EL BOTÓN "⚡ LIBRE".`;
-      alertEl.hidden = false;
+      showClientFormError(`EL CÓDIGO #${codigo} YA ESTÁ ASIGNADO A "${dupCode.nombre}". USÁ EL BOTÓN "⚡ LIBRE".`);
       return;
     }
 
-    const uWeb = document.getElementById('cli-usuario-web').value.trim().toUpperCase();
+    const rawUWeb = document.getElementById('cli-usuario-web').value.trim();
+    const uWeb = rawUWeb.includes('@') ? rawUWeb.toLowerCase() : rawUWeb.toUpperCase();
     if (uWeb) {
-      const dupWeb = STATE.clientes.find((c) => c.usuarioWeb === uWeb && c.id !== STATE.editingClientId);
+      const uWebNorm = uWeb.toUpperCase();
+      const dupWeb = STATE.clientes.find(
+        (c) =>
+          String(c.usuarioWeb || '').trim().toUpperCase() === uWebNorm &&
+          Number(c.id) !== Number(STATE.editingClientId)
+      );
       if (dupWeb) {
-        switchClientDialogTab('cli-tab-generales');
-        alertEl.textContent = `EL USUARIO WEB "${uWeb}" YA ESTÁ EN USO POR "${dupWeb.nombre}".`;
-        alertEl.hidden = false;
+        showClientFormError(`EL USUARIO WEB "${uWeb}" YA ESTÁ EN USO POR "${dupWeb.nombre}".`);
         return;
       }
     }
@@ -38733,9 +38758,10 @@ function initApp() {
       if (!res.ok || (json && json.ok === false)) {
         btnSave.disabled = false;
         btnSave.textContent = '✅ Aceptar (Guardar Cliente)';
-        switchClientDialogTab('cli-tab-generales');
-        alertEl.textContent = (json && json.message) || 'NO SE PUDO GUARDAR EL CLIENTE POR DATOS DUPLICADOS.';
-        alertEl.hidden = false;
+        showClientFormError(
+          (json && json.message) ||
+            `No se pudo guardar el cliente en el servidor (HTTP ${res.status}). Reintentá nuevamente.`
+        );
         return;
       }
       if (json && json.ok && json.client) {
@@ -38744,9 +38770,9 @@ function initApp() {
     } catch (saveErr) {
       btnSave.disabled = false;
       btnSave.textContent = '✅ Aceptar (Guardar Cliente)';
-      switchClientDialogTab('cli-tab-generales');
-      alertEl.textContent = `No se pudo guardar el cliente en el servidor (${saveErr?.message || 'error de conexión'}). Reintentá nuevamente.`;
-      alertEl.hidden = false;
+      showClientFormError(
+        `No se pudo guardar el cliente en el servidor (${saveErr?.message || 'error de conexión'}). Reintentá nuevamente.`
+      );
       return;
     }
 
