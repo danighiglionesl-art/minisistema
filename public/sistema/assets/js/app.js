@@ -61390,18 +61390,38 @@ function initApp() {
   // =========================================================================
   // SUBMÓDULO: CONTROL DE STOCK EN GÓNDOLA (LECTOR CÓDIGO DE BARRAS / QR)
   // =========================================================================
-  const CONTROL_STOCK_HISTORY_KEY = 'cn_erp_control_stock_history_v1';
+  const CONTROL_STOCK_HISTORY_LEGACY_KEY = 'cn_erp_control_stock_history_v1';
   const CS_STATE = {
     activeArt: null,
     scannedCode: '',
     history: [],
+    historyLoadedFromServer: false,
     cameraStream: null,
     cameraRafId: null
   };
 
+  function getControlStockHistoryStorageKey() {
+    const slug = String(ACTIVE_BRAND?.slug || 'default').trim().toLowerCase() || 'default';
+    return `${slug}_cn_erp_control_stock_history_v2`;
+  }
+
+  function getControlStockCurrentUserLabel() {
+    return (
+      String(
+        STATE.currentUser?.name ||
+        STATE.currentUser?.username ||
+        STATE.activeAdmin?.name ||
+        STATE.activeAdmin?.username ||
+        ''
+      ).trim() || 'OPERADOR'
+    );
+  }
+
   function loadControlStockHistory() {
     try {
-      const raw = localStorage.getItem(CONTROL_STOCK_HISTORY_KEY);
+      const raw =
+        localStorage.getItem(getControlStockHistoryStorageKey()) ||
+        localStorage.getItem(CONTROL_STOCK_HISTORY_LEGACY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -61413,7 +61433,81 @@ function initApp() {
 
   function saveControlStockHistory() {
     try {
-      localStorage.setItem(CONTROL_STOCK_HISTORY_KEY, JSON.stringify(CS_STATE.history.slice(0, 200)));
+      const trimmed = CS_STATE.history.slice(0, 300);
+      localStorage.setItem(getControlStockHistoryStorageKey(), JSON.stringify(trimmed));
+    } catch {}
+  }
+
+  async function appendControlStockHistoryToServer(entries) {
+    const list = Array.isArray(entries) ? entries.filter(Boolean) : [];
+    if (list.length === 0) return false;
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'append_control_stock_history',
+          entries: list
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok && Array.isArray(data.history)) {
+        CS_STATE.history = data.history;
+        CS_STATE.historyLoadedFromServer = true;
+        saveControlStockHistory();
+        renderControlStockHistoryTable();
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  async function deleteControlStockHistoryOnServer({ id = '', clearAll = false } = {}) {
+    try {
+      const res = await fetch('api/catalog.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_control_stock_history',
+          id: id ? String(id) : '',
+          clearAll: Boolean(clearAll)
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok && Array.isArray(data.history)) {
+        CS_STATE.history = data.history;
+        CS_STATE.historyLoadedFromServer = true;
+        saveControlStockHistory();
+        renderControlStockHistoryTable();
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  async function syncControlStockHistoryFromServer() {
+    try {
+      const res = await fetch(`api/catalog.php?action=control_stock_history&_t=${Date.now()}`, {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok && Array.isArray(data.history)) {
+        const serverIds = new Set(data.history.map((h) => String(h?.id || '')));
+        const unsyncedLocal = (CS_STATE.history || []).filter(
+          (h) => h && !h.syncedServer && !serverIds.has(String(h.id || ''))
+        );
+        if (unsyncedLocal.length > 0) {
+          const pushed = await appendControlStockHistoryToServer(unsyncedLocal);
+          if (pushed) return;
+        }
+        CS_STATE.history = data.history;
+        CS_STATE.historyLoadedFromServer = true;
+        saveControlStockHistory();
+        renderControlStockHistoryTable();
+      }
     } catch {}
   }
 
@@ -61735,13 +61829,14 @@ function initApp() {
       diff = allowFrac ? round2(nuevoStock - stockAnterior) : Math.round(nuevoStock - stockAnterior);
     }
 
+    const prevSf = art.sf;
+    const prevSi = art.si;
+    const prevSc = art.sc;
     art.sf = allowFrac ? round2(nuevoStock) : Math.round(nuevoStock);
     if (!allowFrac) {
       art.si = Math.round(Number(art.si) || 0);
     }
     art.sc = allowFrac ? round2(art.sf - (Number(art.si) || 0)) : Math.round(art.sf - (Number(art.si) || 0));
-
-    saveLocalFacturaProveedorArticleOverrides([art]);
 
     const saveBtn = document.getElementById('btn-cs-save-adjustment');
     if (saveBtn) {
@@ -61749,32 +61844,57 @@ function initApp() {
       saveBtn.textContent = 'Guardando...';
     }
 
+    let saveOk = false;
+    let saveErrMsg = '';
     try {
-      await fetch('api/catalog.php', {
+      const res = await fetch('api/catalog.php', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_article',
           article: art
         })
       });
-    } catch {}
+      const json = await res.json().catch(() => null);
+      if (res.ok && json && json.ok !== false) {
+        saveOk = true;
+      } else {
+        saveErrMsg = json?.message || json?.error || `HTTP ${res.status}`;
+      }
+    } catch (err) {
+      saveErrMsg = err?.message || 'Error de conexión';
+    }
 
     if (saveBtn) {
       saveBtn.disabled = false;
       saveBtn.textContent = '💾 Guardar Corrección de Stock';
     }
 
+    if (!saveOk) {
+      art.sf = prevSf;
+      art.si = prevSi;
+      art.sc = prevSc;
+      await showBrandAlertDialog(
+        `No se pudo guardar la corrección de stock en el servidor (${saveErrMsg || 'reintentá en unos segundos'}).`,
+        { title: 'Error al Guardar Stock' }
+      );
+      return;
+    }
+
+    saveLocalFacturaProveedorArticleOverrides([art]);
+
     const now = new Date();
     const fechaHora = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const motivo = motivoSelect?.value || 'CONTROL DE GÓNDOLA';
     const obs = String(obsInput?.value || '').trim().toUpperCase();
     const ean = Array.isArray(art.bc) && art.bc.length > 0 ? art.bc[0].c : art.c;
-    const usuario = STATE.activeAdmin?.name || STATE.activeAdmin?.username || 'OPERADOR';
+    const usuario = getControlStockCurrentUserLabel();
 
-    CS_STATE.history.unshift({
-      id: Date.now() + Math.floor(Math.random() * 1000),
+    const historyEntry = {
+      id: `CS-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
       fechaHora,
+      createdAtIso: now.toISOString(),
       artId: art.id,
       codInterno: art.c,
       ean,
@@ -61784,10 +61904,12 @@ function initApp() {
       stockNuevo: art.sf,
       motivo: obs ? `${motivo} (${obs})` : motivo,
       usuario
-    });
+    };
 
+    CS_STATE.history.unshift(historyEntry);
     saveControlStockHistory();
     renderControlStockHistoryTable();
+    appendControlStockHistoryToServer([historyEntry]);
 
     // Limpiar el artículo activo tras guardar y dejar foco listo para escanear el siguiente
     clearControlStockActiveArticle(true);
@@ -61817,10 +61939,13 @@ function initApp() {
     }
 
     const frag = document.createDocumentFragment();
-    CS_STATE.history.slice(0, 60).forEach((item) => {
+    CS_STATE.history.slice(0, 150).forEach((item) => {
       const tr = document.createElement('tr');
       const diff = round2(Number(item.diferencia) || 0);
-      const diffLabel = diff > 0 ? `+${diff}` : String(diff);
+      const diffFmt = Math.abs(diff).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+      const diffLabel = diff > 0 ? `+${diffFmt}` : diff < 0 ? `-${diffFmt}` : '0';
+      const stockAntFmt = round2(item.stockAnterior || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+      const stockNuevoFmt = round2(item.stockNuevo || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
       const diffBadgeClass =
         Math.abs(diff) < 0.001
           ? 'badge'
@@ -61837,9 +61962,9 @@ function initApp() {
           </div>
         </td>
         <td><strong>${escapeHtml(item.nombre || '')}</strong></td>
-        <td class="num-col"><strong>${round2(item.stockAnterior || 0)}</strong></td>
+        <td class="num-col"><strong>${escapeHtml(stockAntFmt)}</strong></td>
         <td class="num-col"><span class="${diffBadgeClass}">${escapeHtml(diffLabel)}</span></td>
-        <td class="num-col"><strong style="font-size:1.05rem;">${round2(item.stockNuevo || 0)}</strong></td>
+        <td class="num-col"><strong style="font-size:1.05rem;">${escapeHtml(stockNuevoFmt)}</strong></td>
         <td>
           <div class="price-cell-stack">
             <span>${escapeHtml(item.motivo || 'CONTROL DE GÓNDOLA')}</span>
@@ -61878,9 +62003,11 @@ function initApp() {
         btnDel.textContent = '🗑️';
         btnDel.title = 'Borrar este registro del historial';
         btnDel.addEventListener('click', () => {
-          CS_STATE.history = CS_STATE.history.filter((h) => h.id !== item.id);
+          const delId = item.id;
+          CS_STATE.history = CS_STATE.history.filter((h) => String(h.id) !== String(delId));
           saveControlStockHistory();
           renderControlStockHistoryTable();
+          deleteControlStockHistoryOnServer({ id: delId });
         });
         btnWrap.appendChild(btnDel);
 
@@ -62770,6 +62897,7 @@ function initApp() {
   window.initOrRefreshControlStockSection = function initOrRefreshControlStockSection() {
     loadControlStockHistory();
     renderControlStockHistoryTable();
+    syncControlStockHistoryFromServer();
     if (CS_STATE.activeArt) {
       const refreshed = STATE.articulos.find((a) => Number(a.id) === Number(CS_STATE.activeArt.id));
       if (refreshed) {
@@ -62980,10 +63108,11 @@ function initApp() {
 
   document.getElementById('btn-cs-clear-history')?.addEventListener('click', async () => {
     if (CS_STATE.history.length === 0) return;
-    if (await showBrandConfirmDialog('¿Deseás limpiar el historial local de controles de stock en góndola?')) {
+    if (await showBrandConfirmDialog('¿Deseás limpiar el historial de controles de stock en góndola?')) {
       CS_STATE.history = [];
       saveControlStockHistory();
       renderControlStockHistoryTable();
+      await deleteControlStockHistoryOnServer({ clearAll: true });
     }
   });
 
@@ -63215,7 +63344,8 @@ function initApp() {
 
     const now = new Date();
     const fechaHora = `${todayFormatted()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const usuario = STATE.activeAdmin?.name || STATE.activeAdmin?.username || 'OPERADOR';
+    const usuario = getControlStockCurrentUserLabel();
+    const newStockNegEntries = [];
 
     STATE.articulos.forEach((art) => {
       const aid = Number(art.id);
@@ -63232,9 +63362,10 @@ function initApp() {
         }
 
         const ean = Array.isArray(art.bc) && art.bc.length > 0 ? art.bc[0].c : art.c;
-        CS_STATE.history.unshift({
-          id: Date.now() + Math.floor(Math.random() * 100000),
+        const entry = {
+          id: `CS-${Date.now()}-${aid}-${Math.floor(Math.random() * 100000)}`,
           fechaHora,
+          createdAtIso: now.toISOString(),
           artId: art.id,
           codInterno: art.c,
           ean,
@@ -63244,12 +63375,14 @@ function initApp() {
           stockNuevo: art.sf,
           motivo: stockAnterior < 0 ? 'CORRECCIÓN STOCK NEGATIVO' : 'CORRECCIÓN STOCK 0',
           usuario
-        });
+        };
+        CS_STATE.history.unshift(entry);
+        newStockNegEntries.push(entry);
       }
     });
 
-    if (CS_STATE.history.length > 250) {
-      CS_STATE.history.length = 250;
+    if (CS_STATE.history.length > 500) {
+      CS_STATE.history.length = 500;
     }
     saveControlStockHistory();
     saveLocalFacturaProveedorArticleOverrides(modifiedArticles);
@@ -63257,6 +63390,7 @@ function initApp() {
     try {
       const res = await fetch('api/catalog.php', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'bulk_fix_negative_stock',
@@ -63266,6 +63400,9 @@ function initApp() {
       const data = await res.json();
       if (!data || !data.ok) {
         throw new Error(data?.message || 'Error al guardar en el servidor.');
+      }
+      if (newStockNegEntries.length > 0) {
+        appendControlStockHistoryToServer(newStockNegEntries);
       }
       showStockNegativoFeedback(
         successLabel || `✅ Se corrigió el stock de ${normalizedItems.length} artículo${normalizedItems.length === 1 ? '' : 's'} correctamente.`

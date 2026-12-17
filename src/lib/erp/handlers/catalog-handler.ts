@@ -399,6 +399,27 @@ export async function handleErpCatalog(
       );
     }
 
+    if (action === "control_stock_history") {
+      const { payload: histDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "control_stock_history_db",
+        { history: [], updatedAt: "" }
+      );
+      const history = Array.isArray(histDoc?.history) ? histDoc.history : [];
+      return NextResponse.json(
+        {
+          ok: true,
+          history,
+          updatedAt: histDoc?.updatedAt || "",
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        }
+      );
+    }
+
     if (action === "smart_images") {
       const q = (req.nextUrl.searchParams.get("q") || "").trim();
       const nombre = (req.nextUrl.searchParams.get("nombre") || "").trim();
@@ -976,6 +997,102 @@ export async function handleErpCatalog(
       return NextResponse.json({
         ok: true,
         drafts: filtered,
+        updatedAt: nextDoc.updatedAt,
+      });
+    }
+
+    if (postAction === "append_control_stock_history") {
+      const rawEntries = Array.isArray(payload.entries)
+        ? payload.entries
+        : payload.entry && typeof payload.entry === "object"
+          ? [payload.entry]
+          : [];
+      const validIncoming = rawEntries
+        .filter((e: unknown): e is AnyObj => Boolean(e && typeof e === "object"))
+        .map((e: AnyObj) => ({
+          id: String(e.id || `CS-${Date.now()}-${Math.floor(Math.random() * 100000)}`),
+          fechaHora: String(e.fechaHora || "").trim(),
+          createdAtIso: String(e.createdAtIso || new Date().toISOString()),
+          artId: Number(e.artId || 0),
+          codInterno: String(e.codInterno || "").trim(),
+          ean: String(e.ean || "").trim(),
+          nombre: String(e.nombre || "").trim(),
+          stockAnterior: round3(e.stockAnterior ?? 0),
+          diferencia: round3(e.diferencia ?? 0),
+          stockNuevo: round3(e.stockNuevo ?? 0),
+          motivo: String(e.motivo || "CONTROL DE GÓNDOLA").trim(),
+          usuario: String(e.usuario || actor || "OPERADOR").trim(),
+          syncedServer: true,
+        }));
+
+      const { payload: histDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "control_stock_history_db",
+        { history: [], updatedAt: "" }
+      );
+      const existing: AnyObj[] = Array.isArray(histDoc?.history)
+        ? histDoc.history.filter((h: AnyObj) => h && typeof h === "object")
+        : [];
+
+      const byId = new Map<string, AnyObj>();
+      for (const item of validIncoming) {
+        byId.set(String(item.id), item);
+      }
+      for (const item of existing) {
+        const key = String(item.id || "");
+        if (key && !byId.has(key)) {
+          byId.set(key, { ...item, syncedServer: true });
+        }
+      }
+      const merged = Array.from(byId.values()).slice(0, 500);
+      const nextDoc = {
+        history: merged,
+        updatedAt: new Date().toISOString(),
+        lastModifiedBy: actor,
+      };
+      await putTenantDoc(
+        tenant,
+        "control_stock_history_db",
+        nextDoc,
+        actor,
+        "append_control_stock_history"
+      );
+      return NextResponse.json({
+        ok: true,
+        history: merged,
+        updatedAt: nextDoc.updatedAt,
+      });
+    }
+
+    if (postAction === "delete_control_stock_history") {
+      const clearAll = Boolean(payload.clearAll);
+      const targetId = String(payload.id || "").trim();
+      const { payload: histDoc } = await getTenantDoc<AnyObj>(
+        tenant,
+        "control_stock_history_db",
+        { history: [], updatedAt: "" }
+      );
+      const existing: AnyObj[] = Array.isArray(histDoc?.history)
+        ? histDoc.history.filter((h: AnyObj) => h && typeof h === "object")
+        : [];
+      const nextList = clearAll
+        ? []
+        : existing.filter((h) => !(targetId && String(h.id || "") === targetId));
+      const nextDoc = {
+        history: nextList,
+        updatedAt: new Date().toISOString(),
+        lastModifiedBy: actor,
+      };
+      await putTenantDoc(
+        tenant,
+        "control_stock_history_db",
+        nextDoc,
+        actor,
+        "delete_control_stock_history"
+      );
+      return NextResponse.json({
+        ok: true,
+        history: nextList,
         updatedAt: nextDoc.updatedAt,
       });
     }
