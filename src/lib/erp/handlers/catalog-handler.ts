@@ -46,13 +46,28 @@ function normalizeProductUnitsForTenant(
     return rawName;
   }
   let s = String(rawName || "");
+  s = s.replace(
+    /((?:^|[\s(/.,;-]|\bX\s*)\d[0O]*)(\s*)(GRS?|G|ML|C\.?C\.?|CM\s*3|CM³|LTS?|LITROS?|L|KGS?|MG|CL|CM|MM|MTS|MT|UN|UNI|UNID|U)(?=(?:[\s)/.,;-]|$))/gi,
+    (_m, numPart: string, sp: string, unit: string) =>
+      numPart.replace(/O/gi, "0") + sp + unit
+  );
   s = s.replace(/(\d\s*)K\s+GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1KG");
   s = s.replace(/(\d)\s*G\s+GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1 G");
-  s = s.replace(/(\d[0O]*\s*)GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1G");
+  s = s.replace(/(\d\s*)GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1G");
   s = s.replace(/(\bX\s+)GRS?\.?(?=(?:[\s)/.,;-]|$))/gi, "$1G");
-  s = s.replace(/(\d[0O]*\s*)(?:C\.?C\.?|CM\s*3|CM³)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1ML");
+  s = s.replace(/(\d\s*)(?:C\.?C\.?|CM\s*3|CM³)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1ML");
   s = s.replace(/(\bX\s+)(?:C\.?C\.?|CM\s*3|CM³)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1ML");
-  s = s.replace(/(\d\s*)L\.?(?=(?:[\s)/.,;-]|$))/gi, "$1LT");
+  s = s.replace(/(\d\s*)(?:LTS?|LITROS?)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1LT");
+  s = s.replace(/(\bX\s+)(?:LTS?|LITROS?)\.?(?=(?:[\s)/.,;-]|$))/gi, "$1LT");
+  s = s.replace(
+    /\b(X)(\d+(?:[.,]\d+)?)\s*(G|ML|LT|KG|KGS|MG|CL|CM|MM|MTS|MT|UN|UNI|UNID|U)(?=(?:[\s)/.,;-]|$))/gi,
+    (_m, x: string, num: string, unit: string) =>
+      `${x.toUpperCase()} ${num} ${unit.toUpperCase()}`
+  );
+  s = s.replace(
+    /((?:^|[\s(/.,;-]|\dX)\d+(?:[.,]\d+)?)(G|ML|LT|KG|KGS|MG|CL|CM|MM|MTS|MT|UN|UNI|UNID|U)(?=(?:[\s)/.,;-]|$))/gi,
+    (_m, prefixNum: string, unit: string) => `${prefixNum} ${unit.toUpperCase()}`
+  );
   return s;
 }
 
@@ -282,7 +297,7 @@ export function applyPendingStockDeltas(
       const aid = Number(a?.id || 0);
       const delta = deltaMap.get(aid);
       if (delta) {
-        a.sf = round3(Number(a.sf || 0) + delta);
+        a.sf = roundStockByFr(Number(a.sf || 0) + delta, a?.fr);
       }
     }
     return db;
@@ -293,7 +308,7 @@ export function applyPendingStockDeltas(
       const aid = Number(a?.id || 0);
       const delta = deltaMap.get(aid);
       if (!delta) return a;
-      return { ...a, sf: round3(Number(a.sf || 0) + delta) };
+      return { ...a, sf: roundStockByFr(Number(a.sf || 0) + delta, a?.fr) };
     }),
   };
 }
@@ -306,6 +321,12 @@ function round2(n: unknown): number {
 function round3(n: unknown): number {
   const num = Number(n);
   return Number.isFinite(num) ? Math.round(num * 1000) / 1000 : 0;
+}
+
+function roundStockByFr(n: unknown, fr: unknown): number {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return 0;
+  return Number(fr) === 1 || fr === true ? Math.round(num * 1000) / 1000 : Math.round(num);
 }
 
 async function offloadInlineArticleImage(
@@ -1268,10 +1289,10 @@ export async function handleErpCatalog(
           p1f: round2(artIn.p1f ?? 0),
           p2n: round2(artIn.p2n ?? 0),
           p2f: round2(artIn.p2f ?? 0),
-          si: round3(artIn.sf ?? artIn.si ?? 0),
+          si: roundStockByFr(artIn.sf ?? artIn.si ?? 0, artIn.fr ?? 0),
           sc: 0,
-          sf: round3(artIn.sf ?? 0),
-          sm: round2(artIn.sm ?? 6),
+          sf: roundStockByFr(artIn.sf ?? 0, artIn.fr ?? 0),
+          sm: roundStockByFr(artIn.sm ?? 6, artIn.fr ?? 0),
           cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : 1,
           cfid: artIn.cfid !== undefined ? (Number(artIn.cfid) === 1 || artIn.cfid === true ? 1 : 0) : 0,
           pfid: Math.max(0, Math.round(Number(artIn.pfid ?? artIn.ptsCanje ?? 0))),
@@ -1780,10 +1801,10 @@ export async function handleErpCatalog(
         p1f: round2(artIn.p1f ?? prev.p1f ?? 0),
         p2n: round2(artIn.p2n ?? prev.p2n ?? 0),
         p2f: round2(artIn.p2f ?? prev.p2f ?? 0),
-        si: round3(artIn.sf ?? prev.sf ?? prev.si ?? 0),
+        si: roundStockByFr(artIn.sf ?? prev.sf ?? prev.si ?? 0, artIn.fr ?? prev.fr ?? 0),
         sc: 0,
-        sf: round3(artIn.sf ?? prev.sf ?? 0),
-        sm: round2(artIn.sm ?? prev.sm ?? 6),
+        sf: roundStockByFr(artIn.sf ?? prev.sf ?? 0, artIn.fr ?? prev.fr ?? 0),
+        sm: roundStockByFr(artIn.sm ?? prev.sm ?? 6, artIn.fr ?? prev.fr ?? 0),
         cw: artIn.cw !== undefined ? Number(artIn.cw ? 1 : 0) : Number(prev.cw ?? 1),
         cfid:
           artIn.cfid !== undefined
