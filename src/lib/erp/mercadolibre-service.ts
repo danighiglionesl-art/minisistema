@@ -2088,7 +2088,8 @@ export async function listExportableErpArticlesForMl(
 async function resolveMlDomainPrediction(
   accessToken: string,
   siteId: string,
-  query: string
+  query: string,
+  hintText = ""
 ): Promise<{
   domainId: string;
   categoryId: string;
@@ -2098,18 +2099,52 @@ async function resolveMlDomainPrediction(
   try {
     const url = `${ML_API_BASE}/sites/${encodeURIComponent(
       siteId
-    )}/domain_discovery/search?limit=1&q=${encodeURIComponent(query)}`;
+    )}/domain_discovery/search?limit=4&q=${encodeURIComponent(query)}`;
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(7000),
     });
     const json = (await res.json().catch(() => [])) as AnyObj[];
-    const first = Array.isArray(json) ? json[0] : null;
-    if (!res.ok || !first) {
+    if (!res.ok || !Array.isArray(json) || json.length === 0) {
       return { domainId: "", categoryId: "", categoryName: "", attributes: [] };
     }
-    const attrs = Array.isArray(first.attributes)
-      ? first.attributes
+
+    const normSearch = (s: string) =>
+      String(s || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, " ")
+        .trim();
+
+    const fullHaystack = ` ${normSearch(`${query} ${hintText}`)} `;
+    let chosen = json[0];
+    let bestScore = -1;
+    for (let i = 0; i < json.length; i++) {
+      const cand = json[i];
+      if (!cand?.category_id) continue;
+      const catNorm = normSearch(String(cand.category_name || ""));
+      const domNorm = normSearch(String(cand.domain_name || ""));
+      let score = 0;
+      if (catNorm.length >= 4 && fullHaystack.includes(` ${catNorm} `)) {
+        score += 100 + catNorm.length;
+      } else if (domNorm.length >= 4 && fullHaystack.includes(` ${domNorm} `)) {
+        score += 90 + domNorm.length;
+      } else {
+        const words = catNorm.split(" ").filter((w) => w.length >= 4);
+        if (words.length > 0 && words.every((w) => fullHaystack.includes(` ${w} `))) {
+          score += 70 + catNorm.length;
+        }
+      }
+      // Desempate a favor del orden original de Mercado Libre
+      if (score > 0 && score > bestScore) {
+        bestScore = score;
+        chosen = cand;
+      }
+    }
+
+    const attrs = Array.isArray(chosen.attributes)
+      ? chosen.attributes
           .filter((at: AnyObj) => at && at.id && (at.value_id || at.value_name))
           .map((at: AnyObj) => ({
             id: String(at.id),
@@ -2118,9 +2153,9 @@ async function resolveMlDomainPrediction(
           }))
       : [];
     return {
-      domainId: String(first.domain_id || ""),
-      categoryId: String(first.category_id || ""),
-      categoryName: String(first.category_name || first.domain_name || ""),
+      domainId: String(chosen.domain_id || ""),
+      categoryId: String(chosen.category_id || ""),
+      categoryName: String(chosen.category_name || chosen.domain_name || ""),
       attributes: attrs,
     };
   } catch {
@@ -2680,6 +2715,64 @@ export async function publishBatchToMercadoLibre(
       return Boolean(def?.tags?.required || def?.tags?.catalog_required);
     };
 
+    const resolvePctAttrOption = (
+      attrDef: AnyObj | undefined,
+      targetPct: number
+    ): { id?: string; name: string } => {
+      const vals = Array.isArray(attrDef?.values) ? (attrDef.values as AnyObj[]) : [];
+      const fallbackName = `${Number(targetPct) % 1 === 0 ? Math.round(targetPct) : targetPct} %`;
+      if (vals.length === 0) return { name: fallbackName };
+
+      let bestExact: { id?: string; name: string } | null = null;
+      let bestClose: { id?: string; name: string; diff: number } | null = null;
+      let exemptOpt: { id?: string; name: string } | null = null;
+
+      for (const v of vals) {
+        const vName = String(v?.name || "").trim();
+        const vId = v?.id ? String(v.id) : undefined;
+        if (/exento/i.test(vName)) {
+          exemptOpt = { id: vId, name: vName };
+          continue;
+        }
+        const m = vName.match(/(\d+(?:[.,]\d+)?)/);
+        if (!m) continue;
+        const num = Number(m[1].replace(",", "."));
+        if (!Number.isFinite(num)) continue;
+        const diff = Math.abs(num - targetPct);
+        if (diff < 0.05) {
+          bestExact = { id: vId, name: vName };
+          break;
+        }
+        if (!bestClose || diff < bestClose.diff) {
+          bestClose = { id: vId, name: vName, diff };
+        }
+      }
+
+      if (bestExact) return bestExact;
+      if (targetPct <= 0 && exemptOpt) return exemptOpt;
+      if (bestClose) return { id: bestClose.id, name: bestClose.name };
+      return { name: fallbackName };
+    };
+
+    // Transparencia Fiscal Argentina (MLA): IVA (`VALUE_ADDED_TAX`) e Impuesto Interno (`IMPORT_DUTY`)
+    const rawArtIva = Number(art.iva);
+    const effectiveArtIva =
+      Number.isFinite(rawArtIva) && rawArtIva >= 0 && rawArtIva <= 50 ? rawArtIva : 21;
+    const rawArtImpInt = Number(art.ii ?? art.impInt ?? 0);
+    const effectiveImpInt =
+      Number.isFinite(rawArtImpInt) && rawArtImpInt >= 0 && rawArtImpInt <= 100
+        ? rawArtImpInt
+        : 0;
+
+    if (catAttrsMap.has("VALUE_ADDED_TAX")) {
+      const ivaOpt = resolvePctAttrOption(catAttrsMap.get("VALUE_ADDED_TAX"), effectiveArtIva);
+      pushAttr("VALUE_ADDED_TAX", ivaOpt.name, ivaOpt.id);
+    }
+    if (catAttrsMap.has("IMPORT_DUTY")) {
+      const impOpt = resolvePctAttrOption(catAttrsMap.get("IMPORT_DUTY"), effectiveImpInt);
+      pushAttr("IMPORT_DUTY", impOpt.name, impOpt.id);
+    }
+
     if (mode === "catalog" && catalogProductId) {
       basePayload.catalog_listing = true;
       basePayload.catalog_product_id = catalogProductId;
@@ -2751,9 +2844,11 @@ export async function publishBatchToMercadoLibre(
     let postRes = attempt.res;
     let postJson = attempt.json;
 
-    // Reintento automático ante cambio de esquema User Products (`family_name` vs `title`) o catálogo
+    // Reintento automático ante cambio de esquema User Products (`family_name` vs `title`), catálogo o atributos fiscales MLA
     if (!postRes.ok) {
       const errStr = JSON.stringify(postJson).toLowerCase();
+      const needsTaxAttrs =
+        errStr.includes("value_added_tax") || errStr.includes("import_duty");
       const needsFamilyName =
         errStr.includes("family_name") &&
         (errStr.includes("required") || errStr.includes("does not contains") || errStr.includes("title"));
@@ -2766,24 +2861,55 @@ export async function publishBatchToMercadoLibre(
         errStr.includes("title") &&
         (errStr.includes("invalid") || errStr.includes("cannot"));
 
+      const withTaxAttrs = (p: AnyObj): AnyObj => {
+        const curAttrs = Array.isArray(p.attributes) ? [...(p.attributes as AnyObj[])] : [];
+        const hasId = (id: string) =>
+          curAttrs.some((a) => String(a?.id || "").toUpperCase() === id);
+        if (!hasId("VALUE_ADDED_TAX")) {
+          const ivaOpt = resolvePctAttrOption(catAttrsMap.get("VALUE_ADDED_TAX"), effectiveArtIva);
+          curAttrs.push({
+            id: "VALUE_ADDED_TAX",
+            ...(ivaOpt.id ? { value_id: ivaOpt.id } : {}),
+            value_name: ivaOpt.name,
+          });
+        }
+        if (!hasId("IMPORT_DUTY")) {
+          const impOpt = resolvePctAttrOption(catAttrsMap.get("IMPORT_DUTY"), effectiveImpInt);
+          curAttrs.push({
+            id: "IMPORT_DUTY",
+            ...(impOpt.id ? { value_id: impOpt.id } : {}),
+            value_name: impOpt.name,
+          });
+        }
+        return { ...p, attributes: curAttrs };
+      };
+
       if (needsFamilyName || (rejectsTitle && !basePayload.family_name)) {
         isUserProductSeller = true;
-        const retryPayload: AnyObj = { ...basePayload, family_name: title };
+        let retryPayload: AnyObj = { ...basePayload, family_name: title };
         delete retryPayload.title;
+        if (needsTaxAttrs) retryPayload = withTaxAttrs(retryPayload);
         attempt = await postMlItem(retryPayload);
         postRes = attempt.res;
         postJson = attempt.json;
       } else if (rejectsFamilyName) {
-        const retryPayload: AnyObj = { ...basePayload };
+        let retryPayload: AnyObj = { ...basePayload };
         delete retryPayload.family_name;
         if (mode !== "catalog") retryPayload.title = title;
+        if (needsTaxAttrs) retryPayload = withTaxAttrs(retryPayload);
         attempt = await postMlItem(retryPayload);
         postRes = attempt.res;
         postJson = attempt.json;
       } else if (mode === "catalog" && (basePayload.title || basePayload.family_name)) {
-        const retryPayload: AnyObj = { ...basePayload };
+        let retryPayload: AnyObj = { ...basePayload };
         delete retryPayload.title;
         delete retryPayload.family_name;
+        if (needsTaxAttrs) retryPayload = withTaxAttrs(retryPayload);
+        attempt = await postMlItem(retryPayload);
+        postRes = attempt.res;
+        postJson = attempt.json;
+      } else if (needsTaxAttrs) {
+        const retryPayload = withTaxAttrs(basePayload);
         attempt = await postMlItem(retryPayload);
         postRes = attempt.res;
         postJson = attempt.json;
