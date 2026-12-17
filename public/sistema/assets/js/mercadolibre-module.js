@@ -8,7 +8,7 @@
   var ML_STATE = {
     loading: false,
     loaded: false,
-    tab: 'links', // 'links' | 'orders' | 'config'
+    tab: 'links', // 'links' | 'publish' | 'orders' | 'config'
     platformConfigured: false,
     redirectUri: 'https://www.minisistema.com.ar/api/mercadolibre/callback',
     webhookUrl: 'https://www.minisistema.com.ar/api/webhooks/mercadolibre',
@@ -25,7 +25,27 @@
     search: '',
     filterStatus: 'all', // 'all' | 'matched' | 'unmatched' | 'error'
     bannerMsg: '',
-    bannerIsError: false
+    bannerIsError: false,
+    pub: {
+      loaded: false,
+      loading: false,
+      q: '',
+      rubroId: 0,
+      marcaId: 0,
+      proveedorId: 0,
+      minStock: 1,
+      minPrice: 0,
+      onlyUnpublished: true,
+      onlyWithGtin: false,
+      onlyWithImage: false,
+      page: 1,
+      pageSize: 25,
+      total: 0,
+      totalPages: 1,
+      items: [],
+      facets: { rubros: [], marcas: [], proveedores: [] },
+      selectedMap: {}
+    }
   };
 
   function esc(str) {
@@ -182,7 +202,16 @@
   function setBanner(msg, isError) {
     ML_STATE.bannerMsg = String(msg || '');
     ML_STATE.bannerIsError = Boolean(isError);
+    var wasSearchFocused = document.activeElement && document.activeElement.id === 'ml-pub-q';
+    var selPos = wasSearchFocused ? (document.activeElement.selectionStart || 0) : 0;
     renderMlModule();
+    if (wasSearchFocused) {
+      var nextQ = document.getElementById('ml-pub-q');
+      if (nextQ) {
+        nextQ.focus();
+        try { nextQ.setSelectionRange(selPos, selPos); } catch (_e) {}
+      }
+    }
   }
 
   async function loadMlStatus(silent) {
@@ -205,7 +234,16 @@
       ML_STATE.bannerMsg = (res && res.message) || 'No se pudo cargar el estado de Mercado Libre.';
       ML_STATE.bannerIsError = true;
     }
+    var wasSearchFocused = document.activeElement && document.activeElement.id === 'ml-pub-q';
+    var selPos = wasSearchFocused ? (document.activeElement.selectionStart || 0) : 0;
     renderMlModule();
+    if (wasSearchFocused) {
+      var nextQ = document.getElementById('ml-pub-q');
+      if (nextQ) {
+        nextQ.focus();
+        try { nextQ.setSelectionRange(selPos, selPos); } catch (_e) {}
+      }
+    }
   }
 
   function injectMlStyles() {
@@ -252,7 +290,13 @@
       '.ml-modal-box{width:100%;max-width:680px;max-height:86vh;background:var(--bg-card,#fff);border-radius:16px;border:1.5px solid var(--border-subtle,#cbd5e1);box-shadow:0 24px 64px rgba(15,23,42,0.34);display:flex;flex-direction:column;overflow:hidden;}' +
       '.ml-modal-hd{display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.15rem;background:#112D3A;color:#fff;}' +
       '.ml-modal-bd{padding:1rem 1.15rem;overflow-y:auto;display:grid;gap:0.75rem;}' +
-      '.ml-modal-ft{display:flex;justify-content:flex-end;gap:0.5rem;padding:0.8rem 1.15rem;border-top:1px solid var(--border-subtle,#e2e8f0);}';
+      '.ml-modal-ft{display:flex;justify-content:flex-end;gap:0.5rem;padding:0.8rem 1.15rem;border-top:1px solid var(--border-subtle,#e2e8f0);}' +
+      '.ml-modal-box--wide{max-width:980px;max-height:90vh;}' +
+      '.ml-pub-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.65rem;align-items:end;}' +
+      '.ml-pub-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.55rem;}' +
+      '.ml-pub-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;padding-top:0.65rem;border-top:1px solid var(--border-subtle,#e2e8f0);}' +
+      '.ml-pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;padding-top:0.65rem;border-top:1px solid var(--border-subtle,#e2e8f0);}' +
+      '.ml-pill--info{background:rgba(14,165,233,0.14);color:#0369a1;border:1px solid rgba(14,165,233,0.35);}';
     document.head.appendChild(st);
   }
 
@@ -497,6 +541,431 @@
     );
   }
 
+  var pubSearchTimer = null;
+
+  function getSelectedPubIds() {
+    return Object.keys(ML_STATE.pub.selectedMap)
+      .filter(function (k) { return Boolean(ML_STATE.pub.selectedMap[k]); })
+      .map(function (k) { return Number(k); })
+      .filter(function (n) { return n > 0; });
+  }
+
+  async function loadPublishCandidates(resetPage) {
+    var pub = ML_STATE.pub;
+    if (resetPage) pub.page = 1;
+    pub.loading = true;
+    renderMlModule();
+
+    var res = await apiMl('GET', {
+      action: 'export_candidates',
+      q: pub.q || '',
+      rubroId: String(pub.rubroId || 0),
+      marcaId: String(pub.marcaId || 0),
+      proveedorId: String(pub.proveedorId || 0),
+      minStock: String(pub.minStock != null ? pub.minStock : 1),
+      minPrice: String(pub.minPrice || 0),
+      onlyUnpublished: pub.onlyUnpublished ? '1' : '0',
+      onlyWithGtin: pub.onlyWithGtin ? '1' : '0',
+      onlyWithImage: pub.onlyWithImage ? '1' : '0',
+      page: String(pub.page || 1),
+      pageSize: String(pub.pageSize || 25)
+    });
+
+    pub.loading = false;
+    pub.loaded = true;
+    if (res && res.ok) {
+      pub.items = Array.isArray(res.items) ? res.items : [];
+      pub.total = Number(res.total || 0);
+      pub.page = Number(res.page || 1);
+      pub.totalPages = Math.max(1, Number(res.totalPages || 1));
+      pub.facets = res.facets || { rubros: [], marcas: [], proveedores: [] };
+    } else {
+      ML_STATE.bannerMsg = (res && res.message) || 'No se pudieron cargar artículos del ERP.';
+      ML_STATE.bannerIsError = true;
+    }
+    var wasSearchFocused = document.activeElement && document.activeElement.id === 'ml-pub-q';
+    var selPos = wasSearchFocused ? (document.activeElement.selectionStart || 0) : 0;
+    renderMlModule();
+    if (wasSearchFocused) {
+      var nextQ = document.getElementById('ml-pub-q');
+      if (nextQ) {
+        nextQ.focus();
+        try { nextQ.setSelectionRange(selPos, selPos); } catch (_e) {}
+      }
+    }
+  }
+
+  function renderPublishTab(cfg) {
+    var pub = ML_STATE.pub;
+    var isConnected = Boolean(cfg && cfg.connected);
+    var selectedIds = getSelectedPubIds();
+    var selectedCount = selectedIds.length;
+
+    var buildOpts = function (list, currentId, allLabel) {
+      var html = '<option value="0">' + esc(allLabel) + '</option>';
+      (list || []).forEach(function (f) {
+        html += '<option value="' + esc(f.id) + '"' + (Number(currentId) === Number(f.id) ? ' selected' : '') + '>' + esc(f.name) + ' (' + esc(fmtNum(f.count)) + ')</option>';
+      });
+      return html;
+    };
+
+    var rowsHtml = (pub.items || [])
+      .map(function (it) {
+        var checked = Boolean(pub.selectedMap[String(it.id)]);
+        var thumb = it.imageUrl
+          ? '<img src="' + esc(it.imageUrl) + '" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border-subtle,#cbd5e1);flex-shrink:0;" onerror="this.style.display=\'none\'">'
+          : '<div style="width:40px;height:40px;border-radius:8px;background:rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;">—</div>';
+        return (
+          '<tr>' +
+            '<td style="width:34px;text-align:center;">' +
+              '<input type="checkbox" data-ml-pub-chk="' + esc(it.id) + '" style="width:17px;height:17px;cursor:pointer;"' + (checked ? ' checked' : '') + (it.alreadyPublished ? ' disabled' : '') + '>' +
+            '</td>' +
+            '<td>' +
+              '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+                thumb +
+                '<div style="min-width:0;">' +
+                  '<div style="font-weight:800;">' + esc(it.name) + '</div>' +
+                  '<div style="font-size:0.74rem;opacity:0.78;">Cód: ' + esc(it.code || '—') + (it.gtin ? ' · EAN: ' + esc(it.gtin) : '') + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</td>' +
+            '<td>' +
+              '<div style="font-weight:700;font-size:0.8rem;">' + esc(it.rubroName || '—') + '</div>' +
+              '<div style="font-size:0.74rem;opacity:0.75;">' + esc(it.marcaName || '—') + '</div>' +
+            '</td>' +
+            '<td style="white-space:nowrap;">' +
+              '<strong>' + esc(fmtNum(it.mlStock)) + '</strong>' +
+              '<div style="font-size:0.72rem;opacity:0.72;">ERP: ' + esc(fmtNum(it.erpStock)) + '</div>' +
+            '</td>' +
+            '<td style="white-space:nowrap;">' + esc(fmtArs(it.erpPrice)) + '</td>' +
+            '<td style="white-space:nowrap;font-weight:900;">' + esc(fmtArs(it.mlPrice)) + '</td>' +
+            '<td style="white-space:nowrap;">' +
+              (it.alreadyPublished
+                ? '<span class="ml-pill ml-pill--ok">Publicado</span>'
+                : it.gtin
+                  ? '<span class="ml-pill ml-pill--info">EAN Catálogo</span>'
+                  : '<span class="ml-pill ml-pill--muted">Tradicional</span>') +
+            '</td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+
+    return (
+      '<div class="ml-card" style="display:grid;gap:0.85rem;">' +
+        '<div class="ml-pub-filters">' +
+          '<div>' +
+            '<label class="ml-label">Rubro</label>' +
+            '<select class="ml-select" id="ml-pub-rubro">' + buildOpts(pub.facets.rubros, pub.rubroId, 'Todos los rubros') + '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Marca</label>' +
+            '<select class="ml-select" id="ml-pub-marca">' + buildOpts(pub.facets.marcas, pub.marcaId, 'Todas las marcas') + '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Proveedor</label>' +
+            '<select class="ml-select" id="ml-pub-prov">' + buildOpts(pub.facets.proveedores, pub.proveedorId, 'Todos los proveedores') + '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Buscar artículo</label>' +
+            '<input type="search" class="ml-input" id="ml-pub-q" placeholder="Nombre, código o EAN..." value="' + esc(pub.q) + '">' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Stock ML mínimo</label>' +
+            '<input type="number" min="0" step="1" class="ml-input ml-input--num" id="ml-pub-min-stock" value="' + esc(pub.minStock) + '">' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Precio ML mínimo ($)</label>' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" id="ml-pub-min-price" value="' + esc(pub.minPrice > 0 ? fmtMoneyInputAr(pub.minPrice) : '') + '" placeholder="0">' +
+          '</div>' +
+        '</div>' +
+        '<div class="ml-pub-checks">' +
+          '<label class="ml-check-row"><input type="checkbox" id="ml-pub-only-unpub"' + (pub.onlyUnpublished ? ' checked' : '') + '><span>Solo sin publicar en ML</span></label>' +
+          '<label class="ml-check-row"><input type="checkbox" id="ml-pub-only-gtin"' + (pub.onlyWithGtin ? ' checked' : '') + '><span>Solo con código de barras (EAN)</span></label>' +
+          '<label class="ml-check-row"><input type="checkbox" id="ml-pub-only-img"' + (pub.onlyWithImage ? ' checked' : '') + '><span>Solo con foto en ERP</span></label>' +
+        '</div>' +
+        '<div class="ml-pub-bar">' +
+          '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+            '<span class="ml-pill ' + (selectedCount > 0 ? 'ml-pill--ok' : 'ml-pill--muted') + '">' + esc(fmtNum(selectedCount)) + ' seleccionados (máx. 25)</span>' +
+            '<button type="button" class="ml-btn ml-btn--outline ml-btn--sm" id="ml-pub-select-page">Seleccionar página</button>' +
+            (selectedCount > 0 ? '<button type="button" class="ml-btn ml-btn--outline ml-btn--sm" id="ml-pub-clear-sel">Limpiar</button>' : '') +
+          '</div>' +
+          '<button type="button" class="ml-btn ml-btn--primary" id="ml-pub-open-preview"' + (selectedCount > 0 && isConnected ? '' : ' disabled') + '>Analizar y Publicar Lote (' + esc(fmtNum(selectedCount)) + ')</button>' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+          '<table class="ml-table">' +
+            '<thead><tr>' +
+              '<th style="width:34px;"></th>' +
+              '<th>Artículo ERP</th>' +
+              '<th>Rubro / Marca</th>' +
+              '<th>Stock ML</th>' +
+              '<th>Precio ERP</th>' +
+              '<th>Precio ML</th>' +
+              '<th>Tipo</th>' +
+            '</tr></thead>' +
+            '<tbody>' +
+              (pub.loading
+                ? '<tr><td colspan="7" style="text-align:center;padding:1.4rem;opacity:0.75;">Cargando artículos...</td></tr>'
+                : rowsHtml || '<tr><td colspan="7" style="text-align:center;padding:1.4rem;opacity:0.75;">Sin artículos para los filtros aplicados.</td></tr>') +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<div class="ml-pager">' +
+          '<div style="font-size:0.8rem;font-weight:700;opacity:0.8;">Mostrando página ' + esc(fmtNum(pub.page)) + ' de ' + esc(fmtNum(pub.totalPages)) + ' · ' + esc(fmtNum(pub.total)) + ' artículos</div>' +
+          '<div class="ml-actions-row">' +
+            '<button type="button" class="ml-btn ml-btn--outline ml-btn--sm" id="ml-pub-prev"' + (pub.page <= 1 ? ' disabled' : '') + '>Anterior</button>' +
+            '<button type="button" class="ml-btn ml-btn--outline ml-btn--sm" id="ml-pub-next"' + (pub.page >= pub.totalPages ? ' disabled' : '') + '>Siguiente</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function openPublishBatchModal() {
+    var artIds = getSelectedPubIds().slice(0, 25);
+    if (artIds.length === 0) return;
+
+    var existing = document.getElementById('ms-ml-publish-modal');
+    if (existing) existing.remove();
+
+    var backdrop = document.createElement('div');
+    backdrop.id = 'ms-ml-publish-modal';
+    backdrop.className = 'ml-modal-backdrop';
+    backdrop.innerHTML =
+      '<div class="ml-modal-box ml-modal-box--wide">' +
+        '<div class="ml-modal-hd">' +
+          '<strong style="font-size:0.95rem;">Publicar Lote en Mercado Libre (' + esc(fmtNum(artIds.length)) + ')</strong>' +
+          '<button type="button" id="ml-pubm-close" style="border:none;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div class="ml-modal-bd" id="ml-pubm-body">' +
+          '<div style="text-align:center;padding:2rem 1rem;font-weight:700;">Analizando códigos de barras en Catálogo de Mercado Libre y categorías...</div>' +
+        '</div>' +
+        '<div class="ml-modal-ft" id="ml-pubm-footer">' +
+          '<button type="button" class="ml-btn ml-btn--outline" id="ml-pubm-cancel">Cerrar</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(backdrop);
+
+    function close() {
+      backdrop.remove();
+    }
+    backdrop.querySelector('#ml-pubm-close').addEventListener('click', close);
+    backdrop.querySelector('#ml-pubm-cancel').addEventListener('click', close);
+    backdrop.addEventListener('click', function (ev) {
+      if (ev.target === backdrop) close();
+    });
+
+    var previewItems = [];
+
+    function renderPreviewTable() {
+      var bodyEl = backdrop.querySelector('#ml-pubm-body');
+      var footEl = backdrop.querySelector('#ml-pubm-footer');
+      if (!bodyEl || !footEl) return;
+
+      var catCount = previewItems.filter(function (i) { return i.mode === 'catalog'; }).length;
+      var tradCount = previewItems.filter(function (i) { return i.mode === 'traditional'; }).length;
+      var readyCount = previewItems.filter(function (i) { return i.ready; }).length;
+
+      var rows = previewItems
+        .map(function (it, idx) {
+          var pic = it.catalogPicture || it.imageUrl;
+          var thumb = pic
+            ? '<img src="' + esc(pic) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--border-subtle,#cbd5e1);flex-shrink:0;" onerror="this.style.display=\'none\'">'
+            : '<div style="width:42px;height:42px;border-radius:8px;background:rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;flex-shrink:0;">—</div>';
+          var modePill = it.mode === 'catalog'
+            ? '<span class="ml-pill ml-pill--ok">Catálogo ML</span><div style="font-size:0.71rem;opacity:0.75;margin-top:0.15rem;">' + esc(it.catalogProductId) + '</div>'
+            : '<span class="ml-pill ml-pill--info">Tradicional</span><div style="font-size:0.71rem;opacity:0.75;margin-top:0.15rem;">' + esc(it.categoryName || it.categoryId || 'Sin categoría') + '</div>';
+          var warnHtml = (it.warnings || []).length > 0
+            ? '<div style="color:#b45309;font-size:0.72rem;font-weight:700;margin-top:0.2rem;">' + esc(it.warnings.join(' · ')) + '</div>'
+            : '';
+
+          return (
+            '<tr data-preview-idx="' + idx + '">' +
+              '<td style="width:32px;text-align:center;">' +
+                '<input type="checkbox" data-pubm-include="' + idx + '" style="width:17px;height:17px;cursor:pointer;"' + (it.ready ? ' checked' : '') + (it.alreadyPublished ? ' disabled' : '') + '>' +
+              '</td>' +
+              '<td>' +
+                '<div style="display:flex;align-items:flex-start;gap:0.55rem;">' +
+                  thumb +
+                  '<div style="flex:1;min-width:190px;display:grid;gap:0.25rem;">' +
+                    '<input type="text" maxlength="60" class="ml-input" data-pubm-title="' + idx + '" value="' + esc(it.title) + '" style="height:34px;font-size:0.8rem;">' +
+                    '<div style="font-size:0.72rem;opacity:0.75;">Cód: ' + esc(it.code) + (it.gtin ? ' · EAN: ' + esc(it.gtin) : '') + '</div>' +
+                    warnHtml +
+                  '</div>' +
+                '</div>' +
+              '</td>' +
+              '<td style="white-space:nowrap;">' + modePill + '</td>' +
+              '<td style="width:92px;">' +
+                '<input type="number" min="1" step="1" class="ml-input ml-input--num" data-pubm-stock="' + idx + '" value="' + esc(it.mlStock) + '" style="height:34px;font-size:0.82rem;">' +
+              '</td>' +
+              '<td style="width:132px;">' +
+                '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-pubm-price="' + idx + '" value="' + esc(fmtMoneyInputAr(it.mlPrice)) + '" style="height:34px;font-size:0.82rem;">' +
+              '</td>' +
+            '</tr>'
+          );
+        })
+        .join('');
+
+      bodyEl.innerHTML =
+        '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+          '<span class="ml-pill ml-pill--ok">Catálogo ML (EAN): ' + esc(fmtNum(catCount)) + '</span>' +
+          '<span class="ml-pill ml-pill--info">Tradicional: ' + esc(fmtNum(tradCount)) + '</span>' +
+          '<span class="ml-pill ml-pill--muted">Listos para publicar: ' + esc(fmtNum(readyCount)) + '</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.65rem;">' +
+          '<div>' +
+            '<label class="ml-label">Tipo de publicación</label>' +
+            '<select class="ml-select" id="ml-pubm-listing-type">' +
+              '<option value="gold_special" selected>Clásica (comisión estándar)</option>' +
+              '<option value="gold_pro">Premium (cuotas sin interés)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Estado inicial en ML</label>' +
+            '<select class="ml-select" id="ml-pubm-init-status">' +
+              '<option value="paused" selected>En pausa (para revisar antes)</option>' +
+              '<option value="active">Activa (visible al instante)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="ml-label">Garantía</label>' +
+            '<select class="ml-select" id="ml-pubm-warranty">' +
+              '<option value="sin_garantia" selected>Sin garantía</option>' +
+              '<option value="vendedor">Garantía del vendedor (30 días)</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+          '<table class="ml-table">' +
+            '<thead><tr>' +
+              '<th style="width:32px;"></th>' +
+              '<th>Título ML (máx. 60 caracteres)</th>' +
+              '<th>Modo / Categoría</th>' +
+              '<th>Stock ML</th>' +
+              '<th>Precio ML ($)</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+          '</table>' +
+        '</div>';
+
+      footEl.innerHTML =
+        '<button type="button" class="ml-btn ml-btn--outline" id="ml-pubm-cancel2">Cancelar</button>' +
+        '<button type="button" class="ml-btn ml-btn--primary" id="ml-pubm-confirm">Publicar Seleccionados en ML</button>';
+
+      footEl.querySelector('#ml-pubm-cancel2').addEventListener('click', close);
+
+      bodyEl.querySelectorAll('[data-pubm-price]').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          inp.value = formatLiveMoneyAr(inp.value);
+        });
+        inp.addEventListener('blur', function () {
+          inp.value = fmtMoneyInputAr(parseMoneyAr(inp.value));
+        });
+      });
+
+      var confirmBtn = footEl.querySelector('#ml-pubm-confirm');
+      confirmBtn.addEventListener('click', async function () {
+        var payloadItems = [];
+        previewItems.forEach(function (it, idx) {
+          var chk = bodyEl.querySelector('[data-pubm-include="' + idx + '"]');
+          if (!chk || !chk.checked) return;
+          var titleInp = bodyEl.querySelector('[data-pubm-title="' + idx + '"]');
+          var stockInp = bodyEl.querySelector('[data-pubm-stock="' + idx + '"]');
+          var priceInp = bodyEl.querySelector('[data-pubm-price="' + idx + '"]');
+          payloadItems.push({
+            artId: it.artId,
+            mode: it.mode,
+            catalogProductId: it.catalogProductId,
+            categoryId: it.categoryId,
+            title: titleInp ? titleInp.value.trim() : it.title,
+            stock: stockInp ? Math.floor(Number(stockInp.value || 0)) : it.mlStock,
+            price: priceInp ? parseMoneyAr(priceInp.value) : it.mlPrice,
+            predictedAttributes: it.predictedAttributes || []
+          });
+        });
+
+        if (payloadItems.length === 0) return;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Publicando en Mercado Libre...';
+
+        var res = await apiMl('POST', {
+          action: 'publish_batch',
+          items: payloadItems,
+          listingTypeId: (bodyEl.querySelector('#ml-pubm-listing-type') || {}).value || 'gold_special',
+          initialStatus: (bodyEl.querySelector('#ml-pubm-init-status') || {}).value || 'paused',
+          warrantyText: (bodyEl.querySelector('#ml-pubm-warranty') || {}).value || 'sin_garantia'
+        });
+
+        var results = Array.isArray(res && res.results) ? res.results : [];
+        results.forEach(function (r) {
+          if (r && r.ok) {
+            delete ML_STATE.pub.selectedMap[String(r.artId)];
+          }
+        });
+
+        var resRows = results
+          .map(function (r) {
+            return (
+              '<tr>' +
+                '<td><strong>' + esc(r.name) + '</strong><div style="font-size:0.73rem;opacity:0.75;">Cód: ' + esc(r.code || '—') + '</div></td>' +
+                '<td>' + (r.mode === 'catalog' ? '<span class="ml-pill ml-pill--ok">Catálogo ML</span>' : '<span class="ml-pill ml-pill--info">Tradicional</span>') + '</td>' +
+                '<td>' +
+                  (r.ok
+                    ? '<span class="ml-pill ml-pill--ok">Publicado (' + esc(r.mlStatus || 'active') + ')</span>'
+                    : r.skipped
+                      ? '<span class="ml-pill ml-pill--warn">Omitido</span>'
+                      : '<span class="ml-pill ml-pill--err">Error</span>') +
+                '</td>' +
+                '<td>' +
+                  (r.ok && r.mlItemId
+                    ? (r.mlPermalink
+                        ? '<a href="' + esc(r.mlPermalink) + '" target="_blank" rel="noopener" style="font-weight:800;color:inherit;">' + esc(r.mlItemId) + ' ↗</a>'
+                        : '<strong>' + esc(r.mlItemId) + '</strong>')
+                    : '<span style="color:#b91c1c;font-size:0.78rem;font-weight:700;">' + esc(r.error || 'Rechazado por Mercado Libre') + '</span>') +
+                '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+
+        bodyEl.innerHTML =
+          '<div class="ml-card" style="padding:0.75rem 0.95rem;border-color:' + (res && res.published > 0 ? '#10b981' : '#ef4444') + ';font-weight:800;font-size:0.85rem;">' +
+            esc((res && res.message) || 'Proceso finalizado.') +
+          '</div>' +
+          '<div style="overflow-x:auto;">' +
+            '<table class="ml-table">' +
+              '<thead><tr><th>Artículo</th><th>Modo</th><th>Resultado</th><th>Detalle / Enlace ML</th></tr></thead>' +
+              '<tbody>' + (resRows || '<tr><td colspan="4" style="text-align:center;padding:1rem;">Sin resultados.</td></tr>') + '</tbody>' +
+            '</table>' +
+          '</div>';
+
+        footEl.innerHTML =
+          '<button type="button" class="ml-btn ml-btn--primary" id="ml-pubm-done">Cerrar y Actualizar</button>';
+        footEl.querySelector('#ml-pubm-done').addEventListener('click', function () {
+          close();
+          loadMlStatus(true);
+          loadPublishCandidates(false);
+        });
+      });
+    }
+
+    apiMl('POST', { action: 'preview_publish_batch', artIds: artIds }).then(function (res) {
+      var bodyEl = backdrop.querySelector('#ml-pubm-body');
+      if (!res || !res.ok || !Array.isArray(res.items)) {
+        if (bodyEl) {
+          bodyEl.innerHTML =
+            '<div style="color:#b91c1c;font-weight:800;padding:1rem;text-align:center;">' +
+              esc((res && res.message) || 'No se pudo analizar el lote en Mercado Libre.') +
+            '</div>';
+        }
+        return;
+      }
+      previewItems = res.items;
+      renderPreviewTable();
+    });
+  }
+
   function renderOrdersTab(cfg) {
     var rowsHtml = ML_STATE.orders
       .map(function (o) {
@@ -705,11 +1174,13 @@
       : '';
 
     var tabContent =
-      ML_STATE.tab === 'orders'
-        ? renderOrdersTab(cfg)
-        : ML_STATE.tab === 'config'
-          ? renderConfigTab(cfg)
-          : renderLinksTab(cfg);
+      ML_STATE.tab === 'publish'
+        ? renderPublishTab(cfg)
+        : ML_STATE.tab === 'orders'
+          ? renderOrdersTab(cfg)
+          : ML_STATE.tab === 'config'
+            ? renderConfigTab(cfg)
+            : renderLinksTab(cfg);
 
     root.innerHTML =
       '<div class="ml-wrap">' +
@@ -737,6 +1208,7 @@
         '</div>' +
         '<div class="ml-tabs">' +
           '<button type="button" class="ml-tab' + (ML_STATE.tab === 'links' ? ' is-active' : '') + '" data-ml-tab="links">Publicaciones y Vínculos</button>' +
+          '<button type="button" class="ml-tab' + (ML_STATE.tab === 'publish' ? ' is-active' : '') + '" data-ml-tab="publish">Publicar en ML</button>' +
           '<button type="button" class="ml-tab' + (ML_STATE.tab === 'orders' ? ' is-active' : '') + '" data-ml-tab="orders">Pedidos Mercado Libre</button>' +
           '<button type="button" class="ml-tab' + (ML_STATE.tab === 'config' ? ' is-active' : '') + '" data-ml-tab="config">Reglas de Sincronización</button>' +
         '</div>' +
@@ -760,9 +1232,146 @@
     root.querySelectorAll('[data-ml-tab]').forEach(function (b) {
       b.addEventListener('click', function () {
         ML_STATE.tab = b.getAttribute('data-ml-tab') || 'links';
+        if (ML_STATE.tab === 'publish' && !ML_STATE.pub.loaded) {
+          loadPublishCandidates(true);
+          return;
+        }
         renderMlModule();
       });
     });
+
+    // Eventos pestaña Publicar en ML
+    var pubRubro = root.querySelector('#ml-pub-rubro');
+    if (pubRubro) {
+      pubRubro.addEventListener('change', function () {
+        ML_STATE.pub.rubroId = Number(pubRubro.value || 0);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubMarca = root.querySelector('#ml-pub-marca');
+    if (pubMarca) {
+      pubMarca.addEventListener('change', function () {
+        ML_STATE.pub.marcaId = Number(pubMarca.value || 0);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubProv = root.querySelector('#ml-pub-prov');
+    if (pubProv) {
+      pubProv.addEventListener('change', function () {
+        ML_STATE.pub.proveedorId = Number(pubProv.value || 0);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubQ = root.querySelector('#ml-pub-q');
+    if (pubQ) {
+      pubQ.addEventListener('input', function () {
+        ML_STATE.pub.q = pubQ.value;
+        clearTimeout(pubSearchTimer);
+        pubSearchTimer = setTimeout(function () {
+          loadPublishCandidates(true);
+        }, 320);
+      });
+    }
+    var pubMinStock = root.querySelector('#ml-pub-min-stock');
+    if (pubMinStock) {
+      pubMinStock.addEventListener('change', function () {
+        ML_STATE.pub.minStock = Math.max(0, Math.floor(Number(pubMinStock.value || 0)));
+        loadPublishCandidates(true);
+      });
+    }
+    var pubMinPrice = root.querySelector('#ml-pub-min-price');
+    if (pubMinPrice) {
+      pubMinPrice.addEventListener('input', function () {
+        pubMinPrice.value = formatLiveMoneyAr(pubMinPrice.value);
+      });
+      pubMinPrice.addEventListener('change', function () {
+        ML_STATE.pub.minPrice = parseMoneyAr(pubMinPrice.value);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubOnlyUnpub = root.querySelector('#ml-pub-only-unpub');
+    if (pubOnlyUnpub) {
+      pubOnlyUnpub.addEventListener('change', function () {
+        ML_STATE.pub.onlyUnpublished = Boolean(pubOnlyUnpub.checked);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubOnlyGtin = root.querySelector('#ml-pub-only-gtin');
+    if (pubOnlyGtin) {
+      pubOnlyGtin.addEventListener('change', function () {
+        ML_STATE.pub.onlyWithGtin = Boolean(pubOnlyGtin.checked);
+        loadPublishCandidates(true);
+      });
+    }
+    var pubOnlyImg = root.querySelector('#ml-pub-only-img');
+    if (pubOnlyImg) {
+      pubOnlyImg.addEventListener('change', function () {
+        ML_STATE.pub.onlyWithImage = Boolean(pubOnlyImg.checked);
+        loadPublishCandidates(true);
+      });
+    }
+    root.querySelectorAll('[data-ml-pub-chk]').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        var idStr = chk.getAttribute('data-ml-pub-chk');
+        if (!idStr) return;
+        if (chk.checked) {
+          if (getSelectedPubIds().length >= 25) {
+            chk.checked = false;
+            setBanner('Máximo 25 artículos por lote de publicación.', true);
+            return;
+          }
+          ML_STATE.pub.selectedMap[idStr] = true;
+        } else {
+          delete ML_STATE.pub.selectedMap[idStr];
+        }
+        renderMlModule();
+      });
+    });
+    var pubSelPage = root.querySelector('#ml-pub-select-page');
+    if (pubSelPage) {
+      pubSelPage.addEventListener('click', function () {
+        var curCount = getSelectedPubIds().length;
+        (ML_STATE.pub.items || []).forEach(function (it) {
+          if (curCount >= 25 || it.alreadyPublished) return;
+          if (!ML_STATE.pub.selectedMap[String(it.id)]) {
+            ML_STATE.pub.selectedMap[String(it.id)] = true;
+            curCount += 1;
+          }
+        });
+        renderMlModule();
+      });
+    }
+    var pubClearSel = root.querySelector('#ml-pub-clear-sel');
+    if (pubClearSel) {
+      pubClearSel.addEventListener('click', function () {
+        ML_STATE.pub.selectedMap = {};
+        renderMlModule();
+      });
+    }
+    var pubOpenPreview = root.querySelector('#ml-pub-open-preview');
+    if (pubOpenPreview) {
+      pubOpenPreview.addEventListener('click', function () {
+        openPublishBatchModal();
+      });
+    }
+    var pubPrev = root.querySelector('#ml-pub-prev');
+    if (pubPrev) {
+      pubPrev.addEventListener('click', function () {
+        if (ML_STATE.pub.page > 1) {
+          ML_STATE.pub.page -= 1;
+          loadPublishCandidates(false);
+        }
+      });
+    }
+    var pubNext = root.querySelector('#ml-pub-next');
+    if (pubNext) {
+      pubNext.addEventListener('click', function () {
+        if (ML_STATE.pub.page < ML_STATE.pub.totalPages) {
+          ML_STATE.pub.page += 1;
+          loadPublishCandidates(false);
+        }
+      });
+    }
 
     var connectBtn = root.querySelector('#ml-btn-connect');
     if (connectBtn) {

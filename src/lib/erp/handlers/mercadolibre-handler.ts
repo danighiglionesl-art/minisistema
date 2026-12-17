@@ -10,11 +10,14 @@ import {
   getTenantMercadoLibreLinks,
   getTenantMercadoLibreOrders,
   importAndMatchMercadoLibreItems,
+  listExportableErpArticlesForMl,
   loadLiveErpArticles,
   ML_REDIRECT_URI,
   ML_WEBHOOK_URL,
   normalizeMlFixedFeeTiers,
+  previewBatchForMercadoLibre,
   processMercadoLibreOrderById,
+  publishBatchToMercadoLibre,
   sanitizeMlConfigForClient,
   saveTenantMercadoLibreConfig,
   saveTenantMercadoLibreLinks,
@@ -56,6 +59,24 @@ export async function handleErpMercadoLibre(
 
   if (req.method === "GET") {
     const action = req.nextUrl.searchParams.get("action") || "status";
+
+    if (action === "export_candidates") {
+      const sp = req.nextUrl.searchParams;
+      const out = await listExportableErpArticlesForMl(tenant, {
+        q: sp.get("q") || "",
+        rubroId: Number(sp.get("rubroId") || 0) || 0,
+        marcaId: Number(sp.get("marcaId") || 0) || 0,
+        proveedorId: Number(sp.get("proveedorId") || 0) || 0,
+        minStock: sp.has("minStock") ? Number(sp.get("minStock") || 0) : 1,
+        minPrice: Number(sp.get("minPrice") || 0) || 0,
+        onlyUnpublished: sp.get("onlyUnpublished") !== "0",
+        onlyWithGtin: sp.get("onlyWithGtin") === "1",
+        onlyWithImage: sp.get("onlyWithImage") === "1",
+        page: Number(sp.get("page") || 1) || 1,
+        pageSize: Number(sp.get("pageSize") || 25) || 25,
+      });
+      return NextResponse.json(out);
+    }
 
     if (action === "search_articles") {
       const q = String(req.nextUrl.searchParams.get("q") || "")
@@ -326,6 +347,33 @@ export async function handleErpMercadoLibre(
         },
         { status: out.ok ? 200 : 400 }
       );
+    }
+
+    if (action === "preview_publish_batch") {
+      const artIds = Array.isArray(body.artIds)
+        ? body.artIds.map((x: unknown) => Math.floor(Number(x || 0))).filter((n: number) => n > 0)
+        : [];
+      const out = await previewBatchForMercadoLibre(tenant, artIds);
+      return NextResponse.json(out, { status: out.ok ? 200 : 400 });
+    }
+
+    if (action === "publish_batch") {
+      const items = Array.isArray(body.items) ? body.items : [];
+      const listingTypeId =
+        body.listingTypeId === "gold_pro" ? "gold_pro" : "gold_special";
+      const initialStatus = body.initialStatus === "paused" ? "paused" : "active";
+      const warrantyText =
+        body.warrantyText === "vendedor" ? "vendedor" : "sin_garantia";
+      const out = await publishBatchToMercadoLibre(tenant, {
+        items,
+        listingTypeId,
+        initialStatus,
+        warrantyText,
+        actor,
+      });
+      return NextResponse.json(out, {
+        status: out.ok || out.published > 0 ? 200 : 400,
+      });
     }
 
     return NextResponse.json(

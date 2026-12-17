@@ -1728,3 +1728,1031 @@ export async function triggerMercadoLibreAutoSyncForArtIds(
     console.error("[MercadoLibre AutoSync] Error:", err);
   }
 }
+
+/* ==========================================================================
+   FASE 2 · EXPORTADOR / PUBLICADOR MASIVO ERP → MERCADO LIBRE
+   - Filtrado por Rubro, Marca, Proveedor, Stock mínimo, Precio mínimo, EAN/Foto
+   - Previsualización real contra API ML (Catálogo oficial por GTIN/EAN + Predictor)
+   - Publicación por lotes (Activo o Pausado) con vinculación automática al ERP
+   ========================================================================== */
+
+const ERP_PRODUCT_IMAGES_BASE =
+  "https://ghrxmirhilrlveqyyscq.supabase.co/storage/v1/object/public/erp-product-images/";
+
+export interface MlExportCandidateItem {
+  id: number;
+  code: string;
+  name: string;
+  rubroId: number;
+  rubroName: string;
+  marcaId: number;
+  marcaName: string;
+  proveedorId: number;
+  proveedorName: string;
+  gtin: string;
+  imageUrl: string;
+  erpStock: number;
+  mlStock: number;
+  erpPrice: number;
+  mlPrice: number;
+  alreadyPublished: boolean;
+  existingMlItemId: string;
+}
+
+export interface MlPreviewBatchItem {
+  artId: number;
+  code: string;
+  name: string;
+  title: string;
+  marcaName: string;
+  gtin: string;
+  imageUrl: string;
+  erpStock: number;
+  mlStock: number;
+  erpPrice: number;
+  mlPrice: number;
+  mode: "catalog" | "traditional";
+  catalogProductId: string;
+  catalogTitle: string;
+  catalogPicture: string;
+  domainId: string;
+  categoryId: string;
+  categoryName: string;
+  predictedAttributes: Array<{ id: string; value_id?: string; value_name?: string }>;
+  ready: boolean;
+  alreadyPublished: boolean;
+  warnings: string[];
+}
+
+export interface MlPublishBatchInputItem {
+  artId: number;
+  mode?: "catalog" | "traditional";
+  catalogProductId?: string;
+  categoryId?: string;
+  title?: string;
+  price?: number;
+  stock?: number;
+  predictedAttributes?: Array<{ id: string; value_id?: string; value_name?: string }>;
+}
+
+export interface MlPublishBatchResultItem {
+  artId: number;
+  code: string;
+  name: string;
+  ok: boolean;
+  skipped?: boolean;
+  mode: "catalog" | "traditional";
+  mlItemId?: string;
+  mlPermalink?: string;
+  mlStatus?: string;
+  price?: number;
+  stock?: number;
+  error?: string;
+}
+
+export function extractArticlePrimaryGtin(art: AnyObj): string {
+  const list = Array.isArray(art?.bc) ? art.bc : [];
+  const validDigits: string[] = [];
+  for (const entry of list) {
+    const raw =
+      typeof entry === "string"
+        ? entry
+        : entry && typeof entry === "object"
+          ? String(entry.c ?? entry.codigo ?? entry.code ?? "")
+          : "";
+    const digits = raw.replace(/\D/g, "");
+    if ([8, 12, 13, 14].includes(digits.length) && !/^0+$/.test(digits)) {
+      validDigits.push(digits);
+    }
+  }
+  const ean13 = validDigits.find((d) => d.length === 13);
+  return ean13 || validDigits[0] || "";
+}
+
+export function resolveArticlePublicImageUrl(
+  art: AnyObj,
+  tenant?: ErpTenantRecord
+): string {
+  const raw = String(art?.im || "").trim();
+  if (!raw || raw.startsWith("data:")) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("/")) {
+    const origin = tenant?.deployment?.publicErpUrl
+      ? (() => {
+          try {
+            return new URL(tenant.deployment.publicErpUrl).origin;
+          } catch {
+            return "https://www.minisistema.com.ar";
+          }
+        })()
+      : "https://www.minisistema.com.ar";
+    return `${origin}${raw}`;
+  }
+  if (raw.startsWith("assets/")) {
+    return `https://www.minisistema.com.ar/sistema/${raw}`;
+  }
+  return `${ERP_PRODUCT_IMAGES_BASE}${encodeURIComponent(raw)}`;
+}
+
+export async function loadLiveErpCatalogFull(tenant: ErpTenantRecord): Promise<{
+  articles: AnyObj[];
+  rubros: AnyObj[];
+  marcas: AnyObj[];
+  proveedores: AnyObj[];
+}> {
+  const catFallback = buildCleanTenantSeed({
+    businessName: tenant.business_name,
+  }).docs.catalog_db as AnyObj;
+  const [{ payload: rawCatDb }, deltas, pendingStockEvents] = await Promise.all([
+    getTenantDoc<AnyObj>(tenant, "catalog_db", catFallback),
+    listCatalogDeltas(tenant),
+    listPendingPosEvents(tenant, "catalog"),
+  ]);
+  const catDb = applyPendingStockDeltas(
+    applyCatalogDeltas(rawCatDb, deltas),
+    pendingStockEvents,
+    false,
+    deltas
+  );
+  return {
+    articles: Array.isArray(catDb?.articulos) ? catDb.articulos : [],
+    rubros: Array.isArray(catDb?.rubros) ? catDb.rubros : [],
+    marcas: Array.isArray(catDb?.marcas) ? catDb.marcas : [],
+    proveedores: Array.isArray(catDb?.proveedores) ? catDb.proveedores : [],
+  };
+}
+
+function cleanMlTitle(raw: string, fallback = "Producto"): string {
+  const cleaned = String(raw || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return fallback;
+  return cleaned.length > 60 ? cleaned.slice(0, 60).trim() : cleaned;
+}
+
+function formatMlApiError(json: AnyObj, status: number): string {
+  const causes = Array.isArray(json?.cause)
+    ? json.cause
+        .filter((c: AnyObj) => c && (c.type === "error" || !c.type))
+        .map((c: AnyObj) => String(c.message || c.code || "").trim())
+        .filter(Boolean)
+    : [];
+  const baseMsg = String(json?.message || json?.error || `Mercado Libre HTTP ${status}`).trim();
+  if (causes.length > 0) {
+    return `${baseMsg}: ${causes.slice(0, 3).join(" · ")}`;
+  }
+  return baseMsg;
+}
+
+export async function listExportableErpArticlesForMl(
+  tenant: ErpTenantRecord,
+  filters: {
+    q?: string;
+    rubroId?: number;
+    marcaId?: number;
+    proveedorId?: number;
+    minStock?: number;
+    minPrice?: number;
+    onlyUnpublished?: boolean;
+    onlyWithGtin?: boolean;
+    onlyWithImage?: boolean;
+    page?: number;
+    pageSize?: number;
+  }
+): Promise<{
+  ok: boolean;
+  items: MlExportCandidateItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  facets: {
+    rubros: Array<{ id: number; name: string; count: number }>;
+    marcas: Array<{ id: number; name: string; count: number }>;
+    proveedores: Array<{ id: number; name: string; count: number }>;
+  };
+}> {
+  const [catalog, cfg, links] = await Promise.all([
+    loadLiveErpCatalogFull(tenant),
+    getTenantMercadoLibreConfig(tenant),
+    getTenantMercadoLibreLinks(tenant),
+  ]);
+
+  const rubroMap = new Map<number, string>();
+  for (const r of catalog.rubros) {
+    if (r?.id) rubroMap.set(Number(r.id), String(r.nombre || r.n || "").trim());
+  }
+  const marcaMap = new Map<number, string>();
+  for (const m of catalog.marcas) {
+    if (m?.id) marcaMap.set(Number(m.id), String(m.nombre || m.n || "").trim());
+  }
+  const provMap = new Map<number, string>();
+  for (const p of catalog.proveedores) {
+    if (p?.id) provMap.set(Number(p.id), String(p.nombre || p.n || "").trim());
+  }
+
+  const linkedByArtId = new Map<number, string>();
+  for (const l of links) {
+    if (l.erpArtId > 0 && !linkedByArtId.has(l.erpArtId)) {
+      linkedByArtId.set(l.erpArtId, l.mlItemId);
+    }
+  }
+
+  const q = String(filters.q || "").trim().toUpperCase();
+  const rubroId = Math.max(0, Math.floor(Number(filters.rubroId || 0)));
+  const marcaId = Math.max(0, Math.floor(Number(filters.marcaId || 0)));
+  const proveedorId = Math.max(0, Math.floor(Number(filters.proveedorId || 0)));
+  const minStock = Math.max(0, Number(filters.minStock ?? 1) || 0);
+  const minPrice = Math.max(0, Number(filters.minPrice ?? 0) || 0);
+  const onlyUnpublished = filters.onlyUnpublished !== false;
+  const onlyWithGtin = Boolean(filters.onlyWithGtin);
+  const onlyWithImage = Boolean(filters.onlyWithImage);
+  const pageSize = Math.min(50, Math.max(10, Math.floor(Number(filters.pageSize || 25))));
+  const reqPage = Math.max(1, Math.floor(Number(filters.page || 1)));
+
+  const baseCandidates: MlExportCandidateItem[] = [];
+  for (const a of catalog.articles) {
+    if (!a || Number(a.bl) === 1) continue;
+    const id = Number(a.id || 0);
+    if (id <= 0) continue;
+    const code = String(a.c || "").trim();
+    const name = String(a.n || "").trim();
+    if (!name) continue;
+
+    const rId = Number(a.r || 0);
+    const mId = Number(a.mk || 0);
+    const pId = Number(a.p || 0);
+    const gtin = extractArticlePrimaryGtin(a);
+    const imageUrl = resolveArticlePublicImageUrl(a, tenant);
+    const erpStock = Number(a.sf ?? 0);
+    const mlStock = computeMlStockFromArticle(a, cfg);
+    const erpPrice =
+      cfg.priceRule.baseList === "mayorista"
+        ? Number(a.p2f ?? a.p1f ?? 0)
+        : Number(a.p1f ?? 0);
+    const mlPrice = computeMlPriceFromArticle(a, cfg);
+    const existingMlItemId = linkedByArtId.get(id) || "";
+    const alreadyPublished = Boolean(existingMlItemId);
+
+    if (onlyUnpublished && alreadyPublished) continue;
+    if (minStock > 0 && mlStock < minStock) continue;
+    if (minPrice > 0 && mlPrice < minPrice) continue;
+    if (onlyWithGtin && !gtin) continue;
+    if (onlyWithImage && !imageUrl) continue;
+    if (q) {
+      const hay = `${code} ${name} ${gtin} ${marcaMap.get(mId) || ""}`.toUpperCase();
+      if (!hay.includes(q)) continue;
+    }
+
+    baseCandidates.push({
+      id,
+      code,
+      name,
+      rubroId: rId,
+      rubroName: rubroMap.get(rId) || "",
+      marcaId: mId,
+      marcaName: marcaMap.get(mId) || "",
+      proveedorId: pId,
+      proveedorName: provMap.get(pId) || "",
+      gtin,
+      imageUrl,
+      erpStock,
+      mlStock,
+      erpPrice,
+      mlPrice,
+      alreadyPublished,
+      existingMlItemId,
+    });
+  }
+
+  // Facets dinámicos (cruzados sobre los filtros activos para no llenar con opciones vacías)
+  const rubroCounts = new Map<number, number>();
+  const marcaCounts = new Map<number, number>();
+  const provCounts = new Map<number, number>();
+  for (const it of baseCandidates) {
+    const matchM = !marcaId || it.marcaId === marcaId;
+    const matchP = !proveedorId || it.proveedorId === proveedorId;
+    const matchR = !rubroId || it.rubroId === rubroId;
+    if (matchM && matchP && it.rubroId > 0) {
+      rubroCounts.set(it.rubroId, (rubroCounts.get(it.rubroId) || 0) + 1);
+    }
+    if (matchR && matchP && it.marcaId > 0) {
+      marcaCounts.set(it.marcaId, (marcaCounts.get(it.marcaId) || 0) + 1);
+    }
+    if (matchR && matchM && it.proveedorId > 0) {
+      provCounts.set(it.proveedorId, (provCounts.get(it.proveedorId) || 0) + 1);
+    }
+  }
+
+  const filtered = baseCandidates.filter((it) => {
+    if (rubroId && it.rubroId !== rubroId) return false;
+    if (marcaId && it.marcaId !== marcaId) return false;
+    if (proveedorId && it.proveedorId !== proveedorId) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (b.mlPrice !== a.mlPrice) return b.mlPrice - a.mlPrice;
+    return a.name.localeCompare(b.name, "es-AR");
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(reqPage, totalPages);
+  const start = (page - 1) * pageSize;
+
+  const toFacetList = (counts: Map<number, number>, names: Map<number, string>) =>
+    Array.from(counts.entries())
+      .map(([id, count]) => ({
+        id,
+        name: names.get(id) || `#${id}`,
+        count,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
+
+  return {
+    ok: true,
+    items: filtered.slice(start, start + pageSize),
+    total,
+    page,
+    pageSize,
+    totalPages,
+    facets: {
+      rubros: toFacetList(rubroCounts, rubroMap),
+      marcas: toFacetList(marcaCounts, marcaMap),
+      proveedores: toFacetList(provCounts, provMap),
+    },
+  };
+}
+
+async function resolveMlDomainPrediction(
+  accessToken: string,
+  siteId: string,
+  query: string
+): Promise<{
+  domainId: string;
+  categoryId: string;
+  categoryName: string;
+  attributes: Array<{ id: string; value_id?: string; value_name?: string }>;
+}> {
+  try {
+    const url = `${ML_API_BASE}/sites/${encodeURIComponent(
+      siteId
+    )}/domain_discovery/search?limit=1&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(7000),
+    });
+    const json = (await res.json().catch(() => [])) as AnyObj[];
+    const first = Array.isArray(json) ? json[0] : null;
+    if (!res.ok || !first) {
+      return { domainId: "", categoryId: "", categoryName: "", attributes: [] };
+    }
+    const attrs = Array.isArray(first.attributes)
+      ? first.attributes
+          .filter((at: AnyObj) => at && at.id && (at.value_id || at.value_name))
+          .map((at: AnyObj) => ({
+            id: String(at.id),
+            ...(at.value_id ? { value_id: String(at.value_id) } : {}),
+            ...(at.value_name ? { value_name: String(at.value_name) } : {}),
+          }))
+      : [];
+    return {
+      domainId: String(first.domain_id || ""),
+      categoryId: String(first.category_id || ""),
+      categoryName: String(first.category_name || first.domain_name || ""),
+      attributes: attrs,
+    };
+  } catch {
+    return { domainId: "", categoryId: "", categoryName: "", attributes: [] };
+  }
+}
+
+async function lookupMlCatalogByGtin(
+  accessToken: string,
+  siteId: string,
+  gtin: string
+): Promise<{
+  catalogProductId: string;
+  catalogTitle: string;
+  catalogPicture: string;
+  domainId: string;
+  categoryId: string;
+  categoryName: string;
+} | null> {
+  if (!gtin) return null;
+  try {
+    const searchUrl = `${ML_API_BASE}/products/search?site_id=${encodeURIComponent(
+      siteId
+    )}&status=active&product_identifier=${encodeURIComponent(gtin)}`;
+    const res = await fetch(searchUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(7000),
+    });
+    const json = (await res.json().catch(() => ({}))) as AnyObj;
+    const results = Array.isArray(json?.results) ? json.results : [];
+    const prod = results[0];
+    if (!res.ok || !prod?.id) return null;
+
+    const catalogProductId = String(prod.id);
+    let catalogTitle = String(prod.name || "").trim();
+    let catalogPicture =
+      (Array.isArray(prod.pictures) && prod.pictures[0]?.url
+        ? String(prod.pictures[0].url)
+        : "") || "";
+    let domainId = String(prod.domain_id || "");
+    let categoryId = String(prod.buy_box_winner?.category_id || "");
+    let categoryName = "";
+
+    // Consultar detalle del producto de catálogo para obtener category_id real si no vino en search
+    if (!categoryId) {
+      try {
+        const prodRes = await fetch(
+          `${ML_API_BASE}/products/${encodeURIComponent(catalogProductId)}`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(6000),
+          }
+        );
+        const prodJson = (await prodRes.json().catch(() => ({}))) as AnyObj;
+        if (prodRes.ok && prodJson?.id) {
+          catalogTitle = String(prodJson.name || catalogTitle).trim();
+          domainId = String(prodJson.domain_id || domainId);
+          categoryId = String(
+            prodJson.buy_box_winner?.category_id || prodJson.category_id || ""
+          );
+          if (!catalogPicture && Array.isArray(prodJson.pictures) && prodJson.pictures[0]?.url) {
+            catalogPicture = String(prodJson.pictures[0].url);
+          }
+        }
+      } catch {
+        // continuar con domain_discovery como respaldo de categoría
+      }
+    }
+
+    if (!categoryId && catalogTitle) {
+      const pred = await resolveMlDomainPrediction(accessToken, siteId, catalogTitle);
+      if (pred.categoryId) {
+        categoryId = pred.categoryId;
+        categoryName = pred.categoryName;
+      }
+    }
+
+    return {
+      catalogProductId,
+      catalogTitle,
+      catalogPicture,
+      domainId,
+      categoryId,
+      categoryName,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let idx = 0;
+  async function next(): Promise<void> {
+    while (idx < items.length) {
+      const cur = idx++;
+      results[cur] = await worker(items[cur]);
+    }
+  }
+  const runners = Array.from({ length: Math.min(limit, items.length) }, () => next());
+  await Promise.all(runners);
+  return results;
+}
+
+export async function previewBatchForMercadoLibre(
+  tenant: ErpTenantRecord,
+  artIds: number[]
+): Promise<{
+  ok: boolean;
+  items: MlPreviewBatchItem[];
+  catalogMatches: number;
+  traditionalMatches: number;
+  message?: string;
+}> {
+  const cleanIds = Array.from(
+    new Set(
+      (artIds || [])
+        .map((n) => Math.floor(Number(n || 0)))
+        .filter((n) => n > 0)
+    )
+  ).slice(0, 25);
+
+  if (cleanIds.length === 0) {
+    return {
+      ok: false,
+      items: [],
+      catalogMatches: 0,
+      traditionalMatches: 0,
+      message: "Seleccioná al menos un artículo para analizar en Mercado Libre.",
+    };
+  }
+
+  const auth = await getValidMercadoLibreAccessToken(tenant);
+  if (!auth.ok || !auth.accessToken) {
+    return {
+      ok: false,
+      items: [],
+      catalogMatches: 0,
+      traditionalMatches: 0,
+      message: auth.message || "Cuenta de Mercado Libre no conectada.",
+    };
+  }
+
+  const [catalog, links] = await Promise.all([
+    loadLiveErpCatalogFull(tenant),
+    getTenantMercadoLibreLinks(tenant),
+  ]);
+
+  const artById = new Map<number, AnyObj>();
+  for (const a of catalog.articles) {
+    if (a?.id) artById.set(Number(a.id), a);
+  }
+  const marcaMap = new Map<number, string>();
+  for (const m of catalog.marcas) {
+    if (m?.id) marcaMap.set(Number(m.id), String(m.nombre || m.n || "").trim());
+  }
+  const linkedArtSet = new Set(links.map((l) => l.erpArtId).filter((id) => id > 0));
+  const siteId = auth.config.mlSiteId || "MLA";
+  const token = auth.accessToken;
+
+  const targetArts = cleanIds
+    .map((id) => artById.get(id))
+    .filter((a): a is AnyObj => Boolean(a && Number(a.bl) !== 1));
+
+  const previewItems = await runWithConcurrency(targetArts, 4, async (art) => {
+    const artId = Number(art.id);
+    const code = String(art.c || "").trim();
+    const name = String(art.n || "").trim();
+    const marcaName = marcaMap.get(Number(art.mk || 0)) || "";
+    const gtin = extractArticlePrimaryGtin(art);
+    const imageUrl = resolveArticlePublicImageUrl(art, tenant);
+    const erpStock = Number(art.sf ?? 0);
+    const mlStock = computeMlStockFromArticle(art, auth.config);
+    const erpPrice =
+      auth.config.priceRule.baseList === "mayorista"
+        ? Number(art.p2f ?? art.p1f ?? 0)
+        : Number(art.p1f ?? 0);
+    const mlPrice = computeMlPriceFromArticle(art, auth.config);
+    const alreadyPublished = linkedArtSet.has(artId);
+    const warnings: string[] = [];
+
+    if (alreadyPublished) warnings.push("Ya publicado y vinculado en ML");
+    if (mlPrice <= 0) warnings.push("Precio ML igual a $ 0");
+    if (mlStock <= 0) warnings.push("Stock disponible para ML en 0");
+
+    // 1. Intentar match real en Catálogo oficial de Mercado Libre por GTIN/EAN
+    const catMatch = gtin ? await lookupMlCatalogByGtin(token, siteId, gtin) : null;
+    if (catMatch && catMatch.catalogProductId && catMatch.categoryId) {
+      return {
+        artId,
+        code,
+        name,
+        title: cleanMlTitle(catMatch.catalogTitle || name),
+        marcaName,
+        gtin,
+        imageUrl,
+        erpStock,
+        mlStock,
+        erpPrice,
+        mlPrice,
+        mode: "catalog" as const,
+        catalogProductId: catMatch.catalogProductId,
+        catalogTitle: catMatch.catalogTitle,
+        catalogPicture: catMatch.catalogPicture,
+        domainId: catMatch.domainId,
+        categoryId: catMatch.categoryId,
+        categoryName: catMatch.categoryName || catMatch.domainId,
+        predictedAttributes: [],
+        ready: !alreadyPublished && mlPrice > 0 && mlStock > 0,
+        alreadyPublished,
+        warnings,
+      };
+    }
+
+    // 2. Respaldo real: Predictor de categorías / dominios de ML (Publicación Tradicional)
+    const searchQuery = [marcaName, name].filter(Boolean).join(" ").trim();
+    const pred = await resolveMlDomainPrediction(token, siteId, searchQuery || name);
+    if (!pred.categoryId) warnings.push("ML no pudo predecir categoría automáticamente");
+    if (!imageUrl) warnings.push("Sin foto cargada en ERP (requerida para publicación tradicional)");
+
+    return {
+      artId,
+      code,
+      name,
+      title: cleanMlTitle(name),
+      marcaName,
+      gtin,
+      imageUrl,
+      erpStock,
+      mlStock,
+      erpPrice,
+      mlPrice,
+      mode: "traditional" as const,
+      catalogProductId: "",
+      catalogTitle: "",
+      catalogPicture: "",
+      domainId: pred.domainId,
+      categoryId: pred.categoryId,
+      categoryName: pred.categoryName,
+      predictedAttributes: pred.attributes,
+      ready: !alreadyPublished && mlPrice > 0 && mlStock > 0 && Boolean(pred.categoryId && imageUrl),
+      alreadyPublished,
+      warnings,
+    };
+  });
+
+  return {
+    ok: true,
+    items: previewItems,
+    catalogMatches: previewItems.filter((i) => i.mode === "catalog").length,
+    traditionalMatches: previewItems.filter((i) => i.mode === "traditional").length,
+  };
+}
+
+export async function publishBatchToMercadoLibre(
+  tenant: ErpTenantRecord,
+  params: {
+    items: MlPublishBatchInputItem[];
+    listingTypeId?: "gold_special" | "gold_pro";
+    initialStatus?: "active" | "paused";
+    warrantyText?: string;
+    actor: string;
+  }
+): Promise<{
+  ok: boolean;
+  published: number;
+  errors: number;
+  skipped: number;
+  results: MlPublishBatchResultItem[];
+  message?: string;
+}> {
+  const inputItems = Array.isArray(params.items) ? params.items.slice(0, 25) : [];
+  if (inputItems.length === 0) {
+    return {
+      ok: false,
+      published: 0,
+      errors: 0,
+      skipped: 0,
+      results: [],
+      message: "No hay artículos seleccionados para publicar.",
+    };
+  }
+
+  const auth = await getValidMercadoLibreAccessToken(tenant);
+  if (!auth.ok || !auth.accessToken) {
+    return {
+      ok: false,
+      published: 0,
+      errors: 0,
+      skipped: 0,
+      results: [],
+      message: auth.message || "Cuenta de Mercado Libre no conectada.",
+    };
+  }
+
+  const [catalog, links] = await Promise.all([
+    loadLiveErpCatalogFull(tenant),
+    getTenantMercadoLibreLinks(tenant),
+  ]);
+
+  const artById = new Map<number, AnyObj>();
+  for (const a of catalog.articles) {
+    if (a?.id) artById.set(Number(a.id), a);
+  }
+  const marcaMap = new Map<number, string>();
+  for (const m of catalog.marcas) {
+    if (m?.id) marcaMap.set(Number(m.id), String(m.nombre || m.n || "").trim());
+  }
+  const linkedArtSet = new Set(links.map((l) => l.erpArtId).filter((id) => id > 0));
+
+  const listingTypeId =
+    params.listingTypeId === "gold_pro" ? "gold_pro" : "gold_special";
+  const initialStatus = params.initialStatus === "paused" ? "paused" : "active";
+  const warrantyType =
+    params.warrantyText === "vendedor" ? "Garantía del vendedor" : "Sin garantía";
+  const siteId = auth.config.mlSiteId || "MLA";
+  const token = auth.accessToken;
+
+  const results: MlPublishBatchResultItem[] = [];
+  const newLinks: MercadoLibreItemLink[] = [];
+  let published = 0;
+  let errors = 0;
+  let skipped = 0;
+
+  for (const rawIn of inputItems) {
+    const artId = Math.floor(Number(rawIn?.artId || 0));
+    const art = artById.get(artId);
+    if (!art || Number(art.bl) === 1) {
+      skipped += 1;
+      results.push({
+        artId,
+        code: "",
+        name: `#${artId}`,
+        ok: false,
+        skipped: true,
+        mode: "traditional",
+        error: "Artículo inexistente o inactivo en ERP.",
+      });
+      continue;
+    }
+
+    const code = String(art.c || "").trim();
+    const name = String(art.n || "").trim();
+    const marcaName = marcaMap.get(Number(art.mk || 0)) || "";
+    const gtin = extractArticlePrimaryGtin(art);
+    const imageUrl = resolveArticlePublicImageUrl(art, tenant);
+    const targetPrice =
+      Number(rawIn.price || 0) > 0
+        ? Math.round(Number(rawIn.price) * 100) / 100
+        : computeMlPriceFromArticle(art, auth.config);
+    const targetStock =
+      Number(rawIn.stock || 0) > 0
+        ? Math.floor(Number(rawIn.stock))
+        : computeMlStockFromArticle(art, auth.config);
+
+    if (linkedArtSet.has(artId)) {
+      skipped += 1;
+      results.push({
+        artId,
+        code,
+        name,
+        ok: false,
+        skipped: true,
+        mode: rawIn.mode === "catalog" ? "catalog" : "traditional",
+        error: "El artículo ya tiene una publicación vinculada en Mercado Libre.",
+      });
+      continue;
+    }
+
+    if (targetPrice <= 0 || targetStock <= 0) {
+      errors += 1;
+      results.push({
+        artId,
+        code,
+        name,
+        ok: false,
+        mode: rawIn.mode === "catalog" ? "catalog" : "traditional",
+        error: "Precio o stock disponible para Mercado Libre debe ser mayor a 0.",
+      });
+      continue;
+    }
+
+    let mode: "catalog" | "traditional" =
+      rawIn.mode === "catalog" && rawIn.catalogProductId ? "catalog" : "traditional";
+    let catalogProductId = String(rawIn.catalogProductId || "").trim();
+    let categoryId = String(rawIn.categoryId || "").trim();
+    let predictedAttributes = Array.isArray(rawIn.predictedAttributes)
+      ? rawIn.predictedAttributes
+      : [];
+
+    // Si vino sin previsualización previa, resolver contra ML ahora
+    if (!categoryId && !catalogProductId) {
+      if (gtin) {
+        const catMatch = await lookupMlCatalogByGtin(token, siteId, gtin);
+        if (catMatch?.catalogProductId && catMatch.categoryId) {
+          mode = "catalog";
+          catalogProductId = catMatch.catalogProductId;
+          categoryId = catMatch.categoryId;
+        }
+      }
+      if (!categoryId) {
+        const pred = await resolveMlDomainPrediction(
+          token,
+          siteId,
+          [marcaName, name].filter(Boolean).join(" ") || name
+        );
+        categoryId = pred.categoryId;
+        predictedAttributes = pred.attributes;
+      }
+    }
+
+    if (!categoryId) {
+      errors += 1;
+      results.push({
+        artId,
+        code,
+        name,
+        ok: false,
+        mode,
+        error: "Mercado Libre no devolvió una categoría válida para este artículo.",
+      });
+      continue;
+    }
+
+    if (mode === "traditional" && !imageUrl) {
+      errors += 1;
+      results.push({
+        artId,
+        code,
+        name,
+        ok: false,
+        mode,
+        error: "Falta foto del producto en el ERP para publicación tradicional.",
+      });
+      continue;
+    }
+
+    const title = cleanMlTitle(rawIn.title || name);
+    const attrs: Array<{ id: string; value_id?: string; value_name?: string }> = [];
+    const seenAttr = new Set<string>();
+    const pushAttr = (id: string, valueName?: string, valueId?: string) => {
+      const key = String(id || "").trim().toUpperCase();
+      if (!key || seenAttr.has(key)) return;
+      if (!valueName && !valueId) return;
+      seenAttr.add(key);
+      attrs.push({
+        id: key,
+        ...(valueId ? { value_id: String(valueId) } : {}),
+        ...(valueName ? { value_name: String(valueName).trim() } : {}),
+      });
+    };
+
+    if (code) pushAttr("SELLER_SKU", code);
+    if (gtin) pushAttr("GTIN", gtin);
+
+    const saleTerms: Array<{ id: string; value_name: string }> = [
+      { id: "WARRANTY_TYPE", value_name: warrantyType },
+    ];
+    if (warrantyType === "Garantía del vendedor") {
+      saleTerms.push({ id: "WARRANTY_TIME", value_name: "30 días" });
+    }
+
+    const basePayload: AnyObj = {
+      site_id: siteId,
+      category_id: categoryId,
+      price: targetPrice,
+      currency_id: "ARS",
+      available_quantity: targetStock,
+      buying_mode: "buy_it_now",
+      condition: "new",
+      listing_type_id: listingTypeId,
+      channels: ["marketplace"],
+      seller_custom_field: code || String(artId),
+      sale_terms: saleTerms,
+    };
+
+    if (mode === "catalog" && catalogProductId) {
+      basePayload.catalog_listing = true;
+      basePayload.catalog_product_id = catalogProductId;
+      basePayload.title = title;
+      if (attrs.length > 0) basePayload.attributes = attrs;
+    } else {
+      for (const pa of predictedAttributes) {
+        if (pa?.id) pushAttr(pa.id, pa.value_name, pa.value_id);
+      }
+      if (marcaName) pushAttr("BRAND", marcaName);
+      pushAttr("MODEL", title.slice(0, 40));
+      basePayload.title = title;
+      basePayload.pictures = [{ source: imageUrl }];
+      if (attrs.length > 0) basePayload.attributes = attrs;
+    }
+
+    let postRes = await fetch(`${ML_API_BASE}/items`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(basePayload),
+      signal: AbortSignal.timeout(12000),
+    });
+    let postJson = (await postRes.json().catch(() => ({}))) as AnyObj;
+
+    // En algunas categorías de catálogo de ML Argentina, enviar `title` devuelve 400 (porque el catálogo define el título): reintentar sin `title`
+    if (
+      !postRes.ok &&
+      mode === "catalog" &&
+      basePayload.title &&
+      JSON.stringify(postJson).toLowerCase().includes("title")
+    ) {
+      const retryPayload = { ...basePayload };
+      delete retryPayload.title;
+      postRes = await fetch(`${ML_API_BASE}/items`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(retryPayload),
+        signal: AbortSignal.timeout(12000),
+      });
+      postJson = (await postRes.json().catch(() => ({}))) as AnyObj;
+    }
+
+    if (!postRes.ok || !postJson?.id) {
+      errors += 1;
+      results.push({
+        artId,
+        code,
+        name,
+        ok: false,
+        mode,
+        error: formatMlApiError(postJson, postRes.status),
+      });
+      continue;
+    }
+
+    const createdId = String(postJson.id);
+    let finalStatus = String(postJson.status || "active");
+    const permalink = String(postJson.permalink || "");
+    const thumbnail = String(postJson.secure_thumbnail || postJson.thumbnail || imageUrl || "");
+
+    if (initialStatus === "paused" && finalStatus !== "paused") {
+      try {
+        const pauseRes = await fetch(
+          `${ML_API_BASE}/items/${encodeURIComponent(createdId)}`,
+          {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ status: "paused" }),
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+        if (pauseRes.ok) {
+          finalStatus = "paused";
+        }
+      } catch {
+        // mantener el estado real devuelto por ML
+      }
+    }
+
+    linkedArtSet.add(artId);
+    published += 1;
+    const nowIso = new Date().toISOString();
+    newLinks.push({
+      id: createdId,
+      mlItemId: createdId,
+      mlVariationId: "",
+      mlTitle: String(postJson.title || title),
+      mlPermalink: permalink,
+      mlThumbnail: thumbnail,
+      mlStatus: finalStatus,
+      mlPrice: Number(postJson.price ?? targetPrice),
+      mlStock: Number(postJson.available_quantity ?? targetStock),
+      mlSku: code,
+      mlBarcode: gtin,
+      erpArtId: artId,
+      erpCode: code,
+      erpName: name,
+      lastSyncAt: nowIso,
+      lastSyncStatus: "ok",
+      lastSyncError: "",
+    });
+
+    results.push({
+      artId,
+      code,
+      name,
+      ok: true,
+      mode,
+      mlItemId: createdId,
+      mlPermalink: permalink,
+      mlStatus: finalStatus,
+      price: Number(postJson.price ?? targetPrice),
+      stock: Number(postJson.available_quantity ?? targetStock),
+    });
+  }
+
+  if (newLinks.length > 0) {
+    const mergedLinks = [...newLinks, ...links];
+    await saveTenantMercadoLibreLinks(
+      tenant,
+      mergedLinks,
+      params.actor,
+      "ml_batch_publish"
+    );
+    const updatedCfg = await getTenantMercadoLibreConfig(tenant);
+    updatedCfg.lastSyncAt = new Date().toISOString();
+    await saveTenantMercadoLibreConfig(
+      tenant,
+      updatedCfg,
+      params.actor,
+      "ml_batch_publish_ts"
+    );
+  }
+
+  return {
+    ok: published > 0 || errors === 0,
+    published,
+    errors,
+    skipped,
+    results,
+    message:
+      published > 0
+        ? `Publicación finalizada: ${published} publicada(s) y vinculada(s) al ERP${errors ? `, ${errors} con error` : ""}${skipped ? `, ${skipped} omitida(s)` : ""}.`
+        : `No se publicaron artículos (${errors} con error, ${skipped} omitidos).`,
+  };
+}
