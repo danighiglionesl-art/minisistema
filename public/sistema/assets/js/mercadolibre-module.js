@@ -237,6 +237,7 @@
       '.ml-tab{height:38px;padding:0 1rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-weight:800;font-size:0.83rem;cursor:pointer;}' +
       '.ml-tab.is-active{background:#112D3A;color:#fff;border-color:#112D3A;}' +
       '.ml-input,.ml-select{width:100%;height:38px;padding:0 0.75rem;border-radius:10px;border:1.5px solid var(--border-subtle,#cbd5e1);background:var(--bg-card,#fff);color:var(--text-primary,#112D3A);font-size:0.86rem;box-sizing:border-box;text-align:left;}' +
+      '.ml-input--num{text-align:right !important;font-variant-numeric:tabular-nums;}' +
       '.ml-tier-box{border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;padding:0.85rem 1rem;display:grid;gap:0.65rem;background:rgba(148,163,184,0.05);}' +
       '.ml-tier-row{display:grid;grid-template-columns:130px 1fr 1fr;gap:0.65rem;align-items:center;}' +
       '@media(max-width:640px){.ml-tier-row{grid-template-columns:1fr;}}' +
@@ -587,11 +588,11 @@
             '<strong style="font-size:0.82rem;">Tramo ' + (idx + 1) + '</strong>' +
             '<div>' +
               '<label class="ml-label">Hasta precio ML ($)</label>' +
-              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money data-tier-max="' + idx + '" value="' + esc(fmtMoneyInputAr(t.maxPrice)) + '">' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-ml-money data-tier-max="' + idx + '" value="' + esc(fmtMoneyInputAr(t.maxPrice)) + '">' +
             '</div>' +
             '<div>' +
               '<label class="ml-label">Cargo fijo ML ($)</label>' +
-              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money data-tier-fee="' + idx + '" value="' + esc(fmtMoneyInputAr(t.fee)) + '">' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-ml-money data-tier-fee="' + idx + '" value="' + esc(fmtMoneyInputAr(t.fee)) + '">' +
             '</div>' +
           '</div>'
         );
@@ -610,11 +611,11 @@
           '</div>' +
           '<div>' +
             '<label class="ml-label">Recargo para Mercado Libre (%)</label>' +
-            '<input type="number" step="0.5" min="-90" max="500" class="ml-input" name="markupPct" value="' + esc(rule.markupPct) + '">' +
+            '<input type="number" step="0.5" min="-90" max="500" class="ml-input ml-input--num" name="markupPct" value="' + esc(rule.markupPct) + '">' +
           '</div>' +
           '<div>' +
             '<label class="ml-label">Cargo fijo adicional ($)</label>' +
-            '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money name="extraFixedFee" value="' + esc(fmtMoneyInputAr(rule.extraFixedFee || 0)) + '">' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-ml-money name="extraFixedFee" value="' + esc(fmtMoneyInputAr(rule.extraFixedFee || 0)) + '">' +
           '</div>' +
           '<div>' +
             '<label class="ml-label">Redondeo de precio</label>' +
@@ -628,7 +629,7 @@
           '</div>' +
           '<div>' +
             '<label class="ml-label">Stock de resguardo (mostrador)</label>' +
-            '<input type="number" step="1" min="0" max="999" class="ml-input" name="minStockBuffer" value="' + esc((cfg && cfg.minStockBuffer) || 0) + '">' +
+            '<input type="number" step="1" min="0" max="999" class="ml-input ml-input--num" name="minStockBuffer" value="' + esc((cfg && cfg.minStockBuffer) || 0) + '">' +
           '</div>' +
         '</div>' +
         '<div class="ml-tier-box">' +
@@ -645,18 +646,18 @@
               '<strong style="font-size:0.82rem;">Envío gratis</strong>' +
               '<div>' +
                 '<label class="ml-label">Desde precio ML ($)</label>' +
-                '<input type="text" class="ml-input" id="ml-free-ship-from" readonly value="' + esc(fmtMoneyInputAr(lastThreshold)) + '">' +
+                '<input type="text" inputmode="decimal" class="ml-input ml-input--num" id="ml-free-ship-from" readonly value="' + esc(fmtMoneyInputAr(lastThreshold)) + '">' +
               '</div>' +
               '<div>' +
                 '<label class="ml-label">Plus envío gratis ($)</label>' +
-                '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money name="freeShippingOffset" value="' + esc(fmtMoneyInputAr(rule.freeShippingOffset || 0)) + '">' +
+                '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-ml-money name="freeShippingOffset" value="' + esc(fmtMoneyInputAr(rule.freeShippingOffset || 0)) + '">' +
               '</div>' +
             '</div>' +
           '</div>' +
           '<div class="ml-preview-bar">' +
             '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
               '<label class="ml-label" style="margin:0;">Simular precio ERP ($)</label>' +
-              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input" data-ml-money id="ml-sim-base" value="' + esc(fmtMoneyInputAr(sampleBase)) + '" style="width:140px;">' +
+              '<input type="text" inputmode="decimal" autocomplete="off" class="ml-input ml-input--num" data-ml-money id="ml-sim-base" value="' + esc(fmtMoneyInputAr(sampleBase)) + '" style="width:140px;">' +
             '</div>' +
             '<div style="font-size:0.88rem;font-weight:800;">Precio ML calculado: <span id="ml-sim-result" style="font-size:1rem;">' + esc(fmtArs(samplePreview)) + '</span></div>' +
           '</div>' +
