@@ -605,7 +605,7 @@ export async function completeMercadoLibreOAuthCallback(
   await putTenantDoc(
     tenant,
     "mercadolibre_oauth_state",
-    null,
+    { cleared: true, clearedAt: new Date().toISOString() },
     savedState.actor || "admin",
     "ml_oauth_state_clear"
   );
