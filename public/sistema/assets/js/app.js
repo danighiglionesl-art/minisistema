@@ -84793,22 +84793,38 @@ function initApp() {
   function populatePpRubrosFilter() {
     const sel = document.getElementById('pp-filter-rubro');
     if (!sel) return;
-    const prevVal = sel.value;
+    const prevVal = String(sel.value || '');
+    const provId = Number(ppState.selectedProvId) || 0;
+    let allowedRubroIds = null;
+    if (provId > 0) {
+      allowedRubroIds = new Set();
+      (STATE.articulos || []).forEach((art) => {
+        if (isArtAssignedToSupplier(art, provId)) {
+          const rid = Number(art.r);
+          if (rid > 0) allowedRubroIds.add(rid);
+        }
+      });
+    }
+
     sel.textContent = '';
     const optAll = document.createElement('option');
     optAll.value = '';
     optAll.textContent = 'Todos los rubros';
     sel.appendChild(optAll);
-    const rubrosSorted = [...(STATE.rubros || [])].sort((a, b) =>
-      String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es-AR')
-    );
+
+    const rubrosSorted = [...(STATE.rubros || [])]
+      .filter((r) => !allowedRubroIds || allowedRubroIds.has(Number(r.id)))
+      .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es-AR'));
+
     rubrosSorted.forEach((r) => {
       const opt = document.createElement('option');
       opt.value = String(r.id);
       opt.textContent = `${r.nombre}${String(r.nombre || '').trim().toUpperCase() === 'PERFUMES' ? ' (Mín. 1)' : ''}`;
       sel.appendChild(opt);
     });
-    if (prevVal) sel.value = prevVal;
+
+    const hasPrev = prevVal && Array.from(sel.options).some((o) => String(o.value) === prevVal);
+    sel.value = hasPrev ? prevVal : '';
   }
 
   function populatePpProveedoresSelect() {
@@ -86280,6 +86296,7 @@ function initApp() {
         ppState.editingOrderNumero = ord.numero || '';
         ppState.selectedProvId = Number(ord.proveedorId) || 0;
         populatePpProveedoresSelect();
+        populatePpRubrosFilter();
         const selProv = document.getElementById('pp-proveedor-select');
         if (selProv) selProv.value = String(ppState.selectedProvId);
         const inpWa = document.getElementById('pp-proveedor-whatsapp');
@@ -86442,6 +86459,7 @@ function initApp() {
 
     ppState.selectedProvId = targetProvId;
     populatePpProveedoresSelect();
+    populatePpRubrosFilter();
     const selProv = document.getElementById('pp-proveedor-select');
     if (selProv) selProv.value = String(ppState.selectedProvId);
     const inpWa = document.getElementById('pp-proveedor-whatsapp');
@@ -86589,6 +86607,7 @@ function initApp() {
     const sec = document.getElementById('sec-pedidos-proveedores');
     if (!sec || sec.hidden) return;
     populatePpProveedoresSelect();
+    populatePpRubrosFilter();
     applyPpSupplierFilters(ppState.currentPage);
     renderPpOrderTable();
   };
