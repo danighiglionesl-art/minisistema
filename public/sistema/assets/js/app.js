@@ -17324,6 +17324,15 @@ function initApp() {
       window.stopControlStockCamera();
     }
     if (
+      prevSecId === 'sec-detalle-ctacte' &&
+      targetId !== 'sec-detalle-ctacte' &&
+      targetId !== 'sec-caja-recibo-pago' &&
+      targetId !== 'sec-fondos-orden-pago' &&
+      typeof window.resetDetalleCtaCteQueryState === 'function'
+    ) {
+      window.resetDetalleCtaCteQueryState();
+    }
+    if (
       targetId === 'sec-abm-marcas' ||
       targetId === 'sec-abm-rubros' ||
       targetId === 'sec-factura-proveedor-stock' ||
@@ -71646,8 +71655,8 @@ function initApp() {
 
     const client = STATE.clientes.find((c) => Number(c.id) === Number(DET_CTACTE_STATE.clientId));
     const detCliQSync = document.getElementById('det-ctacte-cli-q');
-    if (client && detCliQSync && document.activeElement !== detCliQSync) {
-      detCliQSync.value = String(client.nombre || '').toUpperCase();
+    if (detCliQSync && document.activeElement !== detCliQSync) {
+      detCliQSync.value = client ? String(client.nombre || '').toUpperCase() : '';
     }
     const detCompBanner = document.getElementById('det-ctacte-compensacion-banner');
     const detCompDesc = document.getElementById('det-ctacte-compensacion-desc');
@@ -72110,13 +72119,46 @@ function initApp() {
     }
   }
 
+  function resetDetalleCtaCteQueryState({ keepClientId = false } = {}) {
+    if (!keepClientId) {
+      DET_CTACTE_STATE.clientId = null;
+      const cliQInp = document.getElementById('det-ctacte-cli-q');
+      if (cliQInp) cliQInp.value = '';
+    }
+    const cliSug = document.getElementById('det-ctacte-cli-suggestions');
+    if (cliSug) {
+      cliSug.hidden = true;
+      cliSug.textContent = '';
+    }
+    const desdeInp = document.getElementById('det-ctacte-desde');
+    const hastaInp = document.getElementById('det-ctacte-hasta');
+    const compInp = document.getElementById('det-ctacte-comp-q');
+    if (desdeInp) desdeInp.value = '';
+    if (hastaInp) hastaInp.value = '';
+    if (compInp) compInp.value = '';
+    if (!keepClientId) {
+      DET_CTACTE_STATE.lastRenderedRows = [];
+      DET_CTACTE_STATE.lastSummary = null;
+    }
+  }
+  window.resetDetalleCtaCteQueryState = resetDetalleCtaCteQueryState;
+
   function openDetalleCtaCteSubmodule(mode = 'actual', clientId = null) {
-    DET_CTACTE_STATE.clientId = clientId !== null && clientId !== undefined ? clientId : null;
+    const hasExplicitClient = clientId !== null && clientId !== undefined && Number(clientId) > 0;
+    resetDetalleCtaCteQueryState({ keepClientId: false });
+    DET_CTACTE_STATE.clientId = hasExplicitClient ? clientId : null;
     DET_CTACTE_STATE.mode = mode === 'historico' ? 'historico' : 'actual';
     switchSection('sec-detalle-ctacte');
     loadClientesDatabase().then(() => {
       populateDetalleCtaCteClientSelect();
       setDetalleCtaCteMode(DET_CTACTE_STATE.mode);
+      if (!hasExplicitClient) {
+        const cliQInp = document.getElementById('det-ctacte-cli-q');
+        if (cliQInp) {
+          cliQInp.value = '';
+          setTimeout(() => cliQInp.focus(), 60);
+        }
+      }
     });
   }
 
@@ -84993,10 +85035,14 @@ function initApp() {
     const frag = document.createDocumentFragment();
     pageItems.forEach((art) => {
       const tr = document.createElement('tr');
-      const sf = round2(Number(art.sf ?? 0));
-      const sm = getArticleStockMinimo(art);
+      const ppAllowFrac = doesArticleAllowFraction(art);
+      const sf = ppAllowFrac ? round2(Number(art.sf ?? 0)) : Math.round(Number(art.sf ?? 0));
+      const smRaw = getArticleStockMinimo(art);
+      const sm = ppAllowFrac ? smRaw : Math.round(Number(smRaw) || 0);
       const isLow = sf < sm;
-      const faltante = isLow ? Math.max(1, round2(sm - sf)) : 0;
+      const faltante = isLow
+        ? (ppAllowFrac ? Math.max(0.01, round2(sm - sf)) : Math.max(1, Math.round(sm - sf)))
+        : 0;
       const codProv = getArtSupplierCode(art, provId);
       const marcaNom = STATE.marcasMap?.get(Number(art.mk))?.nombre || '';
       const rubroNom = STATE.rubrosMap?.get(Number(art.r))?.nombre || '';
@@ -85076,7 +85122,6 @@ function initApp() {
       tr.appendChild(tdFalt);
 
       // 7. Cantidad + Botón Agregar
-      const ppAllowFrac = doesArticleAllowFraction(art);
       const tdAdd = document.createElement('td');
       const addWrap = document.createElement('div');
       addWrap.className = 'pp-inline-qty-wrap';

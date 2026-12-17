@@ -1,5 +1,5 @@
 export const ERP_ASSET_MAJOR = "326";
-export const ERP_ASSET_MINOR = "157";
+export const ERP_ASSET_MINOR = "158";
 
 export function getErpDeploySha(): string {
   return (
