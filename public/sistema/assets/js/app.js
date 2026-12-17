@@ -8455,6 +8455,16 @@ function lookupCatalogLabel(items, idValue, propName = 'nombre', fallback = '') 
   return String(found[propName] ?? found.nombre ?? found.descripcion ?? fallback);
 }
 
+function isClientInBajaLogica(c) {
+  if (!c) return false;
+  return (
+    Number(c.bajaLogica ?? c.bl ?? 0) === 1 ||
+    c.bajaLogica === true ||
+    c.activo === false ||
+    String(c.estado || 'A').trim().toUpperCase() === 'B'
+  );
+}
+
 function getGenericSystemClientRule(c) {
   if (!c) return null;
   const cod = Number(c.codigo ?? c.id ?? 0);
@@ -8462,10 +8472,10 @@ function getGenericSystemClientRule(c) {
   if (cod === 1 || nom === 'CONSUMIDOR FINAL') {
     return { isGeneric: true, code: 1, listaId: 1, listaPrecio: 'MINORISTA' };
   }
-  if (cod === 2 || nom === 'CLIENTE OCASIONAL') {
+  if ((cod === 2 && nom === 'CLIENTE OCASIONAL') || nom === 'CLIENTE OCASIONAL') {
     return { isGeneric: true, code: 2, listaId: 1, listaPrecio: 'MINORISTA' };
   }
-  if (cod === 3 || nom === 'CLIENTE MAYORISTA') {
+  if (nom === 'CLIENTE MAYORISTA') {
     return { isGeneric: true, code: 3, listaId: 2, listaPrecio: 'MAYORISTA' };
   }
   return null;
@@ -19129,7 +19139,7 @@ function initApp() {
     // Si el cajero NO estaba en modo Cliente Ocasional y el CUIT/DNI ya pertenece a un cliente registrado, seleccionarlo directamente
     if (!STATE.factIsOccasionalClient && !opts.forceOccasional) {
       const existingCli = STATE.clientes.find((c) => {
-        if (isSystemConfigClient(c)) return false;
+        if (isSystemConfigClient(c) || isClientInBajaLogica(c)) return false;
         const cd = String(c.nroDoc || '').replace(/\D/g, '');
         if (!cd || /^0+$/.test(cd)) return false;
         return cd === digits || (digits.length >= 7 && digits.length <= 8 && cd.length === 11 && cd.slice(2, 10) === digits.padStart(8, '0'));
@@ -19259,6 +19269,9 @@ function initApp() {
 
   function selectClientForInvoice(cli) {
     if (!cli) return;
+    if (isClientInBajaLogica(cli) && Number(cli.codigo ?? 0) !== 1) {
+      return;
+    }
     const isOccasionalRecord =
       String(cli.codigo ?? '') === '2' ||
       String(cli.nombre || '').trim().toUpperCase() === 'CLIENTE OCASIONAL';
@@ -28046,8 +28059,8 @@ function initApp() {
         if (qrMatches[0]) return qrMatches[0];
       }
       return (
-        STATE.clientes.find((c) => clientMatchesCodeOrAlias(c, codeVal)) ||
-        STATE.clientes.find((c) => String(c.codigo) === codeVal) ||
+        STATE.clientes.find((c) => !isClientInBajaLogica(c) && clientMatchesCodeOrAlias(c, codeVal)) ||
+        STATE.clientes.find((c) => !isClientInBajaLogica(c) && String(c.codigo) === codeVal) ||
         null
       );
     };
@@ -28117,6 +28130,7 @@ function initApp() {
           ? findClientsMatchingDniOrName(rawVal)
           : STATE.clientes
               .filter((c) => {
+                if (isClientInBajaLogica(c)) return false;
                 if (String(c.codigo) === '2' && String(c.nombre || '').toUpperCase() === 'CLIENTE OCASIONAL') return false;
                 const aliasStr = Array.isArray(c.aliasCodigos) ? c.aliasCodigos.join(' ') : '';
                 return normalizeStr(`${c.codigo} ${aliasStr} ${c.nombre} ${c.razonSocial || ''} ${c.nroDoc || ''}`).includes(q);
