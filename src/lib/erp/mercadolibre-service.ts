@@ -2449,6 +2449,78 @@ export async function publishBatchToMercadoLibre(
   let errors = 0;
   let skipped = 0;
 
+  // Detectar si la cuenta vendedora opera bajo el nuevo modelo User Products (requiere `family_name` en vez de `title`)
+  let isUserProductSeller = false;
+  try {
+    const meRes = await fetch(`${ML_API_BASE}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    const meJson = (await meRes.json().catch(() => ({}))) as AnyObj;
+    const tags = Array.isArray(meJson?.tags) ? meJson.tags.map((t: unknown) => String(t)) : [];
+    if (tags.includes("user_product_seller")) {
+      isUserProductSeller = true;
+    }
+  } catch {
+    // Se detectará igualmente por reintento automático si ML exige family_name
+  }
+
+  // Caché de atributos por categoría para enviar solo atributos válidos/requeridos por ML
+  const catAttrsCache = new Map<string, Map<string, AnyObj>>();
+  const getCategoryAttrsMap = async (catId: string): Promise<Map<string, AnyObj>> => {
+    if (catAttrsCache.has(catId)) return catAttrsCache.get(catId)!;
+    const map = new Map<string, AnyObj>();
+    try {
+      const aRes = await fetch(
+        `${ML_API_BASE}/categories/${encodeURIComponent(catId)}/attributes`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(7000),
+        }
+      );
+      const aJson = (await aRes.json().catch(() => [])) as AnyObj[];
+      if (aRes.ok && Array.isArray(aJson)) {
+        for (const attr of aJson) {
+          if (attr?.id) map.set(String(attr.id).toUpperCase(), attr);
+        }
+      }
+    } catch {
+      // continuar con atributos base
+    }
+    catAttrsCache.set(catId, map);
+    return map;
+  };
+
+  const parseVolumeFromName = (text: string): string => {
+    const m = String(text || "").match(
+      /(\d+(?:[.,]\d+)?)\s*(ML|CC|CM3|LT|LTS|LITROS?|L)\b/i
+    );
+    if (!m) return "";
+    const num = m[1].replace(",", ".");
+    const unitRaw = m[2].toUpperCase();
+    const unit =
+      unitRaw === "ML" || unitRaw === "CC" || unitRaw === "CM3" ? "mL" : "L";
+    return `${num} ${unit}`;
+  };
+
+  const parseWeightFromName = (text: string): string => {
+    const m = String(text || "").match(/(\d+(?:[.,]\d+)?)\s*(KG|KGS|GR|GRS|G)\b/i);
+    if (!m) return "";
+    const num = m[1].replace(",", ".");
+    const unit = m[2].toUpperCase().startsWith("K") ? "kg" : "g";
+    return `${num} ${unit}`;
+  };
+
+  const parseUnitsPerPackFromName = (text: string): string => {
+    const m = String(text || "").match(
+      /\b(?:X|PACK\s*X?|CAJA\s*X?)\s*(\d{1,3})\s*(?:U|UN|UNID|UNIDADES|SOBRES|COMPRIMIDOS|CAPSULAS|SAQUITOS)?\b/i
+    );
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 500) {
+      return String(Number(m[1]));
+    }
+    return "1";
+  };
+
   for (const rawIn of inputItems) {
     const artId = Math.floor(Number(rawIn?.artId || 0));
     const art = artById.get(artId);
@@ -2601,52 +2673,121 @@ export async function publishBatchToMercadoLibre(
       sale_terms: saleTerms,
     };
 
+    const catAttrsMap = await getCategoryAttrsMap(categoryId);
+    const catHasAttr = (id: string) => catAttrsMap.size === 0 || catAttrsMap.has(id);
+    const catAttrRequired = (id: string) => {
+      const def = catAttrsMap.get(id);
+      return Boolean(def?.tags?.required || def?.tags?.catalog_required);
+    };
+
     if (mode === "catalog" && catalogProductId) {
       basePayload.catalog_listing = true;
       basePayload.catalog_product_id = catalogProductId;
-      basePayload.title = title;
+      if (isUserProductSeller) {
+        basePayload.family_name = title;
+      } else {
+        basePayload.title = title;
+      }
       if (attrs.length > 0) basePayload.attributes = attrs;
     } else {
       for (const pa of predictedAttributes) {
-        if (pa?.id) pushAttr(pa.id, pa.value_name, pa.value_id);
+        if (pa?.id && catHasAttr(String(pa.id).toUpperCase())) {
+          pushAttr(pa.id, pa.value_name, pa.value_id);
+        }
       }
-      if (marcaName) pushAttr("BRAND", marcaName);
-      pushAttr("MODEL", title.slice(0, 40));
-      basePayload.title = title;
+      if (marcaName && catHasAttr("BRAND")) {
+        pushAttr("BRAND", marcaName);
+      } else if (catAttrRequired("BRAND")) {
+        pushAttr("BRAND", "Genérica");
+      }
+      if (catHasAttr("MODEL")) {
+        pushAttr("MODEL", title.slice(0, 40));
+      }
+      if (!gtin && catAttrsMap.has("EMPTY_GTIN_REASON")) {
+        pushAttr("EMPTY_GTIN_REASON", undefined, "17055160");
+      }
+      const parsedVol = parseVolumeFromName(name);
+      if (parsedVol) {
+        if (catAttrsMap.has("VOLUME_CAPACITY")) pushAttr("VOLUME_CAPACITY", parsedVol);
+        if (catAttrsMap.has("UNIT_VOLUME")) pushAttr("UNIT_VOLUME", parsedVol);
+      }
+      const parsedWeight = parseWeightFromName(name);
+      if (parsedWeight) {
+        if (catAttrsMap.has("NET_WEIGHT")) pushAttr("NET_WEIGHT", parsedWeight);
+        if (catAttrsMap.has("UNIT_WEIGHT")) pushAttr("UNIT_WEIGHT", parsedWeight);
+      }
+      const unitsPack = parseUnitsPerPackFromName(name);
+      if (catAttrRequired("UNITS_PER_PACK")) {
+        pushAttr("UNITS_PER_PACK", unitsPack);
+      }
+      if (catAttrRequired("UNITS_PER_PACKAGE")) {
+        pushAttr("UNITS_PER_PACKAGE", unitsPack);
+      }
+
+      if (isUserProductSeller) {
+        basePayload.family_name = title;
+      } else {
+        basePayload.title = title;
+      }
       basePayload.pictures = [{ source: imageUrl }];
       if (attrs.length > 0) basePayload.attributes = attrs;
     }
 
-    let postRes = await fetch(`${ML_API_BASE}/items`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(basePayload),
-      signal: AbortSignal.timeout(12000),
-    });
-    let postJson = (await postRes.json().catch(() => ({}))) as AnyObj;
-
-    // En algunas categorías de catálogo de ML Argentina, enviar `title` devuelve 400 (porque el catálogo define el título): reintentar sin `title`
-    if (
-      !postRes.ok &&
-      mode === "catalog" &&
-      basePayload.title &&
-      JSON.stringify(postJson).toLowerCase().includes("title")
-    ) {
-      const retryPayload = { ...basePayload };
-      delete retryPayload.title;
-      postRes = await fetch(`${ML_API_BASE}/items`, {
+    const postMlItem = async (payloadObj: AnyObj) => {
+      const r = await fetch(`${ML_API_BASE}/items`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(retryPayload),
+        body: JSON.stringify(payloadObj),
         signal: AbortSignal.timeout(12000),
       });
-      postJson = (await postRes.json().catch(() => ({}))) as AnyObj;
+      const j = (await r.json().catch(() => ({}))) as AnyObj;
+      return { res: r, json: j };
+    };
+
+    let attempt = await postMlItem(basePayload);
+    let postRes = attempt.res;
+    let postJson = attempt.json;
+
+    // Reintento automático ante cambio de esquema User Products (`family_name` vs `title`) o catálogo
+    if (!postRes.ok) {
+      const errStr = JSON.stringify(postJson).toLowerCase();
+      const needsFamilyName =
+        errStr.includes("family_name") &&
+        (errStr.includes("required") || errStr.includes("does not contains") || errStr.includes("title"));
+      const rejectsFamilyName =
+        Boolean(basePayload.family_name) &&
+        errStr.includes("family_name") &&
+        errStr.includes("invalid");
+      const rejectsTitle =
+        Boolean(basePayload.title) &&
+        errStr.includes("title") &&
+        (errStr.includes("invalid") || errStr.includes("cannot"));
+
+      if (needsFamilyName || (rejectsTitle && !basePayload.family_name)) {
+        isUserProductSeller = true;
+        const retryPayload: AnyObj = { ...basePayload, family_name: title };
+        delete retryPayload.title;
+        attempt = await postMlItem(retryPayload);
+        postRes = attempt.res;
+        postJson = attempt.json;
+      } else if (rejectsFamilyName) {
+        const retryPayload: AnyObj = { ...basePayload };
+        delete retryPayload.family_name;
+        if (mode !== "catalog") retryPayload.title = title;
+        attempt = await postMlItem(retryPayload);
+        postRes = attempt.res;
+        postJson = attempt.json;
+      } else if (mode === "catalog" && (basePayload.title || basePayload.family_name)) {
+        const retryPayload: AnyObj = { ...basePayload };
+        delete retryPayload.title;
+        delete retryPayload.family_name;
+        attempt = await postMlItem(retryPayload);
+        postRes = attempt.res;
+        postJson = attempt.json;
+      }
     }
 
     if (!postRes.ok || !postJson?.id) {
