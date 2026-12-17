@@ -58,6 +58,8 @@ export interface MercadoLibreItemLink {
   id: string; // mlItemId or mlItemId:variationId
   mlItemId: string;
   mlVariationId: string;
+  mlUserProductId?: string;
+  mlCatalogListing?: boolean;
   mlTitle: string;
   mlPermalink: string;
   mlThumbnail: string;
@@ -836,36 +838,67 @@ export async function importAndMatchMercadoLibreItems(
   }
 
   const mlUserId = auth.config.mlUserId;
-  const itemIds: string[] = [];
-  let offset = 0;
+  const itemIdSet = new Set<string>();
   const limit = 50;
   const maxItems = 500;
 
-  while (itemIds.length < maxItems) {
-    const searchUrl = `${ML_API_BASE}/users/${encodeURIComponent(
-      mlUserId
-    )}/items/search?status=active,paused&limit=${limit}&offset=${offset}`;
-    const res = await fetch(searchUrl, {
-      headers: { Authorization: `Bearer ${auth.accessToken}` },
-    });
-    const json = (await res.json().catch(() => ({}))) as AnyObj;
-    if (!res.ok) {
-      return {
-        ok: false,
-        message:
-          json.message ||
-          `Error consultando publicaciones de Mercado Libre (${res.status}).`,
-      };
+  async function collectIdsByStatus(statusParam?: string): Promise<{
+    ok: boolean;
+    message?: string;
+  }> {
+    let offset = 0;
+    while (itemIdSet.size < maxItems) {
+      const qs = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+      });
+      if (statusParam) qs.set("status", statusParam);
+      const searchUrl = `${ML_API_BASE}/users/${encodeURIComponent(
+        mlUserId
+      )}/items/search?${qs.toString()}`;
+      const res = await fetch(searchUrl, {
+        headers: { Authorization: `Bearer ${auth.accessToken}` },
+      });
+      const json = (await res.json().catch(() => ({}))) as AnyObj;
+      if (!res.ok) {
+        return {
+          ok: false,
+          message:
+            json.message ||
+            `Error consultando publicaciones de Mercado Libre (${res.status}).`,
+        };
+      }
+      const batch = Array.isArray(json.results) ? json.results : [];
+      for (const id of batch) {
+        if (id && itemIdSet.size < maxItems) itemIdSet.add(String(id));
+      }
+      const total = Number(json.paging?.total || 0);
+      offset += limit;
+      if (batch.length < limit || offset >= total) break;
     }
-    const batch = Array.isArray(json.results) ? json.results : [];
-    for (const id of batch) {
-      if (id && itemIds.length < maxItems) itemIds.push(String(id));
-    }
-    const total = Number(json.paging?.total || 0);
-    offset += limit;
-    if (batch.length < limit || offset >= total) break;
+    return { ok: true };
   }
 
+  // Mercado Libre /users/{id}/items/search NO admite múltiples estados separados por coma.
+  // Se consultan por separado: active, paused y under_review.
+  for (const st of ["active", "paused", "under_review"]) {
+    const r = await collectIdsByStatus(st);
+    if (!r.ok) {
+      return { ok: false, message: r.message };
+    }
+  }
+
+  // Fallback sin filtro de estado si la cuenta tiene publicaciones en otro estado (ej. catálogo en transición)
+  let usedUnfilteredFallback = false;
+  if (itemIdSet.size === 0) {
+    usedUnfilteredFallback = true;
+    const r = await collectIdsByStatus(undefined);
+    if (!r.ok) {
+      return { ok: false, message: r.message };
+    }
+  }
+
+  const itemIds = Array.from(itemIdSet);
   const rawItems: AnyObj[] = [];
   for (let i = 0; i < itemIds.length; i += 20) {
     const chunk = itemIds.slice(i, i + 20);
@@ -876,14 +909,32 @@ export async function importAndMatchMercadoLibreItems(
       headers: { Authorization: `Bearer ${auth.accessToken}` },
     });
     const arr = (await res.json().catch(() => [])) as AnyObj[];
-    if (Array.isArray(arr)) {
+    const fetchedIds = new Set<string>();
+    if (res.ok && Array.isArray(arr)) {
       for (const entry of arr) {
-        if (Number(entry?.code) === 200 && entry?.body) {
+        if (Number(entry?.code) === 200 && entry?.body && entry.body.id) {
+          fetchedIds.add(String(entry.body.id));
           rawItems.push(entry.body);
         }
       }
     }
+    // Fallback individual por si multi-get omitió algún ítem
+    for (const id of chunk) {
+      if (fetchedIds.has(id)) continue;
+      const singleRes = await fetch(
+        `${ML_API_BASE}/items/${encodeURIComponent(id)}`,
+        { headers: { Authorization: `Bearer ${auth.accessToken}` } }
+      );
+      if (singleRes.ok) {
+        const body = (await singleRes.json().catch(() => null)) as AnyObj | null;
+        if (body && body.id) rawItems.push(body);
+      }
+    }
   }
+
+  const usableRawItems = usedUnfilteredFallback
+    ? rawItems.filter((it) => String(it?.status || "").toLowerCase() !== "closed")
+    : rawItems;
 
   const [existingLinks, articles] = await Promise.all([
     getTenantMercadoLibreLinks(tenant),
@@ -894,7 +945,7 @@ export async function importAndMatchMercadoLibreItems(
   const maps = buildArticleLookupMaps(articles);
 
   const nextLinks: MercadoLibreItemLink[] = [];
-  for (const item of rawItems) {
+  for (const item of usableRawItems) {
     const mlItemId = String(item.id || "");
     if (!mlItemId) continue;
     const variations = Array.isArray(item.variations) ? item.variations : [];
@@ -931,6 +982,8 @@ export async function importAndMatchMercadoLibreItems(
           id: linkId,
           mlItemId,
           mlVariationId: varId,
+          mlUserProductId: String(v.user_product_id || item.user_product_id || ""),
+          mlCatalogListing: Boolean(item.catalog_listing),
           mlTitle: comboLabel ? `${item.title || ""} (${comboLabel})` : String(item.title || ""),
           mlPermalink: String(item.permalink || ""),
           mlThumbnail: String(item.secure_thumbnail || item.thumbnail || ""),
@@ -964,6 +1017,8 @@ export async function importAndMatchMercadoLibreItems(
         id: mlItemId,
         mlItemId,
         mlVariationId: "",
+        mlUserProductId: String(item.user_product_id || ""),
+        mlCatalogListing: Boolean(item.catalog_listing),
         mlTitle: String(item.title || ""),
         mlPermalink: String(item.permalink || ""),
         mlThumbnail: String(item.secure_thumbnail || item.thumbnail || ""),
@@ -991,6 +1046,57 @@ export async function importAndMatchMercadoLibreItems(
     unmatchedCount: nextLinks.length - matchedCount,
     links: nextLinks,
   };
+}
+
+async function updateMercadoLibreUserProductStock(
+  accessToken: string,
+  userProductId: string,
+  quantity: number
+): Promise<{ ok: boolean; message?: string }> {
+  const upId = String(userProductId || "").trim();
+  if (!upId) return { ok: false, message: "Falta user_product_id." };
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const getRes = await fetch(
+      `${ML_API_BASE}/user-products/${encodeURIComponent(upId)}/stock`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    const xVersion = getRes.headers.get("x-version") || "";
+    if (!getRes.ok || !xVersion) {
+      const errJson = (await getRes.json().catch(() => ({}))) as AnyObj;
+      return {
+        ok: false,
+        message:
+          errJson.message ||
+          `No se pudo leer stock de User Product ${upId} (${getRes.status}).`,
+      };
+    }
+
+    const putRes = await fetch(
+      `${ML_API_BASE}/user-products/${encodeURIComponent(
+        upId
+      )}/stock/type/selling_address`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "x-version": xVersion,
+        },
+        body: JSON.stringify({ quantity: Math.max(0, Math.floor(quantity)) }),
+      }
+    );
+    if (putRes.ok) return { ok: true };
+    if (putRes.status === 409 && attempt === 0) continue;
+    const putJson = (await putRes.json().catch(() => ({}))) as AnyObj;
+    return {
+      ok: false,
+      message:
+        putJson.message ||
+        `Error actualizando stock de User Product ${upId} (${putRes.status}).`,
+    };
+  }
+  return { ok: false, message: "Conflicto de versión al actualizar stock UP." };
 }
 
 export async function syncLinkedItemsToMercadoLibre(
@@ -1144,14 +1250,59 @@ export async function syncLinkedItemsToMercadoLibre(
       );
       const json = (await res.json().catch(() => ({}))) as AnyObj;
 
-      if (res.ok) {
+      let finalOk = res.ok;
+      let finalJson = json;
+      let finalStatus = res.status;
+
+      // Fallback para cuentas migradas a Mercado Libre User Products ("Depósito"):
+      // si PUT /items rechazó available_quantity, sincronizamos stock por /user-products/{id}/stock/type/selling_address
+      // y precio/estado por PUT /items sin available_quantity.
+      if (
+        !finalOk &&
+        !hasVariations &&
+        group[0]?.mlUserProductId &&
+        putBody.available_quantity !== undefined
+      ) {
+        const upRes = await updateMercadoLibreUserProductStock(
+          auth.accessToken,
+          group[0].mlUserProductId,
+          Number(putBody.available_quantity)
+        );
+        if (upRes.ok) {
+          const restBody: AnyObj = { ...putBody };
+          delete restBody.available_quantity;
+          if (Object.keys(restBody).length > 0) {
+            const res2 = await fetch(
+              `${ML_API_BASE}/items/${encodeURIComponent(mlItemId)}`,
+              {
+                method: "PUT",
+                headers: {
+                  Authorization: `Bearer ${auth.accessToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(restBody),
+              }
+            );
+            finalJson = (await res2.json().catch(() => ({}))) as AnyObj;
+            finalStatus = res2.status;
+            finalOk = res2.ok;
+          } else {
+            finalOk = true;
+            finalJson = {};
+          }
+        } else {
+          finalJson = { message: upRes.message || json.message };
+        }
+      }
+
+      if (finalOk) {
         synced += group.length;
         for (const g of group) {
           const art = artById.get(g.erpArtId);
           g.lastSyncAt = nowIso;
           g.lastSyncStatus = "ok";
           g.lastSyncError = "";
-          if (json.status) g.mlStatus = String(json.status);
+          if (finalJson.status) g.mlStatus = String(finalJson.status);
           if (art) {
             if (cfg.autoSyncStock || opts?.force)
               g.mlStock = computeMlStockFromArticle(art, cfg);
@@ -1163,15 +1314,15 @@ export async function syncLinkedItemsToMercadoLibre(
         }
       } else {
         errors += group.length;
-        const causeMsg = Array.isArray(json.cause)
-          ? json.cause
+        const causeMsg = Array.isArray(finalJson.cause)
+          ? finalJson.cause
               .map((c: AnyObj) => c.message || c.code)
               .filter(Boolean)
               .join(" · ")
           : "";
         const errText =
-          [json.message, causeMsg].filter(Boolean).join(" — ") ||
-          `HTTP ${res.status}`;
+          [finalJson.message, causeMsg].filter(Boolean).join(" — ") ||
+          `HTTP ${finalStatus}`;
         for (const g of group) {
           g.lastSyncAt = nowIso;
           g.lastSyncStatus = "error";
