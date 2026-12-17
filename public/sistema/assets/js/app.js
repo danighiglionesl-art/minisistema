@@ -465,13 +465,13 @@ function expandUserModulesWithDefaults(rawModules) {
     .filter((k) => k && k !== 'manual_usuario' && k !== 'atajos');
   const set = new Set(normalized);
   set.add('perfil');
-  if (set.has('carrito:banners') || set.has('carrito')) {
+  const hasExplicitCarritoSubs = normalized.some((k) => k.startsWith('carrito:'));
+  if (!hasExplicitCarritoSubs && set.has('carrito')) {
     set.add('carrito:ventana_emergente');
   }
-  if (set.has('estadisticas') || set.has('estadisticas:facturacion')) {
+  const hasExplicitEstadisticasSubs = normalized.some((k) => k.startsWith('estadisticas:'));
+  if (!hasExplicitEstadisticasSubs && set.has('estadisticas')) {
     set.add('estadisticas:dashboard');
-  }
-  if (set.has('estadisticas') || set.has('estadisticas:ganancia_neta')) {
     set.add('estadisticas:estado_resultados');
   }
   ALL_SYSTEM_MODULES.forEach((mod) => {
@@ -1584,40 +1584,56 @@ function loadCustomUsersIntoDirectory() {
 }
 
 function saveCustomUserOverride(username, patch) {
+  const uKey = String(username || '').toLowerCase();
+  if (!uKey) return;
+  const exactUName = String(patch.username || '').trim() || String(username || '').trim() || uKey;
+  if (!ADMIN_DIRECTORY[uKey]) {
+    ADMIN_DIRECTORY[uKey] = {
+      username: exactUName,
+      pass: patch.pass || '',
+      name: patch.name || exactUName,
+      vendedor: patch.vendedor || uKey.toUpperCase(),
+      role: normalizeErpUserRole(patch.role, uKey),
+      branch: patch.branch || ACTIVE_BRAND.defaultBranch || 'Casa Central',
+      whatsapp: patch.whatsapp || '',
+      avatar: patch.avatar || '',
+      modules: expandUserModulesWithDefaults(patch.modules),
+      cajaAbierta: null,
+      hash: patch.hash || ''
+    };
+  }
+  if (patch.role !== undefined) {
+    patch.role = normalizeErpUserRole(patch.role, uKey);
+  }
+  if (uKey === PRIMARY_ADMIN_USER) {
+    patch.role = 'Administrador';
+    patch.modules = [...DEFAULT_MODULE_KEYS];
+  } else if (Array.isArray(patch.modules)) {
+    patch.modules = expandUserModulesWithDefaults(patch.modules);
+  }
+  // Actualizar siempre primero en memoria para que nunca falle aunque localStorage esté lleno
+  Object.assign(ADMIN_DIRECTORY[uKey], patch);
+
   try {
     const raw = localStorage.getItem(USERS_CUSTOM_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    const uKey = String(username || '').toLowerCase();
-    if (!uKey) return;
-    const exactUName = String(patch.username || '').trim() || String(username || '').trim() || uKey;
-    if (!ADMIN_DIRECTORY[uKey]) {
-      ADMIN_DIRECTORY[uKey] = {
-        username: exactUName,
-        pass: patch.pass || '',
-        name: patch.name || exactUName,
-        vendedor: patch.vendedor || uKey.toUpperCase(),
-        role: normalizeErpUserRole(patch.role, uKey),
-        branch: patch.branch || ACTIVE_BRAND.defaultBranch || 'Casa Central',
-        whatsapp: patch.whatsapp || '',
-        avatar: patch.avatar || '',
-        modules: expandUserModulesWithDefaults(patch.modules),
-        cajaAbierta: null,
-        hash: patch.hash || ''
-      };
-    }
-    if (patch.role !== undefined) {
-      patch.role = normalizeErpUserRole(patch.role, uKey);
-    }
-    if (uKey === PRIMARY_ADMIN_USER) {
-      patch.role = 'Administrador';
-      patch.modules = [...DEFAULT_MODULE_KEYS];
-    } else if (Array.isArray(patch.modules)) {
-      patch.modules = expandUserModulesWithDefaults(patch.modules);
-    }
     parsed[uKey] = Object.assign({}, parsed[uKey] || {}, patch);
     delete parsed[uKey]._deleted;
-    localStorage.setItem(USERS_CUSTOM_STORAGE_KEY, JSON.stringify(parsed));
-    Object.assign(ADMIN_DIRECTORY[uKey], patch);
+    try {
+      localStorage.setItem(USERS_CUSTOM_STORAGE_KEY, JSON.stringify(parsed));
+    } catch {
+      // Si localStorage supera la cuota por imágenes base64 pesadas, guardar versión liviana sin dataURLs
+      const lite = {};
+      Object.keys(parsed).forEach((k) => {
+        if (!parsed[k] || typeof parsed[k] !== 'object') return;
+        const copy = Object.assign({}, parsed[k]);
+        if (typeof copy.avatar === 'string' && copy.avatar.startsWith('data:image/') && copy.avatar.length > 2048) {
+          delete copy.avatar;
+        }
+        lite[k] = copy;
+      });
+      localStorage.setItem(USERS_CUSTOM_STORAGE_KEY, JSON.stringify(lite));
+    }
   } catch {}
 }
 
@@ -42235,7 +42251,7 @@ function initApp() {
     setProfileFormAvatarState('', currName);
   });
 
-  function renderPerfilUsuarioSection() {
+  function renderPerfilUsuarioSection(opts = {}) {
     const profile = getActiveUserProfile();
     if (!profile) return;
 
@@ -42290,10 +42306,12 @@ function initApp() {
 
     if (isAdmin) {
       renderAdminUsersTable();
-      syncUsersFromServer().then(() => {
-        renderAdminUsersTable();
-      });
-    } else {
+      if (!opts || !opts.skipServerSync) {
+        syncUsersFromServer().then(() => {
+          renderAdminUsersTable();
+        });
+      }
+    } else if (!opts || !opts.skipServerSync) {
       syncUsersFromServer();
     }
   }
@@ -42951,8 +42969,7 @@ function initApp() {
                 globalOk.style.background = 'rgba(239,68,68,0.12)';
                 globalOk.textContent = `❌ ${errMsg}`;
                 globalOk.hidden = false;
-              } else {
-                window.alert(errMsg);
+                globalOk.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
               }
               return;
             }
@@ -42978,7 +42995,13 @@ function initApp() {
             }
           } catch (_err) {
             btnDel.disabled = false;
-            window.alert('Error de conexión al intentar eliminar el usuario.');
+            if (globalOk) {
+              globalOk.style.borderColor = '#dc2626';
+              globalOk.style.background = 'rgba(239,68,68,0.12)';
+              globalOk.textContent = '❌ Error de conexión al intentar eliminar el usuario.';
+              globalOk.hidden = false;
+              globalOk.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
           }
         });
         actWrap.appendChild(btnDel);
@@ -43009,11 +43032,16 @@ function initApp() {
     const isPrimaryTarget = existingUsername === PRIMARY_ADMIN_USER;
     const targetUsername = isPrimaryTarget ? PRIMARY_ADMIN_USER : (typedUsername || existingUsernameRaw);
 
-    if (!targetUsername || targetUsername.length < 3) {
+    const showEditAlert = (msg) => {
       if (alertEl) {
-        alertEl.textContent = 'Ingresá un nombre de usuario (@login) válido de al menos 3 caracteres.';
+        alertEl.textContent = msg;
         alertEl.hidden = false;
+        alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+    };
+
+    if (!targetUsername || targetUsername.length < 3) {
+      showEditAlert('Ingresá un nombre de usuario (@login) válido de al menos 3 caracteres.');
       return;
     }
 
@@ -43026,10 +43054,7 @@ function initApp() {
     const avatar = document.getElementById('admin-edit-avatar-value')?.value || '';
 
     if (!name || pass.length < 4) {
-      if (alertEl) {
-        alertEl.textContent = 'Completá el Nombre y Apellido y una Contraseña de al menos 4 caracteres.';
-        alertEl.hidden = false;
-      }
+      showEditAlert('Completá el Nombre y Apellido y una Contraseña de al menos 4 caracteres.');
       return;
     }
 
@@ -43045,15 +43070,22 @@ function initApp() {
     const finalModules = targetUsername === PRIMARY_ADMIN_USER ? [...DEFAULT_MODULE_KEYS] : checkedModules;
 
     const saveBtn = document.getElementById('btn-admin-save-user');
-    if (saveBtn) saveBtn.disabled = true;
+    const saveBtnTop = document.getElementById('btn-admin-save-user-top');
+    const setSaveBtnsDisabled = (dis) => {
+      if (saveBtn) saveBtn.disabled = dis;
+      if (saveBtnTop) saveBtnTop.disabled = dis;
+    };
+    setSaveBtnsDisabled(true);
 
     let serverSaveOk = false;
+    let savedSrvUser = null;
     try {
       const saveRes = await fetch('api/auth.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'admin_save_user',
+          actorUsername: STATE.currentUser?.username || '',
           previousUsername: existingUsername,
           targetUsername,
           name,
@@ -43068,20 +43100,15 @@ function initApp() {
       });
       const saveJson = await saveRes.json().catch(() => null);
       if (!saveRes.ok || !saveJson || !saveJson.ok) {
-        if (saveBtn) saveBtn.disabled = false;
-        if (alertEl) {
-          alertEl.textContent = (saveJson && saveJson.message) || `No se pudo guardar el usuario (HTTP ${saveRes.status}).`;
-          alertEl.hidden = false;
-        }
+        setSaveBtnsDisabled(false);
+        showEditAlert((saveJson && saveJson.message) || `No se pudo guardar el usuario (HTTP ${saveRes.status}).`);
         return;
       }
       serverSaveOk = true;
+      savedSrvUser = saveJson.user || null;
     } catch {
-      if (saveBtn) saveBtn.disabled = false;
-      if (alertEl) {
-        alertEl.textContent = 'Error de conexión al guardar el usuario. Intentá nuevamente.';
-        alertEl.hidden = false;
-      }
+      setSaveBtnsDisabled(false);
+      showEditAlert('Error de conexión al guardar el usuario. Intentá nuevamente.');
       return;
     }
     if (!serverSaveOk) return;
@@ -43091,18 +43118,22 @@ function initApp() {
       removeOrRenameCustomUserKey(existingUsername, targetUsernameKey);
     }
 
+    const effectiveSavedModules =
+      savedSrvUser && Array.isArray(savedSrvUser.modules) && savedSrvUser.modules.length > 0
+        ? savedSrvUser.modules
+        : finalModules;
     const newHash = await sha256Hex(`cn-erp-2026:${targetUsernameKey}:${pass}`);
     saveCustomUserOverride(targetUsernameKey, {
-      username: targetUsername,
-      name,
-      role,
+      username: (savedSrvUser && savedSrvUser.username) || targetUsername,
+      name: (savedSrvUser && savedSrvUser.name) || name,
+      role: (savedSrvUser && savedSrvUser.role) || role,
       pass,
       hash: newHash,
-      whatsapp,
-      vendedor,
-      branch,
-      avatar,
-      modules: finalModules
+      whatsapp: savedSrvUser && savedSrvUser.whatsapp !== undefined ? savedSrvUser.whatsapp : whatsapp,
+      vendedor: (savedSrvUser && savedSrvUser.vendedor) || vendedor,
+      branch: (savedSrvUser && savedSrvUser.branch) || branch,
+      avatar: savedSrvUser && savedSrvUser.avatar !== undefined ? savedSrvUser.avatar : avatar,
+      modules: effectiveSavedModules
     });
 
     if (STATE.currentUser && String(STATE.currentUser.username).toLowerCase() === targetUsernameKey) {
@@ -43114,23 +43145,30 @@ function initApp() {
         vendedor,
         branch,
         avatar,
-        modules: finalModules
+        modules: effectiveSavedModules
       });
       sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(STATE.currentUser));
       updateTopbarUserDisplay(STATE.currentUser);
       applyUserAllowedModules(STATE.currentUser);
     }
 
-    if (saveBtn) saveBtn.disabled = false;
+    if (typeof window.broadcastErpRealtimeEvent === 'function') {
+      window.broadcastErpRealtimeEvent({ type: 'db_mutated', url: 'api/auth.php' });
+    }
+
+    setSaveBtnsDisabled(false);
     const card = document.getElementById('admin-edit-user-card');
     if (card) card.hidden = true;
 
-    renderPerfilUsuarioSection();
+    renderPerfilUsuarioSection({ skipServerSync: true });
 
     if (globalOk) {
       const actionLbl = isCreatingNew ? 'creado' : 'actualizado';
+      globalOk.style.borderColor = 'var(--success)';
+      globalOk.style.background = 'rgba(49,196,141,0.14)';
       globalOk.innerHTML = `<strong>✓ Usuario @${targetUsername} (${name}) ${actionLbl} correctamente.</strong> Rol: <strong>${role}</strong> · WhatsApp: <strong>${whatsapp || 'S/D'}</strong>.`;
       globalOk.hidden = false;
+      globalOk.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   });
 
@@ -86368,19 +86406,47 @@ function initApp() {
     dropdown.hidden = false;
   }
 
-  function selectPpProveedorFromSuggestion(provObj) {
-    if (!provObj) return;
-    ppState.selectedProvId = Number(provObj.id) || 0;
-    const searchInp = document.getElementById('pp-proveedor-search');
-    const sugBox = document.getElementById('pp-proveedor-suggestions');
-    if (sugBox) sugBox.hidden = true;
-    if (searchInp) searchInp.value = '';
+  function resetPpOrderEditorState() {
+    ppState.editingOrderId = '';
+    ppState.editingOrderNumero = '';
+    ppState.orderItems = [];
+    const inpObs = document.getElementById('pp-order-obs');
+    if (inpObs) inpObs.value = '';
+    const selEst = document.getElementById('pp-order-estado');
+    if (selEst) selEst.value = 'PENDIENTE';
+  }
+
+  async function applyPpSupplierSelection(nextProvId, provObjOverride = null) {
+    const prevProvId = Number(ppState.selectedProvId) || 0;
+    const targetProvId = Number(nextProvId) || 0;
+    const provObj =
+      provObjOverride ||
+      getCombinedProveedoresList().find((p) => Number(p.id) === targetProvId) ||
+      null;
+
+    if (targetProvId !== prevProvId) {
+      if (ppState.editingOrderId) {
+        // Al cambiar de proveedor mientras se editaba un pedido guardado (ej. PP-0007 de otro proveedor),
+        // limpiar automáticamente el editor para no mezclar ítems ni sobrescribir el pedido anterior.
+        resetPpOrderEditorState();
+      } else if (prevProvId > 0 && ppState.orderItems.length > 0) {
+        const targetName = provObj?.nombre ? ` de ${provObj.nombre}` : '';
+        const shouldClear = await showBrandConfirmDialog(
+          `Tenés ${ppState.orderItems.length} producto(s) sin guardar del proveedor anterior. ¿Limpiar la nota de pedido para comenzar una nueva${targetName}?`
+        );
+        if (shouldClear) {
+          resetPpOrderEditorState();
+        }
+      }
+    }
+
+    ppState.selectedProvId = targetProvId;
     populatePpProveedoresSelect();
     const selProv = document.getElementById('pp-proveedor-select');
     if (selProv) selProv.value = String(ppState.selectedProvId);
     const inpWa = document.getElementById('pp-proveedor-whatsapp');
     if (inpWa) {
-      inpWa.value = resolveSupplierWhatsapp(provObj);
+      inpWa.value = provObj ? resolveSupplierWhatsapp(provObj) : '';
     }
     ppState.orderItems.forEach((it) => {
       if (Number(it.artId) > 0) {
@@ -86393,6 +86459,16 @@ function initApp() {
     });
     applyPpSupplierFilters(1);
     renderPpOrderTable();
+    updatePpKpis();
+  }
+
+  function selectPpProveedorFromSuggestion(provObj) {
+    if (!provObj) return;
+    const searchInp = document.getElementById('pp-proveedor-search');
+    const sugBox = document.getElementById('pp-proveedor-suggestions');
+    if (sugBox) sugBox.hidden = true;
+    if (searchInp) searchInp.value = '';
+    applyPpSupplierSelection(Number(provObj.id) || 0, provObj);
   }
 
   function renderPpProveedorSuggestions(rawQuery, forceShowAll = false) {
@@ -86590,23 +86666,7 @@ function initApp() {
       });
 
       document.getElementById('pp-proveedor-select')?.addEventListener('change', (e) => {
-        ppState.selectedProvId = Number(e.target.value) || 0;
-        const provObj = getCombinedProveedoresList().find((p) => Number(p.id) === ppState.selectedProvId) || null;
-        const inpWa = document.getElementById('pp-proveedor-whatsapp');
-        if (inpWa && provObj) {
-          inpWa.value = resolveSupplierWhatsapp(provObj);
-        }
-        ppState.orderItems.forEach((it) => {
-          if (Number(it.artId) > 0) {
-            const artRef = STATE.articulos.find((a) => Number(a.id) === Number(it.artId));
-            if (artRef) {
-              it.esExtraProveedor = ppState.selectedProvId > 0 ? !isArtAssignedToSupplier(artRef, ppState.selectedProvId) : false;
-              it.codProveedor = getArtSupplierCode(artRef, ppState.selectedProvId) || it.codProveedor;
-            }
-          }
-        });
-        applyPpSupplierFilters(1);
-        renderPpOrderTable();
+        applyPpSupplierSelection(Number(e.target.value) || 0);
       });
 
       document.getElementById('pp-stock-mode')?.addEventListener('change', () => applyPpSupplierFilters(1));
@@ -86731,13 +86791,7 @@ function initApp() {
         if (ppState.orderItems.length > 0 && !(await showBrandConfirmDialog('¿Limpiar el pedido en curso para comenzar uno nuevo?'))) {
           return;
         }
-        ppState.editingOrderId = '';
-        ppState.editingOrderNumero = '';
-        ppState.orderItems = [];
-        const inpObs = document.getElementById('pp-order-obs');
-        if (inpObs) inpObs.value = '';
-        const selEst = document.getElementById('pp-order-estado');
-        if (selEst) selEst.value = 'PENDIENTE';
+        resetPpOrderEditorState();
         renderPpOrderTable();
         renderPpSupplierTable();
         updatePpKpis();
@@ -86767,6 +86821,7 @@ function initApp() {
             if (Array.isArray(json.items)) {
               ppState.historyItems = json.items;
             }
+            renderPpOrderTable();
             renderPpHistoryTable();
             updatePpKpis();
             showPpFeedback(`💾 Pedido ${json.pedido.numero} (${json.pedido.proveedorNombre}) guardado correctamente.`);

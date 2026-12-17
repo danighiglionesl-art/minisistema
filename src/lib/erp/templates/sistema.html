@@ -12756,9 +12756,14 @@
                       <span id="admin-edit-user-sub" class="field-hint">Configuración de Rol, Contraseña, WhatsApp y Organigrama de Módulos</span>
                     </div>
                   </div>
-                  <button type="button" id="btn-admin-close-editor" class="btn-secondary btn-sm">
-                    ✕ Cerrar Editor
-                  </button>
+                  <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:nowrap;">
+                    <button type="submit" id="btn-admin-save-user-top" class="btn-primary btn-sm" style="min-width:155px; height:36px;">
+                      💾 Guardar Cambios
+                    </button>
+                    <button type="button" id="btn-admin-close-editor" class="btn-secondary btn-sm" style="min-width:155px; height:36px;">
+                      ✕ Cerrar Editor
+                    </button>
+                  </div>
                 </div>
 
                 <div id="admin-edit-user-alert" class="form-alert" role="alert" aria-live="assertive" hidden></div>
@@ -12863,10 +12868,10 @@
                 </div>
 
                 <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:nowrap;">
-                  <button type="submit" id="btn-admin-save-user" class="btn-primary" style="width:auto; flex:1 1 auto;">
+                  <button type="submit" id="btn-admin-save-user" class="btn-primary" style="width:auto; flex:1 1 0; min-height:44px;">
                     💾 Guardar Usuario y Permisos
                   </button>
-                  <button type="button" id="btn-admin-cancel-user" class="btn-secondary" style="width:auto; flex:0 0 auto; min-height:44px; padding-inline:1.35rem;">
+                  <button type="button" id="btn-admin-cancel-user" class="btn-secondary" style="width:auto; flex:1 1 0; min-height:44px;">
                     Cancelar
                   </button>
                 </div>

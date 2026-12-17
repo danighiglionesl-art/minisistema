@@ -45,17 +45,16 @@ function countCommerceUsers(byKey: Map<string, ErpUserRecord>): number {
   return count;
 }
 
-function buildPublicUserProfile(
-  record: ErpUserRecord,
-  tenant: ErpTenantRecord,
-  loginAt?: string,
-  sessionId?: string
-) {
-  const cleanRole = normalizeErpRole(record.role, record.username);
-  const tenantAllowed = new Set([
-    ...(Array.isArray(tenant.enabled_modules) && tenant.enabled_modules.length > 0
-      ? tenant.enabled_modules
-      : ALL_ERP_MODULE_KEYS),
+function buildTenantAllowedModulesSet(tenant: ErpTenantRecord): Set<string> {
+  const baseList =
+    tenant.is_base ||
+    !Array.isArray(tenant.enabled_modules) ||
+    tenant.enabled_modules.length === 0
+      ? ALL_ERP_MODULE_KEYS
+      : tenant.enabled_modules;
+
+  const allowed = new Set<string>([
+    ...baseList,
     "perfil",
     "tema",
     "atajos",
@@ -69,10 +68,66 @@ function buildPublicUserProfile(
     "crm:gestion",
     "crm:eliminar",
   ]);
-  if (tenantAllowed.has("carrito")) {
-    tenantAllowed.add("carrito:gestion_compras");
-    tenantAllowed.add("carrito:parametros_envios");
+
+  // Si un módulo padre está habilitado en el comercio, permitir todos sus submódulos del organigrama
+  const enabledParents = new Set<string>();
+  for (const key of Array.from(allowed)) {
+    const idx = key.indexOf(":");
+    if (idx > 0) {
+      enabledParents.add(key.slice(0, idx));
+    } else {
+      enabledParents.add(key);
+    }
   }
+  for (const fullKey of ALL_ERP_MODULE_KEYS) {
+    const idx = fullKey.indexOf(":");
+    if (idx > 0) {
+      const parent = fullKey.slice(0, idx);
+      if (enabledParents.has(parent)) {
+        allowed.add(fullKey);
+      }
+    }
+  }
+  if (enabledParents.has("cv") || allowed.has("administracion_personal")) {
+    allowed.add("personal:asistencias");
+  }
+
+  return allowed;
+}
+
+async function bumpUsersCustomRevision(
+  tenant: ErpTenantRecord,
+  actorUsername: string,
+  targetUsername: string,
+  reason: string
+): Promise<void> {
+  try {
+    const { payload: customDb } = await getTenantDoc<Record<string, unknown>>(
+      tenant,
+      "users_custom",
+      {}
+    );
+    customDb._users_meta = {
+      revTs: Date.now(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: actorUsername,
+      targetUsername,
+      reason,
+    };
+    await putTenantDoc(tenant, "users_custom", customDb, actorUsername, reason);
+  } catch {
+    // No bloquear el guardado principal si falla el toque de revisión auxiliar
+  }
+}
+
+function buildPublicUserProfile(
+  record: ErpUserRecord,
+  tenant: ErpTenantRecord,
+  loginAt?: string,
+  sessionId?: string
+) {
+  const cleanRole = normalizeErpRole(record.role, record.username);
+  const tenantAllowed = buildTenantAllowedModulesSet(tenant);
 
   let effectiveModules: string[];
   if (cleanRole === "Administrador General") {
@@ -86,12 +141,12 @@ function buildPublicUserProfile(
       Array.isArray(record.modules) && record.modules.length > 0
         ? [...record.modules]
         : Array.from(tenantAllowed);
-    if (rawMods.includes("carrito")) {
-      if (tenantAllowed.has("carrito:gestion_compras") && !rawMods.includes("carrito:gestion_compras")) {
-        rawMods.push("carrito:gestion_compras");
-      }
-      if (tenantAllowed.has("carrito:parametros_envios") && !rawMods.includes("carrito:parametros_envios")) {
-        rawMods.push("carrito:parametros_envios");
+    const hasExplicitCarritoSubs = rawMods.some((m) => m.startsWith("carrito:"));
+    if (rawMods.includes("carrito") && !hasExplicitCarritoSubs) {
+      for (const k of ALL_ERP_MODULE_KEYS) {
+        if (k.startsWith("carrito:") && tenantAllowed.has(k)) {
+          rawMods.push(k);
+        }
       }
     }
     effectiveModules = rawMods.filter((m) => tenantAllowed.has(m));
@@ -240,7 +295,12 @@ export async function handleErpAuth(
     });
   }
 
-  let users = await listTenantUsersFromDb(tenant);
+  const shouldBypassUsersCache =
+    req.method === "POST" ||
+    req.nextUrl.searchParams.get("action") === "list_users";
+  let users = await listTenantUsersFromDb(tenant, {
+    bypassCache: shouldBypassUsersCache,
+  });
   users = await ensureGeneralAdminPresent(tenant, users);
   const { payload: suspMetaDoc } = await getTenantDoc<
     Record<string, { reason?: string; note?: string; exactUsername?: string; email?: string }>
@@ -680,18 +740,7 @@ export async function handleErpAuth(
         );
       }
 
-      const tenantAllowed = new Set([
-        ...(tenant.is_base ? ALL_ERP_MODULE_KEYS : []),
-        ...(tenant.enabled_modules || ALL_ERP_MODULE_KEYS),
-        "perfil",
-        "tema",
-        "atajos",
-        "ayuda",
-        "ayuda:atajos",
-        "ayuda:manual_usuario",
-        "ayuda:reporte_mejoras",
-        "manual_usuario",
-      ]);
+      const tenantAllowed = buildTenantAllowedModulesSet(tenant);
 
       const rawModules = Array.isArray(payload.modules)
         ? payload.modules.map((m) => String(m))
@@ -760,6 +809,12 @@ export async function handleErpAuth(
         suspMetaDoc,
         actorRec.username,
         "save_user_exact_case"
+      );
+      await bumpUsersCustomRevision(
+        tenant,
+        actorRec.username,
+        targetUser,
+        "admin_save_user"
       );
 
       return NextResponse.json({
@@ -830,6 +885,12 @@ export async function handleErpAuth(
         }
         await clearActiveUserSession(tenant, targetUser, null);
         await softDeleteTenantUserInDb(tenant, targetUser);
+        await bumpUsersCustomRevision(
+          tenant,
+          actorRec.username,
+          targetUser,
+          "delete_user"
+        );
         byKey.delete(targetUser);
         const maxUsers = getTenantMaxUsersLimit(tenant);
         const usedUsersCount = countCommerceUsers(byKey);
@@ -852,6 +913,12 @@ export async function handleErpAuth(
         active: nextActive,
         actor: actorRec.username,
       });
+      await bumpUsersCustomRevision(
+        tenant,
+        actorRec.username,
+        targetUser,
+        "toggle_user_active"
+      );
       return NextResponse.json({
         ok: true,
         active: nextActive,
@@ -960,9 +1027,12 @@ export async function handleErpAuth(
 
       await upsertTenantUserInDb(tenant, {
         ...rec,
-        whatsapp: payload.whatsapp
-          ? String(payload.whatsapp).trim()
-          : rec.whatsapp,
+        whatsapp:
+          rec.whatsapp && String(rec.whatsapp).trim() !== ""
+            ? rec.whatsapp
+            : payload.whatsapp
+              ? String(payload.whatsapp).trim()
+              : "",
         cajaAbierta: cajaId,
         cajaAbiertaAt: cajaId ? new Date().toISOString() : null,
         actor: username,

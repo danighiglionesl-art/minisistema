@@ -30,7 +30,7 @@ const HEAVY_DOC_KEYS = new Set([
 const DOC_CACHE_BUCKET = "erp-doc-cache";
 const META_TRUST_MS = 15_000;
 const STATUS_CACHE_MS = 10_000;
-const USERS_CACHE_TTL_MS = 60_000;
+const USERS_CACHE_TTL_MS = 4_000;
 const SESSION_CACHE_TTL_MS = 10_000;
 const STORAGE_CIRCUIT_COOLDOWN_MS = 30_000;
 const STORAGE_UPLOAD_MIN_INTERVAL_MS = 12_000;
@@ -1214,17 +1214,21 @@ export async function getTenantDbStatusMap(
 }
 
 export async function listTenantUsersFromDb(
-  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  options?: { bypassCache?: boolean }
 ): Promise<ErpUserRecord[]> {
   const schema = tenant.db_schema;
-  const cached = usersMemoryCache.get(schema);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
-  }
+  const bypass = Boolean(options?.bypassCache);
+  if (!bypass) {
+    const cached = usersMemoryCache.get(schema);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
 
-  const pending = inFlightUsersReads.get(schema);
-  if (pending) {
-    return pending;
+    const pending = inFlightUsersReads.get(schema);
+    if (pending) {
+      return pending;
+    }
   }
 
   const work = (async () => {
@@ -1247,11 +1251,15 @@ export async function listTenantUsersFromDb(
     return list;
   })();
 
-  inFlightUsersReads.set(schema, work);
+  if (!bypass) {
+    inFlightUsersReads.set(schema, work);
+  }
   try {
     return await work;
   } finally {
-    inFlightUsersReads.delete(schema);
+    if (!bypass) {
+      inFlightUsersReads.delete(schema);
+    }
   }
 }
 
