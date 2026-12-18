@@ -84816,6 +84816,8 @@ function initApp() {
     orderItems: [],
     historyItems: [],
     selectedExtraArt: null,
+    extraSugMatches: [],
+    extraSugIndex: 0,
     provSugMatches: [],
     provSugIndex: 0
   };
@@ -86491,53 +86493,116 @@ function initApp() {
     const input = document.getElementById('pp-extra-search-input');
     const dropdown = document.getElementById('pp-extra-suggestions');
     if (!input || !dropdown) return;
-    const q = String(input.value || '').trim().toLowerCase();
+    const rawVal = String(input.value || '').trim();
+    const q = rawVal.toLowerCase();
     if (!q) {
       dropdown.hidden = true;
       dropdown.textContent = '';
       ppState.selectedExtraArt = null;
+      ppState.extraSugMatches = [];
+      ppState.extraSugIndex = 0;
       return;
     }
 
     const provId = Number(ppState.selectedProvId) || 0;
     const matches = searchRankedActiveArticles(q, {
-      limit: 18,
+      limit: 24,
       extraHaystackFn: (art) => String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '')
     });
 
+    ppState.extraSugMatches = matches;
+    ppState.extraSugIndex = 0;
+    ppState.selectedExtraArt = matches[0] || null;
     dropdown.textContent = '';
-    if (matches.length === 0) {
+
+    // Posicionar la ventana emergente flotante debajo del buscador (idéntico al Facturador)
+    const rect = input.getBoundingClientRect();
+    const maxTop = Math.max(58, window.innerHeight - 430);
+    const idealTop = Math.max(58, Math.min(Math.round(rect.bottom + 6), maxTop));
+    dropdown.style.top = `${idealTop}px`;
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'fact-sug-modal-header';
+    headerEl.innerHTML = `
+      <div class="fact-sug-modal-title">
+        <span>🔎 Buscador de Productos</span>
+        <span class="badge badge--gold" style="font-size:0.75rem;">"${escapeHtmlPp(rawVal.toUpperCase())}" · ${matches.length} coincidencia(s)</span>
+      </div>
+      <div class="fact-sug-modal-actions">
+        <span>↑/↓ Elegir · Enter Sumar · Esc Cerrar</span>
+        <button type="button" class="fact-sug-modal-close" title="Cerrar ventana de búsqueda (Esc)">✕ Cerrar</button>
+      </div>
+    `;
+    headerEl.querySelector('.fact-sug-modal-close')?.addEventListener('mousedown', (e) => {
+      e.preventDefault();
       dropdown.hidden = true;
-      ppState.selectedExtraArt = null;
+    });
+    dropdown.appendChild(headerEl);
+
+    const listEl = document.createElement('div');
+    listEl.className = 'fact-sug-modal-list';
+
+    if (matches.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.style.padding = '0.95rem 1rem';
+      emptyEl.style.fontSize = '0.85rem';
+      emptyEl.style.color = 'var(--silver-muted)';
+      emptyEl.innerHTML = `No se encontraron productos que coincidan con <strong>"${escapeHtmlPp(rawVal.toUpperCase())}"</strong>.`;
+      listEl.appendChild(emptyEl);
+      dropdown.appendChild(listEl);
+      dropdown.hidden = false;
       return;
     }
 
-    ppState.selectedExtraArt = matches[0];
-    matches.forEach((art) => {
+    matches.forEach((art, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'verificador-suggestion-item';
+      btn.className = 'fact-sug-item' + (idx === ppState.extraSugIndex ? ' is-highlighted' : '');
+      btn.setAttribute('role', 'option');
       const isSameProv = provId > 0 && isArtAssignedToSupplier(art, provId);
       const provLabel = isSameProv ? '✓ Del proveedor elegido' : `Prov: ${getArtPrimarySupplierName(art)}`;
       const sm = getArticleStockMinimo(art);
-      btn.innerHTML =
-        `<div style="display:flex; justify-content:space-between; gap:0.6rem; width:100%; align-items:center;">
-          <div>
-            <strong>#${escapeHtmlPp(art.c)} · ${escapeHtmlPp(art.n)}</strong>
-            <div style="font-size:0.75rem; color:var(--silver-muted);">${escapeHtmlPp(provLabel)} · Stock: <strong>${art.sf ?? 0}</strong> (Mín: ${sm})</div>
-          </div>
-          <span style="font-weight:800; color:var(--gold-main); white-space:nowrap;">$ ${formatArs(art.cfn || art.cn || 0)}</span>
-        </div>`;
-      btn.addEventListener('click', () => {
+      const stockNum = Number(art.sf ?? 0);
+      const stockClass = stockNum <= 0 ? 'fact-stock-dot--zero' : (stockNum < sm ? 'fact-stock-dot--low' : 'fact-stock-dot--ok');
+      const costVal = Number(art.cfn || art.cn || 0);
+
+      const mainDiv = document.createElement('div');
+      mainDiv.className = 'fact-sug-main';
+      mainDiv.innerHTML = `
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <span class="art-code-pill">#${escapeHtmlPp(art.c)}</span>
+          <strong>${escapeHtmlPp(art.n)}</strong>
+        </div>
+        <div style="font-size:0.76rem; color:var(--silver-muted);">
+          ${escapeHtmlPp(provLabel)} · Mín: ${sm}
+        </div>
+      `;
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'fact-sug-meta';
+      metaDiv.innerHTML = `
+        <span style="font-weight:800; font-size:0.88rem; color:var(--gold-dark);">$ ${formatArs(costVal)}</span>
+        <span class="fact-stock-dot ${stockClass}">Stock: ${stockNum}</span>
+      `;
+
+      btn.appendChild(mainDiv);
+      btn.appendChild(metaDiv);
+
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
         const qty = Math.max(0.01, Number(document.getElementById('pp-extra-qty-input')?.value) || 1);
         addOrUpdateArticleInOrder(art, qty);
         input.value = '';
         dropdown.hidden = true;
         ppState.selectedExtraArt = null;
+        ppState.extraSugMatches = [];
+        ppState.extraSugIndex = 0;
         input.focus();
       });
-      dropdown.appendChild(btn);
+      listEl.appendChild(btn);
     });
+
+    dropdown.appendChild(listEl);
     dropdown.hidden = false;
   }
 
@@ -86864,18 +86929,67 @@ function initApp() {
 
       const extraInput = document.getElementById('pp-extra-search-input');
       const extraDropdown = document.getElementById('pp-extra-suggestions');
+      extraInput?.addEventListener('focus', () => {
+        if (extraInput.value.trim()) renderPpExtraSuggestions();
+      });
+      extraInput?.addEventListener('click', () => {
+        if (extraInput.value.trim()) renderPpExtraSuggestions();
+      });
       extraInput?.addEventListener('input', renderPpExtraSuggestions);
       extraInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (extraDropdown && extraDropdown.hidden && extraInput.value.trim()) {
+            renderPpExtraSuggestions();
+            return;
+          }
+          const items = extraDropdown ? extraDropdown.querySelectorAll('.fact-sug-item') : [];
+          if (items.length > 0) {
+            ppState.extraSugIndex = (ppState.extraSugIndex + 1) % items.length;
+            ppState.selectedExtraArt = ppState.extraSugMatches[ppState.extraSugIndex] || null;
+            items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ppState.extraSugIndex));
+            items[ppState.extraSugIndex]?.scrollIntoView({ block: 'nearest' });
+          }
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          const items = extraDropdown ? extraDropdown.querySelectorAll('.fact-sug-item') : [];
+          if (items.length > 0) {
+            ppState.extraSugIndex = (ppState.extraSugIndex - 1 + items.length) % items.length;
+            ppState.selectedExtraArt = ppState.extraSugMatches[ppState.extraSugIndex] || null;
+            items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ppState.extraSugIndex));
+            items[ppState.extraSugIndex]?.scrollIntoView({ block: 'nearest' });
+          }
+          return;
+        }
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (ppState.selectedExtraArt) {
+          const chosenArt =
+            (extraDropdown && !extraDropdown.hidden && ppState.extraSugMatches[ppState.extraSugIndex]) ||
+            ppState.selectedExtraArt;
+          if (chosenArt) {
             const qty = Math.max(0.01, Number(document.getElementById('pp-extra-qty-input')?.value) || 1);
-            addOrUpdateArticleInOrder(ppState.selectedExtraArt, qty);
+            addOrUpdateArticleInOrder(chosenArt, qty);
             extraInput.value = '';
             if (extraDropdown) extraDropdown.hidden = true;
             ppState.selectedExtraArt = null;
+            ppState.extraSugMatches = [];
+            ppState.extraSugIndex = 0;
           }
         } else if (e.key === 'Escape' && extraDropdown) {
+          extraDropdown.hidden = true;
+        }
+      });
+
+      document.addEventListener('mousedown', (ev) => {
+        if (
+          extraDropdown &&
+          !extraDropdown.hidden &&
+          extraInput &&
+          ev.target !== extraInput &&
+          !extraDropdown.contains(ev.target)
+        ) {
           extraDropdown.hidden = true;
         }
       });
