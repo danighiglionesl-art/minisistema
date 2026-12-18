@@ -19729,82 +19729,199 @@ function initApp() {
     focusFirstCodeInput();
   }
 
+  function deleteFactAutosaveEntry(cajaId, targetDraft) {
+    const cId = String(cajaId || STATE.activeCajaId || 'caja1');
+    if (!targetDraft) return;
+    if (targetDraft._isActive) {
+      try {
+        localStorage.removeItem(getFactAutosaveKey(cId));
+      } catch {}
+    } else {
+      try {
+        const hist = readFactAutosaveHistory(cId);
+        const targetId = String(targetDraft.id || '');
+        const targetSavedAt = String(targetDraft.savedAt || '');
+        const nextHist = hist.filter((h) => {
+          if (targetId && String(h.id || '') === targetId) return false;
+          if (!targetId && targetSavedAt && String(h.savedAt || '') === targetSavedAt) return false;
+          return true;
+        });
+        if (nextHist.length > 0) {
+          localStorage.setItem(getFactAutosaveHistKey(cId), JSON.stringify(nextHist));
+        } else {
+          localStorage.removeItem(getFactAutosaveHistKey(cId));
+        }
+      } catch {}
+    }
+    refreshFactAutosaveUI(cId);
+  }
+
+  function clearAllFactAutosavesForCaja(cajaId) {
+    const cId = String(cajaId || STATE.activeCajaId || 'caja1');
+    clearTimeout(_factAutosaveTimer);
+    try {
+      localStorage.removeItem(getFactAutosaveKey(cId));
+      localStorage.removeItem(getFactAutosaveHistKey(cId));
+    } catch {}
+    refreshFactAutosaveUI(cId);
+  }
+
   function openFactRescueDraftsModal() {
-    const existing = document.getElementById('ms-fact-rescue-modal');
-    if (existing) existing.remove();
+    const prevEl = document.getElementById('ms-fact-rescue-modal');
+    if (prevEl) {
+      try {
+        if (typeof prevEl.close === 'function' && prevEl.open) prevEl.close();
+      } catch {}
+      prevEl.remove();
+    }
 
     const cajaId = String(STATE.activeCajaId || 'caja1');
-    const activeDraft = STATE.factItems.length === 0 ? readFactAutosaveDraft(cajaId) : null;
-    const hist = readFactAutosaveHistory(cajaId);
-    const list = [];
-    if (activeDraft) list.push({ ...activeDraft, _isActive: true });
-    hist.forEach((h) => list.push(h));
+    const dlg = document.createElement('dialog');
+    dlg.id = 'ms-fact-rescue-modal';
+    dlg.className = 'erp-dialog brand-confirm-dialog';
+    dlg.style.cssText = 'width:min(95vw,660px);max-width:660px;';
 
-    const ov = document.createElement('div');
-    ov.id = 'ms-fact-rescue-modal';
-    ov.setAttribute('role', 'dialog');
-    ov.setAttribute('aria-modal', 'true');
-    ov.style.cssText =
-      'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.62);backdrop-filter:blur(3px);' +
-      'display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;';
+    const logoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      : ACTIVE_BRAND?.isPaseoAlberdi
+      ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
+      ? '/sistema/assets/img/minisistema/icon-192.png'
+      : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
+    const brandEyebrow = `${ACTIVE_BRAND?.upperFullName || 'CASA NUEVA SUPERMERCADO'} · SISTEMA ERP`;
+    const cajaTitle = `Borradores Autoguardados · ${(CAJAS_CONFIG[cajaId]?.nombre || cajaId).toUpperCase()}`;
 
-    const rowsHtml = list.length === 0
-      ? '<div style="text-align:center;padding:1.5rem;opacity:0.75;font-size:0.86rem;">No hay borradores autoguardados en las últimas 24 horas para esta caja.</div>'
-      : list
-          .map((d, idx) => {
-            const hhmm = formatDraftHourAr(d.savedAt);
-            const cli = escapeHtml(d.client?.nombre || 'CONSUMIDOR FINAL');
-            const previewItems = (d.items || [])
-              .slice(0, 3)
-              .map((it) => `${it.cantidad}x ${escapeHtml(it.nombre)}`)
-              .join(' · ');
-            const moreTxt = (d.items || []).length > 3 ? ` (+${d.items.length - 3} más)` : '';
-            const tagTxt = d._isActive ? 'Autoguardado activo' : d.reason === 'descartado' ? 'Descartado' : 'Respaldo reciente';
-            return (
-              `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.75rem 0.9rem;border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;background:var(--bg-card,#fff);">` +
-                `<div style="min-width:0;flex:1;">` +
-                  `<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">` +
-                    `<strong style="font-size:0.88rem;">${cli}</strong>` +
-                    `<span class="badge badge--gold" style="font-size:0.7rem;">${hhmm} · ${tagTxt}</span>` +
-                  `</div>` +
-                  `<div style="font-size:0.77rem;opacity:0.8;margin-top:0.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${previewItems}${moreTxt}</div>` +
-                  `<div style="font-size:0.8rem;font-weight:800;margin-top:0.22rem;">${(d.items || []).length} ítems · $ ${formatArs(d.total || 0)} · ${escapeHtml(d.medioPago || 'Contado')}</div>` +
-                `</div>` +
-                `<button type="button" class="btn-primary btn-sm" data-rescue-idx="${idx}" style="height:34px;border-radius:9px;flex-shrink:0;">↩️ Recuperar</button>` +
-              `</div>`
-            );
-          })
-          .join('');
+    const uniformRowBtnStyle =
+      'width:124px;min-width:124px;min-height:36px;height:36px;padding:0 0.7rem;border-radius:9px;' +
+      'display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:0.82rem;font-weight:700;box-sizing:border-box;';
+    const uniformFooterBtnStyle =
+      'width:144px;min-width:144px;min-height:38px;height:38px;padding:0 0.9rem;border-radius:10px;' +
+      'display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:0.85rem;font-weight:700;box-sizing:border-box;';
 
-    ov.innerHTML =
-      `<div style="width:100%;max-width:680px;max-height:85vh;background:var(--bg-card,#fff);border-radius:16px;border:1.5px solid var(--border-subtle,#cbd5e1);box-shadow:0 24px 64px rgba(15,23,42,0.38);display:flex;flex-direction:column;overflow:hidden;">` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.15rem;background:linear-gradient(135deg,#112D3A 0%,#1a4254 100%);color:#fff;">` +
-          `<strong style="font-size:0.98rem;">💾 Borradores Autoguardados · ${escapeHtml((CAJAS_CONFIG[cajaId]?.nombre || cajaId).toUpperCase())}</strong>` +
-          `<button type="button" data-rescue-close style="width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.28);background:transparent;color:#fff;cursor:pointer;font-weight:800;">✕</button>` +
-        `</div>` +
-        `<div style="padding:1rem 1.15rem;overflow-y:auto;display:grid;gap:0.6rem;background:var(--bg-body,#f8fafc);">${rowsHtml}</div>` +
-        `<div style="display:flex;justify-content:flex-end;padding:0.75rem 1.15rem;border-top:1px solid var(--border-subtle,#e2e8f0);background:var(--bg-card,#fff);">` +
-          `<button type="button" class="btn-secondary btn-sm" data-rescue-close style="height:34px;border-radius:9px;">Cerrar</button>` +
-        `</div>` +
-      `</div>`;
+    let currentList = [];
 
-    document.body.appendChild(ov);
-    const close = () => {
-      ov.remove();
-      document.removeEventListener('keydown', onEsc);
+    const closeModal = () => {
+      try {
+        if (dlg.open) dlg.close();
+      } catch {}
+      dlg.remove();
     };
-    const onEsc = (ev) => { if (ev.key === 'Escape') close(); };
-    document.addEventListener('keydown', onEsc);
-    ov.querySelectorAll('[data-rescue-close]').forEach((b) => b.addEventListener('click', close));
-    ov.addEventListener('click', (ev) => { if (ev.target === ov) close(); });
-    ov.querySelectorAll('[data-rescue-idx]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const idx = Number(b.getAttribute('data-rescue-idx'));
-        const chosen = list[idx];
-        close();
-        if (chosen) restoreFactAutosaveSnapshot(chosen);
-      });
+
+    const renderModalContent = () => {
+      const activeDraft = STATE.factItems.length === 0 ? readFactAutosaveDraft(cajaId) : null;
+      const hist = readFactAutosaveHistory(cajaId);
+      currentList = [];
+      if (activeDraft) currentList.push({ ...activeDraft, _isActive: true });
+      hist.forEach((h) => currentList.push(h));
+
+      const rowsHtml = currentList.length === 0
+        ? '<div style="text-align:center;padding:1.6rem 1rem;color:var(--text-secondary,#64748b);font-size:0.88rem;font-weight:600;">No hay borradores pendientes en esta caja.</div>'
+        : currentList
+            .map((d, idx) => {
+              const hhmm = formatDraftHourAr(d.savedAt);
+              const cli = escapeHtml(d.client?.nombre || 'CONSUMIDOR FINAL');
+              const previewItems = (d.items || [])
+                .slice(0, 3)
+                .map((it) => `${it.cantidad}x ${escapeHtml(it.nombre)}`)
+                .join(' · ');
+              const moreTxt = (d.items || []).length > 3 ? ` (+${d.items.length - 3} más)` : '';
+              const tagTxt = d._isActive ? `${hhmm} · Activo` : hhmm;
+              return (
+                `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.85rem;flex-wrap:wrap;padding:0.85rem 1rem;border:1.5px solid var(--border-subtle,#dbe7ec);border-radius:12px;background:var(--bg-card,#ffffff);">` +
+                  `<div style="flex:1 1 260px;min-width:0;">` +
+                    `<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">` +
+                      `<strong style="font-size:0.92rem;color:var(--text-primary,#0f172a);">${cli}</strong>` +
+                      `<span style="display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;padding:0.14rem 0.58rem;font-size:0.72rem;font-weight:800;background:rgba(212,160,23,0.16);color:var(--gold-dark,#92400e);border:1px solid rgba(212,160,23,0.38);">${escapeHtml(tagTxt)}</span>` +
+                    `</div>` +
+                    `<div style="font-size:0.79rem;color:var(--text-secondary,#475569);margin-top:0.22rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${previewItems}${moreTxt}</div>` +
+                    `<div style="font-size:0.84rem;font-weight:800;color:var(--text-primary,#0f172a);margin-top:0.24rem;">${(d.items || []).length} ${(d.items || []).length === 1 ? 'ítem' : 'ítems'} · $ ${formatArs(d.total || 0)} · ${escapeHtml(d.medioPago || 'Contado')}</div>` +
+                  `</div>` +
+                  `<div style="display:flex;align-items:center;gap:0.45rem;flex-shrink:0;margin-left:auto;">` +
+                    `<button type="button" class="btn-primary btn-sm" data-rescue-idx="${idx}" style="${uniformRowBtnStyle}">↩️ Recuperar</button>` +
+                    `<button type="button" class="btn-secondary btn-sm" data-discard-idx="${idx}" style="${uniformRowBtnStyle}">✕ Descartar</button>` +
+                  `</div>` +
+                `</div>`
+              );
+            })
+            .join('');
+
+      dlg.innerHTML =
+        `<header class="brand-confirm-header">` +
+          `<div class="brand-confirm-identity">` +
+            `<div class="brand-confirm-logo-box">` +
+              `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ACTIVE_BRAND?.fullName || 'Sistema ERP')}" onerror="this.src='${escapeHtml(fallbackLogoSrc)}'" />` +
+            `</div>` +
+            `<div class="brand-confirm-titles">` +
+              `<span class="brand-confirm-eyebrow">${escapeHtml(brandEyebrow)}</span>` +
+              `<h3 class="brand-confirm-title">${escapeHtml(cajaTitle)}</h3>` +
+            `</div>` +
+          `</div>` +
+          `<button type="button" class="brand-confirm-close-x" data-rescue-close aria-label="Cerrar">✕</button>` +
+        `</header>` +
+        `<div style="padding:1rem 1.2rem;max-height:60vh;overflow-y:auto;display:grid;gap:0.65rem;background:var(--bg-body,#f8fafc);">${rowsHtml}</div>` +
+        `<footer style="display:flex;align-items:center;justify-content:flex-end;gap:0.6rem;flex-wrap:wrap;padding:0.85rem 1.2rem;border-top:1px solid var(--border-subtle,#e2e8f0);background:var(--bg-card,#ffffff);">` +
+          (currentList.length > 0
+            ? `<button type="button" class="btn-secondary btn-sm" data-rescue-clear-all style="${uniformFooterBtnStyle};color:var(--danger,#dc2626);">🗑️ Vaciar Todo</button>`
+            : '') +
+          `<button type="button" class="btn-secondary btn-sm" data-rescue-close style="${uniformFooterBtnStyle}">Cerrar</button>` +
+        `</footer>`;
+    };
+
+    renderModalContent();
+    document.body.appendChild(dlg);
+
+    dlg.addEventListener('cancel', (ev) => {
+      ev.preventDefault();
+      closeModal();
     });
+    dlg.addEventListener('click', (ev) => {
+      if (ev.target === dlg) {
+        closeModal();
+        return;
+      }
+      if (ev.target.closest('[data-rescue-close]')) {
+        closeModal();
+        return;
+      }
+      if (ev.target.closest('[data-rescue-clear-all]')) {
+        clearAllFactAutosavesForCaja(cajaId);
+        closeModal();
+        return;
+      }
+      const btnRescue = ev.target.closest('[data-rescue-idx]');
+      if (btnRescue) {
+        const idx = Number(btnRescue.getAttribute('data-rescue-idx'));
+        const chosen = currentList[idx];
+        closeModal();
+        if (chosen) {
+          if (!chosen._isActive) deleteFactAutosaveEntry(cajaId, chosen);
+          restoreFactAutosaveSnapshot(chosen);
+        }
+        return;
+      }
+      const btnDiscard = ev.target.closest('[data-discard-idx]');
+      if (btnDiscard) {
+        const idx = Number(btnDiscard.getAttribute('data-discard-idx'));
+        const chosen = currentList[idx];
+        if (chosen) {
+          deleteFactAutosaveEntry(cajaId, chosen);
+          const remainingActive = STATE.factItems.length === 0 ? readFactAutosaveDraft(cajaId) : null;
+          const remainingHist = readFactAutosaveHistory(cajaId);
+          if (!remainingActive && remainingHist.length === 0) {
+            closeModal();
+          } else {
+            renderModalContent();
+          }
+        }
+      }
+    });
+
+    if (typeof dlg.showModal === 'function') {
+      dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
   }
 
   document.getElementById('btn-fact-autosave-restore')?.addEventListener('click', () => {
@@ -19812,7 +19929,7 @@ function initApp() {
     if (draft) restoreFactAutosaveSnapshot(draft);
   });
   document.getElementById('btn-fact-autosave-discard')?.addEventListener('click', () => {
-    clearActiveFactAutosave(STATE.activeCajaId || 'caja1', true, 'descartado');
+    clearActiveFactAutosave(STATE.activeCajaId || 'caja1', false, 'descartado');
   });
   document.getElementById('btn-fact-rescue-drafts')?.addEventListener('click', () => {
     openFactRescueDraftsModal();
@@ -19838,10 +19955,11 @@ function initApp() {
 
   function resetInvoiceToDefaults(opts = {}) {
     const wasEmitted = Boolean(opts && opts.emitted);
-    if (!wasEmitted && Array.isArray(STATE.factItems) && STATE.factItems.length > 0) {
+    const wasExplicitCancel = Boolean(opts && opts.explicitCancel);
+    if (!wasEmitted && !wasExplicitCancel && Array.isArray(STATE.factItems) && STATE.factItems.length > 0) {
       clearActiveFactAutosave(STATE.activeCajaId || 'caja1', true, 'limpiado');
-    } else if (wasEmitted) {
-      clearActiveFactAutosave(STATE.activeCajaId || 'caja1', false, 'emitido');
+    } else if (wasEmitted || wasExplicitCancel) {
+      clearActiveFactAutosave(STATE.activeCajaId || 'caja1', false, wasEmitted ? 'emitido' : 'cancelado');
     }
     _factAutosaveSuppress = true;
     try {
@@ -28556,7 +28674,7 @@ function initApp() {
 
   // Botón Cancelar Comprobante
   document.getElementById('btn-fact-cancelar')?.addEventListener('click', () => {
-    resetInvoiceToDefaults();
+    resetInvoiceToDefaults({ explicitCancel: true });
   });
 
   // =========================================================================
@@ -45898,7 +46016,7 @@ function initApp() {
     if (accionCode === 'pos:cancelar') {
       const posSec = document.getElementById('sec-caja-pos');
       if (posSec && !posSec.hidden) {
-        resetInvoiceToDefaults();
+        resetInvoiceToDefaults({ explicitCancel: true });
       }
     }
   }
