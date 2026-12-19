@@ -9,10 +9,9 @@ import {
   getTenantDocMeta,
   listCatalogDeltas,
   listPendingPosEvents,
-  markCatalogDeltasCompacted,
-  markPosEventsCompacted,
   putTenantDoc,
   putTenantMediaInDb,
+  tryClaimCompactionLease,
   upsertCatalogDeltas,
   type ErpCatalogDeltaRecord,
   type ErpPosEventRecord,
@@ -199,6 +198,13 @@ async function compactMergedCatalogSnapshot(
 
   lastCatalogCompactAttemptAt.set(key, nowMs);
   const work = (async () => {
+    if (!forceRun) {
+      const claimed = await tryClaimCompactionLease(tenant, "catalog_db", 120);
+      if (!claimed) {
+        return { rev: 0, compactedDeltas: 0, compactedPosEvents: 0 };
+      }
+    }
+
     const arts = Array.isArray(mergedDb.articulos) ? mergedDb.articulos : [];
     const consolidatedDoc: AnyObj = {
       ...mergedDb,
@@ -221,34 +227,23 @@ async function compactMergedCatalogSnapshot(
       action,
     });
 
-    if (!inDbRes.unsupported) {
-      if (!inDbRes.skipped && inDbRes.rev > 0) {
-        fullCatalogGzipCache.delete(key);
-        storeGzipCache.delete(key);
-      }
-      return {
-        rev: inDbRes.rev,
-        compactedDeltas: inDbRes.compactedDeltas,
-        compactedPosEvents: inDbRes.compactedPosEvents,
-      };
+    if (inDbRes.unsupported) {
+      // Prohibido caer a escritura no atómica (putTenantDoc + markPosEventsCompacted por separado),
+      // porque cualquier fallo intermedio re-aplicaría los deltas POS y corrompería el stock.
+      throw new Error(
+        `Compactación atómica erp_compact_catalog_in_db no disponible en ${tenant.db_schema}`
+      );
     }
 
-    const saved = await putTenantDoc(
-      tenant,
-      "catalog_db",
-      consolidatedDoc,
-      actor,
-      action
-    );
-    const compactedDeltas =
-      maxDeltaRev > 0 ? await markCatalogDeltasCompacted(tenant, maxDeltaRev) : 0;
-    const compactedPosEvents =
-      maxStockEvId > 0
-        ? await markPosEventsCompacted(tenant, maxStockEvId, "catalog")
-        : 0;
-    fullCatalogGzipCache.delete(key);
-    storeGzipCache.delete(key);
-    return { rev: saved.rev, compactedDeltas, compactedPosEvents };
+    if (!inDbRes.skipped && inDbRes.rev > 0) {
+      fullCatalogGzipCache.delete(key);
+      storeGzipCache.delete(key);
+    }
+    return {
+      rev: inDbRes.rev,
+      compactedDeltas: inDbRes.compactedDeltas,
+      compactedPosEvents: inDbRes.compactedPosEvents,
+    };
   })();
 
   inFlightCatalogCompactions.set(key, work);

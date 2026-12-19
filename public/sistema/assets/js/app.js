@@ -84985,6 +84985,7 @@ function initApp() {
   // SUBMÓDULO: PEDIDOS A PROVEEDORES Y CONTROL DE STOCK MÍNIMO SUGERIDO
   // =========================================================================
   const PP_PAGE_SIZE = 50;
+  const PP_HISTORY_PAGE_SIZE = 10;
   const ppState = {
     initialized: false,
     selectedProvId: 0,
@@ -84994,6 +84995,7 @@ function initApp() {
     editingOrderNumero: '',
     orderItems: [],
     historyItems: [],
+    historyPage: 1,
     selectedExtraArt: null,
     extraSugMatches: [],
     extraSugIndex: 0,
@@ -85281,8 +85283,14 @@ function initApp() {
       return;
     }
 
+    const seenIds = new Set();
     const matches = (STATE.articulos || []).filter((art) => {
       if (!isArtAssignedToSupplier(art, provId)) return false;
+      const aid = Number(art.id || 0);
+      if (aid > 0) {
+        if (seenIds.has(aid)) return false;
+        seenIds.add(aid);
+      }
       if (rubroId > 0 && Number(art.r) !== rubroId) return false;
       const sf = Number(art.sf ?? 0);
       const sm = getArticleStockMinimo(art);
@@ -85305,10 +85313,9 @@ function initApp() {
     });
 
     matches.sort((a, b) => {
-      const lowA = isArticleBelowStockMinimo(a) ? 0 : 1;
-      const lowB = isArticleBelowStockMinimo(b) ? 0 : 1;
-      if (lowA !== lowB) return lowA - lowB;
-      return String(a.n || '').localeCompare(String(b.n || ''), 'es-AR');
+      const cmpName = String(a.n || '').trim().localeCompare(String(b.n || '').trim(), 'es-AR', { sensitivity: 'base' });
+      if (cmpName !== 0) return cmpName;
+      return String(a.c || '').localeCompare(String(b.c || ''), 'es-AR');
     });
 
     ppState.supplierFiltered = matches;
@@ -85743,7 +85750,23 @@ function initApp() {
       showPpFeedback('⚠️ Seleccioná primero un proveedor para imprimir su listado.', true);
       return;
     }
-    const items = Array.isArray(ppState.supplierFiltered) ? ppState.supplierFiltered : [];
+    const rawItems = Array.isArray(ppState.supplierFiltered) ? ppState.supplierFiltered : [];
+    const seenPrintIds = new Set();
+    const items = rawItems
+      .filter((art) => {
+        if (!art) return false;
+        const aid = Number(art.id || 0);
+        if (aid > 0) {
+          if (seenPrintIds.has(aid)) return false;
+          seenPrintIds.add(aid);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const cmpName = String(a.n || '').trim().localeCompare(String(b.n || '').trim(), 'es-AR', { sensitivity: 'base' });
+        if (cmpName !== 0) return cmpName;
+        return String(a.c || '').localeCompare(String(b.c || ''), 'es-AR');
+      });
     if (items.length === 0) {
       showPpFeedback('⚠️ No hay productos en el listado actual para imprimir.', true);
       return;
@@ -86536,12 +86559,15 @@ function initApp() {
         }
       }
     } catch {}
-    renderPpHistoryTable();
+    renderPpHistoryTable(1);
   }
 
-  function renderPpHistoryTable() {
+  function renderPpHistoryTable(page = null) {
     const tbody = document.getElementById('pp-history-tbody');
     if (!tbody) return;
+    if (page !== null && page !== undefined && typeof page === 'number' && Number.isFinite(page)) {
+      ppState.historyPage = Math.max(1, Math.floor(page));
+    }
     const q = String(document.getElementById('pp-history-filter-q')?.value || '').trim().toLowerCase();
     const estFilter = String(document.getElementById('pp-history-filter-estado')?.value || '').trim().toUpperCase();
 
@@ -86556,6 +86582,7 @@ function initApp() {
 
     tbody.textContent = '';
     if (filtered.length === 0) {
+      ppState.historyPage = 1;
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 6;
@@ -86563,11 +86590,24 @@ function initApp() {
       td.textContent = 'Todavía no hay pedidos guardados con los filtros seleccionados.';
       tr.appendChild(td);
       tbody.appendChild(tr);
+      renderTenByTenPaginationBar({
+        containerId: 'pp-history-pagination',
+        totalItems: 0,
+        pageSize: PP_HISTORY_PAGE_SIZE,
+        currentPage: 1,
+        itemLabel: 'pedidos',
+        onPageChange: (p) => renderPpHistoryTable(p)
+      });
       return;
     }
 
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PP_HISTORY_PAGE_SIZE));
+    ppState.historyPage = Math.min(Math.max(1, Number(ppState.historyPage) || 1), totalPages);
+    const startIdx = (ppState.historyPage - 1) * PP_HISTORY_PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + PP_HISTORY_PAGE_SIZE);
+
     const frag = document.createDocumentFragment();
-    filtered.forEach((ord) => {
+    pageItems.forEach((ord) => {
       const tr = document.createElement('tr');
 
       const tdNum = document.createElement('td');
@@ -86642,7 +86682,17 @@ function initApp() {
         if (inpObs) inpObs.value = ord.observaciones || '';
         const selOrderEst = document.getElementById('pp-order-estado');
         if (selOrderEst) selOrderEst.value = ord.estado || 'PENDIENTE';
-        ppState.orderItems = Array.isArray(ord.items) ? ord.items.map((x) => ({ ...x })) : [];
+        const dedupedOrderItems = [];
+        const seenOrderArtIds = new Set();
+        (Array.isArray(ord.items) ? ord.items : []).forEach((x) => {
+          const aid = Number(x?.artId || 0);
+          if (aid > 0) {
+            if (seenOrderArtIds.has(aid)) return;
+            seenOrderArtIds.add(aid);
+          }
+          dedupedOrderItems.push({ ...x });
+        });
+        ppState.orderItems = dedupedOrderItems;
         applyPpSupplierFilters(1);
         renderPpOrderTable();
         updatePpKpis();
@@ -86704,6 +86754,14 @@ function initApp() {
       frag.appendChild(tr);
     });
     tbody.appendChild(frag);
+    renderTenByTenPaginationBar({
+      containerId: 'pp-history-pagination',
+      totalItems: filtered.length,
+      pageSize: PP_HISTORY_PAGE_SIZE,
+      currentPage: ppState.historyPage,
+      itemLabel: 'pedidos',
+      onPageChange: (p) => renderPpHistoryTable(p)
+    });
   }
 
   function renderPpExtraSuggestions() {
@@ -86724,6 +86782,7 @@ function initApp() {
     const provId = Number(ppState.selectedProvId) || 0;
     const matches = searchRankedActiveArticles(q, {
       limit: 24,
+      filterFn: provId > 0 ? (art) => !isArtAssignedToSupplier(art, provId) : null,
       extraHaystackFn: (art) => String(STATE.marcasMap?.get(Number(art.mk))?.nombre || '')
     });
 
@@ -86764,7 +86823,9 @@ function initApp() {
       emptyEl.style.padding = '0.95rem 1rem';
       emptyEl.style.fontSize = '0.85rem';
       emptyEl.style.color = 'var(--silver-muted)';
-      emptyEl.innerHTML = `No se encontraron productos que coincidan con <strong>"${escapeHtmlPp(rawVal.toUpperCase())}"</strong>.`;
+      emptyEl.innerHTML = provId > 0
+        ? `No se encontraron productos fuera del listado del proveedor elegido para <strong>"${escapeHtmlPp(rawVal.toUpperCase())}"</strong>.`
+        : `No se encontraron productos que coincidan con <strong>"${escapeHtmlPp(rawVal.toUpperCase())}"</strong>.`;
       listEl.appendChild(emptyEl);
       dropdown.appendChild(listEl);
       dropdown.hidden = false;
@@ -86858,6 +86919,11 @@ function initApp() {
     }
 
     ppState.selectedProvId = targetProvId;
+    ppState.selectedExtraArt = null;
+    ppState.extraSugMatches = [];
+    ppState.extraSugIndex = 0;
+    const extraSugBox = document.getElementById('pp-extra-suggestions');
+    if (extraSugBox) extraSugBox.hidden = true;
     populatePpProveedoresSelect();
     populatePpRubrosFilter();
     const selProv = document.getElementById('pp-proveedor-select');
@@ -87109,15 +87175,29 @@ function initApp() {
           showPpFeedback('⚠️ Seleccioná primero un proveedor para cargar automáticamente sus productos debajo del Stock Mínimo.', true);
           return;
         }
+        const seenLowIds = new Set();
+        const lowArts = (STATE.articulos || [])
+          .filter((art) => {
+            if (!isArtAssignedToSupplier(art, provId) || !isArticleBelowStockMinimo(art)) return false;
+            const aid = Number(art.id || 0);
+            if (aid > 0) {
+              if (seenLowIds.has(aid)) return false;
+              seenLowIds.add(aid);
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const cmpName = String(a.n || '').trim().localeCompare(String(b.n || '').trim(), 'es-AR', { sensitivity: 'base' });
+            if (cmpName !== 0) return cmpName;
+            return String(a.c || '').localeCompare(String(b.c || ''), 'es-AR');
+          });
         let added = 0;
-        (STATE.articulos || []).forEach((art) => {
-          if (isArtAssignedToSupplier(art, provId) && isArticleBelowStockMinimo(art)) {
-            const sm = getArticleStockMinimo(art);
-            const sf = round2(Number(art.sf ?? 0));
-            const suggestedQty = Math.max(1, round2(sm - sf));
-            addOrUpdateArticleInOrder(art, suggestedQty, { silent: true });
-            added += 1;
-          }
+        lowArts.forEach((art) => {
+          const sm = getArticleStockMinimo(art);
+          const sf = round2(Number(art.sf ?? 0));
+          const suggestedQty = Math.max(1, round2(sm - sf));
+          addOrUpdateArticleInOrder(art, suggestedQty, { silent: true });
+          added += 1;
         });
         if (added === 0) {
           showPpFeedback('ℹ️ Este proveedor no tiene productos por debajo del Stock Mínimo en este momento.');
@@ -87290,7 +87370,7 @@ function initApp() {
               ppState.historyItems = json.items;
             }
             renderPpOrderTable();
-            renderPpHistoryTable();
+            renderPpHistoryTable(1);
             updatePpKpis();
             showPpFeedback(`💾 Pedido ${json.pedido.numero} (${json.pedido.proveedorNombre}) guardado correctamente.`);
           } else {
@@ -87320,8 +87400,8 @@ function initApp() {
         exportSupplierOrderCsv(buildCurrentOrderPayload());
       });
 
-      document.getElementById('pp-history-filter-q')?.addEventListener('input', renderPpHistoryTable);
-      document.getElementById('pp-history-filter-estado')?.addEventListener('change', renderPpHistoryTable);
+      document.getElementById('pp-history-filter-q')?.addEventListener('input', () => renderPpHistoryTable(1));
+      document.getElementById('pp-history-filter-estado')?.addEventListener('change', () => renderPpHistoryTable(1));
     }
 
     if (options && options.bindOnly) {

@@ -1706,7 +1706,11 @@ export async function compactCatalogInDb(
   });
 
   if (error) {
-    if (/erp_compact_catalog_in_db/i.test(error.message || "")) {
+    const errMsg = String(error.message || "");
+    if (
+      /erp_compact_catalog_in_db/i.test(errMsg) &&
+      /could not find the function|does not exist/i.test(errMsg)
+    ) {
       return {
         ok: false,
         skipped: false,
@@ -1717,12 +1721,13 @@ export async function compactCatalogInDb(
       };
     }
     throw new Error(
-      `Error compactando catalog_db (${tenant.db_schema}): ${error.message}`
+      `Error compactando catalog_db (${tenant.db_schema}): ${errMsg}`
     );
   }
 
   const row = (data || {}) as {
     ok?: boolean;
+    not_found?: boolean;
     skipped?: boolean;
     rev?: number;
     updated_at?: string;
@@ -1731,6 +1736,12 @@ export async function compactCatalogInDb(
     compacted_deltas?: number;
     compacted_pos?: number;
   };
+
+  if (row.ok === false || row.not_found) {
+    throw new Error(
+      `Compactación de catalog_db rechazada en DB (${tenant.db_schema}): ${JSON.stringify(row)}`
+    );
+  }
 
   if (row.skipped) {
     return {
