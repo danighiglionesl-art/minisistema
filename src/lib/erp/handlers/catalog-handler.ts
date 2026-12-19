@@ -2077,9 +2077,17 @@ export async function handleErpCatalog(
       }
       if (!Array.isArray(art.pr)) art.pr = [];
       const existing = art.pr.find((p: AnyObj) => Number(p.p) === provId);
-      if (existing) existing.cf = codFab;
-      else if (provId > 0) art.pr.push({ p: provId, cf: codFab });
-      art.cf = codFab;
+      if (existing) {
+        if (codFab) existing.cf = codFab;
+      } else if (provId > 0) {
+        art.pr.push({ p: provId, cf: codFab });
+      }
+      if (provId > 0 && (!art.p || Number(art.p) <= 0)) {
+        art.p = provId;
+      }
+      if (codFab && (!art.cf || (provId > 0 && Number(art.p) === provId))) {
+        art.cf = codFab;
+      }
       return saveArticlesAndReply("save_article_supplier_code", { article: art }, { upserts: [art] });
     }
 
