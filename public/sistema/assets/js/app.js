@@ -53996,7 +53996,7 @@ function initApp() {
       btnPick.className = 'btn-primary btn-sm';
       btnPick.style.width = 'auto';
       btnPick.textContent = `✓ Usar #${art.c}`;
-      btnPick.addEventListener('click', () => {
+      btnPick.addEventListener('click', async () => {
         const targetRow = FP_STATE.rows.find((r) => r.rowId === FP_STATE.activeSearchRowId);
         if (targetRow) {
           targetRow.isPendingManualAdd = false;
@@ -54006,9 +54006,9 @@ function initApp() {
           if (!targetRow.descripcionFactura || targetRow.descripcionFactura === 'RENGLÓN MANUAL DE FACTURA / REMITO') {
             targetRow.descripcionFactura = String(art.n || '').trim().toUpperCase();
           }
+          const provObj = getSelectedFpProveedorObj();
+          const provId = provObj ? Number(provObj.id) : 0;
           if (!targetRow.codProveedor) {
-            const provObj = getSelectedFpProveedorObj();
-            const provId = provObj ? Number(provObj.id) : 0;
             if (provId > 0 && Array.isArray(art.pr)) {
               const hitPr = art.pr.find((x) => x && Number(x.p) === provId && x.cf);
               if (hitPr && hitPr.cf) targetRow.codProveedor = String(hitPr.cf).trim();
@@ -54022,6 +54022,18 @@ function initApp() {
             targetRow.precioUnitario = round2(modoIva === 'neto' ? (Number(art.cn) || 0) : (Number(art.cfn) || 0));
           }
           document.getElementById('fp-sys-search-dialog')?.close();
+
+          if (provId > 0 && !isArticleAssociatedWithSupplier(art, provId)) {
+            const wantAssoc = await askAssociateArticleToSupplier(art, provObj?.nombre || 'Proveedor');
+            targetRow.associateToSupplier = wantAssoc;
+            targetRow.saveCodProvLink = wantAssoc;
+            if (wantAssoc) {
+              associateArticleToSupplierImmediate(art, provId, targetRow.codProveedor || '');
+            }
+          } else {
+            targetRow.associateToSupplier = true;
+          }
+
           recalculateFpRow(targetRow);
           renderFpInvoiceTableAndAlerts({ anchorRowId: targetRow.rowId });
           requestAnimationFrame(() => {
@@ -56927,6 +56939,22 @@ function initApp() {
       fpPriorPartialInfo.artCount > 0
         ? `• Artículos de la factura: ${readyRows.length} (Total ${totalUnitsConfirm} u. · Ya sumado en parcial: +${fpPriorPartialInfo.totalUnits} u. · Pendiente ahora: ${fpPendingDeltaUnits >= 0 ? '+' : ''}${fpPendingDeltaUnits} u.)`
         : `• Artículos a actualizar: ${readyRows.length} (+${totalUnitsConfirm} u.)`;
+    // Si hay artículos auto-vinculados en la factura PDF/JPG que todavía no están asociados a este proveedor, preguntar al usuario
+    const fpUnassocRows = readyRows.filter((r) => {
+      const a = r.matchedArt || STATE.articulos.find((x) => Number(x.id) === Number(r.matchedArtId));
+      return a && r.associateToSupplier === undefined && !isArticleAssociatedWithSupplier(a, Number(provObj.id));
+    });
+    if (fpUnassocRows.length > 0) {
+      const wantAssocBatch = await askAssociateBatchToSupplier(
+        fpUnassocRows.map((r) => r.matchedArt || STATE.articulos.find((x) => Number(x.id) === Number(r.matchedArtId))),
+        provObj.nombre
+      );
+      fpUnassocRows.forEach((r) => {
+        r.associateToSupplier = wantAssocBatch;
+        if (!wantAssocBatch) r.saveCodProvLink = false;
+      });
+    }
+
     const okConfirmFp = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Stock y Precios)?\n\n` +
         `• Proveedor: ${provObj.nombre}\n` +
@@ -57115,18 +57143,24 @@ function initApp() {
         }
       }
 
-      // 3. Si tenía código de proveedor nuevo y se vinculó manualmente por Código de Sistema, asociarlo (salvo que esté desvinculado o compartido entre distintos productos)
-      if (row.codProveedor && row.saveCodProvLink !== false && !row.ambiguousCodProv && !row.unlinkedCodProv) {
-        const cleanCf = row.codProveedor.trim();
+      // 3. Asociar proveedor / código de proveedor solo si el usuario confirmó asociarlo (o el producto ya pertenece al proveedor)
+      const allowFpSupplierLink =
+        row.associateToSupplier !== false &&
+        (isArticleAssociatedWithSupplier(art, Number(provObj.id)) || row.associateToSupplier === true);
+      if (allowFpSupplierLink && row.saveCodProvLink !== false && !row.ambiguousCodProv && !row.unlinkedCodProv) {
+        const cleanCf = String(row.codProveedor || '').trim();
         const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === Number(provObj.id)) : null;
-        const needsPrLink = !existingPrPre || !existingPrPre.cf || !art.cf || !art.p;
+        const needsPrLink =
+          !existingPrPre ||
+          (cleanCf && (!existingPrPre.cf || !art.cf)) ||
+          !art.p;
         if (needsPrLink) {
           snapshotFpArtOnce(art);
           rowModifiedArt = true;
           if (!Array.isArray(art.pr)) art.pr = [];
           const existingPr = art.pr.find((x) => Number(x.p) === Number(provObj.id));
           if (existingPr) {
-            if (!existingPr.cf) {
+            if (cleanCf && !existingPr.cf) {
               existingPr.cf = cleanCf;
               learnedCodesCount++;
             }
@@ -57134,7 +57168,7 @@ function initApp() {
             art.pr.push({ p: Number(provObj.id), cf: cleanCf });
             learnedCodesCount++;
           }
-          if (!art.cf) {
+          if (cleanCf && !art.cf) {
             art.cf = cleanCf;
           }
           if (!art.p) {
@@ -59213,6 +59247,116 @@ function initApp() {
     return null;
   }
 
+  function isArticleAssociatedWithSupplier(art, provIdOrSet) {
+    if (!art) return false;
+    if (provIdOrSet instanceof Set) {
+      if (provIdOrSet.size === 0) return true;
+      return (
+        provIdOrSet.has(Number(art.p)) ||
+        (Array.isArray(art.pr) && art.pr.some((x) => provIdOrSet.has(Number(x && x.p))))
+      );
+    }
+    const pid = Number(provIdOrSet) || 0;
+    if (pid <= 0) return true;
+    return (
+      Number(art.p) === pid ||
+      (Array.isArray(art.pr) && art.pr.some((x) => Number(x && x.p) === pid))
+    );
+  }
+
+  function associateArticleToSupplierImmediate(art, provId, rawCodProv = '') {
+    if (!art) return false;
+    const pid = Number(provId) || 0;
+    if (pid <= 0) return false;
+    const cleanCf = normalizeCodeForMatch(rawCodProv);
+
+    if (!Array.isArray(art.pr)) art.pr = [];
+    let updatedLink = false;
+
+    const existingPr = art.pr.find((x) => Number(x && x.p) === pid);
+    if (existingPr) {
+      if (cleanCf && normalizeCodeForMatch(existingPr.cf) !== cleanCf) {
+        existingPr.cf = cleanCf;
+        updatedLink = true;
+      }
+    } else {
+      art.pr.push({ p: pid, cf: cleanCf });
+      updatedLink = true;
+    }
+    if (!art.p || Number(art.p) <= 0) {
+      art.p = pid;
+      updatedLink = true;
+    }
+    if (cleanCf && (!art.cf || Number(art.p) === pid)) {
+      if (normalizeCodeForMatch(art.cf) !== cleanCf) {
+        art.cf = cleanCf;
+        updatedLink = true;
+      }
+    }
+
+    if (!updatedLink) return false;
+
+    saveLocalFacturaProveedorArticleOverrides([art]);
+    populateFpsProveedoresSelect();
+    populateFpProveedoresSelect();
+
+    fetch('api/catalog.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_article_supplier_code',
+        articleId: Number(art.id),
+        proveedorId: pid,
+        codProveedor: cleanCf
+      })
+    }).catch(() => {});
+
+    return true;
+  }
+
+  async function askAssociateArticleToSupplier(art, provName) {
+    if (!art || !provName) return false;
+    const artCode = art.c || String(art.id || '');
+    return showBrandConfirmDialog(
+      `El producto "${art.n || ''}" (#${artCode}) no está asociado al proveedor "${provName}".\n\n¿Deseás asociarlo a este proveedor?`,
+      {
+        title: 'Asociar producto al proveedor',
+        acceptLabel: 'Sí, asociar',
+        cancelLabel: 'No asociar'
+      }
+    );
+  }
+
+  async function askAssociateBatchToSupplier(artsList, provName) {
+    const uniqueArts = [];
+    const seen = new Set();
+    (artsList || []).forEach((a) => {
+      if (!a || !a.id || seen.has(Number(a.id))) return;
+      seen.add(Number(a.id));
+      uniqueArts.push(a);
+    });
+    if (uniqueArts.length === 0 || !provName) return false;
+    if (uniqueArts.length === 1) {
+      return askAssociateArticleToSupplier(uniqueArts[0], provName);
+    }
+    const previewLines = uniqueArts
+      .slice(0, 8)
+      .map((a) => `• #${a.c || a.id}: ${String(a.n || '').slice(0, 52)}`);
+    if (uniqueArts.length > 8) {
+      previewLines.push(`• ... y ${uniqueArts.length - 8} producto(s) más`);
+    }
+    return showBrandConfirmDialog(
+      `${uniqueArts.length} producto(s) de la factura no están asociados al proveedor "${provName}":\n\n` +
+        `${previewLines.join('\n')}\n\n` +
+        `¿Deseás asociarlos a este proveedor?`,
+      {
+        title: 'Asociar productos al proveedor',
+        acceptLabel: 'Sí, asociar',
+        cancelLabel: 'No asociar'
+      }
+    );
+  }
+
   /**
    * Guarda el Código de Proveedor en la ficha del artículo inmediatamente (memoria + localStorage + servidor)
    * sin alterar ningún costo ni precio de venta.
@@ -59674,9 +59818,9 @@ function initApp() {
           if (hit && hit.art) {
             row.assignedArtId = null;
             row.willSaveNewCodProv = false;
-          } else if (row.assignedArtId && newCode) {
+          } else if (row.assignedArtId && newCode && row.associateToSupplier !== false) {
             const assignedArt = STATE.articulos.find((a) => Number(a.id) === Number(row.assignedArtId));
-            if (assignedArt) {
+            if (assignedArt && (isArticleAssociatedWithSupplier(assignedArt, provId) || row.associateToSupplier === true)) {
               saveSupplierCodeOnArticleImmediate(assignedArt, provId, newCode);
             }
           }
@@ -60200,7 +60344,7 @@ function initApp() {
         ? `✓ Usar Cód. ${currentCf}`
         : '💾 Guardar Cód. Prov. y Vincular';
 
-      btnPick.addEventListener('click', () => {
+      btnPick.addEventListener('click', async () => {
         const codInp = document.getElementById('fps-modal-cod-prov-input');
         const errBox = document.getElementById('fps-modal-error');
         let typedCod = String(codInp?.value || '').trim().toUpperCase();
@@ -60228,15 +60372,30 @@ function initApp() {
           return;
         }
 
-        if (typedCod) {
-          saveSupplierCodeOnArticleImmediate(art, provId, typedCod);
+        document.getElementById('fps-assign-provcode-dialog')?.close();
+
+        const fpsProvObj = getSelectedFpsProveedorObj();
+        let allowAssoc = true;
+        if (provId > 0 && !isArticleAssociatedWithSupplier(art, provId)) {
+          allowAssoc = await askAssociateArticleToSupplier(art, fpsProvObj?.nombre || 'Proveedor');
+        }
+
+        if (allowAssoc) {
+          if (typedCod) {
+            saveSupplierCodeOnArticleImmediate(art, provId, typedCod);
+          } else if (provId > 0) {
+            associateArticleToSupplierImmediate(art, provId, '');
+          }
         }
 
         if (targetRow) {
           targetRow.isPendingManualAdd = false;
+          targetRow.associateToSupplier = allowAssoc;
           if (typedCod) {
             targetRow.codProveedor = typedCod;
-            targetRow.willSaveNewCodProv = true;
+            targetRow.willSaveNewCodProv = allowAssoc;
+          } else {
+            targetRow.willSaveNewCodProv = false;
           }
           if (!targetRow.descripcionFactura) {
             targetRow.descripcionFactura = String(art.n || '').trim().toUpperCase();
@@ -60246,7 +60405,6 @@ function initApp() {
           targetRow.matchedArt = art;
         }
 
-        document.getElementById('fps-assign-provcode-dialog')?.close();
         recalculateAllFpsRows();
       });
 
@@ -60962,6 +61120,21 @@ function initApp() {
       fpsPriorPartialInfo.artCount > 0
         ? `• Stock de la factura: ${includedRows.length} artículo(s) (Total ${totalUnitsConfirm} u. · Ya sumado en parcial: +${fpsPriorPartialInfo.totalUnits} u. · Pendiente ahora: ${fpsPendingDeltaUnits >= 0 ? '+' : ''}${fpsPendingDeltaUnits} u.)`
         : `• Stock a sumar: ${includedRows.length} artículo(s) (+${totalUnitsConfirm} u.)`;
+    const fpsUnassocRows = includedRows.filter((r) => {
+      const a = r.matchedArt || STATE.articulos.find((x) => Number(x.id) === Number(r.matchedArtId));
+      return a && r.associateToSupplier === undefined && !isArticleAssociatedWithSupplier(a, Number(provObj.id));
+    });
+    if (fpsUnassocRows.length > 0) {
+      const wantAssocFps = await askAssociateBatchToSupplier(
+        fpsUnassocRows.map((r) => r.matchedArt || STATE.articulos.find((x) => Number(x.id) === Number(r.matchedArtId))),
+        provObj.nombre
+      );
+      fpsUnassocRows.forEach((r) => {
+        r.associateToSupplier = wantAssocFps;
+        if (!wantAssocFps) r.willSaveNewCodProv = false;
+      });
+    }
+
     const okConfirmFps = await showBrandConfirmDialog(
       `¿Confirmás impactar los datos cargados al sistema (Modo Solo Actualiza Stock)?\n\n` +
         `• Proveedor: ${provObj.nombre}\n` +
@@ -61075,17 +61248,23 @@ function initApp() {
       row.prevAppliedQty = currQty;
       row.prevAppliedArtId = art.id;
 
-      // 2. Asegurar que el Código de Proveedor quede registrado en el artículo para este proveedor
+      // 2. Asociar proveedor / código de proveedor solo si el usuario confirmó asociarlo (o ya pertenecía al proveedor)
       const cleanCf = normalizeCodeForMatch(row.codProveedor);
-      if (cleanCf) {
+      const allowFpsSupplierLink =
+        row.associateToSupplier !== false &&
+        (isArticleAssociatedWithSupplier(art, provId) || row.associateToSupplier === true);
+      if (allowFpsSupplierLink && (cleanCf || row.associateToSupplier === true)) {
         const existingPrPre = Array.isArray(art.pr) ? art.pr.find((x) => Number(x.p) === provId) : null;
-        const needsCf = !existingPrPre || normalizeCodeForMatch(existingPrPre.cf) !== cleanCf || !art.cf || !art.p;
+        const needsCf =
+          !existingPrPre ||
+          (cleanCf && (normalizeCodeForMatch(existingPrPre.cf) !== cleanCf || !art.cf)) ||
+          !art.p;
         if (needsCf) {
           snapFpsArtOnce(art);
           if (!Array.isArray(art.pr)) art.pr = [];
           const existingPr = art.pr.find((x) => Number(x.p) === provId);
           if (existingPr) {
-            if (normalizeCodeForMatch(existingPr.cf) !== cleanCf) {
+            if (cleanCf && normalizeCodeForMatch(existingPr.cf) !== cleanCf) {
               existingPr.cf = cleanCf;
               savedCodesCount++;
             }
@@ -61093,7 +61272,7 @@ function initApp() {
             art.pr.push({ p: provId, cf: cleanCf });
             savedCodesCount++;
           }
-          if (!art.cf || Number(art.p) === provId) {
+          if (cleanCf && (!art.cf || Number(art.p) === provId)) {
             art.cf = cleanCf;
           }
           if (!art.p) {
@@ -85422,7 +85601,17 @@ function initApp() {
 
       const tdCost = document.createElement('td');
       tdCost.style.fontSize = '0.84rem';
-      tdCost.innerHTML = `$ ${formatArs(item.costoUnitario || 0)}<div style="font-size:0.73rem; color:var(--silver-muted);">Sub: $ ${formatArs((Number(item.cantidad) || 0) * (Number(item.costoUnitario) || 0))}</div>`;
+      const unitCostDiv = document.createElement('div');
+      unitCostDiv.textContent = `$ ${formatArs(item.costoUnitario || 0)}`;
+      const subCostDiv = document.createElement('div');
+      subCostDiv.style.fontSize = '0.73rem';
+      subCostDiv.style.color = 'var(--silver-muted)';
+      const updateRowSubCost = () => {
+        subCostDiv.textContent = `Sub: $ ${formatArs((Number(item.cantidad) || 0) * (Number(item.costoUnitario) || 0))}`;
+      };
+      updateRowSubCost();
+      tdCost.appendChild(unitCostDiv);
+      tdCost.appendChild(subCostDiv);
       tr.appendChild(tdCost);
 
       const tdQty = document.createElement('td');
@@ -85436,14 +85625,31 @@ function initApp() {
       inpQty.min = ordAllowFrac ? '0.01' : '1';
       inpQty.step = ordAllowFrac ? '0.01' : '1';
       inpQty.className = 'form-input form-input--compact code-mono-input';
+      inpQty.dataset.ppOrderQtyIdx = String(idx);
       inpQty.style.textAlign = 'center';
       inpQty.style.fontWeight = '800';
       inpQty.value = String(item.cantidad);
       inpQty.addEventListener('keydown', (ev) => {
         preventDecimalKeyIfNotFrac(ev, ordAllowFrac);
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const nextQty = tbody.querySelector(`input[data-pp-order-qty-idx="${idx + 1}"]`);
+          if (nextQty) {
+            nextQty.focus();
+            nextQty.select();
+          } else {
+            inpNota.focus();
+          }
+        }
       });
       inpQty.addEventListener('input', () => {
         stripDecimalInputIfNotFrac(inpQty, ordAllowFrac);
+        const liveVal = Number(inpQty.value);
+        if (Number.isFinite(liveVal) && liveVal > 0) {
+          item.cantidad = ordAllowFrac ? round2(liveVal) : Math.max(1, Math.round(liveVal));
+          updateRowSubCost();
+          updatePpKpis();
+        }
       });
       inpQty.addEventListener('change', () => {
         stripDecimalInputIfNotFrac(inpQty, ordAllowFrac);
@@ -85452,7 +85658,7 @@ function initApp() {
           : Math.max(1, Math.round(Number(inpQty.value) || 1));
         item.cantidad = v;
         inpQty.value = String(v);
-        renderPpOrderTable();
+        updateRowSubCost();
         renderPpSupplierTable();
         updatePpKpis();
       });
@@ -85468,12 +85674,23 @@ function initApp() {
       inpNota.addEventListener('input', () => {
         item.nota = inpNota.value;
       });
+      inpNota.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const nextQty = tbody.querySelector(`input[data-pp-order-qty-idx="${idx + 1}"]`);
+          if (nextQty) {
+            nextQty.focus();
+            nextQty.select();
+          }
+        }
+      });
       tdNota.appendChild(inpNota);
       tr.appendChild(tdNota);
 
       const tdDel = document.createElement('td');
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
+      btnDel.tabIndex = -1;
       btnDel.className = 'btn-secondary btn-sm';
       btnDel.textContent = '✕';
       btnDel.title = 'Quitar producto del pedido';
@@ -88095,17 +88312,18 @@ function initApp() {
         const cleanCodProv = String(it.codProv ?? getArtSupplierCodeForFcr(art, provIdsSet) ?? '').trim();
         const prevCodProv = editingInfo ? '' : String(it.partialAppliedCodProv || '');
         const hasCodProvChange = Boolean(it.codProvModified) && cleanCodProv !== prevCodProv;
-        const wasAddedManual = !it.isAssigned && (editingInfo || !it.partialAppliedAt);
+        const allowFcrSupplierLink = it.associateToSupplier !== false && (it.isAssigned || it.associateToSupplier === true);
+        const wasAddedManual = !it.isAssigned && it.associateToSupplier === true && (editingInfo || !it.partialAppliedAt);
 
         appliedItemPlans.push({
           item: it,
           artId: aid,
           enteredQty,
           nextPriceSig: hasPriceToUpdate ? currPriceSig : prevPriceSig,
-          nextCodProv: hasCodProvChange || wasAddedManual ? cleanCodProv : prevCodProv
+          nextCodProv: (hasCodProvChange || wasAddedManual) && allowFcrSupplierLink ? cleanCodProv : prevCodProv
         });
 
-        if (addQty === 0 && !hasPriceToUpdate && !hasCodProvChange && !wasAddedManual) return;
+        if (addQty === 0 && !hasPriceToUpdate && !(hasCodProvChange && allowFcrSupplierLink) && !wasAddedManual) return;
 
         snapshotArtOnce(art);
 
@@ -88145,7 +88363,7 @@ function initApp() {
           }
         }
 
-        if (primaryProvId > 0) {
+        if (primaryProvId > 0 && allowFcrSupplierLink) {
           if (!art.p || Number(art.p) <= 0) {
             art.p = primaryProvId;
           }
@@ -88168,7 +88386,7 @@ function initApp() {
           if (hasCodProvChange && (Number(art.p) === Number(primaryProvId) || !art.cf)) {
             art.cf = cleanCodProv;
           }
-        } else if (hasCodProvChange) {
+        } else if (hasCodProvChange && allowFcrSupplierLink) {
           art.cf = cleanCodProv;
         }
 
@@ -89057,7 +89275,9 @@ function initApp() {
         const subMetaEl = document.createElement('span');
         subMetaEl.className = 'art-sub-meta';
         subMetaEl.innerHTML = `IVA ${Number(item.ivaEfectivo ?? 21)}%${
-          !item.isAssigned ? ' · <strong style="color:var(--gold-dark);">Se vincula a este proveedor</strong>' : ''
+          !item.isAssigned && item.associateToSupplier === true
+            ? ' · <strong style="color:var(--gold-dark);">Se vincula a este proveedor</strong>'
+            : ''
         }`;
         nomStack.appendChild(subMetaEl);
         tdNom.appendChild(nomStack);
@@ -89389,16 +89609,29 @@ function initApp() {
       renderFcrSupplierArticlesTable();
     }
 
-    function addArticleToFcrInvoice(art, options = {}) {
+    async function addArticleToFcrInvoice(art, options = {}) {
       if (!art) return;
-      const { provIdsSet } = getMatchingProvIdsForFcr(FCR_STATE.selectedProv);
-      const isAssignedToProv =
+      const { primaryProvId, provIdsSet } = getMatchingProvIdsForFcr(FCR_STATE.selectedProv);
+      let isAssignedToProv =
         provIdsSet.has(Number(art.p)) ||
         (Array.isArray(art.pr) && art.pr.some((x) => provIdsSet.has(Number(x && x.p))));
       const assignCodProv = options.assignCodProv ? String(options.assignCodProv).trim().toUpperCase() : '';
       const existingCodProv = getArtSupplierCodeForFcr(art, provIdsSet);
 
       const existing = (FCR_STATE.invoiceArticles || []).find((x) => Number(x.artId) === Number(art.id));
+      let associateDecision = isAssignedToProv ? true : undefined;
+
+      if (!existing && !isAssignedToProv && primaryProvId > 0 && FCR_STATE.selectedProv && !options.skipAssociatePrompt) {
+        const dropPre = document.getElementById('fcr-add-art-dropdown');
+        if (dropPre) dropPre.hidden = true;
+        const wantAssoc = await askAssociateArticleToSupplier(art, FCR_STATE.selectedProv.nombre || 'Proveedor');
+        associateDecision = wantAssoc;
+        if (wantAssoc) {
+          associateArticleToSupplierImmediate(art, primaryProvId, assignCodProv);
+          isAssignedToProv = true;
+        }
+      }
+
       if (!existing) {
         const nextRenglon = getNextFcrRenglonNro();
         const prevPartialQty = round2(Number(FCR_STATE.partialAppliedStockMap?.[String(art.id)] || 0));
@@ -89408,6 +89641,7 @@ function initApp() {
           renglonNro: nextRenglon,
           ingreso: 1,
           isAssigned: isAssignedToProv,
+          associateToSupplier: associateDecision !== false ? (isAssignedToProv ? true : associateDecision) : false,
           codProv: assignCodProv || existingCodProv || '',
           codProvModified: Boolean(assignCodProv && assignCodProv !== existingCodProv),
           partialAppliedIngreso: prevPartialQty,
@@ -90115,6 +90349,7 @@ function initApp() {
             ingreso: qtyVal,
             originalAppliedIngreso: qtyVal,
             isAssigned,
+            associateToSupplier: savedIt.associateToSupplier === false ? false : isAssigned,
             codProv:
               savedIt.codProv !== undefined && String(savedIt.codProv).trim() !== ''
                 ? String(savedIt.codProv).trim().toUpperCase()
@@ -90984,6 +91219,7 @@ function initApp() {
         nombre: String(it.art?.n || ''),
         ingreso: round2(Number(it.ingreso) || 0),
         isAssigned: Boolean(it.isAssigned),
+        associateToSupplier: it.associateToSupplier === false ? false : Boolean(it.isAssigned || it.associateToSupplier),
         codProv: String(it.codProv || ''),
         codProvModified: Boolean(it.codProvModified),
         precioFactura: round2(Number(it.precioFactura) || 0),
@@ -91181,6 +91417,7 @@ function initApp() {
             renglonNro: Number(savedIt.renglonNro) > 0 ? Math.floor(Number(savedIt.renglonNro)) : fallbackRenglon,
             ingreso: round2(Number(savedIt.ingreso) || 0),
             isAssigned,
+            associateToSupplier: savedIt.associateToSupplier === false ? false : isAssigned,
             codProv: savedIt.codProv !== undefined ? String(savedIt.codProv) : getArtSupplierCodeForFcr(art, provIdsSet),
             codProvModified: Boolean(savedIt.codProvModified),
             precioFactura: round2(Number(savedIt.precioFactura) || 0),
