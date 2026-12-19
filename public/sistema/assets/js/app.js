@@ -85180,7 +85180,7 @@ function initApp() {
     };
   }
 
-  function addOrUpdateArticleInOrder(art, qty, { silent = false } = {}) {
+  function addOrUpdateArticleInOrder(art, qty, { silent = false, skipRefresh = false } = {}) {
     if (!art) return;
     const provId = Number(ppState.selectedProvId) || 0;
     const existing = ppState.orderItems.find((it) => Number(it.artId) > 0 && Number(it.artId) === Number(art.id));
@@ -85194,9 +85194,10 @@ function initApp() {
     } else {
       ppState.orderItems.push(buildOrderItemFromArticle(art, qty, provId));
     }
-    renderPpOrderTable();
-    renderPpSupplierTable();
-    updatePpKpis();
+    if (!skipRefresh) {
+      renderPpOrderTable();
+      applyPpSupplierFilters(ppState.currentPage);
+    }
     if (!silent) {
       showPpFeedback(`✅ Agregado al pedido: #${art.c} · ${art.n}`);
     }
@@ -85284,10 +85285,14 @@ function initApp() {
     }
 
     const seenIds = new Set();
+    const inOrderArtIds = new Set(
+      (ppState.orderItems || []).map((it) => Number(it.artId)).filter((id) => id > 0)
+    );
     const matches = (STATE.articulos || []).filter((art) => {
       if (!isArtAssignedToSupplier(art, provId)) return false;
       const aid = Number(art.id || 0);
       if (aid > 0) {
+        if (inOrderArtIds.has(aid)) return false;
         if (seenIds.has(aid)) return false;
         seenIds.add(aid);
       }
@@ -85704,8 +85709,7 @@ function initApp() {
       btnDel.addEventListener('click', () => {
         ppState.orderItems.splice(idx, 1);
         renderPpOrderTable();
-        renderPpSupplierTable();
-        updatePpKpis();
+        applyPpSupplierFilters(ppState.currentPage);
       });
       tdDel.appendChild(btnDel);
       tr.appendChild(tdDel);
@@ -87196,9 +87200,13 @@ function initApp() {
           const sm = getArticleStockMinimo(art);
           const sf = round2(Number(art.sf ?? 0));
           const suggestedQty = Math.max(1, round2(sm - sf));
-          addOrUpdateArticleInOrder(art, suggestedQty, { silent: true });
+          addOrUpdateArticleInOrder(art, suggestedQty, { silent: true, skipRefresh: true });
           added += 1;
         });
+        if (added > 0) {
+          renderPpOrderTable();
+          applyPpSupplierFilters(1);
+        }
         if (added === 0) {
           showPpFeedback('ℹ️ Este proveedor no tiene productos por debajo del Stock Mínimo en este momento.');
         } else {
@@ -87341,8 +87349,7 @@ function initApp() {
         }
         resetPpOrderEditorState();
         renderPpOrderTable();
-        renderPpSupplierTable();
-        updatePpKpis();
+        applyPpSupplierFilters(1);
       });
 
       document.getElementById('btn-pp-save-order')?.addEventListener('click', async () => {
