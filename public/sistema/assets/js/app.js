@@ -165,6 +165,7 @@ const ALL_SYSTEM_MODULES = [
     submodules: [
       { key: 'juegos_sorteos:jugar', label: 'Jugar Ahora', selector: '#sec-menu-juegos [data-juegos-sub="jugar"]', sections: [] },
       { key: 'juegos_sorteos:codigos', label: 'Códigos y Canjes', selector: '#sec-menu-juegos [data-juegos-sub="codigos"]', sections: [] },
+      { key: 'juegos_sorteos:premios', label: 'Premios', selector: '#sec-menu-juegos [data-juegos-sub="premios"]', sections: [] },
       { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
       { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] },
       { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] }
@@ -1842,6 +1843,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   if (tenantSet.has('juegos_sorteos')) {
     tenantSet.add('juegos_sorteos:jugar');
     tenantSet.add('juegos_sorteos:codigos');
+    tenantSet.add('juegos_sorteos:premios');
     tenantSet.add('juegos_sorteos:slots');
     tenantSet.add('juegos_sorteos:truco');
     tenantSet.add('juegos_sorteos:ruleta');
@@ -1914,6 +1916,7 @@ function applyUserAllowedModules(user) {
   if (tenantModSet.has('juegos_sorteos')) {
     tenantModSet.add('juegos_sorteos:jugar');
     tenantModSet.add('juegos_sorteos:codigos');
+    tenantModSet.add('juegos_sorteos:premios');
     tenantModSet.add('juegos_sorteos:slots');
     tenantModSet.add('juegos_sorteos:truco');
     tenantModSet.add('juegos_sorteos:ruleta');
@@ -1936,6 +1939,9 @@ function applyUserAllowedModules(user) {
     if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
       allowed.add('carrito:mercadolibre');
     }
+  }
+  if (allowed.has('juegos_sorteos:slots') || allowed.has('juegos_sorteos:truco') || allowed.has('juegos_sorteos:ruleta')) {
+    allowed.add('juegos_sorteos:premios');
   }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
@@ -2059,6 +2065,7 @@ function isSectionAllowedForCurrentUser(sectionId) {
   if (tenantModSet.has('juegos_sorteos')) {
     tenantModSet.add('juegos_sorteos:jugar');
     tenantModSet.add('juegos_sorteos:codigos');
+    tenantModSet.add('juegos_sorteos:premios');
     tenantModSet.add('juegos_sorteos:slots');
     tenantModSet.add('juegos_sorteos:truco');
     tenantModSet.add('juegos_sorteos:ruleta');

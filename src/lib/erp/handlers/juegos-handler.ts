@@ -91,6 +91,14 @@ export interface PremioEmitidoRecord {
   comprobanteNumero: string | null;
 }
 
+export interface PremiosPoolRecord {
+  jugadasPorCiclo: number;
+  cicloNumero: number;
+  jugadasEnCiclo: number;
+  totalParticipantes: number;
+  premios: SlotPremioConfig[];
+}
+
 export interface JuegosSorteosDb {
   version: number;
   updatedAt: string;
@@ -100,6 +108,7 @@ export interface JuegosSorteosDb {
   validezDiasCodigo: number;
   permitirModoKioscoSinLogin: boolean;
   tituloPublico: string;
+  premiosPool: PremiosPoolRecord;
   juegos: Record<JuegoKey, JuegoConfigRecord>;
   codigos: PremioEmitidoRecord[];
   jugadasDiarias: Record<string, number>;
@@ -683,8 +692,16 @@ function dealTrucoSixCards(): {
 }
 
 function buildDefaultDb(): JuegosSorteosDb {
-  return {
-    version: 3,
+  const defaultPremios = buildDefaultSlotsPremios();
+  const premiosPool: PremiosPoolRecord = {
+    jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+    cicloNumero: 1,
+    jugadasEnCiclo: 0,
+    totalParticipantes: 0,
+    premios: defaultPremios,
+  };
+  const db: JuegosSorteosDb = {
+    version: 4,
     updatedAt: new Date().toISOString(),
     activo: true,
     juegoVigente: "slots",
@@ -692,6 +709,7 @@ function buildDefaultDb(): JuegosSorteosDb {
     validezDiasCodigo: 7,
     permitirModoKioscoSinLogin: true,
     tituloPublico: "Juegos y Premios",
+    premiosPool,
     juegos: {
       slots: {
         key: "slots",
@@ -703,7 +721,7 @@ function buildDefaultDb(): JuegosSorteosDb {
         jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
-        premios: buildDefaultSlotsPremios(),
+        premios: defaultPremios.map((p) => ({ ...p })),
       },
       truco: {
         key: "truco",
@@ -715,7 +733,7 @@ function buildDefaultDb(): JuegosSorteosDb {
         jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
-        premios: buildDefaultTrucoPremios(),
+        premios: defaultPremios.map((p) => ({ ...p })),
       },
       ruleta: {
         key: "ruleta",
@@ -728,7 +746,7 @@ function buildDefaultDb(): JuegosSorteosDb {
         casillerosRueda: DEFAULT_CASILLEROS_RUEDA,
         totalParticipantes: 0,
         seqCodigo: 0,
-        premios: buildDefaultRuletaPremios(),
+        premios: defaultPremios.map((p) => ({ ...p })),
       },
       bingo: {
         key: "bingo",
@@ -740,12 +758,13 @@ function buildDefaultDb(): JuegosSorteosDb {
         jugadasEnCiclo: 0,
         totalParticipantes: 0,
         seqCodigo: 0,
-        premios: [],
+        premios: defaultPremios.map((p) => ({ ...p })),
       },
     },
     codigos: [],
     jugadasDiarias: {},
   };
+  return db;
 }
 
 function normalizePremio(
@@ -817,99 +836,110 @@ function normalizePremio(
   };
 }
 
-function syncGameCycleState(game: JuegoConfigRecord): void {
-  game.jugadasPorCiclo = cleanInt(game.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
-  game.cicloNumero = cleanInt(game.cicloNumero || 1, 1, 9999999);
-  game.jugadasEnCiclo = cleanInt(game.jugadasEnCiclo || 0, 0, game.jugadasPorCiclo);
+function syncPremiosPoolState(pool: PremiosPoolRecord): void {
+  pool.jugadasPorCiclo = cleanInt(pool.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
+  pool.cicloNumero = cleanInt(pool.cicloNumero || 1, 1, 9999999);
+  pool.jugadasEnCiclo = cleanInt(pool.jugadasEnCiclo || 0, 0, pool.jugadasPorCiclo);
+  pool.totalParticipantes = cleanInt(pool.totalParticipantes || 0, 0, 99999999);
 
-  if (game.implementado) {
-    // Asegurar exactamente un premio "Siga Participando" automático
-    const sigas = game.premios.filter((p) => p.tipo === "siga_participando");
-    if (sigas.length === 0) {
-      game.premios.push({
-        id: "sl_siga",
-        nombre: "Siga Participando",
-        tipo: "siga_participando",
-        valor: 0,
-        articuloId: null,
-        articuloCodigo: "",
-        articuloNombre: "",
-        articuloPrecio: 0,
-        imagenUrl: "",
-        icono: "🍀",
-        colorHex: "#64748b",
-        cantidadPorCiclo: 0,
-        otorgadosCiclo: 0,
-        cantidadMaxima: 0,
-        otorgados: 0,
-        cadaCuantos: 0,
-        activo: true,
-      });
-    } else if (sigas.length > 1) {
-      const keepId = sigas[0].id;
-      game.premios = game.premios.filter(
-        (p) => p.tipo !== "siga_participando" || p.id === keepId
-      );
-    }
+  // Asegurar exactamente un premio "Siga Participando" automático
+  const sigas = pool.premios.filter((p) => p.tipo === "siga_participando");
+  if (sigas.length === 0) {
+    pool.premios.push({
+      id: "sl_siga",
+      nombre: "Siga Participando",
+      tipo: "siga_participando",
+      valor: 0,
+      articuloId: null,
+      articuloCodigo: "",
+      articuloNombre: "",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      icono: "🍀",
+      colorHex: "#64748b",
+      cantidadPorCiclo: 0,
+      otorgadosCiclo: 0,
+      cantidadMaxima: 0,
+      otorgados: 0,
+      cadaCuantos: 0,
+      activo: true,
+    });
+  } else if (sigas.length > 1) {
+    const keepId = sigas[0].id;
+    pool.premios = pool.premios.filter(
+      (p) => p.tipo !== "siga_participando" || p.id === keepId
+    );
   }
 
   let sumActiveWinning = 0;
-  for (const p of game.premios) {
+  for (const p of pool.premios) {
     if (p.tipo === "siga_participando") continue;
-    p.cantidadPorCiclo = cleanInt(p.cantidadPorCiclo, 0, game.jugadasPorCiclo);
+    p.cantidadPorCiclo = cleanInt(p.cantidadPorCiclo, 0, pool.jugadasPorCiclo);
     p.cantidadMaxima = p.cantidadPorCiclo;
     p.cadaCuantos =
       p.cantidadPorCiclo > 0
-        ? Math.max(1, Math.round(game.jugadasPorCiclo / p.cantidadPorCiclo))
+        ? Math.max(1, Math.round(pool.jugadasPorCiclo / p.cantidadPorCiclo))
         : 0;
     if (p.activo) {
       sumActiveWinning += p.cantidadPorCiclo;
     }
   }
 
-  // Si por migración legacy los premios activos superan el ciclo, ajustar sin romper el total
-  if (sumActiveWinning > game.jugadasPorCiclo && sumActiveWinning > 0) {
-    const scale = game.jugadasPorCiclo / sumActiveWinning;
+  if (sumActiveWinning > pool.jugadasPorCiclo && sumActiveWinning > 0) {
+    const scale = pool.jugadasPorCiclo / sumActiveWinning;
     let adjustedSum = 0;
-    for (const p of game.premios) {
+    for (const p of pool.premios) {
       if (p.tipo === "siga_participando" || !p.activo) continue;
       const nextQty = Math.max(0, Math.floor(p.cantidadPorCiclo * scale));
       p.cantidadPorCiclo = nextQty;
       p.cantidadMaxima = nextQty;
       p.cadaCuantos =
-        nextQty > 0 ? Math.max(1, Math.round(game.jugadasPorCiclo / nextQty)) : 0;
+        nextQty > 0 ? Math.max(1, Math.round(pool.jugadasPorCiclo / nextQty)) : 0;
       adjustedSum += nextQty;
     }
     sumActiveWinning = adjustedSum;
   }
 
-  const siga = game.premios.find((p) => p.tipo === "siga_participando");
+  const siga = pool.premios.find((p) => p.tipo === "siga_participando");
   if (siga) {
     siga.activo = true;
-    siga.cantidadPorCiclo = Math.max(0, game.jugadasPorCiclo - sumActiveWinning);
+    siga.cantidadPorCiclo = Math.max(0, pool.jugadasPorCiclo - sumActiveWinning);
     siga.cantidadMaxima = siga.cantidadPorCiclo;
     siga.cadaCuantos = 0;
   }
 
   // Si el ciclo alcanzó el límite configurado, reiniciar automáticamente para el siguiente ciclo
-  if (game.jugadasEnCiclo >= game.jugadasPorCiclo) {
-    game.cicloNumero = cleanInt(game.cicloNumero, 1) + 1;
-    game.jugadasEnCiclo = 0;
-    for (const p of game.premios) {
+  if (pool.jugadasEnCiclo >= pool.jugadasPorCiclo) {
+    pool.cicloNumero = cleanInt(pool.cicloNumero, 1) + 1;
+    pool.jugadasEnCiclo = 0;
+    for (const p of pool.premios) {
       p.otorgadosCiclo = 0;
     }
   }
 }
 
-function computeCycleStats(game: JuegoConfigRecord) {
-  const jugadasPorCiclo = cleanInt(game.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
-  const jugadasEnCiclo = cleanInt(game.jugadasEnCiclo || 0, 0, jugadasPorCiclo);
+function mirrorPoolToGames(db: JuegosSorteosDb): void {
+  const pool = db.premiosPool;
+  for (const key of VALID_JUEGO_KEYS) {
+    const g = db.juegos[key];
+    if (!g) continue;
+    g.jugadasPorCiclo = pool.jugadasPorCiclo;
+    g.cicloNumero = pool.cicloNumero;
+    g.jugadasEnCiclo = pool.jugadasEnCiclo;
+    g.totalParticipantes = pool.totalParticipantes;
+    g.premios = pool.premios.map((p) => ({ ...p }));
+  }
+}
+
+function computeCycleStats(pool: Pick<PremiosPoolRecord, "jugadasPorCiclo" | "cicloNumero" | "jugadasEnCiclo" | "premios">) {
+  const jugadasPorCiclo = cleanInt(pool.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
+  const jugadasEnCiclo = cleanInt(pool.jugadasEnCiclo || 0, 0, jugadasPorCiclo);
   const jugadasRestantes = Math.max(0, jugadasPorCiclo - jugadasEnCiclo);
   let premiosAsignadosCiclo = 0;
   let premiosEntregadosCiclo = 0;
   let premiosRestantesCiclo = 0;
 
-  for (const p of game.premios || []) {
+  for (const p of pool.premios || []) {
     if (p.tipo === "siga_participando" || !p.activo) continue;
     const qty = cleanInt(p.cantidadPorCiclo, 0, jugadasPorCiclo);
     const given = cleanInt(p.otorgadosCiclo, 0, jugadasPorCiclo);
@@ -922,7 +952,7 @@ function computeCycleStats(game: JuegoConfigRecord) {
   const sigaRestantesCiclo = Math.max(0, jugadasRestantes - premiosRestantesCiclo);
 
   return {
-    cicloNumero: cleanInt(game.cicloNumero || 1, 1, 9999999),
+    cicloNumero: cleanInt(pool.cicloNumero || 1, 1, 9999999),
     jugadasPorCiclo,
     jugadasEnCiclo,
     jugadasRestantes,
@@ -944,6 +974,7 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     : "slots";
 
   const juegos = { ...def.juegos };
+  let sumLegacyParticipants = 0;
   for (const key of VALID_JUEGO_KEYS) {
     const src = raw.juegos && typeof raw.juegos === "object" ? raw.juegos[key] : null;
     if (src && typeof src === "object") {
@@ -953,6 +984,7 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
         1000000
       );
       const totalParticipantes = cleanInt(src.totalParticipantes, 0, 99999999);
+      sumLegacyParticipants += totalParticipantes;
       const jugadasEnCiclo =
         src.jugadasEnCiclo !== undefined && src.jugadasEnCiclo !== null
           ? cleanInt(src.jugadasEnCiclo, 0, jugadasPorCiclo)
@@ -997,11 +1029,50 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
         seqCodigo: cleanInt(src.seqCodigo, 0, 99999999),
         premios: rawPremiosList,
       };
-      syncGameCycleState(juegos[key]);
-    } else {
-      syncGameCycleState(juegos[key]);
     }
   }
+
+  // Fuente única de premios compartida para todos los juegos:
+  // si aún no existe raw.premiosPool, se importa automáticamente lo definido y otorgado en "Slots".
+  const rawPool =
+    raw.premiosPool && typeof raw.premiosPool === "object"
+      ? (raw.premiosPool as AnyObj)
+      : null;
+  const slotsSrc = juegos.slots;
+  const poolJugadasPorCiclo = cleanInt(
+    rawPool?.jugadasPorCiclo ?? slotsSrc.jugadasPorCiclo ?? DEFAULT_JUGADAS_POR_CICLO,
+    10,
+    1000000
+  );
+  const poolTotalParticipantes = cleanInt(
+    rawPool?.totalParticipantes ?? Math.max(slotsSrc.totalParticipantes, sumLegacyParticipants),
+    0,
+    99999999
+  );
+  const poolJugadasEnCiclo =
+    rawPool?.jugadasEnCiclo !== undefined && rawPool?.jugadasEnCiclo !== null
+      ? cleanInt(rawPool.jugadasEnCiclo, 0, poolJugadasPorCiclo)
+      : cleanInt(slotsSrc.jugadasEnCiclo, 0, poolJugadasPorCiclo);
+  const poolCicloNumero =
+    rawPool?.cicloNumero !== undefined && rawPool?.cicloNumero !== null
+      ? cleanInt(rawPool.cicloNumero, 1, 9999999)
+      : cleanInt(slotsSrc.cicloNumero || 1, 1, 9999999);
+  const rawPoolPremios = Array.isArray(rawPool?.premios)
+    ? rawPool.premios
+        .filter((p: AnyObj) => String(p?.tipo || "").trim() !== "orden_compra")
+        .map((p: AnyObj, i: number) => normalizePremio(p, i, poolJugadasPorCiclo))
+    : [];
+  const premiosPool: PremiosPoolRecord = {
+    jugadasPorCiclo: poolJugadasPorCiclo,
+    cicloNumero: poolCicloNumero,
+    jugadasEnCiclo: poolJugadasEnCiclo,
+    totalParticipantes: poolTotalParticipantes,
+    premios:
+      rawPoolPremios.length > 0
+        ? rawPoolPremios
+        : slotsSrc.premios.map((p) => ({ ...p })),
+  };
+  syncPremiosPoolState(premiosPool);
 
   const nowMs = Date.now();
   const codigos: PremioEmitidoRecord[] = Array.isArray(raw.codigos)
@@ -1065,8 +1136,8 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     }
   }
 
-  return {
-    version: Number(raw.version) || 2,
+  const normalized: JuegosSorteosDb = {
+    version: Math.max(4, Number(raw.version) || 4),
     updatedAt: String(raw.updatedAt || def.updatedAt),
     activo: raw.activo !== false,
     juegoVigente,
@@ -1074,6 +1145,7 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     validezDiasCodigo: cleanInt(raw.validezDiasCodigo ?? 7, 1, 365),
     permitirModoKioscoSinLogin: raw.permitirModoKioscoSinLogin !== false,
     tituloPublico: String(raw.tituloPublico || "Juegos y Premios").trim().slice(0, 80),
+    premiosPool,
     juegos,
     codigos,
     jugadasDiarias,
@@ -1081,6 +1153,8 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
       ? raw.trucoUsedHands.map((x: unknown) => String(x || "")).filter(Boolean).slice(0, 400)
       : [],
   };
+  mirrorPoolToGames(normalized);
+  return normalized;
 }
 
 function isModuleEnabledForTenant(tenant: ErpTenantRecord): boolean {
@@ -1140,11 +1214,11 @@ function buildSummary(db: JuegosSorteosDb) {
     else if (c.estado === "ANULADO") anulados++;
   }
   const activeGame = db.juegos[db.juegoVigente] || db.juegos.slots;
-  const ciclo = computeCycleStats(activeGame || db.juegos.slots);
+  const ciclo = computeCycleStats(db.premiosPool);
   return {
     juegoVigente: db.juegoVigente,
     juegoVigenteNombre: activeGame?.nombre || "Slots",
-    totalParticipantes: activeGame?.totalParticipantes || 0,
+    totalParticipantes: db.premiosPool.totalParticipantes || 0,
     totalCodigosEmitidos: codigos.length,
     pendientes,
     canjeados,
@@ -1183,6 +1257,9 @@ export async function handleErpJuegos(
     "juegos_sorteos_db",
     buildDefaultDb()
   );
+  const needsPoolMigrationPersist = Boolean(
+    rawDb && typeof rawDb === "object" && !rawDb.premiosPool
+  );
   const db = normalizeDb(rawDb);
   const moduleEnabled = isModuleEnabledForTenant(tenant);
 
@@ -1207,7 +1284,7 @@ export async function handleErpJuegos(
       const blockAlcoholPublic =
         !isDemoDni &&
         (esMenorDe18 || ((Boolean(clienteDni) || clienteId > 1) && !clientAgeCheck?.found));
-      const hasCatalogPrizes = (activeGame?.premios || []).some(
+      const hasCatalogPrizes = (db.premiosPool.premios || []).some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
       const liveCatalogMeta =
@@ -1216,9 +1293,16 @@ export async function handleErpJuegos(
           : null;
       const stockMap = liveCatalogMeta ? liveCatalogMeta.stockByArtId : null;
       const alcoholArtIds = liveCatalogMeta ? liveCatalogMeta.alcoholArtIds : null;
-      const premiosPublicos = (activeGame?.premios || [])
+      const premiosPublicos = (db.premiosPool.premios || [])
         .filter((p) => {
           if (!p.activo) return false;
+          if (
+            !isDemoDni &&
+            p.tipo !== "siga_participando" &&
+            cleanInt(p.otorgadosCiclo, 0) >= cleanInt(p.cantidadPorCiclo, 0)
+          ) {
+            return false;
+          }
           if (!isPremioEligibleForAge(p, blockAlcoholPublic, alcoholArtIds)) return false;
           if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && stockMap) {
             return (stockMap.get(Number(p.articuloId)) ?? 0) > 0;
@@ -1581,10 +1665,15 @@ export async function handleErpJuegos(
           linkedAny = true;
         }
       }
-      if (linkedAny) {
+      if (linkedAny || needsPoolMigrationPersist) {
         db.updatedAt = new Date().toISOString();
+        mirrorPoolToGames(db);
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
       }
+    } else if (needsPoolMigrationPersist) {
+      db.updatedAt = new Date().toISOString();
+      mirrorPoolToGames(db);
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
     }
 
     return NextResponse.json(
@@ -1674,8 +1763,9 @@ export async function handleErpJuegos(
             .slice(0, 120);
 
       // Excluir bebidas alcohólicas para menores de 18 años Y para DNI aún no registrados (edad sin verificar)
+      const sharedPool = db.premiosPool;
       const esMenorDe18Play = !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
-      const hasCatalogPrizesPlay = activeGame.premios.some(
+      const hasCatalogPrizesPlay = sharedPool.premios.some(
         (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
       );
       const playCatalogMeta =
@@ -1694,19 +1784,19 @@ export async function handleErpJuegos(
         return true;
       };
 
-      const publicPool = activeGame.premios
+      const publicPool = sharedPool.premios
         .filter((p) => p.activo && isPremioStockEligible(p))
         .map(buildPublicPremioView);
 
       let winner: SlotPremioConfig | null = null;
-      let turn = activeGame.totalParticipantes;
+      let turn = sharedPool.totalParticipantes;
       let codigoRecord: PremioEmitidoRecord | null = null;
       let reels: ReturnType<typeof buildPublicPremioView>[] = [];
 
       if (isDemoDni) {
         // Modo demostración ilimitado (DNI 22.523.947):
         // Alterna demostraciones ganadoras y no ganadoras (~50% win) SIN consumir cupos ni alterar contadores reales.
-        const activeWinningPrizes = activeGame.premios.filter(
+        const activeWinningPrizes = sharedPool.premios.filter(
           (p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p)
         );
         const demoWins = activeWinningPrizes.length > 0 && Math.random() < 0.55;
@@ -1768,10 +1858,10 @@ export async function handleErpJuegos(
         });
       }
 
-      // Jugada real: sorteo tipo urna sin reposición dentro del ciclo configurado (reinicia al completar el ciclo)
-      syncGameCycleState(activeGame);
-      const remainingPlays = Math.max(1, activeGame.jugadasPorCiclo - activeGame.jugadasEnCiclo);
-      const winningPool = activeGame.premios
+      // Jugada real: sorteo tipo urna sin reposición sobre el pool compartido de premios
+      syncPremiosPoolState(sharedPool);
+      const remainingPlays = Math.max(1, sharedPool.jugadasPorCiclo - sharedPool.jugadasEnCiclo);
+      const winningPool = sharedPool.premios
         .filter((p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p))
         .map((p) => ({
           premio: p,
@@ -1793,9 +1883,9 @@ export async function handleErpJuegos(
         }
       }
 
-      activeGame.totalParticipantes = cleanInt(activeGame.totalParticipantes, 0) + 1;
-      activeGame.jugadasEnCiclo = cleanInt(activeGame.jugadasEnCiclo, 0) + 1;
-      turn = activeGame.totalParticipantes;
+      sharedPool.totalParticipantes = cleanInt(sharedPool.totalParticipantes, 0) + 1;
+      sharedPool.jugadasEnCiclo = cleanInt(sharedPool.jugadasEnCiclo, 0) + 1;
+      turn = sharedPool.totalParticipantes;
       db.jugadasDiarias[dailyKey] = usedToday + 1;
 
       if (winner) {
@@ -1848,7 +1938,7 @@ export async function handleErpJuegos(
         const winPub = buildPublicPremioView(winner);
         reels = [winPub, winPub, winPub];
       } else {
-        const siga = activeGame.premios.find(
+        const siga = sharedPool.premios.find(
           (p) => p.tipo === "siga_participando" && p.activo
         );
         if (siga) {
@@ -1858,12 +1948,13 @@ export async function handleErpJuegos(
         reels = pickNonWinningReels(publicPool);
       }
 
-      // Al completarse el ciclo (ej. 1000/1000), reiniciar automáticamente para el siguiente ciclo
-      const cycleCompleted = activeGame.jugadasEnCiclo >= activeGame.jugadasPorCiclo;
+      // Al completarse el ciclo compartido (ej. 1000/1000), reiniciar automáticamente para el siguiente ciclo
+      const cycleCompleted = sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo;
       if (cycleCompleted) {
-        syncGameCycleState(activeGame);
+        syncPremiosPoolState(sharedPool);
       }
 
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
 
@@ -1872,9 +1963,9 @@ export async function handleErpJuegos(
         esDemo: false,
         won: Boolean(winner),
         turno: turn,
-        cicloNumero: activeGame.cicloNumero,
-        jugadasEnCiclo: activeGame.jugadasEnCiclo,
-        jugadasPorCiclo: activeGame.jugadasPorCiclo,
+        cicloNumero: sharedPool.cicloNumero,
+        jugadasEnCiclo: sharedPool.jugadasEnCiclo,
+        jugadasPorCiclo: sharedPool.jugadasPorCiclo,
         cycleCompleted,
         reels,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
@@ -1978,11 +2069,12 @@ export async function handleErpJuegos(
       const trucoStartCatalogMeta = esMenorDe18Truco
         ? await loadLiveCanjeCatalogWithStock(tenant)
         : null;
-      const premiosActivos = (trucoGame.premios || [])
+      const premiosActivos = (db.premiosPool.premios || [])
         .filter(
           (p) =>
             p.activo &&
             p.tipo !== "siga_participando" &&
+            (isDemoDni || cleanInt(p.otorgadosCiclo, 0) < cleanInt(p.cantidadPorCiclo, 0)) &&
             isPremioEligibleForAge(p, esMenorDe18Truco, trucoStartCatalogMeta?.alcoholArtIds || null)
         )
         .map(buildPublicPremioView);
@@ -2029,13 +2121,14 @@ export async function handleErpJuegos(
       }
 
       const trucoGame = db.juegos.truco;
+      const sharedPool = db.premiosPool;
       const playerWon = Boolean(body.playerWon);
 
       if (payload.isDemo) {
         let winner: SlotPremioConfig | null = null;
         let codigoRecord: PremioEmitidoRecord | null = null;
         if (playerWon) {
-          const activeWinningPrizes = (trucoGame.premios || []).filter(
+          const activeWinningPrizes = (sharedPool.premios || []).filter(
             (p) => p.activo && p.tipo !== "siga_participando"
           );
           if (activeWinningPrizes.length > 0) {
@@ -2090,12 +2183,12 @@ export async function handleErpJuegos(
         });
       }
 
-      // Partida real: registrar handId como cerrado
+      // Partida real: registrar handId como cerrado y usar el pool compartido de premios
       db.trucoUsedHands = [payload.handId, ...usedHands].slice(0, 400);
-      syncGameCycleState(trucoGame);
-      trucoGame.totalParticipantes = cleanInt(trucoGame.totalParticipantes, 0) + 1;
-      trucoGame.jugadasEnCiclo = cleanInt(trucoGame.jugadasEnCiclo, 0) + 1;
-      const turn = trucoGame.totalParticipantes;
+      syncPremiosPoolState(sharedPool);
+      sharedPool.totalParticipantes = cleanInt(sharedPool.totalParticipantes, 0) + 1;
+      sharedPool.jugadasEnCiclo = cleanInt(sharedPool.jugadasEnCiclo, 0) + 1;
+      const turn = sharedPool.totalParticipantes;
 
       let winner: SlotPremioConfig | null = null;
       let codigoRecord: PremioEmitidoRecord | null = null;
@@ -2111,7 +2204,7 @@ export async function handleErpJuegos(
           Boolean(payload.esMenorDe18) ||
           Boolean(liveCheck.esMenorDe18) ||
           !(liveCheck.registeredWeb && liveCheck.found);
-        const hasTrucoCatalogPrizes = (trucoGame.premios || []).some(
+        const hasTrucoCatalogPrizes = (sharedPool.premios || []).some(
           (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
         );
         const trucoFinishCatalogMeta =
@@ -2121,8 +2214,8 @@ export async function handleErpJuegos(
         const trucoStockMap = trucoFinishCatalogMeta?.stockByArtId || null;
         const trucoAlcoholArtIds = trucoFinishCatalogMeta?.alcoholArtIds || null;
 
-        // Sorteo aleatorio ponderado entre los premios activos del sector Premios Aleatorios de Truco
-        const activeWinning = (trucoGame.premios || []).filter((p) => {
+        // Sorteo ponderado sin reposición: los premios ya otorgados en el ciclo NO vuelven a otorgarse
+        const activeWinning = (sharedPool.premios || []).filter((p) => {
           if (!p.activo || p.tipo === "siga_participando") return false;
           if (!isPremioEligibleForAge(p, esMenorDe18Finish, trucoAlcoholArtIds)) return false;
           if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && trucoStockMap) {
@@ -2130,20 +2223,12 @@ export async function handleErpJuegos(
           }
           return true;
         });
-        let weightedPool = activeWinning
+        const weightedPool = activeWinning
           .map((p) => ({
             premio: p,
             weight: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
           }))
           .filter((it) => it.weight > 0);
-
-        // Si ya se agotó el cupo del ciclo pero el usuario ganó la partida de Truco, ponderar por cantidadPorCiclo
-        if (weightedPool.length === 0 && activeWinning.length > 0) {
-          weightedPool = activeWinning.map((p) => ({
-            premio: p,
-            weight: Math.max(1, cleanInt(p.cantidadPorCiclo, 1)),
-          }));
-        }
 
         const totalWeight = weightedPool.reduce((acc, it) => acc + it.weight, 0);
         if (totalWeight > 0) {
@@ -2206,8 +2291,9 @@ export async function handleErpJuegos(
           db.codigos.unshift(codigoRecord);
           if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
         }
-      } else {
-        const siga = (trucoGame.premios || []).find(
+      }
+      if (!winner) {
+        const siga = (sharedPool.premios || []).find(
           (p) => p.tipo === "siga_participando" && p.activo
         );
         if (siga) {
@@ -2216,10 +2302,11 @@ export async function handleErpJuegos(
         }
       }
 
-      if (trucoGame.jugadasEnCiclo >= trucoGame.jugadasPorCiclo) {
-        syncGameCycleState(trucoGame);
+      if (sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo) {
+        syncPremiosPoolState(sharedPool);
       }
 
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
 
@@ -2368,7 +2455,8 @@ export async function handleErpJuegos(
     }
 
     if (action === "save_config") {
-      const keepJuegoVigente = Boolean(body.keepJuegoVigente);
+      const scope = String(body.scope || "").trim();
+      const keepJuegoVigente = Boolean(body.keepJuegoVigente) || scope === "premios";
       const rawTargetKey = String(body.gameKey || body.juegoVigente || db.juegoVigente) as JuegoKey;
       const jv = keepJuegoVigente
         ? db.juegoVigente
@@ -2376,16 +2464,17 @@ export async function handleErpJuegos(
       if (!VALID_JUEGO_KEYS.includes(rawTargetKey) || !VALID_JUEGO_KEYS.includes(jv)) {
         return NextResponse.json({ ok: false, message: "Juego inválido." }, { status: 400 });
       }
-      if (!db.juegos[rawTargetKey]?.implementado) {
+      if (scope !== "premios" && !db.juegos[rawTargetKey]?.implementado) {
         return NextResponse.json(
           { ok: false, message: `El juego "${db.juegos[rawTargetKey]?.nombre || rawTargetKey}" aún está en preparación.` },
           { status: 400 }
         );
       }
       const targetGame = db.juegos[rawTargetKey];
+      const pool = db.premiosPool;
       if (body.jugadasPorCiclo !== undefined && body.jugadasPorCiclo !== null) {
         const nextCycle = cleanInt(body.jugadasPorCiclo, 10, 1000000);
-        const assignedWinning = targetGame.premios
+        const assignedWinning = pool.premios
           .filter((p) => p.activo && p.tipo !== "siga_participando")
           .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
         if (nextCycle < assignedWinning) {
@@ -2397,8 +2486,8 @@ export async function handleErpJuegos(
             { status: 400 }
           );
         }
-        targetGame.jugadasPorCiclo = nextCycle;
-        syncGameCycleState(targetGame);
+        pool.jugadasPorCiclo = nextCycle;
+        syncPremiosPoolState(pool);
       }
       if (
         rawTargetKey === "ruleta" &&
@@ -2408,26 +2497,27 @@ export async function handleErpJuegos(
         targetGame.casillerosRueda = cleanInt(body.casillerosRueda, 6, 24);
       }
       if (!keepJuegoVigente) {
-        db.activo = body.activo !== false;
         db.juegoVigente = jv;
-        db.validezDiasCodigo = cleanInt(body.validezDiasCodigo ?? db.validezDiasCodigo, 1, 365);
-        if (body.tituloPublico) {
-          db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Premios";
-        }
+      }
+      if (body.activo !== undefined) {
+        db.activo = body.activo !== false;
+      }
+      if (body.validezDiasCodigo !== undefined && body.validezDiasCodigo !== null) {
+        db.validezDiasCodigo = cleanInt(body.validezDiasCodigo, 1, 365);
+      }
+      if (body.tituloPublico) {
+        db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Premios";
       }
       db.maxJugadasPorDia = 1;
       db.permitirModoKioscoSinLogin = true;
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
     }
 
     if (action === "save_premio") {
-      const juegoKey = String(body.juegoKey || "slots") as JuegoKey;
-      const game = db.juegos[juegoKey];
-      if (!game) {
-        return NextResponse.json({ ok: false, message: "Juego no encontrado." }, { status: 404 });
-      }
+      const pool = db.premiosPool;
       const incoming = (body.premio || {}) as AnyObj;
       if (String(incoming.tipo || "").trim() === "orden_compra") {
         return NextResponse.json(
@@ -2443,13 +2533,12 @@ export async function handleErpJuegos(
         );
       }
       let existingIdx = incoming.id
-        ? game.premios.findIndex((p) => p.id === String(incoming.id))
+        ? pool.premios.findIndex((p) => p.id === String(incoming.id))
         : -1;
-      // Si intenta guardar Siga Participando, reutilizar siempre el único registro automático
       if (existingIdx < 0 && String(incoming.tipo || "").trim() === "siga_participando") {
-        existingIdx = game.premios.findIndex((p) => p.tipo === "siga_participando");
+        existingIdx = pool.premios.findIndex((p) => p.tipo === "siga_participando");
       }
-      const prev = existingIdx >= 0 ? game.premios[existingIdx] : null;
+      const prev = existingIdx >= 0 ? pool.premios[existingIdx] : null;
       const normalized = normalizePremio(
         {
           ...incoming,
@@ -2469,8 +2558,8 @@ export async function handleErpJuegos(
                 ? prev.otorgadosCiclo
                 : 0,
         },
-        game.premios.length,
-        game.jugadasPorCiclo
+        pool.premios.length,
+        pool.jugadasPorCiclo
       );
 
       if (normalized.tipo === "descuento_pct" && normalized.valor <= 0) {
@@ -2490,13 +2579,13 @@ export async function handleErpJuegos(
           return NextResponse.json(
             {
               ok: false,
-              message: `Indicá cuántas veces se otorga este premio en el ciclo de ${game.jugadasPorCiclo.toLocaleString("es-AR")} jugadas.`,
+              message: `Indicá cuántas veces se otorga este premio en el ciclo de ${pool.jugadasPorCiclo.toLocaleString("es-AR")} jugadas.`,
             },
             { status: 400 }
           );
         }
         if (normalized.activo) {
-          const otherActiveSum = game.premios
+          const otherActiveSum = pool.premios
             .filter(
               (p, i) =>
                 i !== existingIdx &&
@@ -2504,12 +2593,12 @@ export async function handleErpJuegos(
                 p.tipo !== "siga_participando"
             )
             .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
-          const maxAllowed = Math.max(0, game.jugadasPorCiclo - otherActiveSum);
+          const maxAllowed = Math.max(0, pool.jugadasPorCiclo - otherActiveSum);
           if (normalized.cantidadPorCiclo > maxAllowed) {
             return NextResponse.json(
               {
                 ok: false,
-                message: `La suma de premios supera el ciclo de ${game.jugadasPorCiclo.toLocaleString("es-AR")} jugadas. Disponible para asignar: ${maxAllowed.toLocaleString("es-AR")}.`,
+                message: `La suma de premios supera el ciclo de ${pool.jugadasPorCiclo.toLocaleString("es-AR")} jugadas. Disponible para asignar: ${maxAllowed.toLocaleString("es-AR")}.`,
               },
               { status: 400 }
             );
@@ -2518,27 +2607,24 @@ export async function handleErpJuegos(
       }
 
       if (existingIdx >= 0) {
-        game.premios[existingIdx] = normalized;
+        pool.premios[existingIdx] = normalized;
       } else {
-        game.premios.push(normalized);
+        pool.premios.push(normalized);
       }
 
-      syncGameCycleState(game);
+      syncPremiosPoolState(pool);
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, premio: normalized, db, summary: buildSummary(db) });
     }
 
     if (action === "add_all_canje_premios") {
-      const juegoKey = String(body.juegoKey || "slots") as JuegoKey;
-      const game = db.juegos[juegoKey];
-      if (!game) {
-        return NextResponse.json({ ok: false, message: "Juego no encontrado." }, { status: 404 });
-      }
+      const pool = db.premiosPool;
       const cantidadPorProducto = cleanInt(body.cantidadPorProducto ?? 1, 1, 100000);
       const { canjeArticulos } = await loadLiveCanjeCatalogWithStock(tenant);
       const usedArtIds = new Set<number>();
-      for (const ep of game.premios) {
+      for (const ep of pool.premios) {
         if (ep && Number(ep.articuloId) > 0) {
           usedArtIds.add(Number(ep.articuloId));
         }
@@ -2555,16 +2641,16 @@ export async function handleErpJuegos(
         );
       }
 
-      const currentActiveSum = game.premios
+      const currentActiveSum = pool.premios
         .filter((p) => p.activo && p.tipo !== "siga_participando")
         .reduce((acc, p) => acc + cleanInt(p.cantidadPorCiclo, 0), 0);
-      const availableInCycle = Math.max(0, game.jugadasPorCiclo - currentActiveSum);
+      const availableInCycle = Math.max(0, pool.jugadasPorCiclo - currentActiveSum);
       const neededTotal = unlinked.length * cantidadPorProducto;
       if (neededTotal > availableInCycle) {
         return NextResponse.json(
           {
             ok: false,
-            message: `Agregar ${unlinked.length} productos (${cantidadPorProducto} c/u = ${neededTotal.toLocaleString("es-AR")}) supera el disponible del ciclo (${availableInCycle.toLocaleString("es-AR")} de ${game.jugadasPorCiclo.toLocaleString("es-AR")}). Aumentá las jugadas por ciclo o reducí la cantidad por producto.`,
+            message: `Agregar ${unlinked.length} productos (${cantidadPorProducto} c/u = ${neededTotal.toLocaleString("es-AR")}) supera el disponible del ciclo (${availableInCycle.toLocaleString("es-AR")} de ${pool.jugadasPorCiclo.toLocaleString("es-AR")}). Aumentá las jugadas por ciclo o reducí la cantidad por producto.`,
           },
           { status: 400 }
         );
@@ -2589,13 +2675,14 @@ export async function handleErpJuegos(
             otorgadosCiclo: 0,
             activo: true,
           },
-          game.premios.length + idx,
-          game.jugadasPorCiclo
+          pool.premios.length + idx,
+          pool.jugadasPorCiclo
         );
-        game.premios.push(normalized);
+        pool.premios.push(normalized);
       });
 
-      syncGameCycleState(game);
+      syncPremiosPoolState(pool);
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({
@@ -2607,40 +2694,37 @@ export async function handleErpJuegos(
     }
 
     if (action === "delete_premio") {
-      const juegoKey = String(body.juegoKey || "slots") as JuegoKey;
-      const game = db.juegos[juegoKey];
+      const pool = db.premiosPool;
       const premioId = String(body.premioId || "").trim();
-      if (!game || !premioId) {
+      if (!premioId) {
         return NextResponse.json({ ok: false, message: "Premio no especificado." }, { status: 400 });
       }
-      const target = game.premios.find((p) => p.id === premioId);
+      const target = pool.premios.find((p) => p.id === premioId);
       if (target && target.tipo === "siga_participando") {
         return NextResponse.json(
           { ok: false, message: "Siga Participando es automático del ciclo y no se puede eliminar." },
           { status: 400 }
         );
       }
-      game.premios = game.premios.filter((p) => p.id !== premioId);
-      syncGameCycleState(game);
+      pool.premios = pool.premios.filter((p) => p.id !== premioId);
+      syncPremiosPoolState(pool);
+      mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
     }
 
     if (action === "reset_counters") {
-      const juegoKey = String(body.juegoKey || "slots") as JuegoKey;
-      const game = db.juegos[juegoKey];
-      if (!game) {
-        return NextResponse.json({ ok: false, message: "Juego no encontrado." }, { status: 404 });
-      }
-      game.cicloNumero = 1;
-      game.jugadasEnCiclo = 0;
-      game.totalParticipantes = 0;
-      game.premios.forEach((p) => {
+      const pool = db.premiosPool;
+      pool.cicloNumero = 1;
+      pool.jugadasEnCiclo = 0;
+      pool.totalParticipantes = 0;
+      pool.premios.forEach((p) => {
         p.otorgados = 0;
         p.otorgadosCiclo = 0;
       });
-      syncGameCycleState(game);
+      syncPremiosPoolState(pool);
+      mirrorPoolToGames(db);
       db.jugadasDiarias = {};
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);

@@ -387,6 +387,7 @@
     var titles = {
       jugar: 'Jugar Ahora',
       codigos: 'Códigos y Canjes',
+      premios: 'Premios',
       slots: 'Slots',
       truco: 'Truco',
       ruleta: 'Rueda de la Fortuna',
@@ -579,9 +580,9 @@
     var winnerNameHtml = hasRealWinnerName(rec.clienteNombre, rec.clienteDni)
       ? '<div style="font-size:1.15rem;font-weight:900;color:var(--text-primary);margin-bottom:0.35rem;">¡Felicitaciones, ' + esc(rec.clienteNombre) + '!</div>'
       : '';
-    var fallbackGame = JSTATE.db && JSTATE.db.juegos && rec.juegoKey ? JSTATE.db.juegos[rec.juegoKey] : null;
-    var fallbackPremio = fallbackGame && Array.isArray(fallbackGame.premios)
-      ? fallbackGame.premios.find(function (p) { return p && p.id === rec.premioId; })
+    var sharedPoolRef = getSharedPremiosPool(JSTATE.db);
+    var fallbackPremio = sharedPoolRef && Array.isArray(sharedPoolRef.premios)
+      ? sharedPoolRef.premios.find(function (p) { return p && p.id === rec.premioId; })
       : null;
     var prizeImgUrl = String(
       rec.imagenUrl ||
@@ -713,28 +714,47 @@
 
   var CYCLE_PRESETS = [100, 250, 500, 1000, 2000, 5000, 10000];
 
-  function computeLocalCycleStats(game) {
-    var jugadasPorCiclo = Math.max(10, Number(game && game.jugadasPorCiclo) || 1000);
-    var jugadasEnCiclo = Math.max(0, Math.min(jugadasPorCiclo, Number(game && game.jugadasEnCiclo) || 0));
+  function getSharedPremiosPool(db) {
+    if (db && db.premiosPool && Array.isArray(db.premiosPool.premios)) {
+      return db.premiosPool;
+    }
+    if (db && db.juegos && db.juegos.slots) {
+      return db.juegos.slots;
+    }
+    return {
+      jugadasPorCiclo: 1000,
+      cicloNumero: 1,
+      jugadasEnCiclo: 0,
+      totalParticipantes: 0,
+      premios: []
+    };
+  }
+
+  function computeLocalCycleStats(pool) {
+    var jugadasPorCiclo = Math.max(10, Number(pool && pool.jugadasPorCiclo) || 1000);
+    var jugadasEnCiclo = Math.max(0, Math.min(jugadasPorCiclo, Number(pool && pool.jugadasEnCiclo) || 0));
     var jugadasRestantes = Math.max(0, jugadasPorCiclo - jugadasEnCiclo);
-    var premios = (game && Array.isArray(game.premios)) ? game.premios : [];
+    var premios = (pool && Array.isArray(pool.premios)) ? pool.premios : [];
     var premiosAsignadosCiclo = 0;
+    var premiosEntregadosCiclo = 0;
     var premiosRestantesCiclo = 0;
     premios.forEach(function (p) {
       if (!p || p.tipo === 'siga_participando' || !p.activo) return;
       var qty = Math.max(0, Number(p.cantidadPorCiclo) || 0);
       var given = Math.max(0, Number(p.otorgadosCiclo) || 0);
       premiosAsignadosCiclo += qty;
+      premiosEntregadosCiclo += Math.min(qty, given);
       premiosRestantesCiclo += Math.max(0, qty - given);
     });
     var sigaAsignadasCiclo = Math.max(0, jugadasPorCiclo - premiosAsignadosCiclo);
     var sigaRestantesCiclo = Math.max(0, jugadasRestantes - premiosRestantesCiclo);
     return {
-      cicloNumero: Math.max(1, Number(game && game.cicloNumero) || 1),
+      cicloNumero: Math.max(1, Number(pool && pool.cicloNumero) || 1),
       jugadasPorCiclo: jugadasPorCiclo,
       jugadasEnCiclo: jugadasEnCiclo,
       jugadasRestantes: jugadasRestantes,
       premiosAsignadosCiclo: premiosAsignadosCiclo,
+      premiosEntregadosCiclo: premiosEntregadosCiclo,
       premiosRestantesCiclo: premiosRestantesCiclo,
       sigaAsignadasCiclo: sigaAsignadasCiclo,
       sigaRestantesCiclo: sigaRestantesCiclo
@@ -773,37 +793,36 @@
 
   var RULETA_CASILLEROS_OPTIONS = [8, 12, 16, 20, 24];
 
-  function renderSlotsView(db, summary, gameKey) {
+  function renderPremiosView(db, summary) {
     injectSlots3x3Styles();
-    var activeKey = gameKey || 'slots';
-    var game = (db.juegos && db.juegos[activeKey]) || db.juegos.slots;
-    var gameTitle =
-      (game && game.nombre) ||
-      (activeKey === 'truco' ? 'Truco' : activeKey === 'ruleta' ? 'Rueda de la Fortuna' : 'Slots');
-    var isCurrent = db.juegoVigente === activeKey;
-    var isRuleta = activeKey === 'ruleta';
-    var casillerosVal = Math.max(6, Math.min(24, Number(game && game.casillerosRueda) || 12));
-    var stats = computeLocalCycleStats(game);
+    var pool = getSharedPremiosPool(db);
+    var stats = computeLocalCycleStats(pool);
     var isPreset = CYCLE_PRESETS.indexOf(stats.jugadasPorCiclo) >= 0;
-    var rawPremios = Array.isArray(game.premios) ? game.premios : [];
+    var rawPremios = Array.isArray(pool.premios) ? pool.premios : [];
     var orderedPremios = sortPremiosByTipo(rawPremios);
+    var activeGame = (db.juegos && db.juegos[db.juegoVigente]) || (db.juegos && db.juegos.slots) || {};
+    var activeGameName = (summary && summary.juegoVigenteNombre) || activeGame.nombre || 'Slots';
 
     var rowsHtml = orderedPremios.length === 0
-      ? '<tr><td colspan="7" class="table-loading-cell">No hay premios configurados.</td></tr>'
+      ? '<tr><td colspan="8" class="table-loading-cell">No hay premios configurados.</td></tr>'
       : orderedPremios.map(function (p) {
           var isSiga = p.tipo === 'siga_participando';
           var qty = isSiga ? stats.sigaAsignadasCiclo : (Number(p.cantidadPorCiclo) || 0);
+          var given = Math.max(0, Number(p.otorgadosCiclo) || 0);
           var rem = isSiga
             ? stats.sigaRestantesCiclo
-            : (p.activo ? Math.max(0, qty - (Number(p.otorgadosCiclo) || 0)) : null);
+            : (p.activo ? Math.max(0, qty - given) : null);
           var pctTxt = isSiga || p.activo ? fmtPct(qty, stats.jugadasPorCiclo) : '—';
           var thumb = p.imagenUrl
             ? '<img src="' + esc(p.imagenUrl) + '" alt="" style="width:38px;height:38px;aspect-ratio:1/1;object-fit:contain;background:#ffffff;padding:2px;box-sizing:border-box;border-radius:8px;border:1px solid var(--border-subtle);flex-shrink:0;">'
             : '<span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle);font-weight:800;font-size:0.78rem;flex-shrink:0;">' + esc(p.icono || '🎁') + '</span>';
           var rowStyle = isSiga ? ' style="background:var(--bg-elevated);"' : '';
+          var isExhausted = !isSiga && p.activo && rem === 0 && qty > 0;
           var estadoHtml = isSiga
             ? '<span class="badge">Automático</span>'
-            : '<span class="badge ' + (p.activo ? 'badge--gold' : '') + '">' + (p.activo ? 'Activo' : 'Pausado') + '</span>';
+            : isExhausted
+              ? '<span class="badge">Agotado</span>'
+              : '<span class="badge ' + (p.activo ? 'badge--gold' : '') + '">' + (p.activo ? 'Activo' : 'Pausado') + '</span>';
           var actionsHtml = isSiga
             ? '<button type="button" class="btn-secondary btn-sm" data-jg-edit-premio="' + esc(p.id) + '" style="width:100%;height:34px;justify-content:center;">Editar</button>'
             : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">' +
@@ -816,6 +835,7 @@
               '<td style="white-space:nowrap;">' + esc(tipoLabel(p.tipo)) + '</td>' +
               '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;"><strong>' + fmtInt(qty) + '</strong> / ' + fmtInt(stats.jugadasPorCiclo) + '</td>' +
               '<td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;">' + esc(pctTxt) + '</td>' +
+              '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">' + fmtInt(given) + '</td>' +
               '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">' + (rem === null ? '—' : '<strong>' + fmtInt(rem) + '</strong>') + '</td>' +
               '<td>' + estadoHtml + '</td>' +
               '<td style="width:176px;">' + actionsHtml + '</td>' +
@@ -827,14 +847,11 @@
       return '<option value="' + val + '"' + (isPreset && stats.jugadasPorCiclo === val ? ' selected' : '') + '>' + fmtInt(val) + ' jugadas</option>';
     }).join('') + '<option value="custom"' + (!isPreset ? ' selected' : '') + '>Personalizado</option>';
 
-    var nextCode = esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0');
-
     return (
       '<div class="section-header-card">' +
-        '<div><h2>' + esc(gameTitle) + '</h2></div>' +
+        '<div><h2>Premios</h2></div>' +
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">' +
-          '<button type="button" id="btn-jg-play-from-slots" class="btn-secondary" style="width:auto;">▶ Jugar Ahora</button>' +
-          '<button type="button" id="btn-jg-reset-slots" class="btn-secondary" style="width:auto;">Reiniciar Ciclo</button>' +
+          '<button type="button" id="btn-jg-reset-pool" class="btn-secondary" style="width:auto;">Reiniciar Ciclo</button>' +
           '<button type="button" id="btn-jg-new-premio" class="btn-primary" style="width:auto;">+ Nuevo Premio</button>' +
         '</div>' +
       '</div>' +
@@ -843,12 +860,12 @@
         '<div class="kpi-box kpi-box--gold">' +
           '<span class="kpi-label">Ciclo #' + stats.cicloNumero + '</span>' +
           '<strong class="kpi-value">' + fmtInt(stats.jugadasEnCiclo) + ' / ' + fmtInt(stats.jugadasPorCiclo) + '</strong>' +
-          '<span class="kpi-sub">Histórico: ' + fmtInt(game.totalParticipantes || 0) + ' jugadas</span>' +
+          '<span class="kpi-sub">Histórico: ' + fmtInt(pool.totalParticipantes || 0) + ' jugadas</span>' +
         '</div>' +
         '<div class="kpi-box">' +
           '<span class="kpi-label">Premios Restantes</span>' +
           '<strong class="kpi-value">' + fmtInt(stats.premiosRestantesCiclo) + ' / ' + fmtInt(stats.premiosAsignadosCiclo) + '</strong>' +
-          '<span class="kpi-sub">Disponibles en el ciclo actual</span>' +
+          '<span class="kpi-sub">Otorgados: ' + fmtInt(stats.premiosEntregadosCiclo) + '</span>' +
         '</div>' +
         '<div class="kpi-box">' +
           '<span class="kpi-label">Siga Participando</span>' +
@@ -856,13 +873,13 @@
           '<span class="kpi-sub">Resto automático del ciclo</span>' +
         '</div>' +
         '<div class="kpi-box">' +
-          '<span class="kpi-label">Códigos (Pend. / Canj.)</span>' +
-          '<strong class="kpi-value">' + fmtInt(summary?.pendientes || 0) + ' / ' + fmtInt(summary?.canjeados || 0) + '</strong>' +
-          '<span class="kpi-sub">Próximo: ' + nextCode + '</span>' +
+          '<span class="kpi-label">Juego Vigente</span>' +
+          '<strong class="kpi-value">' + esc(activeGameName) + '</strong>' +
+          '<span class="kpi-sub">Códigos: ' + fmtInt(summary?.pendientes || 0) + ' pend. / ' + fmtInt(summary?.canjeados || 0) + ' canj.</span>' +
         '</div>' +
       '</div>' +
 
-      '<form id="jg-slots-cfg-form" class="catalog-toolbar" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">' +
+      '<form id="jg-premios-cfg-form" class="catalog-toolbar" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">' +
         '<div class="toolbar-filter">' +
           '<label class="toolbar-label" for="jg-cfg-activo">Estado General</label>' +
           '<select id="jg-cfg-activo" class="form-select">' +
@@ -876,7 +893,88 @@
         '</div>' +
         '<div class="toolbar-filter" id="jg-cfg-ciclo-custom-wrap"' + (isPreset ? ' hidden' : '') + '>' +
           '<label class="toolbar-label" for="jg-cfg-ciclo-custom">Cantidad Personalizada</label>' +
-          '<input type="number" id="jg-cfg-ciclo-custom" class="form-input" min="10" max="1000000" value="' + esc(stats.jugadasPorCiclo) + '">' +
+          '<input type="number" id="jg-cfg-ciclo-custom" class="form-input" min="10" max="1000000" value="' + esc(stats.jugadasPorCiclo) + '" style="text-align:right;">' +
+        '</div>' +
+        '<div class="toolbar-filter">' +
+          '<label class="toolbar-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
+          '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="text-align:right;">' +
+        '</div>' +
+        '<div class="toolbar-cta">' +
+          '<button type="submit" class="btn-primary btn-new-art" style="width:100%;justify-content:center;">Guardar</button>' +
+        '</div>' +
+      '</form>' +
+
+      '<div class="table-wrapper">' +
+        '<table class="catalog-table">' +
+          '<thead><tr>' +
+            '<th>Premio</th>' +
+            '<th>Tipo</th>' +
+            '<th style="text-align:right;">En Ciclo</th>' +
+            '<th style="text-align:right;">%</th>' +
+            '<th style="text-align:right;">Otorgados</th>' +
+            '<th style="text-align:right;">Restantes</th>' +
+            '<th>Estado</th>' +
+            '<th style="text-align:center;">Acciones</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>'
+    );
+  }
+
+  function renderGameConfigView(db, summary, gameKey) {
+    injectSlots3x3Styles();
+    var activeKey = gameKey || 'slots';
+    var game = (db.juegos && db.juegos[activeKey]) || db.juegos.slots;
+    var pool = getSharedPremiosPool(db);
+    var gameTitle =
+      (game && game.nombre) ||
+      (activeKey === 'truco' ? 'Truco' : activeKey === 'ruleta' ? 'Rueda de la Fortuna' : 'Slots');
+    var isCurrent = db.juegoVigente === activeKey;
+    var isRuleta = activeKey === 'ruleta';
+    var casillerosVal = Math.max(6, Math.min(24, Number(game && game.casillerosRueda) || 12));
+    var stats = computeLocalCycleStats(pool);
+    var nextCode = esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0');
+
+    return (
+      '<div class="section-header-card">' +
+        '<div><h2>' + esc(gameTitle) + '</h2></div>' +
+        '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">' +
+          '<button type="button" id="btn-jg-go-premios" class="btn-secondary" style="width:auto;">Gestionar Premios</button>' +
+          '<button type="button" id="btn-jg-play-from-slots" class="btn-primary" style="width:auto;">▶ Jugar Ahora</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="kpi-strip">' +
+        '<div class="kpi-box kpi-box--gold">' +
+          '<span class="kpi-label">Estado del Juego</span>' +
+          '<strong class="kpi-value">' + (isCurrent ? 'Vigente' : 'Disponible') + '</strong>' +
+          '<span class="kpi-sub">Próximo código: ' + nextCode + '</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Ciclo #' + stats.cicloNumero + '</span>' +
+          '<strong class="kpi-value">' + fmtInt(stats.jugadasEnCiclo) + ' / ' + fmtInt(stats.jugadasPorCiclo) + '</strong>' +
+          '<span class="kpi-sub">Histórico: ' + fmtInt(pool.totalParticipantes || 0) + ' jugadas</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Premios Restantes</span>' +
+          '<strong class="kpi-value">' + fmtInt(stats.premiosRestantesCiclo) + ' / ' + fmtInt(stats.premiosAsignadosCiclo) + '</strong>' +
+          '<span class="kpi-sub">Otorgados: ' + fmtInt(stats.premiosEntregadosCiclo) + '</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Códigos (Pend. / Canj.)</span>' +
+          '<strong class="kpi-value">' + fmtInt(summary?.pendientes || 0) + ' / ' + fmtInt(summary?.canjeados || 0) + '</strong>' +
+          '<span class="kpi-sub">Total emitidos: ' + fmtInt(summary?.totalCodigosEmitidos || 0) + '</span>' +
+        '</div>' +
+      '</div>' +
+
+      '<form id="jg-slots-cfg-form" class="catalog-toolbar" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));">' +
+        '<div class="toolbar-filter">' +
+          '<label class="toolbar-label" for="jg-cfg-activo">Estado General</label>' +
+          '<select id="jg-cfg-activo" class="form-select">' +
+            '<option value="1"' + (db.activo ? ' selected' : '') + '>Activo</option>' +
+            '<option value="0"' + (!db.activo ? ' selected' : '') + '>Pausado</option>' +
+          '</select>' +
         '</div>' +
         (isRuleta
           ? '<div class="toolbar-filter">' +
@@ -890,27 +988,12 @@
           : '') +
         '<div class="toolbar-filter">' +
           '<label class="toolbar-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
-          '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '">' +
+          '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="text-align:right;">' +
         '</div>' +
         '<div class="toolbar-cta">' +
           '<button type="submit" class="btn-primary btn-new-art" style="width:100%;justify-content:center;">' + (isCurrent ? '✓ Vigente · Guardar' : 'Activar como Vigente') + '</button>' +
         '</div>' +
-      '</form>' +
-
-      '<div class="table-wrapper">' +
-        '<table class="catalog-table">' +
-          '<thead><tr>' +
-            '<th>Premio</th>' +
-            '<th>Tipo</th>' +
-            '<th style="text-align:right;">En Ciclo</th>' +
-            '<th style="text-align:right;">%</th>' +
-            '<th style="text-align:right;">Restantes</th>' +
-            '<th>Estado</th>' +
-            '<th style="text-align:center;">Acciones</th>' +
-          '</tr></thead>' +
-          '<tbody>' + rowsHtml + '</tbody>' +
-        '</table>' +
-      '</div>'
+      '</form>'
     );
   }
 
@@ -1045,14 +1128,12 @@
     );
   }
 
-  async function openPremioModal(premioObj, gameKey) {
+  async function openPremioModal(premioObj) {
     injectSlots3x3Styles();
     await ensureCatalogLoadedForPicker();
-    var activeKey = gameKey || 'slots';
-    var slotsGame = (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos[activeKey]) || {};
-    var gameTitle = slotsGame.nombre || (activeKey === 'truco' ? 'Truco' : activeKey === 'ruleta' ? 'Rueda de la Fortuna' : 'Slots');
-    var cycleTotal = Math.max(10, Number(slotsGame.jugadasPorCiclo) || 1000);
-    var existingPremios = Array.isArray(slotsGame.premios) ? slotsGame.premios : [];
+    var poolRef = getSharedPremiosPool(JSTATE.db);
+    var cycleTotal = Math.max(10, Number(poolRef.jugadasPorCiclo) || 1000);
+    var existingPremios = Array.isArray(poolRef.premios) ? poolRef.premios : [];
 
     var p = premioObj || {
       id: '',
@@ -1104,7 +1185,7 @@
 
     dlg.innerHTML =
       '<div class="dialog-header">' +
-        '<h3 style="margin:0;">' + (p.id ? 'Editar Premio de ' : 'Nuevo Premio de ') + esc(gameTitle) + '</h3>' +
+        '<h3 style="margin:0;">' + (p.id ? 'Editar Premio' : 'Nuevo Premio') + '</h3>' +
         '<button type="button" class="btn-close-dialog" id="jg-pm-close" aria-label="Cerrar">✕</button>' +
       '</div>' +
       '<form id="jg-pm-form" style="padding:1.1rem 1.15rem;display:flex;flex-direction:column;gap:0.85rem;">' +
@@ -1142,7 +1223,7 @@
           '<div id="jg-pm-img-preview" style="width:68px;height:68px;border-radius:10px;border:1px solid var(--border-subtle);background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;"></div>' +
           '<div style="flex:1;display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
             '<label class="btn-secondary btn-sm" style="height:36px;padding:0 0.85rem;display:inline-flex;align-items:center;cursor:pointer;">' +
-              'Subir Imagen 1:1 para los rodillos' +
+              'Subir Imagen 1:1' +
               '<input type="file" id="jg-pm-img-file" accept="image/png,image/jpeg,image/webp" hidden>' +
             '</label>' +
             '<button type="button" class="btn-secondary btn-sm" id="jg-pm-img-clear" style="height:36px;padding:0 0.75rem;">Quitar</button>' +
@@ -1413,7 +1494,6 @@
         submitBtn.disabled = true;
         var resAll = await apiJuegos('POST', {
           action: 'add_all_canje_premios',
-          juegoKey: activeKey,
           cantidadPorProducto: perProd
         });
         submitBtn.disabled = false;
@@ -1459,7 +1539,7 @@
         cantidadPorCiclo: qtyVal,
         activo: activoVal
       };
-      var res = await apiJuegos('POST', { action: 'save_premio', juegoKey: activeKey, premio: payload });
+      var res = await apiJuegos('POST', { action: 'save_premio', premio: payload });
       if (!res.ok) {
         showToast(res.message || 'No se pudo guardar el premio.', true);
         return;
@@ -1521,8 +1601,14 @@
           }
         }
         var trMount = body.querySelector('#erp-truco-mount');
-        var trGame = (JSTATE.db.juegos && JSTATE.db.juegos.truco) || { premios: [] };
-        var trPremios = (trGame.premios || []).filter(function (p) { return p.activo && p.tipo !== 'siga_participando'; });
+        var trPool = getSharedPremiosPool(JSTATE.db);
+        var trPremios = (trPool.premios || []).filter(function (p) {
+          return (
+            p.activo &&
+            p.tipo !== 'siga_participando' &&
+            (Number(p.otorgadosCiclo) || 0) < (Number(p.cantidadPorCiclo) || 0)
+          );
+        });
         if (trMount && window.MS_TRUCO && typeof window.MS_TRUCO.mount === 'function') {
           JSTATE.trucoInstance = window.MS_TRUCO.mount(trMount, {
             mode: 'kiosco',
@@ -1560,8 +1646,9 @@
           }
         }
         var rfMount = body.querySelector('#erp-ruleta-mount');
-        var rfGame = (JSTATE.db.juegos && JSTATE.db.juegos.ruleta) || { premios: [], casillerosRueda: 12 };
-        var rfPremios = (rfGame.premios || []).filter(function (p) { return p.activo; });
+        var rfGame = (JSTATE.db.juegos && JSTATE.db.juegos.ruleta) || { casillerosRueda: 12 };
+        var rfPool = getSharedPremiosPool(JSTATE.db);
+        var rfPremios = (rfPool.premios || []).filter(function (p) { return p.activo; });
         var boot = window.__ERP_TENANT_BOOT__ || {};
         var brandLogo = boot.logoSymbolUrl || (boot.isBase ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
         if (rfMount && window.MS_RULETA && typeof window.MS_RULETA.mount === 'function') {
@@ -1581,8 +1668,10 @@
       }
 
       body.innerHTML = renderJugarView(JSTATE.db);
-      var game = (JSTATE.db.juegos && JSTATE.db.juegos[JSTATE.db.juegoVigente]) || JSTATE.db.juegos.slots;
-      var pool = (game && Array.isArray(game.premios)) ? game.premios.filter(function (p) { return p.activo; }) : [];
+      var sharedSlotsPool = getSharedPremiosPool(JSTATE.db);
+      var pool = (sharedSlotsPool && Array.isArray(sharedSlotsPool.premios))
+        ? sharedSlotsPool.premios.filter(function (p) { return p.activo; })
+        : [];
       if (pool.length === 0) pool = [{ id: '_a', icono: '10%', nombre: '10% OFF' }, { id: '_b', icono: '20%', nombre: '20% OFF' }, { id: '_c', icono: '🍀', nombre: 'Siga Participando' }];
       for (var c = 0; c < 3; c++) {
         setStatic3x3Column(
@@ -1634,6 +1723,7 @@
 
         var resp = await apiJuegos('POST', {
           action: 'play',
+          juegoKey: activePlayKey,
           origen: 'kiosco_windows',
           clienteDni: cleanDni
         });
@@ -1685,15 +1775,8 @@
       return;
     }
 
-    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta') {
-      var activeCfgKey = JSTATE.sub;
-      var activeCfgTitle =
-        activeCfgKey === 'truco'
-          ? 'Truco'
-          : activeCfgKey === 'ruleta'
-            ? 'Rueda de la Fortuna'
-            : 'Slots';
-      body.innerHTML = renderSlotsView(JSTATE.db, JSTATE.summary, activeCfgKey);
+    if (JSTATE.sub === 'premios') {
+      body.innerHTML = renderPremiosView(JSTATE.db, JSTATE.summary);
       var cicloPresetSel = body.querySelector('#jg-cfg-ciclo-preset');
       var cicloCustomWrap = body.querySelector('#jg-cfg-ciclo-custom-wrap');
       var cicloCustomInp = body.querySelector('#jg-cfg-ciclo-custom');
@@ -1707,9 +1790,9 @@
           }
         });
       }
-      var cfgForm = body.querySelector('#jg-slots-cfg-form');
-      if (cfgForm) {
-        cfgForm.addEventListener('submit', async function (e) {
+      var premiosCfgForm = body.querySelector('#jg-premios-cfg-form');
+      if (premiosCfgForm) {
+        premiosCfgForm.addEventListener('submit', async function (e) {
           e.preventDefault();
           var jugadasPorCiclo =
             cicloPresetSel && cicloPresetSel.value !== 'custom'
@@ -1719,11 +1802,89 @@
             showToast('El ciclo debe tener al menos 10 jugadas.', true);
             return;
           }
+          var res = await apiJuegos('POST', {
+            action: 'save_config',
+            scope: 'premios',
+            keepJuegoVigente: true,
+            activo: body.querySelector('#jg-cfg-activo').value === '1',
+            jugadasPorCiclo: jugadasPorCiclo,
+            validezDiasCodigo: parseInt(body.querySelector('#jg-cfg-validez').value || '7', 10) || 7
+          });
+          if (!res.ok) { showToast(res.message || 'No se pudo guardar.', true); return; }
+          JSTATE.db = res.db;
+          JSTATE.summary = res.summary;
+          showToast('Distribución y parámetros de premios guardados.');
+          renderWorkspace();
+        });
+      }
+      var newBtn = body.querySelector('#btn-jg-new-premio');
+      if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null); });
+      var rstBtn = body.querySelector('#btn-jg-reset-pool');
+      if (rstBtn) {
+        rstBtn.addEventListener('click', function () {
+          openConfirmDialog(
+            'Reiniciar ciclo de premios',
+            'Se pondrán en 0 los participantes, jugadas diarias y entregas de premios de todos los juegos. Los códigos ya emitidos siguen vigentes.',
+            'Reiniciar',
+            async function () {
+              var res = await apiJuegos('POST', { action: 'reset_counters' });
+              if (!res.ok) { showToast(res.message || 'Error al reiniciar.', true); return; }
+              JSTATE.db = res.db;
+              JSTATE.summary = res.summary;
+              showToast('Ciclo de premios reiniciado.');
+              renderWorkspace();
+            }
+          );
+        });
+      }
+      body.querySelectorAll('[data-jg-edit-premio]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pid = btn.getAttribute('data-jg-edit-premio');
+          var poolRef = getSharedPremiosPool(JSTATE.db);
+          var premio = (poolRef.premios || []).find(function (x) { return x.id === pid; });
+          if (premio) openPremioModal(premio);
+        });
+      });
+      body.querySelectorAll('[data-jg-del-premio]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pid = btn.getAttribute('data-jg-del-premio');
+          var poolRef = getSharedPremiosPool(JSTATE.db);
+          var premio = (poolRef.premios || []).find(function (x) { return x.id === pid; });
+          openConfirmDialog(
+            'Eliminar premio',
+            '¿Eliminar "' + (premio ? premio.nombre : pid) + '" de los premios compartidos?',
+            'Eliminar',
+            async function () {
+              var res = await apiJuegos('POST', { action: 'delete_premio', premioId: pid });
+              if (!res.ok) { showToast(res.message || 'Error al eliminar.', true); return; }
+              JSTATE.db = res.db;
+              JSTATE.summary = res.summary;
+              showToast('Premio eliminado.');
+              renderWorkspace();
+            }
+          );
+        });
+      });
+      return;
+    }
+
+    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta') {
+      var activeCfgKey = JSTATE.sub;
+      var activeCfgTitle =
+        activeCfgKey === 'truco'
+          ? 'Truco'
+          : activeCfgKey === 'ruleta'
+            ? 'Rueda de la Fortuna'
+            : 'Slots';
+      body.innerHTML = renderGameConfigView(JSTATE.db, JSTATE.summary, activeCfgKey);
+      var cfgForm = body.querySelector('#jg-slots-cfg-form');
+      if (cfgForm) {
+        cfgForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
           var cfgPayload = {
             action: 'save_config',
             juegoVigente: activeCfgKey,
             activo: body.querySelector('#jg-cfg-activo').value === '1',
-            jugadasPorCiclo: jugadasPorCiclo,
             validezDiasCodigo: parseInt(body.querySelector('#jg-cfg-validez').value || '7', 10) || 7
           };
           var casSel = body.querySelector('#jg-cfg-ruleta-casilleros');
@@ -1734,7 +1895,7 @@
           if (!res.ok) { showToast(res.message || 'No se pudo guardar.', true); return; }
           JSTATE.db = res.db;
           JSTATE.summary = res.summary;
-          showToast('Parámetros de ' + activeCfgTitle + ' guardados.');
+          showToast(activeCfgTitle + ' activado como juego vigente.');
           renderWorkspace();
         });
       }
@@ -1771,8 +1932,12 @@
           persistRuletaCasilleros(casSelLive.value, false);
         });
       }
-      var newBtn = body.querySelector('#btn-jg-new-premio');
-      if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null, activeCfgKey); });
+      var goPremiosBtn = body.querySelector('#btn-jg-go-premios');
+      if (goPremiosBtn) {
+        goPremiosBtn.addEventListener('click', function () {
+          openJuegosSubmodule('premios');
+        });
+      }
       var playBtn = body.querySelector('#btn-jg-play-from-slots');
       if (playBtn) {
         playBtn.addEventListener('click', async function () {
@@ -1790,52 +1955,6 @@
           openJuegosSubmodule('jugar', { playGame: activeCfgKey });
         });
       }
-      var rstBtn = body.querySelector('#btn-jg-reset-slots');
-      if (rstBtn) {
-        rstBtn.addEventListener('click', function () {
-          openConfirmDialog(
-            'Reiniciar contadores de ' + activeCfgTitle,
-            'Se pondrán en 0 los participantes, jugadas diarias y entregas de premios de ' + activeCfgTitle + '. Los códigos ya emitidos siguen vigentes.',
-            'Reiniciar',
-            async function () {
-              var res = await apiJuegos('POST', { action: 'reset_counters', juegoKey: activeCfgKey });
-              if (!res.ok) { showToast(res.message || 'Error al reiniciar.', true); return; }
-              JSTATE.db = res.db;
-              JSTATE.summary = res.summary;
-              showToast('Contadores reiniciados.');
-              renderWorkspace();
-            }
-          );
-        });
-      }
-      body.querySelectorAll('[data-jg-edit-premio]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var pid = btn.getAttribute('data-jg-edit-premio');
-          var gameRef = JSTATE.db.juegos[activeCfgKey] || {};
-          var premio = (gameRef.premios || []).find(function (x) { return x.id === pid; });
-          if (premio) openPremioModal(premio, activeCfgKey);
-        });
-      });
-      body.querySelectorAll('[data-jg-del-premio]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var pid = btn.getAttribute('data-jg-del-premio');
-          var gameRef = JSTATE.db.juegos[activeCfgKey] || {};
-          var premio = (gameRef.premios || []).find(function (x) { return x.id === pid; });
-          openConfirmDialog(
-            'Eliminar premio',
-            '¿Eliminar "' + (premio ? premio.nombre : pid) + '" de ' + activeCfgTitle + '?',
-            'Eliminar',
-            async function () {
-              var res = await apiJuegos('POST', { action: 'delete_premio', juegoKey: activeCfgKey, premioId: pid });
-              if (!res.ok) { showToast(res.message || 'Error al eliminar.', true); return; }
-              JSTATE.db = res.db;
-              JSTATE.summary = res.summary;
-              showToast('Premio eliminado.');
-              renderWorkspace();
-            }
-          );
-        });
-      });
       return;
     }
 
