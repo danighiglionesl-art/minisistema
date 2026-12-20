@@ -20,10 +20,10 @@
   };
 
   var PALO_COLORS = {
-    espada: '#1d4ed8',
-    basto: '#15803d',
-    oro: '#b45309',
-    copa: '#b91c1c'
+    espada: '#1e3a8a',
+    basto: '#14532d',
+    oro: '#92400e',
+    copa: '#991b1b'
   };
 
   function esc(v) {
@@ -81,62 +81,328 @@
     return best;
   }
 
-  function suitSvg(palo, size) {
-    var s = size || 28;
+  // ============================================================================
+  // BARAJA ESPAÑOLA REALISTA (Estilo Fournier / Casino Argentino · SVG Vectorial)
+  // ============================================================================
+  function renderPintaFrameSvg(palo) {
+    // Marco tradicional con pintas: Oro=0 cortes, Copa=1 corte, Espada=2 cortes, Basto=3 cortes
+    var stroke = '#2b241d';
+    var topBot = '';
+    if (palo === 'oro') {
+      topBot =
+        '<line x1="9" y1="9" x2="111" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="9" y1="175" x2="111" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>';
+    } else if (palo === 'copa') {
+      topBot =
+        '<line x1="9" y1="9" x2="52" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="68" y1="9" x2="111" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="9" y1="175" x2="52" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="68" y1="175" x2="111" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>';
+    } else if (palo === 'espada') {
+      topBot =
+        '<line x1="9" y1="9" x2="36" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="48" y1="9" x2="72" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="84" y1="9" x2="111" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="9" y1="175" x2="36" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="48" y1="175" x2="72" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="84" y1="175" x2="111" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>';
+    } else {
+      // basto: 3 cortes
+      topBot =
+        '<line x1="9" y1="9" x2="29" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="38" y1="9" x2="55" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="65" y1="9" x2="82" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="91" y1="9" x2="111" y2="9" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="9" y1="175" x2="29" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="38" y1="175" x2="55" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="65" y1="175" x2="82" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+        '<line x1="91" y1="175" x2="111" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>';
+    }
+    return (
+      topBot +
+      '<line x1="9" y1="9" x2="9" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+      '<line x1="111" y1="9" x2="111" y2="175" stroke="' + stroke + '" stroke-width="1.35"/>' +
+      '<rect x="12" y="12" width="96" height="160" fill="none" stroke="rgba(146,64,14,0.18)" stroke-width="0.6"/>'
+    );
+  }
+
+  function pipSymbolAt(palo, cx, cy, scale, rotDeg) {
+    var tr = 'translate(' + cx + ',' + cy + ')' + (rotDeg ? ' rotate(' + rotDeg + ')' : '') + ' scale(' + scale + ')';
+    if (palo === 'oro') {
+      return (
+        '<g transform="' + tr + '">' +
+          '<circle cx="0" cy="0" r="14.5" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>' +
+          '<circle cx="0" cy="0" r="11.6" fill="#facc15" stroke="#b45309" stroke-width="1"/>' +
+          '<circle cx="0" cy="0" r="8.2" fill="#fde047" stroke="#b45309" stroke-width="0.8"/>' +
+          '<path d="M0 -7.5 L1.8 -2.4 L7.2 -2.4 L2.8 0.8 L4.4 6.2 L0 3 L-4.4 6.2 L-2.8 0.8 L-7.2 -2.4 L-1.8 -2.4 Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>' +
+          '<ellipse cx="-4" cy="-5" rx="3.2" ry="1.8" transform="rotate(-30 -4 -5)" fill="#fef9c3" opacity="0.75"/>' +
+        '</g>'
+      );
+    }
+    if (palo === 'copa') {
+      return (
+        '<g transform="' + tr + '">' +
+          '<path d="M-11 -13 L11 -13 L9.5 -2 C9 4.5 5 8 0 8 C-5 8 -9 4.5 -9.5 -2 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/>' +
+          '<path d="M-8.5 -10.5 L8.5 -10.5 L7.5 -3.5 C7 1.2 4 4 0 4 C-4 4 -7 1.2 -7.5 -3.5 Z" fill="#dc2626"/>' +
+          '<path d="M-6 -10.5 L0 -10.5 L-1 -3.5 L-5.5 -3.5 Z" fill="#ef4444" opacity="0.65"/>' +
+          '<rect x="-12" y="-15" width="24" height="3" rx="1.2" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>' +
+          '<rect x="-2.6" y="7.5" width="5.2" height="6.5" fill="#d97706" stroke="#78350f" stroke-width="1.1"/>' +
+          '<ellipse cx="0" cy="10.5" rx="4.2" ry="2" fill="#fbbf24" stroke="#78350f" stroke-width="0.9"/>' +
+          '<path d="M-9.5 16.5 C-7 13.5 7 13.5 9.5 16.5 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round"/>' +
+        '</g>'
+      );
+    }
     if (palo === 'espada') {
       return (
-        '<svg width="' + s + '" height="' + s + '" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-          '<path d="M16 3L19.5 9V21H12.5V9L16 3Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.5" stroke-linejoin="round"/>' +
-          '<line x1="16" y1="6" x2="16" y2="20" stroke="#93c5fd" stroke-width="1.3"/>' +
-          '<rect x="9" y="20.5" width="14" height="3" rx="1.5" fill="#d97706" stroke="#92400e" stroke-width="1.2"/>' +
-          '<rect x="14.2" y="23.5" width="3.6" height="5" rx="1" fill="#78350f"/>' +
-          '<circle cx="16" cy="29" r="1.8" fill="#d97706"/>' +
-        '</svg>'
+        '<g transform="' + tr + '">' +
+          '<path d="M0 -18 L4.4 -11.5 L3.6 7 L-3.6 7 L-4.4 -11.5 Z" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.3" stroke-linejoin="round"/>' +
+          '<path d="M0 -18 L4.4 -11.5 L3.6 7 L0 7 Z" fill="#2563eb"/>' +
+          '<line x1="0" y1="-15" x2="0" y2="6.5" stroke="#eff6ff" stroke-width="1.1"/>' +
+          '<path d="M-9.5 7.5 C-6 5.5 6 5.5 9.5 7.5 L8 10.2 C4.5 9 -4.5 9 -8 10.2 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.1"/>' +
+          '<rect x="-2.1" y="9.8" width="4.2" height="6.5" rx="1" fill="#7f1d1d" stroke="#450a0a" stroke-width="0.9"/>' +
+          '<circle cx="0" cy="17.5" r="2.6" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>' +
+        '</g>'
+      );
+    }
+    // basto
+    return (
+      '<g transform="' + tr + '">' +
+        '<path d="M-3.2 -16.5 C-1 -18.2 1 -18.2 3.2 -16.5 L5.2 14.5 C5.4 17 2.8 18.2 0 18.2 C-2.8 18.2 -5.4 17 -5.2 14.5 Z" fill="#b45309" stroke="#451a03" stroke-width="1.35"/>' +
+        '<path d="M0 -17.5 C1.6 -17.5 2.7 -17 3.2 -16.5 L5.2 14.5 C5.3 16.5 3.1 17.8 0 18 Z" fill="#92400e"/>' +
+        '<path d="M-2.2 -14 L-3.2 14" stroke="#fcd34d" stroke-width="1.2" opacity="0.55" stroke-linecap="round"/>' +
+        '<ellipse cx="-3.8" cy="-7" rx="1.6" ry="2.6" transform="rotate(-15 -3.8 -7)" fill="#451a03"/>' +
+        '<ellipse cx="3.8" cy="2" rx="1.7" ry="2.8" transform="rotate(14 3.8 2)" fill="#451a03"/>' +
+        '<ellipse cx="-3.4" cy="9" rx="1.5" ry="2.2" transform="rotate(-12 -3.4 9)" fill="#451a03"/>' +
+        '<path d="M-4 -10 C-9 -12 -10 -7 -5 -6 Z" fill="#16a34a" stroke="#14532d" stroke-width="0.9"/>' +
+        '<path d="M4 -3 C9 -6 10 -1 5 1 Z" fill="#22c55e" stroke="#14532d" stroke-width="0.9"/>' +
+      '</g>'
+    );
+  }
+
+  function renderAceArtworkSvg(palo) {
+    if (palo === 'espada') {
+      return (
+        '<g>' +
+          '<ellipse cx="60" cy="94" rx="22" ry="44" fill="rgba(37,99,235,0.06)"/>' +
+          '<path d="M42 128 C48 118 72 118 78 128 C70 134 50 134 42 128 Z" fill="#b91c1c" opacity="0.85"/>' +
+          '<path d="M60 22 L69 38 L66.5 114 L53.5 114 L51 38 Z" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.8" stroke-linejoin="round"/>' +
+          '<path d="M60 22 L69 38 L66.5 114 L60 114 Z" fill="#3b82f6"/>' +
+          '<line x1="60" y1="27" x2="60" y2="112" stroke="#ffffff" stroke-width="1.6"/>' +
+          '<path d="M36 115 C45 109 75 109 84 115 L81 122 C72 118 48 118 39 122 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<circle cx="38" cy="118" r="3" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>' +
+          '<circle cx="82" cy="118" r="3" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>' +
+          '<rect x="55" y="121" width="10" height="24" rx="2.5" fill="#991b1b" stroke="#450a0a" stroke-width="1.4"/>' +
+          '<path d="M55 127 L65 130 M55 133 L65 136 M55 139 L65 142" stroke="#fbbf24" stroke-width="1.3"/>' +
+          '<circle cx="60" cy="150" r="6" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>' +
+          '<circle cx="60" cy="150" r="2.5" fill="#dc2626"/>' +
+        '</g>'
       );
     }
     if (palo === 'basto') {
       return (
-        '<svg width="' + s + '" height="' + s + '" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-          '<path d="M13 28L12 10C12 6.5 14 4 16 4C18 4 20 6.5 20 10L19 28H13Z" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>' +
-          '<path d="M11 11L13.5 13M21 15L18.5 17M11.5 20L14 21.5" stroke="#14532d" stroke-width="1.6" stroke-linecap="round"/>' +
-          '<ellipse cx="16" cy="9" rx="1.6" ry="2.2" fill="#86efac" opacity="0.7"/>' +
-        '</svg>'
+        '<g>' +
+          '<path d="M40 72 C30 62 32 50 44 54 C46 62 45 68 40 72 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.4"/>' +
+          '<path d="M80 56 C90 46 88 34 76 38 C74 46 75 52 80 56 Z" fill="#22c55e" stroke="#14532d" stroke-width="1.4"/>' +
+          '<path d="M42 126 C30 120 30 108 42 110 C45 117 45 122 42 126 Z" fill="#22c55e" stroke="#14532d" stroke-width="1.4"/>' +
+          '<path d="M78 112 C90 104 88 92 76 96 C74 103 75 108 78 112 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.4"/>' +
+          '<path d="M52 26 C57 22 63 22 68 26 L74 150 C74 157 67 161 60 161 C53 161 46 157 46 150 Z" fill="#b45309" stroke="#451a03" stroke-width="2"/>' +
+          '<path d="M60 23 C63 23 66 24 68 26 L74 150 C74 156 68 160 60 160 Z" fill="#78350f"/>' +
+          '<path d="M54 34 L50 148" stroke="#fde68a" stroke-width="2.2" opacity="0.55" stroke-linecap="round"/>' +
+          '<ellipse cx="50" cy="58" rx="4" ry="7" transform="rotate(-14 50 58)" fill="#451a03"/>' +
+          '<ellipse cx="70" cy="88" rx="4.5" ry="7.5" transform="rotate(14 70 88)" fill="#451a03"/>' +
+          '<ellipse cx="51" cy="122" rx="4" ry="6.5" transform="rotate(-10 51 122)" fill="#451a03"/>' +
+          '<circle cx="60" cy="70" r="3" fill="#451a03" opacity="0.5"/>' +
+          '<circle cx="58" cy="108" r="2.6" fill="#451a03" opacity="0.5"/>' +
+        '</g>'
       );
     }
     if (palo === 'oro') {
       return (
-        '<svg width="' + s + '" height="' + s + '" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-          '<circle cx="16" cy="16" r="11" fill="#f59e0b" stroke="#92400e" stroke-width="1.8"/>' +
-          '<circle cx="16" cy="16" r="7.5" fill="#fde68a" stroke="#b45309" stroke-width="1.3"/>' +
-          '<circle cx="16" cy="16" r="3" fill="#d97706"/>' +
-        '</svg>'
+        '<g>' +
+          '<circle cx="60" cy="92" r="41" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/>' +
+          '<circle cx="60" cy="92" r="35" fill="#d97706" stroke="#78350f" stroke-width="2.2"/>' +
+          '<circle cx="60" cy="92" r="29" fill="#facc15" stroke="#b45309" stroke-width="1.5"/>' +
+          '<circle cx="60" cy="92" r="22" fill="#fde047" stroke="#92400e" stroke-width="1.2"/>' +
+          '<path d="M60 72 L64.5 84 L77 84 L67 91.5 L70.8 104 L60 96.5 L49.2 104 L53 91.5 L43 84 L55.5 84 Z" fill="#d97706" stroke="#78350f" stroke-width="1.1"/>' +
+          '<circle cx="60" cy="92" r="5" fill="#fef08a" stroke="#92400e" stroke-width="1"/>' +
+          '<ellipse cx="48" cy="78" rx="8" ry="4" transform="rotate(-35 48 78)" fill="#fef9c3" opacity="0.72"/>' +
+        '</g>'
       );
     }
-    // copa
+    // As de Copas
     return (
-      '<svg width="' + s + '" height="' + s + '" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-        '<path d="M9 5H23V12C23 16.2 19.9 19.5 16 19.5C12.1 19.5 9 16.2 9 12V5Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>' +
-        '<rect x="14.2" y="19.5" width="3.6" height="6" fill="#d97706" stroke="#7f1d1d" stroke-width="1.2"/>' +
-        '<path d="M10.5 27.5H21.5L20 25H12L10.5 27.5Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4" stroke-linejoin="round"/>' +
-      '</svg>'
+      '<g>' +
+        '<path d="M32 54 L88 54 L82 88 C80 104 71 112 60 112 C49 112 40 104 38 88 Z" fill="#f59e0b" stroke="#78350f" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M38 60 L82 60 L78 86 C76 98 69 104 60 104 C51 104 44 98 42 86 Z" fill="#dc2626"/>' +
+        '<path d="M44 60 L58 60 L56 96 L46 92 Z" fill="#f87171" opacity="0.45"/>' +
+        '<rect x="29" y="47" width="62" height="8" rx="3" fill="#fbbf24" stroke="#78350f" stroke-width="1.8"/>' +
+        '<circle cx="60" cy="51" r="2.4" fill="#dc2626"/>' +
+        '<rect x="53" y="112" width="14" height="24" fill="#d97706" stroke="#78350f" stroke-width="1.8"/>' +
+        '<ellipse cx="60" cy="123" rx="12" ry="5" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>' +
+        '<path d="M36 147 C43 134 77 134 84 147 Z" fill="#f59e0b" stroke="#78350f" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M44 147 L76 147" stroke="#fef08a" stroke-width="2"/>' +
+      '</g>'
     );
+  }
+
+  function renderCourtArtworkSvg(valor, palo) {
+    var v = Number(valor);
+    var roleName = v === 12 ? 'REY' : v === 11 ? 'CABALLO' : 'SOTA';
+    var cloakMain = palo === 'espada' ? '#1d4ed8' : palo === 'basto' ? '#15803d' : palo === 'oro' ? '#b45309' : '#b91c1c';
+    var cloakTrim = '#fbbf24';
+
+    var figureSvg = '';
+    if (v === 12) {
+      // Rey con corona real, barba, manto y palo en la mano
+      figureSvg =
+        '<g>' +
+          '<rect x="18" y="34" width="84" height="116" rx="10" fill="rgba(251,191,36,0.1)" stroke="rgba(146,64,14,0.22)" stroke-width="1"/>' +
+          // Manto real
+          '<path d="M30 144 L36 86 C40 76 48 72 60 72 C72 72 80 76 84 86 L90 144 Z" fill="' + cloakMain + '" stroke="#2b241d" stroke-width="1.8"/>' +
+          '<path d="M46 76 L60 144 L74 76 Z" fill="#fef3c7" stroke="#92400e" stroke-width="1.2"/>' +
+          '<path d="M46 76 L60 98 L74 76" fill="none" stroke="' + cloakTrim + '" stroke-width="2.5"/>' +
+          // Cabeza y barba
+          '<circle cx="60" cy="60" r="13" fill="#fde2c4" stroke="#78350f" stroke-width="1.4"/>' +
+          '<path d="M48 63 C50 73 70 73 72 63 C68 68 52 68 48 63 Z" fill="#57534e" stroke="#292524" stroke-width="1"/>' +
+          '<circle cx="55.5" cy="58" r="1.4" fill="#1f2937"/>' +
+          '<circle cx="64.5" cy="58" r="1.4" fill="#1f2937"/>' +
+          // Corona dorada
+          '<path d="M46 50 L44 37 L53 44 L60 34 L67 44 L76 37 L74 50 Z" fill="#facc15" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<circle cx="60" cy="44" r="2.2" fill="#dc2626"/>' +
+          // Palo sostenido
+          pipSymbolAt(palo, 84, 96, 0.95, 10) +
+        '</g>';
+    } else if (v === 11) {
+      // Caballo con jinete y palo en alto
+      figureSvg =
+        '<g>' +
+          '<rect x="18" y="34" width="84" height="116" rx="10" fill="rgba(251,191,36,0.1)" stroke="rgba(146,64,14,0.22)" stroke-width="1"/>' +
+          // Cuerpo del caballo encabritado
+          '<path d="M28 136 C28 112 42 98 62 96 C78 94 86 106 86 124 L86 142 L74 142 L74 122 L46 122 L40 142 L28 142 Z" fill="#f5f5f4" stroke="#44403c" stroke-width="1.7" stroke-linejoin="round"/>' +
+          // Cuello y cabeza del caballo
+          '<path d="M34 108 L26 84 C25 78 30 73 36 74 L44 80 L48 98 Z" fill="#e7e5e4" stroke="#44403c" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<circle cx="33" cy="80" r="1.5" fill="#1f2937"/>' +
+          // Gualdrapa / montura
+          '<path d="M45 96 L78 96 L82 118 L43 118 Z" fill="' + cloakMain + '" stroke="' + cloakTrim + '" stroke-width="1.8"/>' +
+          // Jinete
+          '<path d="M52 96 L55 68 L71 68 L74 96 Z" fill="' + cloakMain + '" stroke="#2b241d" stroke-width="1.5"/>' +
+          '<circle cx="63" cy="58" r="9.5" fill="#fde2c4" stroke="#78350f" stroke-width="1.3"/>' +
+          '<path d="M52 54 C54 45 72 45 74 54 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>' +
+          '<circle cx="60" cy="57" r="1.2" fill="#1f2937"/>' +
+          // Palo en alto
+          pipSymbolAt(palo, 86, 72, 0.88, 12) +
+        '</g>';
+    } else {
+      // Sota (10): paje de pie con sombrero emplumado
+      figureSvg =
+        '<g>' +
+          '<rect x="18" y="34" width="84" height="116" rx="10" fill="rgba(251,191,36,0.1)" stroke="rgba(146,64,14,0.22)" stroke-width="1"/>' +
+          // Piernas / botas
+          '<rect x="46" y="114" width="10" height="28" rx="3" fill="#44403c" stroke="#1c1917" stroke-width="1.2"/>' +
+          '<rect x="64" y="114" width="10" height="28" rx="3" fill="#44403c" stroke="#1c1917" stroke-width="1.2"/>' +
+          // Jubón / túnica medieval
+          '<path d="M38 118 L43 74 C48 70 72 70 77 74 L82 118 Z" fill="' + cloakMain + '" stroke="#2b241d" stroke-width="1.6"/>' +
+          '<rect x="41" y="96" width="38" height="6" fill="#fbbf24" stroke="#78350f" stroke-width="1"/>' +
+          // Cabeza
+          '<circle cx="60" cy="59" r="11.5" fill="#fde2c4" stroke="#78350f" stroke-width="1.4"/>' +
+          '<circle cx="56" cy="58" r="1.3" fill="#1f2937"/>' +
+          '<circle cx="64" cy="58" r="1.3" fill="#1f2937"/>' +
+          // Sombrero emplumado
+          '<path d="M44 52 C48 41 72 41 76 52 Z" fill="' + cloakMain + '" stroke="#2b241d" stroke-width="1.4"/>' +
+          '<path d="M68 44 C78 36 86 38 82 46" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/>' +
+          // Palo en mano
+          pipSymbolAt(palo, 84, 86, 0.9, 10) +
+        '</g>';
+    }
+
+    return (
+      figureSvg +
+      '<rect x="26" y="141" width="68" height="15" rx="4" fill="#2b241d" opacity="0.9"/>' +
+      '<text x="60" y="152" text-anchor="middle" fill="#fef3c7" font-family="Georgia,serif" font-size="9.5" font-weight="700" letter-spacing="1.2">' + roleName + '</text>'
+    );
+  }
+
+  function renderNumberPipsSvg(valor, palo) {
+    var v = Number(valor);
+    if (v === 1) return renderAceArtworkSvg(palo);
+    if (v >= 10) return renderCourtArtworkSvg(v, palo);
+
+    var sc = v <= 3 ? 1.05 : v <= 5 ? 0.88 : 0.78;
+    var coords = [];
+    if (v === 2) {
+      coords = [
+        [60, 56, 0],
+        [60, 128, 180]
+      ];
+    } else if (v === 3) {
+      coords = [
+        [60, 46, 0],
+        [60, 92, 0],
+        [60, 138, 180]
+      ];
+    } else if (v === 4) {
+      coords = [
+        [41, 56, 0], [79, 56, 0],
+        [41, 128, 180], [79, 128, 180]
+      ];
+    } else if (v === 5) {
+      coords = [
+        [40, 52, 0], [80, 52, 0],
+        [60, 92, 0],
+        [40, 132, 180], [80, 132, 180]
+      ];
+    } else if (v === 6) {
+      coords = [
+        [40, 48, 0], [80, 48, 0],
+        [40, 92, 0], [80, 92, 0],
+        [40, 136, 180], [80, 136, 180]
+      ];
+    } else {
+      // 7 clásico español: 3 izq + 1 centro superior + 3 der
+      coords = [
+        [37, 46, 0], [83, 46, 0],
+        [60, 69, 0],
+        [37, 92, 0], [83, 92, 0],
+        [37, 138, 180], [83, 138, 180]
+      ];
+    }
+
+    var out = '';
+    for (var i = 0; i < coords.length; i++) {
+      out += pipSymbolAt(palo, coords[i][0], coords[i][1], sc, coords[i][2]);
+    }
+    return out;
   }
 
   function renderCardBackHtml(extraClass) {
     return (
       '<div class="ms-truco-card is-back ' + (extraClass || '') + '" aria-label="Carta boca abajo">' +
-        '<div class="ms-truco-card-back-inner">' +
-          '<div class="ms-truco-card-back-diamond"></div>' +
-        '</div>' +
+        '<svg viewBox="0 0 120 184" width="100%" height="100%" aria-hidden="true">' +
+          '<rect x="1" y="1" width="118" height="182" rx="9" fill="#faf5e8" stroke="#c8b99a" stroke-width="1.5"/>' +
+          '<rect x="8" y="8" width="104" height="168" rx="6" fill="#7f1d1d" stroke="#d4a017" stroke-width="1.6"/>' +
+          '<rect x="13" y="13" width="94" height="158" rx="4" fill="none" stroke="rgba(253,224,71,0.55)" stroke-width="1" stroke-dasharray="3 2"/>' +
+          '<path d="M16 32 L32 16 M16 56 L56 16 M16 80 L80 16 M16 104 L104 16 M16 128 L104 40 M16 152 L104 64 M28 168 L104 92 M52 168 L104 116 M76 168 L104 140" stroke="rgba(253,224,71,0.16)" stroke-width="1"/>' +
+          '<path d="M104 32 L88 16 M104 56 L64 16 M104 80 L40 16 M104 104 L16 16 M104 128 L16 40 M104 152 L16 64 M92 168 L16 92 M68 168 L16 116 M44 168 L16 140" stroke="rgba(253,224,71,0.16)" stroke-width="1"/>' +
+          '<polygon points="60,54 84,92 60,130 36,92" fill="#450a0a" stroke="#facc15" stroke-width="1.6"/>' +
+          '<polygon points="60,64 76,92 60,120 44,92" fill="none" stroke="rgba(253,224,71,0.65)" stroke-width="1"/>' +
+          '<circle cx="60" cy="92" r="10" fill="#facc15" stroke="#78350f" stroke-width="1.2"/>' +
+          '<circle cx="60" cy="92" r="5" fill="#991b1b"/>' +
+          '<circle cx="20" cy="20" r="2.5" fill="#facc15"/>' +
+          '<circle cx="100" cy="20" r="2.5" fill="#facc15"/>' +
+          '<circle cx="20" cy="164" r="2.5" fill="#facc15"/>' +
+          '<circle cx="100" cy="164" r="2.5" fill="#facc15"/>' +
+        '</svg>' +
       '</div>'
     );
   }
 
+  var _cardSvgUid = 0;
+
   function renderCardFaceHtml(card, opts) {
     opts = opts || {};
     var p = card.palo;
-    var v = card.valor;
-    var color = PALO_COLORS[p] || '#111827';
+    var v = Number(card.valor);
+    var color = PALO_COLORS[p] || '#1f2937';
     var cls = 'ms-truco-card is-face' +
       (opts.playable ? ' is-playable' : '') +
       (opts.disabled ? ' is-disabled' : '') +
@@ -146,17 +412,30 @@
       ? ' type="button" data-truco-play-idx="' + opts.idx + '"' + (opts.playable ? '' : ' disabled')
       : '';
     var titleTxt = v + ' de ' + (PALO_LABELS[p] || p);
+    var numFontSize = v >= 10 ? 15.5 : 17.5;
+    var paperGradId = 'ms-cp-' + (++_cardSvgUid);
+
+    var cardSvg =
+      '<svg viewBox="0 0 120 184" width="100%" height="100%" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="' + paperGradId + '" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#fffef9"/>' +
+            '<stop offset="65%" stop-color="#fbf5e6"/>' +
+            '<stop offset="100%" stop-color="#f2e6cc"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<rect x="1" y="1" width="118" height="182" rx="9" fill="url(#' + paperGradId + ')" stroke="#cbbba0" stroke-width="1.5"/>' +
+        renderPintaFrameSvg(p) +
+        '<text x="15" y="29" fill="' + color + '" font-family="Georgia, \'Times New Roman\', serif" font-size="' + numFontSize + '" font-weight="700">' + esc(v) + '</text>' +
+        '<g transform="rotate(180 60 92)">' +
+          '<text x="15" y="29" fill="' + color + '" font-family="Georgia, \'Times New Roman\', serif" font-size="' + numFontSize + '" font-weight="700">' + esc(v) + '</text>' +
+        '</g>' +
+        renderNumberPipsSvg(v, p) +
+      '</svg>';
+
     return (
       '<' + tag + ' class="' + cls + '"' + attrs + ' title="' + esc(titleTxt) + '" aria-label="' + esc(titleTxt) + '">' +
-        '<span class="ms-truco-card-corner is-top" style="color:' + color + ';">' +
-          '<strong>' + esc(v) + '</strong>' +
-          suitSvg(p, 14) +
-        '</span>' +
-        '<span class="ms-truco-card-center">' + suitSvg(p, 36) + '</span>' +
-        '<span class="ms-truco-card-corner is-bot" style="color:' + color + ';">' +
-          '<strong>' + esc(v) + '</strong>' +
-          suitSvg(p, 14) +
-        '</span>' +
+        cardSvg +
       '</' + tag + '>'
     );
   }
@@ -181,25 +460,20 @@
       '.ms-truco-score-pill{font-variant-numeric:tabular-nums;color:#fde68a;}' +
       '.ms-truco-status{text-align:center;min-height:36px;padding:0.48rem 0.85rem;border-radius:10px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.15);font-size:0.9rem;font-weight:800;color:#ffffff;display:flex;align-items:center;justify-content:center;}' +
       '.ms-truco-status.is-alert{background:rgba(212,160,23,0.24);border-color:var(--gold,#56D7A1);color:#fef08a;}' +
-      '.ms-truco-hand-row{display:flex;justify-content:center;align-items:center;gap:0.65rem;min-height:112px;}' +
-      '.ms-truco-arena{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.55rem;padding:0.6rem 0.45rem;border-radius:12px;background:rgba(0,0,0,0.18);border:1px dashed rgba(255,255,255,0.18);min-height:122px;align-items:center;}' +
-      '.ms-truco-baza{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.3rem;min-height:108px;}' +
-      '.ms-truco-baza-cards{display:flex;align-items:center;justify-content:center;gap:0.3rem;min-height:92px;}' +
-      '.ms-truco-card{width:76px;height:110px;border-radius:9px;box-sizing:border-box;position:relative;flex-shrink:0;transition:transform 0.16s ease,box-shadow 0.16s ease,opacity 0.16s ease;user-select:none;}' +
-      '.ms-truco-card.is-mini{width:62px;height:90px;border-radius:8px;}' +
-      '.ms-truco-card.is-back{background:linear-gradient(135deg,#112D3A 0%,#1d4b5f 100%);border:2.5px solid #f8fafc;padding:5px;box-shadow:0 5px 12px rgba(0,0,0,0.35);}' +
-      '.ms-truco-card-back-inner{width:100%;height:100%;border-radius:5px;border:1.5px solid var(--gold,#56D7A1);background:repeating-linear-gradient(45deg,rgba(255,255,255,0.08) 0 5px,transparent 5px 10px);display:flex;align-items:center;justify-content:center;}' +
-      '.ms-truco-card-back-diamond{width:22px;height:22px;transform:rotate(45deg);border:2px solid var(--gold,#56D7A1);background:rgba(86,215,161,0.18);}' +
-      '.ms-truco-card.is-face{background:#fffdf7;border:2px solid #d6cbb5;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(0,0,0,0.3);}' +
-      '.ms-truco-card.is-playable{cursor:pointer;border-color:var(--gold,#56D7A1);}' +
-      '.ms-truco-card.is-playable:hover{transform:translateY(-8px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,0.42);}' +
-      '.ms-truco-card.is-disabled{opacity:0.78;cursor:default;}' +
-      '.ms-truco-card-corner{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1;font-weight:900;font-size:0.86rem;gap:1px;}' +
-      '.ms-truco-card.is-mini .ms-truco-card-corner{font-size:0.76rem;}' +
-      '.ms-truco-card-corner.is-top{top:4px;left:5px;}' +
-      '.ms-truco-card-corner.is-bot{bottom:4px;right:5px;transform:rotate(180deg);}' +
-      '.ms-truco-card-center{display:flex;align-items:center;justify-content:center;}' +
-      '.ms-truco-card.is-mini .ms-truco-card-center svg{width:26px;height:26px;}' +
+      '.ms-truco-hand-row{display:flex;justify-content:center;align-items:center;gap:0.75rem;min-height:136px;}' +
+      '.ms-truco-arena{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.55rem;padding:0.65rem 0.45rem;border-radius:12px;background:rgba(0,0,0,0.18);border:1px dashed rgba(255,255,255,0.18);min-height:126px;align-items:center;}' +
+      '.ms-truco-baza{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.3rem;min-height:112px;}' +
+      '.ms-truco-baza-cards{display:flex;align-items:center;justify-content:center;gap:0.28rem;min-height:106px;}' +
+      '.ms-truco-card{width:88px;height:135px;border-radius:9px;box-sizing:border-box;position:relative;flex-shrink:0;padding:0;border:none;background:transparent;display:inline-flex;align-items:center;justify-content:center;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.42));transition:transform 0.16s ease,filter 0.16s ease,opacity 0.16s ease;user-select:none;overflow:hidden;}' +
+      '.ms-truco-card svg{display:block;width:100%;height:100%;}' +
+      '.ms-truco-card.is-mini{width:68px;height:104px;border-radius:7px;}' +
+      '.ms-truco-card.is-playable{cursor:pointer;}' +
+      '.ms-truco-card.is-playable:hover{transform:translateY(-9px) scale(1.04);filter:drop-shadow(0 14px 18px rgba(0,0,0,0.52));}' +
+      '.ms-truco-card.is-disabled{opacity:0.84;cursor:default;}' +
+      '.ms-truco-hand-row .ms-truco-card:first-child:not(:only-child){transform:rotate(-2.5deg);}' +
+      '.ms-truco-hand-row .ms-truco-card:last-child:not(:only-child){transform:rotate(2.5deg);}' +
+      '.ms-truco-hand-row .ms-truco-card.is-playable:first-child:not(:only-child):hover{transform:translateY(-9px) scale(1.04) rotate(-1deg);}' +
+      '.ms-truco-hand-row .ms-truco-card.is-playable:last-child:not(:only-child):hover{transform:translateY(-9px) scale(1.04) rotate(1deg);}' +
       '.ms-truco-actions{display:flex;flex-direction:column;gap:0.5rem;}' +
       '.ms-truco-btn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;}' +
       '.ms-truco-btn-row.is-resp{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));}' +
@@ -217,8 +491,9 @@
       '.ms-truco-prize-chip-ico{width:34px;height:34px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:#112D3A;color:#56D7A1;font-weight:900;font-size:0.72rem;flex-shrink:0;}' +
       '.ms-truco-prize-chip-name{font-size:0.8rem;font-weight:800;color:var(--text-primary,#111827);line-height:1.2;}' +
       '@media (max-width:520px){' +
-        '.ms-truco-card{width:66px;height:96px;}' +
-        '.ms-truco-card.is-mini{width:52px;height:76px;}' +
+        '.ms-truco-hand-row{min-height:116px;gap:0.5rem;}' +
+        '.ms-truco-card{width:74px;height:114px;}' +
+        '.ms-truco-card.is-mini{width:54px;height:83px;}' +
         '.ms-truco-act-btn{font-size:0.76rem;height:40px;padding:0 0.3rem;}' +
         '.ms-truco-table{padding:0.75rem 0.55rem;}' +
       '}';
