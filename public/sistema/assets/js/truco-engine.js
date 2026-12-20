@@ -483,13 +483,6 @@
       '.ms-truco-act-btn.is-primary{background:linear-gradient(135deg,var(--gold,#d4a017),var(--gold-dark,#b45309));border-color:var(--gold,#d4a017);color:#111827;font-weight:900;}' +
       '[data-brand="minisistema"] .ms-truco-act-btn.is-primary{background:#56D7A1;border-color:#56D7A1;color:#112D3A;}' +
       '.ms-truco-act-btn.is-danger{background:rgba(185,28,28,0.82);border-color:#fca5a5;color:#ffffff;}' +
-      '.ms-truco-prizes-box{display:flex;flex-direction:column;gap:0.45rem;padding:0.7rem 0.85rem;border-radius:12px;background:var(--bg-card,#ffffff);border:1px solid var(--border-subtle,#e5e7eb);}' +
-      '.ms-truco-prizes-title{font-size:0.8rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted,#64748b);}' +
-      '.ms-truco-prizes-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0.5rem;}' +
-      '.ms-truco-prize-chip{display:flex;align-items:center;gap:0.5rem;padding:0.45rem 0.55rem;border-radius:9px;background:var(--bg-elevated,#f8fafc);border:1px solid var(--border-subtle,#e5e7eb);min-height:46px;box-sizing:border-box;}' +
-      '.ms-truco-prize-chip img{width:34px;height:34px;object-fit:contain;border-radius:6px;background:#ffffff;border:1px solid var(--border-subtle,#e5e7eb);flex-shrink:0;}' +
-      '.ms-truco-prize-chip-ico{width:34px;height:34px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:#112D3A;color:#56D7A1;font-weight:900;font-size:0.72rem;flex-shrink:0;}' +
-      '.ms-truco-prize-chip-name{font-size:0.8rem;font-weight:800;color:var(--text-primary,#111827);line-height:1.2;}' +
       '@media (max-width:520px){' +
         '.ms-truco-hand-row{min-height:116px;gap:0.5rem;}' +
         '.ms-truco-card{width:74px;height:114px;}' +
@@ -553,9 +546,6 @@
     var fixedDni = cleanDni(opts.clientDni || '');
     var clientInfo = opts.clientInfo || {};
     var opponentName = resolveOpponentBrandName(opts);
-    var premiosActivos = Array.isArray(opts.premios)
-      ? opts.premios.filter(function (p) { return p && p.tipo !== 'siga_participando'; })
-      : [];
 
     var state = {
       phase: 'idle', // 'idle' | 'loading' | 'playing' | 'awaiting_user_response' | 'finishing'
@@ -1254,27 +1244,6 @@
       }
     }
 
-    function renderPrizesStripHtml() {
-      if (!premiosActivos || premiosActivos.length === 0) return '';
-      var itemsHtml = premiosActivos.map(function (p) {
-        var thumb = p.imagenUrl
-          ? '<img src="' + esc(p.imagenUrl) + '" alt="">'
-          : '<span class="ms-truco-prize-chip-ico">' + esc(p.icono || '🎁') + '</span>';
-        return (
-          '<div class="ms-truco-prize-chip">' +
-            thumb +
-            '<span class="ms-truco-prize-chip-name">' + esc(p.nombre) + '</span>' +
-          '</div>'
-        );
-      }).join('');
-      return (
-        '<div class="ms-truco-prizes-box">' +
-          '<div class="ms-truco-prizes-title">Premios Aleatorios en Juego</div>' +
-          '<div class="ms-truco-prizes-list">' + itemsHtml + '</div>' +
-        '</div>'
-      );
-    }
-
     function render() {
       var showDniInput = !(mode === 'app' && fixedDni.length >= 6);
       var isIdle = state.phase === 'idle';
@@ -1404,7 +1373,6 @@
             '<div class="ms-truco-hand-row" aria-label="Tus Cartas">' + userCardsHtml + '</div>' +
             '<div class="ms-truco-actions">' + controlsHtml + '</div>' +
           '</div>' +
-          renderPrizesStripHtml() +
         '</div>';
 
       // Bindings
