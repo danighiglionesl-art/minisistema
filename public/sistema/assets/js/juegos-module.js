@@ -71,7 +71,7 @@
   }
 
   function getAccentColor() {
-    return isBaseTenant() ? '#56D7A1' : 'var(--gold-dark, #d4a017)';
+    return isBaseTenant() ? '#56D7A1' : 'var(--gold-main, var(--ms-accent, #d4a017))';
   }
 
   function getApiUrl() {

@@ -447,19 +447,18 @@
     st.textContent =
       '.ms-truco-wrap{width:100%;max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:0.85rem;}' +
       '.ms-truco-topbar{display:flex;align-items:center;justify-content:center;gap:0.65rem;flex-wrap:wrap;}' +
-      '.ms-truco-dni-input{flex:1 1 220px;max-width:290px;height:46px;padding:0 1rem;border-radius:11px;border:2px solid var(--gold,#56D7A1);background:#ffffff;color:#111827;font-size:1.05rem;font-weight:800;letter-spacing:0.06em;text-align:center;box-sizing:border-box;}' +
+      '.ms-truco-dni-input{flex:1 1 220px;max-width:290px;height:46px;padding:0 1rem;border-radius:11px;border:2px solid var(--gold-main,var(--ms-accent,#d4a017));background:#ffffff;color:#111827;font-size:1.05rem;font-weight:800;letter-spacing:0.06em;text-align:center;box-sizing:border-box;}' +
       '.ms-truco-dni-input::placeholder{color:#6b7280;font-weight:600;letter-spacing:0.02em;}' +
-      '.ms-truco-start-btn{min-width:210px;height:46px;padding:0 1.4rem;border-radius:11px;border:none;background:linear-gradient(135deg,var(--gold,#d4a017),var(--gold-dark,#b45309));color:#111827;font-size:0.96rem;font-weight:900;letter-spacing:0.04em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,0.18);}' +
+      '.ms-truco-start-btn{min-width:210px;height:46px;padding:0 1.4rem;border-radius:11px;border:none;background:var(--gold-main,var(--ms-accent,#d4a017));color:var(--ms-primary,#111827);font-size:0.96rem;font-weight:900;letter-spacing:0.04em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,0.18);}' +
       '.ms-truco-start-btn:disabled{opacity:0.6;cursor:not-allowed;}' +
-      '[data-brand="minisistema"] .ms-truco-start-btn{background:#56D7A1;color:#112D3A;}' +
-      '.ms-truco-table{position:relative;border-radius:18px;padding:1rem 0.9rem;background:radial-gradient(ellipse at center,#195b3e 0%,#103d29 68%,#0a281b 100%);border:3px solid var(--gold,#56D7A1);box-shadow:0 14px 30px rgba(0,0,0,0.28),inset 0 0 36px rgba(0,0,0,0.35);color:#ffffff;display:flex;flex-direction:column;gap:0.75rem;}' +
+      '.ms-truco-table{position:relative;border-radius:18px;padding:1rem 0.9rem;background:radial-gradient(ellipse at center,#195b3e 0%,#103d29 68%,#0a281b 100%);border:3px solid var(--gold-main,var(--ms-accent,#d4a017));box-shadow:0 14px 30px rgba(0,0,0,0.28),inset 0 0 36px rgba(0,0,0,0.35);color:#ffffff;display:flex;flex-direction:column;gap:0.75rem;}' +
       '.ms-truco-hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:0.5rem;padding:0.45rem 0.7rem;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.14);font-size:0.84rem;font-weight:800;}' +
       '.ms-truco-hud-side{display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;}' +
       '.ms-truco-hud-side.is-right{justify-content:flex-end;text-align:right;}' +
-      '.ms-truco-mano-tag{padding:0.14rem 0.48rem;border-radius:6px;background:var(--gold,#56D7A1);color:#111827;font-size:0.7rem;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;}' +
+      '.ms-truco-mano-tag{padding:0.14rem 0.48rem;border-radius:6px;background:var(--gold-main,var(--ms-accent,#d4a017));color:var(--ms-primary,#111827);font-size:0.7rem;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;}' +
       '.ms-truco-score-pill{font-variant-numeric:tabular-nums;color:#fde68a;}' +
       '.ms-truco-status{text-align:center;min-height:36px;padding:0.48rem 0.85rem;border-radius:10px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.15);font-size:0.9rem;font-weight:800;color:#ffffff;display:flex;align-items:center;justify-content:center;}' +
-      '.ms-truco-status.is-alert{background:rgba(212,160,23,0.24);border-color:var(--gold,#56D7A1);color:#fef08a;}' +
+      '.ms-truco-status.is-alert{background:rgba(212,160,23,0.24);border-color:var(--gold-main,var(--ms-accent,#d4a017));color:#fef08a;}' +
       '.ms-truco-hand-row{display:flex;justify-content:center;align-items:center;gap:0.75rem;min-height:136px;}' +
       '.ms-truco-arena{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.55rem;padding:0.65rem 0.45rem;border-radius:12px;background:rgba(0,0,0,0.18);border:1px dashed rgba(255,255,255,0.18);min-height:126px;align-items:center;}' +
       '.ms-truco-baza{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.3rem;min-height:112px;}' +
@@ -478,10 +477,9 @@
       '.ms-truco-btn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;}' +
       '.ms-truco-btn-row.is-resp{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));}' +
       '.ms-truco-act-btn{width:100%;height:42px;padding:0 0.5rem;border-radius:10px;border:1.5px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.72);color:#ffffff;font-size:0.84rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;transition:transform 0.12s ease,background 0.12s ease,opacity 0.12s ease;}' +
-      '.ms-truco-act-btn:hover:not(:disabled){background:rgba(15,23,42,0.92);border-color:var(--gold,#56D7A1);transform:translateY(-1px);}' +
+      '.ms-truco-act-btn:hover:not(:disabled){background:rgba(15,23,42,0.92);border-color:var(--gold-main,var(--ms-accent,#d4a017));transform:translateY(-1px);}' +
       '.ms-truco-act-btn:disabled{opacity:0.38;cursor:not-allowed;transform:none;}' +
-      '.ms-truco-act-btn.is-primary{background:linear-gradient(135deg,var(--gold,#d4a017),var(--gold-dark,#b45309));border-color:var(--gold,#d4a017);color:#111827;font-weight:900;}' +
-      '[data-brand="minisistema"] .ms-truco-act-btn.is-primary{background:#56D7A1;border-color:#56D7A1;color:#112D3A;}' +
+      '.ms-truco-act-btn.is-primary{background:var(--gold-main,var(--ms-accent,#d4a017));border-color:var(--gold-main,var(--ms-accent,#d4a017));color:var(--ms-primary,#111827);font-weight:900;}' +
       '.ms-truco-act-btn.is-danger{background:rgba(185,28,28,0.82);border-color:#fca5a5;color:#ffffff;}' +
       '@media (max-width:520px){' +
         '.ms-truco-hand-row{min-height:116px;gap:0.5rem;}' +
