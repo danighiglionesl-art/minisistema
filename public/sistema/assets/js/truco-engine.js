@@ -225,6 +225,49 @@
     document.head.appendChild(st);
   }
 
+  function resolveOpponentBrandName(opts) {
+    if (opts && opts.brandName && String(opts.brandName).trim()) {
+      return String(opts.brandName).trim();
+    }
+    var boot = (typeof window !== 'undefined' && window.__ERP_TENANT_BOOT__) || {};
+    var brand = (typeof window !== 'undefined' && window.ERP_BRAND) || {};
+    var docEl = typeof document !== 'undefined' ? document.documentElement : null;
+    var dataBrand = (docEl && docEl.getAttribute('data-brand')) || '';
+    var dataTenant = (docEl && docEl.getAttribute('data-tenant')) || '';
+    var host = (typeof window !== 'undefined' && window.location && window.location.hostname) || '';
+    var slug = String(boot.slug || brand.slug || dataTenant || '').trim().toLowerCase();
+
+    if (
+      slug === 'casanueva' ||
+      brand.isCasaNueva ||
+      dataBrand === 'casanueva' ||
+      /(^|\.)cn\.com\.ar$/i.test(host)
+    ) {
+      return 'Casa Nueva Super';
+    }
+    if (
+      slug === 'paseoalberdi' ||
+      brand.isPaseoAlberdi ||
+      dataBrand === 'paseo-alberdi' ||
+      /paseoalberdi/i.test(host)
+    ) {
+      return 'Paseo Alberdi';
+    }
+    if (boot.isBase || slug === 'minisistema') {
+      return 'MiniSistema';
+    }
+    var customName = String(
+      boot.fantasyName || boot.businessName || brand.name || brand.fullName || ''
+    ).trim();
+    if (customName) {
+      if (/^casa nueva(\s+supermercado)?$/i.test(customName)) {
+        return 'Casa Nueva Super';
+      }
+      return customName;
+    }
+    return 'MiniSistema';
+  }
+
   function mount(containerEl, opts) {
     if (!containerEl) return null;
     injectTrucoStyles();
@@ -234,6 +277,7 @@
     var mode = opts.mode === 'app' ? 'app' : 'kiosco';
     var fixedDni = cleanDni(opts.clientDni || '');
     var clientInfo = opts.clientInfo || {};
+    var opponentName = resolveOpponentBrandName(opts);
     var premiosActivos = Array.isArray(opts.premios)
       ? opts.premios.filter(function (p) { return p && p.tipo !== 'siga_participando'; })
       : [];
@@ -412,7 +456,7 @@
         r.winner === 'user'
           ? 'Ganaste la ' + (idx + 1) + 'ª baza · Tu turno'
           : r.winner === 'ai'
-            ? 'La máquina ganó la ' + (idx + 1) + 'ª baza'
+            ? opponentName + ' ganó la ' + (idx + 1) + 'ª baza'
             : 'Parda en la ' + (idx + 1) + 'ª baza';
       setStatus(bazaMsg, false);
       render();
@@ -494,7 +538,7 @@
             targetLevel: nextLvl,
             label: label
           };
-          setStatus('La máquina canta: ' + label, true);
+          setStatus(opponentName + ' canta: ' + label, true);
           render();
           return;
         }
@@ -510,7 +554,7 @@
         } else {
           state.turn = 'user';
           setStatus(
-            'La máquina jugó ' + card.valor + ' de ' + PALO_LABELS[card.palo] + ' · Tu turno',
+            opponentName + ' jugó ' + card.valor + ' de ' + PALO_LABELS[card.palo] + ' · Tu turno',
             false
           );
           render();
@@ -534,7 +578,7 @@
         evaluateCompletedBaza(state.roundIdx);
       } else {
         state.turn = 'ai';
-        setStatus('Jugaste ' + card.valor + ' de ' + PALO_LABELS[card.palo] + ' · Turno de la máquina...', false);
+        setStatus('Jugaste ' + card.valor + ' de ' + PALO_LABELS[card.palo] + ' · Turno de ' + opponentName + '...', false);
         render();
         scheduleAiTurn();
       }
@@ -549,13 +593,13 @@
       if (userWins) {
         state.envidoUserPts = pts;
         setStatus(
-          '¡Ganaste el Envido! Vos: ' + uEnv + ' · Máquina: ' + aEnv + ' (+' + pts + ' pts)',
+          '¡Ganaste el Envido! Vos: ' + uEnv + ' · ' + opponentName + ': ' + aEnv + ' (+' + pts + ' pts)',
           true
         );
       } else {
         state.envidoAiPts = pts;
         setStatus(
-          'Envido para la máquina · Vos: ' + uEnv + ' · Máquina: ' + aEnv + ' (+' + pts + ' pts)',
+          'Envido para ' + opponentName + ' · Vos: ' + uEnv + ' · ' + opponentName + ': ' + aEnv + ' (+' + pts + ' pts)',
           true
         );
       }
@@ -594,7 +638,7 @@
             callType: 'real_envido',
             label: '¡Real Envido!'
           };
-          setStatus('La máquina retruca: ¡Real Envido!', true);
+          setStatus(opponentName + ' retruca: ¡Real Envido!', true);
           render();
           return;
         }
@@ -606,7 +650,7 @@
             callType: 'falta_envido',
             label: '¡Falta Envido!'
           };
-          setStatus('La máquina retruca: ¡Falta Envido!', true);
+          setStatus(opponentName + ' retruca: ¡Falta Envido!', true);
           render();
           return;
         }
@@ -618,7 +662,7 @@
           var ptsNoQuiero = calcEnvidoChainPoints(state.envidoChain, false);
           state.envidoResolved = true;
           state.envidoUserPts = ptsNoQuiero;
-          setStatus('La máquina dijo: No quiero (+' + ptsNoQuiero + ' pt para vos) · Seguí jugando', true);
+          setStatus(opponentName + ' dijo: No quiero (+' + ptsNoQuiero + ' pt para vos) · Seguí jugando', true);
           render();
         }
       }, 550);
@@ -652,7 +696,7 @@
             targetLevel: aiRaise,
             label: aiLbl
           };
-          setStatus('La máquina retruca: ' + aiLbl, true);
+          setStatus(opponentName + ' retruca: ' + aiLbl, true);
           render();
           return;
         }
@@ -661,13 +705,13 @@
         if (power >= acceptThreshold || Math.random() < 0.25) {
           state.trucoLevel = targetLevel;
           state.trucoHolder = 'ai';
-          setStatus('La máquina dijo: ¡Quiero! · Tu turno', true);
+          setStatus(opponentName + ' dijo: ¡Quiero! · Tu turno', true);
           render();
         } else {
           var pts = trucoLevelPoints(targetLevel - 1);
           state.trucoWinner = 'user';
           state.trucoUserPts = pts;
-          setStatus('La máquina dijo: No quiero · ¡Ganaste la mano (+' + pts + ' pts)!', true);
+          setStatus(opponentName + ' dijo: No quiero · ¡Ganaste la mano (+' + pts + ' pts)!', true);
           finishHand();
         }
       }, 550);
@@ -688,7 +732,7 @@
           state.envidoAiPts = ptsNo;
           state.phase = 'playing';
           state.pendingPrompt = null;
-          setStatus('Dijiste No quiero (+' + ptsNo + ' pts para la máquina) · Tu turno', false);
+          setStatus('Dijiste No quiero (+' + ptsNo + ' pts para ' + opponentName + ') · Tu turno', false);
           render();
           if (state.turn === 'ai') scheduleAiTurn();
           return;
@@ -709,7 +753,7 @@
               var ptsW = calcEnvidoChainPoints(state.envidoChain, false);
               state.envidoResolved = true;
               state.envidoUserPts = ptsW;
-              setStatus('La máquina dijo: No quiero (+' + ptsW + ' pts para vos) · Tu turno', true);
+              setStatus(opponentName + ' dijo: No quiero (+' + ptsW + ' pts para vos) · Tu turno', true);
               render();
               if (state.turn === 'ai') scheduleAiTurn();
             }
@@ -734,7 +778,7 @@
           state.trucoWinner = 'ai';
           state.trucoAiPts = aiPts;
           state.pendingPrompt = null;
-          setStatus('Dijiste No quiero · La máquina gana la mano', true);
+          setStatus('Dijiste No quiero · Gana ' + opponentName, true);
           finishHand();
           return;
         }
@@ -756,7 +800,7 @@
       var pts = trucoLevelPoints(state.trucoLevel);
       state.trucoWinner = 'ai';
       state.trucoAiPts = pts;
-      setStatus('Te fuiste al mazo · Ganó la máquina', true);
+      setStatus('Te fuiste al mazo · Gana ' + opponentName, true);
       finishHand();
     }
 
@@ -773,7 +817,7 @@
       setStatus(
         playerWon
           ? '¡GANASTE LA PARTIDA! (' + userTotal + ' a ' + aiTotal + ') · Sorteando premio...'
-          : 'Ganó la máquina (' + aiTotal + ' a ' + userTotal + ')',
+          : 'Gana ' + opponentName + ' (' + aiTotal + ' a ' + userTotal + ')',
         true
       );
       render();
@@ -823,7 +867,7 @@
           }
         } else if (!playerWon) {
           if (typeof opts.onNotice === 'function') {
-            opts.onNotice('Ganó la máquina (' + aiTotal + ' a ' + userTotal + ') · ¡Gracias por participar!', function () {
+            opts.onNotice('Gana ' + opponentName + ' (' + aiTotal + ' a ' + userTotal + ') · ¡Gracias por participar!', function () {
               resetToIdle(false);
             });
           } else {
@@ -926,7 +970,7 @@
       }
 
       if (state.aiIsMano) {
-        setStatus('La máquina es Mano · Jugando primera carta...', false);
+        setStatus(opponentName + ' es Mano · Jugando primera carta...', false);
         render();
         scheduleAiTurn();
       } else {
@@ -1068,7 +1112,7 @@
           '<div class="ms-truco-table">' +
             '<div class="ms-truco-hud">' +
               '<div class="ms-truco-hud-side">' +
-                '<span>Máquina</span>' +
+                '<span>' + esc(opponentName) + '</span>' +
                 (!isIdle && !isLoading && state.aiIsMano ? '<span class="ms-truco-mano-tag">Mano</span>' : '') +
                 '<span class="ms-truco-score-pill">' + aiTotalPts + ' pts</span>' +
               '</div>' +
@@ -1079,7 +1123,7 @@
                 '<span>Vos</span>' +
               '</div>' +
             '</div>' +
-            '<div class="ms-truco-hand-row" aria-label="Cartas de la Máquina">' + aiCardsHtml + '</div>' +
+            '<div class="ms-truco-hand-row" aria-label="Cartas de ' + esc(opponentName) + '">' + aiCardsHtml + '</div>' +
             '<div class="ms-truco-arena" aria-label="Mesa de Truco">' + arenaHtml + '</div>' +
             '<div class="ms-truco-status' + (state.statusAlert ? ' is-alert' : '') + '">' + esc(state.statusText) + '</div>' +
             '<div class="ms-truco-hand-row" aria-label="Tus Cartas">' + userCardsHtml + '</div>' +
