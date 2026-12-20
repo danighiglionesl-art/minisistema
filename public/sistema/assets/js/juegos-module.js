@@ -1738,10 +1738,58 @@
           renderWorkspace();
         });
       }
+      var casSelLive = body.querySelector('#jg-cfg-ruleta-casilleros');
+      var pendingCasSavePromise = null;
+      var persistRuletaCasilleros = function (val, silent) {
+        var nextCas = Math.max(6, Math.min(24, parseInt(val || '12', 10) || 12));
+        if (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta) {
+          JSTATE.db.juegos.ruleta.casillerosRueda = nextCas;
+        }
+        var p = apiJuegos('POST', {
+          action: 'save_config',
+          gameKey: 'ruleta',
+          keepJuegoVigente: true,
+          casillerosRueda: nextCas
+        }).then(function (res) {
+          if (res && res.ok && res.db) {
+            JSTATE.db = res.db;
+            JSTATE.summary = res.summary || JSTATE.summary;
+            if (!silent) showToast('Rueda configurada con ' + nextCas + ' casilleros.');
+          } else if (!silent) {
+            showToast((res && res.message) || 'No se pudo guardar la cantidad de casilleros.', true);
+          }
+          return res;
+        }).catch(function () {
+          if (!silent) showToast('No se pudo guardar la cantidad de casilleros.', true);
+          return null;
+        });
+        pendingCasSavePromise = p;
+        return p;
+      };
+      if (activeCfgKey === 'ruleta' && casSelLive) {
+        casSelLive.addEventListener('change', function () {
+          persistRuletaCasilleros(casSelLive.value, false);
+        });
+      }
       var newBtn = body.querySelector('#btn-jg-new-premio');
       if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null, activeCfgKey); });
       var playBtn = body.querySelector('#btn-jg-play-from-slots');
-      if (playBtn) playBtn.addEventListener('click', function () { openJuegosSubmodule('jugar', { playGame: activeCfgKey }); });
+      if (playBtn) {
+        playBtn.addEventListener('click', async function () {
+          if (activeCfgKey === 'ruleta' && casSelLive) {
+            var desiredCas = Math.max(6, Math.min(24, parseInt(casSelLive.value || '12', 10) || 12));
+            var storedCas = Number(JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta && JSTATE.db.juegos.ruleta.casillerosRueda) || 12;
+            if (pendingCasSavePromise) {
+              try { await pendingCasSavePromise; } catch (_e) {}
+            }
+            storedCas = Number(JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta && JSTATE.db.juegos.ruleta.casillerosRueda) || 12;
+            if (storedCas !== desiredCas) {
+              await persistRuletaCasilleros(desiredCas, true);
+            }
+          }
+          openJuegosSubmodule('jugar', { playGame: activeCfgKey });
+        });
+      }
       var rstBtn = body.querySelector('#btn-jg-reset-slots');
       if (rstBtn) {
         rstBtn.addEventListener('click', function () {

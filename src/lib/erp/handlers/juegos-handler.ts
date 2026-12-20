@@ -2368,17 +2368,21 @@ export async function handleErpJuegos(
     }
 
     if (action === "save_config") {
-      const jv = String(body.juegoVigente || db.juegoVigente) as JuegoKey;
-      if (!VALID_JUEGO_KEYS.includes(jv)) {
+      const keepJuegoVigente = Boolean(body.keepJuegoVigente);
+      const rawTargetKey = String(body.gameKey || body.juegoVigente || db.juegoVigente) as JuegoKey;
+      const jv = keepJuegoVigente
+        ? db.juegoVigente
+        : (String(body.juegoVigente || db.juegoVigente) as JuegoKey);
+      if (!VALID_JUEGO_KEYS.includes(rawTargetKey) || !VALID_JUEGO_KEYS.includes(jv)) {
         return NextResponse.json({ ok: false, message: "Juego inválido." }, { status: 400 });
       }
-      if (!db.juegos[jv]?.implementado) {
+      if (!db.juegos[rawTargetKey]?.implementado) {
         return NextResponse.json(
-          { ok: false, message: `El juego "${db.juegos[jv]?.nombre || jv}" aún está en preparación.` },
+          { ok: false, message: `El juego "${db.juegos[rawTargetKey]?.nombre || rawTargetKey}" aún está en preparación.` },
           { status: 400 }
         );
       }
-      const targetGame = db.juegos[jv];
+      const targetGame = db.juegos[rawTargetKey];
       if (body.jugadasPorCiclo !== undefined && body.jugadasPorCiclo !== null) {
         const nextCycle = cleanInt(body.jugadasPorCiclo, 10, 1000000);
         const assignedWinning = targetGame.premios
@@ -2397,20 +2401,22 @@ export async function handleErpJuegos(
         syncGameCycleState(targetGame);
       }
       if (
-        jv === "ruleta" &&
+        rawTargetKey === "ruleta" &&
         body.casillerosRueda !== undefined &&
         body.casillerosRueda !== null
       ) {
         targetGame.casillerosRueda = cleanInt(body.casillerosRueda, 6, 24);
       }
-      db.activo = body.activo !== false;
-      db.juegoVigente = jv;
-      db.maxJugadasPorDia = 1;
-      db.validezDiasCodigo = cleanInt(body.validezDiasCodigo ?? db.validezDiasCodigo, 1, 365);
-      db.permitirModoKioscoSinLogin = true;
-      if (body.tituloPublico) {
-        db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Premios";
+      if (!keepJuegoVigente) {
+        db.activo = body.activo !== false;
+        db.juegoVigente = jv;
+        db.validezDiasCodigo = cleanInt(body.validezDiasCodigo ?? db.validezDiasCodigo, 1, 365);
+        if (body.tituloPublico) {
+          db.tituloPublico = String(body.tituloPublico).trim().slice(0, 80) || "Juegos y Premios";
+        }
       }
+      db.maxJugadasPorDia = 1;
+      db.permitirModoKioscoSinLogin = true;
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
