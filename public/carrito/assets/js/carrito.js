@@ -5735,7 +5735,7 @@
         <button type="button" id="nx-jg-not-x" aria-label="Cerrar" style="width:32px;height:32px;border-radius:8px;border:1px solid #d1d5db;background:#ffffff;color:#111827;font-weight:800;cursor:pointer;">✕</button>
       </div>
       <div style="padding:1.5rem 1.25rem;text-align:center;">
-        <div style="font-size:1.2rem;font-weight:900;color:#111827;">${escapeHtml(message)}</div>
+        <div style="font-size:1.15rem;font-weight:900;line-height:1.45;color:#111827;">${escapeHtml(message).replace(/\n/g, '<br>')}</div>
       </div>
       <div style="padding:0.85rem 1.25rem;border-top:1px solid #e5e7eb;display:flex;justify-content:center;">
         <button type="button" class="btn-primary-theme" id="nx-jg-not-ok" style="width:100%;max-width:220px;height:42px;justify-content:center;">Aceptar</button>

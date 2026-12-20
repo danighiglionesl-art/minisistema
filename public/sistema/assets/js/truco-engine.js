@@ -1132,7 +1132,7 @@
           }
         } else if (!playerWon) {
           if (typeof opts.onNotice === 'function') {
-            opts.onNotice('Gana ' + opponentName + ' (' + aiTotal + ' a ' + userTotal + ') · ¡Gracias por participar!', function () {
+            opts.onNotice('Gana ' + opponentName + ' (' + aiTotal + ' a ' + userTotal + ')\n¡Gracias por participar!', function () {
               resetToIdle(false);
             });
           } else {

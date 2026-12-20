@@ -666,7 +666,7 @@
         '<button type="button" class="btn-icon-close" id="ms-jg-not-x" aria-label="Cerrar">✕</button>' +
       '</div>' +
       '<div class="dialog-body" style="padding:1.5rem 1.25rem;text-align:center;">' +
-        '<div style="font-size:1.2rem;font-weight:900;color:var(--text-primary);">' + esc(message) + '</div>' +
+        '<div style="font-size:1.15rem;font-weight:900;line-height:1.45;color:var(--text-primary);">' + esc(message).replace(/\n/g, '<br>') + '</div>' +
       '</div>' +
       '<div class="dialog-footer" style="padding:0.85rem 1.25rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:center;">' +
         '<button type="button" class="btn-primary" id="ms-jg-not-ok" style="width:100%;max-width:220px;height:42px;justify-content:center;">Aceptar</button>' +
