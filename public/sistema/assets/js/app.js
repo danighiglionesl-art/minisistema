@@ -85152,6 +85152,19 @@ function initApp() {
     });
   }
 
+  function getArtCostoConIva(art) {
+    if (!art) return 0;
+    const cfn = Number(art.cfn || 0);
+    if (Number.isFinite(cfn) && cfn > 0) return round2(cfn);
+    const cn = Number(art.cn || 0);
+    if (!Number.isFinite(cn) || cn <= 0) return 0;
+    const alicObj = STATE.alicuotasMap?.get(Number(art.iv));
+    const ivaPct = Number.isFinite(Number(art.iva))
+      ? Number(art.iva)
+      : Number(alicObj?.porcentaje ?? 21);
+    return round2(cn * (1 + (ivaPct > 0 ? ivaPct : 0) / 100));
+  }
+
   function buildOrderItemFromArticle(art, qty, provId) {
     const sm = getArticleStockMinimo(art);
     const sf = round2(Number(art.sf ?? 0));
@@ -85173,7 +85186,7 @@ function initApp() {
       stockActual: sf,
       stockMinimo: sm,
       cantidad: finalQty,
-      costoUnitario: round2(Number(art.cfn || art.cn || 0)),
+      costoUnitario: getArtCostoConIva(art),
       esExtraProveedor: provId > 0 ? !isAssigned : false,
       proveedorOrigenNom: getArtPrimarySupplierName(art),
       nota: ''
@@ -85188,7 +85201,7 @@ function initApp() {
       existing.cantidad = round2(Math.max(0.01, Number(qty ?? existing.cantidad)));
       existing.stockActual = round2(Number(art.sf ?? 0));
       existing.stockMinimo = getArticleStockMinimo(art);
-      existing.costoUnitario = round2(Number(art.cfn || art.cn || 0));
+      existing.costoUnitario = getArtCostoConIva(art);
       existing.codProveedor = getArtSupplierCode(art, provId) || existing.codProveedor;
       existing.esExtraProveedor = provId > 0 ? !isArtAssignedToSupplier(art, provId) : false;
     } else {
@@ -85201,6 +85214,30 @@ function initApp() {
     if (!silent) {
       showPpFeedback(`✅ Agregado al pedido: #${art.c} · ${art.n}`);
     }
+  }
+
+  function updatePpOrderTotalsFooter() {
+    const tfoot = document.getElementById('pp-order-items-tfoot');
+    const itemsEl = document.getElementById('pp-order-total-items');
+    const costEl = document.getElementById('pp-order-total-cost');
+    const unitsEl = document.getElementById('pp-order-total-units');
+    const totalItems = ppState.orderItems.length;
+    const totalUnits = round2(
+      ppState.orderItems.reduce((acc, x) => acc + (Number(x.cantidad) || 0), 0)
+    );
+    const totalCost = round2(
+      ppState.orderItems.reduce(
+        (acc, x) => acc + (Number(x.cantidad) || 0) * (Number(x.costoUnitario) || 0),
+        0
+      )
+    );
+    if (tfoot) tfoot.hidden = totalItems === 0;
+    if (itemsEl) {
+      itemsEl.textContent = `${totalItems.toLocaleString('es-AR')} ${totalItems === 1 ? 'ítem' : 'ítems'}`;
+    }
+    if (costEl) costEl.textContent = `$ ${formatArs(totalCost)}`;
+    if (unitsEl) unitsEl.textContent = `${totalUnits.toLocaleString('es-AR')} u.`;
+    return { totalItems, totalUnits, totalCost };
   }
 
   function updatePpKpis() {
@@ -85239,10 +85276,8 @@ function initApp() {
     }
     if (kpiLow) kpiLow.textContent = lowProv.toLocaleString('es-AR');
 
-    const totalItems = ppState.orderItems.length;
+    const { totalItems, totalUnits, totalCost } = updatePpOrderTotalsFooter();
     const extraCount = ppState.orderItems.filter((x) => x.esExtraProveedor || !x.artId).length;
-    const totalUnits = ppState.orderItems.reduce((acc, x) => acc + (Number(x.cantidad) || 0), 0);
-    const totalCost = ppState.orderItems.reduce((acc, x) => acc + ((Number(x.cantidad) || 0) * (Number(x.costoUnitario) || 0)), 0);
 
     if (kpiItems) kpiItems.textContent = totalItems.toLocaleString('es-AR');
     if (kpiExtra) {
@@ -85251,7 +85286,7 @@ function initApp() {
         : 'Todos del proveedor o listos para emitir';
     }
     if (kpiUnits) kpiUnits.textContent = `${round2(totalUnits).toLocaleString('es-AR')} u.`;
-    if (kpiCost) kpiCost.textContent = `Costo Final Est.: $ ${formatArs(totalCost)}`;
+    if (kpiCost) kpiCost.textContent = `Total c/IVA: $ ${formatArs(totalCost)}`;
 
     const badge = document.getElementById('pp-current-order-badge');
     if (badge) {
@@ -85471,10 +85506,12 @@ function initApp() {
       tdProd.appendChild(prodSub);
       tr.appendChild(tdProd);
 
-      // 3. Costo Final
+      // 3. Costo Final c/IVA
       const tdCost = document.createElement('td');
+      tdCost.className = 'num-col';
       tdCost.style.fontWeight = '700';
-      tdCost.textContent = `$ ${formatArs(art.cfn || art.cn || 0)}`;
+      tdCost.style.fontVariantNumeric = 'tabular-nums';
+      tdCost.textContent = `$ ${formatArs(getArtCostoConIva(art))}`;
       tr.appendChild(tdCost);
 
       // 4. Stock Actual
@@ -85565,6 +85602,7 @@ function initApp() {
       td.textContent = 'Todavía no agregaste productos al pedido actual. Podés cargarlos desde el listado del proveedor o desde el buscador libre (Paso 2).';
       tr.appendChild(td);
       tbody.appendChild(tr);
+      updatePpOrderTotalsFooter();
       return;
     }
 
@@ -85612,7 +85650,14 @@ function initApp() {
       tr.appendChild(tdStock);
 
       const tdCost = document.createElement('td');
+      tdCost.className = 'num-col';
       tdCost.style.fontSize = '0.84rem';
+      tdCost.style.fontVariantNumeric = 'tabular-nums';
+      tdCost.style.whiteSpace = 'nowrap';
+      const ordArtRef = item.artId ? STATE.articulos.find((a) => Number(a.id) === Number(item.artId)) : null;
+      if (ordArtRef && !(Number(item.costoUnitario) > 0)) {
+        item.costoUnitario = getArtCostoConIva(ordArtRef);
+      }
       const unitCostDiv = document.createElement('div');
       unitCostDiv.textContent = `$ ${formatArs(item.costoUnitario || 0)}`;
       const subCostDiv = document.createElement('div');
@@ -85718,6 +85763,7 @@ function initApp() {
     });
 
     tbody.appendChild(frag);
+    updatePpOrderTotalsFooter();
   }
 
   function buildCurrentOrderPayload() {
@@ -85925,6 +85971,12 @@ function initApp() {
     const totalUnitsCalc =
       Number(orderObj.totalUnidades) ||
       orderObj.items.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
+    const totalCostCalc = round2(
+      orderObj.items.reduce(
+        (acc, it) => acc + (Number(it.cantidad) || 0) * (Number(it.costoUnitario) || 0),
+        0
+      )
+    );
 
     const ordProvId = Number(orderObj.proveedorId) || 0;
     const rowsHtml = orderObj.items
@@ -86135,7 +86187,7 @@ function initApp() {
                 <th style="width:82px; text-align:center;">Cantidad</th>
                 ${
                   includeCosts
-                    ? '<th style="width:102px; text-align:right;">Costo Unit.</th><th style="width:112px; text-align:right;">Subtotal Est.</th>'
+                    ? '<th style="width:102px; text-align:right;">Costo c/IVA</th><th style="width:112px; text-align:right;">Subtotal c/IVA</th>'
                     : ''
                 }
               </tr>
@@ -86146,7 +86198,7 @@ function initApp() {
         <div class="pp-doc-totals">
           <span>Ítems: ${orderObj.items.length.toLocaleString('es-AR')}</span>
           <span>Unidades: ${fmtQty(totalUnitsCalc)}</span>
-          ${includeCosts ? `<span>Total Estimado: $ ${formatArs(orderObj.totalCostoEstimado || 0)}</span>` : ''}
+          ${includeCosts ? `<span>Total Pedido (c/IVA): $ ${formatArs(totalCostCalc)}</span>` : ''}
         </div>
         ${
           orderObj.observaciones

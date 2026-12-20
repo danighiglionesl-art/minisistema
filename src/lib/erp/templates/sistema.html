@@ -9236,7 +9236,7 @@
                   <th scope="col">Código / Cód. Prov.</th>
                   <th scope="col">Producto</th>
                   <th scope="col" class="num-col">Stock / Mín.</th>
-                  <th scope="col" class="num-col">Costo Ref.</th>
+                  <th scope="col" class="num-col">Costo c/IVA</th>
                   <th scope="col" class="num-col" style="width:130px;">Cant. a Pedir</th>
                   <th scope="col">Observación Renglón</th>
                   <th scope="col" style="width:70px;">Quitar</th>
@@ -9247,6 +9247,16 @@
                   <td colspan="7" class="table-loading-cell">Todavía no agregaste productos al pedido actual.</td>
                 </tr>
               </tbody>
+              <tfoot id="pp-order-items-tfoot" class="pp-order-tfoot" hidden>
+                <tr>
+                  <td colspan="3" class="pp-order-total-label">
+                    Total Pedido (c/IVA) · <span id="pp-order-total-items">0 ítems</span>
+                  </td>
+                  <td class="num-col pp-order-total-cost" id="pp-order-total-cost">$ 0,00</td>
+                  <td class="pp-order-total-units" id="pp-order-total-units">0 u.</td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
 
