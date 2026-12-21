@@ -103,7 +103,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'fondos',
     label: 'Caja y Bancos (Recepción de Cajas, Movimientos de Caja, Recibo de Pago, Orden de Pago, Devengar Gastos, Resumen de Gastos, Listado de Retiros, Cuentas Bancarias y Stock Valorizado)',
-    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-devengar-gastos', 'sec-fondos-resumen-gastos', 'sec-fondos-listado-retiros', 'sec-caja-recibo-pago', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
+    sections: ['sec-menu-fondos', 'sec-caja-central', 'sec-caja-tesoreria', 'sec-fondos-orden-pago', 'sec-fondos-devengar-gastos', 'sec-fondos-resumen-gastos', 'sec-fondos-listado-retiros', 'sec-caja-recibo-pago', 'sec-menu-cuentas-bancarias', 'sec-cuentas-bancarias', 'sec-stock-valorizado'],
     submodules: [
       { key: 'fondos:caja_central', label: 'Recepción de Cajas', selector: '#sec-menu-fondos [data-open-section="sec-caja-central"]', sections: ['sec-caja-central'] },
       { key: 'fondos:caja', label: 'Movimientos de Caja', selector: '#sec-menu-fondos [data-open-section="sec-caja-tesoreria"]', sections: ['sec-caja-tesoreria'] },
@@ -112,7 +112,11 @@ const ALL_SYSTEM_MODULES = [
       { key: 'fondos:devengar_gastos', label: 'Devengar Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-devengar-gastos"]', sections: ['sec-fondos-devengar-gastos'] },
       { key: 'fondos:resumen_gastos', label: 'Resumen de Gastos', selector: '#sec-menu-fondos [data-open-section="sec-fondos-resumen-gastos"]', sections: ['sec-fondos-resumen-gastos'] },
       { key: 'fondos:listado_retiros', label: 'Listado de Retiros', selector: '#sec-menu-fondos [data-open-section="sec-fondos-listado-retiros"]', sections: ['sec-fondos-listado-retiros'] },
-      { key: 'fondos:bancos', label: 'Cuentas Bancarias', selector: '#sec-menu-fondos [data-open-section="sec-cuentas-bancarias"]', sections: ['sec-cuentas-bancarias'] },
+      { key: 'fondos:bancos', label: 'Cuentas Bancarias', selector: '#sec-menu-fondos [data-open-section="sec-menu-cuentas-bancarias"]', sections: ['sec-menu-cuentas-bancarias', 'sec-cuentas-bancarias'] },
+      { key: 'fondos:bancos_abm', label: 'Cuentas Bancarias · ABM Cuentas y Billeteras', selector: '#sec-menu-cuentas-bancarias [data-fondos-bank-mod="abm"]', sections: [] },
+      { key: 'fondos:bancos_ctacte', label: 'Cuentas Bancarias · Cuenta Corriente Bancaria', selector: '#sec-menu-cuentas-bancarias [data-fondos-bank-mod="ctacte"]', sections: [] },
+      { key: 'fondos:bancos_conciliacion', label: 'Cuentas Bancarias · Conciliación de Saldos', selector: '#sec-menu-cuentas-bancarias [data-fondos-bank-mod="conciliacion"]', sections: [] },
+      { key: 'fondos:bancos_echeq', label: 'Cuentas Bancarias · Emitir E-Cheq y Cartera', selector: '#sec-menu-cuentas-bancarias [data-fondos-bank-mod="echeq"]', sections: [] },
       { key: 'fondos:stock_valorizado', label: 'Stock Valorizado', selector: '#sec-menu-fondos [data-open-section="sec-stock-valorizado"]', sections: ['sec-stock-valorizado'] }
     ]
   },
@@ -474,6 +478,18 @@ function expandUserModulesWithDefaults(rawModules) {
   if (!hasExplicitEstadisticasSubs && set.has('estadisticas')) {
     set.add('estadisticas:dashboard');
     set.add('estadisticas:estado_resultados');
+  }
+  const bancosChildKeys = [
+    'fondos:bancos_abm',
+    'fondos:bancos_ctacte',
+    'fondos:bancos_conciliacion',
+    'fondos:bancos_echeq'
+  ];
+  const hasAnyBancosChild = bancosChildKeys.some((k) => set.has(k));
+  if (hasAnyBancosChild) {
+    set.add('fondos:bancos');
+  } else if (set.has('fondos:bancos')) {
+    bancosChildKeys.forEach((k) => set.add(k));
   }
   ALL_SYSTEM_MODULES.forEach((mod) => {
     if (Array.isArray(mod.submodules) && mod.submodules.length > 0) {
@@ -1794,6 +1810,28 @@ function getUserAllowedModules(username) {
   return [...STANDARD_DEFAULT_MODULE_KEYS];
 }
 
+const FONDOS_BANCOS_SUBMODULE_KEYS = [
+  'fondos:bancos_abm',
+  'fondos:bancos_ctacte',
+  'fondos:bancos_conciliacion',
+  'fondos:bancos_echeq'
+];
+
+function expandTenantModuleKeys(rawList) {
+  const list = Array.isArray(rawList)
+    ? rawList.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+  const set = new Set(list);
+  const hasAnyBancosChild = FONDOS_BANCOS_SUBMODULE_KEYS.some((k) => set.has(k));
+  if (hasAnyBancosChild) {
+    set.add('fondos:bancos');
+    set.add('fondos');
+  } else if (set.has('fondos:bancos')) {
+    FONDOS_BANCOS_SUBMODULE_KEYS.forEach((k) => set.add(k));
+  }
+  return Array.from(set);
+}
+
 // Helper unificado para todos los módulos (actuales y futuros) controlados desde Administrador General
 window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   const cleanMod = String(modKey || '').trim().toLowerCase();
@@ -1811,7 +1849,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
       ? window.__ERP_TENANT_BOOT__.enabledModules
       : [];
-  const tenantMods = tenantModsRaw.map((k) => String(k || '').trim().toLowerCase());
+  const tenantMods = expandTenantModuleKeys(tenantModsRaw);
   const tenantSet = new Set([
     ...tenantMods,
     'perfil',
@@ -1858,7 +1896,9 @@ function applyUserAllowedModules(user) {
   const isPrimary = uKey === PRIMARY_ADMIN_USER;
   const isGenAdmin = isPrimary || isErpGeneralAdminUser(user || STATE.currentUser || uKey);
   const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase);
-  const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules) ? ACTIVE_BRAND.enabledModules : [];
+  const tenantMods = expandTenantModuleKeys(
+    Array.isArray(ACTIVE_BRAND?.enabledModules) ? ACTIVE_BRAND.enabledModules : []
+  );
   const hasTenantRestriction = !isBaseTenant && tenantMods.length > 0;
   const tenantModSet = new Set([
     ...tenantMods,
@@ -1959,11 +1999,13 @@ function isSectionAllowedForCurrentUser(sectionId) {
 
   // 1) Restricción a nivel comercio/tenant: aplica de forma coherente tanto a tarjetas como al buscador y navegación directa
   const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
-  const tenantMods = Array.isArray(ACTIVE_BRAND?.enabledModules)
-    ? ACTIVE_BRAND.enabledModules
-    : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
-      ? window.__ERP_TENANT_BOOT__.enabledModules
-      : [];
+  const tenantMods = expandTenantModuleKeys(
+    Array.isArray(ACTIVE_BRAND?.enabledModules)
+      ? ACTIVE_BRAND.enabledModules
+      : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+        ? window.__ERP_TENANT_BOOT__.enabledModules
+        : []
+  );
   const hasTenantRestriction = !isBaseTenant && tenantMods.length > 0;
   const tenantModSet = new Set([
     ...tenantMods,
@@ -16368,7 +16410,8 @@ const SECTION_TOPBAR_META = {
   'sec-fondos-devengar-gastos': { title: 'Devengar Gastos', back: 'sec-menu-fondos' },
   'sec-fondos-resumen-gastos': { title: 'Resumen de Gastos', back: 'sec-menu-fondos' },
   'sec-fondos-listado-retiros': { title: 'Listado de Retiros', back: 'sec-menu-fondos' },
-  'sec-cuentas-bancarias': { title: '🏦 Cuentas Bancarias y Billeteras Virtuales', back: 'sec-menu-fondos' },
+  'sec-menu-cuentas-bancarias': { title: 'Cuentas Bancarias', back: 'sec-menu-fondos' },
+  'sec-cuentas-bancarias': { title: 'Cuentas Bancarias', back: 'sec-menu-cuentas-bancarias' },
   'sec-stock-valorizado': { title: '📦 Stock Valorizado', back: 'sec-menu-fondos' },
   'sec-comprobantes-emitidos': { title: '🧾 Comprobantes Emitidos', back: 'sec-menu-facturacion' },
   'sec-admin-comprobantes': { title: 'Administración Comprobantes Electrónicos', back: 'sec-menu-facturacion' },
@@ -16472,7 +16515,7 @@ function updateTopbarModuleState(targetId) {
         targetId === 'sec-fondos-devengar-gastos' ||
         targetId === 'sec-fondos-resumen-gastos' ||
         targetId === 'sec-fondos-listado-retiros' ||
-        targetId === 'sec-cuentas-bancarias' ||
+        targetId === 'sec-menu-cuentas-bancarias' ||
         targetId === 'sec-stock-valorizado' ||
         (targetId === 'sec-caja-recibo-pago' && STATE.activeCajaId === 'caja_central')
       ) {
@@ -16500,6 +16543,9 @@ function updateTopbarModuleState(targetId) {
         topbarModInd.textContent = `📱 ${cajaLabel} · Facturador Móvil`;
       } else if (targetId === 'sec-caja-pos' || targetId === 'sec-club-previo') {
         topbarModInd.textContent = `🖥️ ${cajaLabel} · Facturador`;
+      } else if (targetId === 'sec-cuentas-bancarias') {
+        const subTitle = document.getElementById('fondos-bank-section-title')?.textContent?.trim();
+        topbarModInd.textContent = subTitle ? `Cuentas Bancarias · ${subTitle}` : 'Cuentas Bancarias';
       } else if (meta && meta.title) {
         topbarModInd.textContent = meta.title;
       } else {
@@ -17100,7 +17146,7 @@ function initApp() {
         backBtnPp.textContent = '← Volver a Proveedores y Ventas';
       }
     }
-    if (targetId === 'sec-inicio' || targetId === 'sec-menu-juegos') {
+    if (targetId === 'sec-inicio' || targetId === 'sec-menu-juegos' || targetId === 'sec-menu-cuentas-bancarias') {
       applyUserAllowedModules(STATE.currentUser);
       if (typeof window.__MS_REFRESH_SESSION_PERMISSIONS__ === 'function') {
         window.__MS_REFRESH_SESSION_PERMISSIONS__(false);
@@ -82704,16 +82750,28 @@ function initApp() {
     renderFondosEcheqPanel();
   }
 
+  const FONDOS_BANK_MOD_TITLES = {
+    abm: 'ABM Cuentas y Billeteras',
+    ctacte: 'Cuenta Corriente Bancaria',
+    conciliacion: 'Conciliación de Saldos',
+    echeq: 'Emitir E-Cheq y Cartera'
+  };
+
   window.switchFondosSubTab = function (tabName) {
     const valid = ['abm', 'ctacte', 'conciliacion', 'echeq'];
     const target = valid.includes(tabName) ? tabName : 'abm';
     FONDOS_STATE.activeTab = target;
 
-    document.querySelectorAll('.fondos-tab-btn').forEach((btn) => {
-      const isAct = btn.getAttribute('data-fondos-tab') === target;
-      btn.setAttribute('aria-selected', String(isAct));
-      btn.className = isAct ? 'btn-primary btn-sm fondos-tab-btn' : 'btn-secondary btn-sm fondos-tab-btn';
-    });
+    const modTitle = FONDOS_BANK_MOD_TITLES[target] || 'ABM Cuentas y Billeteras';
+    const titleEl = document.getElementById('fondos-bank-section-title');
+    if (titleEl) titleEl.textContent = modTitle;
+    const bcEl = document.getElementById('fondos-bank-breadcrumb-title');
+    if (bcEl) bcEl.textContent = modTitle;
+    const topbarModInd = document.getElementById('topbar-caja-indicator');
+    const secEl = document.getElementById('sec-cuentas-bancarias');
+    if (topbarModInd && secEl && !secEl.hidden) {
+      topbarModInd.textContent = `Cuentas Bancarias · ${modTitle}`;
+    }
 
     const panelMap = {
       abm: 'fondos-panel-abm',
@@ -82748,13 +82806,6 @@ function initApp() {
       if (echNum && !echNum.value) echNum.value = getNextEcheqSuggestedNumber();
 
       resetFondosAbmForm();
-
-      // Eventos de pestañas
-      document.querySelectorAll('.fondos-tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          window.switchFondosSubTab(btn.getAttribute('data-fondos-tab') || 'abm');
-        });
-      });
 
       // Eventos ABM Cuentas Bancarias y Billeteras
       document.getElementById('btn-fondos-abm-nuevo')?.addEventListener('click', resetFondosAbmForm);
@@ -83296,12 +83347,37 @@ function initApp() {
       });
     }
 
-    renderAllFondosPanels();
+    window.switchFondosSubTab(FONDOS_STATE.activeTab || 'abm');
     syncFondosFromServer();
     loadClientesDatabase().then(() => {
       renderAllFondosPanels();
     });
   };
+
+  const secMenuCuentasBancarias = document.getElementById('sec-menu-cuentas-bancarias');
+  if (secMenuCuentasBancarias) {
+    const openBankCard = (card) => {
+      const mod = card?.getAttribute('data-fondos-bank-mod');
+      if (!mod) return;
+      FONDOS_STATE.activeTab = mod;
+      switchSection('sec-cuentas-bancarias');
+      if (typeof window.switchFondosSubTab === 'function') {
+        window.switchFondosSubTab(mod);
+      }
+    };
+    secMenuCuentasBancarias.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-fondos-bank-mod]');
+      if (card) openBankCard(card);
+    });
+    secMenuCuentasBancarias.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('[data-fondos-bank-mod]');
+      if (card) {
+        e.preventDefault();
+        openBankCard(card);
+      }
+    });
+  }
 
   // =========================================================================
   // SUBMÓDULO CARRITO WEB: ELECCIÓN DE BANNER HOMEPAGE & VENTANA EMERGENTE
@@ -95198,14 +95274,14 @@ function initApp() {
           {
             key: 'fondos:bancos',
             title: 'Cuentas Bancarias, Billeteras Virtuales, Conciliación y Cartera de E-Cheq',
-            openSection: 'sec-cuentas-bancarias',
+            openSection: 'sec-menu-cuentas-bancarias',
             description:
-              'Administra en 4 solapas todas las cuentas bancarias y billeteras virtuales (Mercado Pago, SiPago, PayWay, Bancos), sus extractos de movimientos, la conciliación de saldos contra Home Banking y la emisión/seguimiento de E-Cheqs.',
+              'Administra en 4 módulos todas las cuentas bancarias y billeteras virtuales (Mercado Pago, SiPago, PayWay, Bancos), sus extractos de movimientos, la conciliación de saldos contra Home Banking y la emisión/seguimiento de E-Cheqs.',
             steps: [
               'Ingresar a "Caja y Bancos -> Cuentas Bancarias".',
-              'En la solapa "1. ABM Entidades", dar de alta o editar bancos y billeteras virtuales con su CBU y Alias.',
-              'En "2. Cuenta Corriente Bancaria", consultar todos los créditos (cierres de lote QR/Tarjetas, transferencias) y débitos.',
-              'En "3. Conciliación de Saldos", comparar el saldo contable con el saldo real bancario; y en "4. Emitir E-Cheq", administrar los cheques electrónicos emitidos.'
+              'En "ABM Cuentas y Billeteras", dar de alta o editar bancos y billeteras virtuales con su CBU y Alias.',
+              'En "Cuenta Corriente Bancaria", consultar todos los créditos (cierres de lote QR/Tarjetas, transferencias) y débitos.',
+              'En "Conciliación de Saldos", comparar el saldo contable con el saldo real bancario; y en "Emitir E-Cheq y Cartera", administrar los cheques electrónicos emitidos.'
             ],
             keyRules: 'Las cobranzas con QR, Débito, Crédito y Transferencia de las Cajas impactan automáticamente en la entidad configurada.',
             sampleBadge: 'BANCOS, BILLETERAS Y E-CHEQ',

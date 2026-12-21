@@ -2504,7 +2504,7 @@
             <h3>Listado de Retiros</h3>
           </article>
 
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-cuentas-bancarias">
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-menu-cuentas-bancarias">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 21h18"></path>
@@ -3989,37 +3989,88 @@
       </section>
 
       <!-- ================================================================
-           SUBMÓDULO: CUENTAS BANCARIAS Y BILLETERAS VIRTUALES (FONDOS)
+           SUBMENÚ: CUENTAS BANCARIAS Y BILLETERAS VIRTUALES (FONDOS)
            ================================================================ -->
-      <section id="sec-cuentas-bancarias" class="erp-section" hidden>
+      <section id="sec-menu-cuentas-bancarias" class="erp-section" hidden>
         <div class="module-back-bar">
           <button type="button" class="btn-back-home" data-open-section="sec-menu-fondos">
             ← Volver a Caja y Bancos
           </button>
           <span class="module-breadcrumb">
-            Caja y Bancos · <strong>Cuentas Bancarias y Billeteras Virtuales</strong>
+            Caja y Bancos · <strong>Cuentas Bancarias</strong>
           </span>
         </div>
 
-        <div class="section-header-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
-          <div>
-            <h2>🏦 Cuentas Bancarias y Billeteras Virtuales</h2>
-            <p>ABM de entidades bancarias y billeteras virtuales, asociación a Posnet para pase diario de Cierre de Caja, Cuenta Corriente, Conciliación y E-Cheq.</p>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:0.5rem;" role="tablist" aria-label="Submódulos de Cuentas Bancarias">
-            <button type="button" class="btn-primary btn-sm fondos-tab-btn" data-fondos-tab="abm" aria-selected="true" style="width:auto;">
-              🏦 1. ABM Cuentas y Billeteras
-            </button>
-            <button type="button" class="btn-secondary btn-sm fondos-tab-btn" data-fondos-tab="ctacte" aria-selected="false" style="width:auto;">
-              📒 2. Cuenta Corriente Bancaria
-            </button>
-            <button type="button" class="btn-secondary btn-sm fondos-tab-btn" data-fondos-tab="conciliacion" aria-selected="false" style="width:auto;">
-              ⚖️ 3. Conciliación de Saldos
-            </button>
-            <button type="button" class="btn-secondary btn-sm fondos-tab-btn" data-fondos-tab="echeq" aria-selected="false" style="width:auto;">
-              📝 4. Emitir E-Cheq y Cartera
-            </button>
-          </div>
+        <div class="modules-grid" aria-label="Submódulos de Cuentas Bancarias">
+          <article class="module-card" role="button" tabindex="0" data-fondos-bank-mod="abm">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 21h18"></path>
+                <path d="M3 10h18"></path>
+                <polygon points="12 3 20 7 4 7"></polygon>
+                <line x1="6" y1="10" x2="6" y2="17"></line>
+                <line x1="10" y1="10" x2="10" y2="17"></line>
+                <line x1="14" y1="10" x2="14" y2="17"></line>
+                <line x1="18" y1="10" x2="18" y2="17"></line>
+              </svg>
+            </div>
+            <h3>ABM Cuentas y Billeteras</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-fondos-bank-mod="ctacte">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                <line x1="8" y1="7" x2="16" y2="7"></line>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+              </svg>
+            </div>
+            <h3>Cuenta Corriente Bancaria</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-fondos-bank-mod="conciliacion">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v18"></path>
+                <path d="M5 7h14"></path>
+                <path d="M3 14l2-7 2 7a3 3 0 0 1-4 0z"></path>
+                <path d="M17 14l2-7 2 7a3 3 0 0 1-4 0z"></path>
+                <path d="M8 21h8"></path>
+              </svg>
+            </div>
+            <h3>Conciliación de Saldos</h3>
+          </article>
+
+          <article class="module-card" role="button" tabindex="0" data-fondos-bank-mod="echeq">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="6" y1="10" x2="14" y2="10"></line>
+                <line x1="6" y1="14" x2="10" y2="14"></line>
+                <path d="M16 14l1.5 1.5L20 13"></path>
+              </svg>
+            </div>
+            <h3>Emitir E-Cheq y Cartera</h3>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SUBMÓDULO: CUENTAS BANCARIAS Y BILLETERAS VIRTUALES (FONDOS)
+           ================================================================ -->
+      <section id="sec-cuentas-bancarias" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-cuentas-bancarias">
+            ← Volver a Cuentas Bancarias
+          </button>
+          <span class="module-breadcrumb">
+            Caja y Bancos · Cuentas Bancarias · <strong id="fondos-bank-breadcrumb-title">ABM Cuentas y Billeteras</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <h2 id="fondos-bank-section-title" style="margin:0;">ABM Cuentas y Billeteras</h2>
         </div>
 
         <!-- KPIs Generales de Fondos Bancarios -->
