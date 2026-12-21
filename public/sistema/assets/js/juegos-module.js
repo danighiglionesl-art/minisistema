@@ -344,6 +344,167 @@
     }
   }
 
+  function isCurrentUserAdmin() {
+    var u = getActiveUser();
+    if (!u) return false;
+    var uname = String(u.username || '').trim().toLowerCase();
+    if (uname === 'danielg') return true;
+    var role = String(u.role || '').trim().toLowerCase();
+    return role === 'administrador general' || role === 'administrador';
+  }
+
+  function openCycleReportPopup(reports, opts) {
+    var list = Array.isArray(reports) ? reports.filter(Boolean) : (reports ? [reports] : []);
+    if (list.length === 0) return;
+    if (document.fullscreenElement) return;
+    var isHistoricalView = Boolean(opts && opts.historicalView);
+
+    var dlg = document.getElementById('ms-juegos-cycle-report-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ms-juegos-cycle-report-dialog';
+      dlg.className = 'erp-dialog';
+      document.body.appendChild(dlg);
+    }
+    if (dlg.open && !isHistoricalView) return;
+    dlg.style.maxWidth = '640px';
+    dlg.style.width = 'min(95vw, 640px)';
+
+    var boot = window.__ERP_TENANT_BOOT__ || {};
+    var brandLogo = boot.logoSymbolUrl || (boot.isBase ? '/sistema/assets/img/minisistema/icon-192.png' : '/sistema/assets/img/casanueva/icon-192.png');
+    var activeIdx = 0;
+
+    function renderReportContent() {
+      var rep = list[activeIdx] || list[0];
+      var detList = Array.isArray(rep.detallePremios) ? rep.detallePremios : [];
+      var rowsHtml = detList.length === 0
+        ? '<tr><td colspan="4" class="table-loading-cell">Sin premios ganadores configurados en el ciclo.</td></tr>'
+        : detList.map(function (d) {
+            return (
+              '<tr>' +
+                '<td><strong>' + esc(d.nombre) + '</strong></td>' +
+                '<td style="white-space:nowrap;">' + esc(tipoLabel(d.tipo)) + '</td>' +
+                '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">' + fmtInt(d.previstos) + '</td>' +
+                '<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;"><strong>' + fmtInt(d.otorgados) + '</strong></td>' +
+              '</tr>'
+            );
+          }).join('');
+
+      var switcherHtml = list.length > 1
+        ? '<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
+            list.map(function (r, idx) {
+              var cls = idx === activeIdx ? 'btn-primary btn-sm' : 'btn-secondary btn-sm';
+              return '<button type="button" class="' + cls + '" data-jg-rep-tab="' + idx + '" style="height:32px;padding:0 0.7rem;width:auto;">Ciclo #' + fmtInt(r.cicloNumero) + '</button>';
+            }).join('') +
+          '</div>'
+        : '';
+
+      var footerBtnsHtml = isHistoricalView
+        ? '<button type="button" class="btn-primary" id="jg-cr-ok" style="width:100%;height:40px;justify-content:center;">Cerrar</button>'
+        : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;width:100%;">' +
+            '<button type="button" class="btn-secondary" id="jg-cr-go-premios" style="width:100%;height:40px;justify-content:center;">Ir a Premios</button>' +
+            '<button type="button" class="btn-primary" id="jg-cr-ok" style="width:100%;height:40px;justify-content:center;">Entendido</button>' +
+          '</div>';
+
+      dlg.innerHTML =
+        '<div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">' +
+          '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+            '<img src="' + esc(brandLogo) + '" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:7px;">' +
+            '<h3 style="margin:0;font-size:1.02rem;">Ciclo #' + fmtInt(rep.cicloNumero) + ' Completado · Juegos y Sorteos</h3>' +
+          '</div>' +
+          '<button type="button" class="btn-close-dialog" id="jg-cr-close" aria-label="Cerrar">✕</button>' +
+        '</div>' +
+        '<div class="dialog-body" style="padding:1rem 1.15rem;max-height:70vh;overflow-y:auto;">' +
+          switcherHtml +
+          '<div class="kpi-strip" style="margin-bottom:0.85rem;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.6rem;">' +
+            '<div class="kpi-box kpi-box--gold">' +
+              '<span class="kpi-label">Nuevo Ciclo Activo</span>' +
+              '<strong class="kpi-value">Ciclo #' + fmtInt(rep.siguienteCicloNumero || (Number(rep.cicloNumero) + 1)) + '</strong>' +
+              '<span class="kpi-sub">Reiniciado automáticamente</span>' +
+            '</div>' +
+            '<div class="kpi-box">' +
+              '<span class="kpi-label">Jugadas del Ciclo</span>' +
+              '<strong class="kpi-value">' + fmtInt(rep.jugadasRealizadas) + ' / ' + fmtInt(rep.jugadasPrevistas) + '</strong>' +
+              '<span class="kpi-sub">Cierre: ' + esc(rep.juegoFinalNombre || 'Juegos') + '</span>' +
+            '</div>' +
+            '<div class="kpi-box">' +
+              '<span class="kpi-label">Premios Otorgados</span>' +
+              '<strong class="kpi-value">' + fmtInt(rep.totalPremiosOtorgados) + ' / ' + fmtInt(rep.totalPremiosPrevistos) + '</strong>' +
+              '<span class="kpi-sub">' + esc(fmtPct(rep.totalPremiosOtorgados, rep.jugadasRealizadas)) + ' de las jugadas</span>' +
+            '</div>' +
+            '<div class="kpi-box">' +
+              '<span class="kpi-label">Siga Participando</span>' +
+              '<strong class="kpi-value">' + fmtInt(rep.totalSigaParticipando) + '</strong>' +
+              '<span class="kpi-sub">' + esc(fmtPct(rep.totalSigaParticipando, rep.jugadasRealizadas)) + ' de las jugadas</span>' +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.75rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">' +
+            '<span>Inicio: <strong>' + esc(fmtDateShort(rep.iniciadoAt)) + '</strong></span>' +
+            '<span>Cierre: <strong>' + esc(fmtDateShort(rep.finalizadoAt)) + '</strong></span>' +
+          '</div>' +
+          '<div class="table-wrapper" style="max-height:260px;overflow-y:auto;">' +
+            '<table class="catalog-table">' +
+              '<thead><tr>' +
+                '<th>Premio</th>' +
+                '<th>Tipo</th>' +
+                '<th style="text-align:right;">Previstos</th>' +
+                '<th style="text-align:right;">Otorgados</th>' +
+              '</tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+        '<div class="dialog-footer" style="padding:0.85rem 1.15rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:center;">' +
+          footerBtnsHtml +
+        '</div>';
+
+      dlg.querySelectorAll('[data-jg-rep-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeIdx = parseInt(btn.getAttribute('data-jg-rep-tab') || '0', 10) || 0;
+          renderReportContent();
+        });
+      });
+
+      var ackAndClose = async function (openPremiosAfter) {
+        if (!isHistoricalView) {
+          var ids = list.map(function (r) { return r && r.id; }).filter(Boolean);
+          try {
+            var ackRes = await apiJuegos('POST', { action: 'ack_cycle_reports', reportIds: ids });
+            if (ackRes && ackRes.ok && ackRes.db) {
+              JSTATE.db = ackRes.db;
+              JSTATE.summary = ackRes.summary || JSTATE.summary;
+            }
+          } catch (_e) {}
+        }
+        try { if (dlg.open) dlg.close(); } catch (_e2) {}
+        if (openPremiosAfter) {
+          openJuegosSubmodule('premios');
+        }
+      };
+
+      var closeX = dlg.querySelector('#jg-cr-close');
+      var okBtn = dlg.querySelector('#jg-cr-ok');
+      var goBtn = dlg.querySelector('#jg-cr-go-premios');
+      if (closeX) closeX.addEventListener('click', function () { ackAndClose(false); });
+      if (okBtn) okBtn.addEventListener('click', function () { ackAndClose(false); });
+      if (goBtn) goBtn.addEventListener('click', function () { ackAndClose(true); });
+    }
+
+    renderReportContent();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  async function checkJuegosCycleReportsForAdmin() {
+    if (!isCurrentUserAdmin()) return;
+    if (document.fullscreenElement) return;
+    try {
+      var res = await apiJuegos('GET', null, 'action=pending_cycle_reports');
+      if (res && res.ok && Array.isArray(res.reports) && res.reports.length > 0) {
+        openCycleReportPopup(res.reports, { historicalView: false });
+      }
+    } catch (_e) {}
+  }
+
   async function refreshAdminState() {
     JSTATE.loading = true;
     renderWorkspace();
@@ -357,6 +518,14 @@
     JSTATE.db = res.db;
     JSTATE.summary = res.summary;
     renderWorkspace();
+    if (
+      JSTATE.sub !== 'jugar' &&
+      isCurrentUserAdmin() &&
+      Array.isArray(res.pendingCycleReports) &&
+      res.pendingCycleReports.length > 0
+    ) {
+      openCycleReportPopup(res.pendingCycleReports, { historicalView: false });
+    }
   }
 
   function openJuegosSubmodule(subKey, opts) {
@@ -938,10 +1107,14 @@
       return '<option value="' + val + '"' + (isPreset && stats.jugadasPorCiclo === val ? ' selected' : '') + '>' + fmtInt(val) + ' jugadas</option>';
     }).join('') + '<option value="custom"' + (!isPreset ? ' selected' : '') + '>Personalizado</option>';
 
+    var hasCycleReports = Array.isArray(db.ciclosInformes) && db.ciclosInformes.length > 0;
     return (
       '<div class="section-header-card">' +
         '<div><h2>Premios</h2></div>' +
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">' +
+          (hasCycleReports && isCurrentUserAdmin()
+            ? '<button type="button" id="btn-jg-last-cycle-report" class="btn-secondary" style="width:auto;">Informes de Ciclos (' + db.ciclosInformes.length + ')</button>'
+            : '') +
           '<button type="button" id="btn-jg-reset-pool" class="btn-secondary" style="width:auto;">Reiniciar Ciclo</button>' +
           '<button type="button" id="btn-jg-new-premio" class="btn-primary" style="width:auto;">+ Nuevo Premio</button>' +
         '</div>' +
@@ -2088,6 +2261,15 @@
           renderWorkspace();
         });
       }
+      var lastRepBtn = body.querySelector('#btn-jg-last-cycle-report');
+      if (lastRepBtn) {
+        lastRepBtn.addEventListener('click', function () {
+          var reps = Array.isArray(JSTATE.db && JSTATE.db.ciclosInformes) ? JSTATE.db.ciclosInformes : [];
+          if (reps.length > 0) {
+            openCycleReportPopup(reps.slice(0, 10), { historicalView: true });
+          }
+        });
+      }
       var newBtn = body.querySelector('#btn-jg-new-premio');
       if (newBtn) newBtn.addEventListener('click', function () { openPremioModal(null); });
       var rstBtn = body.querySelector('#btn-jg-reset-pool');
@@ -2293,6 +2475,7 @@
 
   window.openJuegosSubmodule = openJuegosSubmodule;
   window.refreshJuegosAdminState = refreshAdminState;
+  window.checkJuegosCycleReportsForAdmin = checkJuegosCycleReportsForAdmin;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindJuegosMenuCards);

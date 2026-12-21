@@ -36266,6 +36266,15 @@ function initApp() {
         window.initOrRefreshOfertasModule();
       }
     }, 1800);
+    setTimeout(() => {
+      if (!STATE.currentUser) return;
+      if (
+        isErpAdminUser(STATE.currentUser) &&
+        typeof window.checkJuegosCycleReportsForAdmin === 'function'
+      ) {
+        window.checkJuegosCycleReportsForAdmin();
+      }
+    }, 2400);
     startOpenCajaWebOrderWatcher();
 
     const savedNav = !options.isFreshLogin ? getPersistedNavState() : null;
@@ -84896,6 +84905,7 @@ function initApp() {
     currentPage: 1,
     editingOrderId: '',
     editingOrderNumero: '',
+    hasUnconfirmedChanges: false,
     orderItems: [],
     historyItems: [],
     historyPage: 1,
@@ -85036,7 +85046,7 @@ function initApp() {
     if (!sel) return;
     const allProvs = getCombinedProveedoresList();
     const statsMap = computeSupplierStatsMap();
-    const currentId = Number(ppState.selectedProvId || sel.value || 0);
+    const currentId = Number(ppState.selectedProvId) || 0;
 
     sel.textContent = '';
     const optZero = document.createElement('option');
@@ -85110,6 +85120,7 @@ function initApp() {
     } else {
       ppState.orderItems.push(buildOrderItemFromArticle(art, qty, provId));
     }
+    ppState.hasUnconfirmedChanges = true;
     if (!skipRefresh) {
       renderPpOrderTable();
       applyPpSupplierFilters(ppState.currentPage);
@@ -85607,6 +85618,7 @@ function initApp() {
         const liveVal = Number(inpQty.value);
         if (Number.isFinite(liveVal) && liveVal > 0) {
           item.cantidad = ordAllowFrac ? round2(liveVal) : Math.max(1, Math.round(liveVal));
+          ppState.hasUnconfirmedChanges = true;
           updateRowSubCost();
           updatePpKpis();
         }
@@ -85617,6 +85629,7 @@ function initApp() {
           ? round2(Math.max(0.01, Number(inpQty.value) || 1))
           : Math.max(1, Math.round(Number(inpQty.value) || 1));
         item.cantidad = v;
+        ppState.hasUnconfirmedChanges = true;
         inpQty.value = String(v);
         updateRowSubCost();
         renderPpSupplierTable();
@@ -85633,6 +85646,7 @@ function initApp() {
       inpNota.value = item.nota || '';
       inpNota.addEventListener('input', () => {
         item.nota = inpNota.value;
+        ppState.hasUnconfirmedChanges = true;
       });
       inpNota.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter') {
@@ -85656,6 +85670,7 @@ function initApp() {
       btnDel.title = 'Quitar producto del pedido';
       btnDel.addEventListener('click', () => {
         ppState.orderItems.splice(idx, 1);
+        ppState.hasUnconfirmedChanges = ppState.orderItems.length > 0;
         renderPpOrderTable();
         applyPpSupplierFilters(ppState.currentPage);
       });
@@ -86386,6 +86401,7 @@ function initApp() {
             effectiveOrder = saveJson.pedido;
             ppState.editingOrderId = saveJson.pedido.id;
             ppState.editingOrderNumero = saveJson.pedido.numero;
+            ppState.hasUnconfirmedChanges = false;
             if (Array.isArray(saveJson.items)) {
               ppState.historyItems = saveJson.items;
             }
@@ -86630,6 +86646,7 @@ function initApp() {
       btnOpen.addEventListener('click', () => {
         ppState.editingOrderId = ord.id;
         ppState.editingOrderNumero = ord.numero || '';
+        ppState.hasUnconfirmedChanges = false;
         ppState.selectedProvId = Number(ord.proveedorId) || 0;
         populatePpProveedoresSelect();
         populatePpRubrosFilter();
@@ -86852,6 +86869,7 @@ function initApp() {
   function resetPpOrderEditorState() {
     ppState.editingOrderId = '';
     ppState.editingOrderNumero = '';
+    ppState.hasUnconfirmedChanges = false;
     ppState.orderItems = [];
     const inpObs = document.getElementById('pp-order-obs');
     if (inpObs) inpObs.value = '';
@@ -87307,6 +87325,7 @@ function initApp() {
           proveedorOrigenNom: 'ÍTEM LIBRE',
           nota: ''
         });
+        ppState.hasUnconfirmedChanges = true;
         renderPpOrderTable();
         updatePpKpis();
         showPpFeedback(`✅ Ítem libre agregado al pedido: ${desc.trim().toUpperCase()}`);
@@ -87342,6 +87361,7 @@ function initApp() {
           if (json && json.ok && json.pedido) {
             ppState.editingOrderId = json.pedido.id;
             ppState.editingOrderNumero = json.pedido.numero;
+            ppState.hasUnconfirmedChanges = false;
             if (Array.isArray(json.items)) {
               ppState.historyItems = json.items;
             }
@@ -87376,12 +87396,39 @@ function initApp() {
         exportSupplierOrderCsv(buildCurrentOrderPayload());
       });
 
+      document.getElementById('pp-order-obs')?.addEventListener('input', () => {
+        if (ppState.orderItems.length > 0) ppState.hasUnconfirmedChanges = true;
+      });
+
       document.getElementById('pp-history-filter-q')?.addEventListener('input', () => renderPpHistoryTable(1));
       document.getElementById('pp-history-filter-estado')?.addEventListener('change', () => renderPpHistoryTable(1));
     }
 
     if (options && options.bindOnly) {
       return;
+    }
+
+    // Al volver a entrar al módulo, arrancar limpio salvo que haya un pedido sin confirmar/guardar en curso
+    const hasUnconfirmedOrder =
+      ppState.orderItems.length > 0 && (!ppState.editingOrderId || ppState.hasUnconfirmedChanges);
+    if (!hasUnconfirmedOrder) {
+      ppState.selectedProvId = 0;
+      ppState.currentPage = 1;
+      resetPpOrderEditorState();
+      const inpProvSearch = document.getElementById('pp-proveedor-search');
+      if (inpProvSearch) inpProvSearch.value = '';
+      const inpWa = document.getElementById('pp-proveedor-whatsapp');
+      if (inpWa) inpWa.value = '';
+      const selStock = document.getElementById('pp-stock-mode');
+      if (selStock) selStock.value = 'todos';
+      const selRubro = document.getElementById('pp-filter-rubro');
+      if (selRubro) selRubro.value = '';
+      const inpFilterQ = document.getElementById('pp-filter-q');
+      if (inpFilterQ) inpFilterQ.value = '';
+      const inpExtra = document.getElementById('pp-extra-search-input');
+      if (inpExtra) inpExtra.value = '';
+      const selProv = document.getElementById('pp-proveedor-select');
+      if (selProv) selProv.value = '0';
     }
 
     if ((!Array.isArray(STATE.clientes) || STATE.clientes.length === 0) && typeof loadClientesDatabase === 'function') {

@@ -94,11 +94,39 @@ export interface PremioEmitidoRecord {
   comprobanteNumero: string | null;
 }
 
+export interface CicloCompletadoPremioItem {
+  premioId: string;
+  nombre: string;
+  tipo: PremioTipo;
+  valor: number;
+  previstos: number;
+  otorgados: number;
+}
+
+export interface CicloCompletadoInforme {
+  id: string;
+  cicloNumero: number;
+  siguienteCicloNumero: number;
+  iniciadoAt: string;
+  finalizadoAt: string;
+  juegoFinalNombre: string;
+  jugadasPrevistas: number;
+  jugadasRealizadas: number;
+  totalPremiosPrevistos: number;
+  totalPremiosOtorgados: number;
+  totalSigaParticipando: number;
+  detallePremios: CicloCompletadoPremioItem[];
+  leidoPorAdmin: boolean;
+  leidoAt: string | null;
+  leidoPor: string | null;
+}
+
 export interface PremiosPoolRecord {
   jugadasPorCiclo: number;
   cicloNumero: number;
   jugadasEnCiclo: number;
   totalParticipantes: number;
+  cicloIniciadoAt?: string;
   premios: SlotPremioConfig[];
 }
 
@@ -114,6 +142,7 @@ export interface JuegosSorteosDb {
   premiosPool: PremiosPoolRecord;
   juegos: Record<JuegoKey, JuegoConfigRecord>;
   codigos: PremioEmitidoRecord[];
+  ciclosInformes: CicloCompletadoInforme[];
   jugadasDiarias: Record<string, number>;
   trucoUsedHands?: string[];
 }
@@ -929,6 +958,7 @@ function buildDefaultDb(): JuegosSorteosDb {
     cicloNumero: 1,
     jugadasEnCiclo: 0,
     totalParticipantes: 0,
+    cicloIniciadoAt: new Date().toISOString(),
     premios: defaultPremios,
   };
   const db: JuegosSorteosDb = {
@@ -993,6 +1023,7 @@ function buildDefaultDb(): JuegosSorteosDb {
       },
     },
     codigos: [],
+    ciclosInformes: [],
     jugadasDiarias: {},
   };
   return db;
@@ -1150,10 +1181,137 @@ function syncPremiosPoolState(pool: PremiosPoolRecord): void {
   if (pool.jugadasEnCiclo >= pool.jugadasPorCiclo) {
     pool.cicloNumero = cleanInt(pool.cicloNumero, 1) + 1;
     pool.jugadasEnCiclo = 0;
+    pool.cicloIniciadoAt = new Date().toISOString();
     for (const p of pool.premios) {
       p.otorgadosCiclo = 0;
     }
   }
+}
+
+function isSessionAdministrator(
+  session: { username?: string; role?: string } | null | undefined
+): boolean {
+  if (!session) return false;
+  const u = String(session.username || "").trim().toLowerCase();
+  if (u === "danielg") return true;
+  const r = String(session.role || "").trim().toLowerCase();
+  return r === "administrador general" || r === "administrador";
+}
+
+function completeCycleAndRecordReport(
+  db: JuegosSorteosDb,
+  juegoFinalNombre = "Juegos y Sorteos"
+): CicloCompletadoInforme | null {
+  const pool = db.premiosPool;
+  if (!pool || pool.jugadasEnCiclo < pool.jugadasPorCiclo) {
+    return null;
+  }
+
+  const nowIso = new Date().toISOString();
+  const cicloCerrado = cleanInt(pool.cicloNumero || 1, 1, 9999999);
+  const jugadasPrevistas = cleanInt(pool.jugadasPorCiclo || DEFAULT_JUGADAS_POR_CICLO, 10, 1000000);
+  const jugadasRealizadas = cleanInt(pool.jugadasEnCiclo || jugadasPrevistas, 0, 10000000);
+
+  const detallePremios: CicloCompletadoPremioItem[] = [];
+  let totalPremiosPrevistos = 0;
+  let totalPremiosOtorgados = 0;
+  let sigaOtorgados = 0;
+
+  for (const p of pool.premios || []) {
+    if (!p) continue;
+    if (p.tipo === "siga_participando") {
+      sigaOtorgados += cleanInt(p.otorgadosCiclo, 0, 10000000);
+      continue;
+    }
+    const previstos = p.activo ? cleanInt(p.cantidadPorCiclo, 0, jugadasPrevistas) : 0;
+    const otorgados = cleanInt(p.otorgadosCiclo, 0, 10000000);
+    if (!p.activo && otorgados === 0) continue;
+    totalPremiosPrevistos += previstos;
+    totalPremiosOtorgados += otorgados;
+    detallePremios.push({
+      premioId: String(p.id || ""),
+      nombre: String(p.nombre || "Premio").trim().slice(0, 120),
+      tipo: p.tipo,
+      valor: p.valor || 0,
+      previstos,
+      otorgados,
+    });
+  }
+
+  const totalSigaParticipando =
+    sigaOtorgados > 0
+      ? sigaOtorgados
+      : Math.max(0, jugadasRealizadas - totalPremiosOtorgados);
+
+  const report: CicloCompletadoInforme = {
+    id: `ciclo_${cicloCerrado}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    cicloNumero: cicloCerrado,
+    siguienteCicloNumero: cicloCerrado + 1,
+    iniciadoAt: String(pool.cicloIniciadoAt || db.updatedAt || nowIso),
+    finalizadoAt: nowIso,
+    juegoFinalNombre: String(juegoFinalNombre || "Juegos y Sorteos").trim().slice(0, 80),
+    jugadasPrevistas,
+    jugadasRealizadas,
+    totalPremiosPrevistos,
+    totalPremiosOtorgados,
+    totalSigaParticipando,
+    detallePremios,
+    leidoPorAdmin: false,
+    leidoAt: null,
+    leidoPor: null,
+  };
+
+  if (!Array.isArray(db.ciclosInformes)) db.ciclosInformes = [];
+  db.ciclosInformes.unshift(report);
+  if (db.ciclosInformes.length > 50) {
+    db.ciclosInformes = db.ciclosInformes.slice(0, 50);
+  }
+
+  syncPremiosPoolState(pool);
+  pool.cicloIniciadoAt = nowIso;
+  return report;
+}
+
+function normalizeCiclosInformes(rawList: unknown): CicloCompletadoInforme[] {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((r: unknown) => r && typeof r === "object")
+    .slice(0, 50)
+    .map((r: AnyObj, idx: number) => {
+      const cicloNumero = cleanInt(r.cicloNumero || 1, 1, 9999999);
+      const detallePremios: CicloCompletadoPremioItem[] = Array.isArray(r.detallePremios)
+        ? r.detallePremios
+            .filter((d: unknown) => d && typeof d === "object")
+            .map((d: AnyObj) => {
+              const tRaw = String(d.tipo || "descuento_pct").trim() as PremioTipo;
+              return {
+                premioId: String(d.premioId || ""),
+                nombre: String(d.nombre || "Premio").trim().slice(0, 120),
+                tipo: VALID_PREMIO_TIPOS.includes(tRaw) ? tRaw : "descuento_pct",
+                valor: round2(d.valor),
+                previstos: cleanInt(d.previstos, 0, 10000000),
+                otorgados: cleanInt(d.otorgados, 0, 10000000),
+              };
+            })
+        : [];
+      return {
+        id: String(r.id || `ciclo_${cicloNumero}_${idx}`),
+        cicloNumero,
+        siguienteCicloNumero: cleanInt(r.siguienteCicloNumero || cicloNumero + 1, 1, 9999999),
+        iniciadoAt: String(r.iniciadoAt || ""),
+        finalizadoAt: String(r.finalizadoAt || ""),
+        juegoFinalNombre: String(r.juegoFinalNombre || "Juegos y Sorteos").trim().slice(0, 80),
+        jugadasPrevistas: cleanInt(r.jugadasPrevistas, 0, 10000000),
+        jugadasRealizadas: cleanInt(r.jugadasRealizadas, 0, 10000000),
+        totalPremiosPrevistos: cleanInt(r.totalPremiosPrevistos, 0, 10000000),
+        totalPremiosOtorgados: cleanInt(r.totalPremiosOtorgados, 0, 10000000),
+        totalSigaParticipando: cleanInt(r.totalSigaParticipando, 0, 10000000),
+        detallePremios,
+        leidoPorAdmin: Boolean(r.leidoPorAdmin),
+        leidoAt: r.leidoAt ? String(r.leidoAt) : null,
+        leidoPor: r.leidoPor ? String(r.leidoPor) : null,
+      };
+    });
 }
 
 function mirrorPoolToGames(db: JuegosSorteosDb): void {
@@ -1305,6 +1463,7 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     cicloNumero: poolCicloNumero,
     jugadasEnCiclo: poolJugadasEnCiclo,
     totalParticipantes: poolTotalParticipantes,
+    cicloIniciadoAt: String(rawPool?.cicloIniciadoAt || raw.updatedAt || def.updatedAt),
     premios:
       rawPoolPremios.length > 0
         ? rawPoolPremios
@@ -1386,6 +1545,7 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     premiosPool,
     juegos,
     codigos,
+    ciclosInformes: normalizeCiclosInformes(raw.ciclosInformes),
     jugadasDiarias,
     trucoUsedHands: Array.isArray(raw.trucoUsedHands)
       ? raw.trucoUsedHands.map((x: unknown) => String(x || "")).filter(Boolean).slice(0, 400)
@@ -1975,6 +2135,20 @@ export async function handleErpJuegos(
       );
     }
 
+    if (action === "pending_cycle_reports") {
+      if (!moduleEnabled || !isSessionAdministrator(session)) {
+        return NextResponse.json(
+          { ok: true, isAdmin: isSessionAdministrator(session), reports: [] },
+          { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+        );
+      }
+      const unread = (db.ciclosInformes || []).filter((r) => !r.leidoPorAdmin);
+      return NextResponse.json(
+        { ok: true, isAdmin: true, reports: unread },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+
     // Default: admin_state
     const canAdmin = await canSessionAccessTenantModuleAsync(session, tenant, [
       "juegos_sorteos",
@@ -2031,11 +2205,16 @@ export async function handleErpJuegos(
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
     }
 
+    const pendingCycleReports = isSessionAdministrator(session)
+      ? (db.ciclosInformes || []).filter((r) => !r.leidoPorAdmin)
+      : [];
+
     return NextResponse.json(
       {
         ok: true,
         db,
         summary: buildSummary(db),
+        pendingCycleReports,
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
@@ -2331,11 +2510,11 @@ export async function handleErpJuegos(
         reels = pickNonWinningReels(publicPool);
       }
 
-      // Al completarse el ciclo compartido (ej. 1000/1000), reiniciar automáticamente para el siguiente ciclo
+      // Al completarse el ciclo compartido (ej. 1000/1000), guardar informe para el administrador y reiniciar automáticamente
       const cycleCompleted = sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo;
-      if (cycleCompleted) {
-        syncPremiosPoolState(sharedPool);
-      }
+      const completedCycleReport = cycleCompleted
+        ? completeCycleAndRecordReport(db, activeGame.nombre)
+        : null;
 
       mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
@@ -2350,6 +2529,7 @@ export async function handleErpJuegos(
         jugadasEnCiclo: sharedPool.jugadasEnCiclo,
         jugadasPorCiclo: sharedPool.jugadasPorCiclo,
         cycleCompleted,
+        completedCycleReport,
         reels,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
@@ -2714,9 +2894,10 @@ export async function handleErpJuegos(
         }
       }
 
-      if (sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo) {
-        syncPremiosPoolState(sharedPool);
-      }
+      const trucoCycleCompleted = sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo;
+      const trucoCompletedCycleReport = trucoCycleCompleted
+        ? completeCycleAndRecordReport(db, trucoGame.nombre || "Truco")
+        : null;
 
       mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
@@ -2727,6 +2908,8 @@ export async function handleErpJuegos(
         esDemo: false,
         won: Boolean(playerWon && winner),
         turno: turn,
+        cycleCompleted: trucoCycleCompleted,
+        completedCycleReport: trucoCompletedCycleReport,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
         puntosAcreditados: trucoPuntosAcreditados,
@@ -2927,7 +3110,11 @@ export async function handleErpJuegos(
           );
         }
         pool.jugadasPorCiclo = nextCycle;
-        syncPremiosPoolState(pool);
+        if (pool.jugadasEnCiclo >= pool.jugadasPorCiclo) {
+          completeCycleAndRecordReport(db, "Ajuste de Ciclo");
+        } else {
+          syncPremiosPoolState(pool);
+        }
       }
       if (
         rawTargetKey === "ruleta" &&
@@ -3166,11 +3353,45 @@ export async function handleErpJuegos(
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
     }
 
+    if (action === "ack_cycle_reports") {
+      if (!isSessionAdministrator(session)) {
+        return NextResponse.json(
+          { ok: false, message: "Solo el Administrador puede confirmar informes de ciclo." },
+          { status: 403 }
+        );
+      }
+      const reqIds = Array.isArray(body.reportIds)
+        ? new Set(body.reportIds.map((x: unknown) => String(x || "").trim()).filter(Boolean))
+        : null;
+      const nowIso = new Date().toISOString();
+      let changed = false;
+      for (const rep of db.ciclosInformes || []) {
+        if (!rep || rep.leidoPorAdmin) continue;
+        if (!reqIds || reqIds.size === 0 || reqIds.has(rep.id)) {
+          rep.leidoPorAdmin = true;
+          rep.leidoAt = nowIso;
+          rep.leidoPor = actor;
+          changed = true;
+        }
+      }
+      if (changed) {
+        db.updatedAt = nowIso;
+        await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      }
+      return NextResponse.json({
+        ok: true,
+        db,
+        summary: buildSummary(db),
+        pendingCycleReports: (db.ciclosInformes || []).filter((r) => !r.leidoPorAdmin),
+      });
+    }
+
     if (action === "reset_counters") {
       const pool = db.premiosPool;
       pool.cicloNumero = 1;
       pool.jugadasEnCiclo = 0;
       pool.totalParticipantes = 0;
+      pool.cicloIniciadoAt = new Date().toISOString();
       pool.premios.forEach((p) => {
         p.otorgados = 0;
         p.otorgadosCiclo = 0;
