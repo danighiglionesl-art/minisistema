@@ -1825,29 +1825,6 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     'crm:gestion',
     'crm:eliminar'
   ]);
-  if (tenantSet.has('fondos:orden_pago') || tenantSet.has('fondos')) {
-    tenantSet.add('fondos:devengar_gastos');
-    tenantSet.add('fondos:resumen_gastos');
-    tenantSet.add('fondos:listado_retiros');
-  }
-  if (tenantSet.has('articulos') || tenantSet.has('articulos:config_precios') || tenantSet.has('articulos:listado')) {
-    tenantSet.add('articulos:precios_agrupados');
-  }
-  if (tenantSet.has('carrito')) {
-    tenantSet.add('carrito:gestion_compras');
-    tenantSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
-      tenantSet.add('carrito:mercadolibre');
-    }
-  }
-  if (tenantSet.has('juegos_sorteos')) {
-    tenantSet.add('juegos_sorteos:jugar');
-    tenantSet.add('juegos_sorteos:codigos');
-    tenantSet.add('juegos_sorteos:premios');
-    tenantSet.add('juegos_sorteos:slots');
-    tenantSet.add('juegos_sorteos:truco');
-    tenantSet.add('juegos_sorteos:ruleta');
-  }
 
   if (!isBaseTenant) {
     if (tenantMods.length === 0) return false;
@@ -1898,51 +1875,7 @@ function applyUserAllowedModules(user) {
     'crm:gestion',
     'crm:eliminar'
   ]);
-  if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
-    tenantModSet.add('fondos:devengar_gastos');
-    tenantModSet.add('fondos:resumen_gastos');
-    tenantModSet.add('fondos:listado_retiros');
-  }
-  if (tenantModSet.has('articulos') || tenantModSet.has('articulos:config_precios') || tenantModSet.has('articulos:listado')) {
-    tenantModSet.add('articulos:precios_agrupados');
-  }
-  if (tenantModSet.has('carrito')) {
-    tenantModSet.add('carrito:gestion_compras');
-    tenantModSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
-      tenantModSet.add('carrito:mercadolibre');
-    }
-  }
-  if (tenantModSet.has('juegos_sorteos')) {
-    tenantModSet.add('juegos_sorteos:jugar');
-    tenantModSet.add('juegos_sorteos:codigos');
-    tenantModSet.add('juegos_sorteos:premios');
-    tenantModSet.add('juegos_sorteos:slots');
-    tenantModSet.add('juegos_sorteos:truco');
-    tenantModSet.add('juegos_sorteos:ruleta');
-  }
-  if (tenantModSet.has('estadisticas') || tenantModSet.has('estadisticas:ganancia_neta')) {
-    tenantModSet.add('estadisticas:estado_resultados');
-  }
   const allowed = new Set(getUserAllowedModules(uKey));
-  if (allowed.has('fondos:orden_pago') || allowed.has('fondos:caja')) {
-    allowed.add('fondos:devengar_gastos');
-    allowed.add('fondos:resumen_gastos');
-    allowed.add('fondos:listado_retiros');
-  }
-  if (allowed.has('articulos:config_precios') || allowed.has('articulos:listado')) {
-    allowed.add('articulos:precios_agrupados');
-  }
-  if (allowed.has('carrito')) {
-    allowed.add('carrito:gestion_compras');
-    allowed.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
-      allowed.add('carrito:mercadolibre');
-    }
-  }
-  if (allowed.has('juegos_sorteos:slots') || allowed.has('juegos_sorteos:truco') || allowed.has('juegos_sorteos:ruleta')) {
-    allowed.add('juegos_sorteos:premios');
-  }
   document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
@@ -2047,32 +1980,6 @@ function isSectionAllowedForCurrentUser(sectionId) {
     'crm:gestion',
     'crm:eliminar'
   ]);
-  if (tenantModSet.has('fondos:orden_pago') || tenantModSet.has('fondos')) {
-    tenantModSet.add('fondos:devengar_gastos');
-    tenantModSet.add('fondos:resumen_gastos');
-    tenantModSet.add('fondos:listado_retiros');
-  }
-  if (tenantModSet.has('articulos') || tenantModSet.has('articulos:config_precios') || tenantModSet.has('articulos:listado')) {
-    tenantModSet.add('articulos:precios_agrupados');
-  }
-  if (tenantModSet.has('carrito')) {
-    tenantModSet.add('carrito:gestion_compras');
-    tenantModSet.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
-      tenantModSet.add('carrito:mercadolibre');
-    }
-  }
-  if (tenantModSet.has('juegos_sorteos')) {
-    tenantModSet.add('juegos_sorteos:jugar');
-    tenantModSet.add('juegos_sorteos:codigos');
-    tenantModSet.add('juegos_sorteos:premios');
-    tenantModSet.add('juegos_sorteos:slots');
-    tenantModSet.add('juegos_sorteos:truco');
-    tenantModSet.add('juegos_sorteos:ruleta');
-  }
-  if (tenantModSet.has('estadisticas') || tenantModSet.has('estadisticas:ganancia_neta')) {
-    tenantModSet.add('estadisticas:estado_resultados');
-  }
 
   if (hasTenantRestriction) {
     for (const mod of ALL_SYSTEM_MODULES) {
@@ -2096,21 +2003,6 @@ function isSectionAllowedForCurrentUser(sectionId) {
   // 2) Restricción por permisos individuales del usuario
   if (!uKey || uKey === PRIMARY_ADMIN_USER) return true;
   const allowed = new Set(getUserAllowedModules(uKey));
-  if (allowed.has('fondos:orden_pago') || allowed.has('fondos:caja')) {
-    allowed.add('fondos:devengar_gastos');
-    allowed.add('fondos:resumen_gastos');
-    allowed.add('fondos:listado_retiros');
-  }
-  if (allowed.has('articulos:config_precios') || allowed.has('articulos:listado')) {
-    allowed.add('articulos:precios_agrupados');
-  }
-  if (allowed.has('carrito')) {
-    allowed.add('carrito:gestion_compras');
-    allowed.add('carrito:parametros_envios');
-    if (String(ACTIVE_BRAND?.slug || ACTIVE_BRAND?.tenantSlug || window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase() === 'casanueva') {
-      allowed.add('carrito:mercadolibre');
-    }
-  }
   for (const mod of ALL_SYSTEM_MODULES) {
     if (Array.isArray(mod.submodules)) {
       for (const sub of mod.submodules) {
@@ -20294,7 +20186,7 @@ function initApp() {
             delete it.prevDescPctBeforePremio;
           }
         });
-      } else if (prev.tipo === 'premio_catalogo') {
+      } else if (prev.tipo === 'premio_catalogo' || prev.tipo === 'producto_venta') {
         STATE.factItems = STATE.factItems.filter((it) => it.premioCodigo !== prev.codigo);
       }
       const obsEl = document.getElementById('fact-observacion-txt');
@@ -20385,7 +20277,7 @@ function initApp() {
           dtoPjeEl.value = '0.00';
         }
         renderFactItemsAndTotals();
-      } else if (rec.tipo === 'premio_catalogo') {
+      } else if (rec.tipo === 'premio_catalogo' || rec.tipo === 'producto_venta') {
         const matchedArt =
           (rec.articuloId
             ? STATE.articulos.find((a) => Number(a.id) === Number(rec.articuloId))
@@ -20409,6 +20301,8 @@ function initApp() {
           premioCodigo: rec.codigo
         });
         renderFactItemsAndTotals();
+      } else if (rec.tipo === 'puntos_club') {
+        renderFactItemsAndTotals();
       }
 
       const obsEl = document.getElementById('fact-observacion-txt');
@@ -20424,7 +20318,9 @@ function initApp() {
       const feedbackTxt =
         rec.tipo === 'descuento_pct'
           ? `Premio ${rec.codigo} (${Number(rec.valor) || 0}% de descuento en todos los artículos excepto Cigarrillos) aplicado.`
-          : `Premio ${rec.codigo} (${rec.articuloNombre || rec.premioNombre} a costo $ 0,00) cargado en el comprobante.`;
+          : rec.tipo === 'puntos_club'
+            ? `Premio ${rec.codigo} (+${Math.round(Number(rec.valor) || 0).toLocaleString('es-AR')} Puntos Club Fidel) listo para acreditar al emitir el comprobante.`
+            : `Premio ${rec.codigo} (${rec.articuloNombre || rec.premioNombre} a costo $ 0,00) cargado en el comprobante.`;
       showFactPremioFeedback(feedbackTxt, false);
       focusFirstCodeInput();
     } catch (_err) {
@@ -86898,13 +86794,15 @@ function initApp() {
     matches.forEach((art, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'fact-sug-item' + (idx === ppState.extraSugIndex ? ' is-highlighted' : '');
+      const isHighlighted = idx === ppState.extraSugIndex;
+      btn.className = 'fact-sug-item' + (isHighlighted ? ' is-highlighted' : '');
       btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', isHighlighted ? 'true' : 'false');
       const isSameProv = provId > 0 && isArtAssignedToSupplier(art, provId);
       const provLabel = isSameProv ? '✓ Del proveedor elegido' : `Prov: ${getArtPrimarySupplierName(art)}`;
       const sm = getArticleStockMinimo(art);
       const stockNum = Number(art.sf ?? 0);
-      const stockClass = stockNum <= 0 ? 'fact-stock-dot--zero' : (stockNum < sm ? 'fact-stock-dot--low' : 'fact-stock-dot--ok');
+      const stockPillClass = (stockNum <= 0 || stockNum < sm) ? 'pp-low-stock-pill' : 'pp-ok-stock-pill';
       const costVal = Number(art.cfn || art.cn || 0);
 
       const mainDiv = document.createElement('div');
@@ -86915,19 +86813,23 @@ function initApp() {
           <strong>${escapeHtmlPp(art.n)}</strong>
         </div>
         <div style="font-size:0.76rem; color:var(--silver-muted);">
-          ${escapeHtmlPp(provLabel)} · Mín: ${sm}
+          ${escapeHtmlPp(provLabel)} · Mín: ${sm.toLocaleString('es-AR')}
         </div>
       `;
 
-      const metaDiv = document.createElement('div');
-      metaDiv.className = 'fact-sug-meta';
-      metaDiv.innerHTML = `
-        <span style="font-weight:800; font-size:0.88rem; color:var(--gold-dark);">$ ${formatArs(costVal)}</span>
-        <span class="fact-stock-dot ${stockClass}">Stock: ${stockNum}</span>
+      const rightDiv = document.createElement('div');
+      rightDiv.style.display = 'flex';
+      rightDiv.style.alignItems = 'center';
+      rightDiv.style.gap = '0.75rem';
+      rightDiv.style.flexShrink = '0';
+      rightDiv.style.whiteSpace = 'nowrap';
+      rightDiv.innerHTML = `
+        <span class="${stockPillClass}">Stock: ${stockNum.toLocaleString('es-AR')}</span>
+        <span class="price-final-val">$ ${formatArs(costVal)}</span>
       `;
 
       btn.appendChild(mainDiv);
-      btn.appendChild(metaDiv);
+      btn.appendChild(rightDiv);
 
       btn.addEventListener('mousedown', (e) => {
         e.preventDefault();
@@ -87311,7 +87213,11 @@ function initApp() {
           if (items.length > 0) {
             ppState.extraSugIndex = (ppState.extraSugIndex + 1) % items.length;
             ppState.selectedExtraArt = ppState.extraSugMatches[ppState.extraSugIndex] || null;
-            items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ppState.extraSugIndex));
+            items.forEach((el, i) => {
+              const active = i === ppState.extraSugIndex;
+              el.classList.toggle('is-highlighted', active);
+              el.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
             items[ppState.extraSugIndex]?.scrollIntoView({ block: 'nearest' });
           }
           return;
@@ -87322,7 +87228,11 @@ function initApp() {
           if (items.length > 0) {
             ppState.extraSugIndex = (ppState.extraSugIndex - 1 + items.length) % items.length;
             ppState.selectedExtraArt = ppState.extraSugMatches[ppState.extraSugIndex] || null;
-            items.forEach((el, i) => el.classList.toggle('is-highlighted', i === ppState.extraSugIndex));
+            items.forEach((el, i) => {
+              const active = i === ppState.extraSugIndex;
+              el.classList.toggle('is-highlighted', active);
+              el.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
             items[ppState.extraSugIndex]?.scrollIntoView({ block: 'nearest' });
           }
           return;

@@ -666,6 +666,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "estadisticas:margenes",
       "estadisticas:ganancia_bruta",
       "estadisticas:ganancia_neta",
+      "estadisticas:estado_resultados",
       "estadisticas:art_generico",
     ],
     submodules: [
