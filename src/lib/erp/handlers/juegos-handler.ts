@@ -7,6 +7,7 @@ import {
   getTenantMediaFromDb,
   listCatalogDeltas,
   listPendingPosEvents,
+  patchTenantDocKeys,
   putTenantDoc,
   putTenantMediaInDb,
 } from "../supabase-server";
@@ -25,6 +26,8 @@ export type JuegoKey = "slots" | "truco" | "ruleta" | "bingo";
 export type PremioTipo =
   | "descuento_pct"
   | "premio_catalogo"
+  | "producto_venta"
+  | "puntos_club"
   | "siga_participando";
 
 export interface SlotPremioConfig {
@@ -119,8 +122,14 @@ const VALID_JUEGO_KEYS: JuegoKey[] = ["slots", "truco", "ruleta", "bingo"];
 const VALID_PREMIO_TIPOS: PremioTipo[] = [
   "descuento_pct",
   "premio_catalogo",
+  "producto_venta",
+  "puntos_club",
   "siga_participando",
 ];
+
+function isArticlePremioTipo(tipo: string | PremioTipo | undefined | null): boolean {
+  return tipo === "premio_catalogo" || tipo === "producto_venta";
+}
 const UNREGISTERED_REGISTRATION_DAYS = 7;
 
 // DNI de prueba/demostración: siempre habilitado sin límite diario, pero sus premios NO son canjeables.
@@ -129,6 +138,220 @@ const DEMO_UNLIMITED_DNI = "22523947";
 function todayArgentinaIso(): string {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
+}
+
+function getArDatePartsForJuegos(): { iso: string; fmt: string; hora: string } {
+  const d = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return {
+    iso: `${y}-${m}-${day}`,
+    fmt: `${day}/${m}/${y}`,
+    hora: `${hh}:${mm}`,
+  };
+}
+
+function addDaysToIsoJuegos(isoDate: string, days: number): { iso: string; fmt: string } {
+  const baseMs = Date.parse(`${isoDate}T12:00:00Z`);
+  const target = new Date((Number.isFinite(baseMs) ? baseMs : Date.now()) + Math.max(1, days) * 86_400_000);
+  const y = target.getUTCFullYear();
+  const m = String(target.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(target.getUTCDate()).padStart(2, "0");
+  return {
+    iso: `${y}-${m}-${day}`,
+    fmt: `${day}/${m}/${y}`,
+  };
+}
+
+async function creditClubFidelPrizePoints(
+  tenant: ErpTenantRecord,
+  rec: PremioEmitidoRecord,
+  clientHint: {
+    clienteId?: number | null;
+    clienteCodigo?: string;
+    clienteNombre?: string;
+    clienteDni?: string;
+  },
+  actor = "auto_club_fidel"
+): Promise<{
+  ok: boolean;
+  accredited: boolean;
+  alreadyAccredited?: boolean;
+  puntos: number;
+  saldoPuntos?: number;
+}> {
+  const puntos = cleanInt(rec.valor, 0, 10_000_000);
+  if (rec.tipo !== "puntos_club" || puntos <= 0 || rec.esDemo) {
+    return { ok: false, accredited: false, puntos: 0 };
+  }
+  const fallbackCliDb = {
+    clientes: [] as AnyObj[],
+    movimientosFidelizacion: [] as AnyObj[],
+    movimientosCtaCte: [] as AnyObj[],
+    fidelizacionConfig: { porcentajeCompra: 0.8, diasVigencia: 365 },
+  };
+  const { payload: cliDb } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallbackCliDb, {
+    bypassTrustWindow: true,
+  });
+  if (!Array.isArray(cliDb.clientes)) cliDb.clientes = [];
+  if (!Array.isArray(cliDb.movimientosFidelizacion)) cliDb.movimientosFidelizacion = [];
+  if (!Array.isArray(cliDb.movimientosCtaCte)) cliDb.movimientosCtaCte = [];
+
+  const targetId = Number(clientHint.clienteId || rec.clienteId || 0);
+  const targetCod = String(clientHint.clienteCodigo || rec.clienteCodigo || "").trim();
+  const targetDocKeys = new Set<string>(extractDocKeys(clientHint.clienteDni || rec.clienteDni || ""));
+
+  let clientIdx = -1;
+  if (targetId > 1) {
+    clientIdx = cliDb.clientes.findIndex((c: AnyObj) => {
+      if (!isRealRegisteredClientRecord(c)) return false;
+      const aliasIds = Array.isArray(c.aliasIds) ? c.aliasIds.map((x: unknown) => Number(x)) : [];
+      return Number(c.id || 0) === targetId || aliasIds.includes(targetId);
+    });
+  }
+  if (clientIdx < 0 && targetCod && targetCod !== "1" && targetCod !== "2") {
+    clientIdx = cliDb.clientes.findIndex((c: AnyObj) => {
+      if (!isRealRegisteredClientRecord(c)) return false;
+      const aliasCods = Array.isArray(c.aliasCodigos) ? c.aliasCodigos.map((x: unknown) => String(x)) : [];
+      return String(c.codigo || c.co || "").trim() === targetCod || aliasCods.includes(targetCod);
+    });
+  }
+  if (clientIdx < 0 && targetDocKeys.size > 0) {
+    clientIdx = cliDb.clientes.findIndex((c: AnyObj) => {
+      if (!isRealRegisteredClientRecord(c)) return false;
+      const cKeys = extractDocKeys(c.nroDoc || c.nd || c.cuit || c.dni || "");
+      return cKeys.some((k) => targetDocKeys.has(k));
+    });
+  }
+
+  if (clientIdx < 0) {
+    return { ok: false, accredited: false, puntos };
+  }
+
+  const cliRef = cliDb.clientes[clientIdx];
+  const cId = Number(cliRef.id || 0);
+  const prizeCodeUpper = String(rec.codigo || "").trim().toUpperCase();
+  const compLabel = `PREMIO JUEGO ${prizeCodeUpper}`;
+
+  const already = cliDb.movimientosFidelizacion.find((fm: AnyObj) => {
+    if (!fm || String(fm.tipo || "").toUpperCase() !== "SUMA") return false;
+    const fmCode = String(fm.premioCodigo || "").trim().toUpperCase();
+    const fmComp = String(fm.comprobante || "").trim().toUpperCase();
+    return (
+      (prizeCodeUpper && fmCode === prizeCodeUpper) ||
+      (prizeCodeUpper && fmComp.includes(prizeCodeUpper))
+    );
+  });
+  if (already) {
+    return {
+      ok: true,
+      accredited: true,
+      alreadyAccredited: true,
+      puntos: Math.round(Number(already.puntos || puntos)),
+      saldoPuntos: Math.max(0, Math.round(Number(cliRef.puntosFidelizacion || 0))),
+    };
+  }
+
+  const diasVigencia = Math.max(
+    1,
+    Math.round(Number(cliDb.fidelizacionConfig?.diasVigencia ?? 365))
+  );
+  const { iso: todayIso, fmt: todayFmt, hora } = getArDatePartsForJuegos();
+  const { iso: vencIso, fmt: vencFmt } = addDaysToIsoJuegos(todayIso, diasVigencia);
+  const maxFid = cliDb.movimientosFidelizacion.reduce(
+    (m: number, x: AnyObj) => Math.max(m, Number(x?.id || 0)),
+    0
+  );
+  const newFidMov: AnyObj = {
+    id: maxFid + 1,
+    cId,
+    clienteId: cId,
+    dni: String(cliRef.nroDoc || rec.clienteDni || ""),
+    clienteNombre: String(cliRef.nombre || rec.clienteNombre || ""),
+    tipo: "SUMA",
+    fechaEmision: todayFmt,
+    fechaEmisionIso: todayIso,
+    hora,
+    fechaVencimiento: vencFmt,
+    fechaVencIso: vencIso,
+    montoCompra: 0,
+    importeCompra: 0,
+    porcentajeAplicado: 0,
+    puntos,
+    puntosConsumidos: 0,
+    puntosRestantes: puntos,
+    comprobante: compLabel,
+    premioCodigo: prizeCodeUpper,
+    canalEnviado: "JUEGOS",
+    obs: `PREMIO ${(rec.juegoNombre || "JUEGOS").toUpperCase()}: ${(rec.premioNombre || "").toUpperCase()}`.trim(),
+    usuario: actor,
+  };
+  cliDb.movimientosFidelizacion.push(newFidMov);
+
+  // Recalcular totales de fidelización del cliente (idéntico a clientes-handler.ts)
+  const cDoc = cleanDniDigits(cliRef.nroDoc || cliRef.nd || "");
+  let vigentes = 0;
+  let acumulados = 0;
+  let canjeados = 0;
+  let descontadosNc = 0;
+  for (const mRow of cliDb.movimientosFidelizacion) {
+    if (!mRow) continue;
+    const mCid = Number(mRow.cId ?? mRow.clienteId ?? 0);
+    const mDoc = cleanDniDigits(mRow.dni || "");
+    if (mCid !== cId && (!cDoc || cDoc.length < 6 || mDoc !== cDoc)) continue;
+    const t = String(mRow.tipo || "").toUpperCase();
+    const pv = Math.round(Number(mRow.puntos || 0));
+    if (t === "SUMA" && pv > 0) {
+      acumulados += pv;
+      const rem = Math.round(Number(mRow.puntosRestantes ?? pv));
+      const vIso = String(mRow.fechaVencIso ?? mRow.fechaVencimientoIso ?? "2099-12-31");
+      if (rem > 0 && (!vIso || vIso >= todayIso)) vigentes += rem;
+    } else if (t === "CANJE") {
+      canjeados += Math.abs(pv);
+    } else if (t === "NOTA_CREDITO") {
+      descontadosNc += Math.abs(pv);
+    }
+  }
+  cliRef.puntosFidelizacion = Math.max(0, vigentes);
+  cliRef.puntosAcumuladosHist = Math.max(0, acumulados - descontadosNc);
+  cliRef.puntosCanjeadosHist = canjeados;
+  cliRef.ultimoMovFidelizacion = todayFmt;
+
+  cliDb.updatedAt = new Date().toISOString();
+  cliDb.totalClientes = cliDb.clientes.length;
+  cliDb.totalProveedores = cliDb.clientes.filter((c: AnyObj) => c.esProveedor && !c.bajaLogica).length;
+  cliDb.totalMovimientosCtaCte = cliDb.movimientosCtaCte.length;
+  cliDb.lastModifiedBy = actor;
+  cliDb.lastAction = "credit_juegos_fidel_points";
+
+  await patchTenantDocKeys(
+    tenant,
+    "clientes_db",
+    {
+      updatedAt: cliDb.updatedAt,
+      totalClientes: cliDb.totalClientes,
+      totalProveedores: cliDb.totalProveedores,
+      totalMovimientosCtaCte: cliDb.totalMovimientosCtaCte,
+      lastModifiedBy: actor,
+      lastAction: "credit_juegos_fidel_points",
+      clientes: cliDb.clientes,
+      movimientosFidelizacion: cliDb.movimientosFidelizacion,
+    },
+    cliDb,
+    actor,
+    "credit_juegos_fidel_points"
+  );
+
+  return {
+    ok: true,
+    accredited: true,
+    alreadyAccredited: false,
+    puntos,
+    saldoPuntos: cliRef.puntosFidelizacion,
+  };
 }
 
 function fmtDateAr(iso: string): string {
@@ -327,7 +550,7 @@ async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
     : [];
 
   const stockByArtId = new Map<number, number>();
-  const canjeArticulos: Array<{
+  type LiveCatalogItem = {
     id: number;
     c: string;
     n: string;
@@ -338,7 +561,9 @@ async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
     resolvedImageUrl: string;
     cfid: number;
     bc: AnyObj[];
-  }> = [];
+  };
+  const canjeArticulos: LiveCatalogItem[] = [];
+  const saleArticulos: LiveCatalogItem[] = [];
 
   for (const a of arts) {
     if (!a || typeof a !== "object") continue;
@@ -348,10 +573,9 @@ async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
     const sf = round3(a.sf ?? 0);
     stockByArtId.set(aid, isBaja ? 0 : sf);
     if (isBaja) continue;
-    if (Number(a.cfid ?? 0) !== 1) continue;
     // Igual que Carrito Web: solo mostrar productos con stock positivo (> 0)
     if (sf <= 0) continue;
-    canjeArticulos.push({
+    const itemObj: LiveCatalogItem = {
       id: aid,
       c: String(a.c ?? a.co ?? "").trim(),
       n: String(a.n ?? a.no ?? "").trim(),
@@ -360,18 +584,25 @@ async function loadLiveCanjeCatalogWithStock(tenant: ErpTenantRecord) {
       im: String(a.im ?? "").trim(),
       ims: a.ims ? String(a.ims) : null,
       resolvedImageUrl: resolveServerArticleImageUrl(a),
-      cfid: 1,
+      cfid: Number(a.cfid ?? 0) === 1 ? 1 : 0,
       bc: Array.isArray(a.bc) ? a.bc.slice(0, 1) : [],
-    });
+    };
+    saleArticulos.push(itemObj);
+    if (itemObj.cfid === 1) {
+      canjeArticulos.push(itemObj);
+    }
   }
 
   canjeArticulos.sort((a, b) =>
     a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" })
   );
+  saleArticulos.sort((a, b) =>
+    a.n.localeCompare(b.n, "es-AR", { sensitivity: "base" })
+  );
 
   const alcoholArtIds = buildAlcoholicArticleIdsSet(mergedCatalog);
 
-  return { canjeArticulos, stockByArtId, alcoholArtIds };
+  return { canjeArticulos, saleArticulos, stockByArtId, alcoholArtIds };
 }
 
 function isPremioEligibleForAge(
@@ -380,7 +611,7 @@ function isPremioEligibleForAge(
   alcoholArtIds: Set<number> | null
 ): boolean {
   if (!esMenorDe18) return true;
-  if (premio.tipo === "siga_participando") return true;
+  if (premio.tipo === "siga_participando" || premio.tipo === "puntos_club") return true;
   if (Number(premio.articuloId) > 0 && alcoholArtIds?.has(Number(premio.articuloId))) {
     return false;
   }
@@ -401,7 +632,7 @@ function isEmittedPrizeAlcoholic(
   alcoholArtIds: Set<number> | null
 ): boolean {
   if (!rec) return false;
-  if (rec.tipo === "descuento_pct") return false;
+  if (rec.tipo === "descuento_pct" || rec.tipo === "puntos_club") return false;
   if (Number(rec.articuloId) > 0 && alcoholArtIds?.has(Number(rec.articuloId))) {
     return true;
   }
@@ -779,13 +1010,19 @@ function normalizePremio(
   const valor =
     tipo === "descuento_pct"
       ? Math.max(0, Math.min(100, round2(raw?.valor)))
-      : 0;
+      : tipo === "puntos_club"
+        ? cleanInt(raw?.valor, 0, 10_000_000)
+        : 0;
   const defaultIcono =
     tipo === "descuento_pct"
       ? `${valor || 10}%`
-      : tipo === "premio_catalogo"
-        ? "🎁"
-        : "🍀";
+      : tipo === "puntos_club"
+        ? `${(valor || 100).toLocaleString("es-AR")} pts`
+        : tipo === "producto_venta"
+          ? "🛒"
+          : tipo === "premio_catalogo"
+            ? "🎁"
+            : "🍀";
 
   let cantidadPorCiclo = 0;
   if (tipo !== "siga_participando") {
@@ -808,15 +1045,16 @@ function normalizePremio(
       ? cleanInt(raw.otorgadosCiclo, 0, 1000000)
       : Math.min(otorgados, tipo === "siga_participando" ? jugadasPorCiclo : cantidadPorCiclo);
 
+  const isArtTipo = isArticlePremioTipo(tipo);
   return {
     id: String(raw?.id || `pr_${Date.now()}_${idx}`).trim(),
     nombre: String(raw?.nombre || "Premio").trim().slice(0, 120),
     tipo,
     valor,
-    articuloId: raw?.articuloId ? Number(raw.articuloId) : null,
-    articuloCodigo: String(raw?.articuloCodigo || "").trim().slice(0, 30),
-    articuloNombre: String(raw?.articuloNombre || "").trim().slice(0, 140),
-    articuloPrecio: Math.max(0, round2(raw?.articuloPrecio)),
+    articuloId: isArtTipo && raw?.articuloId ? Number(raw.articuloId) : null,
+    articuloCodigo: isArtTipo ? String(raw?.articuloCodigo || "").trim().slice(0, 30) : "",
+    articuloNombre: isArtTipo ? String(raw?.articuloNombre || "").trim().slice(0, 140) : "",
+    articuloPrecio: isArtTipo ? Math.max(0, round2(raw?.articuloPrecio)) : 0,
     imagenUrl: String(raw?.imagenUrl || "").trim().slice(0, 500),
     icono: String(raw?.icono || defaultIcono).trim().slice(0, 24),
     colorHex: /^#[0-9a-fA-F]{6}$/.test(String(raw?.colorHex || ""))
@@ -1285,7 +1523,7 @@ export async function handleErpJuegos(
         !isDemoDni &&
         (esMenorDe18 || ((Boolean(clienteDni) || clienteId > 1) && !clientAgeCheck?.found));
       const hasCatalogPrizes = (db.premiosPool.premios || []).some(
-        (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+        (p) => p.activo && isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0
       );
       const liveCatalogMeta =
         hasCatalogPrizes || blockAlcoholPublic
@@ -1304,12 +1542,51 @@ export async function handleErpJuegos(
             return false;
           }
           if (!isPremioEligibleForAge(p, blockAlcoholPublic, alcoholArtIds)) return false;
-          if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && stockMap) {
+          if (isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0 && stockMap) {
             return (stockMap.get(Number(p.articuloId)) ?? 0) > 0;
           }
           return true;
         })
         .map(buildPublicPremioView);
+
+      // Si el cliente ya está registrado y tenía premios pendientes de Puntos Club Fidel ganados antes de registrarse, acreditarlos automáticamente
+      if (clientAgeCheck && clientAgeCheck.registeredWeb && clientAgeCheck.found) {
+        const cliDocSet = new Set<string>(clientAgeCheck.docKeys);
+        let autoCreditedAny = false;
+        for (const c of db.codigos) {
+          if (!c || c.esDemo || c.estado !== "PENDIENTE" || c.tipo !== "puntos_club") continue;
+          const cKeys = extractDocKeys(c.clienteDni);
+          const sameId = Boolean(clientAgeCheck.clienteId) && Number(c.clienteId) === Number(clientAgeCheck.clienteId);
+          const sameDoc = cliDocSet.size > 0 && cKeys.some((k) => cliDocSet.has(k));
+          if (!sameId && !sameDoc) continue;
+          const cred = await creditClubFidelPrizePoints(
+            tenant,
+            c,
+            {
+              clienteId: clientAgeCheck.clienteId,
+              clienteCodigo: clientAgeCheck.clienteCodigo,
+              clienteNombre: clientAgeCheck.clienteNombre,
+              clienteDni: c.clienteDni || clienteDni,
+            },
+            "auto_club_fidel"
+          );
+          if (cred.ok && cred.accredited) {
+            c.clienteRegistradoWeb = true;
+            if (clientAgeCheck.clienteId) c.clienteId = clientAgeCheck.clienteId;
+            if (clientAgeCheck.clienteCodigo) c.clienteCodigo = clientAgeCheck.clienteCodigo;
+            if (clientAgeCheck.clienteNombre) c.clienteNombre = clientAgeCheck.clienteNombre;
+            c.estado = "CANJEADO";
+            c.redeemedAt = new Date().toISOString();
+            c.redeemedBy = "auto_club_fidel";
+            c.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+            autoCreditedAny = true;
+          }
+        }
+        if (autoCreditedAny) {
+          db.updatedAt = new Date().toISOString();
+          await putTenantDoc(tenant, "juegos_sorteos_db", db);
+        }
+      }
 
       const misCodigos =
         clienteId > 0 || clienteDni
@@ -1437,6 +1714,28 @@ export async function handleErpJuegos(
           if (regCheck.clienteCodigo) c.clienteCodigo = regCheck.clienteCodigo;
           if (regCheck.clienteNombre) c.clienteNombre = regCheck.clienteNombre;
           dirtyLink = true;
+        }
+        // Si era un premio pendiente de Puntos Club Fidel, acreditarlo automáticamente al detectar registro del cliente
+        if (c.tipo === "puntos_club") {
+          const cred = await creditClubFidelPrizePoints(
+            tenant,
+            c,
+            {
+              clienteId: regCheck.clienteId,
+              clienteCodigo: regCheck.clienteCodigo,
+              clienteNombre: regCheck.clienteNombre,
+              clienteDni: c.clienteDni,
+            },
+            "auto_club_fidel"
+          );
+          if (cred.ok && cred.accredited) {
+            c.estado = "CANJEADO";
+            c.redeemedAt = new Date().toISOString();
+            c.redeemedBy = "auto_club_fidel";
+            c.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+            dirtyLink = true;
+            continue;
+          }
         }
         matchingVigentes.push(c);
       }
@@ -1639,6 +1938,43 @@ export async function handleErpJuegos(
       );
     }
 
+    if (action === "sale_catalog") {
+      const canAdmin = await canSessionAccessTenantModuleAsync(session, tenant, [
+        "juegos_sorteos",
+      ]);
+      if (!canAdmin) {
+        return NextResponse.json(
+          { ok: false, message: "Sin permiso para Juegos y Sorteos." },
+          { status: 403 }
+        );
+      }
+
+      const qRaw = String(req.nextUrl.searchParams.get("q") || "").trim().toLowerCase();
+      const tokens = qRaw ? qRaw.split(/\s+/).filter(Boolean) : [];
+      const limit = cleanInt(req.nextUrl.searchParams.get("limit") || 120, 10, 300);
+      const { saleArticulos } = await loadLiveCanjeCatalogWithStock(tenant);
+
+      const matched = tokens.length > 0
+        ? saleArticulos.filter((a) => {
+            const bcStr = Array.isArray(a.bc)
+              ? a.bc.map((b: AnyObj) => String(b?.c || "")).join(" ")
+              : "";
+            const hay = `${a.c} ${a.n} ${bcStr}`.toLowerCase();
+            return tokens.every((tk) => hay.includes(tk));
+          })
+        : saleArticulos;
+
+      return NextResponse.json(
+        {
+          ok: true,
+          articulos: matched.slice(0, limit),
+          total: matched.length,
+          totalCatalog: saleArticulos.length,
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+
     // Default: admin_state
     const canAdmin = await canSessionAccessTenantModuleAsync(session, tenant, [
       "juegos_sorteos",
@@ -1662,6 +1998,25 @@ export async function handleErpJuegos(
           if (chk.clienteId) c.clienteId = chk.clienteId;
           if (chk.clienteCodigo) c.clienteCodigo = chk.clienteCodigo;
           if (chk.clienteNombre) c.clienteNombre = chk.clienteNombre;
+          if (c.tipo === "puntos_club") {
+            const cred = await creditClubFidelPrizePoints(
+              tenant,
+              c,
+              {
+                clienteId: chk.clienteId,
+                clienteCodigo: chk.clienteCodigo,
+                clienteNombre: chk.clienteNombre,
+                clienteDni: c.clienteDni,
+              },
+              "auto_club_fidel"
+            );
+            if (cred.ok && cred.accredited) {
+              c.estado = "CANJEADO";
+              c.redeemedAt = new Date().toISOString();
+              c.redeemedBy = "auto_club_fidel";
+              c.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+            }
+          }
           linkedAny = true;
         }
       }
@@ -1766,7 +2121,7 @@ export async function handleErpJuegos(
       const sharedPool = db.premiosPool;
       const esMenorDe18Play = !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
       const hasCatalogPrizesPlay = sharedPool.premios.some(
-        (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+        (p) => p.activo && isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0
       );
       const playCatalogMeta =
         hasCatalogPrizesPlay || esMenorDe18Play
@@ -1778,7 +2133,7 @@ export async function handleErpJuegos(
         if (!isPremioEligibleForAge(p, esMenorDe18Play, playAlcoholArtIds)) {
           return false;
         }
-        if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && playStockMap) {
+        if (isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0 && playStockMap) {
           return (playStockMap.get(Number(p.articuloId)) ?? 0) > 0;
         }
         return true;
@@ -1888,6 +2243,10 @@ export async function handleErpJuegos(
       turn = sharedPool.totalParticipantes;
       db.jugadasDiarias[dailyKey] = usedToday + 1;
 
+      let puntosAcreditados = false;
+      let puntosAcreditadosCantidad = 0;
+      let nuevoSaldoPuntos: number | null = null;
+
       if (winner) {
         winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
         winner.otorgadosCiclo = cleanInt(winner.otorgadosCiclo, 0) + 1;
@@ -1932,6 +2291,30 @@ export async function handleErpJuegos(
           comprobanteNumero: null,
         };
 
+        // Si el premio es Puntos Club Fidel y el cliente ya está registrado, acreditar automáticamente en su cuenta
+        if (winner.tipo === "puntos_club" && clienteRegistradoWeb) {
+          const cred = await creditClubFidelPrizePoints(
+            tenant,
+            codigoRecord,
+            {
+              clienteId,
+              clienteCodigo,
+              clienteNombre,
+              clienteDni,
+            },
+            "auto_club_fidel"
+          );
+          if (cred.ok && cred.accredited) {
+            puntosAcreditados = true;
+            puntosAcreditadosCantidad = cred.puntos;
+            nuevoSaldoPuntos = cred.saldoPuntos ?? null;
+            codigoRecord.estado = "CANJEADO";
+            codigoRecord.redeemedAt = nowIso;
+            codigoRecord.redeemedBy = "auto_club_fidel";
+            codigoRecord.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+          }
+        }
+
         db.codigos.unshift(codigoRecord);
         if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
 
@@ -1970,6 +2353,9 @@ export async function handleErpJuegos(
         reels,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
+        puntosAcreditados,
+        puntosAcreditadosCantidad,
+        nuevoSaldoPuntos,
         clienteRegistradoWeb,
         requiereRegistroWeb: Boolean(winner && !clienteRegistradoWeb),
         validezDiasCodigo: clienteRegistradoWeb
@@ -2192,6 +2578,9 @@ export async function handleErpJuegos(
 
       let winner: SlotPremioConfig | null = null;
       let codigoRecord: PremioEmitidoRecord | null = null;
+      let trucoPuntosAcreditados = false;
+      let trucoPuntosAcreditadosCantidad = 0;
+      let trucoNuevoSaldoPuntos: number | null = null;
 
       if (playerWon) {
         const liveCheck = await lookupClientWebStatusByDni(
@@ -2205,7 +2594,7 @@ export async function handleErpJuegos(
           Boolean(liveCheck.esMenorDe18) ||
           !(liveCheck.registeredWeb && liveCheck.found);
         const hasTrucoCatalogPrizes = (sharedPool.premios || []).some(
-          (p) => p.activo && p.tipo === "premio_catalogo" && Number(p.articuloId) > 0
+          (p) => p.activo && isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0
         );
         const trucoFinishCatalogMeta =
           esMenorDe18Finish || hasTrucoCatalogPrizes
@@ -2218,7 +2607,7 @@ export async function handleErpJuegos(
         const activeWinning = (sharedPool.premios || []).filter((p) => {
           if (!p.activo || p.tipo === "siga_participando") return false;
           if (!isPremioEligibleForAge(p, esMenorDe18Finish, trucoAlcoholArtIds)) return false;
-          if (p.tipo === "premio_catalogo" && Number(p.articuloId) > 0 && trucoStockMap) {
+          if (isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0 && trucoStockMap) {
             return (trucoStockMap.get(Number(p.articuloId)) ?? 0) > 0;
           }
           return true;
@@ -2288,6 +2677,29 @@ export async function handleErpJuegos(
             comprobanteNumero: null,
           };
 
+          if (winner.tipo === "puntos_club" && isRegisteredNow) {
+            const cred = await creditClubFidelPrizePoints(
+              tenant,
+              codigoRecord,
+              {
+                clienteId: liveCheck.clienteId,
+                clienteCodigo: liveCheck.clienteCodigo,
+                clienteNombre: liveCheck.clienteNombre,
+                clienteDni: payload.dni,
+              },
+              "auto_club_fidel"
+            );
+            if (cred.ok && cred.accredited) {
+              trucoPuntosAcreditados = true;
+              trucoPuntosAcreditadosCantidad = cred.puntos;
+              trucoNuevoSaldoPuntos = cred.saldoPuntos ?? null;
+              codigoRecord.estado = "CANJEADO";
+              codigoRecord.redeemedAt = nowIso;
+              codigoRecord.redeemedBy = "auto_club_fidel";
+              codigoRecord.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+            }
+          }
+
           db.codigos.unshift(codigoRecord);
           if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
         }
@@ -2317,6 +2729,9 @@ export async function handleErpJuegos(
         turno: turn,
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
+        puntosAcreditados: trucoPuntosAcreditados,
+        puntosAcreditadosCantidad: trucoPuntosAcreditadosCantidad,
+        nuevoSaldoPuntos: trucoNuevoSaldoPuntos,
         clienteRegistradoWeb: Boolean(codigoRecord ? codigoRecord.clienteRegistradoWeb : payload.clienteRegistradoWeb),
         requiereRegistroWeb: Boolean(winner && codigoRecord && !codigoRecord.clienteRegistradoWeb),
         validezDiasCodigo:
@@ -2403,10 +2818,35 @@ export async function handleErpJuegos(
       if (webCheck.clienteId) rec.clienteId = webCheck.clienteId;
       if (webCheck.clienteCodigo) rec.clienteCodigo = webCheck.clienteCodigo;
       if (webCheck.clienteNombre) rec.clienteNombre = webCheck.clienteNombre;
+      if (rec.tipo === "puntos_club") {
+        const cred = await creditClubFidelPrizePoints(
+          tenant,
+          rec,
+          {
+            clienteId: webCheck.clienteId,
+            clienteCodigo: webCheck.clienteCodigo,
+            clienteNombre: webCheck.clienteNombre,
+            clienteDni: rec.clienteDni,
+          },
+          actor
+        );
+        if (!cred.ok || !cred.accredited) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: "No se pudieron acreditar los puntos en Club Fidel para este cliente.",
+            },
+            { status: 500 }
+          );
+        }
+        rec.comprobanteNumero =
+          comprobanteNumero || `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+      } else {
+        rec.comprobanteNumero = comprobanteNumero || null;
+      }
       rec.estado = "CANJEADO";
       rec.redeemedAt = new Date().toISOString();
       rec.redeemedBy = actor;
-      rec.comprobanteNumero = comprobanteNumero || null;
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, record: rec, summary: buildSummary(db) });
@@ -2568,9 +3008,21 @@ export async function handleErpJuegos(
           { status: 400 }
         );
       }
+      if (normalized.tipo === "puntos_club" && normalized.valor <= 0) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá una cantidad de puntos del Club Fidel mayor a 0." },
+          { status: 400 }
+        );
+      }
       if (normalized.tipo === "premio_catalogo" && !normalized.articuloId) {
         return NextResponse.json(
           { ok: false, message: "Seleccioná un artículo del Catálogo de Canjes." },
+          { status: 400 }
+        );
+      }
+      if (normalized.tipo === "producto_venta" && !normalized.articuloId) {
+        return NextResponse.json(
+          { ok: false, message: "Seleccioná un Producto de Venta." },
           { status: 400 }
         );
       }

@@ -19,7 +19,8 @@
     codeSearch: '',
     codeFilter: 'ALL',
     spinning: false,
-    canjeArticulos: null
+    canjeArticulos: null,
+    saleArticulos: null
   };
 
   function esc(str) {
@@ -412,16 +413,98 @@
     refreshAdminState();
   }
 
+  function normalizeSearchText(str) {
+    try {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    } catch (_e) {
+      return String(str || '').toLowerCase();
+    }
+  }
+
+  function getMemSaleArticles() {
+    var bridgeState =
+      window.__ERP_AM_BRIDGE__ && typeof window.__ERP_AM_BRIDGE__.getState === 'function'
+        ? window.__ERP_AM_BRIDGE__.getState()
+        : null;
+    var memList =
+      bridgeState && Array.isArray(bridgeState.articulos) ? bridgeState.articulos : [];
+    if (memList.length === 0) return null;
+    return memList.filter(function (a) {
+      return a && Number(a.id) > 0 && Number(a.id) !== 4407 && Number(a.bl) !== 1 && Number(a.sf) > 0;
+    });
+  }
+
+  async function searchSaleArticlesForPicker(queryStr, usedArtIds, selectedArt) {
+    var q = normalizeSearchText(String(queryStr || '').trim());
+    var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    var memSales = getMemSaleArticles();
+    var source = [];
+    var totalMatched = 0;
+
+    if (Array.isArray(memSales) && memSales.length > 0) {
+      var filtered = memSales.filter(function (a) {
+        var aid = Number(a.id);
+        if (usedArtIds && usedArtIds[aid] && (!selectedArt || Number(selectedArt.id) !== aid)) {
+          return false;
+        }
+        if (tokens.length === 0) return true;
+        var bcStr = Array.isArray(a.bc) ? a.bc.map(function (b) { return String((b && b.c) || ''); }).join(' ') : '';
+        var hay = normalizeSearchText(String(a.c || '') + ' ' + String(a.n || '') + ' ' + bcStr);
+        for (var i = 0; i < tokens.length; i++) {
+          if (hay.indexOf(tokens[i]) < 0) return false;
+        }
+        return true;
+      });
+      filtered.sort(function (a, b) {
+        return String(a.n || '').localeCompare(String(b.n || ''), 'es-AR', { sensitivity: 'base' });
+      });
+      totalMatched = filtered.length;
+      source = filtered.slice(0, 120);
+    } else {
+      try {
+        var res = await apiJuegos(
+          'GET',
+          null,
+          'action=sale_catalog&limit=120&q=' + encodeURIComponent(String(queryStr || '').trim())
+        );
+        if (res && res.ok && Array.isArray(res.articulos)) {
+          JSTATE.saleArticulos = res.articulos;
+          source = res.articulos.filter(function (a) {
+            var aid = Number(a.id);
+            return !(usedArtIds && usedArtIds[aid] && (!selectedArt || Number(selectedArt.id) !== aid));
+          });
+          totalMatched = Number(res.total || source.length);
+        }
+      } catch (_e) {}
+    }
+
+    if (
+      selectedArt &&
+      Number(selectedArt.id) > 0 &&
+      !source.some(function (a) { return Number(a.id) === Number(selectedArt.id); })
+    ) {
+      source.unshift(selectedArt);
+    }
+    return { items: source, total: totalMatched };
+  }
+
   function tipoLabel(tipo) {
     if (tipo === 'descuento_pct') return '% Descuento';
+    if (tipo === 'puntos_club') return 'Puntos Club Fidel';
     if (tipo === 'premio_catalogo') return 'Catálogo de Premios';
+    if (tipo === 'producto_venta') return 'Producto de Venta';
     return 'Siga Participando';
   }
 
   function premioTipoOrder(tipo) {
     if (tipo === 'descuento_pct') return 0;
-    if (tipo === 'premio_catalogo') return 1;
-    return 2;
+    if (tipo === 'puntos_club') return 1;
+    if (tipo === 'premio_catalogo') return 2;
+    if (tipo === 'producto_venta') return 3;
+    return 4;
   }
 
   function sortPremiosByTipo(list) {
@@ -429,7 +512,7 @@
       var oa = premioTipoOrder(a && a.tipo);
       var ob = premioTipoOrder(b && b.tipo);
       if (oa !== ob) return oa - ob;
-      if (a && b && a.tipo === 'descuento_pct') {
+      if (a && b && (a.tipo === 'descuento_pct' || a.tipo === 'puntos_club')) {
         var va = Number(a.valor) || 0;
         var vb = Number(b.valor) || 0;
         if (va !== vb) return vb - va;
@@ -600,17 +683,25 @@
       : '';
     var qrInfo = getAppInstallQrInfo();
     var expStr = fmtDateOnly(rec.expiresAt);
+    var isPuntosClub = rec.tipo === 'puntos_club';
+    var ptsCount = Math.max(0, Math.round(Number(resp.puntosAcreditadosCantidad || rec.valor || 0)));
     var extraBody = resp.esDemo
       ? '<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:rgba(245,158,11,0.14);color:#b45309;font-size:0.84rem;font-weight:800;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>'
       : needsReg
         ? '<div style="margin-top:0.85rem;padding:0.85rem;border-radius:12px;background:rgba(212,160,23,0.1);border:1.5px solid ' + accent + ';">' +
-            '<div style="font-size:0.9rem;font-weight:800;color:var(--text-primary);margin-bottom:0.65rem;">Para obtener tu premio debés registrarte en la App con tu DNI <strong>' + esc(rec.clienteDni) + '</strong> (tenés ' + (resp.validezDiasCodigo || 7) + ' días, hasta el ' + esc(expStr) + ').</div>' +
+            '<div style="font-size:0.9rem;font-weight:800;color:var(--text-primary);margin-bottom:0.65rem;">' +
+              (isPuntosClub
+                ? 'Para acreditar tus <strong>' + fmtInt(ptsCount) + ' puntos</strong> en Club Fidel debés registrarte en la App con tu DNI <strong>' + esc(rec.clienteDni) + '</strong> (tenés ' + (resp.validezDiasCodigo || 7) + ' días, hasta el ' + esc(expStr) + ').'
+                : 'Para obtener tu premio debés registrarte en la App con tu DNI <strong>' + esc(rec.clienteDni) + '</strong> (tenés ' + (resp.validezDiasCodigo || 7) + ' días, hasta el ' + esc(expStr) + ').') +
+            '</div>' +
             '<div style="display:inline-flex;padding:8px;border-radius:12px;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 4px 12px rgba(0,0,0,0.12);">' +
               '<img src="' + esc(qrInfo.qrSrc) + '" alt="QR App" width="168" height="168" style="display:block;width:168px;height:168px;object-fit:contain;" onerror="this.onerror=null;this.src=\'' + esc(qrInfo.fallbackQr) + '\';">' +
             '</div>' +
             '<div style="margin-top:0.45rem;font-size:0.78rem;font-weight:700;color:var(--text-muted);">Escaneá el QR para instalar y registrarte en la App</div>' +
           '</div>'
-        : '<div style="margin-top:0.6rem;font-size:0.88rem;color:var(--text-muted);">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>' + esc(expStr) + '</strong>).</div>';
+        : isPuntosClub && (resp.puntosAcreditados || rec.estado === 'CANJEADO')
+          ? '<div style="margin-top:0.65rem;padding:0.65rem 0.85rem;border-radius:10px;background:rgba(22,163,74,0.14);color:#15803d;font-size:0.9rem;font-weight:800;">Se acreditaron automáticamente ' + fmtInt(ptsCount) + ' puntos en tu cuenta de Club Fidel.</div>'
+          : '<div style="margin-top:0.6rem;font-size:0.88rem;color:var(--text-muted);">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>' + esc(expStr) + '</strong>).</div>';
 
     dlg.innerHTML =
       '<div class="dialog-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">' +
@@ -1183,6 +1274,11 @@
 
     var currentImageUrl = String(p.imagenUrl || '').trim();
 
+    var initialValorDisplay =
+      p.tipo === 'puntos_club'
+        ? (Number(p.valor) > 0 ? fmtInt(Math.round(Number(p.valor))) : '')
+        : String(p.valor != null ? p.valor : '');
+
     dlg.innerHTML =
       '<div class="dialog-header">' +
         '<h3 style="margin:0;">' + (p.id ? 'Editar Premio' : 'Nuevo Premio') + '</h3>' +
@@ -1196,7 +1292,9 @@
               (isEditingSiga
                 ? '<option value="siga_participando" selected>Siga Participando (Automático)</option>'
                 : '<option value="descuento_pct"' + (p.tipo === 'descuento_pct' ? ' selected' : '') + '>% de Descuento</option>' +
-                  '<option value="premio_catalogo"' + (p.tipo === 'premio_catalogo' ? ' selected' : '') + '>Premio del Catálogo de Canjes</option>') +
+                  '<option value="premio_catalogo"' + (p.tipo === 'premio_catalogo' ? ' selected' : '') + '>Premio del Catálogo de Canjes</option>' +
+                  '<option value="producto_venta"' + (p.tipo === 'producto_venta' ? ' selected' : '') + '>Producto de Venta</option>' +
+                  '<option value="puntos_club"' + (p.tipo === 'puntos_club' ? ' selected' : '') + '>Puntos Club Fidel</option>') +
             '</select>' +
           '</div>' +
           '<div>' +
@@ -1212,6 +1310,12 @@
           '<label class="form-label" for="jg-pm-cat-select">Catálogo de Premios con stock sin vincular (' + unlinkedCanjeArts.length + ')</label>' +
           '<input type="search" id="jg-pm-cat-search" class="form-input" placeholder="Filtrar producto del catálogo de premios..." style="height:40px;margin-bottom:0.4rem;">' +
           '<select id="jg-pm-cat-select" class="form-select" style="height:40px;"></select>' +
+        '</div>' +
+
+        '<div id="jg-pm-sale-wrap"' + (p.tipo === 'producto_venta' ? '' : ' hidden') + '>' +
+          '<label class="form-label" id="jg-pm-sale-lbl" for="jg-pm-sale-select">Producto de Venta con stock</label>' +
+          '<input type="search" id="jg-pm-sale-search" class="form-input" placeholder="Buscar producto por código, EAN o nombre..." style="height:40px;margin-bottom:0.4rem;">' +
+          '<select id="jg-pm-sale-select" class="form-select" style="height:40px;"></select>' +
         '</div>' +
 
         '<div id="jg-pm-name-row">' +
@@ -1233,7 +1337,7 @@
         '<div id="jg-pm-val-wrap" class="jg-pm-row" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"' + (isEditingSiga ? ' hidden' : '') + '>' +
           '<div id="jg-pm-valor-col">' +
             '<label class="form-label" id="jg-pm-valor-lbl" for="jg-pm-valor">Porcentaje (%)</label>' +
-            '<input type="number" id="jg-pm-valor" class="form-input" min="0" max="100" step="0.01" value="' + esc(p.valor) + '" style="height:40px;text-align:right;">' +
+            '<input type="text" id="jg-pm-valor" inputmode="decimal" autocomplete="off" class="form-input" value="' + esc(initialValorDisplay) + '" style="height:40px;text-align:right;">' +
           '</div>' +
           '<div id="jg-pm-qty-col">' +
             '<label class="form-label" id="jg-pm-qty-lbl" for="jg-pm-qty" title="Cantidad en ciclo (máx. ' + esc(fmtInt(maxAllowedCycle)) + ')">Cantidad en ciclo (máx. ' + fmtInt(maxAllowedCycle) + ')</label>' +
@@ -1255,6 +1359,10 @@
     var catWrap = dlg.querySelector('#jg-pm-cat-wrap');
     var catSearch = dlg.querySelector('#jg-pm-cat-search');
     var catSelect = dlg.querySelector('#jg-pm-cat-select');
+    var saleWrap = dlg.querySelector('#jg-pm-sale-wrap');
+    var saleLbl = dlg.querySelector('#jg-pm-sale-lbl');
+    var saleSearch = dlg.querySelector('#jg-pm-sale-search');
+    var saleSelect = dlg.querySelector('#jg-pm-sale-select');
     var nameRow = dlg.querySelector('#jg-pm-name-row');
     var imgBox = dlg.querySelector('#jg-pm-img-box');
     var nombreInp = dlg.querySelector('#jg-pm-nombre');
@@ -1273,17 +1381,37 @@
 
     var addAllSelected = false;
     var maxPerProdAll = unlinkedCanjeArts.length > 0 ? Math.floor(maxAllowedCycle / unlinkedCanjeArts.length) : 0;
+    var lastSalePool = [];
+    var saleSearchTimer = null;
+    var saleFetchSeq = 0;
 
+    var memSalesInit = getMemSaleArticles() || [];
     var selectedArt = p.articuloId
-      ? catalog.all.find(function (a) { return Number(a.id) === Number(p.articuloId); }) || {
+      ? catalog.all.find(function (a) { return Number(a.id) === Number(p.articuloId); }) ||
+        memSalesInit.find(function (a) { return Number(a.id) === Number(p.articuloId); }) || {
           id: p.articuloId, c: p.articuloCodigo, n: p.articuloNombre, p1f: p.articuloPrecio, im: p.imagenUrl
         }
       : null;
 
+    function parseValorByTipo(tipo) {
+      var raw = String((valInp && valInp.value) || '').trim();
+      if (tipo === 'puntos_club') {
+        var digits = raw.replace(/\D/g, '');
+        return digits ? Math.min(10000000, parseInt(digits, 10) || 0) : 0;
+      }
+      if (tipo === 'descuento_pct') {
+        var num = parseFloat(raw.replace(',', '.'));
+        return isFinite(num) ? Math.max(0, Math.min(100, Math.round(num * 100) / 100)) : 0;
+      }
+      return 0;
+    }
+
     function resolveAutoIcono() {
       var t = tipoSel ? tipoSel.value : p.tipo;
-      var v = valInp ? valInp.value : p.valor;
-      if (t === 'descuento_pct') return (v || '0') + '%';
+      var v = parseValorByTipo(t);
+      if (t === 'descuento_pct') return (v || 0) + '%';
+      if (t === 'puntos_club') return fmtInt(v || 0) + ' pts';
+      if (t === 'producto_venta') return '🛒';
       if (t === 'premio_catalogo') return '🎁';
       return '🍀';
     }
@@ -1293,9 +1421,40 @@
         imgPreview.innerHTML = '<img src="' + esc(currentImageUrl) + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:center;padding:3px;box-sizing:border-box;background:#ffffff;display:block;">';
         imgClearBtn.hidden = false;
       } else {
-        imgPreview.innerHTML = '<span style="font-size:1.3rem;font-weight:900;color:#111827;">' + esc(resolveAutoIcono()) + '</span>';
+        var icoTxt = resolveAutoIcono();
+        var icoFontSize = icoTxt.length > 5 ? '0.82rem' : '1.3rem';
+        imgPreview.innerHTML = '<span style="font-size:' + icoFontSize + ';font-weight:900;color:#111827;text-align:center;line-height:1.1;padding:0 4px;">' + esc(icoTxt) + '</span>';
         imgClearBtn.hidden = true;
       }
+    }
+
+    async function renderSaleOptions(queryStr) {
+      if (!saleSelect) return;
+      var seq = ++saleFetchSeq;
+      var res = await searchSaleArticlesForPicker(queryStr, usedArtIds, selectedArt);
+      if (seq !== saleFetchSeq) return;
+      var items = Array.isArray(res.items) ? res.items : [];
+      var totalMatched = Number(res.total || items.length);
+      lastSalePool = items;
+      if (saleLbl) {
+        saleLbl.textContent = 'Producto de Venta con stock (' + fmtInt(totalMatched) + ')';
+      }
+      if (items.length === 0) {
+        saleSelect.innerHTML = '<option value="">Sin coincidencias de productos con stock</option>';
+        return;
+      }
+      var placeholder =
+        items.length < totalMatched
+          ? 'Seleccionar producto (mostrando ' + items.length + ' de ' + fmtInt(totalMatched) + ')...'
+          : 'Seleccionar producto de venta (' + items.length + ')...';
+      saleSelect.innerHTML =
+        '<option value="">' + esc(placeholder) + '</option>' +
+        items.map(function (a) {
+          var sel = selectedArt && Number(selectedArt.id) === Number(a.id) ? ' selected' : '';
+          var priceTxt = Number(a.p1f) > 0 ? ' ($ ' + fmtArs(a.p1f) + ')' : '';
+          var sfTxt = Number(a.sf) > 0 ? ' · Stock: ' + Number(a.sf).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '';
+          return '<option value="' + esc(a.id) + '"' + sel + '>#' + esc(a.c) + ' · ' + esc(a.n) + priceTxt + sfTxt + '</option>';
+        }).join('');
     }
 
     function renderCatOptions(queryStr) {
@@ -1343,17 +1502,65 @@
       }
     }
 
+    var prevTipo = tipoSel ? tipoSel.value : p.tipo;
+
     function syncFieldsByTipo() {
       var t = tipoSel.value;
+      var tipoChanged = t !== prevTipo;
+      prevTipo = t;
       if (t !== 'premio_catalogo') addAllSelected = false;
       var isBulk = t === 'premio_catalogo' && addAllSelected;
       catWrap.hidden = t !== 'premio_catalogo';
+      if (saleWrap) saleWrap.hidden = t !== 'producto_venta';
       if (nameRow) nameRow.hidden = isBulk;
       if (imgBox) imgBox.hidden = isBulk;
       if (nombreInp) nombreInp.required = !isBulk;
       valWrap.hidden = t === 'siga_participando';
-      valCol.hidden = (t === 'premio_catalogo' || t === 'siga_participando');
-      valLbl.textContent = 'Porcentaje (%)';
+      valCol.hidden = (t === 'premio_catalogo' || t === 'producto_venta' || t === 'siga_participando');
+      if (t === 'puntos_club') {
+        valLbl.textContent = 'Puntos Club Fidel';
+        valLbl.title = 'Puntos Club Fidel';
+        if (valInp) {
+          valInp.inputMode = 'numeric';
+          valInp.placeholder = 'Ej: 1.000';
+          if (tipoChanged) {
+            var curPts = parseValorByTipo('puntos_club');
+            if (!curPts || curPts <= 100) {
+              valInp.value = '1.000';
+            } else {
+              valInp.value = fmtInt(curPts);
+            }
+          }
+        }
+        if (nombreInp) {
+          nombreInp.placeholder = 'Ej: 1.000 Puntos Club Fidel';
+          var ptsNow = parseValorByTipo('puntos_club');
+          if (!nombreInp.value.trim() || /^\d+%\s*de\s*Descuento$/i.test(nombreInp.value.trim())) {
+            nombreInp.value = ptsNow > 0 ? (fmtInt(ptsNow) + ' Puntos Club Fidel') : '';
+          }
+        }
+      } else if (t === 'descuento_pct') {
+        valLbl.textContent = 'Porcentaje (%)';
+        valLbl.title = 'Porcentaje (%)';
+        if (valInp) {
+          valInp.inputMode = 'decimal';
+          valInp.placeholder = 'Ej: 10';
+          if (tipoChanged) {
+            var curPct = parseValorByTipo('descuento_pct');
+            if (!curPct || curPct > 100) valInp.value = '10';
+          }
+        }
+        if (nombreInp) {
+          nombreInp.placeholder = 'Ej: 10% de Descuento';
+        }
+      } else if (t === 'producto_venta') {
+        if (nombreInp) {
+          nombreInp.placeholder = 'Se completa al elegir el producto';
+        }
+        if (tipoChanged && (!selectedArt || Number(selectedArt.cfid) === 1)) {
+          renderSaleOptions(saleSearch ? saleSearch.value : '');
+        }
+      }
       if (t === 'siga_participando' && !nombreInp.value.trim()) {
         nombreInp.value = 'Siga Participando';
       }
@@ -1390,10 +1597,31 @@
     }
 
     renderCatOptions('');
+    if (p.tipo === 'producto_venta') {
+      renderSaleOptions('');
+    }
     syncFieldsByTipo();
 
-    tipoSel.addEventListener('change', syncFieldsByTipo);
-    if (valInp) valInp.addEventListener('input', renderImgPreview);
+    tipoSel.addEventListener('change', function () {
+      if (tipoSel.value === 'producto_venta') {
+        renderSaleOptions(saleSearch ? saleSearch.value : '');
+      }
+      syncFieldsByTipo();
+    });
+    if (valInp) {
+      valInp.addEventListener('input', function () {
+        if (tipoSel.value === 'puntos_club') {
+          var digits = String(valInp.value || '').replace(/\D/g, '');
+          var pts = digits ? Math.min(10000000, parseInt(digits, 10) || 0) : 0;
+          valInp.value = pts > 0 ? fmtInt(pts) : '';
+          var curNom = String(nombreInp.value || '').trim();
+          if (!curNom || /^[\d.]+\s+Puntos Club Fidel$/i.test(curNom)) {
+            nombreInp.value = pts > 0 ? (fmtInt(pts) + ' Puntos Club Fidel') : '';
+          }
+        }
+        renderImgPreview();
+      });
+    }
     if (qtyInp) qtyInp.addEventListener('input', updatePctPreview);
     if (pctInp) {
       pctInp.addEventListener('focus', function () {
@@ -1444,6 +1672,32 @@
       }
       syncFieldsByTipo();
     });
+
+    if (saleSearch) {
+      saleSearch.addEventListener('input', function () {
+        clearTimeout(saleSearchTimer);
+        var hasMem = Array.isArray(getMemSaleArticles());
+        saleSearchTimer = setTimeout(function () {
+          renderSaleOptions(saleSearch.value);
+        }, hasMem ? 60 : 220);
+      });
+    }
+
+    if (saleSelect) {
+      saleSelect.addEventListener('change', function () {
+        var aid = Number(saleSelect.value) || 0;
+        var memAll = getMemSaleArticles() || [];
+        selectedArt =
+          lastSalePool.find(function (a) { return Number(a.id) === aid; }) ||
+          memAll.find(function (a) { return Number(a.id) === aid; }) ||
+          null;
+        if (selectedArt) {
+          nombreInp.value = selectedArt.n || '';
+          currentImageUrl = resolveArticleImageUrl(selectedArt);
+        }
+        syncFieldsByTipo();
+      });
+    }
 
     imgFileInp.addEventListener('change', async function () {
       var file = imgFileInp.files && imgFileInp.files[0];
@@ -1513,6 +1767,23 @@
         catSelect.focus();
         return;
       }
+      if (t === 'producto_venta' && !selectedArt) {
+        showToast('Seleccioná un Producto de Venta.', true);
+        if (saleSelect) saleSelect.focus();
+        return;
+      }
+      var parsedValor = parseValorByTipo(t);
+      if (t === 'descuento_pct' && parsedValor <= 0) {
+        showToast('Ingresá un porcentaje de descuento mayor a 0.', true);
+        if (valInp) valInp.focus();
+        return;
+      }
+      if (t === 'puntos_club' && parsedValor <= 0) {
+        showToast('Ingresá una cantidad de puntos del Club Fidel mayor a 0.', true);
+        if (valInp) valInp.focus();
+        return;
+      }
+      var isArtTipo = t === 'premio_catalogo' || t === 'producto_venta';
       var activoVal = isEditingSiga ? true : dlg.querySelector('#jg-pm-activo').value === '1';
       var qtyVal = t === 'siga_participando' ? 0 : Math.max(0, parseInt((qtyInp && qtyInp.value) || '0', 10) || 0);
       if (t !== 'siga_participando' && qtyVal <= 0) {
@@ -1529,12 +1800,12 @@
         id: p.id || '',
         nombre: nombreInp.value.trim(),
         tipo: t,
-        valor: t === 'descuento_pct' ? Number(valInp.value) || 0 : 0,
-        articuloId: t === 'premio_catalogo' && selectedArt ? Number(selectedArt.id) : null,
-        articuloCodigo: t === 'premio_catalogo' && selectedArt ? String(selectedArt.c || '') : '',
-        articuloNombre: t === 'premio_catalogo' && selectedArt ? String(selectedArt.n || '') : '',
-        articuloPrecio: t === 'premio_catalogo' && selectedArt ? Number(selectedArt.p1f) || 0 : 0,
-        imagenUrl: currentImageUrl || (t === 'premio_catalogo' && selectedArt ? resolveArticleImageUrl(selectedArt) : ''),
+        valor: (t === 'descuento_pct' || t === 'puntos_club') ? parsedValor : 0,
+        articuloId: isArtTipo && selectedArt ? Number(selectedArt.id) : null,
+        articuloCodigo: isArtTipo && selectedArt ? String(selectedArt.c || '') : '',
+        articuloNombre: isArtTipo && selectedArt ? String(selectedArt.n || '') : '',
+        articuloPrecio: isArtTipo && selectedArt ? Number(selectedArt.p1f) || 0 : 0,
+        imagenUrl: currentImageUrl || (isArtTipo && selectedArt ? resolveArticleImageUrl(selectedArt) : ''),
         icono: resolveAutoIcono(),
         cantidadPorCiclo: qtyVal,
         activo: activoVal

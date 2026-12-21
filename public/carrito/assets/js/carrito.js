@@ -5810,17 +5810,33 @@
          </div>`
       : '';
 
+    const isPuntosClub = rec.tipo === 'puntos_club';
+    const ptsCount = Math.max(0, Math.round(Number(rData.puntosAcreditadosCantidad || rec.valor || 0)));
+    if (isPuntosClub && rData.puntosAcreditados && state.client && typeof rData.nuevoSaldoPuntos === 'number') {
+      state.client.puntosFidelizacion = rData.nuevoSaldoPuntos;
+      try {
+        if (typeof renderClientAuthHeader === 'function') renderClientAuthHeader();
+        if (typeof renderClubFidelPanel === 'function') renderClubFidelPanel();
+      } catch (_e) {}
+    }
+
     const extraHtml = rData.esDemo
       ? `<div style="margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.84rem;font-weight:800;">MODO PRUEBA (DNI 22.523.947) · NO CANJEABLE</div>`
       : needsReg
         ? `<div style="margin-top:0.85rem;padding:0.85rem;border-radius:12px;background:#fffbeb;border:1.5px solid var(--gold,#d4a017);">
-             <div style="font-size:0.9rem;font-weight:800;color:#1f2937;margin-bottom:0.65rem;">Para obtener tu premio debés registrarte en la App con tu DNI <strong>${escapeHtml(rec.clienteDni)}</strong> (tenés ${Number(rData.validezDiasCodigo || 7)} días, hasta el ${escapeHtml(expFmt)}).</div>
+             <div style="font-size:0.9rem;font-weight:800;color:#1f2937;margin-bottom:0.65rem;">${
+               isPuntosClub
+                 ? `Para acreditar tus <strong>${ptsCount.toLocaleString('es-AR')} puntos</strong> en Club Fidel debés registrarte en la App con tu DNI <strong>${escapeHtml(rec.clienteDni)}</strong> (tenés ${Number(rData.validezDiasCodigo || 7)} días, hasta el ${escapeHtml(expFmt)}).`
+                 : `Para obtener tu premio debés registrarte en la App con tu DNI <strong>${escapeHtml(rec.clienteDni)}</strong> (tenés ${Number(rData.validezDiasCodigo || 7)} días, hasta el ${escapeHtml(expFmt)}).`
+             }</div>
              <div style="display:inline-flex;padding:8px;border-radius:12px;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 4px 12px rgba(0,0,0,0.12);">
                <img src="${escapeHtml(qrSrc)}" alt="QR App" width="168" height="168" style="display:block;width:168px;height:168px;object-fit:contain;" onerror="this.onerror=null;this.src='${escapeHtml(dynamicQr)}';" />
              </div>
              <div style="margin-top:0.45rem;font-size:0.78rem;font-weight:700;color:#4b5563;">Escaneá el QR para instalar y registrarte en la App</div>
            </div>`
-        : `<div style="margin-top:0.6rem;font-size:0.88rem;color:#4b5563;">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>${escapeHtml(expFmt)}</strong>).</div>`;
+        : isPuntosClub && (rData.puntosAcreditados || rec.estado === 'CANJEADO')
+          ? `<div style="margin-top:0.65rem;padding:0.65rem 0.85rem;border-radius:10px;background:#dcfce7;color:#15803d;font-size:0.9rem;font-weight:800;">Se acreditaron automáticamente ${ptsCount.toLocaleString('es-AR')} puntos en tu cuenta de Club Fidel.</div>`
+          : `<div style="margin-top:0.6rem;font-size:0.88rem;color:#4b5563;">Presentá este código en Caja para retirar tu premio (válido hasta el <strong>${escapeHtml(expFmt)}</strong>).</div>`;
 
     dlg.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;padding:0.9rem 1.15rem;border-bottom:1px solid #e5e7eb;background:#f9fafb;">
