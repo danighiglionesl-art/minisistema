@@ -78234,11 +78234,12 @@ function initApp() {
   }
 
   function computeOpProviderPendingComprobantes(provId) {
+    const hasCached = ORDEN_PAGO_UI.provMovementsCache.has(Number(provId));
+    const cachedMovs = hasCached ? (ORDEN_PAGO_UI.provMovementsCache.get(Number(provId)) || []) : [];
     const stateMovs = Array.isArray(STATE.movimientosPorCliente?.[String(provId)])
       ? STATE.movimientosPorCliente[String(provId)]
       : [];
-    const cachedMovs = ORDEN_PAGO_UI.provMovementsCache.get(Number(provId)) || [];
-    const movs = stateMovs.length >= cachedMovs.length ? stateMovs : cachedMovs;
+    const movs = hasCached ? cachedMovs : stateMovs;
 
     const toSortableDate = (raw) => {
       const s = String(raw || '').trim();
@@ -78247,65 +78248,149 @@ function initApp() {
       return s;
     };
 
-    const sorted = [...movs].sort((a, b) => {
-      const fa = toSortableDate(a.fi || a.fecha || a.f || '');
-      const fb = toSortableDate(b.fi || b.fecha || b.f || '');
-      if (fa !== fb) return fa.localeCompare(fb);
-      return Number(a.id || 0) - Number(b.id || 0);
-    });
+    const sorted = [...movs]
+      .filter((m) => {
+        if (!m || m.anulado) return false;
+        const tipoStr = String(m.tipoComp || m.tipo || m.tcn || '');
+        if (m.esCompensacion || /COMPENSACI[ÓO]N/i.test(tipoStr)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const fa = toSortableDate(a.fi || a.fecha || a.f || '');
+        const fb = toSortableDate(b.fi || b.fecha || b.f || '');
+        if (fa !== fb) return fa.localeCompare(fb);
+        return Number(a.id || 0) - Number(b.id || 0);
+      });
 
-    // En Cuenta Corriente COMPRA: dh === -1 es factura de compra (deuda con el proveedor), dh === 1 es pago realizado
-    let totalPagos = 0;
-    const cargos = [];
+    // Reconstruir estado unificado de Cuenta Corriente (VENTA + COMPRA), idéntico a la vista de Cuenta Corriente
+    let totalDebeAll = 0;
+    let totalHaberAll = 0;
+    const rows = [];
+
     sorted.forEach((m) => {
-      if (!m || m.esCompensacion) return;
-      const origUpper = String(m.origen || 'COMPRA').toUpperCase();
-      if (origUpper !== 'COMPRA' && origUpper !== '') return;
-      const imp = roundMoney(Math.abs(Number(m.importe ?? m.imp ?? Math.max(Number(m.debe || m.d || 0), Number(m.haber || m.h || 0))) || 0));
-      if (!(imp > 0)) return;
-      if (Number(m.dh) === -1) {
-        const rawFecha = String(m.fi || m.fecha || m.f || '');
-        const fAr = rawFecha.includes('/') ? rawFecha : formatIsoDateToAr(rawFecha);
-        const tipoStr = String(m.tipoComp || m.tipo || m.tcn || 'FACTURA DE COMPRA').trim();
-        const numStr = String(m.comprobante || m.numero || m.n || 'S/N').trim();
-        cargos.push({
-          id: String(m.id || `${rawFecha}-${numStr}`),
-          fechaIso: toSortableDate(rawFecha),
-          fechaAr: fAr,
-          tipo: tipoStr,
-          numero: numStr,
-          obs: String(m.obs || '').trim(),
-          importeOriginal: imp,
-          pagadoPrevio: 0,
-          saldoPendiente: imp
-        });
-      } else if (Number(m.dh) === 1) {
-        totalPagos = roundMoney(totalPagos + imp);
+      const impRaw = roundMoney(Math.abs(Number(m.importe ?? m.imp ?? Math.max(Number(m.debe ?? m.d ?? 0), Number(m.haber ?? m.h ?? 0))) || 0));
+      const debe = roundMoney(Math.max(0, Number(m.debe ?? m.d ?? (Number(m.dh) === 1 ? impRaw : 0)) || 0));
+      const haber = roundMoney(Math.max(0, Number(m.haber ?? m.h ?? (Number(m.dh) === -1 ? impRaw : 0)) || 0));
+      const base = Math.max(debe, haber);
+      if (!(base > 0.009)) return;
+
+      totalDebeAll = roundMoney(totalDebeAll + debe);
+      totalHaberAll = roundMoney(totalHaberAll + haber);
+
+      const hasExplicitPend = (m.pend !== undefined && m.pend !== null) || (m.pendiente !== undefined && m.pendiente !== null);
+      const pendInit = hasExplicitPend
+        ? roundMoney(Math.max(0, Math.min(base, Number(m.pend ?? m.pendiente) || 0)))
+        : base;
+      const cancInit = roundMoney(Math.max(0, base - pendInit));
+
+      const rawFecha = String(m.fi || m.fecha || m.f || '');
+      const fAr = rawFecha.includes('/') ? rawFecha : formatIsoDateToAr(rawFecha);
+      const tipoStr = String(m.tipoComp || m.tipo || m.tcn || 'COMPROBANTE').trim();
+      const numStr = String(m.comprobante || m.numero || m.n || 'S/N').trim();
+      rows.push({
+        id: String(m.id || `${rawFecha}-${numStr}`),
+        movId: Number(m.id || 0),
+        fechaIso: toSortableDate(rawFecha),
+        fechaAr: fAr,
+        origen: String(m.origen || 'VENTA').toUpperCase(),
+        tipo: tipoStr,
+        numero: numStr,
+        obs: String(m.obs || '').trim(),
+        debe,
+        haber,
+        importeOriginal: base,
+        pagadoPrevio: cancInit,
+        pendiente: pendInit
+      });
+    });
+
+    const saldoCtaCte = roundMoney(totalDebeAll - totalHaberAll);
+    const saldoNetoProveedor = roundMoney(Math.max(0, -saldoCtaCte));
+
+    // Reconciliar pendientes implícitos en movimientos históricos (misma regla que Cuenta Corriente)
+    const sumPendDebeInit = roundMoney(rows.reduce((acc, r) => acc + (r.debe > 0.009 ? r.pendiente : 0), 0));
+    const sumPendHaberInit = roundMoney(rows.reduce((acc, r) => acc + (r.haber > 0.009 ? r.pendiente : 0), 0));
+    const expectedOpenDebe = roundMoney(saldoCtaCte + sumPendHaberInit);
+    if (expectedOpenDebe > sumPendDebeInit + 0.05 && rows.length > 0) {
+      let rem = roundMoney(expectedOpenDebe - sumPendDebeInit);
+      for (let i = rows.length - 1; i >= 0 && rem > 0.009; i--) {
+        const r = rows[i];
+        if (r.debe > 0.009) {
+          const room = roundMoney(Math.max(0, r.debe - r.pendiente));
+          if (room > 0.009) {
+            const add = roundMoney(Math.min(room, rem));
+            r.pendiente = roundMoney(r.pendiente + add);
+            r.pagadoPrevio = roundMoney(Math.max(0, r.debe - r.pendiente));
+            rem = roundMoney(rem - add);
+          }
+        }
       }
-    });
+    }
+    const sumPendDebeNow = roundMoney(rows.reduce((acc, r) => acc + (r.debe > 0.009 ? r.pendiente : 0), 0));
+    const expectedOpenHaber = roundMoney(-saldoCtaCte + sumPendDebeNow);
+    if (expectedOpenHaber > sumPendHaberInit + 0.05 && rows.length > 0) {
+      let rem = roundMoney(expectedOpenHaber - sumPendHaberInit);
+      for (let i = rows.length - 1; i >= 0 && rem > 0.009; i--) {
+        const r = rows[i];
+        if (r.haber > 0.009) {
+          const room = roundMoney(Math.max(0, r.haber - r.pendiente));
+          if (room > 0.009) {
+            const add = roundMoney(Math.min(room, rem));
+            r.pendiente = roundMoney(r.pendiente + add);
+            r.pagadoPrevio = roundMoney(Math.max(0, r.haber - r.pendiente));
+            rem = roundMoney(rem - add);
+          }
+        }
+      }
+    }
 
-    let remPagos = totalPagos;
-    cargos.forEach((c) => {
-      if (remPagos <= 0) return;
-      const aplica = Math.min(c.saldoPendiente, remPagos);
-      c.pagadoPrevio = roundMoney(aplica);
-      c.saldoPendiente = roundMoney(c.saldoPendiente - aplica);
-      remPagos = roundMoney(remPagos - aplica);
-    });
+    const openDebes = rows.filter((r) => r.debe > 0.009 && r.pendiente > 0.009);
+    const openHabers = rows.filter((r) => r.haber > 0.009 && r.pendiente > 0.009);
 
-    const pendientes = cargos.filter((c) => c.saldoPendiente >= 0.01);
-    const totalDeudaComprobantes = roundMoney(pendientes.reduce((acc, c) => acc + c.saldoPendiente, 0));
-    const saldoNetoProveedor = roundMoney(totalDeudaComprobantes - remPagos);
+    const deudaClientePendiente = roundMoney(openDebes.reduce((acc, r) => acc + r.pendiente, 0));
+    const deudaClienteCount = openDebes.length;
+    const totalHaberPendiente = roundMoney(openHabers.reduce((acc, r) => acc + r.pendiente, 0));
+    const compensableAhora = roundMoney(Math.min(deudaClientePendiente, totalHaberPendiente));
+
+    // Proyectar compensación FIFO de la deuda cliente sobre los comprobantes a favor (del más viejo al más nuevo)
+    let remComp = compensableAhora;
+    const pendientes = openHabers.map((h) => {
+      const compAplicable = roundMoney(Math.min(h.pendiente, remComp));
+      remComp = roundMoney(Math.max(0, remComp - compAplicable));
+      const saldoNetoComp = roundMoney(Math.max(0, h.pendiente - compAplicable));
+      return {
+        id: h.id,
+        movId: h.movId,
+        fechaIso: h.fechaIso,
+        fechaAr: h.fechaAr,
+        origen: h.origen,
+        tipo: h.tipo,
+        numero: h.numero,
+        obs: h.obs,
+        importeOriginal: h.importeOriginal,
+        pagadoPrevio: h.pagadoPrevio,
+        compAplicable,
+        saldoPendienteBruto: h.pendiente,
+        saldoPendiente: saldoNetoComp
+      };
+    });
 
     return {
       pendientes,
-      saldoNetoProveedor
+      saldoNetoProveedor,
+      saldoCtaCte,
+      totalHaberPendiente,
+      deudaClientePendiente,
+      deudaClienteCount,
+      compensableAhora
     };
   }
 
   function renderOpProveedorState() {
     const prov = ORDEN_PAGO_UI.selectedProveedor;
     const kpisWrap = document.getElementById('op-prov-kpis');
+    const compBanner = document.getElementById('op-prov-comp-banner');
+    const compSummaryEl = document.getElementById('op-prov-comp-summary');
     const actionBar = document.getElementById('op-mercaderia-action-bar');
     const clearBtn = document.getElementById('btn-op-clear-prov');
     const tbody = document.getElementById('op-prov-pendientes-tbody');
@@ -78314,6 +78399,7 @@ function initApp() {
 
     if (!prov) {
       if (kpisWrap) kpisWrap.hidden = true;
+      if (compBanner) compBanner.hidden = true;
       if (actionBar) actionBar.hidden = true;
       if (clearBtn) {
         clearBtn.hidden = false;
@@ -78334,8 +78420,25 @@ function initApp() {
       clearBtn.disabled = false;
     }
 
-    const { pendientes, saldoNetoProveedor } = computeOpProviderPendingComprobantes(prov.id);
+    const opCalc = computeOpProviderPendingComprobantes(prov.id);
+    const {
+      pendientes,
+      saldoNetoProveedor,
+      saldoCtaCte,
+      totalHaberPendiente,
+      deudaClientePendiente,
+      deudaClienteCount,
+      compensableAhora
+    } = opCalc;
     ORDEN_PAGO_UI.provPendingComprobantes = pendientes;
+    ORDEN_PAGO_UI.lastProvCalc = opCalc;
+
+    if (compBanner) {
+      compBanner.hidden = !(compensableAhora > 0.009);
+      if (compSummaryEl && compensableAhora > 0.009) {
+        compSummaryEl.textContent = `Deuda cliente: $ ${formatArs(deudaClientePendiente)} (${deudaClienteCount} comp.) · Haber: $ ${formatArs(totalHaberPendiente)} · Neto a pagar: $ ${formatArs(saldoNetoProveedor)}`;
+      }
+    }
 
     const montoInp = document.getElementById('op-prov-monto-input');
     let montoAbonar = roundMoney(Math.max(0, parsePeMoney(montoInp?.value)));
@@ -78343,7 +78446,7 @@ function initApp() {
     if (ORDEN_PAGO_UI.manualSelectionMode) {
       let sumChecked = 0;
       pendientes.forEach((c) => {
-        if (ORDEN_PAGO_UI.selectedCompIds.has(c.id)) {
+        if (c.saldoPendiente > 0.009 && ORDEN_PAGO_UI.selectedCompIds.has(c.id)) {
           sumChecked = roundMoney(sumChecked + c.saldoPendiente);
         }
       });
@@ -78355,7 +78458,7 @@ function initApp() {
       ORDEN_PAGO_UI.selectedCompIds.clear();
       let rem = montoAbonar;
       pendientes.forEach((c) => {
-        if (rem > 0.009) {
+        if (c.saldoPendiente > 0.009 && rem > 0.009) {
           ORDEN_PAGO_UI.selectedCompIds.add(c.id);
           rem = roundMoney(rem - c.saldoPendiente);
         }
@@ -78366,14 +78469,16 @@ function initApp() {
     let remDist = montoAbonar;
     const rowsCalc = pendientes.map((c) => {
       let aplica = 0;
-      if (ORDEN_PAGO_UI.manualSelectionMode) {
-        if (ORDEN_PAGO_UI.selectedCompIds.has(c.id) && remDist > 0) {
+      if (c.saldoPendiente > 0.009) {
+        if (ORDEN_PAGO_UI.manualSelectionMode) {
+          if (ORDEN_PAGO_UI.selectedCompIds.has(c.id) && remDist > 0) {
+            aplica = roundMoney(Math.min(c.saldoPendiente, remDist));
+            remDist = roundMoney(remDist - aplica);
+          }
+        } else if (remDist > 0) {
           aplica = roundMoney(Math.min(c.saldoPendiente, remDist));
           remDist = roundMoney(remDist - aplica);
         }
-      } else if (remDist > 0) {
-        aplica = roundMoney(Math.min(c.saldoPendiente, remDist));
-        remDist = roundMoney(remDist - aplica);
       }
       const saldoPost = roundMoney(Math.max(0, c.saldoPendiente - aplica));
       return { ...c, aplica, saldoPost };
@@ -78388,10 +78493,20 @@ function initApp() {
     const elRest = document.getElementById('op-kpi-prov-restante');
     const elRestSub = document.getElementById('op-kpi-prov-restante-sub');
 
+    const payablesCount = pendientes.filter((c) => c.saldoPendiente > 0.009).length;
+
     if (elNom) elNom.textContent = prov.nombre || 'PROVEEDOR';
     if (elMeta) elMeta.textContent = `Cód. #${prov.codigo || prov.id} · CUIT/Doc: ${prov.nroDoc || prov.cuit || 'S/D'}`;
     if (elSaldo) elSaldo.textContent = `$ ${formatArs(saldoNetoProveedor)}`;
-    if (elSaldoSub) elSaldoSub.textContent = `${pendientes.length} factura(s) de compra pendiente(s)`;
+    if (elSaldoSub) {
+      if (saldoCtaCte > 0.009) {
+        elSaldoSub.textContent = `Titular con saldo deudor en Cta. Cte.: $ ${formatArs(saldoCtaCte)}`;
+      } else if (deudaClientePendiente > 0.009) {
+        elSaldoSub.textContent = `Haber $ ${formatArs(totalHaberPendiente)} − Deuda cliente $ ${formatArs(deudaClientePendiente)}`;
+      } else {
+        elSaldoSub.textContent = `${payablesCount} comprobante(s) pendiente(s)`;
+      }
+    }
     if (elAbonar) elAbonar.textContent = `$ ${formatArs(montoAbonar)}`;
     const aplicadosCount = rowsCalc.filter((r) => r.aplica > 0.009).length;
     if (elAbonarSub) {
@@ -78399,7 +78514,7 @@ function initApp() {
         ? `Cubre ${aplicadosCount} comprobante(s)`
         : montoAbonar > 0
           ? 'Pago a cuenta en Cta. Cte. Proveedor'
-          : 'Ingresá monto o tildá facturas';
+          : 'Ingresá monto o tildá comprobantes';
     }
     const restante = roundMoney(Math.max(0, saldoNetoProveedor - montoAbonar));
     if (elRest) elRest.textContent = `$ ${formatArs(restante)}`;
@@ -78409,21 +78524,26 @@ function initApp() {
 
     if (tbody) {
       if (rowsCalc.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Este proveedor no registra facturas pendientes en Cuenta Corriente. Podés ingresar igualmente un Monto a Pagar para registrar una Orden de Pago por Compra de Mercadería.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">Este proveedor no registra comprobantes pendientes en Cuenta Corriente. Podés ingresar igualmente un Monto a Pagar para registrar una Orden de Pago por Compra de Mercadería.</td></tr>';
       } else {
         tbody.innerHTML = rowsCalc
           .map((r) => {
-            const isChecked = r.aplica > 0.009 || ORDEN_PAGO_UI.selectedCompIds.has(r.id);
-            return `<tr style="${isChecked ? 'background:#eff6ff;' : ''}">
+            const canSelect = r.saldoPendiente > 0.009;
+            const isChecked = canSelect && (r.aplica > 0.009 || ORDEN_PAGO_UI.selectedCompIds.has(r.id));
+            const pagCompParts = [];
+            if (r.pagadoPrevio > 0.009) pagCompParts.push(`$ ${formatArs(r.pagadoPrevio)}`);
+            if (r.compAplicable > 0.009) pagCompParts.push(`<span style="color:#15803d;font-weight:700;">Comp. $ ${formatArs(r.compAplicable)}</span>`);
+            const pagCompHtml = pagCompParts.length > 0 ? pagCompParts.join('<br>') : '$ 0,00';
+            return `<tr style="${isChecked ? 'background:#eff6ff;' : (!canSelect ? 'background:#f0fdf4;' : '')}">
               <td style="text-align:center;">
-                <input type="checkbox" data-op-comp-chk="${escapeHtml(r.id)}" ${isChecked ? 'checked' : ''} style="width:17px;height:17px;accent-color:#1d4ed8;cursor:pointer;">
+                <input type="checkbox" data-op-comp-chk="${escapeHtml(r.id)}" ${isChecked ? 'checked' : ''} ${canSelect ? '' : 'disabled'} style="width:17px;height:17px;accent-color:#1d4ed8;cursor:${canSelect ? 'pointer' : 'not-allowed'};">
               </td>
               <td><strong>${escapeHtml(r.fechaAr || r.fechaIso)}</strong></td>
               <td><strong>${escapeHtml(r.tipo)} ${escapeHtml(r.numero)}</strong></td>
               <td style="color:var(--text-secondary); font-size:0.84rem;">${r.obs ? escapeHtml(r.obs) : '—'}</td>
               <td class="num-col">$ ${formatArs(r.importeOriginal)}</td>
-              <td class="num-col" style="color:var(--text-secondary);">$ ${formatArs(r.pagadoPrevio)}</td>
-              <td class="num-col" style="font-weight:800; color:#dc2626;">$ ${formatArs(r.saldoPendiente)}</td>
+              <td class="num-col" style="color:var(--text-secondary);">${pagCompHtml}</td>
+              <td class="num-col" style="font-weight:800; color:${canSelect ? '#dc2626' : '#15803d'};">$ ${formatArs(r.saldoPendiente)}</td>
               <td class="num-col" style="font-weight:800; color:#1d4ed8;">${r.aplica > 0 ? `$ ${formatArs(r.aplica)}` : '—'}</td>
               <td class="num-col" style="font-weight:700;">$ ${formatArs(r.saldoPost)}</td>
             </tr>`;
@@ -78478,7 +78598,7 @@ function initApp() {
     updateOrdenPagoGastoLiveKpis();
 
     try {
-      const res = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(prov.id)}&origen=COMPRA&_t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`api/clientes.php?action=movimientos&id=${encodeURIComponent(prov.id)}&_t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         ORDEN_PAGO_UI.provMovementsCache.set(Number(prov.id), Array.isArray(data.movimientos) ? data.movimientos : []);
@@ -78487,12 +78607,13 @@ function initApp() {
 
     const { pendientes, saldoNetoProveedor } = computeOpProviderPendingComprobantes(prov.id);
     if (montoInp) {
-      if (pendientes.length > 0) {
+      const payables = pendientes.filter((c) => c.saldoPendiente > 0.009);
+      if (payables.length > 0 && saldoNetoProveedor > 0.009) {
         ORDEN_PAGO_UI.manualSelectionMode = true;
-        pendientes.forEach((c) => ORDEN_PAGO_UI.selectedCompIds.add(c.id));
-        const totalSel = roundMoney(pendientes.reduce((acc, c) => acc + c.saldoPendiente, 0));
+        payables.forEach((c) => ORDEN_PAGO_UI.selectedCompIds.add(c.id));
+        const totalSel = roundMoney(payables.reduce((acc, c) => acc + c.saldoPendiente, 0));
         montoInp.value = totalSel > 0 ? formatPeMoneyValue(totalSel) : '';
-      } else if (saldoNetoProveedor > 0) {
+      } else if (saldoNetoProveedor > 0.009) {
         montoInp.value = formatPeMoneyValue(saldoNetoProveedor);
       } else {
         montoInp.value = '';
@@ -79360,8 +79481,49 @@ function initApp() {
 
       document.getElementById('btn-op-check-all')?.addEventListener('click', () => {
         ORDEN_PAGO_UI.manualSelectionMode = true;
-        (ORDEN_PAGO_UI.provPendingComprobantes || []).forEach((c) => ORDEN_PAGO_UI.selectedCompIds.add(c.id));
+        (ORDEN_PAGO_UI.provPendingComprobantes || []).forEach((c) => {
+          if (c.saldoPendiente > 0.009) ORDEN_PAGO_UI.selectedCompIds.add(c.id);
+        });
         renderOpProveedorState();
+      });
+
+      document.getElementById('btn-op-compensar-saldos')?.addEventListener('click', async () => {
+        const prov = ORDEN_PAGO_UI.selectedProveedor;
+        const calc = ORDEN_PAGO_UI.lastProvCalc;
+        if (!prov || !calc || !(calc.compensableAhora > 0.009)) return;
+        const okComp = await showBrandConfirmDialog(
+          `Se compensarán $ ${formatArs(calc.compensableAhora)} entre la deuda cliente (${calc.deudaClienteCount} comprobante/s) y el saldo a favor del proveedor ${String(prov.nombre || '').toUpperCase()}.\n\nSaldo neto a pagar luego de compensar: $ ${formatArs(calc.saldoNetoProveedor)}`,
+          {
+            title: 'Compensar Saldos en Cuenta Corriente',
+            acceptLabel: 'Compensar',
+            cancelLabel: 'Cancelar'
+          }
+        );
+        if (!okComp) return;
+        try {
+          const compRes = await fetch('api/clientes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'compensar_saldos',
+              idCliente: Number(prov.id),
+              usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'ADMINISTRADOR'
+            })
+          });
+          const compData = await compRes.json().catch(() => ({}));
+          if (!compRes.ok || !compData.ok) {
+            await showBrandAlertDialog(compData.message || 'No se pudo completar la compensación de saldos.');
+            return;
+          }
+          if (typeof loadClientesDatabase === 'function') {
+            await loadClientesDatabase(true).catch(() => {});
+          }
+          await selectOpProveedor(prov);
+          if (typeof renderCtaCteProveedoresList === 'function') renderCtaCteProveedoresList();
+          if (typeof renderCtaCteClientesList === 'function') renderCtaCteClientesList();
+        } catch (err) {
+          await showBrandAlertDialog(err?.message || 'Error de conexión al compensar saldos.');
+        }
       });
 
       document.getElementById('btn-op-uncheck-all')?.addEventListener('click', () => {
@@ -79463,14 +79625,20 @@ function initApp() {
           : 'Pago a cuenta de mercadería';
         const conceptoFinal = `COMPRA DE MERCADERÍA · ${detalleCompsStr}${obsUser ? ` · ${obsUser}` : ''}`;
 
+        const opCalcNow = ORDEN_PAGO_UI.lastProvCalc || computeOpProviderPendingComprobantes(prov.id);
+        const needsAutoComp = Boolean(opCalcNow && opCalcNow.compensableAhora > 0.009);
+
         const medioDetalle = medioPago === 'Pago Combinado'
           ? `Pago Combinado (Efectivo $ ${formatArs(impEfectivo)} + Transf. $ ${formatArs(impBanco)})`
           : medioPago;
         const confirmMercMsg = [
           `• Orden: ${numeroOp}`,
           `• Proveedor: ${String(prov.nombre || '').toUpperCase()}`,
+          needsAutoComp
+            ? `• Compensación Cta. Cte.: $ ${formatArs(opCalcNow.compensableAhora)} (${opCalcNow.deudaClienteCount} comp. cliente)`
+            : '',
           `• Origen: ${medioDetalle}`,
-          `• Importe: $ ${formatArs(montoTotal)}`,
+          `• Importe a abonar: $ ${formatArs(montoTotal)}`,
           imputacionesDetalle.length > 0
             ? `• Comprobantes: ${imputacionesDetalle.map((d) => d.comprobante).join(', ')}`
             : ''
@@ -79484,6 +79652,24 @@ function initApp() {
 
         ORDEN_PAGO_UI.isSubmitting = true;
         try {
+          // 0. Si el titular tiene deuda cliente pendiente compensable, compensar primero en Cuenta Corriente
+          if (needsAutoComp) {
+            const compRes = await fetch('api/clientes.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'compensar_saldos',
+                idCliente: Number(prov.id),
+                usuario
+              })
+            });
+            const compData = await compRes.json().catch(() => ({}));
+            if (!compRes.ok || !compData.ok) {
+              await showBrandAlertDialog(compData.message || 'No se pudo compensar la deuda cliente previa antes de emitir la Orden de Pago.');
+              return;
+            }
+          }
+
           // 1. Imputar en Cuenta Corriente del Proveedor (origen COMPRA, dh = +1)
           const savedCtaMov = await imputarMovimientoEnCuentaCorrienteTercero({
             terceroObj: prov,
@@ -79562,6 +79748,11 @@ function initApp() {
 
           const obsInp = document.getElementById('op-prov-obs-input');
           if (obsInp) obsInp.value = '';
+          if (needsAutoComp && typeof loadClientesDatabase === 'function') {
+            await loadClientesDatabase(true).catch(() => {});
+            if (typeof renderCtaCteProveedoresList === 'function') renderCtaCteProveedoresList();
+            if (typeof renderCtaCteClientesList === 'function') renderCtaCteClientesList();
+          }
           await selectOpProveedor(prov);
           updateOrdenPagoHeaderStatus();
           renderOrdenPagoHistorialTable();
