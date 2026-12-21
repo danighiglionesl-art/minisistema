@@ -12722,6 +12722,15 @@ function formatIsoToDdMmYyyy(isoStr) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function formatIsoDateToAr(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.includes('/')) return s.slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return s;
+}
+
 function addDaysToToday(days = 365) {
   const d = new Date();
   d.setDate(d.getDate() + (Number(days) || 365));
@@ -78284,7 +78293,9 @@ function initApp() {
       const cancInit = roundMoney(Math.max(0, base - pendInit));
 
       const rawFecha = String(m.fi || m.fecha || m.f || '');
-      const fAr = rawFecha.includes('/') ? rawFecha : formatIsoDateToAr(rawFecha);
+      const fAr = (m.f && String(m.f).includes('/'))
+        ? String(m.f).slice(0, 10)
+        : (rawFecha.includes('/') ? rawFecha.slice(0, 10) : formatIsoDateToAr(rawFecha));
       const tipoStr = String(m.tipoComp || m.tipo || m.tcn || 'COMPROBANTE').trim();
       const numStr = String(m.comprobante || m.numero || m.n || 'S/N').trim();
       rows.push({
