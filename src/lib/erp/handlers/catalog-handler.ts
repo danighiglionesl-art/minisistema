@@ -44,7 +44,7 @@ function normalizeProductUnitsForTenant(
   if (tenant?.is_base || (slug !== "casanueva" && slug !== "casa-nueva")) {
     return rawName;
   }
-  let s = String(rawName || "");
+  let s = String(rawName || "").replace(/\s+/g, " ").trim();
   s = s.replace(
     /((?:^|[\s(/.,;-]|\bX\s*)\d[0O]*)(\s*)(GRS?|G|ML|C\.?C\.?|CM\s*3|CM³|LTS?|LITROS?|L|KGS?|MG|CL|CM|MM|MTS|MT|UN|UNI|UNID|U)(?=(?:[\s)/.,;-]|$))/gi,
     (_m, numPart: string, sp: string, unit: string) =>
@@ -67,7 +67,7 @@ function normalizeProductUnitsForTenant(
     /((?:^|[\s(/.,;-]|\dX)\d+(?:[.,]\d+)?)(G|ML|LT|KG|KGS|MG|CL|CM|MM|MTS|MT|UN|UNI|UNID|U)(?=(?:[\s)/.,;-]|$))/gi,
     (_m, prefixNum: string, unit: string) => `${prefixNum} ${unit.toUpperCase()}`
   );
-  return s;
+  return s.replace(/\s+/g, " ").trim();
 }
 
 export function applyCatalogDeltas(
