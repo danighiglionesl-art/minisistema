@@ -85726,6 +85726,48 @@ function initApp() {
     sel.value = hasPrev ? prevVal : '';
   }
 
+  function populatePpMarcasFilter() {
+    const sel = document.getElementById('pp-filter-marca');
+    if (!sel) return;
+    const prevVal = String(sel.value || '');
+    const provId = Number(ppState.selectedProvId) || 0;
+    const rubroId = Number(document.getElementById('pp-filter-rubro')?.value) || 0;
+    let allowedMarcaIds = null;
+    if (provId > 0) {
+      allowedMarcaIds = new Set();
+      (STATE.articulos || []).forEach((art) => {
+        if (!isArtAssignedToSupplier(art, provId)) return;
+        if (rubroId > 0 && Number(art.r) !== rubroId) return;
+        const mid = Number(art.mk);
+        if (mid > 0) allowedMarcaIds.add(mid);
+      });
+    }
+
+    sel.textContent = '';
+    const optAll = document.createElement('option');
+    optAll.value = '';
+    optAll.textContent = 'Todas las marcas';
+    sel.appendChild(optAll);
+
+    const marcasSource = Array.isArray(STATE.marcas)
+      ? STATE.marcas
+      : Array.from(STATE.marcasMap?.values() || []);
+
+    const marcasSorted = [...marcasSource]
+      .filter((m) => m && (!allowedMarcaIds || allowedMarcaIds.has(Number(m.id))))
+      .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es-AR'));
+
+    marcasSorted.forEach((m) => {
+      const opt = document.createElement('option');
+      opt.value = String(m.id);
+      opt.textContent = String(m.nombre || '').trim();
+      sel.appendChild(opt);
+    });
+
+    const hasPrev = prevVal && Array.from(sel.options).some((o) => String(o.value) === prevVal);
+    sel.value = hasPrev ? prevVal : '';
+  }
+
   function populatePpProveedoresSelect() {
     const sel = document.getElementById('pp-proveedor-select');
     if (!sel) return;
@@ -85907,6 +85949,7 @@ function initApp() {
     const provId = Number(ppState.selectedProvId) || 0;
     const stockMode = document.getElementById('pp-stock-mode')?.value || 'todos';
     const rubroId = Number(document.getElementById('pp-filter-rubro')?.value) || 0;
+    const marcaId = Number(document.getElementById('pp-filter-marca')?.value) || 0;
     const q = String(document.getElementById('pp-filter-q')?.value || '').trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
 
@@ -85931,6 +85974,7 @@ function initApp() {
         seenIds.add(aid);
       }
       if (rubroId > 0 && Number(art.r) !== rubroId) return false;
+      if (marcaId > 0 && Number(art.mk) !== marcaId) return false;
       const sf = Number(art.sf ?? 0);
       const sm = getArticleStockMinimo(art);
       if (stockMode === 'bajo_minimo' && !(sf < sm)) return false;
@@ -85964,10 +86008,40 @@ function initApp() {
     updatePpKpis();
   }
 
-  async function saveInlineArticleStockMinimo(art, newSmValue) {
+  async function saveInlineArticleStockMinimo(art, newSmValue, opts = {}) {
     if (!art) return;
     const smClean = Math.max(0, round2(Number(newSmValue) || 0));
     art.sm = smClean;
+    const inOrder = ppState.orderItems.find((it) => Number(it.artId) === Number(art.id));
+    if (inOrder) {
+      inOrder.stockMinimo = smClean;
+    }
+
+    if (opts.rowRefs) {
+      const { ppAllowFrac, sf, sfPill, tdFalt, inpQty } = opts.rowRefs;
+      const smDisp = ppAllowFrac ? smClean : Math.round(smClean);
+      const isLow = sf < smDisp;
+      const faltante = isLow
+        ? (ppAllowFrac ? Math.max(0.01, round2(smDisp - sf)) : Math.max(1, Math.round(smDisp - sf)))
+        : 0;
+      if (sfPill) {
+        sfPill.className = isLow ? 'pp-low-stock-pill' : 'pp-ok-stock-pill';
+        sfPill.textContent = isLow ? `⚠️ ${sf} u.` : `${sf} u.`;
+      }
+      if (tdFalt) {
+        tdFalt.innerHTML = isLow
+          ? `<strong style="color:#dc2626;">Pedir ${faltante} u.</strong>`
+          : `<span style="color:var(--silver-muted); font-size:0.8rem;">Cubierto</span>`;
+      }
+      if (inpQty && !inOrder) {
+        const nextAddQ = faltante > 0 ? faltante : 1;
+        inpQty.value = String(ppAllowFrac ? nextAddQ : Math.max(1, Math.round(Number(nextAddQ) || 1)));
+      }
+      populatePpProveedoresSelect();
+      if (inOrder) renderPpOrderTable();
+      updatePpKpis();
+    }
+
     try {
       await fetch('api/catalog.php', {
         method: 'POST',
@@ -85979,13 +86053,12 @@ function initApp() {
         })
       });
     } catch {}
-    const inOrder = ppState.orderItems.find((it) => Number(it.artId) === Number(art.id));
-    if (inOrder) {
-      inOrder.stockMinimo = smClean;
+
+    if (!opts.rowRefs) {
+      populatePpProveedoresSelect();
+      applyPpSupplierFilters(ppState.currentPage);
+      renderPpOrderTable();
     }
-    populatePpProveedoresSelect();
-    applyPpSupplierFilters(ppState.currentPage);
-    renderPpOrderTable();
     showPpFeedback(`✅ Stock Mínimo actualizado en #${art.c} (${art.n}): ${smClean} u.`);
   }
 
@@ -86058,7 +86131,7 @@ function initApp() {
     });
 
     const frag = document.createDocumentFragment();
-    pageItems.forEach((art) => {
+    pageItems.forEach((art, rowIdx) => {
       const tr = document.createElement('tr');
       const ppAllowFrac = doesArticleAllowFraction(art);
       const sf = ppAllowFrac ? round2(Number(art.sf ?? 0)) : Math.round(Number(art.sf ?? 0));
@@ -86130,11 +86203,10 @@ function initApp() {
       inpSm.min = '0';
       inpSm.step = '1';
       inpSm.className = 'form-input form-input--compact code-mono-input pp-inline-sm-input';
+      inpSm.dataset.ppSmIdx = String(rowIdx);
       inpSm.value = String(sm);
-      inpSm.title = 'Editar Stock Mínimo Sugerido de este producto';
-      inpSm.addEventListener('change', () => {
-        saveInlineArticleStockMinimo(art, inpSm.value);
-      });
+      inpSm.title = 'Editar Stock Mínimo Sugerido de este producto (TAB para pasar al siguiente)';
+      let lastCommittedSm = String(sm);
       smWrap.appendChild(inpSm);
       tdSm.appendChild(smWrap);
       tr.appendChild(tdSm);
@@ -86164,6 +86236,53 @@ function initApp() {
       });
       inpQty.addEventListener('input', () => {
         stripDecimalInputIfNotFrac(inpQty, ppAllowFrac);
+      });
+
+      const commitSmIfChanged = () => {
+        const curVal = String(Math.max(0, round2(Number(inpSm.value) || 0)));
+        if (curVal === lastCommittedSm) return;
+        lastCommittedSm = curVal;
+        saveInlineArticleStockMinimo(art, inpSm.value, {
+          rowRefs: { ppAllowFrac, sf, sfPill, tdFalt, inpQty }
+        });
+      };
+
+      inpSm.addEventListener('focus', () => {
+        try { inpSm.select(); } catch (_e) {}
+      });
+      inpSm.addEventListener('change', commitSmIfChanged);
+      inpSm.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Tab' || ev.key === 'Enter') {
+          ev.preventDefault();
+          commitSmIfChanged();
+          const delta = ev.key === 'Tab' && ev.shiftKey ? -1 : 1;
+          const nextIdx = rowIdx + delta;
+          if (nextIdx >= 0 && nextIdx < pageItems.length) {
+            const nextInp = tbody.querySelector(`input.pp-inline-sm-input[data-pp-sm-idx="${nextIdx}"]`);
+            if (nextInp) {
+              nextInp.focus();
+              try { nextInp.select(); } catch (_e) {}
+              nextInp.scrollIntoView({ block: 'nearest' });
+            }
+          } else if (delta > 0 && ppState.currentPage < totalPages) {
+            goToPpSupplierPage(ppState.currentPage + 1);
+            const firstNext = tbody.querySelector('input.pp-inline-sm-input[data-pp-sm-idx="0"]');
+            if (firstNext) {
+              firstNext.focus();
+              try { firstNext.select(); } catch (_e) {}
+              firstNext.scrollIntoView({ block: 'nearest' });
+            }
+          } else if (delta < 0 && ppState.currentPage > 1) {
+            goToPpSupplierPage(ppState.currentPage - 1);
+            const allSmInputs = tbody.querySelectorAll('input.pp-inline-sm-input');
+            const lastPrev = allSmInputs.length > 0 ? allSmInputs[allSmInputs.length - 1] : null;
+            if (lastPrev) {
+              lastPrev.focus();
+              try { lastPrev.select(); } catch (_e) {}
+              lastPrev.scrollIntoView({ block: 'nearest' });
+            }
+          }
+        }
       });
 
       const btnAdd = document.createElement('button');
@@ -86442,6 +86561,10 @@ function initApp() {
     const rubroLabel = rubroSel && rubroSel.value && rubroSel.selectedIndex >= 0
       ? String(rubroSel.options[rubroSel.selectedIndex].textContent || '').trim()
       : 'Todos los rubros';
+    const marcaSel = document.getElementById('pp-filter-marca');
+    const marcaLabel = marcaSel && marcaSel.value && marcaSel.selectedIndex >= 0
+      ? String(marcaSel.options[marcaSel.selectedIndex].textContent || '').trim()
+      : '';
     const qVal = String(document.getElementById('pp-filter-q')?.value || '').trim();
     const nowDate = new Date();
     const fechaHoraTxt = `${todayFormatted()} ${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
@@ -86515,7 +86638,7 @@ function initApp() {
   </div>
   <div class="info-bar">
     <div><strong>PROVEEDOR:</strong> ${escapeHtmlPp(provNombre)}${provCuit ? ` (CUIT: ${escapeHtmlPp(provCuit)})` : ''}</div>
-    <div><strong>Stock:</strong> ${escapeHtmlPp(stockModeLabel)} · <strong>Rubro:</strong> ${escapeHtmlPp(rubroLabel)}${qVal ? ` · <strong>Búsqueda:</strong> ${escapeHtmlPp(qVal)}` : ''}</div>
+    <div><strong>Stock:</strong> ${escapeHtmlPp(stockModeLabel)} · <strong>Rubro:</strong> ${escapeHtmlPp(rubroLabel)}${marcaLabel ? ` · <strong>Marca:</strong> ${escapeHtmlPp(marcaLabel)}` : ''}${qVal ? ` · <strong>Búsqueda:</strong> ${escapeHtmlPp(qVal)}` : ''}</div>
   </div>
   <table>
     <thead>
@@ -87335,6 +87458,7 @@ function initApp() {
         ppState.selectedProvId = Number(ord.proveedorId) || 0;
         populatePpProveedoresSelect();
         populatePpRubrosFilter();
+        populatePpMarcasFilter();
         const selProv = document.getElementById('pp-proveedor-select');
         if (selProv) selProv.value = String(ppState.selectedProvId);
         const inpWa = document.getElementById('pp-proveedor-whatsapp');
@@ -87594,6 +87718,7 @@ function initApp() {
     if (extraSugBox) extraSugBox.hidden = true;
     populatePpProveedoresSelect();
     populatePpRubrosFilter();
+    populatePpMarcasFilter();
     const selProv = document.getElementById('pp-proveedor-select');
     if (selProv) selProv.value = String(ppState.selectedProvId);
     const inpWa = document.getElementById('pp-proveedor-whatsapp');
@@ -87742,6 +87867,7 @@ function initApp() {
     if (!sec || sec.hidden) return;
     populatePpProveedoresSelect();
     populatePpRubrosFilter();
+    populatePpMarcasFilter();
     applyPpSupplierFilters(ppState.currentPage);
     renderPpOrderTable();
   };
@@ -87823,7 +87949,11 @@ function initApp() {
       });
 
       document.getElementById('pp-stock-mode')?.addEventListener('change', () => applyPpSupplierFilters(1));
-      document.getElementById('pp-filter-rubro')?.addEventListener('change', () => applyPpSupplierFilters(1));
+      document.getElementById('pp-filter-rubro')?.addEventListener('change', () => {
+        populatePpMarcasFilter();
+        applyPpSupplierFilters(1);
+      });
+      document.getElementById('pp-filter-marca')?.addEventListener('change', () => applyPpSupplierFilters(1));
       document.getElementById('pp-filter-q')?.addEventListener('input', () => applyPpSupplierFilters(1));
 
       document.getElementById('btn-pp-print-supplier-list')?.addEventListener('click', () => {
@@ -88108,6 +88238,8 @@ function initApp() {
       if (selStock) selStock.value = 'todos';
       const selRubro = document.getElementById('pp-filter-rubro');
       if (selRubro) selRubro.value = '';
+      const selMarca = document.getElementById('pp-filter-marca');
+      if (selMarca) selMarca.value = '';
       const inpFilterQ = document.getElementById('pp-filter-q');
       if (inpFilterQ) inpFilterQ.value = '';
       const inpExtra = document.getElementById('pp-extra-search-input');
@@ -88124,12 +88256,14 @@ function initApp() {
     if ((!Array.isArray(STATE.articulos) || STATE.articulos.length === 0) && typeof loadCatalogDatabase === 'function') {
       loadCatalogDatabase().then(() => {
         populatePpRubrosFilter();
+        populatePpMarcasFilter();
         populatePpProveedoresSelect();
         applyPpSupplierFilters(ppState.currentPage || 1);
         renderPpOrderTable();
       }).catch(() => {});
     }
     populatePpRubrosFilter();
+    populatePpMarcasFilter();
     populatePpProveedoresSelect();
     applyPpSupplierFilters(ppState.currentPage || 1);
     renderPpOrderTable();
