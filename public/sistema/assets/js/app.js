@@ -44599,10 +44599,11 @@ function initApp() {
 
   function formatPeMoneyLiveInput(el) {
     if (!el) return;
+    el.dataset.arsMoneyLive = '1';
     const raw = String(el.value || '');
     const caret = el.selectionStart ?? raw.length;
     const leftRaw = raw.slice(0, caret);
-    const digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
+    let digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
 
     let cleaned = raw.replace(/[^0-9,]/g, '');
     const commaIdx = cleaned.indexOf(',');
@@ -44610,6 +44611,10 @@ function initApp() {
     const decPart = commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
 
     intPart = intPart.replace(/^0+(?=\d)/, '');
+    const prependedZero = !intPart && commaIdx >= 0;
+    if (prependedZero && leftRaw.includes(',')) {
+      digitsBeforeCaret += 1;
+    }
     const formattedInt = intPart ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (commaIdx >= 0 ? '0' : '');
     const nextVal = decPart !== null ? `${formattedInt},${decPart}` : formattedInt;
 
@@ -44628,6 +44633,82 @@ function initApp() {
         try { el.setSelectionRange(nextPos, nextPos); } catch {}
       }
     }
+  }
+
+  // Permite usar el punto del teclado numérico (NumpadDecimal) y el punto en campos de importe
+  // como separador decimal (coma ",") en todos los inputs decimales es-AR del ERP.
+  if (!window.__MS_ARS_NUMPAD_DOT_BOUND__) {
+    window.__MS_ARS_NUMPAD_DOT_BOUND__ = true;
+    const insertCommaIntoDecimalInput = (el) => {
+      const val = String(el.value || '');
+      const start = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+      const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : val.length;
+      const outsideSelection = val.slice(0, start) + val.slice(end);
+      if (outsideSelection.includes(',')) {
+        const commaPos = val.indexOf(',');
+        if (commaPos >= 0 && typeof el.setSelectionRange === 'function') {
+          try { el.setSelectionRange(commaPos + 1, commaPos + 1); } catch {}
+        }
+        return;
+      }
+      el.value = `${val.slice(0, start)},${val.slice(end)}`;
+      if (typeof el.setSelectionRange === 'function') {
+        try { el.setSelectionRange(start + 1, start + 1); } catch {}
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const isEligibleDecimalTextInput = (el) => {
+      if (!el || el.tagName !== 'INPUT' || el.readOnly || el.disabled) return false;
+      if (String(el.type || '').toLowerCase() !== 'text') return false;
+      return String(el.getAttribute('inputmode') || el.inputMode || '').toLowerCase() === 'decimal';
+    };
+
+    const isLiveArsMoneyField = (el) =>
+      Boolean(
+        el &&
+          (el.dataset.arsMoneyLive === '1' ||
+            el.dataset.peMoney === '1' ||
+            el.hasAttribute('data-ml-money') ||
+            el.id === 'fondos-echeq-importe' ||
+            el.id === 'dg-sec-importe' ||
+            el.id === 'dg-importe' ||
+            el.id === 'rg-edit-importe' ||
+            el.id === 'op-prov-monto-input' ||
+            el.id === 'op-prov-comb-efectivo' ||
+            el.id === 'op-prov-comb-transf' ||
+            el.id === 'op-gasto-monto-input' ||
+            el.id === 'recibo-caja-monto-input' ||
+            el.id === 'recibo-pay-entrega-input' ||
+            el.id === 'retiro-caja-importe')
+      );
+
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const el = e.target;
+        if (!isEligibleDecimalTextInput(el)) return;
+        const isNumpadDot = e.code === 'NumpadDecimal' || e.key === 'Decimal';
+        const isRegularDotOnLiveMoney = e.key === '.' && isLiveArsMoneyField(el);
+        if (!isNumpadDot && !isRegularDotOnLiveMoney) return;
+        e.preventDefault();
+        insertCommaIntoDecimalInput(el);
+      },
+      true
+    );
+
+    document.addEventListener(
+      'beforeinput',
+      (e) => {
+        if (e.inputType !== 'insertText' || e.data !== '.') return;
+        const el = e.target;
+        if (!isEligibleDecimalTextInput(el) || !isLiveArsMoneyField(el)) return;
+        e.preventDefault();
+        insertCommaIntoDecimalInput(el);
+      },
+      true
+    );
   }
 
   function attachPeMoneyListeners(inp) {
@@ -77065,15 +77146,19 @@ function initApp() {
 
   function formatDgMoneyInputLive(el) {
     if (!el) return;
+    el.dataset.arsMoneyLive = '1';
     const raw = String(el.value || '');
     const caret = el.selectionStart ?? raw.length;
     const leftRaw = raw.slice(0, caret);
-    const digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
+    let digitsBeforeCaret = (leftRaw.match(/[0-9,]/g) || []).length;
     let cleaned = raw.replace(/[^0-9,]/g, '');
     const commaIdx = cleaned.indexOf(',');
     let intPart = commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned;
     const decPart = commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
     intPart = intPart.replace(/^0+(?=\d)/, '');
+    if (!intPart && commaIdx >= 0 && leftRaw.includes(',')) {
+      digitsBeforeCaret += 1;
+    }
     const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const formatted = decPart !== null ? `${formattedInt || '0'},${decPart}` : formattedInt;
     el.value = formatted;
@@ -82629,6 +82714,18 @@ function initApp() {
     return Boolean(window.XLSX && typeof window.XLSX.write === 'function');
   }
 
+  const CREDICOOP_CONCEPTOS_VALIDOS = new Set(['alq', 'exp', 'fac', 'pre', 'seg', 'hon', 'var', 'cuo']);
+
+  function sanitizeCredicoopAlnum(raw, maxLen) {
+    const cleaned = String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9 ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return maxLen > 0 ? cleaned.slice(0, maxLen).trim() : cleaned;
+  }
+
   function normalizeCredicoopTipoId(rawTipoDoc) {
     const up = String(rawTipoDoc || '').trim().toUpperCase();
     if (up.includes('CUIL')) return 'CUIL';
@@ -82704,18 +82801,21 @@ function initApp() {
     const tipoCuiCdi = normalizeCredicoopTipoId(e.tipoCuiCdi || tercero?.tipoDoc);
     const nroCuiCdi = formatCredicoopCuit(rawCuit);
     const importe = roundMoney(e.importe || 0);
-    const cantCheques = Math.max(1, parseInt(String(e.cantCheques || '1'), 10) || 1);
+    const cantCheques = Math.min(999, Math.max(1, parseInt(String(e.cantCheques || '1'), 10) || 1));
     const fechaIso = String(e.fechaVencimiento || e.fechaEmision || '').trim();
     const fechaSerial = isoDateToExcelSerial(fechaIso);
-    const concepto = String(e.conceptoCodigo || 'fac').trim().toLowerCase() || 'fac';
-    const motivoPago = String(e.concepto || '').trim();
+    const rawConcepto = String(e.conceptoCodigo || 'fac').trim().toLowerCase();
+    const concepto = CREDICOOP_CONCEPTOS_VALIDOS.has(rawConcepto) ? rawConcepto : 'var';
+    const motivoPago = sanitizeCredicoopAlnum(e.concepto || '', 150);
     const tipoCheque = /COM[ÚU]N|AL\s*D[ÍI]A/i.test(String(e.modalidad || '')) ? 'echc' : 'echd';
-    const caracter = Number(e.caracter) === 2 ? 2 : 1;
-    const modo = Number(e.modo) === 0 ? 0 : 1;
+    const rawCaracter = Number(e.caracter);
+    const caracter = (rawCaracter === 0 || rawCaracter === 2) ? 0 : 1;
+    // Según Diseño de Archivos Credicoop: Modo sólo admite 1 (Cruzado)
+    const modo = 1;
     const mail = normalizeCredicoopMails(e.mail || tercero?.email || '');
 
     return {
-      beneficiario: String(e.beneficiario || '').trim(),
+      beneficiario: sanitizeCredicoopAlnum(e.beneficiario || '', 100),
       tipoCuiCdi,
       nroCuiCdi,
       cuitDigits,
@@ -82778,12 +82878,17 @@ function initApp() {
     targetRows.forEach((ech) => {
       const data = resolveEcheqCredicoopData(ech);
       const rowErrors = [];
-      if (!data.beneficiario) rowErrors.push('beneficiario vacío');
+      if (!data.beneficiario) rowErrors.push('beneficiario vacío o sin caracteres alfanuméricos');
       if (data.cuitDigits.length !== 11) rowErrors.push('CUIT/CUIL/CDI inválido (debe tener 11 dígitos)');
       if (!(data.importe > 0)) rowErrors.push('importe debe ser mayor a 0');
+      if (data.cantCheques < 1 || data.cantCheques > 999) rowErrors.push('cantidad de cheques debe estar entre 1 y 999');
       if (data.fechaSerial === null) rowErrors.push('fecha de pago inválida');
+      if (!data.motivoPago) rowErrors.push('motivo de pago vacío o sin caracteres alfanuméricos');
       if (data.mail) {
-        const badMails = data.mail.split(';').filter((m) => !emailRe.test(m));
+        const mailList = data.mail.split(';').filter(Boolean);
+        if (mailList.length > 3) rowErrors.push('máximo 3 correos electrónicos permitidos');
+        if (data.mail.length > 150) rowErrors.push('el campo mail supera las 150 posiciones');
+        const badMails = mailList.filter((m) => !emailRe.test(m));
         if (badMails.length > 0) rowErrors.push(`mail inválido (${badMails.join(', ')})`);
       }
       if (rowErrors.length > 0) {
@@ -82846,9 +82951,11 @@ function initApp() {
     const ws = window.XLSX.utils.aoa_to_sheet(aoa);
     resolvedRows.forEach(({ data }, idx) => {
       const r = idx + 2;
-      ws[`D${r}`] = { t: 'n', v: data.importe };
+      ws[`A${r}`] = { t: 's', v: data.beneficiario };
+      ws[`D${r}`] = { t: 'n', v: data.importe, z: '0.00' };
       ws[`E${r}`] = { t: 'n', v: data.cantCheques };
       ws[`F${r}`] = { t: 'n', v: data.fechaSerial, z: 'DD/MM/YYYY' };
+      ws[`H${r}`] = { t: 's', v: data.motivoPago };
       ws[`J${r}`] = { t: 'n', v: data.caracter };
       ws[`K${r}`] = { t: 'n', v: data.modo };
       ws[`L${r}`] = { t: 's', v: data.mail };
@@ -82983,7 +83090,7 @@ function initApp() {
           <td>
             <div class="price-cell-stack">
               <span>${escapeHtml(e.concepto || '—')}</span>
-              <span class="price-neto-val">${escapeHtml(resolved.concepto.toUpperCase())} · ${resolved.caracter === 2 ? 'No a la orden' : 'A la orden'} · ${resolved.modo === 0 ? 'No cruzado' : 'Cruzado'}</span>
+              <span class="price-neto-val">${escapeHtml(resolved.concepto.toUpperCase())} · ${resolved.caracter === 0 ? 'No a la orden' : 'A la orden'} · ${resolved.modo === 0 ? 'No cruzado' : 'Cruzado'}</span>
             </div>
           </td>
           <td class="num-col"><strong style="font-size:0.95rem;">$ ${formatArs(e.importe || 0)}</strong></td>
@@ -83565,9 +83672,13 @@ function initApp() {
         e.target.value = normalizeCredicoopMails(e.target.value);
       });
 
-      document.getElementById('fondos-echeq-importe')?.addEventListener('input', (e) => {
-        formatPeMoneyLiveInput(e.target);
-      });
+      const fondosEcheqImpEl = document.getElementById('fondos-echeq-importe');
+      if (fondosEcheqImpEl) {
+        fondosEcheqImpEl.dataset.arsMoneyLive = '1';
+        fondosEcheqImpEl.addEventListener('input', (e) => {
+          formatPeMoneyLiveInput(e.target);
+        });
+      }
 
       ['fondos-echeq-filter-cuenta', 'fondos-echeq-filter-estado'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', renderFondosEcheqPanel);
@@ -83612,11 +83723,12 @@ function initApp() {
         const cuit = formatCredicoopCuit(document.getElementById('fondos-echeq-cuit')?.value);
         const mail = normalizeCredicoopMails(document.getElementById('fondos-echeq-mail')?.value);
         const importe = roundMoney(parsePeMoney(document.getElementById('fondos-echeq-importe')?.value));
-        const cantCheques = Math.max(1, parseInt(String(document.getElementById('fondos-echeq-cantidad')?.value || '1'), 10) || 1);
-        const conceptoCodigo = String(document.getElementById('fondos-echeq-concepto-codigo')?.value || 'fac').trim().toLowerCase() || 'fac';
+        const cantCheques = Math.min(999, Math.max(1, parseInt(String(document.getElementById('fondos-echeq-cantidad')?.value || '1'), 10) || 1));
+        const rawConceptoCod = String(document.getElementById('fondos-echeq-concepto-codigo')?.value || 'fac').trim().toLowerCase();
+        const conceptoCodigo = CREDICOOP_CONCEPTOS_VALIDOS.has(rawConceptoCod) ? rawConceptoCod : 'fac';
         const concepto = String(document.getElementById('fondos-echeq-concepto')?.value || '').trim().toUpperCase();
-        const caracter = Number(document.getElementById('fondos-echeq-caracter')?.value) === 2 ? 2 : 1;
-        const modo = Number(document.getElementById('fondos-echeq-modo')?.value) === 0 ? 0 : 1;
+        const caracter = Number(document.getElementById('fondos-echeq-caracter')?.value) === 0 ? 0 : 1;
+        const modo = 1;
         const imputarProv = Boolean(document.getElementById('fondos-echeq-imputar-prov')?.checked);
         const debitarAhora = Boolean(document.getElementById('fondos-echeq-debitar-ahora')?.checked);
 
