@@ -82591,31 +82591,332 @@ function initApp() {
   }
 
   // -------------------------------------------------------------------------
-  // PANEL 4: EMISIÓN Y CARTERA DE E-CHEQ / CHEQUES
+  // PANEL 4: EMISIÓN, CARTERA DE E-CHEQ Y EXPORTACIÓN XLS BANCO CREDICOOP
   // -------------------------------------------------------------------------
-  function renderFondosEcheqPanel() {
-    const tbody = document.getElementById('fondos-echeq-tbody');
-    if (!tbody) return;
+  const FONDOS_ECHEQ_SELECTED_IDS = new Set();
 
+  async function ensureErpSheetJsLoaded() {
+    if (window.XLSX && typeof window.XLSX.write === 'function') return true;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+    ];
+    for (const src of urls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const existing = document.querySelector(`script[src="${src}"]`);
+          if (existing) {
+            if (window.XLSX) {
+              resolve(true);
+              return;
+            }
+            existing.addEventListener('load', () => resolve(true), { once: true });
+            existing.addEventListener('error', () => reject(new Error('No se pudo cargar SheetJS')), { once: true });
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = src;
+          script.async = true;
+          script.onload = () => resolve(true);
+          script.onerror = () => reject(new Error('No se pudo cargar SheetJS'));
+          document.head.appendChild(script);
+        });
+        if (window.XLSX && typeof window.XLSX.write === 'function') return true;
+      } catch (_err) {
+        // Intentar siguiente CDN
+      }
+    }
+    return Boolean(window.XLSX && typeof window.XLSX.write === 'function');
+  }
+
+  function normalizeCredicoopTipoId(rawTipoDoc) {
+    const up = String(rawTipoDoc || '').trim().toUpperCase();
+    if (up.includes('CUIL')) return 'CUIL';
+    if (up.includes('CDI')) return 'CDI';
+    return 'CUIT';
+  }
+
+  function formatCredicoopCuit(raw) {
+    const digits = String(raw || '').replace(/\D+/g, '');
+    if (digits.length === 11) {
+      return `${digits.slice(0, 2)}-${digits.slice(2, 10)}-${digits.slice(10)}`;
+    }
+    return String(raw || '').trim();
+  }
+
+  function normalizeCredicoopMails(raw) {
+    const tokens = String(raw || '')
+      .split(/[;,\s]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    tokens.forEach((m) => {
+      if (!seen.has(m)) {
+        seen.add(m);
+        out.push(m);
+      }
+    });
+    return out.join(';');
+  }
+
+  function isoDateToExcelSerial(isoDate) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const utcMs = Date.UTC(y, mo - 1, d);
+    const check = new Date(utcMs);
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+    return Math.round((utcMs - Date.UTC(1899, 11, 30)) / 86400000);
+  }
+
+  function isEcheqExportableCredicoop(e) {
+    if (!e || e.estado === 'ANULADO') return false;
+    if (/F[ÍI]SICO/i.test(String(e.modalidad || ''))) return false;
+    return true;
+  }
+
+  function getFilteredFondosEcheqs() {
     const filterCuenta = String(document.getElementById('fondos-echeq-filter-cuenta')?.value || 'todas');
     const filterEstado = String(document.getElementById('fondos-echeq-filter-estado')?.value || 'todos');
     const q = String(document.getElementById('fondos-echeq-filter-q')?.value || '').trim().toUpperCase();
-    const todayIso = getTodayIsoLocal();
 
-    const rows = FONDOS_STATE.echeqs.filter((e) => {
+    return FONDOS_STATE.echeqs.filter((e) => {
       if (!e) return false;
       if (filterCuenta !== 'todas' && e.cuentaId !== filterCuenta) return false;
       if (filterEstado !== 'todos' && e.estado !== filterEstado) return false;
       if (q) {
         const cta = FONDOS_STATE.cuentasBancarias.find((c) => c.id === e.cuentaId);
-        const hay = `${e.numero} ${e.beneficiario} ${e.cuit} ${e.concepto} ${cta?.banco || ''}`.toUpperCase();
+        const hay = `${e.numero} ${e.beneficiario} ${e.cuit} ${e.mail || ''} ${e.concepto} ${e.conceptoCodigo || ''} ${cta?.banco || ''}`.toUpperCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
+  }
+
+  function resolveEcheqCredicoopData(e) {
+    const tercero = findTerceroInPadron(e.beneficiario);
+    const rawCuit = String(e.cuit || tercero?.cuit || tercero?.nroDoc || '').trim();
+    const cuitDigits = rawCuit.replace(/\D+/g, '');
+    const tipoCuiCdi = normalizeCredicoopTipoId(e.tipoCuiCdi || tercero?.tipoDoc);
+    const nroCuiCdi = formatCredicoopCuit(rawCuit);
+    const importe = roundMoney(e.importe || 0);
+    const cantCheques = Math.max(1, parseInt(String(e.cantCheques || '1'), 10) || 1);
+    const fechaIso = String(e.fechaVencimiento || e.fechaEmision || '').trim();
+    const fechaSerial = isoDateToExcelSerial(fechaIso);
+    const concepto = String(e.conceptoCodigo || 'fac').trim().toLowerCase() || 'fac';
+    const motivoPago = String(e.concepto || '').trim();
+    const tipoCheque = /COM[ÚU]N|AL\s*D[ÍI]A/i.test(String(e.modalidad || '')) ? 'echc' : 'echd';
+    const caracter = Number(e.caracter) === 2 ? 2 : 1;
+    const modo = Number(e.modo) === 0 ? 0 : 1;
+    const mail = normalizeCredicoopMails(e.mail || tercero?.email || '');
+
+    return {
+      beneficiario: String(e.beneficiario || '').trim(),
+      tipoCuiCdi,
+      nroCuiCdi,
+      cuitDigits,
+      importe,
+      cantCheques,
+      fechaIso,
+      fechaSerial,
+      concepto,
+      motivoPago,
+      tipoCheque,
+      caracter,
+      modo,
+      mail
+    };
+  }
+
+  function updateFondosEcheqExportButtonState(visibleRows) {
+    const rows = Array.isArray(visibleRows) ? visibleRows : getFilteredFondosEcheqs();
+    const exportableVisible = rows.filter(isEcheqExportableCredicoop);
+    const selectedExportable = exportableVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
+
+    const masterChk = document.getElementById('fondos-echeq-check-all');
+    if (masterChk) {
+      masterChk.disabled = exportableVisible.length === 0;
+      masterChk.checked = exportableVisible.length > 0 && selectedExportable.length === exportableVisible.length;
+      masterChk.indeterminate = selectedExportable.length > 0 && selectedExportable.length < exportableVisible.length;
+    }
+
+    const expBtn = document.getElementById('btn-fondos-echeq-export-credicoop');
+    if (expBtn) {
+      expBtn.textContent =
+        selectedExportable.length > 0
+          ? `Exportar XLS Credicoop (${selectedExportable.length})`
+          : 'Exportar XLS Credicoop';
+    }
+  }
+
+  async function exportFondosEcheqsCredicoopXls() {
+    const visibleRows = getFilteredFondosEcheqs();
+    const exportableVisible = visibleRows.filter(isEcheqExportableCredicoop);
+    const selectedExportable = exportableVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
+
+    const targetRows =
+      selectedExportable.length > 0
+        ? selectedExportable
+        : exportableVisible.filter((e) => e.estado === 'EMITIDO');
+
+    if (targetRows.length === 0) {
+      await showBrandAlertDialog(
+        'No hay E-Cheqs pendientes para exportar.\nTildá los E-Cheqs que deseás incluir en el archivo XLS de Banco Credicoop.',
+        { title: 'Exportar XLS Credicoop' }
+      );
+      return;
+    }
+
+    const resolvedRows = [];
+    const errors = [];
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    targetRows.forEach((ech) => {
+      const data = resolveEcheqCredicoopData(ech);
+      const rowErrors = [];
+      if (!data.beneficiario) rowErrors.push('beneficiario vacío');
+      if (data.cuitDigits.length !== 11) rowErrors.push('CUIT/CUIL/CDI inválido (debe tener 11 dígitos)');
+      if (!(data.importe > 0)) rowErrors.push('importe debe ser mayor a 0');
+      if (data.fechaSerial === null) rowErrors.push('fecha de pago inválida');
+      if (data.mail) {
+        const badMails = data.mail.split(';').filter((m) => !emailRe.test(m));
+        if (badMails.length > 0) rowErrors.push(`mail inválido (${badMails.join(', ')})`);
+      }
+      if (rowErrors.length > 0) {
+        errors.push(`• ${ech.numero} (${ech.beneficiario || 'Sin beneficiario'}): ${rowErrors.join(' · ')}`);
+      } else {
+        resolvedRows.push({ ech, data });
+      }
+    });
+
+    if (errors.length > 0) {
+      await showBrandAlertDialog(
+        `No se pudo generar el XLS porque faltan o son inválidos los siguientes datos obligatorios de Banco Credicoop:\n\n${errors.join('\n')}`,
+        { title: 'Validación XLS Banco Credicoop' }
+      );
+      return;
+    }
+
+    const okXlsx = await ensureErpSheetJsLoaded();
+    if (!okXlsx) {
+      await showBrandAlertDialog(
+        'No se pudo cargar la librería de generación de Excel (.xls). Verificá la conexión a internet e intentá nuevamente.',
+        { title: 'Error al generar XLS' }
+      );
+      return;
+    }
+
+    const headers = [
+      'beneficiario',
+      'tipoCuiCdi',
+      'nroCuiCdi',
+      'importe',
+      'cant Cheques',
+      'fechaPago',
+      'concepto',
+      'motivoPago',
+      'tipoCheque',
+      'caracter',
+      'modo',
+      'mail'
+    ];
+
+    const aoa = [headers];
+    resolvedRows.forEach(({ data }) => {
+      aoa.push([
+        data.beneficiario,
+        data.tipoCuiCdi,
+        data.nroCuiCdi,
+        data.importe,
+        data.cantCheques,
+        data.fechaSerial,
+        data.concepto,
+        data.motivoPago,
+        data.tipoCheque,
+        data.caracter,
+        data.modo,
+        data.mail
+      ]);
+    });
+
+    const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+    resolvedRows.forEach(({ data }, idx) => {
+      const r = idx + 2;
+      ws[`D${r}`] = { t: 'n', v: data.importe };
+      ws[`E${r}`] = { t: 'n', v: data.cantCheques };
+      ws[`F${r}`] = { t: 'n', v: data.fechaSerial, z: 'DD/MM/YYYY' };
+      ws[`J${r}`] = { t: 'n', v: data.caracter };
+      ws[`K${r}`] = { t: 'n', v: data.modo };
+      ws[`L${r}`] = { t: 's', v: data.mail };
+    });
+
+    ws['!cols'] = [
+      { wch: 28 },
+      { wch: 11 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 13 },
+      { wch: 13 },
+      { wch: 10 },
+      { wch: 34 },
+      { wch: 12 },
+      { wch: 10 },
+      { wch: 8 },
+      { wch: 32 }
+    ];
+
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    const binaryArr = window.XLSX.write(wb, { bookType: 'biff8', type: 'array' });
+
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+    const filename = `echeq_credicoop_${stamp}.xls`;
+
+    const blob = new Blob([binaryArr], { type: 'application/vnd.ms-excel' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    const exportedAt = now.toISOString();
+    resolvedRows.forEach(({ ech, data }) => {
+      ech.exportadoCredicoopAt = exportedAt;
+      if (!ech.cuit && data.nroCuiCdi) ech.cuit = data.nroCuiCdi;
+      if (!ech.tipoCuiCdi && data.tipoCuiCdi) ech.tipoCuiCdi = data.tipoCuiCdi;
+      if (!ech.mail && data.mail) ech.mail = data.mail;
+      FONDOS_ECHEQ_SELECTED_IDS.delete(String(ech.id));
+    });
+
+    saveFondosState(true);
+    renderFondosEcheqPanel();
+
+    const totalImp = resolvedRows.reduce((acc, r) => roundMoney(acc + r.data.importe), 0);
+    await showBrandAlertDialog(
+      `Se generó el archivo ${filename} con ${resolvedRows.length} E-Cheq(s) por un total de $ ${formatArs(totalImp)}, listo para subir a Banco Credicoop.`,
+      { title: 'XLS Banco Credicoop Generado' }
+    );
+  }
+
+  function renderFondosEcheqPanel() {
+    const tbody = document.getElementById('fondos-echeq-tbody');
+    if (!tbody) return;
+
+    const todayIso = getTodayIsoLocal();
+    const rows = getFilteredFondosEcheqs();
 
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="table-loading-cell">No hay E-Cheqs registrados para los filtros seleccionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="table-loading-cell">No hay E-Cheqs registrados para los filtros seleccionados.</td></tr>';
+      updateFondosEcheqExportButtonState(rows);
       return;
     }
 
@@ -82628,20 +82929,35 @@ function initApp() {
         const fVtoAr = fVtoParts.length === 3 ? `${fVtoParts[2]}/${fVtoParts[1]}/${fVtoParts[0]}` : e.fechaVencimiento || '';
 
         const isDueOrPast = e.estado === 'EMITIDO' && e.fechaVencimiento && e.fechaVencimiento <= todayIso;
+        const canExport = isEcheqExportableCredicoop(e);
+        const isChecked = canExport && FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id));
+        const resolved = resolveEcheqCredicoopData(e);
+
+        const expBadge = e.exportadoCredicoopAt
+          ? `<span class="price-neto-val" style="color:#047857; font-weight:700;">XLS ${escapeHtml(String(e.exportadoCredicoopAt).slice(8, 10))}/${escapeHtml(String(e.exportadoCredicoopAt).slice(5, 7))}</span>`
+          : '';
+
         const estadoBadge =
           e.estado === 'DEBITADO'
-            ? '<span class="badge badge--green">✅ DEBITADO EN BANCO</span>'
+            ? '<span class="badge badge--green">DEBITADO EN BANCO</span>'
             : e.estado === 'ANULADO'
-              ? '<span class="badge" style="background:#fee2e2;color:#991b1b;">✕ ANULADO</span>'
+              ? '<span class="badge" style="background:#fee2e2;color:#991b1b;">ANULADO</span>'
               : isDueOrPast
-                ? '<span class="badge badge--gold">⚠️ AL DÍA PARA DEBITAR</span>'
-                : '<span class="badge badge--gold">⏳ EMITIDO / EN CIRCULACIÓN</span>';
+                ? '<span class="badge badge--gold">AL DÍA PARA DEBITAR</span>'
+                : '<span class="badge badge--gold">EMITIDO</span>';
 
         return `<tr style="${e.estado === 'ANULADO' ? 'opacity:0.55;' : ''}">
+          <td style="text-align:center;">
+            ${
+              canExport
+                ? `<input type="checkbox" data-fondos-echeq-select="${escapeHtml(e.id)}" ${isChecked ? 'checked' : ''} aria-label="Seleccionar E-Cheq ${escapeHtml(e.numero)}">`
+                : '—'
+            }
+          </td>
           <td>
             <div class="price-cell-stack">
               <span class="art-code-pill">${escapeHtml(e.numero)}</span>
-              <span class="price-neto-val">${escapeHtml(e.modalidad || 'PAGO DIFERIDO (ECHEQ)')}</span>
+              <span class="price-neto-val">${escapeHtml(e.modalidad || 'PAGO DIFERIDO (ECHEQ)')} · ${escapeHtml(resolved.tipoCheque.toUpperCase())}${resolved.cantCheques > 1 ? ` ×${resolved.cantCheques}` : ''}</span>
             </div>
           </td>
           <td>
@@ -82660,20 +82976,31 @@ function initApp() {
           <td>
             <div class="price-cell-stack">
               <strong>${escapeHtml(e.beneficiario)}</strong>
-              <span class="price-neto-val">${e.cuit ? `CUIT ${escapeHtml(e.cuit)}` : ''}</span>
+              <span class="price-neto-val">${resolved.nroCuiCdi ? `${escapeHtml(resolved.tipoCuiCdi)} ${escapeHtml(resolved.nroCuiCdi)}` : 'Sin CUIT'}</span>
+              ${resolved.mail ? `<span class="price-neto-val" style="text-transform:none;">${escapeHtml(resolved.mail)}</span>` : ''}
             </div>
           </td>
-          <td>${escapeHtml(e.concepto || '—')}</td>
+          <td>
+            <div class="price-cell-stack">
+              <span>${escapeHtml(e.concepto || '—')}</span>
+              <span class="price-neto-val">${escapeHtml(resolved.concepto.toUpperCase())} · ${resolved.caracter === 2 ? 'No a la orden' : 'A la orden'} · ${resolved.modo === 0 ? 'No cruzado' : 'Cruzado'}</span>
+            </div>
+          </td>
           <td class="num-col"><strong style="font-size:0.95rem;">$ ${formatArs(e.importe || 0)}</strong></td>
-          <td style="text-align:center;">${estadoBadge}</td>
+          <td style="text-align:center;">
+            <div class="price-cell-stack" style="align-items:center;">
+              ${estadoBadge}
+              ${expBadge}
+            </div>
+          </td>
           <td style="text-align:center;">
             <div style="display:flex; flex-wrap:wrap; gap:0.3rem; justify-content:center;">
               ${
                 e.estado === 'EMITIDO'
-                  ? `<button type="button" class="btn-primary btn-sm" style="width:auto;" data-fondos-echeq-debitar="${escapeHtml(e.id)}" title="Registrar el débito bancario del E-Cheq en la Cuenta Corriente del Banco">🏦 Debitar</button>`
+                  ? `<button type="button" class="btn-primary btn-sm" style="width:auto;" data-fondos-echeq-debitar="${escapeHtml(e.id)}" title="Registrar el débito bancario del E-Cheq en la Cuenta Corriente del Banco">Debitar</button>`
                   : ''
               }
-              <button type="button" class="btn-secondary btn-sm" data-fondos-echeq-print="${escapeHtml(e.id)}" title="Imprimir Comprobante / Orden de Pago E-Cheq A4">🖨️ A4</button>
+              <button type="button" class="btn-secondary btn-sm" data-fondos-echeq-print="${escapeHtml(e.id)}" title="Imprimir Comprobante / Orden de Pago E-Cheq A4">A4</button>
               ${
                 e.estado === 'EMITIDO'
                   ? `<button type="button" class="btn-secondary btn-sm" style="color:var(--red-danger);" data-fondos-echeq-anular="${escapeHtml(e.id)}" title="Anular E-Cheq">✕</button>`
@@ -82684,6 +83011,8 @@ function initApp() {
         </tr>`;
       })
       .join('');
+
+    updateFondosEcheqExportButtonState(rows);
   }
 
   function printEcheqComprobanteA4(echeq) {
@@ -83212,16 +83541,64 @@ function initApp() {
       // Eventos Emisión y Administración de E-Cheq
       document.getElementById('fondos-echeq-beneficiario')?.addEventListener('change', (e) => {
         const found = findTerceroInPadron(e.target.value);
+        if (!found) return;
         const cuitEl = document.getElementById('fondos-echeq-cuit');
-        if (found && found.cuit && cuitEl && !cuitEl.value) {
-          cuitEl.value = found.cuit;
+        const tipoDocEl = document.getElementById('fondos-echeq-tipo-doc');
+        const mailEl = document.getElementById('fondos-echeq-mail');
+        const rawDoc = String(found.cuit || found.nroDoc || '').trim();
+        if (rawDoc && cuitEl) {
+          cuitEl.value = formatCredicoopCuit(rawDoc);
         }
+        if (tipoDocEl) {
+          tipoDocEl.value = normalizeCredicoopTipoId(found.tipoDoc);
+        }
+        if (found.email && mailEl) {
+          mailEl.value = normalizeCredicoopMails(found.email);
+        }
+      });
+
+      document.getElementById('fondos-echeq-cuit')?.addEventListener('blur', (e) => {
+        e.target.value = formatCredicoopCuit(e.target.value);
+      });
+
+      document.getElementById('fondos-echeq-mail')?.addEventListener('blur', (e) => {
+        e.target.value = normalizeCredicoopMails(e.target.value);
+      });
+
+      document.getElementById('fondos-echeq-importe')?.addEventListener('input', (e) => {
+        formatPeMoneyLiveInput(e.target);
       });
 
       ['fondos-echeq-filter-cuenta', 'fondos-echeq-filter-estado'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', renderFondosEcheqPanel);
       });
       document.getElementById('fondos-echeq-filter-q')?.addEventListener('input', renderFondosEcheqPanel);
+
+      document.getElementById('fondos-echeq-check-all')?.addEventListener('change', (e) => {
+        const checked = Boolean(e.target.checked);
+        const rows = getFilteredFondosEcheqs().filter(isEcheqExportableCredicoop);
+        rows.forEach((r) => {
+          if (checked) FONDOS_ECHEQ_SELECTED_IDS.add(String(r.id));
+          else FONDOS_ECHEQ_SELECTED_IDS.delete(String(r.id));
+        });
+        renderFondosEcheqPanel();
+      });
+
+      document.getElementById('btn-fondos-echeq-check-all')?.addEventListener('click', () => {
+        getFilteredFondosEcheqs()
+          .filter(isEcheqExportableCredicoop)
+          .forEach((r) => FONDOS_ECHEQ_SELECTED_IDS.add(String(r.id)));
+        renderFondosEcheqPanel();
+      });
+
+      document.getElementById('btn-fondos-echeq-uncheck-all')?.addEventListener('click', () => {
+        FONDOS_ECHEQ_SELECTED_IDS.clear();
+        renderFondosEcheqPanel();
+      });
+
+      document.getElementById('btn-fondos-echeq-export-credicoop')?.addEventListener('click', () => {
+        exportFondosEcheqsCredicoopXls();
+      });
 
       document.getElementById('fondos-echeq-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -83231,14 +83608,23 @@ function initApp() {
         const fechaEmision = String(document.getElementById('fondos-echeq-emision')?.value || getTodayIsoLocal());
         const fechaVencimiento = String(document.getElementById('fondos-echeq-vencimiento')?.value || fechaEmision);
         const beneficiario = String(document.getElementById('fondos-echeq-beneficiario')?.value || '').trim().toUpperCase();
-        const cuit = String(document.getElementById('fondos-echeq-cuit')?.value || '').trim();
-        const importe = roundMoney(document.getElementById('fondos-echeq-importe')?.value);
+        const tipoCuiCdi = normalizeCredicoopTipoId(document.getElementById('fondos-echeq-tipo-doc')?.value);
+        const cuit = formatCredicoopCuit(document.getElementById('fondos-echeq-cuit')?.value);
+        const mail = normalizeCredicoopMails(document.getElementById('fondos-echeq-mail')?.value);
+        const importe = roundMoney(parsePeMoney(document.getElementById('fondos-echeq-importe')?.value));
+        const cantCheques = Math.max(1, parseInt(String(document.getElementById('fondos-echeq-cantidad')?.value || '1'), 10) || 1);
+        const conceptoCodigo = String(document.getElementById('fondos-echeq-concepto-codigo')?.value || 'fac').trim().toLowerCase() || 'fac';
         const concepto = String(document.getElementById('fondos-echeq-concepto')?.value || '').trim().toUpperCase();
+        const caracter = Number(document.getElementById('fondos-echeq-caracter')?.value) === 2 ? 2 : 1;
+        const modo = Number(document.getElementById('fondos-echeq-modo')?.value) === 0 ? 0 : 1;
         const imputarProv = Boolean(document.getElementById('fondos-echeq-imputar-prov')?.checked);
         const debitarAhora = Boolean(document.getElementById('fondos-echeq-debitar-ahora')?.checked);
 
         if (!cuentaId || !numero || !beneficiario || !(importe > 0)) {
-          alert('Completá el Banco Emisor, N° de E-Cheq, Beneficiario/Proveedor e Importe mayor a $ 0,00.');
+          await showBrandAlertDialog(
+            'Completá el Banco Emisor, N° de E-Cheq, Beneficiario/Proveedor e Importe mayor a $ 0,00.',
+            { title: 'Datos Incompletos' }
+          );
           return;
         }
 
@@ -83251,9 +83637,15 @@ function initApp() {
           fechaEmision,
           fechaVencimiento,
           beneficiario,
+          tipoCuiCdi,
           cuit,
+          mail,
           importe,
+          cantCheques,
+          conceptoCodigo,
           concepto: concepto || 'ORDEN DE PAGO CON E-CHEQ',
+          caracter,
+          modo,
           estado: estadoInicial,
           usuario: STATE.currentUser?.name || STATE.currentUser?.username || 'ADMIN',
           createdAt: new Date().toISOString()
@@ -83297,9 +83689,23 @@ function initApp() {
         document.getElementById('fondos-echeq-numero').value = getNextEcheqSuggestedNumber();
         document.getElementById('fondos-echeq-beneficiario').value = '';
         document.getElementById('fondos-echeq-cuit').value = '';
+        const mailReset = document.getElementById('fondos-echeq-mail');
+        if (mailReset) mailReset.value = '';
         document.getElementById('fondos-echeq-importe').value = '';
+        const cantReset = document.getElementById('fondos-echeq-cantidad');
+        if (cantReset) cantReset.value = '1';
         document.getElementById('fondos-echeq-concepto').value = '';
         renderAllFondosPanels();
+      });
+
+      document.getElementById('fondos-echeq-tbody')?.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-fondos-echeq-select]');
+        if (!chk) return;
+        const eid = String(chk.getAttribute('data-fondos-echeq-select') || '');
+        if (!eid) return;
+        if (chk.checked) FONDOS_ECHEQ_SELECTED_IDS.add(eid);
+        else FONDOS_ECHEQ_SELECTED_IDS.delete(eid);
+        updateFondosEcheqExportButtonState();
       });
 
       document.getElementById('fondos-echeq-tbody')?.addEventListener('click', (e) => {
@@ -83340,6 +83746,7 @@ function initApp() {
           const ech = FONDOS_STATE.echeqs.find((x) => x && x.id === eid);
           if (ech) {
             ech.estado = 'ANULADO';
+            FONDOS_ECHEQ_SELECTED_IDS.delete(String(ech.id));
             saveFondosState(true);
             renderAllFondosPanels();
           }

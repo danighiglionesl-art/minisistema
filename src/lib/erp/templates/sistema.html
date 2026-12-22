@@ -4506,11 +4506,7 @@
         <div id="fondos-panel-echeq" class="fondos-subpanel" hidden>
           <form id="fondos-echeq-form" class="filters-card" style="margin-bottom:1rem;" novalidate>
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.75rem; border-bottom:1px solid var(--border-subtle); padding-bottom:0.5rem;">
-              <div>
-                <h3 style="margin:0; font-size:1rem;">📝 Emisión y Registro de E-Cheq / Cheques Bancarios</h3>
-                <p style="margin:0.15rem 0 0; font-size:0.82rem; color:var(--text-muted);">Emití E-Cheqs propios sobre tus cuentas bancarias habilitadas, imputá el pago al Proveedor y controlá su fecha de débito.</p>
-              </div>
-              <span class="badge badge--gold">SISTEMA COELSA / E-CHEQ</span>
+              <h3 style="margin:0; font-size:1rem;">Emisión y Registro de E-Cheq</h3>
             </div>
 
             <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.7rem;">
@@ -4543,16 +4539,60 @@
                 <input type="text" id="fondos-echeq-beneficiario" list="fondos-terceros-datalist" class="form-input uppercase-input" placeholder="NOMBRE O RAZÓN SOCIAL PROVEEDOR..." required>
               </div>
               <div class="form-group">
-                <label for="fondos-echeq-cuit" class="form-label">CUIT Beneficiario</label>
-                <input type="text" id="fondos-echeq-cuit" class="form-input" placeholder="EJ: 30-50001234-5">
+                <label for="fondos-echeq-tipo-doc" class="form-label">Tipo ID *</label>
+                <select id="fondos-echeq-tipo-doc" class="form-select">
+                  <option value="CUIT">CUIT</option>
+                  <option value="CUIL">CUIL</option>
+                  <option value="CDI">CDI</option>
+                </select>
               </div>
               <div class="form-group">
-                <label for="fondos-echeq-importe" class="form-label">Importe del E-Cheq ($) *</label>
-                <input type="text" inputmode="decimal" id="fondos-echeq-importe" class="form-input" placeholder="0.00" required>
+                <label for="fondos-echeq-cuit" class="form-label">CUIT / CUIL / CDI *</label>
+                <input type="text" id="fondos-echeq-cuit" class="form-input" placeholder="30-50001234-5">
               </div>
               <div class="form-group">
-                <label for="fondos-echeq-concepto" class="form-label">Concepto / Facturas que Cancela *</label>
+                <label for="fondos-echeq-mail" class="form-label">Mail Beneficiario</label>
+                <input type="text" id="fondos-echeq-mail" class="form-input" style="text-transform:none;" autocomplete="off" placeholder="correo@empresa.com;otro@empresa.com">
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-importe" class="form-label">Importe ($) *</label>
+                <input type="text" inputmode="decimal" autocomplete="off" id="fondos-echeq-importe" class="form-input" placeholder="0,00" style="text-align:right; font-weight:700;" required>
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-cantidad" class="form-label">Cant. Cheques</label>
+                <input type="number" id="fondos-echeq-cantidad" class="form-input" min="1" step="1" value="1">
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-concepto-codigo" class="form-label">Concepto (Credicoop)</label>
+                <select id="fondos-echeq-concepto-codigo" class="form-select">
+                  <option value="fac">FAC · Facturas</option>
+                  <option value="var">VAR · Varios</option>
+                  <option value="alq">ALQ · Alquileres</option>
+                  <option value="seg">SEG · Seguros</option>
+                  <option value="hon">HON · Honorarios</option>
+                  <option value="hab">HAB · Haberes</option>
+                  <option value="exp">EXP · Expensas</option>
+                  <option value="pre">PRE · Préstamos</option>
+                  <option value="cuo">CUO · Cuotas</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-concepto" class="form-label">Motivo de Pago *</label>
                 <input type="text" id="fondos-echeq-concepto" class="form-input uppercase-input" placeholder="EJ: PAGO FACTURA A 0001-00045812" required>
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-caracter" class="form-label">Carácter</label>
+                <select id="fondos-echeq-caracter" class="form-select">
+                  <option value="1">1 · A la orden</option>
+                  <option value="2">2 · No a la orden</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-modo" class="form-label">Modo</label>
+                <select id="fondos-echeq-modo" class="form-select">
+                  <option value="1">1 · Cruzado</option>
+                  <option value="0">0 · No cruzado</option>
+                </select>
               </div>
             </div>
 
@@ -4560,20 +4600,20 @@
               <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center;">
                 <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.84rem; font-weight:700; cursor:pointer; color:#1d4ed8;">
                   <input type="checkbox" id="fondos-echeq-imputar-prov" checked>
-                  <span>📒 Imputar Orden de Pago en la Cuenta Corriente del Proveedor automáticamente</span>
+                  <span>Imputar Orden de Pago en Cuenta Corriente del Proveedor</span>
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.84rem; font-weight:700; cursor:pointer;">
                   <input type="checkbox" id="fondos-echeq-debitar-ahora">
-                  <span>🏦 Debitar hoy mismo en la Cuenta Corriente del Banco (Cheque al día ya presentado)</span>
+                  <span>Debitar hoy en Cuenta Corriente Bancaria</span>
                 </label>
               </div>
-              <button type="submit" class="btn-primary" style="width:auto; padding:0.55rem 1.3rem;">
-                📝 Emitir E-Cheq y Registrar
+              <button type="submit" class="btn-primary" style="width:auto; min-height:38px; padding:0.5rem 1.25rem;">
+                Emitir E-Cheq y Registrar
               </button>
             </div>
           </form>
 
-          <!-- Filtros de Cartera de E-Cheqs -->
+          <!-- Filtros y Exportación XLS Credicoop -->
           <div class="filters-card" style="margin-bottom:0.85rem;">
             <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0.7rem; align-items:end;">
               <div class="form-group">
@@ -4584,9 +4624,9 @@
                 <label for="fondos-echeq-filter-estado" class="form-label">Estado del E-Cheq</label>
                 <select id="fondos-echeq-filter-estado" class="form-select">
                   <option value="todos">Todos los Estados</option>
-                  <option value="EMITIDO">⏳ Emitidos / Pendientes de Débito</option>
-                  <option value="DEBITADO">✅ Debitados en Banco</option>
-                  <option value="ANULADO">✕ Anulados / Rechazados</option>
+                  <option value="EMITIDO">Emitidos / Pendientes de Débito</option>
+                  <option value="DEBITADO">Debitados en Banco</option>
+                  <option value="ANULADO">Anulados / Rechazados</option>
                 </select>
               </div>
               <div class="form-group">
@@ -4594,18 +4634,34 @@
                 <input type="search" id="fondos-echeq-filter-q" class="form-input" placeholder="Filtrar E-Cheqs...">
               </div>
             </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.55rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle);">
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                <button type="button" id="btn-fondos-echeq-check-all" class="btn-secondary btn-sm" style="height:36px; min-width:128px; justify-content:center;">
+                  Tildar Todos
+                </button>
+                <button type="button" id="btn-fondos-echeq-uncheck-all" class="btn-secondary btn-sm" style="height:36px; min-width:128px; justify-content:center;">
+                  Destildar Todos
+                </button>
+              </div>
+              <button type="button" id="btn-fondos-echeq-export-credicoop" class="btn-primary" style="width:auto; height:36px; padding:0 1.1rem; white-space:nowrap;">
+                Exportar XLS Credicoop
+              </button>
+            </div>
           </div>
 
           <div tabindex="0" role="region" aria-label="Listado de E-Cheqs Emitidos" class="table-wrapper">
             <table class="catalog-table">
               <thead>
                 <tr>
+                  <th scope="col" style="width:42px; text-align:center;">
+                    <input type="checkbox" id="fondos-echeq-check-all" aria-label="Seleccionar todos los E-Cheqs exportables">
+                  </th>
                   <th scope="col">N° E-Cheq / Modalidad</th>
                   <th scope="col">Banco Emisor</th>
                   <th scope="col">Emisión</th>
                   <th scope="col">Fecha Pago / Vto.</th>
                   <th scope="col">Beneficiario / Proveedor</th>
-                  <th scope="col">Concepto</th>
+                  <th scope="col">Concepto / Motivo</th>
                   <th scope="col" class="num-col">Importe</th>
                   <th scope="col" style="text-align:center;">Estado</th>
                   <th scope="col" style="text-align:center;">Acciones</th>
@@ -4613,7 +4669,7 @@
               </thead>
               <tbody id="fondos-echeq-tbody">
                 <tr>
-                  <td colspan="9" class="table-loading-cell">Aún no se han emitido E-Cheqs.</td>
+                  <td colspan="10" class="table-loading-cell">Aún no se han emitido E-Cheqs.</td>
                 </tr>
               </tbody>
             </table>
