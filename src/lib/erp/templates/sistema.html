@@ -4536,7 +4536,7 @@
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-beneficiario" class="form-label">Beneficiario / Proveedor *</label>
-                <input type="text" id="fondos-echeq-beneficiario" list="fondos-terceros-datalist" class="form-input uppercase-input" placeholder="NOMBRE O RAZÓN SOCIAL PROVEEDOR..." required>
+                <input type="text" id="fondos-echeq-beneficiario" list="fondos-terceros-datalist" class="form-input uppercase-input" maxlength="100" placeholder="NOMBRE O RAZÓN SOCIAL PROVEEDOR..." required>
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-tipo-doc" class="form-label">Tipo ID *</label>
@@ -4552,7 +4552,7 @@
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-mail" class="form-label">Mail Beneficiario</label>
-                <input type="text" id="fondos-echeq-mail" class="form-input" style="text-transform:none;" autocomplete="off" placeholder="correo@empresa.com;otro@empresa.com">
+                <input type="text" id="fondos-echeq-mail" class="form-input" maxlength="150" style="text-transform:none;" autocomplete="off" placeholder="correo@empresa.com;otro@empresa.com">
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-importe" class="form-label">Importe ($) *</label>
@@ -4560,7 +4560,7 @@
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-cantidad" class="form-label">Cant. Cheques</label>
-                <input type="number" id="fondos-echeq-cantidad" class="form-input" min="1" step="1" value="1">
+                <input type="number" id="fondos-echeq-cantidad" class="form-input" min="1" max="999" step="1" value="1">
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-concepto-codigo" class="form-label">Concepto (Credicoop)</label>
@@ -4570,7 +4570,6 @@
                   <option value="alq">ALQ · Alquileres</option>
                   <option value="seg">SEG · Seguros</option>
                   <option value="hon">HON · Honorarios</option>
-                  <option value="hab">HAB · Haberes</option>
                   <option value="exp">EXP · Expensas</option>
                   <option value="pre">PRE · Préstamos</option>
                   <option value="cuo">CUO · Cuotas</option>
@@ -4578,20 +4577,19 @@
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-concepto" class="form-label">Motivo de Pago *</label>
-                <input type="text" id="fondos-echeq-concepto" class="form-input uppercase-input" placeholder="EJ: PAGO FACTURA A 0001-00045812" required>
+                <input type="text" id="fondos-echeq-concepto" class="form-input uppercase-input" maxlength="150" placeholder="EJ: PAGO FACTURA A 0001 00045812" required>
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-caracter" class="form-label">Carácter</label>
                 <select id="fondos-echeq-caracter" class="form-select">
                   <option value="1">1 · A la orden</option>
-                  <option value="2">2 · No a la orden</option>
+                  <option value="0">0 · No a la orden</option>
                 </select>
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-modo" class="form-label">Modo</label>
                 <select id="fondos-echeq-modo" class="form-select">
                   <option value="1">1 · Cruzado</option>
-                  <option value="0">0 · No cruzado</option>
                 </select>
               </div>
             </div>
