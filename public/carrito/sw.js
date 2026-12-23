@@ -1,4 +1,4 @@
-const APP_BUILD_VERSION = 'v71-20261220010200';
+const APP_BUILD_VERSION = 'v72-20261223103000';
 
 const IS_PASEO_SW =
   self.location.hostname.includes('paseoalberdi') ||

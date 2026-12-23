@@ -84373,6 +84373,24 @@ function initApp() {
     return typeof CW_BANNERS_STATE.popupDurationSec === 'number' ? CW_BANNERS_STATE.popupDurationSec : 6;
   }
 
+  function normalizeCwPopupAudience(popupItem) {
+    const raw = String(popupItem?.audiencia || '').trim().toLowerCase();
+    if (raw === 'sin_loguear' || raw === 'todos' || raw === 'logueados') return raw;
+    if (popupItem?.mostrarSinLoguearse === true) return 'todos';
+    return 'logueados';
+  }
+
+  function getCwPopupAudienceLabel(aud) {
+    if (aud === 'sin_loguear') return 'Sin loguearse';
+    if (aud === 'todos') return 'Todos (con y sin login)';
+    return 'Solo logueados';
+  }
+
+  function doCwPopupAudiencesOverlap(audA, audB) {
+    if (audA === 'todos' || audB === 'todos') return true;
+    return audA === audB;
+  }
+
   function renderCwPopupsLivePreview() {
     const stageEl = document.getElementById('cw-popup-live-stage');
     const counterEl = document.getElementById('cw-popup-active-counter');
@@ -84427,7 +84445,8 @@ function initApp() {
         timerPill.textContent = effSec > 0 ? `⏱️ ${effSec}s` : '⏱️ Manual';
       }
       if (indEl) {
-        indEl.textContent = `Promoción ${CW_BANNERS_STATE.popupPreviewIdx + 1} de ${total} · ${effSec > 0 ? effSec + ' seg.' : 'Cierre manual'}`;
+        const audLbl = getCwPopupAudienceLabel(normalizeCwPopupAudience(cur));
+        indEl.textContent = `Promoción ${CW_BANNERS_STATE.popupPreviewIdx + 1} de ${total} · ${audLbl} · ${effSec > 0 ? effSec + ' seg.' : 'Manual'}`;
       }
       if (progressBar) {
         progressBar.style.transition = 'none';
@@ -84513,6 +84532,15 @@ function initApp() {
             ${vigStateBadge}`;
         }
 
+        const aud = normalizeCwPopupAudience(p);
+        const audPillStyle =
+          aud === 'sin_loguear'
+            ? 'border-color:#0ea5e9;color:#0369a1;background:rgba(14,165,233,0.12);'
+            : aud === 'todos'
+              ? 'border-color:#16a34a;color:#15803d;background:rgba(34,197,94,0.12);'
+              : 'border-color:rgba(212,164,30,0.5);color:#92400e;background:rgba(212,164,30,0.12);';
+        const audBadge = `<span class="cw-banner-dim-pill" style="display:inline-block; margin-top:0.25rem; ${audPillStyle}">${escapeHtml(getCwPopupAudienceLabel(aud))}</span>`;
+
         const estadoBadge = p.activo
           ? `<span class="status-pill status-pill--ok">🟢 Activa</span>`
           : `<span class="status-pill status-pill--muted">⚪ Oculta</span>`;
@@ -84525,10 +84553,11 @@ function initApp() {
             </td>
             <td>
               <strong style="display:block; font-size:0.9rem; color:var(--silver-bright);">${titulo}</strong>
+              ${audBadge}
               ${
                 link
                   ? `<small style="display:block; color:var(--gold-dark); font-family:var(--font-mono); margin-top:0.2rem;">🔗 ${escapeHtml(link)}</small>`
-                  : `<small style="display:block; color:var(--silver-muted); margin-top:0.2rem;">Sin enlace al tocar</small>`
+                  : ''
               }
             </td>
             <td>${vigenciaHtml}</td>
@@ -84566,6 +84595,7 @@ function initApp() {
     const wrapEl = document.getElementById('cw-popup-upload-thumb-wrap');
     const thumbImg = document.getElementById('cw-popup-upload-thumb');
     const titInp = document.getElementById('cw-popup-titulo');
+    const audSel = document.getElementById('cw-popup-audiencia');
     const durSel = document.getElementById('cw-popup-item-duration');
     const fIniInp = document.getElementById('cw-popup-fecha-inicio');
     const fFinInp = document.getElementById('cw-popup-fecha-fin');
@@ -84583,6 +84613,7 @@ function initApp() {
     if (wrapEl) wrapEl.hidden = true;
     if (thumbImg) thumbImg.removeAttribute('src');
     if (titInp) titInp.value = '';
+    if (audSel) audSel.value = 'logueados';
     if (durSel) durSel.value = '-1';
     if (fIniInp) fIniInp.value = todayIso;
     if (fFinInp) fFinInp.value = todayIso;
@@ -85322,6 +85353,7 @@ function initApp() {
         e.preventDefault();
         const editId = Number(document.getElementById('cw-popup-edit-id')?.value) || 0;
         const titulo = (document.getElementById('cw-popup-titulo')?.value || '').trim();
+        const audiencia = normalizeCwPopupAudience({ audiencia: document.getElementById('cw-popup-audiencia')?.value });
         const duracionSec = Number(document.getElementById('cw-popup-item-duration')?.value ?? -1);
         const fechaInicio = (document.getElementById('cw-popup-fecha-inicio')?.value || '').trim();
         const fechaFin = (document.getElementById('cw-popup-fecha-fin')?.value || '').trim();
@@ -85339,9 +85371,11 @@ function initApp() {
           return;
         }
 
-        // Validación local: no puede haber dos ventanas emergentes el mismo día
+        // Validación local: no superponer dos ventanas para la misma audiencia el mismo día
         const overlapping = CW_BANNERS_STATE.popups.find((p) => {
           if (!p || Number(p.id) === editId) return false;
+          const pAud = normalizeCwPopupAudience(p);
+          if (!doCwPopupAudiencesOverlap(audiencia, pAud)) return false;
           const pIni = String(p.fechaInicio || '').trim();
           const pFin = String(p.fechaFin || '').trim();
           if (!pIni || !pFin) return false;
@@ -85350,7 +85384,7 @@ function initApp() {
         if (overlapping) {
           const fmt = (iso) => iso.split('-').reverse().join('/');
           notifyCwPopup(
-            `⚠️ No puede haber dos ventanas emergentes el mismo día: se superpone con "${overlapping.titulo || '#' + overlapping.id}" (${fmt(overlapping.fechaInicio)} al ${fmt(overlapping.fechaFin)}).`,
+            `⚠️ Se superpone en fechas y audiencia con "${overlapping.titulo || '#' + overlapping.id}" (${getCwPopupAudienceLabel(normalizeCwPopupAudience(overlapping))} · ${fmt(overlapping.fechaInicio)} al ${fmt(overlapping.fechaFin)}).`,
             'error'
           );
           return;
@@ -85375,6 +85409,8 @@ function initApp() {
               popup: {
                 id: editId,
                 titulo,
+                audiencia,
+                mostrarSinLoguearse: audiencia === 'sin_loguear' || audiencia === 'todos',
                 duracionSec,
                 fechaInicio,
                 fechaFin,
@@ -85401,7 +85437,7 @@ function initApp() {
           resetCwPopupForm();
           renderCwPopupsLivePreview();
           renderCwPopupsTable();
-          notifyCwPopup('✅ Ventana Emergente guardada para Clientes Logueados.', 'ok');
+          notifyCwPopup(`Ventana Emergente guardada (${getCwPopupAudienceLabel(audiencia)}).`, 'ok');
         } catch (err) {
           notifyCwPopup('⚠️ ' + (err.message || 'Error al guardar la ventana emergente.'), 'error');
         } finally {
@@ -85426,6 +85462,8 @@ function initApp() {
           document.getElementById('cw-popup-form-title').textContent = `✏️ Editando Ventana Emergente #${idx + 1}`;
           document.getElementById('btn-cw-popup-cancel-edit').hidden = false;
           document.getElementById('cw-popup-titulo').value = item.titulo || '';
+          const audSel = document.getElementById('cw-popup-audiencia');
+          if (audSel) audSel.value = normalizeCwPopupAudience(item);
           const durSel = document.getElementById('cw-popup-item-duration');
           if (durSel) durSel.value = String(typeof item.duracionSec === 'number' ? item.duracionSec : -1);
           const fIniInp = document.getElementById('cw-popup-fecha-inicio');

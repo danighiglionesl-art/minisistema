@@ -10893,16 +10893,13 @@
             ← Volver a Carrito Web
           </button>
           <span class="module-breadcrumb">
-            Carrito Web · <strong>Ventana Emergente (Clientes Logueados)</strong>
+            Carrito Web · <strong>Ventana Emergente</strong>
           </span>
         </div>
 
         <div class="section-header-card">
           <div>
-            <h2>📱 Ventana Emergente · Promociones para Clientes Logueados (Android e iOS)</h2>
-            <p>
-              Espacio exclusivo de <strong>promociones emergentes</strong> que se muestra automáticamente a los <strong>clientes que iniciaron sesión</strong> en <strong>www.cn.com.ar/carrito</strong>.
-            </p>
+            <h2>Ventana Emergente · Promociones Carrito Web y App</h2>
           </div>
           <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:0.45rem; background:var(--bg-elevated); border:1px solid var(--border-subtle); padding:0.35rem 0.65rem; border-radius:8px;">
@@ -10976,13 +10973,24 @@
                 >
               </div>
               <div class="form-group">
-                <label for="cw-popup-item-duration" class="form-label">Tiempo de esta ventana (Elegible)</label>
+                <label for="cw-popup-audiencia" class="form-label">Mostrar a (Audiencia)<span class="required-mark">*</span></label>
+                <select id="cw-popup-audiencia" class="form-select">
+                  <option value="logueados">Solo clientes logueados</option>
+                  <option value="sin_loguear">Sin loguearse (visitantes)</option>
+                  <option value="todos">Todos (con y sin login)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row form-row--2col" style="margin-block-start:0.65rem;">
+              <div class="form-group">
+                <label for="cw-popup-item-duration" class="form-label">Tiempo de esta ventana</label>
                 <select id="cw-popup-item-duration" class="form-select">
                   <option value="-1" selected>Usar tiempo general (Recomendado: 6 seg.)</option>
                   <option value="3">3 segundos</option>
                   <option value="4">4 segundos</option>
                   <option value="5">5 segundos</option>
-                  <option value="6">⭐ 6 segundos (Recomendado Android / iOS)</option>
+                  <option value="6">6 segundos (Recomendado Android / iOS)</option>
                   <option value="8">8 segundos</option>
                   <option value="10">10 segundos</option>
                   <option value="12">12 segundos</option>
@@ -10990,33 +10998,6 @@
                   <option value="0">Manual (Solo cierra con ✕)</option>
                 </select>
               </div>
-            </div>
-
-            <div class="form-row form-row--2col" style="margin-block-start:0.65rem;">
-              <div class="form-group">
-                <label for="cw-popup-fecha-inicio" class="form-label">📅 Día de Inicio (Vigencia desde)<span class="required-mark">*</span></label>
-                <input
-                  type="date"
-                  id="cw-popup-fecha-inicio"
-                  class="form-input"
-                  required
-                >
-              </div>
-              <div class="form-group">
-                <label for="cw-popup-fecha-fin" class="form-label">📅 Día de Fin (Vigencia hasta)<span class="required-mark">*</span></label>
-                <input
-                  type="date"
-                  id="cw-popup-fecha-fin"
-                  class="form-input"
-                  required
-                >
-              </div>
-            </div>
-            <small style="display:block; color:var(--silver-muted); font-size:0.78rem; margin-block-start:0.25rem;">
-              🔒 <strong>Regla de exclusividad diaria:</strong> No puede haber dos ventanas emergentes en el mismo día (los rangos de fechas no pueden superponerse).
-            </small>
-
-            <div class="form-row form-row--2col" style="margin-block-start:0.65rem;">
               <div class="form-group">
                 <label for="cw-popup-link" class="form-label">Enlace o búsqueda al tocar la promo (Opcional)</label>
                 <input
@@ -11026,24 +11007,46 @@
                   placeholder="Ej: ?q=OFERTA o URL destino"
                 >
               </div>
+            </div>
+
+            <div class="form-row form-row--2col" style="margin-block-start:0.65rem;">
               <div class="form-group">
-                <label for="cw-popup-url" class="form-label">O pegar URL externa de imagen (si no subís archivo)</label>
+                <label for="cw-popup-fecha-inicio" class="form-label">Día de Inicio (Vigencia desde)<span class="required-mark">*</span></label>
                 <input
-                  type="url"
-                  id="cw-popup-url"
+                  type="date"
+                  id="cw-popup-fecha-inicio"
                   class="form-input"
-                  placeholder="https://www.cn.com.ar/..."
+                  required
                 >
               </div>
+              <div class="form-group">
+                <label for="cw-popup-fecha-fin" class="form-label">Día de Fin (Vigencia hasta)<span class="required-mark">*</span></label>
+                <input
+                  type="date"
+                  id="cw-popup-fecha-fin"
+                  class="form-input"
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-block-start:0.65rem;">
+              <label for="cw-popup-url" class="form-label">O pegar URL externa de imagen (si no subís archivo)</label>
+              <input
+                type="url"
+                id="cw-popup-url"
+                class="form-input"
+                placeholder="https://www.cn.com.ar/..."
+              >
             </div>
 
             <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; margin-block-start:0.85rem;">
               <label style="display:inline-flex; align-items:center; gap:0.45rem; font-weight:700; font-size:0.86rem; cursor:pointer;">
                 <input type="checkbox" id="cw-popup-activo" checked style="width:18px; height:18px; accent-color:var(--gold-main);">
-                <span>Mostrar activa a Clientes Logueados</span>
+                <span>Activa</span>
               </label>
               <button type="submit" id="btn-cw-popup-submit" class="btn-primary" style="width:auto; min-width:210px;">
-                ✅ Guardar Ventana Emergente
+                Guardar Ventana Emergente
               </button>
             </div>
           </form>
@@ -11062,7 +11065,7 @@
                 <span id="cw-popup-live-timer-pill" style="position:absolute; top:10px; left:10px; z-index:4; background:rgba(15,23,42,0.78); color:#f8fafc; font-size:0.7rem; font-weight:800; padding:0.2rem 0.5rem; border-radius:999px; border:1px solid rgba(255,255,255,0.18);">⏱️ 6s</span>
                 <span style="position:absolute; top:10px; right:10px; z-index:4; width:26px; height:26px; border-radius:50%; background:rgba(15,23,42,0.82); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:800; border:1px solid rgba(255,255,255,0.25);">✕</span>
                 <div id="cw-popup-live-stage" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; text-align:center; padding:1rem; color:#94a3b8; font-size:0.82rem; font-weight:700;">
-                  Sin ventanas emergentes activas para clientes logueados.
+                  Sin ventanas emergentes activas.
                 </div>
               </div>
               <div style="display:flex; align-items:center; gap:0.5rem; margin-top:0.65rem;">
@@ -11078,7 +11081,6 @@
         <div class="table-card" style="margin-block-start:1rem;">
           <div class="table-meta-bar">
             <strong id="cw-popups-count-lbl">Ventanas Emergentes configuradas (0)</strong>
-            <span style="font-size:0.8rem; color:var(--silver-muted);">Usá las flechas ↑ ↓ para elegir el orden en que se muestran a los clientes logueados.</span>
           </div>
           <div class="table-responsive">
             <table class="erp-table">

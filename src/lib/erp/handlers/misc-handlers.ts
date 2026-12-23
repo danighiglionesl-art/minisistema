@@ -651,30 +651,62 @@ export async function handleErpBanners(
           : action === "save_app_carousel"
             ? "appCarousel"
             : "items";
+      const src = (
+        action === "save_popup"
+          ? body.popup || body
+          : action === "save_app_carousel"
+            ? body.item || body.banner || body
+            : body.banner || body.item || body
+      ) as AnyObj;
       const list: AnyObj[] = db[listKey];
       const imgUrl = await uploadMaybeB64(
-        String(body.imageBase64 || body.imageUrl || ""),
+        String(src.imageBase64 || src.imageUrl || ""),
         listKey
       );
-      let id = Number(body.id || 0);
+      let id = Number(src.id || 0);
       if (id <= 0) {
         id = list.reduce((mx, x) => Math.max(mx, Number(x.id || 0)), 0) + 1;
       }
+      const rawAud = String(src.audiencia || "").trim().toLowerCase();
+      const audiencia =
+        rawAud === "sin_loguear" || rawAud === "todos" || rawAud === "logueados"
+          ? rawAud
+          : src.mostrarSinLoguearse === true
+            ? "todos"
+            : "logueados";
       const item: AnyObj = {
         id,
-        titulo: String(body.titulo || `Banner #${id}`),
+        titulo: String(src.titulo || `Banner #${id}`),
         imageUrl: imgUrl,
-        linkUrl: String(body.linkUrl || ""),
-        duracionSec: Number(body.duracionSec ?? -1),
-        fechaInicio: String(body.fechaInicio || ""),
-        fechaFin: String(body.fechaFin || ""),
-        orden: Number(body.orden || list.length + 1),
-        activo: body.activo !== undefined ? Boolean(body.activo) : true,
+        linkUrl: String(src.linkUrl || ""),
+        duracionSec: Number(src.duracionSec ?? -1),
+        fechaInicio: String(src.fechaInicio || ""),
+        fechaFin: String(src.fechaFin || ""),
+        width: Number(src.width || 0),
+        height: Number(src.height || 0),
+        orden: Number(src.orden || list.length + 1),
+        activo: src.activo !== undefined ? Boolean(src.activo) : true,
+        ...(action === "save_popup"
+          ? {
+              audiencia,
+              mostrarSinLoguearse: audiencia === "sin_loguear" || audiencia === "todos",
+            }
+          : {}),
         createdAt: new Date().toISOString(),
       };
       const idx = list.findIndex((x) => Number(x.id) === id);
-      if (idx >= 0) list[idx] = { ...list[idx], ...item, imageUrl: imgUrl || list[idx].imageUrl };
-      else list.push(item);
+      if (idx >= 0) {
+        const prev = list[idx];
+        list[idx] = {
+          ...prev,
+          ...item,
+          imageUrl: imgUrl || prev.imageUrl,
+          width: item.width > 0 ? item.width : Number(prev.width || 0),
+          height: item.height > 0 ? item.height : Number(prev.height || 0),
+        };
+      } else {
+        list.push(item);
+      }
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "banners_homepage", db, actor, action);
       return NextResponse.json({ ok: true, ...db });
@@ -719,9 +751,12 @@ export async function handleErpBanners(
           : action === "reorder_app_carousel"
             ? "appCarousel"
             : "items";
-      const ids: number[] = Array.isArray(body.ids)
-        ? body.ids.map((x: unknown) => Number(x))
-        : [];
+      const rawIds = Array.isArray(body.orderedIds)
+        ? body.orderedIds
+        : Array.isArray(body.ids)
+          ? body.ids
+          : [];
+      const ids: number[] = rawIds.map((x: unknown) => Number(x));
       if (ids.length > 0 && Array.isArray(db[listKey])) {
         db[listKey].forEach((item: AnyObj) => {
           const pos = ids.indexOf(Number(item.id));

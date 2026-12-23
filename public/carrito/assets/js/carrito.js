@@ -650,6 +650,9 @@
       renderPortalHeader();
       renderPortalHomeCards();
       if (typeof showLoggedClientPromoPopupIfNeeded === 'function') {
+        if (state._promoPopupShownMode === 'guest' && typeof closeLoggedClientPromoPopup === 'function') {
+          closeLoggedClientPromoPopup();
+        }
         showLoggedClientPromoPopupIfNeeded();
       }
     } else {
@@ -665,8 +668,11 @@
       if (storeFooter) storeFooter.hidden = false;
       if (catalogSubbar) catalogSubbar.hidden = true;
       document.body.classList.remove('has-nx-bottom-nav');
-      if (typeof closeLoggedClientPromoPopup === 'function') {
+      if (state._promoPopupShownMode === 'logged' && typeof closeLoggedClientPromoPopup === 'function') {
         closeLoggedClientPromoPopup();
+      }
+      if (typeof showLoggedClientPromoPopupIfNeeded === 'function') {
+        showLoggedClientPromoPopupIfNeeded();
       }
     }
     syncStoreWhatsappLinksByLista();
@@ -10468,6 +10474,13 @@
   let promoPopupTimerId = null;
   let promoPopupCountdownId = null;
 
+  const getPublicPopupAudience = (item) => {
+    const raw = String(item?.audiencia || '').trim().toLowerCase();
+    if (raw === 'sin_loguear' || raw === 'todos' || raw === 'logueados') return raw;
+    if (item?.mostrarSinLoguearse === true) return 'todos';
+    return 'logueados';
+  };
+
   const closeLoggedClientPromoPopup = () => {
     if (promoPopupTimerId) {
       clearTimeout(promoPopupTimerId);
@@ -10477,18 +10490,24 @@
       clearInterval(promoPopupCountdownId);
       promoPopupCountdownId = null;
     }
+    state._promoPopupShownMode = null;
     const overlay = document.getElementById('logged-promo-popup-overlay');
     if (overlay) overlay.hidden = true;
   };
 
   const showLoggedClientPromoPopupIfNeeded = () => {
-    if (!state.client) return;
-    const popups = Array.isArray(state._publicPopups) ? state._publicPopups : [];
+    const isLogged = Boolean(state.client);
+    const allPopups = Array.isArray(state._publicPopups) ? state._publicPopups : [];
+    const popups = allPopups.filter((p) => {
+      const aud = getPublicPopupAudience(p);
+      return isLogged ? aud === 'logueados' || aud === 'todos' : aud === 'sin_loguear' || aud === 'todos';
+    });
     if (popups.length === 0) return;
 
-    const clientIdKey = String(state.client.id || state.client.cuit || state.client.usuarioWeb || 'logged');
     const updatedKey = String(state._bannersUpdatedAt || 'v1');
-    const sessionFlagKey = `${STORE_BRAND.storagePrefix}promo_popup_seen_${clientIdKey}_${updatedKey}`;
+    const sessionFlagKey = isLogged
+      ? `${STORE_BRAND.storagePrefix}promo_popup_seen_logged_${String(state.client.id || state.client.cuit || state.client.usuarioWeb || 'logged')}_${updatedKey}`
+      : `${STORE_BRAND.storagePrefix}promo_popup_seen_guest_${updatedKey}`;
     try {
       if (sessionStorage.getItem(sessionFlagKey) === '1') return;
       sessionStorage.setItem(sessionFlagKey, '1');
@@ -10496,6 +10515,7 @@
 
     const overlay = document.getElementById('logged-promo-popup-overlay');
     const stageEl = document.getElementById('logged-promo-popup-stage');
+    const badgeEl = document.getElementById('logged-promo-popup-badge');
     const progressWrap = document.getElementById('logged-promo-popup-progress');
     const progressBar = document.getElementById('logged-promo-popup-progress-bar');
     const timerBadge = document.getElementById('logged-promo-popup-timer');
@@ -10503,6 +10523,11 @@
     const footerEl = document.getElementById('logged-promo-popup-footer');
     const dotsEl = document.getElementById('logged-promo-popup-dots');
     if (!overlay || !stageEl) return;
+
+    if (badgeEl) {
+      badgeEl.textContent = isLogged ? '✨ PROMO EXCLUSIVA' : '✨ PROMOCIÓN';
+    }
+    state._promoPopupShownMode = isLogged ? 'logged' : 'guest';
 
     const defaultDurSec = typeof state._popupDurationSec === 'number' ? state._popupDurationSec : 6;
     let currentIdx = 0;
@@ -10841,9 +10866,7 @@
 
     renderAppAutogestionCarousel();
 
-    if (state.client) {
-      showLoggedClientPromoPopupIfNeeded();
-    }
+    showLoggedClientPromoPopupIfNeeded();
 
     if (banners.length === 0 || state.client) {
       wrapEl.hidden = true;
