@@ -263,6 +263,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "clientes:nuevo",
   "clientes:ctacte",
   "clientes:detalle_ctacte",
+  "clientes:agenda_cumpleanos",
   "proveedores",
   "proveedores:padron",
   "proveedores:nuevo",
@@ -302,6 +303,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "fidelizacion:config",
   "fidelizacion:config_notif",
   "fidelizacion:canjes",
+  "fidelizacion:cumpleanos",
   "club_fidel",
   "club_fidel:panel",
   "club_fidel:emision_pos",
@@ -508,12 +510,14 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "clientes:nuevo",
       "clientes:ctacte",
       "clientes:detalle_ctacte",
+      "clientes:agenda_cumpleanos",
     ],
     submodules: [
       { key: "clientes:padron", name: "Padrón de Clientes", defaultMonthlyArs: 3000 },
       { key: "clientes:nuevo", name: "Alta y Edición de Cliente", defaultMonthlyArs: 3000 },
       { key: "clientes:ctacte", name: "Cuenta Corriente Clientes", defaultMonthlyArs: 3000 },
       { key: "clientes:detalle_ctacte", name: "Detalle e Imputación de Cta. Cte.", defaultMonthlyArs: 3000 },
+      { key: "clientes:agenda_cumpleanos", name: "Agenda de Cumpleaños", defaultMonthlyArs: 0 },
     ],
   },
   {
@@ -620,6 +624,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "fidelizacion:config",
       "fidelizacion:config_notif",
       "fidelizacion:canjes",
+      "fidelizacion:cumpleanos",
     ],
     submodules: [
       { key: "fidelizacion:operaciones", name: "Suma y Operaciones de Puntos", defaultMonthlyArs: 2000 },
@@ -628,6 +633,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "fidelizacion:config", name: "Reglas de Puntos y Factor Canje", defaultMonthlyArs: 2000 },
       { key: "fidelizacion:config_notif", name: "Notificaciones WhatsApp y Email", defaultMonthlyArs: 2000 },
       { key: "fidelizacion:canjes", name: "Entrega de Canjes Efectuados", defaultMonthlyArs: 2000 },
+      { key: "fidelizacion:cumpleanos", name: "Cumpleaños (Flyers y 20% OFF)", defaultMonthlyArs: 0 },
     ],
   },
   {

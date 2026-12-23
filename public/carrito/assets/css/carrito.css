@@ -6759,6 +6759,236 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   FLYER EMERGENTE DE CUMPLEAÑOS — APP DEL CLIENTE
+   ========================================================================== */
+.store-bday-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12500;
+  background: rgba(10, 14, 22, 0.76);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.store-bday-overlay[hidden] {
+  display: none !important;
+}
+
+.store-bday-stage {
+  width: min(410px, 95vw);
+}
+
+.store-bday-flyer {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 1.45rem 1.35rem 1.3rem;
+  border: 2px solid var(--ms-accent, #56D7A1);
+  background: linear-gradient(155deg, #0d222c 0%, var(--ms-primary, #112D3A) 60%, #16404a 100%);
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+html[data-tenant="casanueva"] .store-bday-flyer {
+  border-color: #d4af37;
+  background: linear-gradient(155deg, #0d1117 0%, #1b1e28 58%, #261f11 100%);
+}
+
+.store-bday-confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.88;
+}
+
+.store-bday-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.store-bday-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(86, 215, 161, 0.16);
+  color: #56D7A1;
+}
+
+html[data-tenant="casanueva"] .store-bday-brand {
+  background: rgba(212, 175, 55, 0.18);
+  color: #f5d77a;
+}
+
+.store-bday-brand img {
+  height: 18px;
+  width: auto;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.store-bday-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.store-bday-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.2rem;
+}
+
+.store-bday-ring {
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  border: 2px solid var(--ms-accent, #56D7A1);
+  background: rgba(86, 215, 161, 0.14);
+  color: var(--ms-accent, #56D7A1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-tenant="casanueva"] .store-bday-ring {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.16);
+  color: #f5d77a;
+}
+
+.store-bday-ring strong {
+  font-size: 2.2rem;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.store-bday-ring span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.store-bday-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  border: 1.5px solid var(--ms-accent, #56D7A1);
+  background: rgba(86, 215, 161, 0.14);
+  color: var(--ms-accent, #56D7A1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-tenant="casanueva"] .store-bday-icon {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.16);
+  color: #f5d77a;
+}
+
+.store-bday-greeting {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.store-bday-headline {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.store-bday-subline {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  opacity: 0.92;
+}
+
+.store-bday-off-badge {
+  margin-top: 0.25rem;
+  padding: 0.42rem 1.35rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #56D7A1 0%, #86efac 100%);
+  color: #0e2430;
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+html[data-tenant="casanueva"] .store-bday-off-badge {
+  background: linear-gradient(135deg, #d4af37 0%, #f5d77a 100%);
+  color: #111318;
+}
+
+.store-bday-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.store-bday-cta {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 42px;
+  border: none;
+  border-radius: 12px;
+  background: var(--ms-accent, #56D7A1);
+  color: #0e2430;
+  font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+html[data-tenant="casanueva"] .store-bday-cta {
+  background: #d4af37;
+  color: #111318;
+}
+
+
 
 
 

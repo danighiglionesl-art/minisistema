@@ -22,7 +22,15 @@ import {
   extractClientBirthDateRaw,
   isAlcoholicArticleOrPremio,
   isMinorFromBirthDate,
+  todayArgentinaIsoDate,
 } from "../alcohol-age-guard";
+import {
+  buildClientCumpleanosEstado,
+  findCumpleanosUsoForYear,
+  isCigarrillosArticleBackend,
+  normalizeCumpleanosConfig,
+  type CumpleanosUsoRecord,
+} from "../cumpleanos-utils";
 import {
   createSipagoCheckoutOrderForWebOrder,
   fetchSipagoCheckoutOrderStatus,
@@ -1774,7 +1782,14 @@ export async function handleErpClientes(
       // Parches quirúrgicos en PostgreSQL (evita reenviar los 3,12 MB de movimientosCtaCte cuando no se tocaron)
       let partialPatch: Record<string, unknown> | null = null;
       if (
-        tag === "create_web_order" ||
+        tag === "create_web_order"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          pedidosWeb: targetDb.pedidosWeb,
+          cumpleanosUsos: Array.isArray(targetDb.cumpleanosUsos) ? targetDb.cumpleanosUsos : [],
+        };
+      } else if (
         tag === "create_web_order_mp_preference" ||
         tag === "confirm_web_order_mp_payment" ||
         tag === "verify_web_order_mp_payment" ||
@@ -1798,6 +1813,10 @@ export async function handleErpClientes(
         partialPatch = { ...metaPatch, enviosConfig: targetDb.enviosConfig };
       } else if (tag === "save_fidelizacion_config") {
         partialPatch = { ...metaPatch, fidelizacionConfig: targetDb.fidelizacionConfig };
+      } else if (tag === "save_cumpleanos_config") {
+        partialPatch = { ...metaPatch, cumpleanosConfig: targetDb.cumpleanosConfig };
+      } else if (tag === "redeem_cumpleanos_descuento") {
+        partialPatch = { ...metaPatch, cumpleanosUsos: targetDb.cumpleanosUsos };
       } else if (tag === "save_google_oauth_config") {
         partialPatch = { ...metaPatch, googleOAuthConfig: targetDb.googleOAuthConfig };
       } else if (
@@ -3394,10 +3413,107 @@ export async function handleErpClientes(
         // Si no hay ofertas_db, continúa sin ajuste de escala
       }
 
+      // Descuento de Cumpleaños (1 único uso anual, el día del cumpleaños, excepto Cigarrillos)
+      let cumpleanosDescuentoPct = 0;
+      let cumpleanosDescuentoImporte = 0;
+      let cumpleanosUsoApplied: CumpleanosUsoRecord | null = null;
+      const wantsCumpleDiscount =
+        orderIn.applyCumpleanosDiscount !== false &&
+        payload.applyCumpleanosDiscount !== false;
+      if (matchedCli && wantsCumpleDiscount && itemsRawArr.length > 0) {
+        if (!Array.isArray(db.cumpleanosUsos)) db.cumpleanosUsos = [];
+        const bdayEstado = buildClientCumpleanosEstado({
+          client: matchedCli,
+          config: db.cumpleanosConfig,
+          usos: db.cumpleanosUsos,
+          todayIso,
+        });
+        if (bdayEstado.discountAvailable) {
+          let rubrosById: Map<number, string> | null = null;
+          let artsById: Map<number, AnyObj> | null = null;
+          try {
+            const { payload: catDoc } = await getTenantDoc<AnyObj>(tenant, "catalog_db", {});
+            if (Array.isArray(catDoc?.rubros)) {
+              rubrosById = new Map();
+              for (const r of catDoc.rubros) {
+                if (r && Number(r.id) > 0) {
+                  rubrosById.set(Number(r.id), String(r.nombre || r.n || ""));
+                }
+              }
+            }
+            if (Array.isArray(catDoc?.articulos)) {
+              artsById = new Map();
+              for (const a of catDoc.articulos) {
+                if (a && Number(a.id) > 0) artsById.set(Number(a.id), a);
+              }
+            }
+          } catch {
+            // Si falla la lectura de catalog_db, se valida con los metadatos del ítem
+          }
+
+          const eligibleSubtotal = round2(
+            itemsRawArr.reduce((acc: number, it: AnyObj) => {
+              const artId = Number(it?.artId ?? it?.id ?? 0);
+              const matchedArt = artId > 0 && artsById ? artsById.get(artId) : null;
+              const isCig =
+                bdayEstado.excluirCigarrillos &&
+                isCigarrillosArticleBackend(
+                  matchedArt || {
+                    r: it?.rubroId ?? it?.r ?? 0,
+                    rubroNombre: it?.rubroNombre ?? it?.rubro ?? "",
+                    n: it?.nombre ?? it?.n ?? "",
+                  },
+                  rubrosById,
+                  it?.nombre ?? it?.n ?? ""
+                );
+              if (isCig) return acc;
+              const lineSub = Number(
+                it?.sub ??
+                  it?.subtotal ??
+                  Number(it?.qty ?? it?.q ?? it?.cantidad ?? 1) *
+                    Number(it?.pu ?? it?.p ?? it?.precioFinal ?? 0)
+              );
+              return acc + (Number.isFinite(lineSub) ? lineSub : 0);
+            }, 0)
+          );
+
+          if (eligibleSubtotal > 0) {
+            cumpleanosDescuentoPct = bdayEstado.descuentoPct;
+            cumpleanosDescuentoImporte = round2(
+              eligibleSubtotal * (cumpleanosDescuentoPct / 100)
+            );
+            cumpleanosUsoApplied = {
+              id: `CUMP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              clientId: Number(matchedCli.id || resolvedCid || 0),
+              clientCodigo: String(matchedCli.codigo || resolvedCliCode || ""),
+              clientNombre: String(matchedCli.nombre || resolvedCliName || "").trim(),
+              clientDni: String(matchedCli.nroDoc || "").trim(),
+              year: bdayEstado.year,
+              fechaIso: todayIso,
+              canal: "WEB",
+              comprobante: orderNumFormatted,
+              descuentoPct: cumpleanosDescuentoPct,
+              descuentoImporte: cumpleanosDescuentoImporte,
+              totalCompra: 0,
+              usuario: "APP_CLIENTE",
+              redeemedAt: new Date().toISOString(),
+            };
+          }
+        }
+      }
+
       const totalFinalConEnvio = Math.max(
         0,
-        round2(subtotalProductos + escalaMontoAjuste + shippingQuote.costoFinal)
+        round2(
+          subtotalProductos +
+            escalaMontoAjuste -
+            cumpleanosDescuentoImporte +
+            shippingQuote.costoFinal
+        )
       );
+      if (cumpleanosUsoApplied) {
+        cumpleanosUsoApplied.totalCompra = totalFinalConEnvio;
+      }
 
       const savedOrder: AnyObj = {
         ...orderIn,
@@ -3418,6 +3534,8 @@ export async function handleErpClientes(
         escalaMontoEtiqueta,
         escalaMontoPorcentaje,
         escalaMontoAjuste,
+        cumpleanosDescuentoPct,
+        cumpleanosDescuentoImporte,
         costoEnvioBase: shippingQuote.costoBase,
         costoEnvio: shippingQuote.costoFinal,
         envioBonificacionPct: shippingQuote.bonificacionPct,
@@ -3511,10 +3629,15 @@ export async function handleErpClientes(
         }
       }
 
+      if (cumpleanosUsoApplied) {
+        if (!Array.isArray(db.cumpleanosUsos)) db.cumpleanosUsos = [];
+        db.cumpleanosUsos.unshift(cumpleanosUsoApplied);
+      }
       db.pedidosWeb.unshift(savedOrder);
       return commit("create_web_order", {
         order: savedOrder,
         pedido: savedOrder,
+        cumpleanosUso: cumpleanosUsoApplied,
         openCajaCashiers: [],
         whatsappAutoSent: false,
         whatsappProvider: "",
@@ -4276,6 +4399,85 @@ export async function handleErpClientes(
       return commit("save_fidelizacion_config", {
         fidelizacionConfig: db.fidelizacionConfig,
         config: db.fidelizacionConfig,
+      });
+    }
+
+    if (postAction === "save_cumpleanos_config") {
+      const cfgIn = (payload.config || payload.cumpleanosConfig || payload) as AnyObj;
+      db.cumpleanosConfig = normalizeCumpleanosConfig({
+        ...(db.cumpleanosConfig || {}),
+        ...cfgIn,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor,
+      });
+      return commit("save_cumpleanos_config", {
+        cumpleanosConfig: db.cumpleanosConfig,
+      });
+    }
+
+    if (postAction === "redeem_cumpleanos_descuento") {
+      if (!Array.isArray(db.cumpleanosUsos)) db.cumpleanosUsos = [];
+      const cId = Number(payload.clientId ?? payload.cId ?? 0);
+      const rawDni = String(payload.clientDni ?? payload.nroDoc ?? "").trim();
+      const matchedClient =
+        db.clientes.find((c: AnyObj) => cId > 0 && Number(c?.id) === cId) ||
+        (rawDni
+          ? db.clientes.find(
+              (c: AnyObj) =>
+                cleanDocDigits(c?.nroDoc) &&
+                cleanDocDigits(c?.nroDoc) === cleanDocDigits(rawDni)
+            )
+          : null);
+
+      const resolvedId = Number(matchedClient?.id || cId || 0);
+      const resolvedDni = String(matchedClient?.nroDoc || rawDni || "").trim();
+      const todayAr = todayArgentinaIsoDate();
+      const targetYear =
+        Number(payload.year) > 2000
+          ? Math.round(Number(payload.year))
+          : Number(todayAr.slice(0, 4)) || new Date().getFullYear();
+
+      const existing = findCumpleanosUsoForYear(
+        db.cumpleanosUsos,
+        resolvedId,
+        resolvedDni,
+        targetYear
+      );
+      if (existing) {
+        return NextResponse.json(
+          {
+            ok: false,
+            alreadyUsed: true,
+            usedRecord: existing,
+            message: "El beneficio de cumpleaños de este año ya fue utilizado por este cliente.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const cfg = normalizeCumpleanosConfig(db.cumpleanosConfig);
+      const usoRec: CumpleanosUsoRecord = {
+        id: `CUMP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        clientId: resolvedId,
+        clientCodigo: String(matchedClient?.codigo || payload.clientCodigo || ""),
+        clientNombre: String(
+          matchedClient?.nombre || payload.clientNombre || "CLIENTE"
+        ).trim(),
+        clientDni: resolvedDni,
+        year: targetYear,
+        fechaIso: todayAr,
+        canal: String(payload.canal || "POS").toUpperCase() === "WEB" ? "WEB" : "POS",
+        comprobante: String(payload.comprobante || "").trim(),
+        descuentoPct: round2(payload.descuentoPct ?? cfg.descuentoPct),
+        descuentoImporte: round2(payload.descuentoImporte ?? 0),
+        totalCompra: round2(payload.totalCompra ?? 0),
+        usuario: String(payload.usuario || actor || "SISTEMA").trim(),
+        redeemedAt: new Date().toISOString(),
+      };
+      db.cumpleanosUsos.unshift(usoRec);
+      return commit("redeem_cumpleanos_descuento", {
+        uso: usoRec,
+        cumpleanosUsos: db.cumpleanosUsos,
       });
     }
 
@@ -5891,9 +6093,17 @@ export async function handleErpClientes(
       }
       const nextSoyCajeroCode = String(maxScCodigoNum + 1);
 
+      const cumpleanosEstado = buildClientCumpleanosEstado({
+        client: clientObj,
+        config: db.cumpleanosConfig,
+        usos: db.cumpleanosUsos,
+        todayIso: todayArgentinaIsoDate(),
+      });
+
       return NextResponse.json({
         ok: true,
         client: clientObj,
+        cumpleanosEstado,
         fidelizacionConfig: db.fidelizacionConfig || {
           pesosPorPunto: 1000,
           diasVencimiento: 365,

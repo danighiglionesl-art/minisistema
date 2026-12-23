@@ -1731,6 +1731,151 @@
     };
   };
 
+  const isCigarrillosArticleStore = (art, fallbackName = '') => {
+    const norm = (v) =>
+      String(v || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .trim();
+    const cigRubroRe = /CIGARRILL|TABACO|TABACALERA|\bCIGARROS?\b/;
+    if (art && typeof art === 'object') {
+      const rId = Number(art.r || art.rubroId || 0);
+      if (rId > 0 && Array.isArray(state.rubros)) {
+        const rub = state.rubros.find((x) => Number(x?.id) === rId);
+        if (rub && cigRubroRe.test(norm(rub.nombre || rub.n))) return true;
+      }
+      if (art.rubroNombre && cigRubroRe.test(norm(art.rubroNombre))) return true;
+      if (art.n && /CIGARRILL|\bTABACOS?\b/.test(norm(art.n))) return true;
+    }
+    if (fallbackName && /CIGARRILL|\bTABACOS?\b/.test(norm(fallbackName))) return true;
+    return false;
+  };
+
+  const computeCumpleanosDiscountForCart = () => {
+    const est = state.portalData?.cumpleanosEstado;
+    if (!state.client || !est || !est.discountAvailable || state.cart.length === 0) {
+      return { active: false, pct: 0, importe: 0, excluirCigarrillos: true };
+    }
+    const pct = Math.min(100, Math.max(0, Number(est.descuentoPct) || 20));
+    const exclCig = est.excluirCigarrillos !== false;
+    const eligibleSub = Math.round(
+      state.cart.reduce((acc, item) => {
+        const art = findAnyArticleById(item.id);
+        if (exclCig && isCigarrillosArticleStore(art, item.no || item.n || '')) return acc;
+        const unitPrice = art ? getArticleUnitPrice(art) : 0;
+        return acc + unitPrice * (Number(item.qty) || 1);
+      }, 0) * 100
+    ) / 100;
+    const importe = Math.round(eligibleSub * (pct / 100) * 100) / 100;
+    return {
+      active: importe > 0,
+      pct,
+      importe,
+      excluirCigarrillos: exclCig
+    };
+  };
+
+  const closeStoreBirthdayFlyer = () => {
+    const ov = document.getElementById('store-bday-flyer-overlay');
+    if (ov) ov.hidden = true;
+  };
+
+  const showStoreBirthdayFlyerIfNeeded = (forceShow = false) => {
+    const ov = document.getElementById('store-bday-flyer-overlay');
+    const stage = document.getElementById('store-bday-flyer-stage');
+    const est = state.portalData?.cumpleanosEstado;
+    if (!ov || !stage || !state.client || !est || !est.activo) return;
+    if (!est.mostrarFlyerApp && !forceShow) return;
+    if (!est.isBirthdayToday && !est.inCountdown) return;
+
+    const nowAr = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const cliKey = String(state.client.id || state.client.codigo || state.client.nroDoc || 'cli');
+    const seenKey = `${STORE_BRAND.storagePrefix}bday_flyer_seen_${cliKey}_${nowAr}`;
+    if (!forceShow) {
+      try {
+        if (localStorage.getItem(seenKey) === '1') return;
+        localStorage.setItem(seenKey, '1');
+      } catch (_e) {}
+    }
+
+    const firstName = escapeHtml(est.firstName || 'Cliente');
+    const pct = Number(est.descuentoPct) || 20;
+    const exclCig = est.excluirCigarrillos !== false;
+    const clubLabel = escapeHtml(STORE_BRAND.clubUpper || 'CLUB FIDEL');
+    const logoUrl = escapeHtml(STORE_BRAND.assets?.logoSymbol || STORE_BRAND.assets?.logo1x1 || '');
+    const confettiAccent = STORE_BRAND.isCasaNueva ? '#f5d77a' : '#56D7A1';
+    const confettiSvg = `
+      <svg class="store-bday-confetti" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+        <circle cx="38" cy="44" r="6" fill="${confettiAccent}" opacity="0.58"/>
+        <circle cx="322" cy="54" r="7" fill="#ffffff" opacity="0.35"/>
+        <rect x="296" y="102" width="11" height="5" rx="2.5" transform="rotate(28 296 102)" fill="${confettiAccent}" opacity="0.58"/>
+        <rect x="40" y="126" width="11" height="5" rx="2.5" transform="rotate(-24 40 126)" fill="${confettiAccent}" opacity="0.52"/>
+        <circle cx="58" cy="264" r="4.5" fill="#ffffff" opacity="0.48"/>
+        <rect x="304" y="252" width="10" height="5" rx="2.5" transform="rotate(-35 304 252)" fill="${confettiAccent}" opacity="0.48"/>
+        <path d="M180 14 L183 22 L191 25 L183 28 L180 36 L177 28 L169 25 L177 22 Z" fill="${confettiAccent}" opacity="0.55"/>
+      </svg>`;
+
+    if (est.isBirthdayToday) {
+      const noteText = est.alreadyUsedThisYear
+        ? 'Beneficio de cumpleaños ya utilizado este año'
+        : `Válido hoy · 1 único uso${exclCig ? ' · Excepto Cigarrillos' : ''}`;
+      stage.innerHTML = `
+        <div class="store-bday-flyer">
+          ${confettiSvg}
+          <div class="store-bday-top">
+            <span class="store-bday-brand">${logoUrl ? `<img src="${logoUrl}" alt="">` : ''}${clubLabel}</span>
+            <button type="button" class="store-bday-close" id="btn-store-bday-close-x" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="store-bday-body">
+            <div class="store-bday-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/>
+                <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/>
+                <path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/>
+                <path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/>
+              </svg>
+            </div>
+            <h3 class="store-bday-headline">¡Feliz Cumple ${firstName}!</h3>
+            <p class="store-bday-subline">En las compras para tu celebración gozás del ${pct}% de descuento</p>
+            <div class="store-bday-off-badge">${pct}% OFF</div>
+            <p class="store-bday-note">${escapeHtml(noteText)}</p>
+          </div>
+          <button type="button" class="store-bday-cta" id="btn-store-bday-cta">${est.alreadyUsedThisYear ? '¡Gracias!' : `Aprovechar ${pct}% OFF`}</button>
+        </div>`;
+    } else {
+      const days = Number(est.daysUntil) || 1;
+      const unit = days === 1 ? 'día' : 'días';
+      const headline = days === 1
+        ? 'Falta 1 día para tu cumple, se vienen sorpresas'
+        : `Faltan ${days} días para tu cumple, se vienen sorpresas`;
+      stage.innerHTML = `
+        <div class="store-bday-flyer">
+          ${confettiSvg}
+          <div class="store-bday-top">
+            <span class="store-bday-brand">${logoUrl ? `<img src="${logoUrl}" alt="">` : ''}${clubLabel}</span>
+            <button type="button" class="store-bday-close" id="btn-store-bday-close-x" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="store-bday-body">
+            <div class="store-bday-ring">
+              <strong>${days}</strong>
+              <span>${unit}</span>
+            </div>
+            <p class="store-bday-greeting">¡Hola ${firstName}!</p>
+            <h3 class="store-bday-headline">${escapeHtml(headline)}</h3>
+          </div>
+          <button type="button" class="store-bday-cta" id="btn-store-bday-cta">¡Genial!</button>
+        </div>`;
+    }
+
+    document.getElementById('btn-store-bday-close-x')?.addEventListener('click', closeStoreBirthdayFlyer);
+    document.getElementById('btn-store-bday-cta')?.addEventListener('click', closeStoreBirthdayFlyer);
+    ov.onclick = (e) => {
+      if (e.target === ov) closeStoreBirthdayFlyer();
+    };
+    ov.hidden = false;
+  };
+
   const loadShippingConfigFromApi = async (force = false) => {
     if (shippingConfigLoaded && !force) return state.shippingConfig || DEFAULT_SHIPPING_CONFIG;
     try {
@@ -2065,15 +2210,31 @@
     const modalTotal = document.getElementById('cart-modal-total');
 
     const escQuote = computeEscalaMontoForCart(subtotal);
+    const cumpleQuote = computeCumpleanosDiscountForCart();
     const isDelivery = selectedMode === 'ENVIO_DOMICILIO' && quote.habilitado;
     const shippingCostApplied = isDelivery && state.cart.length > 0 ? quote.costoFinal : 0;
-    const grandTotal = Math.max(0, Math.round((subtotal + escQuote.ajuste + shippingCostApplied) * 100) / 100);
+    const grandTotal = Math.max(
+      0,
+      Math.round((subtotal + escQuote.ajuste - cumpleQuote.importe + shippingCostApplied) * 100) / 100
+    );
 
     if (subRow && subEl) {
-      const showSub = (isDelivery || escQuote.active) && state.cart.length > 0;
+      const showSub = (isDelivery || escQuote.active || cumpleQuote.active) && state.cart.length > 0;
       subRow.hidden = !showSub;
       subRow.style.display = showSub ? 'flex' : 'none';
       subEl.textContent = formatArs(subtotal);
+    }
+    const cumpleRow = document.getElementById('cart-cumpleanos-row');
+    const cumpleLbl = document.getElementById('cart-cumpleanos-label');
+    const cumpleAmt = document.getElementById('cart-cumpleanos-amount');
+    if (cumpleRow && cumpleLbl && cumpleAmt) {
+      const showCumple = cumpleQuote.active && state.cart.length > 0;
+      cumpleRow.hidden = !showCumple;
+      cumpleRow.style.display = showCumple ? 'flex' : 'none';
+      if (showCumple) {
+        cumpleLbl.textContent = `Descuento Cumpleaños (${cumpleQuote.pct}%${cumpleQuote.excluirCigarrillos ? ' · Exc. Cigarrillos' : ''}):`;
+        cumpleAmt.textContent = `- ${formatArs(cumpleQuote.importe)}`;
+      }
     }
     if (escRow && escLbl && escAmt) {
       const showEsc = escQuote.active && state.cart.length > 0;
@@ -4868,9 +5029,13 @@
 
       const subtotalProductos = itemsPayload.reduce((acc, it) => acc + it.sub, 0);
       const escQuote = computeEscalaMontoForCart(subtotalProductos);
+      const cumpleQuote = computeCumpleanosDiscountForCart();
       const shipQuote = computeShippingQuoteForCart(subtotalProductos);
       const costoEnvioCalc = modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoFinal : 0;
-      const totalOrder = Math.max(0, Math.round((subtotalProductos + escQuote.ajuste + costoEnvioCalc) * 100) / 100);
+      const totalOrder = Math.max(
+        0,
+        Math.round((subtotalProductos + escQuote.ajuste - cumpleQuote.importe + costoEnvioCalc) * 100) / 100
+      );
       const notas = (document.getElementById('cart-order-notes')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-submit-order');
       const prevSubmitText = submitBtn ? submitBtn.textContent : '✅ Confirmar y Enviar Pedido';
@@ -4906,6 +5071,9 @@
               escalaMontoEtiqueta: escQuote.etiqueta,
               escalaMontoPorcentaje: escQuote.porcentaje,
               escalaMontoAjuste: escQuote.ajuste,
+              applyCumpleanosDiscount: cumpleQuote.active,
+              cumpleanosDescuentoPct: cumpleQuote.active ? cumpleQuote.pct : 0,
+              cumpleanosDescuentoImporte: cumpleQuote.active ? cumpleQuote.importe : 0,
               costoEnvioBase: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.costoBase : 0,
               costoEnvio: costoEnvioCalc,
               envioBonificacionPct: modalidadEntrega === 'ENVIO_DOMICILIO' ? shipQuote.bonificacionPct : 0,
@@ -5439,6 +5607,7 @@
           }
         }
         state.portalData.fidelizacionConfig = data.fidelizacionConfig || state.portalData.fidelizacionConfig;
+        state.portalData.cumpleanosEstado = data.cumpleanosEstado || null;
         state.portalData.puntosResumen = data.puntosResumen || state.portalData.puntosResumen;
         state.portalData.movimientosFidelizacion = Array.isArray(data.movimientosFidelizacion)
           ? data.movimientosFidelizacion
@@ -5460,6 +5629,8 @@
 
         // Si el cliente abrió la App instalada (standalone PWA) y aún no recibió sus +1.000 pts, acreditarlos automáticamente
         checkAndClaimPwaInstallBonus(false);
+        syncCartCheckoutFieldsUi();
+        showStoreBirthdayFlyerIfNeeded(false);
       }
     } catch (err) {
       console.warn('No se pudieron actualizar los datos del portal del cliente:', err);

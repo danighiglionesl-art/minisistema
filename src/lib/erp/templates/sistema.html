@@ -1915,6 +1915,15 @@
                   <button type="button" id="btn-fact-clear-premio" class="btn-secondary btn-sm" style="height:34px; padding:0 0.55rem;" hidden title="Quitar premio aplicado">✕</button>
                 </div>
               </div>
+
+              <div class="fact-field-row" id="fact-cumpleanos-row" hidden>
+                <span class="fact-lbl">Cumple</span>
+                <div style="display:flex; gap:0.35rem; align-items:center; width:100%; min-width:0;">
+                  <span id="fact-cumpleanos-status" class="ms-bday-pos-pill" style="flex:1; min-width:0;"></span>
+                  <button type="button" id="btn-fact-view-cumple-flyer" class="btn-secondary btn-sm" style="height:34px; padding:0 0.65rem; white-space:nowrap;">Flyer</button>
+                  <button type="button" id="btn-fact-toggle-cumple-dto" class="btn-primary btn-sm" style="height:34px; width:auto; padding:0 0.7rem; white-space:nowrap;" hidden>20% OFF</button>
+                </div>
+              </div>
             </fieldset>
 
             <!-- Bloque Derecho: Total Facturado bien visible para el cliente -->
@@ -8442,6 +8451,127 @@
             </div>
             <h3>Detalle de Cuenta Corriente</h3>
           </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-cli-cumpleanos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"></path>
+                <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"></path>
+                <path d="M2 21h20"></path>
+                <path d="M7 8v3"></path>
+                <path d="M12 8v3"></path>
+                <path d="M17 8v3"></path>
+                <path d="M7 4h.01"></path>
+                <path d="M12 4h.01"></path>
+                <path d="M17 4h.01"></path>
+              </svg>
+            </div>
+            <h3>Agenda de Cumpleaños</h3>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SUBMÓDULO CLIENTES: AGENDA DE CUMPLEAÑOS
+           ================================================================ -->
+      <section id="sec-cli-cumpleanos" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-clientes">
+            ← Volver a Clientes y Cuentas Corrientes
+          </button>
+          <span class="module-breadcrumb">
+            Clientes · <strong>Agenda de Cumpleaños</strong>
+          </span>
+        </div>
+
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2>Agenda de Cumpleaños</h2>
+          </div>
+          <div class="section-actions">
+            <button type="button" id="btn-cli-cumple-hoy-popup" class="btn-secondary" style="width:auto;">
+              Ver Cumpleaños de Hoy
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-strip" style="margin-block-end:1rem;">
+          <div class="kpi-box">
+            <span class="kpi-label">Cumplen Hoy</span>
+            <strong id="cli-cumple-kpi-hoy" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Próximos 7 Días</span>
+            <strong id="cli-cumple-kpi-prox" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">En Agenda</span>
+            <strong id="cli-cumple-kpi-total" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Con WhatsApp</span>
+            <strong id="cli-cumple-kpi-wa" class="kpi-value">0</strong>
+          </div>
+        </div>
+
+        <div class="filters-card" style="margin-block-end:1rem;">
+          <div class="filters-grid" style="grid-template-columns:minmax(220px, 2fr) minmax(170px, 1fr) minmax(170px, 1fr); align-items:end;">
+            <div class="form-group">
+              <label for="cli-cumple-filter-q" class="form-label">Buscar por Nombre, Apellido o WhatsApp</label>
+              <input type="search" id="cli-cumple-filter-q" class="form-input" placeholder="Ej: García, 358..." autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="cli-cumple-filter-mes" class="form-label">Mes</label>
+              <select id="cli-cumple-filter-mes" class="form-select">
+                <option value="todos">Todos los meses</option>
+                <option value="1">Enero</option>
+                <option value="2">Febrero</option>
+                <option value="3">Marzo</option>
+                <option value="4">Abril</option>
+                <option value="5">Mayo</option>
+                <option value="6">Junio</option>
+                <option value="7">Julio</option>
+                <option value="8">Agosto</option>
+                <option value="9">Septiembre</option>
+                <option value="10">Octubre</option>
+                <option value="11">Noviembre</option>
+                <option value="12">Diciembre</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cli-cumple-filter-rango" class="form-label">Filtro rápido</label>
+              <select id="cli-cumple-filter-rango" class="form-select">
+                <option value="todos">Todos (ordenados por cercanía)</option>
+                <option value="hoy">Solo hoy</option>
+                <option value="prox7">Próximos 7 días</option>
+                <option value="mes_actual">Mes actual</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-meta-bar">
+            <span id="cli-cumple-status-msg">Mostrando agenda de cumpleaños</span>
+          </div>
+          <div class="table-scroll-wrap">
+            <table class="erp-table" aria-label="Agenda de cumpleaños de clientes">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre y Apellido</th>
+                  <th scope="col">Fecha de Cumpleaños</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">WhatsApp Registrado</th>
+                  <th scope="col" style="text-align:center;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="cli-cumple-tbody">
+                <tr>
+                  <td colspan="5" class="table-loading-cell">Cargando agenda de cumpleaños...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -11249,6 +11379,23 @@
             </div>
             <h3>Canjes Efectuados</h3>
           </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-fid-cumpleanos">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"></path>
+                <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"></path>
+                <path d="M2 21h20"></path>
+                <path d="M7 8v3"></path>
+                <path d="M12 8v3"></path>
+                <path d="M17 8v3"></path>
+                <path d="M7 4h.01"></path>
+                <path d="M12 4h.01"></path>
+                <path d="M17 4h.01"></path>
+              </svg>
+            </div>
+            <h3>Cumpleaños</h3>
+          </article>
         </div>
       </section>
 
@@ -12477,6 +12624,170 @@
             </table>
           </div>
           <div id="fid-canjes-pagination-bar"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SUBMÓDULO FIDELIZACIÓN 7: CUMPLEAÑOS (FLYERS Y 20% OFF)
+           ================================================================ -->
+      <section id="sec-fid-cumpleanos" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-fidelizacion">
+            ← Volver a Fidelización de Clientes
+          </button>
+          <span class="module-breadcrumb">
+            Fidelización de Clientes · <strong>Cumpleaños</strong>
+          </span>
+        </div>
+
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2>Cumpleaños</h2>
+          </div>
+          <div class="section-actions" style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+            <button type="button" id="btn-fid-cumple-open-agenda" class="btn-secondary" style="width:auto;" data-open-section="sec-cli-cumpleanos">
+              Agenda Completa
+            </button>
+            <button type="button" id="btn-fid-cumple-ver-hoy" class="btn-primary" style="width:auto;">
+              Ventana Cumpleaños de Hoy
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-strip" style="margin-block-end:1rem;">
+          <div class="kpi-box">
+            <span class="kpi-label">Cumpleaños Hoy</span>
+            <strong id="fid-cumple-kpi-hoy" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">En Cuenta Regresiva (7d)</span>
+            <strong id="fid-cumple-kpi-countdown" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">20% Usados Este Año</span>
+            <strong id="fid-cumple-kpi-usados" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Socios con Fecha</span>
+            <strong id="fid-cumple-kpi-con-fecha" class="kpi-value">0</strong>
+          </div>
+        </div>
+
+        <form id="fid-cumple-config-form" class="filters-card" style="margin-block-end:1rem;" novalidate>
+          <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.75rem; align-items:end;">
+            <div class="form-group">
+              <label for="fid-cumple-cfg-activo" class="form-label">Estado del Módulo</label>
+              <select id="fid-cumple-cfg-activo" class="form-select">
+                <option value="1">Activo</option>
+                <option value="0">Pausado</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="fid-cumple-cfg-pct" class="form-label">Descuento Día Cumple (%)</label>
+              <input type="number" id="fid-cumple-cfg-pct" class="form-input" min="1" max="100" step="1" value="20">
+            </div>
+            <div class="form-group">
+              <label for="fid-cumple-cfg-dias" class="form-label">Días de Cuenta Regresiva</label>
+              <input type="number" id="fid-cumple-cfg-dias" class="form-input" min="0" max="30" step="1" value="7">
+            </div>
+            <div class="form-group">
+              <label for="fid-cumple-cfg-cig" class="form-label">Excluir Cigarrillos</label>
+              <select id="fid-cumple-cfg-cig" class="form-select">
+                <option value="1">Sí (Excepto Cigarrillos)</option>
+                <option value="0">No</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <button type="submit" id="btn-fid-cumple-save-cfg" class="btn-primary" style="width:100%;">
+                Guardar Reglas
+              </button>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:1.1rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle);">
+            <label class="checkbox-inline" style="font-size:0.84rem; font-weight:600;">
+              <input type="checkbox" id="fid-cumple-cfg-fact" checked>
+              <span>Flyer en Facturación</span>
+            </label>
+            <label class="checkbox-inline" style="font-size:0.84rem; font-weight:600;">
+              <input type="checkbox" id="fid-cumple-cfg-app" checked>
+              <span>Flyer en App del Cliente</span>
+            </label>
+            <label class="checkbox-inline" style="font-size:0.84rem; font-weight:600;">
+              <input type="checkbox" id="fid-cumple-cfg-popup" checked>
+              <span>Aviso diario de Cumpleaños a usuarios</span>
+            </label>
+          </div>
+          <div id="fid-cumple-cfg-feedback" class="alert alert--success" role="status" hidden style="margin-top:0.75rem;"></div>
+        </form>
+
+        <!-- Vista previa interactiva de Flyers -->
+        <div class="filters-card" style="margin-block-end:1rem;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:0.8rem;">
+            <h3 style="margin:0; font-size:0.98rem;">Vista Previa de Flyers</h3>
+            <div id="fid-cumple-preview-days" style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="7">7d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="6">6d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="5">5d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="4">4d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="3">3d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="2">2d</button>
+              <button type="button" class="btn-secondary btn-sm" data-cumple-preview-day="1">1d</button>
+              <button type="button" class="btn-primary btn-sm" style="width:auto;" data-cumple-preview-day="0">Hoy · 20% OFF</button>
+            </div>
+          </div>
+          <div id="fid-cumple-preview-stage" class="ms-bday-preview-grid"></div>
+        </div>
+
+        <!-- Cumpleaños de hoy y próximos 7 días -->
+        <div class="table-card" style="margin-block-end:1rem;">
+          <div class="table-meta-bar">
+            <span id="fid-cumple-upcoming-msg">Cumpleaños de hoy y próximos 7 días</span>
+          </div>
+          <div class="table-scroll-wrap">
+            <table class="erp-table" aria-label="Cumpleaños de hoy y próximos días">
+              <thead>
+                <tr>
+                  <th scope="col">Socio Club Fidel</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Cuenta Regresiva</th>
+                  <th scope="col">Beneficio 20%</th>
+                  <th scope="col">WhatsApp</th>
+                  <th scope="col" style="text-align:center;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="fid-cumple-upcoming-tbody">
+                <tr>
+                  <td colspan="6" class="table-loading-cell">Cargando cumpleaños próximos...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Historial de Descuentos de Cumpleaños Utilizados -->
+        <div class="table-card">
+          <div class="table-meta-bar">
+            <span id="fid-cumple-usos-msg">Beneficios de cumpleaños utilizados</span>
+          </div>
+          <div class="table-scroll-wrap">
+            <table class="erp-table" aria-label="Historial de descuentos de cumpleaños utilizados">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Canal</th>
+                  <th scope="col">Comprobante</th>
+                  <th scope="col" class="num-col">Descuento</th>
+                  <th scope="col" class="num-col">Total Compra</th>
+                </tr>
+              </thead>
+              <tbody id="fid-cumple-usos-tbody">
+                <tr>
+                  <td colspan="6" class="table-loading-cell">Todavía no se registraron canjes del beneficio de cumpleaños.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -22004,6 +22315,31 @@
         </button>
       </footer>
     </form>
+  </dialog>
+
+  <!-- MODAL FLYER DE CUMPLEAÑOS (FACTURACIÓN Y VISTA PREVIA) -->
+  <dialog id="erp-cumpleanos-flyer-dialog" class="erp-dialog ms-bday-dialog" aria-label="Flyer de Cumpleaños">
+    <div id="erp-cumpleanos-flyer-stage"></div>
+  </dialog>
+
+  <!-- MODAL DIARIO DE CUMPLEAÑOS DEL DÍA PARA USUARIOS DEL ERP -->
+  <dialog id="erp-cumpleanos-hoy-dialog" class="erp-dialog ms-bday-daily-dialog" aria-labelledby="erp-cumple-hoy-title">
+    <div class="dialog-header">
+      <div style="display:flex; align-items:center; gap:0.65rem;">
+        <img id="erp-cumple-hoy-logo" src="/sistema/assets/img/minisistema/logo-symbol.png" alt="Logo" style="height:28px; width:auto; border-radius:6px; object-fit:contain;">
+        <h3 id="erp-cumple-hoy-title" style="margin:0;">Cumpleaños de Hoy</h3>
+      </div>
+      <button type="button" id="btn-close-cumple-hoy-x" class="dialog-close" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="dialog-body" id="erp-cumple-hoy-body"></div>
+    <footer class="dialog-footer" style="display:flex; justify-content:space-between; gap:0.6rem; flex-wrap:wrap;">
+      <button type="button" id="btn-cumple-hoy-open-agenda" class="btn-secondary" style="width:auto;">
+        Abrir Agenda de Cumpleaños
+      </button>
+      <button type="button" id="btn-close-cumple-hoy-ok" class="btn-primary" style="width:auto;">
+        Entendido
+      </button>
+    </footer>
   </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>

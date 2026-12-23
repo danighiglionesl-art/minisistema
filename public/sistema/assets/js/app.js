@@ -78,12 +78,13 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'clientes',
     label: 'Clientes y Cuentas Corrientes',
-    sections: ['sec-menu-clientes', 'sec-clientes', 'sec-cuentas-corrientes', 'sec-menu-detalle-ctacte', 'sec-detalle-ctacte'],
+    sections: ['sec-menu-clientes', 'sec-clientes', 'sec-cuentas-corrientes', 'sec-menu-detalle-ctacte', 'sec-detalle-ctacte', 'sec-cli-cumpleanos'],
     submodules: [
       { key: 'clientes:padron', label: 'Padrón de Clientes', selector: '#sec-menu-clientes [data-open-section="sec-clientes"]', sections: ['sec-clientes'] },
       { key: 'clientes:nuevo', label: 'Nuevo Cliente', selector: '#card-new-client', sections: [] },
       { key: 'clientes:ctacte', label: 'Cuenta Corriente Clientes', selector: '#sec-menu-clientes [data-open-section="sec-cuentas-corrientes"]', sections: ['sec-cuentas-corrientes'] },
-      { key: 'clientes:detalle_ctacte', label: 'Detalle de Cuentas Corrientes', selector: '#sec-menu-clientes [data-open-section="sec-menu-detalle-ctacte"]', sections: ['sec-menu-detalle-ctacte', 'sec-detalle-ctacte'] }
+      { key: 'clientes:detalle_ctacte', label: 'Detalle de Cuentas Corrientes', selector: '#sec-menu-clientes [data-open-section="sec-menu-detalle-ctacte"]', sections: ['sec-menu-detalle-ctacte', 'sec-detalle-ctacte'] },
+      { key: 'clientes:agenda_cumpleanos', label: 'Agenda de Cumpleaños', selector: '#sec-menu-clientes [data-open-section="sec-cli-cumpleanos"]', sections: ['sec-cli-cumpleanos'] }
     ]
   },
   {
@@ -139,14 +140,15 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'fidelizacion',
     label: `Fidelización de Clientes (${ACTIVE_BRAND.clubName})`,
-    sections: ['sec-menu-fidelizacion', 'sec-fid-operaciones', 'sec-fid-catalogo', 'sec-fid-clientes', 'sec-fid-config', 'sec-fid-config-notificaciones', 'sec-fid-canjes'],
+    sections: ['sec-menu-fidelizacion', 'sec-fid-operaciones', 'sec-fid-catalogo', 'sec-fid-clientes', 'sec-fid-config', 'sec-fid-config-notificaciones', 'sec-fid-canjes', 'sec-fid-cumpleanos'],
     submodules: [
       { key: 'fidelizacion:operaciones', label: 'Sumar Puntos y Canjear por DNI', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-operaciones"]', sections: ['sec-fid-operaciones'] },
       { key: 'fidelizacion:catalogo', label: 'Catálogo de Productos para Canje', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-catalogo"]', sections: ['sec-fid-catalogo'] },
       { key: 'fidelizacion:clientes', label: 'Clientes Fidelizados y Vencimientos', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-clientes"]', sections: ['sec-fid-clientes'] },
       { key: 'fidelizacion:config', label: 'Configuración de Reglas', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-config"]', sections: ['sec-fid-config'] },
       { key: 'fidelizacion:config_notif', label: 'Configuración de WhatsApp y Correo Electrónico', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-config-notificaciones"]', sections: ['sec-fid-config-notificaciones'] },
-      { key: 'fidelizacion:canjes', label: 'Canjes Efectuados', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-canjes"]', sections: ['sec-fid-canjes'] }
+      { key: 'fidelizacion:canjes', label: 'Canjes Efectuados', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-canjes"]', sections: ['sec-fid-canjes'] },
+      { key: 'fidelizacion:cumpleanos', label: 'Cumpleaños', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-cumpleanos"]', sections: ['sec-fid-cumpleanos'] }
     ]
   },
   {
@@ -1828,6 +1830,12 @@ function expandTenantModuleKeys(rawList) {
     set.add('fondos');
   } else if (set.has('fondos:bancos')) {
     FONDOS_BANCOS_SUBMODULE_KEYS.forEach((k) => set.add(k));
+  }
+  if (set.has('clientes') || set.has('clientes:padron')) {
+    set.add('clientes:agenda_cumpleanos');
+  }
+  if (set.has('fidelizacion') || Array.from(set).some((k) => k.startsWith('fidelizacion:'))) {
+    set.add('fidelizacion:cumpleanos');
   }
   return Array.from(set);
 }
@@ -8911,6 +8919,35 @@ async function loadClientesDatabase(forceReload = false) {
     if (Array.isArray(data.movimientosFidelizacion)) {
       STATE.movimientosFidelizacion = data.movimientosFidelizacion;
     }
+    if (data.cumpleanosConfig && typeof data.cumpleanosConfig === 'object') {
+      STATE.cumpleanosConfig = Object.assign(
+        {
+          activo: true,
+          descuentoPct: 20,
+          diasAnticipacion: 7,
+          excluirCigarrillos: true,
+          mostrarFlyerFacturacion: true,
+          mostrarFlyerApp: true,
+          mostrarPopupUsuarios: true
+        },
+        data.cumpleanosConfig
+      );
+    } else if (!STATE.cumpleanosConfig) {
+      STATE.cumpleanosConfig = {
+        activo: true,
+        descuentoPct: 20,
+        diasAnticipacion: 7,
+        excluirCigarrillos: true,
+        mostrarFlyerFacturacion: true,
+        mostrarFlyerApp: true,
+        mostrarPopupUsuarios: true
+      };
+    }
+    if (Array.isArray(data.cumpleanosUsos)) {
+      STATE.cumpleanosUsos = data.cumpleanosUsos;
+    } else if (!Array.isArray(STATE.cumpleanosUsos)) {
+      STATE.cumpleanosUsos = [];
+    }
     // BLINDAJE MULTI-USUARIO: No pisar datos del servidor con caches viejos de localStorage
     recalcAllClientsFidelizacionPoints();
     syncProveedoresCatalogFromEntities();
@@ -8922,6 +8959,12 @@ async function loadClientesDatabase(forceReload = false) {
     applyProveedoresFilters(1);
     renderCuentasCorrientesSection();
     updateFidelizacionKpisAndSummary();
+    if (typeof window.refreshCumpleanosViews === 'function') {
+      window.refreshCumpleanosViews();
+    }
+    if (typeof window.maybeShowDailyCumpleanosPopupForUser === 'function') {
+      window.maybeShowDailyCumpleanosPopupForUser();
+    }
     if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
       window.refreshPedidosProveedoresAfterArticleSave();
     }
@@ -16440,6 +16483,7 @@ const SECTION_TOPBAR_META = {
   'sec-cuentas-corrientes': { title: 'Cuentas Corrientes', back: 'sec-menu-clientes' },
   'sec-menu-detalle-ctacte': { title: 'Detalle de Cuenta Corriente', back: 'sec-menu-clientes' },
   'sec-detalle-ctacte': { title: 'Detalle de Cuenta Corriente', back: 'sec-menu-detalle-ctacte' },
+  'sec-cli-cumpleanos': { title: 'Agenda de Cumpleaños', back: 'sec-menu-clientes' },
   'sec-menu-proveedores': { title: 'Proveedores y Ventas', back: 'sec-inicio' },
   'sec-proveedores': { title: 'Padrón de Proveedores', back: 'sec-menu-proveedores' },
   'sec-factura-carga-rapida': { title: 'Factura carga rápida', back: 'sec-menu-proveedores' },
@@ -16460,6 +16504,7 @@ const SECTION_TOPBAR_META = {
   'sec-fid-config': { title: 'Configuración de Reglas', back: 'sec-menu-fidelizacion' },
   'sec-fid-config-notificaciones': { title: 'Configuración de WhatsApp y Correo Electrónico', back: 'sec-menu-fidelizacion' },
   'sec-fid-canjes': { title: 'Canjes Efectuados y Entrega', back: 'sec-menu-fidelizacion' },
+  'sec-fid-cumpleanos': { title: 'Cumpleaños', back: 'sec-menu-fidelizacion' },
   'sec-whatsapp-cloud': { title: 'WhatsApp Oficial · Minorista y Mayorista', back: 'sec-inicio' },
   'sec-verificador-precios': { title: 'Verificador de Precios', back: 'sec-inicio' },
   'sec-perfil-usuario': { title: 'Perfil de Usuario', back: 'sec-inicio' },
@@ -17372,16 +17417,21 @@ function initApp() {
       targetId === 'sec-cuentas-corrientes' ||
       targetId === 'sec-menu-detalle-ctacte' ||
       targetId === 'sec-detalle-ctacte' ||
+      targetId === 'sec-cli-cumpleanos' ||
       targetId === 'sec-menu-proveedores' ||
       targetId === 'sec-proveedores'
     ) {
       const forceFreshCtaCte =
         targetId === 'sec-cuentas-corrientes' ||
         targetId === 'sec-menu-detalle-ctacte' ||
-        targetId === 'sec-detalle-ctacte';
+        targetId === 'sec-detalle-ctacte' ||
+        targetId === 'sec-cli-cumpleanos';
       loadClientesDatabase(forceFreshCtaCte).then(() => {
         if (targetId === 'sec-cuentas-corrientes') {
           renderCuentasCorrientesSection();
+        }
+        if (targetId === 'sec-cli-cumpleanos' && typeof window.renderCliCumpleanosAgenda === 'function') {
+          window.renderCliCumpleanosAgenda();
         }
         if (targetId === 'sec-proveedores') {
           applyProveedoresFilters(1);
@@ -17445,9 +17495,10 @@ function initApp() {
       targetId === 'sec-fid-clientes' ||
       targetId === 'sec-fid-config' ||
       targetId === 'sec-fid-config-notificaciones' ||
-      targetId === 'sec-fid-canjes'
+      targetId === 'sec-fid-canjes' ||
+      targetId === 'sec-fid-cumpleanos'
     ) {
-      Promise.all([loadCatalogDatabase(), loadClientesDatabase(targetId === 'sec-fid-canjes')]).then(() => {
+      Promise.all([loadCatalogDatabase(), loadClientesDatabase(targetId === 'sec-fid-canjes' || targetId === 'sec-fid-cumpleanos')]).then(() => {
         updateFidelizacionKpisAndSummary();
         if (targetId === 'sec-fid-operaciones') {
           renderFidOperacionesClientView();
@@ -17460,6 +17511,8 @@ function initApp() {
           renderFidConfigSection();
         } else if (targetId === 'sec-fid-canjes') {
           renderFidCanjesSection();
+        } else if (targetId === 'sec-fid-cumpleanos' && typeof window.renderFidCumpleanosSection === 'function') {
+          window.renderFidCumpleanosSection();
         }
       });
     }
@@ -18383,6 +18436,9 @@ function initApp() {
     if (typeof syncActivePremioDiscountOnFactItems === 'function') {
       syncActivePremioDiscountOnFactItems();
     }
+    if (typeof syncActiveCumpleanosDiscountOnFactItems === 'function') {
+      syncActiveCumpleanosDiscountOnFactItems();
+    }
     const tbody = document.getElementById('fact-added-rows-tbody');
     if (!tbody) return;
     tbody.textContent = '';
@@ -18394,6 +18450,9 @@ function initApp() {
       }
       if (typeof syncActivePremioDiscountOnFactItems === 'function') {
         syncActivePremioDiscountOnFactItems();
+      }
+      if (typeof syncActiveCumpleanosDiscountOnFactItems === 'function') {
+        syncActiveCumpleanosDiscountOnFactItems();
       }
       rowSyncHandlers.forEach((fn) => fn());
       updateInvoiceTotalsDOM();
@@ -19324,6 +19383,9 @@ function initApp() {
     if (typeof loadClientPremiosForInvoice === 'function') {
       loadClientPremiosForInvoice(cli);
     }
+    if (typeof window.evaluateClientCumpleanosInPos === 'function') {
+      window.evaluateClientCumpleanosInPos(cli);
+    }
 
     const cliDrop = document.getElementById('fact-cli-dropdown');
     if (cliDrop) cliDrop.hidden = true;
@@ -19935,6 +19997,10 @@ function initApp() {
     STATE.factActivePremio = null;
     STATE.factClientPremios = [];
     renderFactPremioDropdownUI();
+    STATE.factActiveCumpleanos = null;
+    STATE.factCumpleanosEstado = null;
+    const cumplePosRow = document.getElementById('fact-cumpleanos-row');
+    if (cumplePosRow) cumplePosRow.hidden = true;
     const obsEl = document.getElementById('fact-observacion-txt');
     if (obsEl) obsEl.value = '';
     const alertEl = document.getElementById('fact-alert-msg');
@@ -20070,6 +20136,40 @@ function initApp() {
       if (!it.ofertaAutoApplied || pct >= (Number(it.descPct) || 0)) {
         it.descPct = pct;
         it.premioDescApplied = true;
+      }
+    });
+  }
+
+  function syncActiveCumpleanosDiscountOnFactItems() {
+    const activeCumple = STATE.factActiveCumpleanos;
+    if (!activeCumple || !(Number(activeCumple.descuentoPct) > 0)) {
+      (STATE.factItems || []).forEach((it) => {
+        if (it && it.cumpleDescApplied) {
+          it.descPct = Number(it.prevDescPctBeforeCumple) || 0;
+          delete it.cumpleDescApplied;
+          delete it.prevDescPctBeforeCumple;
+        }
+      });
+      return;
+    }
+    const pct = Math.min(100, Math.max(0, round2(Number(activeCumple.descuentoPct) || 20)));
+    const exclCig = activeCumple.excluirCigarrillos !== false;
+    (STATE.factItems || []).forEach((it) => {
+      if (!it || it.isPremioCatalogo) return;
+      if (exclCig && isCigarrillosArticleOrItem(it)) {
+        if (it.cumpleDescApplied) {
+          it.descPct = Number(it.prevDescPctBeforeCumple) || 0;
+          delete it.cumpleDescApplied;
+          delete it.prevDescPctBeforeCumple;
+        }
+        return;
+      }
+      if (!it.cumpleDescApplied && !it.ofertaAutoApplied && !it.premioDescApplied) {
+        it.prevDescPctBeforeCumple = Number(it.descPct) || 0;
+      }
+      if ((!it.ofertaAutoApplied && !it.premioDescApplied) || pct >= (Number(it.descPct) || 0)) {
+        it.descPct = pct;
+        it.cumpleDescApplied = true;
       }
     });
   }
@@ -31626,6 +31726,44 @@ function initApp() {
             (p) => String(p.codigo || '').toUpperCase() !== redeemedCodeUpper
           );
         }
+        const pendingRedeemedCumple =
+          tipoBase !== 'Nota de Crédito' &&
+          STATE.factActiveCumpleanos &&
+          Number(STATE.factActiveCumpleanos.descuentoPct) > 0
+            ? { ...STATE.factActiveCumpleanos }
+            : null;
+        let pendingCumpleDescImporte = 0;
+        if (pendingRedeemedCumple) {
+          pendingCumpleDescImporte = round2(
+            (itemsSnapshot || []).reduce((acc, it) => {
+              if (!it || !it.cumpleDescApplied) return acc;
+              const lineBruto = round2((Number(it.cantidad) || 0) * (Number(it.precioFinal) || 0));
+              const lineDto = round2(lineBruto * ((Number(it.descPct) || 0) / 100));
+              return acc + lineDto;
+            }, 0)
+          );
+          if (pendingCumpleDescImporte > 0) {
+            saleRecord.cumpleanosDescuentoPct = Number(pendingRedeemedCumple.descuentoPct) || 20;
+            saleRecord.cumpleanosDescuentoImporte = pendingCumpleDescImporte;
+            if (!Array.isArray(STATE.cumpleanosUsos)) STATE.cumpleanosUsos = [];
+            STATE.cumpleanosUsos.unshift({
+              id: `CUMP-LOCAL-${Date.now()}`,
+              clientId: Number(pendingRedeemedCumple.clientId || selectedCliObj?.id || 0),
+              clientCodigo: String(pendingRedeemedCumple.clientCodigo || selectedCliObj?.codigo || ''),
+              clientNombre: String(pendingRedeemedCumple.clientNombre || selectedCliObj?.nombre || ''),
+              clientDni: String(pendingRedeemedCumple.clientDni || selectedCliObj?.nroDoc || ''),
+              year: Number(pendingRedeemedCumple.year || new Date().getFullYear()),
+              fechaIso,
+              canal: 'POS',
+              comprobante: saleRecord.numeroCompleto || `${pv}-${String(nro).padStart(8, '0')}`,
+              descuentoPct: Number(pendingRedeemedCumple.descuentoPct) || 20,
+              descuentoImporte: pendingCumpleDescImporte,
+              totalCompra: importe,
+              usuario: STATE.currentUser?.username || 'SISTEMA',
+              redeemedAt: new Date().toISOString()
+            });
+          }
+        }
         // Capturar y limpiar de inmediato cualquier Pedido Web activo antes de resetear el formulario POS
         const billedWebOrder =
           STATE.activeWebOrderForPos && STATE.activeWebOrderForPos.id
@@ -31879,7 +32017,7 @@ function initApp() {
             const compFormatted = `${compPrefix} ${letra} ${pv}-${String(nro).padStart(8, '0')}`;
             // Encadenar después de Cta. Cte. para evitar escritura concurrente sobre clientes_db
             ctaCtePromise.finally(() => {
-              accreditClientPurchasePoints({
+              const ptsPromise = accreditClientPurchasePoints({
                 clientId: selectedCliObj.id,
                 montoCompra: importe,
                 items: itemsSnapshot,
@@ -31889,6 +32027,28 @@ function initApp() {
                 notify: autoSumarPts && autoNotifyPts,
                 canalOverride: canalPos === 'EMAIL' ? 'email' : 'whatsapp'
               }).catch(() => {});
+              if (pendingRedeemedCumple && pendingCumpleDescImporte > 0) {
+                ptsPromise.finally(() => {
+                  fetch('api/clientes.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'redeem_cumpleanos_descuento',
+                      clientId: Number(pendingRedeemedCumple.clientId || selectedCliObj.id || 0),
+                      clientCodigo: String(pendingRedeemedCumple.clientCodigo || selectedCliObj.codigo || ''),
+                      clientNombre: String(pendingRedeemedCumple.clientNombre || selectedCliObj.nombre || ''),
+                      clientDni: String(pendingRedeemedCumple.clientDni || selectedCliObj.nroDoc || ''),
+                      year: Number(pendingRedeemedCumple.year || new Date().getFullYear()),
+                      canal: 'POS',
+                      comprobante: compFormatted,
+                      descuentoPct: Number(pendingRedeemedCumple.descuentoPct) || 20,
+                      descuentoImporte: pendingCumpleDescImporte,
+                      totalCompra: importe,
+                      usuario: STATE.currentUser?.username || 'SISTEMA'
+                    })
+                  }).catch(() => {});
+                });
+              }
             });
           }
         }
@@ -100652,6 +100812,778 @@ function initApp() {
       }
     });
   }
+  // =========================================================================
+  // MÓDULO CUMPLEAÑOS (FIDELIZACIÓN + AGENDA EN CLIENTES + FLYERS POS + AVISO DIARIO)
+  // =========================================================================
+  (function initCumpleanosModule() {
+    const MONTHS_ES = [
+      '', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    let activePreviewDay = 0;
+
+    function getTodayArgentinaIso() {
+      const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
+      return now.toISOString().slice(0, 10);
+    }
+
+    function parseClientBirthYmd(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return null;
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) {
+        const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+        if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return { y, m: mo, d };
+      }
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (m) {
+        const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+        if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return { y, m: mo, d };
+      }
+      return null;
+    }
+
+    function isLeapYearLocal(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    }
+
+    function getCumpleConfig() {
+      const src = STATE.cumpleanosConfig && typeof STATE.cumpleanosConfig === 'object' ? STATE.cumpleanosConfig : {};
+      const pct = Number(src.descuentoPct);
+      const dias = Number(src.diasAnticipacion);
+      return {
+        activo: src.activo === undefined ? true : Boolean(src.activo),
+        descuentoPct: Number.isFinite(pct) && pct >= 1 && pct <= 100 ? round2(pct) : 20,
+        diasAnticipacion: Number.isFinite(dias) && dias >= 0 && dias <= 30 ? Math.round(dias) : 7,
+        excluirCigarrillos: src.excluirCigarrillos === undefined ? true : Boolean(src.excluirCigarrillos),
+        mostrarFlyerFacturacion: src.mostrarFlyerFacturacion === undefined ? true : Boolean(src.mostrarFlyerFacturacion),
+        mostrarFlyerApp: src.mostrarFlyerApp === undefined ? true : Boolean(src.mostrarFlyerApp),
+        mostrarPopupUsuarios: src.mostrarPopupUsuarios === undefined ? true : Boolean(src.mostrarPopupUsuarios)
+      };
+    }
+
+    function getClientFirstName(cli) {
+      if (!cli) return 'Cliente';
+      const np = String(cli.nombrePila || '').trim();
+      if (np) {
+        const f = np.split(/\s+/)[0] || np;
+        return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase();
+      }
+      const full = String(cli.nombre || cli.razonSocial || '').trim();
+      if (!full) return 'Cliente';
+      const cand = full.includes(',') ? String(full.split(',')[1] || full.split(',')[0] || '').trim() : full;
+      const f = cand.split(/\s+/)[0] || cand;
+      return f ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : 'Cliente';
+    }
+
+    function getClientFullNameDisplay(cli) {
+      if (!cli) return 'Sin nombre';
+      const np = String(cli.nombrePila || '').trim();
+      const ap = String(cli.apellido || '').trim();
+      if (np || ap) return `${np} ${ap}`.trim();
+      const raw = String(cli.nombre || '').trim();
+      if (raw.includes(',')) {
+        const [a, n] = raw.split(',').map((s) => s.trim());
+        return `${n || ''} ${a || ''}`.trim() || raw;
+      }
+      return raw || 'Sin nombre';
+    }
+
+    function getClientWhatsappRaw(cli) {
+      if (!cli) return '';
+      return String(cli.celular || cli.whatsapp || cli.telefono || '').trim();
+    }
+
+    function buildWhatsappDigitsAr(rawPhone) {
+      let digits = String(rawPhone || '').replace(/\D+/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) digits = digits.slice(1);
+      if (digits.length === 10) digits = `549${digits}`;
+      else if (digits.startsWith('54') && !digits.startsWith('549') && digits.length === 12) {
+        digits = `549${digits.slice(2)}`;
+      }
+      return digits;
+    }
+
+    function findCumpleUsoThisYear(cli, year) {
+      const usos = Array.isArray(STATE.cumpleanosUsos) ? STATE.cumpleanosUsos : [];
+      const cid = Number(cli?.id || 0);
+      const cDni = String(cli?.nroDoc || '').replace(/\D+/g, '');
+      return usos.find((u) => {
+        if (!u || Number(u.year) !== Number(year)) return false;
+        if (cid > 0 && Number(u.clientId) === cid) return true;
+        const uDni = String(u.clientDni || '').replace(/\D+/g, '');
+        return Boolean(cDni && uDni && cDni === uDni);
+      }) || null;
+    }
+
+    function computeClientCumpleanosEstado(cli) {
+      const cfg = getCumpleConfig();
+      const todayIso = getTodayArgentinaIso();
+      const [ty, tm, td] = todayIso.split('-').map(Number);
+      const rawBirth = String(cli?.fechaNacimiento || cli?.fn || cli?.fnac || cli?.fecha_nacimiento || '').trim();
+      const bd = parseClientBirthYmd(rawBirth);
+      const firstName = getClientFirstName(cli);
+
+      if (!cli || Number(cli.codigo) === 1 || Number(cli.codigo) === 2 || !bd) {
+        return {
+          activo: cfg.activo,
+          hasBirthdate: false,
+          birthYmd: '',
+          day: null,
+          month: null,
+          daysUntil: null,
+          isBirthdayToday: false,
+          inCountdown: false,
+          year: ty,
+          alreadyUsedThisYear: false,
+          usedRecord: null,
+          discountAvailable: false,
+          descuentoPct: cfg.descuentoPct,
+          diasAnticipacion: cfg.diasAnticipacion,
+          excluirCigarrillos: cfg.excluirCigarrillos,
+          mostrarFlyerFacturacion: cfg.mostrarFlyerFacturacion,
+          firstName
+        };
+      }
+
+      const todayUtc = Date.UTC(ty, tm - 1, td);
+      const dThis = bd.m === 2 && bd.d === 29 && !isLeapYearLocal(ty) ? 28 : bd.d;
+      let nextUtc = Date.UTC(ty, bd.m - 1, dThis);
+      if (nextUtc < todayUtc) {
+        const ny = ty + 1;
+        const dNext = bd.m === 2 && bd.d === 29 && !isLeapYearLocal(ny) ? 28 : bd.d;
+        nextUtc = Date.UTC(ny, bd.m - 1, dNext);
+      }
+      const daysUntil = Math.round((nextUtc - todayUtc) / 86400000);
+      const isBirthdayToday = daysUntil === 0;
+      const inCountdown = daysUntil >= 1 && daysUntil <= cfg.diasAnticipacion;
+      const usedRecord = findCumpleUsoThisYear(cli, ty);
+      const alreadyUsedThisYear = Boolean(usedRecord);
+
+      return {
+        activo: cfg.activo,
+        hasBirthdate: true,
+        birthYmd: rawBirth,
+        day: bd.d,
+        month: bd.m,
+        daysUntil,
+        isBirthdayToday,
+        inCountdown,
+        year: ty,
+        alreadyUsedThisYear,
+        usedRecord,
+        discountAvailable: cfg.activo && isBirthdayToday && !alreadyUsedThisYear,
+        descuentoPct: cfg.descuentoPct,
+        diasAnticipacion: cfg.diasAnticipacion,
+        excluirCigarrillos: cfg.excluirCigarrillos,
+        mostrarFlyerFacturacion: cfg.mostrarFlyerFacturacion,
+        firstName
+      };
+    }
+
+    function getAllBirthdaysAgendaList() {
+      const list = [];
+      (STATE.clientes || []).forEach((cli) => {
+        if (!cli || isClientInBajaLogica(cli)) return;
+        if (Number(cli.codigo) === 1 || Number(cli.codigo) === 2) return;
+        const estado = computeClientCumpleanosEstado(cli);
+        if (!estado.hasBirthdate) return;
+        list.push({
+          cli,
+          estado,
+          fullName: getClientFullNameDisplay(cli),
+          whatsapp: getClientWhatsappRaw(cli),
+          waDigits: buildWhatsappDigitsAr(getClientWhatsappRaw(cli))
+        });
+      });
+      list.sort((a, b) => {
+        if (a.estado.daysUntil !== b.estado.daysUntil) return a.estado.daysUntil - b.estado.daysUntil;
+        return a.fullName.localeCompare(b.fullName, 'es');
+      });
+      return list;
+    }
+
+    function buildFlyerHtml(estado, opts = {}) {
+      const cfg = getCumpleConfig();
+      const showClose = opts.showClose !== false;
+      const isPreview = Boolean(opts.isPreview);
+      const days = Number(estado.daysUntil);
+      const isBirthday = days === 0;
+      const firstName = escapeHtml(estado.firstName || 'Cliente');
+      const pct = Number(estado.descuentoPct ?? cfg.descuentoPct ?? 20);
+      const exclCig = estado.excluirCigarrillos !== false;
+      const clubLabel = escapeHtml(`${ACTIVE_BRAND.clubUpper || 'CLUB FIDEL'}`);
+      const logoUrl = escapeHtml(ACTIVE_BRAND.assets?.logoSymbol || ACTIVE_BRAND.assets?.logo1x1 || '');
+      const confettiAccent = ACTIVE_BRAND.isCasaNueva ? '#f5d77a' : '#56D7A1';
+
+      const confettiSvg = `
+        <svg class="ms-bday-flyer-confetti" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+          <circle cx="38" cy="44" r="6" fill="${confettiAccent}" opacity="0.58"/>
+          <circle cx="322" cy="54" r="7" fill="#ffffff" opacity="0.35"/>
+          <rect x="296" y="102" width="11" height="5" rx="2.5" transform="rotate(28 296 102)" fill="${confettiAccent}" opacity="0.58"/>
+          <rect x="40" y="126" width="11" height="5" rx="2.5" transform="rotate(-24 40 126)" fill="${confettiAccent}" opacity="0.52"/>
+          <circle cx="58" cy="264" r="4.5" fill="#ffffff" opacity="0.48"/>
+          <rect x="304" y="252" width="10" height="5" rx="2.5" transform="rotate(-35 304 252)" fill="${confettiAccent}" opacity="0.48"/>
+          <path d="M180 14 L183 22 L191 25 L183 28 L180 36 L177 28 L169 25 L177 22 Z" fill="${confettiAccent}" opacity="0.55"/>
+        </svg>`;
+
+      if (isBirthday) {
+        const noteText = estado.alreadyUsedThisYear
+          ? 'Beneficio de cumpleaños ya utilizado este año'
+          : `Válido hoy · 1 único uso${exclCig ? ' · Excepto Cigarrillos' : ''}`;
+        const primaryActionHtml = isPreview
+          ? `<div class="ms-bday-cta-primary" style="display:flex; align-items:center; justify-content:center; pointer-events:none;">Aplicar ${pct}% OFF</div>`
+          : opts.context === 'pos' && estado.discountAvailable
+            ? `<button type="button" class="ms-bday-cta-primary" data-bday-action="apply-close">Aplicar ${pct}% OFF en esta venta</button>`
+            : `<button type="button" class="ms-bday-cta-primary" data-bday-action="close">¡Feliz Cumple!</button>`;
+        return `
+          <div class="ms-bday-flyer">
+            ${confettiSvg}
+            <div class="ms-bday-flyer-top">
+              <span class="ms-bday-brand-pill">${logoUrl ? `<img src="${logoUrl}" alt="">` : ''}${clubLabel}</span>
+              ${showClose ? '<button type="button" class="ms-bday-close-btn" data-bday-action="close" aria-label="Cerrar">✕</button>' : '<span style="font-size:0.74rem; font-weight:800; opacity:0.85;">HOY ES TU DÍA</span>'}
+            </div>
+            <div class="ms-bday-flyer-body">
+              <div class="ms-bday-icon-box" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/>
+                  <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/>
+                  <path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/>
+                  <path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/>
+                </svg>
+              </div>
+              <h3 class="ms-bday-headline">¡Feliz Cumple ${firstName}!</h3>
+              <p class="ms-bday-subline">En las compras para tu celebración gozás del ${pct}% de descuento</p>
+              <div class="ms-bday-off-badge">${pct}% OFF</div>
+              <p class="ms-bday-note">${escapeHtml(noteText)}</p>
+            </div>
+            <div class="ms-bday-flyer-actions">${primaryActionHtml}</div>
+          </div>`;
+      }
+
+      const unit = days === 1 ? 'día' : 'días';
+      const headline = days === 1
+        ? 'Falta 1 día para tu cumple, se vienen sorpresas'
+        : `Faltan ${days} días para tu cumple, se vienen sorpresas`;
+      const actionHtml = isPreview
+        ? `<div class="ms-bday-cta-secondary" style="display:flex; align-items:center; justify-content:center; width:100%; pointer-events:none;">¡Te esperamos para festejar!</div>`
+        : `<button type="button" class="ms-bday-cta-primary" data-bday-action="close">¡Genial!</button>`;
+
+      return `
+        <div class="ms-bday-flyer">
+          ${confettiSvg}
+          <div class="ms-bday-flyer-top">
+            <span class="ms-bday-brand-pill">${logoUrl ? `<img src="${logoUrl}" alt="">` : ''}${clubLabel}</span>
+            ${showClose ? '<button type="button" class="ms-bday-close-btn" data-bday-action="close" aria-label="Cerrar">✕</button>' : '<span style="font-size:0.74rem; font-weight:700; opacity:0.82;">CUENTA REGRESIVA</span>'}
+          </div>
+          <div class="ms-bday-flyer-body">
+            <div class="ms-bday-ring">
+              <strong>${days}</strong>
+              <span>${unit}</span>
+            </div>
+            <p class="ms-bday-greeting">¡Hola ${firstName}!</p>
+            <h3 class="ms-bday-headline">${escapeHtml(headline)}</h3>
+          </div>
+          <div class="ms-bday-flyer-actions">${actionHtml}</div>
+        </div>`;
+    }
+
+    function openErpCumpleanosFlyerModal(estado, opts = {}) {
+      const dlg = document.getElementById('erp-cumpleanos-flyer-dialog');
+      const stage = document.getElementById('erp-cumpleanos-flyer-stage');
+      if (!dlg || !stage || !estado) return;
+      stage.innerHTML = buildFlyerHtml(estado, { showClose: true, isPreview: false, context: opts.context || 'preview' });
+      stage.querySelectorAll('[data-bday-action="close"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (dlg.open) dlg.close();
+        });
+      });
+      stage.querySelectorAll('[data-bday-action="apply-close"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (opts.client && estado.discountAvailable) {
+            activatePosCumpleanosDiscount(opts.client, estado);
+          }
+          if (dlg.open) dlg.close();
+        });
+      });
+      if (!dlg.open) {
+        try { dlg.showModal(); } catch {}
+      }
+    }
+
+    function updatePosCumpleanosBarUI() {
+      const row = document.getElementById('fact-cumpleanos-row');
+      const statusEl = document.getElementById('fact-cumpleanos-status');
+      const btnToggle = document.getElementById('btn-fact-toggle-cumple-dto');
+      if (!row || !statusEl) return;
+
+      const estado = STATE.factCumpleanosEstado;
+      if (!estado || !estado.activo || !estado.hasBirthdate || (!estado.isBirthdayToday && !estado.inCountdown)) {
+        row.hidden = true;
+        return;
+      }
+
+      row.hidden = false;
+      const isApplied = Boolean(STATE.factActiveCumpleanos);
+      statusEl.classList.toggle('ms-bday-pos-pill--active', isApplied);
+
+      if (estado.isBirthdayToday) {
+        if (estado.alreadyUsedThisYear) {
+          statusEl.textContent = `Hoy es su cumple · Beneficio ${estado.descuentoPct}% ya usado`;
+          if (btnToggle) btnToggle.hidden = true;
+        } else if (isApplied) {
+          statusEl.textContent = `Cumpleaños hoy · ${estado.descuentoPct}% OFF activo (Exc. Cigarrillos)`;
+          if (btnToggle) {
+            btnToggle.hidden = false;
+            btnToggle.textContent = 'Quitar 20%';
+            btnToggle.className = 'btn-secondary btn-sm';
+          }
+        } else {
+          statusEl.textContent = `Cumpleaños hoy · ${estado.descuentoPct}% OFF disponible`;
+          if (btnToggle) {
+            btnToggle.hidden = false;
+            btnToggle.textContent = `Aplicar ${estado.descuentoPct}%`;
+            btnToggle.className = 'btn-primary btn-sm';
+          }
+        }
+      } else {
+        const d = estado.daysUntil;
+        statusEl.textContent = d === 1 ? 'Falta 1 día para su cumple' : `Faltan ${d} días para su cumple`;
+        if (btnToggle) btnToggle.hidden = true;
+      }
+    }
+
+    function activatePosCumpleanosDiscount(cli, estado) {
+      if (!cli || !estado || !estado.discountAvailable) return;
+      STATE.factActiveCumpleanos = {
+        clientId: Number(cli.id || 0),
+        clientCodigo: String(cli.codigo || ''),
+        clientNombre: String(cli.nombre || ''),
+        clientDni: String(cli.nroDoc || ''),
+        year: estado.year,
+        descuentoPct: estado.descuentoPct,
+        excluirCigarrillos: estado.excluirCigarrillos
+      };
+      updatePosCumpleanosBarUI();
+      renderFactItemsAndTotals();
+    }
+
+    function clearPosCumpleanosDiscount() {
+      STATE.factActiveCumpleanos = null;
+      syncActiveCumpleanosDiscountOnFactItems();
+      updatePosCumpleanosBarUI();
+      renderFactItemsAndTotals();
+    }
+
+    function evaluateClientCumpleanosInPos(cli) {
+      STATE.factActiveCumpleanos = null;
+      STATE.factCumpleanosEstado = null;
+      syncActiveCumpleanosDiscountOnFactItems();
+
+      if (!cli || Number(cli.codigo) === 1 || Number(cli.codigo) === 2) {
+        updatePosCumpleanosBarUI();
+        return;
+      }
+
+      const estado = computeClientCumpleanosEstado(cli);
+      STATE.factCumpleanosEstado = estado;
+
+      if (estado.activo && estado.discountAvailable) {
+        STATE.factActiveCumpleanos = {
+          clientId: Number(cli.id || 0),
+          clientCodigo: String(cli.codigo || ''),
+          clientNombre: String(cli.nombre || ''),
+          clientDni: String(cli.nroDoc || ''),
+          year: estado.year,
+          descuentoPct: estado.descuentoPct,
+          excluirCigarrillos: estado.excluirCigarrillos
+        };
+      }
+
+      updatePosCumpleanosBarUI();
+
+      if (estado.activo && estado.mostrarFlyerFacturacion && (estado.isBirthdayToday || estado.inCountdown)) {
+        const todayIso = getTodayArgentinaIso();
+        const seenKey = `${ACTIVE_BRAND.storagePrefix}pos_bday_flyer_seen_${cli.id}_${todayIso}`;
+        let alreadySeen = false;
+        try { alreadySeen = sessionStorage.getItem(seenKey) === '1'; } catch {}
+        if (!alreadySeen) {
+          try { sessionStorage.setItem(seenKey, '1'); } catch {}
+          setTimeout(() => {
+            openErpCumpleanosFlyerModal(estado, { context: 'pos', client: cli });
+          }, 120);
+        }
+      }
+    }
+
+    function buildWhatsappGreetingUrl(item) {
+      if (!item || !item.waDigits) return '';
+      const first = item.estado.firstName || 'Cliente';
+      const pct = item.estado.descuentoPct || 20;
+      const msg = item.estado.isBirthdayToday
+        ? `¡Feliz Cumple ${first}! Desde ${ACTIVE_BRAND.name} (${ACTIVE_BRAND.clubName}) te deseamos un gran día. Hoy en las compras para tu celebración gozás del ${pct}% de descuento (1 uso, excepto cigarrillos).`
+        : item.estado.daysUntil === 1
+          ? `¡Hola ${first}! Falta 1 día para tu cumple y en ${ACTIVE_BRAND.clubName} se vienen sorpresas.`
+          : `¡Hola ${first}! Faltan ${item.estado.daysUntil} días para tu cumple y en ${ACTIVE_BRAND.clubName} se vienen sorpresas.`;
+      return `https://wa.me/${item.waDigits}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function openDailyCumpleanosPopup(forceShow = false) {
+      const dlg = document.getElementById('erp-cumpleanos-hoy-dialog');
+      const body = document.getElementById('erp-cumple-hoy-body');
+      const logoEl = document.getElementById('erp-cumple-hoy-logo');
+      if (!dlg || !body) return;
+
+      const cfg = getCumpleConfig();
+      if (!forceShow && (!cfg.activo || !cfg.mostrarPopupUsuarios)) return;
+
+      const todayList = getAllBirthdaysAgendaList().filter((it) => it.estado.isBirthdayToday);
+      if (!forceShow && todayList.length === 0) return;
+
+      if (logoEl) {
+        logoEl.src = ACTIVE_BRAND.assets?.logoSymbol || ACTIVE_BRAND.assets?.logo1x1 || logoEl.src;
+      }
+
+      if (todayList.length === 0) {
+        body.innerHTML = '<p style="margin:0; color:var(--silver-muted);">Hoy no hay clientes registrados que cumplan años.</p>';
+      } else {
+        body.innerHTML = `<div class="ms-bday-daily-list">${todayList
+          .map((it) => {
+            const waUrl = buildWhatsappGreetingUrl(it);
+            const usoLabel = it.estado.alreadyUsedThisYear
+              ? '<span class="badge">20% usado</span>'
+              : `<span class="badge badge--gold">${it.estado.descuentoPct}% disponible</span>`;
+            return `<div class="ms-bday-daily-item">
+              <div style="display:flex; flex-direction:column; gap:0.15rem; min-width:0;">
+                <strong>${escapeHtml(it.fullName)}</strong>
+                <span style="font-size:0.8rem; color:var(--silver-muted);">${it.whatsapp ? `WhatsApp: ${escapeHtml(it.whatsapp)}` : 'Sin WhatsApp registrado'}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+                ${usoLabel}
+                <button type="button" class="btn-secondary btn-sm" data-daily-bday-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
+                ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm" style="width:auto; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>` : ''}
+              </div>
+            </div>`;
+          })
+          .join('')}</div>`;
+
+        body.querySelectorAll('[data-daily-bday-flyer]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cid = Number(btn.getAttribute('data-daily-bday-flyer') || 0);
+            const found = todayList.find((x) => Number(x.cli.id) === cid);
+            if (found) openErpCumpleanosFlyerModal(found.estado, { context: 'preview' });
+          });
+        });
+      }
+
+      if (!dlg.open) {
+        try { dlg.showModal(); } catch {}
+      }
+    }
+
+    function maybeShowDailyCumpleanosPopupForUser() {
+      if (!STATE.currentUser || !STATE.clientesLoaded) return;
+      const cfg = getCumpleConfig();
+      if (!cfg.activo || !cfg.mostrarPopupUsuarios) return;
+      const todayIso = getTodayArgentinaIso();
+      const uKey = String(STATE.currentUser.username || 'user').toLowerCase();
+      const lsKey = `${ACTIVE_BRAND.storagePrefix}bday_daily_popup_${uKey}_${todayIso}`;
+      try {
+        if (localStorage.getItem(lsKey) === '1') return;
+      } catch {}
+      const todayList = getAllBirthdaysAgendaList().filter((it) => it.estado.isBirthdayToday);
+      if (todayList.length === 0) return;
+      try { localStorage.setItem(lsKey, '1'); } catch {}
+      setTimeout(() => {
+        if (STATE.currentUser) openDailyCumpleanosPopup(false);
+      }, 900);
+    }
+
+    function renderFidCumpleanosPreview(dayNum) {
+      activePreviewDay = Number(dayNum);
+      const stage = document.getElementById('fid-cumple-preview-stage');
+      if (!stage) return;
+      const cfg = getCumpleConfig();
+      const sampleCountdown = {
+        daysUntil: activePreviewDay === 0 ? 7 : activePreviewDay,
+        descuentoPct: cfg.descuentoPct,
+        excluirCigarrillos: cfg.excluirCigarrillos,
+        firstName: 'María',
+        alreadyUsedThisYear: false
+      };
+      const sampleBirthday = {
+        daysUntil: 0,
+        descuentoPct: cfg.descuentoPct,
+        excluirCigarrillos: cfg.excluirCigarrillos,
+        firstName: 'María',
+        alreadyUsedThisYear: false
+      };
+      stage.innerHTML =
+        buildFlyerHtml(sampleCountdown, { showClose: false, isPreview: true }) +
+        buildFlyerHtml(sampleBirthday, { showClose: false, isPreview: true });
+
+      document.querySelectorAll('[data-cumple-preview-day]').forEach((btn) => {
+        const d = Number(btn.getAttribute('data-cumple-preview-day'));
+        const active = d === activePreviewDay;
+        btn.className = active ? 'btn-primary btn-sm' : 'btn-secondary btn-sm';
+        if (active) btn.style.width = 'auto';
+      });
+    }
+
+    function renderFidCumpleanosSection() {
+      const cfg = getCumpleConfig();
+      const agenda = getAllBirthdaysAgendaList();
+      const todayYear = Number(getTodayArgentinaIso().slice(0, 4)) || new Date().getFullYear();
+      const todayItems = agenda.filter((it) => it.estado.isBirthdayToday);
+      const countdownItems = agenda.filter((it) => it.estado.inCountdown);
+      const upcomingItems = agenda.filter((it) => it.estado.isBirthdayToday || it.estado.inCountdown);
+      const usosThisYear = (STATE.cumpleanosUsos || []).filter((u) => Number(u?.year) === todayYear);
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setTxt('fid-cumple-kpi-hoy', todayItems.length.toLocaleString('es-AR'));
+      setTxt('fid-cumple-kpi-countdown', countdownItems.length.toLocaleString('es-AR'));
+      setTxt('fid-cumple-kpi-usados', usosThisYear.length.toLocaleString('es-AR'));
+      setTxt('fid-cumple-kpi-con-fecha', agenda.length.toLocaleString('es-AR'));
+
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = String(val); };
+      const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+      setVal('fid-cumple-cfg-activo', cfg.activo ? '1' : '0');
+      setVal('fid-cumple-cfg-pct', cfg.descuentoPct);
+      setVal('fid-cumple-cfg-dias', cfg.diasAnticipacion);
+      setVal('fid-cumple-cfg-cig', cfg.excluirCigarrillos ? '1' : '0');
+      setChk('fid-cumple-cfg-fact', cfg.mostrarFlyerFacturacion);
+      setChk('fid-cumple-cfg-app', cfg.mostrarFlyerApp);
+      setChk('fid-cumple-cfg-popup', cfg.mostrarPopupUsuarios);
+
+      renderFidCumpleanosPreview(activePreviewDay);
+
+      const upTbody = document.getElementById('fid-cumple-upcoming-tbody');
+      if (upTbody) {
+        if (upcomingItems.length === 0) {
+          upTbody.innerHTML = '<tr><td colspan="6" class="table-loading-cell">No hay socios cumpliendo hoy ni en los próximos días configurados.</td></tr>';
+        } else {
+          upTbody.innerHTML = upcomingItems.map((it) => {
+            const fechaStr = `${String(it.estado.day).padStart(2, '0')}/${String(it.estado.month).padStart(2, '0')}`;
+            const cuentaStr = it.estado.isBirthdayToday
+              ? '<span class="badge badge--gold">Hoy</span>'
+              : it.estado.daysUntil === 1
+                ? 'Falta 1 día'
+                : `Faltan ${it.estado.daysUntil} días`;
+            const benefStr = it.estado.isBirthdayToday
+              ? (it.estado.alreadyUsedThisYear ? '<span class="badge">Usado</span>' : `<span class="badge badge--gold">${it.estado.descuentoPct}% disponible</span>`)
+              : '—';
+            const waUrl = buildWhatsappGreetingUrl(it);
+            return `<tr>
+              <td><strong>${escapeHtml(it.fullName)}</strong></td>
+              <td>${fechaStr}</td>
+              <td>${cuentaStr}</td>
+              <td>${benefStr}</td>
+              <td>${it.whatsapp ? escapeHtml(it.whatsapp) : '<span style="color:var(--silver-muted);">—</span>'}</td>
+              <td style="text-align:center;">
+                <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
+                  <button type="button" class="btn-secondary btn-sm" data-fid-cumple-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
+                  ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm" style="width:auto; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>` : ''}
+                </div>
+              </td>
+            </tr>`;
+          }).join('');
+          upTbody.querySelectorAll('[data-fid-cumple-flyer]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const cid = Number(btn.getAttribute('data-fid-cumple-flyer') || 0);
+              const found = upcomingItems.find((x) => Number(x.cli.id) === cid);
+              if (found) openErpCumpleanosFlyerModal(found.estado, { context: 'preview' });
+            });
+          });
+        }
+      }
+
+      const usosTbody = document.getElementById('fid-cumple-usos-tbody');
+      if (usosTbody) {
+        const allUsos = Array.isArray(STATE.cumpleanosUsos) ? STATE.cumpleanosUsos : [];
+        if (allUsos.length === 0) {
+          usosTbody.innerHTML = '<tr><td colspan="6" class="table-loading-cell">Todavía no se registraron canjes del beneficio de cumpleaños.</td></tr>';
+        } else {
+          usosTbody.innerHTML = allUsos.slice(0, 60).map((u) => {
+            const p = String(u.fechaIso || '').split('-');
+            const fAr = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(u.fechaIso || '—');
+            return `<tr>
+              <td>${escapeHtml(fAr)}</td>
+              <td><strong>${escapeHtml(u.clientNombre || '—')}</strong></td>
+              <td><span class="badge">${escapeHtml(u.canal || 'POS')}</span></td>
+              <td>${escapeHtml(u.comprobante || '—')}</td>
+              <td class="num-col"><strong>${Number(u.descuentoPct || 20)}% · $ ${formatArs(u.descuentoImporte || 0)}</strong></td>
+              <td class="num-col">$ ${formatArs(u.totalCompra || 0)}</td>
+            </tr>`;
+          }).join('');
+        }
+      }
+    }
+
+    function renderCliCumpleanosAgenda() {
+      const agenda = getAllBirthdaysAgendaList();
+      const todayMonth = Number(getTodayArgentinaIso().split('-')[1]) || 1;
+      const todayCount = agenda.filter((it) => it.estado.isBirthdayToday).length;
+      const prox7Count = agenda.filter((it) => it.estado.daysUntil >= 1 && it.estado.daysUntil <= 7).length;
+      const waCount = agenda.filter((it) => Boolean(it.waDigits)).length;
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setTxt('cli-cumple-kpi-hoy', todayCount.toLocaleString('es-AR'));
+      setTxt('cli-cumple-kpi-prox', prox7Count.toLocaleString('es-AR'));
+      setTxt('cli-cumple-kpi-total', agenda.length.toLocaleString('es-AR'));
+      setTxt('cli-cumple-kpi-wa', waCount.toLocaleString('es-AR'));
+
+      const q = normalizeStr(document.getElementById('cli-cumple-filter-q')?.value || '');
+      const mes = String(document.getElementById('cli-cumple-filter-mes')?.value || 'todos');
+      const rango = String(document.getElementById('cli-cumple-filter-rango')?.value || 'todos');
+
+      const filtered = agenda.filter((it) => {
+        if (mes !== 'todos' && String(it.estado.month) !== mes) return false;
+        if (rango === 'hoy' && !it.estado.isBirthdayToday) return false;
+        if (rango === 'prox7' && !(it.estado.daysUntil >= 0 && it.estado.daysUntil <= 7)) return false;
+        if (rango === 'mes_actual' && Number(it.estado.month) !== todayMonth) return false;
+        if (q) {
+          const hay = normalizeStr(`${it.fullName} ${it.whatsapp} ${it.cli.nroDoc || ''}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const statusEl = document.getElementById('cli-cumple-status-msg');
+      if (statusEl) {
+        statusEl.textContent = `Mostrando ${filtered.length.toLocaleString('es-AR')} de ${agenda.length.toLocaleString('es-AR')} cumpleaños registrados`;
+      }
+
+      const tbody = document.getElementById('cli-cumple-tbody');
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-loading-cell">No se encontraron cumpleaños con los filtros aplicados.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((it) => {
+        const fechaLabel = `${String(it.estado.day).padStart(2, '0')} de ${MONTHS_ES[it.estado.month] || ''}`;
+        const estadoLabel = it.estado.isBirthdayToday
+          ? '<span class="badge badge--gold">Hoy cumple años</span>'
+          : it.estado.daysUntil === 1
+            ? '<span class="badge">Mañana</span>'
+            : `En ${it.estado.daysUntil} días`;
+        const waUrl = buildWhatsappGreetingUrl(it);
+        return `<tr>
+          <td><strong>${escapeHtml(it.fullName)}</strong></td>
+          <td>${escapeHtml(fechaLabel)}</td>
+          <td>${estadoLabel}</td>
+          <td>${it.whatsapp ? escapeHtml(it.whatsapp) : '<span style="color:var(--silver-muted);">Sin registrar</span>'}</td>
+          <td style="text-align:center;">
+            <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
+              <button type="button" class="btn-secondary btn-sm" data-agenda-bday-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
+              ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm" style="width:auto; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('[data-agenda-bday-flyer]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = Number(btn.getAttribute('data-agenda-bday-flyer') || 0);
+          const found = filtered.find((x) => Number(x.cli.id) === cid);
+          if (found) openErpCumpleanosFlyerModal(found.estado, { context: 'preview' });
+        });
+      });
+    }
+
+    // Bind eventos del módulo Cumpleaños, Agenda, Facturación y Popups
+    document.getElementById('fid-cumple-config-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const saveBtn = document.getElementById('btn-fid-cumple-save-cfg');
+      const fb = document.getElementById('fid-cumple-cfg-feedback');
+      const nextCfg = {
+        activo: document.getElementById('fid-cumple-cfg-activo')?.value === '1',
+        descuentoPct: Math.min(100, Math.max(1, Number(document.getElementById('fid-cumple-cfg-pct')?.value) || 20)),
+        diasAnticipacion: Math.min(30, Math.max(0, Math.round(Number(document.getElementById('fid-cumple-cfg-dias')?.value) ?? 7))),
+        excluirCigarrillos: document.getElementById('fid-cumple-cfg-cig')?.value === '1',
+        mostrarFlyerFacturacion: Boolean(document.getElementById('fid-cumple-cfg-fact')?.checked),
+        mostrarFlyerApp: Boolean(document.getElementById('fid-cumple-cfg-app')?.checked),
+        mostrarPopupUsuarios: Boolean(document.getElementById('fid-cumple-cfg-popup')?.checked)
+      };
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const res = await fetch('api/clientes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save_cumpleanos_config', config: nextCfg })
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.ok) {
+          throw new Error(json?.message || 'No se pudo guardar la configuración de Cumpleaños.');
+        }
+        STATE.cumpleanosConfig = json.cumpleanosConfig || nextCfg;
+        renderFidCumpleanosSection();
+        if (fb) {
+          fb.textContent = 'Configuración de Cumpleaños guardada correctamente.';
+          fb.hidden = false;
+          setTimeout(() => { fb.hidden = true; }, 3500);
+        }
+      } catch (err) {
+        await showBrandAlertDialog(err?.message || 'Error al guardar la configuración.', { title: 'Cumpleaños' });
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll('[data-cumple-preview-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        renderFidCumpleanosPreview(Number(btn.getAttribute('data-cumple-preview-day') || 0));
+      });
+    });
+
+    document.getElementById('btn-fid-cumple-ver-hoy')?.addEventListener('click', () => openDailyCumpleanosPopup(true));
+    document.getElementById('btn-cli-cumple-hoy-popup')?.addEventListener('click', () => openDailyCumpleanosPopup(true));
+    document.getElementById('btn-close-cumple-hoy-x')?.addEventListener('click', () => {
+      document.getElementById('erp-cumpleanos-hoy-dialog')?.close();
+    });
+    document.getElementById('btn-close-cumple-hoy-ok')?.addEventListener('click', () => {
+      document.getElementById('erp-cumpleanos-hoy-dialog')?.close();
+    });
+    document.getElementById('btn-cumple-hoy-open-agenda')?.addEventListener('click', () => {
+      document.getElementById('erp-cumpleanos-hoy-dialog')?.close();
+      switchSection('sec-cli-cumpleanos');
+    });
+
+    ['cli-cumple-filter-q', 'cli-cumple-filter-mes', 'cli-cumple-filter-rango'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', renderCliCumpleanosAgenda);
+        el.addEventListener('change', renderCliCumpleanosAgenda);
+      }
+    });
+
+    document.getElementById('btn-fact-view-cumple-flyer')?.addEventListener('click', () => {
+      if (!STATE.factCumpleanosEstado) return;
+      const cli = (STATE.clientes || []).find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
+      openErpCumpleanosFlyerModal(STATE.factCumpleanosEstado, { context: 'pos', client: cli });
+    });
+
+    document.getElementById('btn-fact-toggle-cumple-dto')?.addEventListener('click', () => {
+      if (STATE.factActiveCumpleanos) {
+        clearPosCumpleanosDiscount();
+      } else if (STATE.factCumpleanosEstado?.discountAvailable) {
+        const cli = (STATE.clientes || []).find((c) => Number(c.id) === Number(STATE.factSelectedClientId));
+        if (cli) activatePosCumpleanosDiscount(cli, STATE.factCumpleanosEstado);
+      }
+    });
+
+    window.evaluateClientCumpleanosInPos = evaluateClientCumpleanosInPos;
+    window.renderFidCumpleanosSection = renderFidCumpleanosSection;
+    window.renderCliCumpleanosAgenda = renderCliCumpleanosAgenda;
+    window.maybeShowDailyCumpleanosPopupForUser = maybeShowDailyCumpleanosPopupForUser;
+    window.refreshCumpleanosViews = function () {
+      const secFid = document.getElementById('sec-fid-cumpleanos');
+      if (secFid && !secFid.hidden) renderFidCumpleanosSection();
+      const secCli = document.getElementById('sec-cli-cumpleanos');
+      if (secCli && !secCli.hidden) renderCliCumpleanosAgenda();
+    };
+  })();
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
