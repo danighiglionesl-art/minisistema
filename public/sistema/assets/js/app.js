@@ -82776,14 +82776,26 @@ function initApp() {
     return true;
   }
 
+  function isEcheqPendingCredicoopXls(e) {
+    return isEcheqExportableCredicoop(e) && !e.exportadoCredicoopAt;
+  }
+
   function getFilteredFondosEcheqs() {
     const filterCuenta = String(document.getElementById('fondos-echeq-filter-cuenta')?.value || 'todas');
+    const filterEmision = String(document.getElementById('fondos-echeq-filter-emision')?.value || '').trim();
+    const filterXls = String(document.getElementById('fondos-echeq-filter-xls')?.value || 'sin_exportar');
     const filterEstado = String(document.getElementById('fondos-echeq-filter-estado')?.value || 'todos');
     const q = String(document.getElementById('fondos-echeq-filter-q')?.value || '').trim().toUpperCase();
 
     return FONDOS_STATE.echeqs.filter((e) => {
       if (!e) return false;
       if (filterCuenta !== 'todas' && e.cuentaId !== filterCuenta) return false;
+      if (filterEmision) {
+        const eEmisionIso = String(e.fechaEmision || '').trim().slice(0, 10);
+        if (eEmisionIso !== filterEmision) return false;
+      }
+      if (filterXls === 'sin_exportar' && Boolean(e.exportadoCredicoopAt)) return false;
+      if (filterXls === 'exportados' && !e.exportadoCredicoopAt) return false;
       if (filterEstado !== 'todos' && e.estado !== filterEstado) return false;
       if (q) {
         const cta = FONDOS_STATE.cuentasBancarias.find((c) => c.id === e.cuentaId);
@@ -82834,38 +82846,42 @@ function initApp() {
 
   function updateFondosEcheqExportButtonState(visibleRows) {
     const rows = Array.isArray(visibleRows) ? visibleRows : getFilteredFondosEcheqs();
-    const exportableVisible = rows.filter(isEcheqExportableCredicoop);
-    const selectedExportable = exportableVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
+    const pendingVisible = rows.filter(isEcheqPendingCredicoopXls);
+    const selectedPending = pendingVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
 
     const masterChk = document.getElementById('fondos-echeq-check-all');
     if (masterChk) {
-      masterChk.disabled = exportableVisible.length === 0;
-      masterChk.checked = exportableVisible.length > 0 && selectedExportable.length === exportableVisible.length;
-      masterChk.indeterminate = selectedExportable.length > 0 && selectedExportable.length < exportableVisible.length;
+      masterChk.disabled = pendingVisible.length === 0;
+      masterChk.checked = pendingVisible.length > 0 && selectedPending.length === pendingVisible.length;
+      masterChk.indeterminate = selectedPending.length > 0 && selectedPending.length < pendingVisible.length;
+    }
+
+    const hoyBtn = document.getElementById('btn-fondos-echeq-filter-hoy');
+    const emiInp = document.getElementById('fondos-echeq-filter-emision');
+    if (hoyBtn && emiInp) {
+      const isHoyActive = String(emiInp.value || '').trim() === getTodayIsoLocal();
+      hoyBtn.textContent = isHoyActive ? 'Todos los Días' : 'Solo Hoy';
     }
 
     const expBtn = document.getElementById('btn-fondos-echeq-export-credicoop');
     if (expBtn) {
       expBtn.textContent =
-        selectedExportable.length > 0
-          ? `Exportar XLS Credicoop (${selectedExportable.length})`
+        selectedPending.length > 0
+          ? `Exportar XLS Credicoop (${selectedPending.length})`
           : 'Exportar XLS Credicoop';
     }
   }
 
   async function exportFondosEcheqsCredicoopXls() {
     const visibleRows = getFilteredFondosEcheqs();
-    const exportableVisible = visibleRows.filter(isEcheqExportableCredicoop);
-    const selectedExportable = exportableVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
+    const pendingVisible = visibleRows.filter(isEcheqPendingCredicoopXls);
+    const selectedPending = pendingVisible.filter((e) => FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id)));
 
-    const targetRows =
-      selectedExportable.length > 0
-        ? selectedExportable
-        : exportableVisible.filter((e) => e.estado === 'EMITIDO');
+    const targetRows = selectedPending.length > 0 ? selectedPending : pendingVisible;
 
     if (targetRows.length === 0) {
       await showBrandAlertDialog(
-        'No hay E-Cheqs pendientes para exportar.\nTildá los E-Cheqs que deseás incluir en el archivo XLS de Banco Credicoop.',
+        'No hay E-Cheqs pendientes de exportar en la vista actual.\nLos E-Cheqs que ya fueron bajados a Excel no se vuelven a incluir para evitar duplicar la presentación.',
         { title: 'Exportar XLS Credicoop' }
       );
       return;
@@ -83036,12 +83052,17 @@ function initApp() {
         const fVtoAr = fVtoParts.length === 3 ? `${fVtoParts[2]}/${fVtoParts[1]}/${fVtoParts[0]}` : e.fechaVencimiento || '';
 
         const isDueOrPast = e.estado === 'EMITIDO' && e.fechaVencimiento && e.fechaVencimiento <= todayIso;
-        const canExport = isEcheqExportableCredicoop(e);
+        const alreadyExportedXls = Boolean(e.exportadoCredicoopAt);
+        const canExport = isEcheqPendingCredicoopXls(e);
+        if (!canExport) FONDOS_ECHEQ_SELECTED_IDS.delete(String(e.id));
         const isChecked = canExport && FONDOS_ECHEQ_SELECTED_IDS.has(String(e.id));
         const resolved = resolveEcheqCredicoopData(e);
 
-        const expBadge = e.exportadoCredicoopAt
-          ? `<span class="price-neto-val" style="color:#047857; font-weight:700;">XLS ${escapeHtml(String(e.exportadoCredicoopAt).slice(8, 10))}/${escapeHtml(String(e.exportadoCredicoopAt).slice(5, 7))}</span>`
+        const expDateShort = alreadyExportedXls
+          ? `${escapeHtml(String(e.exportadoCredicoopAt).slice(8, 10))}/${escapeHtml(String(e.exportadoCredicoopAt).slice(5, 7))}`
+          : '';
+        const expBadge = alreadyExportedXls
+          ? `<span class="price-neto-val" style="color:#047857; font-weight:700;">XLS ${expDateShort}</span>`
           : '';
 
         const estadoBadge =
@@ -83058,7 +83079,9 @@ function initApp() {
             ${
               canExport
                 ? `<input type="checkbox" data-fondos-echeq-select="${escapeHtml(e.id)}" ${isChecked ? 'checked' : ''} aria-label="Seleccionar E-Cheq ${escapeHtml(e.numero)}">`
-                : '—'
+                : alreadyExportedXls
+                  ? `<span title="Ya exportado en XLS el ${expDateShort}" style="color:#047857; font-weight:800;">✓</span>`
+                  : '—'
             }
           </td>
           <td>
@@ -83680,14 +83703,22 @@ function initApp() {
         });
       }
 
-      ['fondos-echeq-filter-cuenta', 'fondos-echeq-filter-estado'].forEach((id) => {
+      ['fondos-echeq-filter-cuenta', 'fondos-echeq-filter-emision', 'fondos-echeq-filter-xls', 'fondos-echeq-filter-estado'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', renderFondosEcheqPanel);
       });
       document.getElementById('fondos-echeq-filter-q')?.addEventListener('input', renderFondosEcheqPanel);
 
+      document.getElementById('btn-fondos-echeq-filter-hoy')?.addEventListener('click', () => {
+        const emiInp = document.getElementById('fondos-echeq-filter-emision');
+        if (!emiInp) return;
+        const todayIso = getTodayIsoLocal();
+        emiInp.value = String(emiInp.value || '').trim() === todayIso ? '' : todayIso;
+        renderFondosEcheqPanel();
+      });
+
       document.getElementById('fondos-echeq-check-all')?.addEventListener('change', (e) => {
         const checked = Boolean(e.target.checked);
-        const rows = getFilteredFondosEcheqs().filter(isEcheqExportableCredicoop);
+        const rows = getFilteredFondosEcheqs().filter(isEcheqPendingCredicoopXls);
         rows.forEach((r) => {
           if (checked) FONDOS_ECHEQ_SELECTED_IDS.add(String(r.id));
           else FONDOS_ECHEQ_SELECTED_IDS.delete(String(r.id));
@@ -83697,7 +83728,7 @@ function initApp() {
 
       document.getElementById('btn-fondos-echeq-check-all')?.addEventListener('click', () => {
         getFilteredFondosEcheqs()
-          .filter(isEcheqExportableCredicoop)
+          .filter(isEcheqPendingCredicoopXls)
           .forEach((r) => FONDOS_ECHEQ_SELECTED_IDS.add(String(r.id)));
         renderFondosEcheqPanel();
       });

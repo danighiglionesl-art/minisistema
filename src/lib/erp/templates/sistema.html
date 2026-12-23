@@ -4613,10 +4613,22 @@
 
           <!-- Filtros y Exportación XLS Credicoop -->
           <div class="filters-card" style="margin-bottom:0.85rem;">
-            <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:0.7rem; align-items:end;">
+            <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:0.7rem; align-items:end;">
               <div class="form-group">
                 <label for="fondos-echeq-filter-cuenta" class="form-label">Banco Emisor</label>
                 <select id="fondos-echeq-filter-cuenta" class="form-select"></select>
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-filter-emision" class="form-label">Día de Emisión</label>
+                <input type="date" id="fondos-echeq-filter-emision" class="form-input">
+              </div>
+              <div class="form-group">
+                <label for="fondos-echeq-filter-xls" class="form-label">Presentación XLS</label>
+                <select id="fondos-echeq-filter-xls" class="form-select">
+                  <option value="sin_exportar" selected>Pendientes de XLS</option>
+                  <option value="exportados">Ya exportados en XLS</option>
+                  <option value="todos">Todos</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="fondos-echeq-filter-estado" class="form-label">Estado del E-Cheq</label>
@@ -4628,12 +4640,15 @@
                 </select>
               </div>
               <div class="form-group">
-                <label for="fondos-echeq-filter-q" class="form-label">Buscar por N° E-Cheq, Proveedor o Concepto</label>
+                <label for="fondos-echeq-filter-q" class="form-label">Buscar N° / Proveedor / Motivo</label>
                 <input type="search" id="fondos-echeq-filter-q" class="form-input" placeholder="Filtrar E-Cheqs...">
               </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.55rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle);">
               <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                <button type="button" id="btn-fondos-echeq-filter-hoy" class="btn-secondary btn-sm" style="height:36px; min-width:128px; justify-content:center;">
+                  Solo Hoy
+                </button>
                 <button type="button" id="btn-fondos-echeq-check-all" class="btn-secondary btn-sm" style="height:36px; min-width:128px; justify-content:center;">
                   Tildar Todos
                 </button>
