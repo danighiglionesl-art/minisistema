@@ -39070,6 +39070,9 @@ function initApp() {
     if (typeof renderFidClientesSection === 'function') {
       renderFidClientesSection(STATE.fidClientesPage || 1);
     }
+    if (typeof window.refreshCumpleanosViews === 'function') {
+      window.refreshCumpleanosViews();
+    }
     if (STATE.fidSelectedClientId && typeof renderFidOperacionesClientView === 'function') {
       renderFidOperacionesClientView();
     }
@@ -101375,19 +101378,28 @@ function initApp() {
               : '—';
             const waUrl = buildWhatsappGreetingUrl(it);
             return `<tr>
-              <td><strong>${escapeHtml(it.fullName)}</strong></td>
+              <td><button type="button" class="ms-bday-client-link" data-fid-cumple-edit="${escapeHtml(String(it.cli.id))}">${escapeHtml(it.fullName)}</button></td>
               <td>${fechaStr}</td>
               <td>${cuentaStr}</td>
               <td>${benefStr}</td>
               <td>${it.whatsapp ? escapeHtml(it.whatsapp) : '<span style="color:var(--silver-muted);">—</span>'}</td>
               <td style="text-align:center;">
-                <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
-                  <button type="button" class="btn-secondary btn-sm" data-fid-cumple-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
-                  ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm" style="width:auto; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>` : ''}
+                <div class="ms-bday-row-actions">
+                  <button type="button" class="btn-secondary ms-bday-act-btn" data-fid-cumple-edit="${escapeHtml(String(it.cli.id))}">Editar</button>
+                  <button type="button" class="btn-secondary ms-bday-act-btn" data-fid-cumple-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
+                  ${waUrl
+                    ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary ms-bday-act-btn">WhatsApp</a>`
+                    : '<button type="button" class="btn-secondary ms-bday-act-btn is-disabled" disabled>WhatsApp</button>'}
                 </div>
               </td>
             </tr>`;
           }).join('');
+          upTbody.querySelectorAll('[data-fid-cumple-edit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const cid = Number(btn.getAttribute('data-fid-cumple-edit') || 0);
+              if (cid > 0) openClientModal(cid);
+            });
+          });
           upTbody.querySelectorAll('[data-fid-cumple-flyer]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const cid = Number(btn.getAttribute('data-fid-cumple-flyer') || 0);
@@ -101436,17 +101448,47 @@ function initApp() {
       const q = normalizeStr(document.getElementById('cli-cumple-filter-q')?.value || '');
       const mes = String(document.getElementById('cli-cumple-filter-mes')?.value || 'todos');
       const rango = String(document.getElementById('cli-cumple-filter-rango')?.value || 'todos');
+      const waFilter = String(document.getElementById('cli-cumple-filter-wa')?.value || 'todos');
+      const orden = String(document.getElementById('cli-cumple-filter-orden')?.value || 'fecha_asc');
 
       const filtered = agenda.filter((it) => {
         if (mes !== 'todos' && String(it.estado.month) !== mes) return false;
         if (rango === 'hoy' && !it.estado.isBirthdayToday) return false;
         if (rango === 'prox7' && !(it.estado.daysUntil >= 0 && it.estado.daysUntil <= 7)) return false;
+        if (rango === 'prox30' && !(it.estado.daysUntil >= 0 && it.estado.daysUntil <= 30)) return false;
         if (rango === 'mes_actual' && Number(it.estado.month) !== todayMonth) return false;
+        if (waFilter === 'con_wa' && !it.waDigits) return false;
+        if (waFilter === 'sin_wa' && it.waDigits) return false;
         if (q) {
           const hay = normalizeStr(`${it.fullName} ${it.whatsapp} ${it.cli.nroDoc || ''}`);
           if (!hay.includes(q)) return false;
         }
         return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (orden === 'fecha_asc' || orden === 'fecha_desc') {
+          const ka = (Number(a.estado.month) || 0) * 100 + (Number(a.estado.day) || 0);
+          const kb = (Number(b.estado.month) || 0) * 100 + (Number(b.estado.day) || 0);
+          if (ka !== kb) return orden === 'fecha_asc' ? ka - kb : kb - ka;
+          return a.fullName.localeCompare(b.fullName, 'es');
+        }
+        if (orden === 'nombre_asc') return a.fullName.localeCompare(b.fullName, 'es');
+        if (orden === 'nombre_desc') return b.fullName.localeCompare(a.fullName, 'es');
+        if (a.estado.daysUntil !== b.estado.daysUntil) return a.estado.daysUntil - b.estado.daysUntil;
+        return a.fullName.localeCompare(b.fullName, 'es');
+      });
+
+      document.querySelectorAll('[data-agenda-sort]').forEach((btn) => {
+        const key = btn.getAttribute('data-agenda-sort');
+        const baseLabels = { nombre: 'Nombre y Apellido', fecha: 'Cumpleaños', proximo: 'Próximo' };
+        let arrow = '';
+        if (key === 'fecha' && orden === 'fecha_asc') arrow = ' ↑';
+        else if (key === 'fecha' && orden === 'fecha_desc') arrow = ' ↓';
+        else if (key === 'nombre' && orden === 'nombre_asc') arrow = ' ↑';
+        else if (key === 'nombre' && orden === 'nombre_desc') arrow = ' ↓';
+        else if (key === 'proximo' && orden === 'proximo') arrow = ' ↑';
+        btn.textContent = `${baseLabels[key] || ''}${arrow}`;
       });
 
       const statusEl = document.getElementById('cli-cumple-status-msg');
@@ -101470,18 +101512,28 @@ function initApp() {
             : `En ${it.estado.daysUntil} días`;
         const waUrl = buildWhatsappGreetingUrl(it);
         return `<tr>
-          <td><strong>${escapeHtml(it.fullName)}</strong></td>
+          <td><button type="button" class="ms-bday-client-link" data-agenda-bday-edit="${escapeHtml(String(it.cli.id))}">${escapeHtml(it.fullName)}</button></td>
           <td>${escapeHtml(fechaLabel)}</td>
           <td>${estadoLabel}</td>
           <td>${it.whatsapp ? escapeHtml(it.whatsapp) : '<span style="color:var(--silver-muted);">Sin registrar</span>'}</td>
           <td style="text-align:center;">
-            <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; justify-content:center;">
-              <button type="button" class="btn-secondary btn-sm" data-agenda-bday-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
-              ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm" style="width:auto; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>` : ''}
+            <div class="ms-bday-row-actions">
+              <button type="button" class="btn-secondary ms-bday-act-btn" data-agenda-bday-edit="${escapeHtml(String(it.cli.id))}">Editar</button>
+              <button type="button" class="btn-secondary ms-bday-act-btn" data-agenda-bday-flyer="${escapeHtml(String(it.cli.id))}">Flyer</button>
+              ${waUrl
+                ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary ms-bday-act-btn">WhatsApp</a>`
+                : '<button type="button" class="btn-secondary ms-bday-act-btn is-disabled" disabled>WhatsApp</button>'}
             </div>
           </td>
         </tr>`;
       }).join('');
+
+      tbody.querySelectorAll('[data-agenda-bday-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = Number(btn.getAttribute('data-agenda-bday-edit') || 0);
+          if (cid > 0) openClientModal(cid);
+        });
+      });
 
       tbody.querySelectorAll('[data-agenda-bday-flyer]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -101550,12 +101602,28 @@ function initApp() {
       switchSection('sec-cli-cumpleanos');
     });
 
-    ['cli-cumple-filter-q', 'cli-cumple-filter-mes', 'cli-cumple-filter-rango'].forEach((id) => {
+    ['cli-cumple-filter-q', 'cli-cumple-filter-mes', 'cli-cumple-filter-rango', 'cli-cumple-filter-wa', 'cli-cumple-filter-orden'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('input', renderCliCumpleanosAgenda);
         el.addEventListener('change', renderCliCumpleanosAgenda);
       }
+    });
+
+    document.querySelectorAll('[data-agenda-sort]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sel = document.getElementById('cli-cumple-filter-orden');
+        if (!sel) return;
+        const key = btn.getAttribute('data-agenda-sort');
+        if (key === 'fecha') {
+          sel.value = sel.value === 'fecha_asc' ? 'fecha_desc' : 'fecha_asc';
+        } else if (key === 'nombre') {
+          sel.value = sel.value === 'nombre_asc' ? 'nombre_desc' : 'nombre_asc';
+        } else if (key === 'proximo') {
+          sel.value = 'proximo';
+        }
+        renderCliCumpleanosAgenda();
+      });
     });
 
     document.getElementById('btn-fact-view-cumple-flyer')?.addEventListener('click', () => {

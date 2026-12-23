@@ -8514,64 +8514,88 @@
           </div>
         </div>
 
-        <div class="filters-card" style="margin-block-end:1rem;">
-          <div class="filters-grid" style="grid-template-columns:minmax(220px, 2fr) minmax(170px, 1fr) minmax(170px, 1fr); align-items:end;">
-            <div class="form-group">
-              <label for="cli-cumple-filter-q" class="form-label">Buscar por Nombre, Apellido o WhatsApp</label>
+        <div class="catalog-toolbar ms-bday-toolbar" style="grid-template-columns: minmax(210px, 1.8fr) repeat(4, minmax(145px, 1fr));">
+          <div class="toolbar-search">
+            <label for="cli-cumple-filter-q" class="toolbar-label">Buscar por Nombre, Apellido, DNI o WhatsApp</label>
+            <div class="search-input-wrap">
               <input type="search" id="cli-cumple-filter-q" class="form-input" placeholder="Ej: García, 358..." autocomplete="off">
             </div>
-            <div class="form-group">
-              <label for="cli-cumple-filter-mes" class="form-label">Mes</label>
-              <select id="cli-cumple-filter-mes" class="form-select">
-                <option value="todos">Todos los meses</option>
-                <option value="1">Enero</option>
-                <option value="2">Febrero</option>
-                <option value="3">Marzo</option>
-                <option value="4">Abril</option>
-                <option value="5">Mayo</option>
-                <option value="6">Junio</option>
-                <option value="7">Julio</option>
-                <option value="8">Agosto</option>
-                <option value="9">Septiembre</option>
-                <option value="10">Octubre</option>
-                <option value="11">Noviembre</option>
-                <option value="12">Diciembre</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="cli-cumple-filter-rango" class="form-label">Filtro rápido</label>
-              <select id="cli-cumple-filter-rango" class="form-select">
-                <option value="todos">Todos (ordenados por cercanía)</option>
-                <option value="hoy">Solo hoy</option>
-                <option value="prox7">Próximos 7 días</option>
-                <option value="mes_actual">Mes actual</option>
-              </select>
-            </div>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cli-cumple-filter-mes" class="toolbar-label">Mes</label>
+            <select id="cli-cumple-filter-mes" class="form-select">
+              <option value="todos">Todos los meses</option>
+              <option value="1">Enero</option>
+              <option value="2">Febrero</option>
+              <option value="3">Marzo</option>
+              <option value="4">Abril</option>
+              <option value="5">Mayo</option>
+              <option value="6">Junio</option>
+              <option value="7">Julio</option>
+              <option value="8">Agosto</option>
+              <option value="9">Septiembre</option>
+              <option value="10">Octubre</option>
+              <option value="11">Noviembre</option>
+              <option value="12">Diciembre</option>
+            </select>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cli-cumple-filter-rango" class="toolbar-label">Período</label>
+            <select id="cli-cumple-filter-rango" class="form-select">
+              <option value="todos">Todos</option>
+              <option value="hoy">Solo hoy</option>
+              <option value="prox7">Próximos 7 días</option>
+              <option value="prox30">Próximos 30 días</option>
+              <option value="mes_actual">Mes actual</option>
+            </select>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cli-cumple-filter-wa" class="toolbar-label">WhatsApp</label>
+            <select id="cli-cumple-filter-wa" class="form-select">
+              <option value="todos">Todos</option>
+              <option value="con_wa">Con WhatsApp</option>
+              <option value="sin_wa">Sin WhatsApp</option>
+            </select>
+          </div>
+          <div class="toolbar-filter">
+            <label for="cli-cumple-filter-orden" class="toolbar-label">Ordenar por</label>
+            <select id="cli-cumple-filter-orden" class="form-select">
+              <option value="fecha_asc" selected>Fecha (Ene → Dic)</option>
+              <option value="fecha_desc">Fecha (Dic → Ene)</option>
+              <option value="proximo">Próximo cumpleaños</option>
+              <option value="nombre_asc">Nombre (A → Z)</option>
+              <option value="nombre_desc">Nombre (Z → A)</option>
+            </select>
           </div>
         </div>
 
-        <div class="table-card">
-          <div class="table-meta-bar">
-            <span id="cli-cumple-status-msg">Mostrando agenda de cumpleaños</span>
-          </div>
-          <div class="table-scroll-wrap">
-            <table class="erp-table" aria-label="Agenda de cumpleaños de clientes">
-              <thead>
-                <tr>
-                  <th scope="col">Nombre y Apellido</th>
-                  <th scope="col">Fecha de Cumpleaños</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">WhatsApp Registrado</th>
-                  <th scope="col" style="text-align:center;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="cli-cumple-tbody">
-                <tr>
-                  <td colspan="5" class="table-loading-cell">Cargando agenda de cumpleaños...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <div class="table-meta-bar">
+          <div id="cli-cumple-status-msg" class="catalog-status-msg" aria-live="polite">Mostrando agenda de cumpleaños</div>
+        </div>
+
+        <div tabindex="0" role="region" aria-label="Agenda de cumpleaños de clientes" class="table-wrapper">
+          <table class="catalog-table ms-bday-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <button type="button" class="ms-bday-th-sort" data-agenda-sort="nombre">Nombre y Apellido</button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="ms-bday-th-sort" data-agenda-sort="fecha">Cumpleaños</button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="ms-bday-th-sort" data-agenda-sort="proximo">Próximo</button>
+                </th>
+                <th scope="col">WhatsApp Registrado</th>
+                <th scope="col" style="text-align:center; width:290px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cli-cumple-tbody">
+              <tr>
+                <td colspan="5" class="table-loading-cell">Cargando agenda de cumpleaños...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -12739,55 +12763,51 @@
         </div>
 
         <!-- Cumpleaños de hoy y próximos 7 días -->
-        <div class="table-card" style="margin-block-end:1rem;">
-          <div class="table-meta-bar">
-            <span id="fid-cumple-upcoming-msg">Cumpleaños de hoy y próximos 7 días</span>
-          </div>
-          <div class="table-scroll-wrap">
-            <table class="erp-table" aria-label="Cumpleaños de hoy y próximos días">
-              <thead>
-                <tr>
-                  <th scope="col">Socio Club Fidel</th>
-                  <th scope="col">Fecha</th>
-                  <th scope="col">Cuenta Regresiva</th>
-                  <th scope="col">Beneficio 20%</th>
-                  <th scope="col">WhatsApp</th>
-                  <th scope="col" style="text-align:center;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="fid-cumple-upcoming-tbody">
-                <tr>
-                  <td colspan="6" class="table-loading-cell">Cargando cumpleaños próximos...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <div class="table-meta-bar">
+          <div id="fid-cumple-upcoming-msg" class="catalog-status-msg">Cumpleaños de hoy y próximos días</div>
+        </div>
+        <div tabindex="0" role="region" aria-label="Cumpleaños de hoy y próximos días" class="table-wrapper" style="margin-block-end:1.1rem;">
+          <table class="catalog-table ms-bday-table">
+            <thead>
+              <tr>
+                <th scope="col">Socio Club Fidel</th>
+                <th scope="col">Cumpleaños</th>
+                <th scope="col">Cuenta Regresiva</th>
+                <th scope="col">Beneficio 20%</th>
+                <th scope="col">WhatsApp</th>
+                <th scope="col" style="text-align:center; width:290px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="fid-cumple-upcoming-tbody">
+              <tr>
+                <td colspan="6" class="table-loading-cell">Cargando cumpleaños próximos...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <!-- Historial de Descuentos de Cumpleaños Utilizados -->
-        <div class="table-card">
-          <div class="table-meta-bar">
-            <span id="fid-cumple-usos-msg">Beneficios de cumpleaños utilizados</span>
-          </div>
-          <div class="table-scroll-wrap">
-            <table class="erp-table" aria-label="Historial de descuentos de cumpleaños utilizados">
-              <thead>
-                <tr>
-                  <th scope="col">Fecha</th>
-                  <th scope="col">Cliente</th>
-                  <th scope="col">Canal</th>
-                  <th scope="col">Comprobante</th>
-                  <th scope="col" class="num-col">Descuento</th>
-                  <th scope="col" class="num-col">Total Compra</th>
-                </tr>
-              </thead>
-              <tbody id="fid-cumple-usos-tbody">
-                <tr>
-                  <td colspan="6" class="table-loading-cell">Todavía no se registraron canjes del beneficio de cumpleaños.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <div class="table-meta-bar">
+          <div id="fid-cumple-usos-msg" class="catalog-status-msg">Beneficios de cumpleaños utilizados</div>
+        </div>
+        <div tabindex="0" role="region" aria-label="Historial de descuentos de cumpleaños utilizados" class="table-wrapper">
+          <table class="catalog-table ms-bday-table">
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Canal</th>
+                <th scope="col">Comprobante</th>
+                <th scope="col" class="num-col">Descuento</th>
+                <th scope="col" class="num-col">Total Compra</th>
+              </tr>
+            </thead>
+            <tbody id="fid-cumple-usos-tbody">
+              <tr>
+                <td colspan="6" class="table-loading-cell">Todavía no se registraron canjes del beneficio de cumpleaños.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 

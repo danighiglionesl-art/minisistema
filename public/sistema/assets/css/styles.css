@@ -13535,6 +13535,89 @@ html[data-theme="dark"] .ms-bday-daily-item {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.ms-bday-th-sort {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ms-bday-th-sort:hover {
+  text-decoration: underline;
+}
+
+.ms-bday-client-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ms-bday-client-link:hover {
+  text-decoration: underline;
+  color: var(--gold-dark, #112D3A);
+}
+
+html[data-theme="dark"] .ms-bday-client-link:hover {
+  color: var(--gold-light, #56D7A1);
+}
+
+.ms-bday-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+}
+
+.ms-bday-act-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  min-width: 82px !important;
+  width: 82px !important;
+  padding: 0 0.55rem !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  border-radius: var(--radius-sm, 8px) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+}
+
+.ms-bday-act-btn[disabled],
+.ms-bday-act-btn.is-disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+@media (max-width: 960px) {
+  .ms-bday-toolbar {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .ms-bday-toolbar {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+
 
 
 
