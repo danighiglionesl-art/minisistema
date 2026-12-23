@@ -10039,6 +10039,23 @@ html[data-theme="dark"] .cw-banner-dim-pill {
   color: #f87171;
 }
 
+.pp-warn-stock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(249, 115, 22, 0.16);
+  color: #ea580c;
+  border: 1px solid rgba(249, 115, 22, 0.42);
+}
+
+[data-theme="dark"] .pp-warn-stock-pill {
+  color: #fb923c;
+}
+
 .pp-ok-stock-pill {
   display: inline-flex;
   align-items: center;

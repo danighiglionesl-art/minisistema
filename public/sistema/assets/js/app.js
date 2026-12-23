@@ -86372,17 +86372,20 @@ function initApp() {
     if (opts.rowRefs) {
       const { ppAllowFrac, sf, sfPill, tdFalt, inpQty } = opts.rowRefs;
       const smDisp = ppAllowFrac ? smClean : Math.round(smClean);
+      const isZeroOrNeg = sf <= 0;
       const isLow = sf < smDisp;
+      const isBelowMinPos = !isZeroOrNeg && isLow;
       const faltante = isLow
         ? (ppAllowFrac ? Math.max(0.01, round2(smDisp - sf)) : Math.max(1, Math.round(smDisp - sf)))
         : 0;
       if (sfPill) {
-        sfPill.className = isLow ? 'pp-low-stock-pill' : 'pp-ok-stock-pill';
-        sfPill.textContent = isLow ? `⚠️ ${sf} u.` : `${sf} u.`;
+        sfPill.className = isZeroOrNeg ? 'pp-low-stock-pill' : (isBelowMinPos ? 'pp-warn-stock-pill' : 'pp-ok-stock-pill');
+        sfPill.textContent = (isZeroOrNeg || isBelowMinPos) ? `⚠️ ${sf} u.` : `${sf} u.`;
       }
       if (tdFalt) {
+        const faltColor = isZeroOrNeg ? '#dc2626' : '#ea580c';
         tdFalt.innerHTML = isLow
-          ? `<strong style="color:#dc2626;">Pedir ${faltante} u.</strong>`
+          ? `<strong style="color:${faltColor};">Pedir ${faltante} u.</strong>`
           : `<span style="color:var(--silver-muted); font-size:0.8rem;">Cubierto</span>`;
       }
       if (inpQty && !inOrder) {
@@ -86538,11 +86541,13 @@ function initApp() {
       tdCost.textContent = `$ ${formatArs(getArtCostoConIva(art))}`;
       tr.appendChild(tdCost);
 
-      // 4. Stock Actual
+      // 4. Stock Actual (Rojo: <= 0 | Naranja: > 0 y < Mín | Verde: >= Mín y > 0)
+      const isZeroOrNeg = sf <= 0;
+      const isBelowMinPos = !isZeroOrNeg && isLow;
       const tdSf = document.createElement('td');
       const sfPill = document.createElement('span');
-      sfPill.className = isLow ? 'pp-low-stock-pill' : 'pp-ok-stock-pill';
-      sfPill.textContent = isLow ? `⚠️ ${sf} u.` : `${sf} u.`;
+      sfPill.className = isZeroOrNeg ? 'pp-low-stock-pill' : (isBelowMinPos ? 'pp-warn-stock-pill' : 'pp-ok-stock-pill');
+      sfPill.textContent = (isZeroOrNeg || isBelowMinPos) ? `⚠️ ${sf} u.` : `${sf} u.`;
       tdSf.appendChild(sfPill);
       tr.appendChild(tdSf);
 
@@ -86566,7 +86571,8 @@ function initApp() {
       // 6. Faltante sugerido
       const tdFalt = document.createElement('td');
       if (isLow) {
-        tdFalt.innerHTML = `<strong style="color:#dc2626;">Pedir ${faltante} u.</strong>`;
+        const faltColor = isZeroOrNeg ? '#dc2626' : '#ea580c';
+        tdFalt.innerHTML = `<strong style="color:${faltColor};">Pedir ${faltante} u.</strong>`;
       } else {
         tdFalt.innerHTML = `<span style="color:var(--silver-muted); font-size:0.8rem;">Cubierto</span>`;
       }
@@ -86712,8 +86718,10 @@ function initApp() {
       const tdStock = document.createElement('td');
       tdStock.style.fontSize = '0.82rem';
       if (item.artId) {
-        const low = Number(item.stockActual) < Number(item.stockMinimo);
-        tdStock.innerHTML = `<span style="color:${low ? '#dc2626' : 'inherit'}; font-weight:700;">Stock: ${item.stockActual}</span> · Mín: ${item.stockMinimo}`;
+        const stVal = Number(item.stockActual);
+        const smVal = Number(item.stockMinimo);
+        const stColor = stVal <= 0 ? '#dc2626' : (stVal < smVal ? '#ea580c' : '#059669');
+        tdStock.innerHTML = `<span style="color:${stColor}; font-weight:700;">Stock: ${item.stockActual}</span> · Mín: ${item.stockMinimo}`;
       } else {
         tdStock.textContent = '—';
       }
@@ -87980,7 +87988,7 @@ function initApp() {
       const provLabel = isSameProv ? '✓ Del proveedor elegido' : `Prov: ${getArtPrimarySupplierName(art)}`;
       const sm = getArticleStockMinimo(art);
       const stockNum = Number(art.sf ?? 0);
-      const stockPillClass = (stockNum <= 0 || stockNum < sm) ? 'pp-low-stock-pill' : 'pp-ok-stock-pill';
+      const stockPillClass = stockNum <= 0 ? 'pp-low-stock-pill' : (stockNum < sm ? 'pp-warn-stock-pill' : 'pp-ok-stock-pill');
       const costVal = Number(art.cfn || art.cn || 0);
 
       const mainDiv = document.createElement('div');
