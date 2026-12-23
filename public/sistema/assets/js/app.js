@@ -17157,6 +17157,14 @@ function initApp() {
       if (targetId === 'sec-precios-gondola' && (prevSecId === 'sec-articulos' || prevSecId === 'sec-menu-articulos')) {
         SECTION_TOPBAR_META['sec-precios-gondola'].back = prevSecId;
       }
+      if (targetId === 'sec-cli-cumpleanos') {
+        const nextBack = prevSecId || 'sec-menu-clientes';
+        SECTION_TOPBAR_META['sec-cli-cumpleanos'].back = nextBack;
+        const backBtnCliCumple = document.getElementById('btn-cli-cumple-back');
+        if (backBtnCliCumple) {
+          backBtnCliCumple.setAttribute('data-open-section', nextBack);
+        }
+      }
     }
     savePersistedNavState(targetId, STATE.activeCajaId || 'caja1');
     if (targetId === 'sec-menu-factura-proveedor') {

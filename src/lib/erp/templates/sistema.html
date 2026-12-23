@@ -8476,7 +8476,7 @@
            ================================================================ -->
       <section id="sec-cli-cumpleanos" class="erp-section" hidden>
         <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-clientes">
+          <button type="button" id="btn-cli-cumple-back" class="btn-back-home" data-open-section="sec-menu-clientes">
             ← Volver a Clientes y Cuentas Corrientes
           </button>
           <span class="module-breadcrumb">
@@ -8484,18 +8484,16 @@
           </span>
         </div>
 
-        <div class="section-header">
-          <div class="section-title-group">
-            <h2>Agenda de Cumpleaños</h2>
-          </div>
-          <div class="section-actions">
-            <button type="button" id="btn-cli-cumple-hoy-popup" class="btn-secondary" style="width:auto;">
+        <div class="ms-bday-section-head">
+          <h2>Agenda de Cumpleaños</h2>
+          <div class="ms-bday-section-actions">
+            <button type="button" id="btn-cli-cumple-hoy-popup" class="btn-secondary" style="width:auto; height:38px;">
               Ver Cumpleaños de Hoy
             </button>
           </div>
         </div>
 
-        <div class="kpi-strip" style="margin-block-end:1rem;">
+        <div class="kpi-strip" style="margin-block-end:1.15rem;">
           <div class="kpi-box">
             <span class="kpi-label">Cumplen Hoy</span>
             <strong id="cli-cumple-kpi-hoy" class="kpi-value">0</strong>
@@ -12664,21 +12662,16 @@
           </span>
         </div>
 
-        <div class="section-header">
-          <div class="section-title-group">
-            <h2>Cumpleaños</h2>
-          </div>
-          <div class="section-actions" style="display:flex; gap:0.55rem; flex-wrap:wrap;">
-            <button type="button" id="btn-fid-cumple-open-agenda" class="btn-secondary" style="width:auto;" data-open-section="sec-cli-cumpleanos">
-              Agenda Completa
-            </button>
-            <button type="button" id="btn-fid-cumple-ver-hoy" class="btn-primary" style="width:auto;">
+        <div class="ms-bday-section-head">
+          <h2>Cumpleaños</h2>
+          <div class="ms-bday-section-actions">
+            <button type="button" id="btn-fid-cumple-ver-hoy" class="btn-primary" style="width:auto; height:38px;">
               Ventana Cumpleaños de Hoy
             </button>
           </div>
         </div>
 
-        <div class="kpi-strip" style="margin-block-end:1rem;">
+        <div class="kpi-strip" style="margin-block-end:1.15rem;">
           <div class="kpi-box">
             <span class="kpi-label">Cumpleaños Hoy</span>
             <strong id="fid-cumple-kpi-hoy" class="kpi-value">0</strong>
@@ -12697,37 +12690,37 @@
           </div>
         </div>
 
-        <form id="fid-cumple-config-form" class="filters-card" style="margin-block-end:1rem;" novalidate>
-          <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.75rem; align-items:end;">
+        <form id="fid-cumple-config-form" class="ms-bday-panel" novalidate>
+          <div class="ms-bday-config-grid">
             <div class="form-group">
-              <label for="fid-cumple-cfg-activo" class="form-label">Estado del Módulo</label>
+              <label for="fid-cumple-cfg-activo" class="toolbar-label">Estado del Módulo</label>
               <select id="fid-cumple-cfg-activo" class="form-select">
                 <option value="1">Activo</option>
                 <option value="0">Pausado</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="fid-cumple-cfg-pct" class="form-label">Descuento Día Cumple (%)</label>
+              <label for="fid-cumple-cfg-pct" class="toolbar-label">Descuento Día Cumple (%)</label>
               <input type="number" id="fid-cumple-cfg-pct" class="form-input" min="1" max="100" step="1" value="20">
             </div>
             <div class="form-group">
-              <label for="fid-cumple-cfg-dias" class="form-label">Días de Cuenta Regresiva</label>
+              <label for="fid-cumple-cfg-dias" class="toolbar-label">Días de Cuenta Regresiva</label>
               <input type="number" id="fid-cumple-cfg-dias" class="form-input" min="0" max="30" step="1" value="7">
             </div>
             <div class="form-group">
-              <label for="fid-cumple-cfg-cig" class="form-label">Excluir Cigarrillos</label>
+              <label for="fid-cumple-cfg-cig" class="toolbar-label">Excluir Cigarrillos</label>
               <select id="fid-cumple-cfg-cig" class="form-select">
                 <option value="1">Sí (Excepto Cigarrillos)</option>
                 <option value="0">No</option>
               </select>
             </div>
             <div class="form-group">
-              <button type="submit" id="btn-fid-cumple-save-cfg" class="btn-primary" style="width:100%;">
+              <button type="submit" id="btn-fid-cumple-save-cfg" class="btn-primary" style="width:100%; height:40px;">
                 Guardar Reglas
               </button>
             </div>
           </div>
-          <div style="display:flex; flex-wrap:wrap; gap:1.1rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle);">
+          <div style="display:flex; flex-wrap:wrap; gap:1.25rem; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border-subtle);">
             <label class="checkbox-inline" style="font-size:0.84rem; font-weight:600;">
               <input type="checkbox" id="fid-cumple-cfg-fact" checked>
               <span>Flyer en Facturación</span>
@@ -12745,7 +12738,7 @@
         </form>
 
         <!-- Vista previa interactiva de Flyers -->
-        <div class="filters-card" style="margin-block-end:1rem;">
+        <div class="ms-bday-panel">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:0.8rem;">
             <h3 style="margin:0; font-size:0.98rem;">Vista Previa de Flyers</h3>
             <div id="fid-cumple-preview-days" style="display:flex; flex-wrap:wrap; gap:0.35rem;">
