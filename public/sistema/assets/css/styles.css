@@ -9904,9 +9904,14 @@ html[data-theme="dark"] .cw-banner-dim-pill {
   z-index: 45;
 }
 
+#sec-pedidos-proveedores {
+  overflow-anchor: none;
+}
+
 .pp-table-scroll {
   max-height: 480px;
   overflow-y: auto;
+  overflow-anchor: none;
 }
 
 .pp-order-top-controls {

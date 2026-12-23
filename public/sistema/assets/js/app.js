@@ -83287,7 +83287,7 @@ function initApp() {
               <span class="price-neto-val">${escapeHtml(resolved.concepto.toUpperCase())} · ${resolved.caracter === 0 ? 'No a la orden' : 'A la orden'} · ${resolved.modo === 0 ? 'No cruzado' : 'Cruzado'}</span>
             </div>
           </td>
-          <td class="num-col"><strong style="font-size:0.95rem;">$ ${formatArs(e.importe || 0)}</strong></td>
+          <td class="num-col" style="white-space:nowrap;"><strong style="font-size:0.95rem;">$ ${formatArs(e.importe || 0)}</strong></td>
           <td style="text-align:center;">
             <div class="price-cell-stack" style="align-items:center;">
               ${estadoBadge}
@@ -83295,16 +83295,21 @@ function initApp() {
             </div>
           </td>
           <td style="text-align:center;">
-            <div style="display:flex; flex-wrap:wrap; gap:0.3rem; justify-content:center;">
+            <div style="display:grid; grid-template-columns:repeat(2, minmax(74px, 1fr)); gap:0.3rem; min-width:154px;">
               ${
-                e.estado === 'EMITIDO'
-                  ? `<button type="button" class="btn-primary btn-sm" style="width:auto;" data-fondos-echeq-debitar="${escapeHtml(e.id)}" title="Registrar el débito bancario del E-Cheq en la Cuenta Corriente del Banco">Debitar</button>`
+                e.estado !== 'ANULADO'
+                  ? `<button type="button" class="btn-secondary btn-sm" style="width:100%; justify-content:center;" data-fondos-echeq-edit="${escapeHtml(e.id)}" title="Editar importe, fecha o datos del E-Cheq">Editar</button>`
                   : ''
               }
-              <button type="button" class="btn-secondary btn-sm" data-fondos-echeq-print="${escapeHtml(e.id)}" title="Imprimir Comprobante / Orden de Pago E-Cheq A4">A4</button>
               ${
                 e.estado === 'EMITIDO'
-                  ? `<button type="button" class="btn-secondary btn-sm" style="color:var(--red-danger);" data-fondos-echeq-anular="${escapeHtml(e.id)}" title="Anular E-Cheq">✕</button>`
+                  ? `<button type="button" class="btn-primary btn-sm" style="width:100%; justify-content:center;" data-fondos-echeq-debitar="${escapeHtml(e.id)}" title="Registrar el débito bancario del E-Cheq en la Cuenta Corriente del Banco">Debitar</button>`
+                  : ''
+              }
+              <button type="button" class="btn-secondary btn-sm" style="width:100%; justify-content:center;" data-fondos-echeq-print="${escapeHtml(e.id)}" title="Imprimir Comprobante / Orden de Pago E-Cheq A4">A4</button>
+              ${
+                e.estado === 'EMITIDO'
+                  ? `<button type="button" class="btn-secondary btn-sm" style="width:100%; justify-content:center; color:var(--red-danger);" data-fondos-echeq-anular="${escapeHtml(e.id)}" title="Anular E-Cheq">Anular</button>`
                   : ''
               }
             </div>
@@ -83913,8 +83918,207 @@ function initApp() {
         exportFondosEcheqsCredicoopXls();
       });
 
+      function resetFondosEcheqForm() {
+        const todayIso = getTodayIsoLocal();
+        const editIdEl = document.getElementById('fondos-echeq-edit-id');
+        if (editIdEl) editIdEl.value = '';
+        const titleEl = document.getElementById('fondos-echeq-form-title');
+        if (titleEl) titleEl.textContent = 'Emisión y Registro de E-Cheq';
+        const cancelBtn = document.getElementById('btn-fondos-echeq-cancel-edit');
+        if (cancelBtn) cancelBtn.hidden = true;
+        const createOptsWrap = document.getElementById('fondos-echeq-create-options-wrap');
+        if (createOptsWrap) createOptsWrap.hidden = false;
+        const submitBtn = document.getElementById('btn-fondos-echeq-submit');
+        if (submitBtn) submitBtn.textContent = 'Emitir E-Cheq y Registrar';
+
+        const numEl = document.getElementById('fondos-echeq-numero');
+        if (numEl) numEl.value = getNextEcheqSuggestedNumber();
+        const modEl = document.getElementById('fondos-echeq-modalidad');
+        if (modEl) modEl.value = 'PAGO DIFERIDO (ECHEQ)';
+        const emiEl = document.getElementById('fondos-echeq-emision');
+        if (emiEl) emiEl.value = todayIso;
+        const vtoEl = document.getElementById('fondos-echeq-vencimiento');
+        if (vtoEl) vtoEl.value = todayIso;
+        const benEl = document.getElementById('fondos-echeq-beneficiario');
+        if (benEl) benEl.value = '';
+        const tipoDocEl = document.getElementById('fondos-echeq-tipo-doc');
+        if (tipoDocEl) tipoDocEl.value = 'CUIT';
+        const cuitEl = document.getElementById('fondos-echeq-cuit');
+        if (cuitEl) cuitEl.value = '';
+        const mailEl = document.getElementById('fondos-echeq-mail');
+        if (mailEl) mailEl.value = '';
+        const impEl = document.getElementById('fondos-echeq-importe');
+        if (impEl) impEl.value = '';
+        const cantEl = document.getElementById('fondos-echeq-cantidad');
+        if (cantEl) cantEl.value = '1';
+        const codEl = document.getElementById('fondos-echeq-concepto-codigo');
+        if (codEl) codEl.value = 'fac';
+        const concEl = document.getElementById('fondos-echeq-concepto');
+        if (concEl) concEl.value = '';
+        const carEl = document.getElementById('fondos-echeq-caracter');
+        if (carEl) carEl.value = '1';
+        const modoEl = document.getElementById('fondos-echeq-modo');
+        if (modoEl) modoEl.value = '1';
+      }
+
+      function loadFondosEcheqIntoFormForEdit(ech) {
+        if (!ech) return;
+        const editIdEl = document.getElementById('fondos-echeq-edit-id');
+        if (editIdEl) editIdEl.value = String(ech.id || '');
+        const titleEl = document.getElementById('fondos-echeq-form-title');
+        if (titleEl) titleEl.textContent = `Editando E-Cheq ${ech.numero || ''}`;
+        const cancelBtn = document.getElementById('btn-fondos-echeq-cancel-edit');
+        if (cancelBtn) cancelBtn.hidden = false;
+        const createOptsWrap = document.getElementById('fondos-echeq-create-options-wrap');
+        if (createOptsWrap) createOptsWrap.hidden = true;
+        const submitBtn = document.getElementById('btn-fondos-echeq-submit');
+        if (submitBtn) submitBtn.textContent = 'Guardar Cambios E-Cheq';
+
+        const ctaEl = document.getElementById('fondos-echeq-cuenta');
+        if (ctaEl && ech.cuentaId) ctaEl.value = String(ech.cuentaId);
+        const numEl = document.getElementById('fondos-echeq-numero');
+        if (numEl) numEl.value = String(ech.numero || '');
+        const modEl = document.getElementById('fondos-echeq-modalidad');
+        if (modEl && ech.modalidad) modEl.value = String(ech.modalidad);
+        const emiEl = document.getElementById('fondos-echeq-emision');
+        if (emiEl) emiEl.value = String(ech.fechaEmision || getTodayIsoLocal());
+        const vtoEl = document.getElementById('fondos-echeq-vencimiento');
+        if (vtoEl) vtoEl.value = String(ech.fechaVencimiento || ech.fechaEmision || getTodayIsoLocal());
+        const benEl = document.getElementById('fondos-echeq-beneficiario');
+        if (benEl) benEl.value = String(ech.beneficiario || '');
+        const tipoDocEl = document.getElementById('fondos-echeq-tipo-doc');
+        if (tipoDocEl) tipoDocEl.value = normalizeCredicoopTipoId(ech.tipoCuiCdi);
+        const cuitEl = document.getElementById('fondos-echeq-cuit');
+        if (cuitEl) cuitEl.value = formatCredicoopCuit(ech.cuit || '');
+        const mailEl = document.getElementById('fondos-echeq-mail');
+        if (mailEl) mailEl.value = normalizeCredicoopMails(ech.mail || '');
+        const impEl = document.getElementById('fondos-echeq-importe');
+        if (impEl) impEl.value = formatArs(roundMoney(ech.importe || 0));
+        const cantEl = document.getElementById('fondos-echeq-cantidad');
+        if (cantEl) cantEl.value = String(Math.max(1, parseInt(String(ech.cantCheques || '1'), 10) || 1));
+        const codEl = document.getElementById('fondos-echeq-concepto-codigo');
+        if (codEl) {
+          const rawCod = String(ech.conceptoCodigo || 'fac').trim().toLowerCase();
+          codEl.value = CREDICOOP_CONCEPTOS_VALIDOS.has(rawCod) ? rawCod : 'fac';
+        }
+        const concEl = document.getElementById('fondos-echeq-concepto');
+        if (concEl) concEl.value = String(ech.concepto || '');
+        const carEl = document.getElementById('fondos-echeq-caracter');
+        if (carEl) carEl.value = String(Number(ech.caracter) === 0 ? 0 : 1);
+        const modoEl = document.getElementById('fondos-echeq-modo');
+        if (modoEl) modoEl.value = '1';
+
+        const formEl = document.getElementById('fondos-echeq-form');
+        formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => {
+          impEl?.focus();
+          impEl?.select();
+        }, 180);
+      }
+
+      async function syncEditedEcheqWithProviderCtaCte(ech, prevSnap) {
+        try {
+          await loadClientesDatabase();
+          const prevTercero =
+            (prevSnap.ctacteClientId > 0
+              ? STATE.clientes.find((c) => Number(c.id) === Number(prevSnap.ctacteClientId))
+              : null) || findTerceroInPadron(prevSnap.beneficiario);
+          const newTercero = findTerceroInPadron(ech.beneficiario) || prevTercero;
+          if (!prevTercero && !newTercero) return { synced: false, found: false };
+
+          const lookupCid = Number(prevTercero?.id || newTercero?.id || 0);
+          if (!(lookupCid > 0)) return { synced: false, found: false };
+
+          let movId = Number(ech.ctacteMovId || prevSnap.ctacteMovId || 0);
+          if (!(movId > 0)) {
+            let movs = STATE.movimientosPorCliente[String(lookupCid)];
+            if (!Array.isArray(movs) || movs.length === 0) {
+              const gRes = await fetch(`api/clientes.php?action=get_client&id=${lookupCid}&t=${Date.now()}`, { cache: 'no-store' });
+              const gJson = await gRes.json().catch(() => null);
+              if (gRes.ok && gJson && gJson.ok && Array.isArray(gJson.movimientos)) {
+                movs = gJson.movimientos.map(normalizeMovimientoRecord);
+                STATE.movimientosPorCliente[String(lookupCid)] = movs;
+              }
+            }
+            const cleanPrevNum = String(prevSnap.numero || '').trim().toUpperCase();
+            const matched = (Array.isArray(movs) ? movs : []).find((m) => {
+              if (!m || m.anulado) return false;
+              const nVal = String(m.n || m.numero || '').trim().toUpperCase();
+              const tcnVal = String(m.tcn || m.tipoComp || '').toUpperCase();
+              return nVal === cleanPrevNum && (tcnVal.includes('E-CHEQ') || tcnVal.includes('ECHEQ') || String(m.tca || '').toUpperCase() === 'OP');
+            });
+            if (matched && Number(matched.id) > 0) {
+              movId = Number(matched.id);
+              ech.ctacteMovId = movId;
+            }
+          }
+
+          if (!(movId > 0)) return { synced: false, found: false };
+
+          const cta = FONDOS_STATE.cuentasBancarias.find((c) => c.id === ech.cuentaId);
+          const fEmiParts = String(ech.fechaEmision || getTodayIsoLocal()).split('-');
+          const fEmiAr = fEmiParts.length === 3 ? `${fEmiParts[2]}/${fEmiParts[1]}/${fEmiParts[0]}` : ech.fechaEmision;
+          const fVtoParts = String(ech.fechaVencimiento || ech.fechaEmision || '').split('-');
+          const fVtoAr = fVtoParts.length === 3 ? `${fVtoParts[2]}/${fVtoParts[1]}/${fVtoParts[0]}` : fEmiAr;
+          const targetCid = Number(newTercero?.id || lookupCid);
+
+          const res = await fetch('api/clientes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update_ctacte_movement',
+              movId,
+              idCliente: targetCid,
+              oldClientId: lookupCid,
+              movement: {
+                id: movId,
+                cId: targetCid,
+                imp: roundMoney(ech.importe || 0),
+                dh: 1,
+                n: String(ech.numero || '').trim(),
+                f: fEmiAr,
+                fi: ech.fechaEmision || getTodayIsoLocal(),
+                v: fVtoAr,
+                obs: `${cta?.banco || 'Banco'} · Vto: ${ech.fechaVencimiento} · ${ech.concepto || ''}`
+              }
+            })
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json || !json.ok) {
+            return { synced: false, found: true, error: json?.message || 'Error al actualizar Cuenta Corriente del proveedor.' };
+          }
+
+          ech.ctacteMovId = movId;
+          ech.ctacteClientId = targetCid;
+
+          const applyClientUpdate = (cliObj, movList) => {
+            if (!cliObj) return;
+            const cid = Number(cliObj.id);
+            const target = STATE.clientes.find((c) => Number(c.id) === cid);
+            if (target) Object.assign(target, normalizeClientRecord(cliObj, STATE.clientesCatalogs));
+            if (Array.isArray(movList)) {
+              STATE.movimientosPorCliente[String(cid)] = movList.map(normalizeMovimientoRecord);
+              ORDEN_PAGO_UI.provMovementsCache.set(cid, STATE.movimientosPorCliente[String(cid)]);
+            }
+          };
+          applyClientUpdate(json.client, json.movimientos);
+          if (json.oldClient) applyClientUpdate(json.oldClient, json.oldMovimientos);
+          if (typeof updateClientesKpis === 'function') updateClientesKpis();
+          if (typeof renderCuentasCorrientesSection === 'function') renderCuentasCorrientesSection();
+          if (typeof renderDetalleCtaCteView === 'function') renderDetalleCtaCteView();
+          return { synced: true, found: true };
+        } catch (err) {
+          return { synced: false, found: true, error: err?.message || 'Error de conexión al actualizar Cuenta Corriente.' };
+        }
+      }
+
+      document.getElementById('btn-fondos-echeq-cancel-edit')?.addEventListener('click', () => {
+        resetFondosEcheqForm();
+      });
+
       document.getElementById('fondos-echeq-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const editId = String(document.getElementById('fondos-echeq-edit-id')?.value || '').trim();
         const cuentaId = String(document.getElementById('fondos-echeq-cuenta')?.value || '');
         const numero = String(document.getElementById('fondos-echeq-numero')?.value || getNextEcheqSuggestedNumber()).trim().toUpperCase();
         const modalidad = String(document.getElementById('fondos-echeq-modalidad')?.value || 'PAGO DIFERIDO (ECHEQ)');
@@ -83939,6 +84143,74 @@ function initApp() {
             'Completá el Banco Emisor, N° de E-Cheq, Beneficiario/Proveedor e Importe mayor a $ 0,00.',
             { title: 'Datos Incompletos' }
           );
+          return;
+        }
+
+        if (editId) {
+          const ech = FONDOS_STATE.echeqs.find((x) => x && String(x.id) === editId);
+          if (!ech) {
+            resetFondosEcheqForm();
+            await showBrandAlertDialog('No se encontró el E-Cheq seleccionado para editar.', { title: 'Editar E-Cheq' });
+            return;
+          }
+
+          const prevSnap = {
+            numero: ech.numero,
+            beneficiario: ech.beneficiario,
+            cuentaId: ech.cuentaId,
+            importe: ech.importe,
+            ctacteMovId: Number(ech.ctacteMovId || 0),
+            ctacteClientId: Number(ech.ctacteClientId || 0)
+          };
+
+          ech.cuentaId = cuentaId;
+          ech.numero = numero;
+          ech.modalidad = modalidad;
+          ech.fechaEmision = fechaEmision;
+          ech.fechaVencimiento = fechaVencimiento;
+          ech.beneficiario = beneficiario;
+          ech.tipoCuiCdi = tipoCuiCdi;
+          ech.cuit = cuit;
+          ech.mail = mail;
+          ech.importe = importe;
+          ech.cantCheques = cantCheques;
+          ech.conceptoCodigo = conceptoCodigo;
+          ech.concepto = concepto || 'ORDEN DE PAGO CON E-CHEQ';
+          ech.caracter = caracter;
+          ech.modo = modo;
+          ech.updatedAt = new Date().toISOString();
+
+          if (ech.estado === 'DEBITADO') {
+            const bankMov = FONDOS_STATE.movimientosBancarios.find(
+              (m) => m && m.tipo === 'DÉBITO E-CHEQ' && (m.echeqId === ech.id || m.comprobante === prevSnap.numero)
+            );
+            if (bankMov) {
+              bankMov.cuentaId = cuentaId;
+              bankMov.comprobante = numero;
+              bankMov.tercero = beneficiario;
+              bankMov.haber = importe;
+              bankMov.concepto = `DÉBITO E-CHEQ ${numero} · ${beneficiario} (${ech.concepto})`;
+            }
+          }
+
+          const ctaSync = await syncEditedEcheqWithProviderCtaCte(ech, prevSnap);
+          saveFondosState(true);
+          resetFondosEcheqForm();
+          renderAllFondosPanels();
+
+          if (ctaSync.found && !ctaSync.synced) {
+            await showBrandAlertDialog(
+              `El E-Cheq ${ech.numero} se actualizó en Caja y Bancos, pero no se pudo actualizar la Cuenta Corriente del proveedor: ${ctaSync.error || 'error desconocido'}.`,
+              { title: 'Atención' }
+            );
+          } else {
+            await showBrandAlertDialog(
+              ctaSync.synced
+                ? `E-Cheq ${ech.numero} actualizado ($ ${formatArs(ech.importe)} · Vto. ${ech.fechaVencimiento.split('-').reverse().join('/')}) y sincronizado con la Cuenta Corriente del proveedor.`
+                : `E-Cheq ${ech.numero} actualizado correctamente ($ ${formatArs(ech.importe)} · Vto. ${ech.fechaVencimiento.split('-').reverse().join('/')}).`,
+              { title: 'E-Cheq Actualizado' }
+            );
+          }
           return;
         }
 
@@ -83970,6 +84242,7 @@ function initApp() {
         if (debitarAhora) {
           FONDOS_STATE.movimientosBancarios.unshift({
             id: `MOV-ECH-${Date.now()}`,
+            echeqId: echeqRec.id,
             cuentaId,
             fechaIso: fechaVencimiento || getTodayIsoLocal(),
             tipo: 'DÉBITO E-CHEQ',
@@ -83987,7 +84260,7 @@ function initApp() {
           const terceroObj = findTerceroInPadron(beneficiario);
           if (terceroObj) {
             const cta = FONDOS_STATE.cuentasBancarias.find((c) => c.id === cuentaId);
-            await imputarMovimientoEnCuentaCorrienteTercero({
+            const savedMov = await imputarMovimientoEnCuentaCorrienteTercero({
               terceroObj,
               fechaIso: fechaEmision,
               tipoComp: 'Orden de Pago E-Cheq',
@@ -83996,19 +84269,15 @@ function initApp() {
               importe,
               obs: `${cta?.banco || 'Banco'} · Vto: ${fechaVencimiento} · ${concepto}`
             });
+            if (savedMov && Number(savedMov.id) > 0) {
+              echeqRec.ctacteMovId = Number(savedMov.id);
+              echeqRec.ctacteClientId = Number(terceroObj.id);
+            }
           }
         }
 
         saveFondosState(true);
-        document.getElementById('fondos-echeq-numero').value = getNextEcheqSuggestedNumber();
-        document.getElementById('fondos-echeq-beneficiario').value = '';
-        document.getElementById('fondos-echeq-cuit').value = '';
-        const mailReset = document.getElementById('fondos-echeq-mail');
-        if (mailReset) mailReset.value = '';
-        document.getElementById('fondos-echeq-importe').value = '';
-        const cantReset = document.getElementById('fondos-echeq-cantidad');
-        if (cantReset) cantReset.value = '1';
-        document.getElementById('fondos-echeq-concepto').value = '';
+        resetFondosEcheqForm();
         renderAllFondosPanels();
       });
 
@@ -84023,6 +84292,15 @@ function initApp() {
       });
 
       document.getElementById('fondos-echeq-tbody')?.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-fondos-echeq-edit]');
+        if (editBtn) {
+          const eid = editBtn.getAttribute('data-fondos-echeq-edit');
+          const ech = FONDOS_STATE.echeqs.find((x) => x && x.id === eid);
+          if (ech && ech.estado !== 'ANULADO') {
+            loadFondosEcheqIntoFormForEdit(ech);
+          }
+          return;
+        }
         const debBtn = e.target.closest('[data-fondos-echeq-debitar]');
         if (debBtn) {
           const eid = debBtn.getAttribute('data-fondos-echeq-debitar');
@@ -84031,6 +84309,7 @@ function initApp() {
             ech.estado = 'DEBITADO';
             FONDOS_STATE.movimientosBancarios.unshift({
               id: `MOV-ECH-${Date.now()}`,
+              echeqId: ech.id,
               cuentaId: ech.cuentaId,
               fechaIso: getTodayIsoLocal(),
               tipo: 'DÉBITO E-CHEQ',
@@ -84061,6 +84340,9 @@ function initApp() {
           if (ech) {
             ech.estado = 'ANULADO';
             FONDOS_ECHEQ_SELECTED_IDS.delete(String(ech.id));
+            if (String(document.getElementById('fondos-echeq-edit-id')?.value || '') === String(ech.id)) {
+              resetFondosEcheqForm();
+            }
             saveFondosState(true);
             renderAllFondosPanels();
           }
@@ -86417,6 +86699,30 @@ function initApp() {
     showPpFeedback(`✅ Stock Mínimo actualizado en #${art.c} (${art.n}): ${smClean} u.`);
   }
 
+  function goToPpSupplierPagePreservingPosition(nextPage, tableScrollPos = 'top') {
+    const prevWinX = window.scrollX || window.pageXOffset || 0;
+    const prevWinY = window.scrollY || window.pageYOffset || 0;
+    const scrollWrap = document.getElementById('pp-supplier-products-tbody')?.closest('.pp-table-scroll');
+    const activeEl = document.activeElement;
+    if (
+      activeEl &&
+      typeof activeEl.closest === 'function' &&
+      activeEl.closest('#sec-pedidos-proveedores .pagination-controls') &&
+      typeof activeEl.blur === 'function'
+    ) {
+      activeEl.blur();
+    }
+    applyPpSupplierFilters(nextPage);
+    const applyScrollLock = () => {
+      if (scrollWrap) {
+        scrollWrap.scrollTop = tableScrollPos === 'bottom' ? scrollWrap.scrollHeight : 0;
+      }
+      window.scrollTo({ left: prevWinX, top: prevWinY, behavior: 'auto' });
+    };
+    applyScrollLock();
+    requestAnimationFrame(applyScrollLock);
+  }
+
   function renderPpSupplierTable() {
     const tbody = document.getElementById('pp-supplier-products-tbody');
     const statusEl = document.getElementById('pp-supplier-status');
@@ -86430,13 +86736,10 @@ function initApp() {
     if (!tbody) return;
 
     const goToPpSupplierPage = (nextPage) => {
-      applyPpSupplierFilters(nextPage);
-      const scrollWrap = tbody.closest('.pp-table-scroll');
-      if (scrollWrap) scrollWrap.scrollTop = 0;
+      goToPpSupplierPagePreservingPosition(nextPage);
     };
 
     const provId = Number(ppState.selectedProvId) || 0;
-    tbody.textContent = '';
 
     if (provId <= 0) {
       const emptyStatusText = 'Elegí un proveedor arriba para listar todos sus productos asignados.';
@@ -86454,7 +86757,7 @@ function initApp() {
       td.className = 'table-loading-cell';
       td.textContent = 'Seleccioná un proveedor arriba para visualizar sus productos y controlar el Stock Mínimo (o agregá productos libres abajo en el Paso 2).';
       tr.appendChild(td);
-      tbody.appendChild(tr);
+      tbody.replaceChildren(tr);
       return;
     }
 
@@ -86476,7 +86779,7 @@ function initApp() {
       td.className = 'table-loading-cell';
       td.textContent = 'No hay productos del proveedor que coincidan con el filtro seleccionado.';
       tr.appendChild(td);
-      tbody.appendChild(tr);
+      tbody.replaceChildren(tr);
       return;
     }
 
@@ -86626,18 +86929,16 @@ function initApp() {
             goToPpSupplierPage(ppState.currentPage + 1);
             const firstNext = tbody.querySelector('input.pp-inline-sm-input[data-pp-sm-idx="0"]');
             if (firstNext) {
-              firstNext.focus();
+              try { firstNext.focus({ preventScroll: true }); } catch (_e) { firstNext.focus(); }
               try { firstNext.select(); } catch (_e) {}
-              firstNext.scrollIntoView({ block: 'nearest' });
             }
           } else if (delta < 0 && ppState.currentPage > 1) {
-            goToPpSupplierPage(ppState.currentPage - 1);
+            goToPpSupplierPagePreservingPosition(ppState.currentPage - 1, 'bottom');
             const allSmInputs = tbody.querySelectorAll('input.pp-inline-sm-input');
             const lastPrev = allSmInputs.length > 0 ? allSmInputs[allSmInputs.length - 1] : null;
             if (lastPrev) {
-              lastPrev.focus();
+              try { lastPrev.focus({ preventScroll: true }); } catch (_e) { lastPrev.focus(); }
               try { lastPrev.select(); } catch (_e) {}
-              lastPrev.scrollIntoView({ block: 'nearest' });
             }
           }
         }
@@ -86662,7 +86963,7 @@ function initApp() {
       frag.appendChild(tr);
     });
 
-    tbody.appendChild(frag);
+    tbody.replaceChildren(frag);
   }
 
   function renderPpOrderTable() {
@@ -88369,9 +88670,7 @@ function initApp() {
       });
 
       const goToPpPageWithTopScroll = (nextPage) => {
-        applyPpSupplierFilters(nextPage);
-        const scrollWrap = document.getElementById('pp-supplier-products-tbody')?.closest('.pp-table-scroll');
-        if (scrollWrap) scrollWrap.scrollTop = 0;
+        goToPpSupplierPagePreservingPosition(nextPage);
       };
       document.getElementById('btn-pp-prev-page')?.addEventListener('click', () => {
         if (ppState.currentPage > 1) goToPpPageWithTopScroll(ppState.currentPage - 1);
