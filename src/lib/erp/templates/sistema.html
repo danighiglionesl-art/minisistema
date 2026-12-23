@@ -4514,8 +4514,12 @@
              ============================================================== -->
         <div id="fondos-panel-echeq" class="fondos-subpanel" hidden>
           <form id="fondos-echeq-form" class="filters-card" style="margin-bottom:1rem;" novalidate>
+            <input type="hidden" id="fondos-echeq-edit-id" value="">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.75rem; border-bottom:1px solid var(--border-subtle); padding-bottom:0.5rem;">
-              <h3 style="margin:0; font-size:1rem;">Emisión y Registro de E-Cheq</h3>
+              <h3 id="fondos-echeq-form-title" style="margin:0; font-size:1rem;">Emisión y Registro de E-Cheq</h3>
+              <button type="button" id="btn-fondos-echeq-cancel-edit" class="btn-secondary btn-sm" style="width:auto;" hidden>
+                Cancelar Edición
+              </button>
             </div>
 
             <div class="filters-grid" style="grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:0.7rem;">
@@ -4604,7 +4608,7 @@
             </div>
 
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px dashed var(--border-subtle);">
-              <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center;">
+              <div id="fondos-echeq-create-options-wrap" style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center;">
                 <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.84rem; font-weight:700; cursor:pointer; color:#1d4ed8;">
                   <input type="checkbox" id="fondos-echeq-imputar-prov" checked>
                   <span>Imputar Orden de Pago en Cuenta Corriente del Proveedor</span>
@@ -4614,7 +4618,7 @@
                   <span>Debitar hoy en Cuenta Corriente Bancaria</span>
                 </label>
               </div>
-              <button type="submit" class="btn-primary" style="width:auto; min-height:38px; padding:0.5rem 1.25rem;">
+              <button type="submit" id="btn-fondos-echeq-submit" class="btn-primary" style="width:auto; min-height:38px; padding:0.5rem 1.25rem;">
                 Emitir E-Cheq y Registrar
               </button>
             </div>
