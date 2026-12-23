@@ -1482,6 +1482,12 @@ const STATE = {
   editingRubroId: null,
   editingArticleId: null,
   currentEditImage: null,
+  modalOpenSessionId: 0,
+  catalogBaseRev: 0,
+  catalogMaxDeltaRev: 0,
+  catalogMaxPosId: 0,
+  __catalogDataGen: 1,
+  __masterSelectsGen: 1,
   activeCajaId: 'caja3',
   factItems: [],
   factActiveMultiplier: 1,
@@ -2394,7 +2400,27 @@ function escapeHtml(str) {
  * Encuentra los primeros N códigos libres alternados entre 00001 y 99999
  * que aún no están en uso en el padrón de artículos.
  */
+const BLANK_1PX_IMG_DATA_URI =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let modalPreviewLoadSeq = 0;
+const modalDecodedImageCache = new Set();
+
+function bumpCatalogArticlesVersion() {
+  STATE.__catalogDataGen = (STATE.__catalogDataGen || 0) + 1;
+  STATE.__cachedFreeCodesKey = '';
+  STATE.__barcodeIndexGen = -1;
+}
+
+function bumpMasterCatalogListsVersion() {
+  STATE.__masterSelectsGen = (STATE.__masterSelectsGen || 0) + 1;
+  bumpCatalogArticlesVersion();
+}
+
 function findNextUnusedCodes(count = 5, excludeArticleId = null) {
+  const cacheKey = `${STATE.__catalogDataGen || 0}:${STATE.articulos.length}:${count}:${excludeArticleId ?? 'none'}`;
+  if (STATE.__cachedFreeCodesKey === cacheKey && Array.isArray(STATE.__cachedFreeCodesVal)) {
+    return STATE.__cachedFreeCodesVal.slice();
+  }
   const used = new Set();
   for (const art of STATE.articulos) {
     if (excludeArticleId !== null && art.id === excludeArticleId) continue;
@@ -2409,6 +2435,10 @@ function findNextUnusedCodes(count = 5, excludeArticleId = null) {
       free.push(String(i).padStart(5, '0'));
       if (free.length >= count) break;
     }
+  }
+  if (excludeArticleId === null) {
+    STATE.__cachedFreeCodesKey = cacheKey;
+    STATE.__cachedFreeCodesVal = free.slice();
   }
   return free;
 }
@@ -3019,6 +3049,9 @@ async function loadCatalogDatabase(forceReload = false) {
 
     let data = null;
     let lastErrMsg = '';
+    let resolvedBaseRev = cachedCleanRev;
+    let resolvedMaxDeltaRev = Number(cachedEntry?.maxDeltaRev || 0);
+    let resolvedMaxPosId = Number(cachedEntry?.maxPosId || 0);
     for (let attempt = 0; attempt < 3 && (!data || !Array.isArray(data.articulos)); attempt++) {
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, 700 * attempt));
@@ -3033,8 +3066,15 @@ async function loadCatalogDatabase(forceReload = false) {
           cache: 'no-store',
           headers
         });
+        const baseRevHdr = Number(res.headers.get('x-erp-base-rev') || 0);
+        const maxDeltaHdr = Number(res.headers.get('x-erp-max-delta-rev') || 0);
+        const maxPosHdr = Number(res.headers.get('x-erp-max-pos-id') || 0);
         if (res.status === 304 && cachedFull) {
           data = cloneErpPlainJson(cachedFull);
+          if (baseRevHdr > 0) resolvedBaseRev = baseRevHdr;
+          else if (Number(cachedEntry?.baseRev) > 0) resolvedBaseRev = Number(cachedEntry.baseRev);
+          if (maxDeltaHdr > 0) resolvedMaxDeltaRev = maxDeltaHdr;
+          if (maxPosHdr > 0) resolvedMaxPosId = maxPosHdr;
           break;
         }
         const parsed = await res.json().catch(() => null);
@@ -3045,26 +3085,42 @@ async function loadCatalogDatabase(forceReload = false) {
             parsed.pendingStockEvents
           );
           const nextEtag = res.headers.get('etag') || parsed.etag || '';
-          erpIdbSetSnapshot('catalog_db_all', {
-            etag: nextEtag,
-            fullDoc: rebuilt,
-            cleanRev: cachedCleanRev,
-            cleanDoc: cachedCleanBase
-          });
-          data = cloneErpPlainJson(rebuilt);
+          resolvedBaseRev = Number(parsed.baseRev || baseRevHdr || cachedCleanRev || 0);
+          resolvedMaxDeltaRev = Number(parsed.maxDeltaRev ?? maxDeltaHdr ?? 0);
+          resolvedMaxPosId = Number(parsed.maxStockEvId ?? maxPosHdr ?? 0);
+          data = rebuilt;
+          setTimeout(() => {
+            erpIdbSetSnapshot('catalog_db_all', {
+              etag: nextEtag,
+              fullDoc: cloneErpPlainJson(rebuilt),
+              baseRev: resolvedBaseRev,
+              maxDeltaRev: resolvedMaxDeltaRev,
+              maxPosId: resolvedMaxPosId,
+              cleanRev: cachedCleanRev,
+              cleanDoc: cachedCleanBase
+            });
+          }, 160);
           break;
         }
         if (res.ok && parsed && Array.isArray(parsed.articulos)) {
           const respEtag = res.headers.get('etag') || '';
           const cleanRevHdr = Number(res.headers.get('x-erp-clean-rev') || 0);
-          const snapshotToSave = cloneErpPlainJson(parsed);
-          erpIdbSetSnapshot('catalog_db_all', {
-            etag: respEtag,
-            fullDoc: snapshotToSave,
-            cleanRev: cleanRevHdr > 0 ? cleanRevHdr : cachedCleanRev,
-            cleanDoc: cleanRevHdr > 0 ? snapshotToSave : cachedCleanBase
-          });
+          resolvedBaseRev = baseRevHdr > 0 ? baseRevHdr : (cleanRevHdr > 0 ? cleanRevHdr : cachedCleanRev);
+          resolvedMaxDeltaRev = maxDeltaHdr;
+          resolvedMaxPosId = maxPosHdr;
           data = parsed;
+          setTimeout(() => {
+            const snapshotToSave = cloneErpPlainJson(parsed);
+            erpIdbSetSnapshot('catalog_db_all', {
+              etag: respEtag,
+              fullDoc: snapshotToSave,
+              baseRev: resolvedBaseRev,
+              maxDeltaRev: resolvedMaxDeltaRev,
+              maxPosId: resolvedMaxPosId,
+              cleanRev: cleanRevHdr > 0 ? cleanRevHdr : cachedCleanRev,
+              cleanDoc: cleanRevHdr > 0 ? snapshotToSave : cachedCleanBase
+            });
+          }, 160);
         } else if (parsed && (parsed.message || parsed.error)) {
           lastErrMsg = String(parsed.message || parsed.error);
         } else if (!res.ok) {
@@ -3184,16 +3240,28 @@ async function loadCatalogDatabase(forceReload = false) {
   normalizePriceConfigsAndReconcileArticlesInMemory();
 
   STATE.loaded = true;
+  STATE.catalogBaseRev = Number(resolvedBaseRev || 0);
+  STATE.catalogMaxDeltaRev = Number(resolvedMaxDeltaRev || 0);
+  STATE.catalogMaxPosId = Number(resolvedMaxPosId || 0);
   STATE.estDatasetCache = null;
+  bumpMasterCatalogListsVersion();
 
   populateMasterSelects();
   updateKpis();
-  applyCatalogFilters(forceReload ? (STATE.currentPage || 1) : 1);
-  renderPriceConfigsSection();
-  resetAbmMarcaForm();
-  resetAbmRubroForm();
-  applyAbmMarcasFilters(1);
-  renderAbmRubrosSection();
+  if (!forceReload || !document.getElementById('sec-articulos')?.hidden) {
+    applyCatalogFilters(forceReload ? (STATE.currentPage || 1) : 1);
+  }
+  if (!forceReload || !document.getElementById('sec-config-precios')?.hidden) {
+    renderPriceConfigsSection();
+  }
+  if (!forceReload || !document.getElementById('sec-abm-marcas')?.hidden) {
+    resetAbmMarcaForm();
+    applyAbmMarcasFilters(forceReload ? (STATE.abmMarcasPage || 1) : 1);
+  }
+  if (!forceReload || !document.getElementById('sec-abm-rubros')?.hidden) {
+    resetAbmRubroForm();
+    renderAbmRubrosSection();
+  }
   if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
     window.refreshPedidosProveedoresAfterArticleSave();
   }
@@ -3205,6 +3273,239 @@ async function loadCatalogDatabase(forceReload = false) {
     return await catalogLoadInFlightPromise;
   } finally {
     catalogLoadInFlightPromise = null;
+  }
+}
+
+let catalogIncrementalSyncInFlight = null;
+async function syncCatalogIncrementalFromServer() {
+  if (!STATE.loaded || !(Number(STATE.catalogBaseRev) > 0)) {
+    return loadCatalogDatabase(true);
+  }
+  if (catalogLoadInFlightPromise) {
+    return catalogLoadInFlightPromise;
+  }
+  if (catalogIncrementalSyncInFlight) {
+    return catalogIncrementalSyncInFlight;
+  }
+
+  catalogIncrementalSyncInFlight = (async () => {
+    const qs = new URLSearchParams({
+      action: 'changes',
+      base_rev: String(STATE.catalogBaseRev),
+      since_delta_rev: String(STATE.catalogMaxDeltaRev || 0),
+      since_pos_id: String(STATE.catalogMaxPosId || 0),
+      _t: String(Date.now())
+    });
+    const res = await origFetch(`api/catalog.php?${qs.toString()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const parsed = await res.json().catch(() => null);
+    if (!parsed || parsed.ok !== true) {
+      throw new Error('Respuesta incremental inválida');
+    }
+    if (parsed.needFullReload || !parsed.incremental) {
+      return loadCatalogDatabase(true);
+    }
+
+    const deltas = Array.isArray(parsed.catalogDeltas) ? parsed.catalogDeltas : [];
+    const stockEvents = Array.isArray(parsed.pendingStockEvents) ? parsed.pendingStockEvents : [];
+    const nextMaxDelta = Number(parsed.maxDeltaRev ?? STATE.catalogMaxDeltaRev ?? 0);
+    const nextMaxPos = Number(parsed.maxStockEvId ?? STATE.catalogMaxPosId ?? 0);
+
+    if (deltas.length === 0 && stockEvents.length === 0) {
+      STATE.catalogMaxDeltaRev = Math.max(STATE.catalogMaxDeltaRev || 0, nextMaxDelta);
+      STATE.catalogMaxPosId = Math.max(STATE.catalogMaxPosId || 0, nextMaxPos);
+      return;
+    }
+
+    const delIds = new Set();
+    const upMap = new Map();
+    let masterListsTouched = false;
+    let priceConfigsTouched = false;
+
+    for (let i = 0; i < deltas.length; i++) {
+      const d = deltas[i];
+      if (!d) continue;
+      const aid = Number(d.art_id || 0);
+      if (!Number.isFinite(aid) || aid === 0) continue;
+      if (aid === -1) {
+        if (!d.deleted && d.article && typeof d.article === 'object') {
+          const meta = d.article;
+          if (Array.isArray(meta.rubros)) {
+            STATE.rubros = meta.rubros;
+            masterListsTouched = true;
+          }
+          if (Array.isArray(meta.marcas)) {
+            STATE.marcas = meta.marcas;
+            masterListsTouched = true;
+          }
+          if (Array.isArray(meta.configuracionesPrecios)) {
+            STATE.configuracionesPrecios = meta.configuracionesPrecios;
+            masterListsTouched = true;
+            priceConfigsTouched = true;
+          }
+          if (Array.isArray(meta.gruposPrecios)) {
+            STATE.gruposPrecios = meta.gruposPrecios;
+            if (typeof rebuildPriceGroupsMap === 'function') rebuildPriceGroupsMap();
+            masterListsTouched = true;
+          }
+          if (meta.carritoWebStockMode) {
+            STATE.carritoWebStockMode =
+              meta.carritoWebStockMode === 'todos_sin_stock' ? 'todos_sin_stock' : 'solo_con_stock';
+          }
+          if (meta.fidelizacionCatalogConfig && typeof meta.fidelizacionCatalogConfig === 'object') {
+            if (Number(meta.fidelizacionCatalogConfig.factorCanje) > 0) {
+              STATE.fidelizacionConfig.factorCanje = Number(meta.fidelizacionCatalogConfig.factorCanje);
+            }
+            if (meta.fidelizacionCatalogConfig.mostrarEnCatalogo) {
+              STATE.fidelizacionConfig.mostrarEnCatalogo =
+                meta.fidelizacionCatalogConfig.mostrarEnCatalogo === 'todos' ? 'todos' : 'solo_stock';
+            }
+          }
+          const isGondolaRecentlyMutated =
+            (window.__gondolaSyncInFlight || 0) > 0 ||
+            Date.now() - (window.__gondolaLastLocalMutTs || 0) < 8000;
+          if (!isGondolaRecentlyMutated && meta.gondolaQueue !== undefined && meta.gondolaQueue !== null) {
+            STATE.gondolaQueue = normalizeGondolaQueueMap(meta.gondolaQueue);
+            saveLocalGondolaQueue();
+            updateGondolaMenuBadges();
+          }
+        }
+        continue;
+      }
+      if (aid === -2) {
+        if (!d.deleted && d.article && typeof d.article === 'object') {
+          const patchFp = Object.assign({}, d.article);
+          delete patchFp.id;
+          STATE.fpSupplierConfigs = Object.assign({}, STATE.fpSupplierConfigs || {}, patchFp);
+        }
+        continue;
+      }
+      if (aid < 0) continue;
+      if (d.deleted) {
+        delIds.add(aid);
+        upMap.delete(aid);
+      } else if (d.article && typeof d.article === 'object') {
+        delIds.delete(aid);
+        const prev = upMap.get(aid);
+        upMap.set(aid, prev ? Object.assign({}, prev, d.article) : Object.assign({}, d.article));
+      }
+    }
+
+    const factorCanje = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
+    const normalizeMergedArt = (a) => {
+      if (a.cw === undefined || a.cw === null) a.cw = 1;
+      else a.cw = a.cw === 0 || a.cw === false || a.cw === '0' ? 0 : 1;
+      a.bl = Number(a.bl) === 1 ? 1 : 0;
+      a.si = round2(Number(a.si) || 0);
+      a.sf = round2(Number(a.sf) || 0);
+      a.sc = round2(a.sf - a.si);
+      a.cfid = Number(a.cfid) === 1 ? 1 : 0;
+      a.pfidManual = Number(a.pfidManual) === 1 ? 1 : 0;
+      const autoPts = Math.max(1, Math.round((Number(a.p1f) || 0) * factorCanje));
+      a.pfid = a.pfidManual === 1 && Number(a.pfid) > 0 ? Math.max(1, Math.round(Number(a.pfid))) : autoPts;
+      a.env = doesArticleUseEnvaseRetornable(a) ? 1 : 0;
+      a.idEnvase = a.env === 1 ? (Number(a.idEnvase) || OLIVER_ENVASE_RETORNABLE_ID) : 0;
+      return a;
+    };
+
+    let singleTouchedArt = null;
+    let touchedArtsCount = 0;
+
+    if (delIds.size > 0) {
+      STATE.articulos = STATE.articulos.filter((a) => !delIds.has(Number(a?.id || 0)));
+      touchedArtsCount += delIds.size;
+    }
+
+    if (upMap.size > 0 || stockEvents.length > 0) {
+      const idxById = new Map();
+      for (let i = 0; i < STATE.articulos.length; i++) {
+        const aid = Number(STATE.articulos[i]?.id || 0);
+        if (aid > 0) idxById.set(aid, i);
+      }
+
+      for (const [aid, patch] of upMap.entries()) {
+        const idx = idxById.get(aid);
+        if (idx !== undefined) {
+          const merged = normalizeMergedArt(Object.assign({}, STATE.articulos[idx], patch));
+          STATE.articulos[idx] = merged;
+          singleTouchedArt = merged;
+          touchedArtsCount++;
+        } else if (patch.n !== undefined || patch.c !== undefined) {
+          const created = normalizeMergedArt(Object.assign({}, patch));
+          STATE.articulos.unshift(created);
+          singleTouchedArt = created;
+          touchedArtsCount++;
+        }
+      }
+
+      if (stockEvents.length > 0) {
+        const sfOverrideAtMs = new Map();
+        for (let i = 0; i < deltas.length; i++) {
+          const cd = deltas[i];
+          if (cd && !cd.deleted && cd.article && cd.article.sf !== undefined) {
+            const ts = Date.parse(cd.updated_at || '');
+            const aid = Number(cd.art_id || 0);
+            if (aid > 0 && Number.isFinite(ts)) {
+              sfOverrideAtMs.set(aid, Math.max(sfOverrideAtMs.get(aid) || 0, ts));
+            }
+          }
+        }
+        for (let i = 0; i < stockEvents.length; i++) {
+          const ev = stockEvents[i];
+          const evTs = Date.parse(ev?.created_at || '');
+          const sds = Array.isArray(ev?.stock_deltas) ? ev.stock_deltas : [];
+          for (let j = 0; j < sds.length; j++) {
+            const aid = Number(sds[j]?.artId || 0);
+            const delta = Number(sds[j]?.delta || 0);
+            if (aid > 0 && delta) {
+              const ovTs = sfOverrideAtMs.get(aid) || 0;
+              if (ovTs > 0 && Number.isFinite(evTs) && evTs <= ovTs) continue;
+              const idx = idxById.get(aid);
+              if (idx !== undefined && STATE.articulos[idx]) {
+                const artRef = STATE.articulos[idx];
+                artRef.sf =
+                  Number(artRef.fr) === 1
+                    ? Math.round((Number(artRef.sf || 0) + delta) * 1000) / 1000
+                    : Math.round(Number(artRef.sf || 0) + delta);
+                artRef.sc = round2(artRef.sf - (Number(artRef.si) || 0));
+                singleTouchedArt = artRef;
+                touchedArtsCount++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    STATE.catalogMaxDeltaRev = Math.max(STATE.catalogMaxDeltaRev || 0, nextMaxDelta);
+    STATE.catalogMaxPosId = Math.max(STATE.catalogMaxPosId || 0, nextMaxPos);
+    STATE.estDatasetCache = null;
+
+    if (masterListsTouched) {
+      rebuildRubrosAndMarcasMaps();
+      if (priceConfigsTouched) {
+        normalizePriceConfigsAndReconcileArticlesInMemory();
+      }
+      bumpMasterCatalogListsVersion();
+      populateMasterSelects();
+      if (!document.getElementById('sec-config-precios')?.hidden) renderPriceConfigsSection();
+      if (!document.getElementById('sec-abm-marcas')?.hidden) applyAbmMarcasFilters(STATE.abmMarcasPage || 1);
+      if (!document.getElementById('sec-abm-rubros')?.hidden) renderAbmRubrosSection();
+    } else {
+      bumpCatalogArticlesVersion();
+    }
+
+    if (typeof window.onCatalogUpdatedForAllActiveViews === 'function') {
+      window.onCatalogUpdatedForAllActiveViews(touchedArtsCount === 1 ? singleTouchedArt : null);
+    }
+  })();
+
+  try {
+    return await catalogIncrementalSyncInFlight;
+  } finally {
+    catalogIncrementalSyncInFlight = null;
   }
 }
 
@@ -3593,12 +3894,18 @@ function syncCatalogCascadingFilters() {
   const selCfg = document.getElementById('filter-config');
   const selEstado = document.getElementById('filter-estado');
   if (!selRubro || !selProv || !selMarca || !selCfg || !selEstado) return;
+  if (selRubro.closest('[hidden]') && selRubro.options.length > 1) return;
 
   const rawQ = String(document.getElementById('filter-q')?.value || '').trim();
   const q = rawQ.toLowerCase();
+  const articulos = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+  const cascadeMemoSig = `${STATE.__catalogDataGen || 0}:${articulos.length}:${STATE.rubros.length}:${STATE.proveedores.length}:${STATE.marcas.length}:${STATE.configuracionesPrecios.length}:${q}:${selRubro.value}:${selProv.value}:${selMarca.value}:${selCfg.value}:${selEstado.value}`;
+  if (STATE.__lastCascadeFiltersSig === cascadeMemoSig && selRubro.options.length > 0) {
+    return;
+  }
+
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const scaleQueryInfo = tokens.length === 1 ? parseScaleBarcode(tokens[0]) : null;
-  const articulos = Array.isArray(STATE.articulos) ? STATE.articulos : [];
 
   const runPass = (allowAutoReset) => {
     const rubroId = Number(selRubro.value) || 0;
@@ -3815,6 +4122,7 @@ function syncCatalogCascadingFilters() {
     selEstado.value = Array.from(selEstado.options).some((o) => o.value === prevEst)
       ? prevEst
       : (estadoCounts.activos > 0 ? 'activos' : 'todos');
+    STATE.__lastCascadeFiltersSig = `${STATE.__catalogDataGen || 0}:${articulos.length}:${STATE.rubros.length}:${STATE.proveedores.length}:${STATE.marcas.length}:${STATE.configuracionesPrecios.length}:${q}:${selRubro.value}:${selProv.value}:${selMarca.value}:${selCfg.value}:${selEstado.value}`;
   };
 
   runPass(true);
@@ -3841,59 +4149,118 @@ function syncPgProviderFilterByRubro() {
   });
 }
 
-function populateMasterSelects() {
-  syncCatalogCascadingFilters();
+function populateArticleModalSelects(targetArt = null) {
+  const targetRubroVal = targetArt ? String(targetArt.r || 0) : '0';
+  const targetMarcaVal = targetArt ? String(targetArt.mk || 0) : '0';
+  const rubroNeedsBaja =
+    targetRubroVal !== '0' &&
+    Boolean(STATE.rubros.find((r) => String(r.id) === targetRubroVal && Number(r.bl) === 1));
+  const marcaNeedsBaja =
+    targetMarcaVal !== '0' &&
+    Boolean(STATE.marcas.find((m) => String(m.id) === targetMarcaVal && Number(m.bl) === 1));
 
-  // Modal Form Selects
+  const baseSig = `${STATE.__masterSelectsGen || 0}:${STATE.rubros.length}:${STATE.marcas.length}:${STATE.alicuotasIva.length}:${STATE.configuracionesPrecios.length}:${STATE.gruposPrecios?.length || 0}`;
+
   const artRubro = document.getElementById('art-rubro');
-  const prevArtRubro = artRubro ? artRubro.value : '0';
-  artRubro.textContent = '';
-  const optSinRubro = document.createElement('option');
-  optSinRubro.value = '0';
-  optSinRubro.textContent = '— Seleccionar Rubro —';
-  artRubro.appendChild(optSinRubro);
-  STATE.rubros.forEach((r) => {
-    if (Number(r.bl) === 1 && String(r.id) !== prevArtRubro) return;
-    const opt = document.createElement('option');
-    opt.value = String(r.id);
-    opt.textContent = Number(r.bl) === 1 ? `${r.nombre} (BAJA)` : r.nombre;
-    artRubro.appendChild(opt);
-  });
-  if (prevArtRubro) artRubro.value = prevArtRubro;
+  if (artRubro) {
+    const rubroSig = `${baseSig}:rb:${rubroNeedsBaja ? targetRubroVal : 'clean'}`;
+    if (artRubro.dataset.memoSig !== rubroSig || artRubro.options.length === 0) {
+      const prevArtRubro = targetArt ? targetRubroVal : (artRubro.value || '0');
+      const frag = document.createDocumentFragment();
+      const optSinRubro = document.createElement('option');
+      optSinRubro.value = '0';
+      optSinRubro.textContent = '— Seleccionar Rubro —';
+      frag.appendChild(optSinRubro);
+      for (let i = 0; i < STATE.rubros.length; i++) {
+        const r = STATE.rubros[i];
+        if (Number(r.bl) === 1 && String(r.id) !== prevArtRubro) continue;
+        const opt = document.createElement('option');
+        opt.value = String(r.id);
+        opt.textContent = Number(r.bl) === 1 ? `${r.nombre} (BAJA)` : r.nombre;
+        frag.appendChild(opt);
+      }
+      artRubro.textContent = '';
+      artRubro.appendChild(frag);
+      artRubro.dataset.memoSig = rubroSig;
+      if (prevArtRubro) artRubro.value = prevArtRubro;
+    }
+  }
 
   const artMarca = document.getElementById('art-marca');
   if (artMarca) {
-    const prevArtMarca = artMarca.value || '0';
-    artMarca.textContent = '';
-    const optSinMarca = document.createElement('option');
-    optSinMarca.value = '0';
-    optSinMarca.textContent = '— Seleccionar Marca —';
-    artMarca.appendChild(optSinMarca);
-    STATE.marcas.forEach((m) => {
-      if (Number(m.bl) === 1 && String(m.id) !== prevArtMarca) return;
-      const opt = document.createElement('option');
-      opt.value = String(m.id);
-      opt.textContent = Number(m.bl) === 1 ? `${m.nombre} (BAJA)` : m.nombre;
-      artMarca.appendChild(opt);
-    });
-    if (prevArtMarca) artMarca.value = prevArtMarca;
+    const marcaSig = `${baseSig}:mk:${marcaNeedsBaja ? targetMarcaVal : 'clean'}`;
+    if (artMarca.dataset.memoSig !== marcaSig || artMarca.options.length === 0) {
+      const prevArtMarca = targetArt ? targetMarcaVal : (artMarca.value || '0');
+      const frag = document.createDocumentFragment();
+      const optSinMarca = document.createElement('option');
+      optSinMarca.value = '0';
+      optSinMarca.textContent = '— Seleccionar Marca —';
+      frag.appendChild(optSinMarca);
+      for (let i = 0; i < STATE.marcas.length; i++) {
+        const m = STATE.marcas[i];
+        if (Number(m.bl) === 1 && String(m.id) !== prevArtMarca) continue;
+        const opt = document.createElement('option');
+        opt.value = String(m.id);
+        opt.textContent = Number(m.bl) === 1 ? `${m.nombre} (BAJA)` : m.nombre;
+        frag.appendChild(opt);
+      }
+      artMarca.textContent = '';
+      artMarca.appendChild(frag);
+      artMarca.dataset.memoSig = marcaSig;
+      if (prevArtMarca) artMarca.value = prevArtMarca;
+    }
   }
 
   const artAlicuota = document.getElementById('art-alicuota');
-  const prevArtAlic = artAlicuota ? artAlicuota.value : '';
-  artAlicuota.textContent = '';
-  STATE.alicuotasIva.forEach((a) => {
-    const opt = document.createElement('option');
-    opt.value = String(a.id);
-    opt.dataset.porcentaje = String(a.porcentaje);
-    opt.textContent = `${a.descripcion} (${a.porcentaje}%)`;
-    artAlicuota.appendChild(opt);
-  });
-  if (prevArtAlic && Array.from(artAlicuota.options).some((o) => o.value === prevArtAlic)) {
-    artAlicuota.value = prevArtAlic;
-  } else if (STATE.alicuotasMap.has(5)) {
-    artAlicuota.value = '5';
+  if (artAlicuota && (artAlicuota.dataset.memoSig !== baseSig || artAlicuota.options.length === 0)) {
+    const prevArtAlic = artAlicuota.value || '';
+    artAlicuota.textContent = '';
+    STATE.alicuotasIva.forEach((a) => {
+      const opt = document.createElement('option');
+      opt.value = String(a.id);
+      opt.dataset.porcentaje = String(a.porcentaje);
+      opt.textContent = `${a.descripcion} (${a.porcentaje}%)`;
+      artAlicuota.appendChild(opt);
+    });
+    artAlicuota.dataset.memoSig = baseSig;
+    if (prevArtAlic && Array.from(artAlicuota.options).some((o) => o.value === prevArtAlic)) {
+      artAlicuota.value = prevArtAlic;
+    } else if (STATE.alicuotasMap.has(5)) {
+      artAlicuota.value = '5';
+    }
   }
+
+  const artConfigPrecio = document.getElementById('art-config-precio');
+  if (artConfigPrecio && (artConfigPrecio.dataset.memoSig !== baseSig || artConfigPrecio.options.length === 0)) {
+    const prevArtCfg = artConfigPrecio.value || '';
+    artConfigPrecio.textContent = '';
+    const optNoConfig = document.createElement('option');
+    optNoConfig.value = '0';
+    optNoConfig.textContent = '— Sin configuración fija (Margen e IVA manual) —';
+    artConfigPrecio.appendChild(optNoConfig);
+    STATE.configuracionesPrecios.forEach((c) => {
+      const alic = resolveAlicuotaForConfig(c);
+      const sugTag = isPriceConfigSuggestedMode(c) ? ' | 🔄 Precio Sugerido' : '';
+      const opt = document.createElement('option');
+      opt.value = String(c.id);
+      opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%${sugTag}`;
+      artConfigPrecio.appendChild(opt);
+    });
+    artConfigPrecio.dataset.memoSig = baseSig;
+    if (prevArtCfg && Array.from(artConfigPrecio.options).some((o) => o.value === prevArtCfg)) {
+      artConfigPrecio.value = prevArtCfg;
+    }
+  }
+
+  if (typeof populatePriceGroupDropdown === 'function') {
+    populatePriceGroupDropdown();
+  }
+}
+
+function populateMasterSelects() {
+  STATE.__masterSelectsGen = (STATE.__masterSelectsGen || 0) + 1;
+  syncCatalogCascadingFilters();
+  populateArticleModalSelects(null);
 
   const newCfgAlicuota = document.getElementById('new-cfg-alicuota');
   if (newCfgAlicuota) {
@@ -3911,28 +4278,6 @@ function populateMasterSelects() {
     } else if (STATE.alicuotasMap.has(5)) {
       newCfgAlicuota.value = '5';
     }
-  }
-
-  const artConfigPrecio = document.getElementById('art-config-precio');
-  const prevArtCfg = artConfigPrecio ? artConfigPrecio.value : '';
-  artConfigPrecio.textContent = '';
-  const optNoConfig = document.createElement('option');
-  optNoConfig.value = '0';
-  optNoConfig.textContent = '— Sin configuración fija (Margen e IVA manual) —';
-  artConfigPrecio.appendChild(optNoConfig);
-  STATE.configuracionesPrecios.forEach((c) => {
-    const alic = resolveAlicuotaForConfig(c);
-    const sugTag = isPriceConfigSuggestedMode(c) ? ' | 🔄 Precio Sugerido' : '';
-    const opt = document.createElement('option');
-    opt.value = String(c.id);
-    opt.textContent = `${c.nombre} — IVA: ${alic.descripcion} | Minorista: ${c.margenMinorista}% | Mayorista: ${c.margenMayorista}%${sugTag}`;
-    artConfigPrecio.appendChild(opt);
-  });
-  if (prevArtCfg && Array.from(artConfigPrecio.options).some((o) => o.value === prevArtCfg)) {
-    artConfigPrecio.value = prevArtCfg;
-  }
-  if (typeof populatePriceGroupDropdown === 'function') {
-    populatePriceGroupDropdown();
   }
 
   if (document.getElementById('article-dialog')?.open) {
@@ -4936,6 +5281,10 @@ function renderCatalogTable() {
     img.src = resolvedImg.url;
     img.alt = art.n;
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onload = () => {
+      modalDecodedImageCache.add(resolvedImg.url);
+    };
     img.onerror = () => {
       img.onerror = null;
       img.src = getBrandFallbackProductImg();
@@ -5147,20 +5496,42 @@ function createSupplierRowElement(provId = 0, codFabricante = '') {
   return row;
 }
 
+function getOrBuildBarcodeLookupMap() {
+  const list = Array.isArray(STATE.articulos) ? STATE.articulos : [];
+  const gen = `${STATE.__catalogDataGen || 0}:${list.length}`;
+  if (STATE.__barcodeIndexGen === gen && STATE.__barcodeIndexMap instanceof Map) {
+    return STATE.__barcodeIndexMap;
+  }
+  const map = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    if (!a || !Array.isArray(a.bc)) continue;
+    for (let j = 0; j < a.bc.length; j++) {
+      const bc = String(a.bc[j]?.c || '').trim().toUpperCase();
+      if (!bc) continue;
+      const arr = map.get(bc);
+      if (arr) arr.push(a);
+      else map.set(bc, [a]);
+    }
+  }
+  STATE.__barcodeIndexMap = map;
+  STATE.__barcodeIndexGen = gen;
+  return map;
+}
+
 function findArticleWithDuplicateBarcode(barcodeStr, excludeArticleId = null) {
   const cleanBc = String(barcodeStr || '').trim().toUpperCase();
   if (!cleanBc) return null;
-  const list = Array.isArray(STATE.articulos) ? STATE.articulos : [];
-  return (
-    list.find((a) => {
-      if (!a) return false;
-      if (excludeArticleId !== null && excludeArticleId !== undefined && Number(a.id) === Number(excludeArticleId)) {
-        return false;
-      }
-      if (!Array.isArray(a.bc)) return false;
-      return a.bc.some((b) => String(b?.c || '').trim().toUpperCase() === cleanBc);
-    }) || null
-  );
+  const matches = getOrBuildBarcodeLookupMap().get(cleanBc);
+  if (!matches || matches.length === 0) return null;
+  const exclNum =
+    excludeArticleId !== null && excludeArticleId !== undefined ? Number(excludeArticleId) : null;
+  for (let i = 0; i < matches.length; i++) {
+    const a = matches[i];
+    if (exclNum !== null && Number(a.id) === exclNum) continue;
+    return a;
+  }
+  return null;
 }
 
 function createBarcodeRowElement(codigo = '', cantidad = 1) {
@@ -5306,9 +5677,34 @@ function getDefaultNewArticlePriceConfig() {
   return cfgs[0] || null;
 }
 
+function resetModalImagePreviewImmediately() {
+  modalPreviewLoadSeq += 1;
+  const previewImg = document.getElementById('art-preview-img');
+  const badge = document.getElementById('art-img-source-badge');
+  if (previewImg) {
+    previewImg.onload = null;
+    previewImg.onerror = null;
+    previewImg.src = BLANK_1PX_IMG_DATA_URI;
+    previewImg.style.opacity = '0';
+  }
+  if (badge) {
+    badge.textContent = '';
+  }
+}
+
 function openArticleModal(art = null, options = {}) {
+  STATE.modalOpenSessionId = (STATE.modalOpenSessionId || 0) + 1;
+  resetModalImagePreviewImmediately();
+
   const isDuplicate = Boolean(options.isDuplicate && art);
   const dialog = document.getElementById('article-dialog');
+  if (dialog && !dialog.dataset.closeImgCleanupBound) {
+    dialog.dataset.closeImgCleanupBound = '1';
+    dialog.addEventListener('close', () => {
+      STATE.modalOpenSessionId = (STATE.modalOpenSessionId || 0) + 1;
+      resetModalImagePreviewImmediately();
+    });
+  }
   const alertEl = document.getElementById('article-form-alert');
   const dupBanner = document.getElementById('duplicate-source-banner');
   const dupText = document.getElementById('duplicate-source-text');
@@ -5319,7 +5715,7 @@ function openArticleModal(art = null, options = {}) {
     loadClientesDatabase();
   }
 
-  populateMasterSelects();
+  populateArticleModalSelects(art);
 
   alertEl.hidden = true;
   document.getElementById('smart-candidates-panel').hidden = true;
@@ -5704,23 +6100,76 @@ function renderDuplicateSearchResults(rawQuery = '') {
 function updateModalImagePreview(artLike) {
   const previewImg = document.getElementById('art-preview-img');
   const badge = document.getElementById('art-img-source-badge');
+  if (!previewImg || !badge) return;
+
+  const mySeq = ++modalPreviewLoadSeq;
+  previewImg.onload = null;
+  previewImg.onerror = null;
+
   if (!artLike && !STATE.currentEditImage) {
     previewImg.src = getBrandFallbackProductImg();
+    previewImg.style.opacity = '1';
     badge.textContent = 'Sin fotografía asignada (Usá Búsqueda Inteligente o Subir Foto)';
     return;
   }
+
   const resolved = resolveArticleImageUrl({
     ...(artLike || { id: 1, n: '', bc: [] }),
     im: STATE.currentEditImage
   });
-  previewImg.src = resolved.url;
-  previewImg.onerror = () => {
-    previewImg.onerror = null;
-    previewImg.src = getBrandFallbackProductImg();
-  };
-  badge.textContent = resolved.isSystem
+  const targetUrl = String(resolved.url || '').trim();
+  const finalBadgeText = resolved.isSystem
     ? '✓ Fotografía Oficial en Sistema'
     : '✨ Fotografía Web Inteligente';
+
+  if (!targetUrl) {
+    previewImg.src = getBrandFallbackProductImg();
+    previewImg.style.opacity = '1';
+    badge.textContent = 'Sin fotografía asignada (Usá Búsqueda Inteligente o Subir Foto)';
+    return;
+  }
+
+  // Si ya está decodificada en memoria o es un data:image local, mostrar al instante sin parpadeo
+  if (targetUrl.startsWith('data:image/') || modalDecodedImageCache.has(targetUrl)) {
+    previewImg.style.opacity = '1';
+    previewImg.onerror = () => {
+      if (mySeq !== modalPreviewLoadSeq) return;
+      previewImg.onerror = null;
+      modalDecodedImageCache.delete(targetUrl);
+      previewImg.src = getBrandFallbackProductImg();
+    };
+    previewImg.src = targetUrl;
+    badge.textContent = finalBadgeText;
+    return;
+  }
+
+  // Limpiar de inmediato el bitmap del producto anterior para que jamás quede visible mientras descarga
+  previewImg.src = BLANK_1PX_IMG_DATA_URI;
+  previewImg.style.opacity = '0';
+  badge.textContent = '⏳ Cargando fotografía...';
+
+  const preloader = new Image();
+  preloader.decoding = 'async';
+  preloader.onload = () => {
+    if (mySeq !== modalPreviewLoadSeq) return;
+    modalDecodedImageCache.add(targetUrl);
+    previewImg.onerror = () => {
+      if (mySeq !== modalPreviewLoadSeq) return;
+      previewImg.onerror = null;
+      previewImg.src = getBrandFallbackProductImg();
+      previewImg.style.opacity = '1';
+    };
+    previewImg.src = targetUrl;
+    previewImg.style.opacity = '1';
+    badge.textContent = finalBadgeText;
+  };
+  preloader.onerror = () => {
+    if (mySeq !== modalPreviewLoadSeq) return;
+    previewImg.src = getBrandFallbackProductImg();
+    previewImg.style.opacity = '0.65';
+    badge.textContent = finalBadgeText;
+  };
+  preloader.src = targetUrl;
 }
 
 async function persistPriceConfigsToServer() {
@@ -8358,6 +8807,17 @@ function syncProveedoresCatalogFromEntities() {
   const provEntities = STATE.clientes.filter((c) => c.esProveedor === true && !c.bajaLogica);
   if (provEntities.length === 0) return;
 
+  const provSig = `${STATE.proveedores?.length || 0}::${provEntities
+    .map(
+      (e) =>
+        `${e.id}:${e.idProveedor || ''}:${e.codigo || e.codigoProveedor || ''}:${e.nombre || ''}:${e.nroDoc || ''}:${e.fpModoIva || ''}:${e.esCliente !== false ? 1 : 0}`
+    )
+    .join('|')}`;
+  if (STATE.__lastSyncedProvEntitiesSig === provSig && STATE.proveedoresMap?.size > 0) {
+    return;
+  }
+  STATE.__lastSyncedProvEntitiesSig = provSig;
+
   const byId = new Map();
   if (Array.isArray(STATE.proveedores)) {
     STATE.proveedores.forEach((p) => {
@@ -8774,10 +9234,12 @@ async function loadClientesDatabase(forceReload = false) {
         data = await res.json();
         const respEtag = res.headers.get('etag') || '';
         if (respEtag && data && Array.isArray(data.clientes)) {
-          erpIdbSetSnapshot('clientes_db_all', {
-            etag: respEtag,
-            data: cloneErpPlainJson(data)
-          });
+          setTimeout(() => {
+            erpIdbSetSnapshot('clientes_db_all', {
+              etag: respEtag,
+              data: cloneErpPlainJson(data)
+            });
+          }, 180);
         }
       }
     } catch {
@@ -8955,14 +9417,25 @@ async function loadClientesDatabase(forceReload = false) {
 
     populateClientesMasterSelects();
     updateClientesKpis();
-    applyClientesFilters(1);
-    applyProveedoresFilters(1);
-    renderCuentasCorrientesSection();
-    updateFidelizacionKpisAndSummary();
-    if (typeof window.refreshCumpleanosViews === 'function') {
+    if (!forceReload || !document.getElementById('sec-clientes')?.hidden) {
+      applyClientesFilters(forceReload ? (STATE.clientesPage || 1) : 1);
+    }
+    if (!forceReload || !document.getElementById('sec-proveedores')?.hidden) {
+      applyProveedoresFilters(forceReload ? (STATE.proveedoresPage || 1) : 1);
+    }
+    if (!forceReload || !document.getElementById('sec-cuentas-corrientes')?.hidden) {
+      renderCuentasCorrientesSection();
+    }
+    updateFidelizacionKpisAndSummary(true);
+    if (
+      (!forceReload ||
+        !document.getElementById('sec-cli-cumpleanos')?.hidden ||
+        !document.getElementById('sec-fid-cumpleanos')?.hidden) &&
+      typeof window.refreshCumpleanosViews === 'function'
+    ) {
       window.refreshCumpleanosViews();
     }
-    if (typeof window.maybeShowDailyCumpleanosPopupForUser === 'function') {
+    if (!forceReload && typeof window.maybeShowDailyCumpleanosPopupForUser === 'function') {
       window.maybeShowDailyCumpleanosPopupForUser();
     }
     if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
@@ -13234,8 +13707,10 @@ function triggerFidelizacionNotification(client, canal, messageText, subjectText
   return { sentWa, sentEmail };
 }
 
-function updateFidelizacionKpisAndSummary() {
-  recalcAllClientsFidelizacionPoints();
+function updateFidelizacionKpisAndSummary(skipRecalc = false) {
+  if (!skipRecalc) {
+    recalcAllClientsFidelizacionPoints();
+  }
 
   const pct = Number(STATE.fidelizacionConfig.porcentajeSuma) || 0.80;
   const factor = Number(STATE.fidelizacionConfig.factorCanje) || 1.12;
@@ -17435,6 +17910,10 @@ function initApp() {
         targetId === 'sec-detalle-ctacte' ||
         targetId === 'sec-cli-cumpleanos';
       loadClientesDatabase(forceFreshCtaCte).then(() => {
+        if (targetId === 'sec-clientes') {
+          updateClientesKpis();
+          applyClientesFilters(STATE.clientesPage || 1);
+        }
         if (targetId === 'sec-cuentas-corrientes') {
           renderCuentasCorrientesSection();
         }
@@ -27533,7 +28012,7 @@ function initApp() {
     if (missingCode && !sc) {
       const dupArt = findArticleWithDuplicateBarcode(missingCode, art.id);
       if (dupArt) {
-        window.alert(
+        showBrandAlertDialog(
           `⛔ El código de barras "${missingCode}" ya pertenece al artículo #${dupArt.c} — ${dupArt.n}.`
         );
         return;
@@ -37244,7 +37723,10 @@ function initApp() {
   // =========================================================================
   async function uploadAndApplyNormalizedImageFile(file) {
     if (!file) return;
+    const openSess = STATE.modalOpenSessionId;
+    const targetEditId = STATE.editingArticleId;
     const whiteDataUrl = await normalizeImageFileToWhiteBg(file);
+    if (STATE.modalOpenSessionId !== openSess || STATE.editingArticleId !== targetEditId) return;
     STATE.currentEditImage = whiteDataUrl;
     updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
 
@@ -37260,7 +37742,14 @@ function initApp() {
     });
     if (res.ok) {
       const json = await res.json().catch(() => null);
-      if (json && json.ok && json.imageUrl) {
+      if (
+        json &&
+        json.ok &&
+        json.imageUrl &&
+        STATE.modalOpenSessionId === openSess &&
+        STATE.editingArticleId === targetEditId
+      ) {
+        modalDecodedImageCache.add(json.imageUrl);
         STATE.currentEditImage = json.imageUrl;
         updateModalImagePreview({ id: STATE.editingArticleId || 1, n: '', bc: [] });
       }
@@ -37400,6 +37889,8 @@ function initApp() {
       };
       btn.appendChild(im);
       btn.addEventListener('click', async () => {
+        const openSess = STATE.modalOpenSessionId;
+        const targetEditId = STATE.editingArticleId;
         grid.querySelectorAll('.candidate-thumb-btn.is-selected').forEach((el) => el.classList.remove('is-selected'));
         btn.classList.add('is-selected');
         const immediateUrl = cand.url || cand.thumbUrl;
@@ -37421,14 +37912,26 @@ function initApp() {
           });
           if (impRes.ok) {
             const impJson = await impRes.json().catch(() => null);
-            if (impJson && impJson.ok && impJson.imageUrl && STATE.currentEditImage === immediateUrl) {
+            if (
+              impJson &&
+              impJson.ok &&
+              impJson.imageUrl &&
+              STATE.modalOpenSessionId === openSess &&
+              STATE.editingArticleId === targetEditId &&
+              STATE.currentEditImage === immediateUrl
+            ) {
+              modalDecodedImageCache.add(impJson.imageUrl);
               STATE.currentEditImage = impJson.imageUrl;
               updateModalImagePreview({ id: STATE.editingArticleId || 1, n: nombre, bc: [] });
               return;
             }
           }
         } catch {}
-        if (STATE.currentEditImage === immediateUrl) {
+        if (
+          STATE.modalOpenSessionId === openSess &&
+          STATE.editingArticleId === targetEditId &&
+          STATE.currentEditImage === immediateUrl
+        ) {
           updateModalImagePreview({ id: STATE.editingArticleId || 1, n: nombre, bc: [] });
         }
       });
@@ -37696,7 +38199,7 @@ function initApp() {
       saveBtn.disabled = false;
       saveBtn.textContent = '💾 Guardar Artículo';
       if (typeof playFactAlertBeep === 'function') playFactAlertBeep();
-      window.alert(`⛔ ${errMsg}`);
+      showBrandAlertDialog(`⛔ ${errMsg}`, { title: 'Error al guardar artículo' });
     };
 
     const payloadBody = JSON.stringify({
@@ -37782,6 +38285,14 @@ function initApp() {
         saveLocalGondolaQueue();
         updateGondolaMenuBadges();
       }
+      if (
+        jsonSave &&
+        Number(jsonSave.rev) > 0 &&
+        Number(STATE.catalogMaxDeltaRev) > 0 &&
+        Number(jsonSave.rev) === Number(STATE.catalogMaxDeltaRev) + 1
+      ) {
+        STATE.catalogMaxDeltaRev = Number(jsonSave.rev);
+      }
     } catch (netErr) {
       const detail = netErr && netErr.message ? ` (${netErr.message})` : '';
       showArticleSaveError(
@@ -37790,104 +38301,128 @@ function initApp() {
       return;
     }
 
-    registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
-    saveLocalGondolaQueue();
-
     const idx = STATE.articulos.findIndex((a) => Number(a.id) === Number(newArtObj.id));
     if (idx >= 0) {
       STATE.articulos[idx] = newArtObj;
     } else {
       STATE.articulos.unshift(newArtObj);
     }
+    bumpCatalogArticlesVersion();
 
-    const articlePriceChangedForGroup =
-      Number(newArtObj.pg || 0) > 0 &&
-      (!prevArt
-        ? round2(newArtObj.cn || 0) > 0 || round2(newArtObj.p1f || 0) > 0
-        : Math.abs(round2(newArtObj.cn || 0) - round2(prevArt.cn || 0)) >= 0.01 ||
-          Math.abs(round2(newArtObj.cfn || 0) - round2(prevArt.cfn || 0)) >= 0.01 ||
-          Math.abs(round2(newArtObj.p1f || 0) - round2(prevArt.p1f || 0)) >= 0.01 ||
-          Math.abs(round2(newArtObj.p2f || 0) - round2(prevArt.p2f || 0)) >= 0.01);
-
-    if (articlePriceChangedForGroup && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
-      const { syncedSiblings, touchedGroupNames } = propagatePriceGroupsForUpdatedArticles([newArtObj], {
-        origenLabel: prevArt ? 'Ficha Artículo' : 'Alta de Artículo'
-      });
-      if (syncedSiblings.length > 0) {
-        saveLocalFacturaProveedorArticleOverrides(syncedSiblings);
-        saveLocalGondolaQueue();
-        fetch('api/catalog.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'bulk_update_from_invoice',
-            onlyStock: false,
-            articles: syncedSiblings.map((s) => ({
-              id: Number(s.id),
-              cn: round2(s.cn),
-              cfn: round2(s.cfn),
-              ucp: Number(s.ucp || 0) === 1 ? 1 : 0,
-              cp: Math.max(0, Number(s.cp || 0)),
-              m1: round2(s.m1),
-              m2: round2(s.m2),
-              p1n: round2(s.p1n),
-              p1f: round2(s.p1f),
-              p2n: round2(s.p2n),
-              p2f: round2(s.p2f),
-              pfid: Math.max(1, Math.round(Number(s.pfid || 1))),
-              fup: s.fup || ''
-            }))
-          })
-        }).catch(() => {});
-        syncGondolaQueueToServer().catch(() => {});
-        if (typeof showToast === 'function') {
-          showToast(
-            `Precio agrupado sincronizado: ${touchedGroupNames.join(', ')} (enviados a Góndola).`,
-            'success'
-          );
-        }
-      }
-    }
-
-    saveLocalFidelizacionStore();
-    updateFidelizacionKpisAndSummary();
-    applyFidCatalogoFilters(STATE.fidCatPage || 1);
-    renderFidQuickCanjeCards();
-
+    // Cerrar la ficha de inmediato tras la confirmación del servidor para respuesta instantánea en UI
     saveBtn.disabled = false;
     saveBtn.textContent = '💾 Guardar Artículo';
     articleDialog.close();
-    updateKpis();
-    applyCatalogFilters(STATE.currentPage);
-    if (typeof window.refreshFacturaProveedorViewsAfterArticleSave === 'function') {
-      window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj, { isNew: isNewArticle });
-    }
+
     if (codeReassignedFrom && typeof showToast === 'function') {
       showToast(`Artículo creado con código #${newArtObj.c} (el #${codeReassignedFrom} ya había sido tomado por otro usuario).`, 'info');
     }
-    if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
-      window.refreshPedidosProveedoresAfterArticleSave(newArtObj);
-    }
-    if (typeof window.refreshStockValorizadoAfterArticleSave === 'function') {
-      window.refreshStockValorizadoAfterArticleSave();
-    }
-    if (typeof notifyDesyncedPriceGroupsIfAny === 'function') {
-      notifyDesyncedPriceGroupsIfAny([newArtObj], {
-        extraGroupIds: prevArt && Number(prevArt.pg || 0) > 0 ? [Number(prevArt.pg)] : []
-      });
-    }
-    if (typeof window.refreshFacturaCargaRapidaAfterArticleSave === 'function') {
-      window.refreshFacturaCargaRapidaAfterArticleSave(newArtObj);
-    }
-    if (typeof window.refreshFacturacionAfterMissingBarcodeSave === 'function') {
-      window.refreshFacturacionAfterMissingBarcodeSave(newArtObj);
-    }
+
     if (typeof window.broadcastErpRealtimeEvent === 'function') {
       window.broadcastErpRealtimeEvent({
         type: 'article_saved',
         article: newArtObj
       });
     }
+
+    requestAnimationFrame(() => {
+      registerGondolaPriceUpdate(newArtObj, prevArt, prevArt ? 'Ficha Artículo' : 'Alta de Artículo');
+      saveLocalGondolaQueue();
+
+      const articlePriceChangedForGroup =
+        Number(newArtObj.pg || 0) > 0 &&
+        (!prevArt
+          ? round2(newArtObj.cn || 0) > 0 || round2(newArtObj.p1f || 0) > 0
+          : Math.abs(round2(newArtObj.cn || 0) - round2(prevArt.cn || 0)) >= 0.01 ||
+            Math.abs(round2(newArtObj.cfn || 0) - round2(prevArt.cfn || 0)) >= 0.01 ||
+            Math.abs(round2(newArtObj.p1f || 0) - round2(prevArt.p1f || 0)) >= 0.01 ||
+            Math.abs(round2(newArtObj.p2f || 0) - round2(prevArt.p2f || 0)) >= 0.01);
+
+      if (articlePriceChangedForGroup && typeof propagatePriceGroupsForUpdatedArticles === 'function') {
+        const { syncedSiblings, touchedGroupNames } = propagatePriceGroupsForUpdatedArticles([newArtObj], {
+          origenLabel: prevArt ? 'Ficha Artículo' : 'Alta de Artículo'
+        });
+        if (syncedSiblings.length > 0) {
+          bumpCatalogArticlesVersion();
+          saveLocalFacturaProveedorArticleOverrides(syncedSiblings);
+          saveLocalGondolaQueue();
+          fetch('api/catalog.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'bulk_update_from_invoice',
+              onlyStock: false,
+              articles: syncedSiblings.map((s) => ({
+                id: Number(s.id),
+                cn: round2(s.cn),
+                cfn: round2(s.cfn),
+                ucp: Number(s.ucp || 0) === 1 ? 1 : 0,
+                cp: Math.max(0, Number(s.cp || 0)),
+                m1: round2(s.m1),
+                m2: round2(s.m2),
+                p1n: round2(s.p1n),
+                p1f: round2(s.p1f),
+                p2n: round2(s.p2n),
+                p2f: round2(s.p2f),
+                pfid: Math.max(1, Math.round(Number(s.pfid || 1))),
+                fup: s.fup || ''
+              }))
+            })
+          }).catch(() => {});
+          syncGondolaQueueToServer().catch(() => {});
+          if (typeof showToast === 'function') {
+            showToast(
+              `Precio agrupado sincronizado: ${touchedGroupNames.join(', ')} (enviados a Góndola).`,
+              'success'
+            );
+          }
+        }
+      }
+
+      const fidChanged =
+        !prevArt
+          ? Number(newArtObj.cfid) === 1 || Number(newArtObj.pfidManual) === 1
+          : Number(newArtObj.cfid) !== Number(prevArt.cfid) ||
+            Number(newArtObj.pfidManual) !== Number(prevArt.pfidManual) ||
+            Number(newArtObj.pfid) !== Number(prevArt.pfid);
+      if (fidChanged) {
+        saveLocalFidelizacionStore();
+      }
+      if (!document.getElementById('sec-menu-fidelizacion')?.hidden) {
+        updateFidelizacionKpisAndSummary();
+      }
+      if (!document.getElementById('sec-fid-catalogo')?.hidden) {
+        applyFidCatalogoFilters(STATE.fidCatPage || 1);
+      }
+      if (!document.getElementById('sec-fid-operaciones')?.hidden) {
+        renderFidQuickCanjeCards();
+      }
+
+      updateKpis();
+      if (!document.getElementById('sec-articulos')?.hidden) {
+        applyCatalogFilters(STATE.currentPage);
+      }
+      if (typeof window.refreshFacturaProveedorViewsAfterArticleSave === 'function') {
+        window.refreshFacturaProveedorViewsAfterArticleSave(newArtObj, { isNew: isNewArticle });
+      }
+      if (typeof window.refreshPedidosProveedoresAfterArticleSave === 'function') {
+        window.refreshPedidosProveedoresAfterArticleSave(newArtObj);
+      }
+      if (typeof window.refreshStockValorizadoAfterArticleSave === 'function') {
+        window.refreshStockValorizadoAfterArticleSave();
+      }
+      if (typeof notifyDesyncedPriceGroupsIfAny === 'function') {
+        notifyDesyncedPriceGroupsIfAny([newArtObj], {
+          extraGroupIds: prevArt && Number(prevArt.pg || 0) > 0 ? [Number(prevArt.pg)] : []
+        });
+      }
+      if (typeof window.refreshFacturaCargaRapidaAfterArticleSave === 'function') {
+        window.refreshFacturaCargaRapidaAfterArticleSave(newArtObj);
+      }
+      if (typeof window.refreshFacturacionAfterMissingBarcodeSave === 'function') {
+        window.refreshFacturacionAfterMissingBarcodeSave(newArtObj);
+      }
+    });
   };
 
   articleFormEl.addEventListener('submit', (e) => {
@@ -70050,8 +70585,11 @@ function initApp() {
           STATE.articulos.unshift(singleArt);
         }
       }
+      bumpCatalogArticlesVersion();
       if (typeof updateKpis === 'function') updateKpis();
-      if (typeof applyCatalogFilters === 'function') applyCatalogFilters(STATE.currentPage || 1);
+      if (typeof applyCatalogFilters === 'function' && !document.getElementById('sec-articulos')?.hidden) {
+        applyCatalogFilters(STATE.currentPage || 1);
+      }
       if (typeof applyCarritoArticulosFilters === 'function' && !document.getElementById('sec-carrito-articulos')?.hidden) {
         applyCarritoArticulosFilters(STATE.cwArtPage || 1);
       } else if (typeof updateCarritoArticulosKpis === 'function') {
@@ -70176,11 +70714,19 @@ function initApp() {
       }
     } catch {}
     const fetchPromise = origFetch(input, init);
+    if (isApiPost && /api\/catalog\.php/i.test(urlStr)) {
+      bumpCatalogArticlesVersion();
+    }
     if (isApiPost && /api\/(catalog|clientes|ventas|ofertas|pedidos_proveedores)\.php/i.test(urlStr)) {
       fetchPromise
         .then((res) => {
-          if (res && res.ok && typeof window.broadcastErpRealtimeEvent === 'function') {
-            window.broadcastErpRealtimeEvent({ type: 'db_mutated', url: urlStr });
+          if (res && res.ok) {
+            if (/api\/catalog\.php/i.test(urlStr)) {
+              bumpCatalogArticlesVersion();
+            }
+            if (typeof window.broadcastErpRealtimeEvent === 'function') {
+              window.broadcastErpRealtimeEvent({ type: 'db_mutated', url: urlStr });
+            }
           }
         })
         .catch(() => {});
@@ -70259,7 +70805,7 @@ function initApp() {
         const rev = `${dbs.catalog_db.rev}:${dbs.catalog_db.mtime}:${dbs.catalog_db.size}`;
         if (dbRevisionsKnown.catalog_db !== null && dbRevisionsKnown.catalog_db !== rev && STATE.loaded) {
           try {
-            await loadCatalogDatabase(true);
+            await syncCatalogIncrementalFromServer();
             dbRevisionsKnown.catalog_db = rev;
           } catch {
             // Si falla transitoriamente la recarga en segundo plano, conservar STATE.articulos actual y reintentar en el próximo ciclo

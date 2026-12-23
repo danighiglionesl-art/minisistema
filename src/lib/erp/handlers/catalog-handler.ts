@@ -3,6 +3,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
+  allocNewCatalogArticleInDb,
   compactCatalogInDb,
   getTenantDoc,
   getTenantDocGzippedSnapshot,
@@ -167,8 +168,8 @@ export function applyCatalogDeltas(
   return out;
 }
 
-const AUTO_COMPACT_DELTA_THRESHOLD = 450;
-const AUTO_COMPACT_POS_THRESHOLD = 150;
+const AUTO_COMPACT_DELTA_THRESHOLD = 120;
+const AUTO_COMPACT_POS_THRESHOLD = 80;
 const CATALOG_COMPACT_COOLDOWN_MS = 3 * 60_000;
 const lastCatalogCompactAttemptAt = new Map<string, number>();
 const inFlightCatalogCompactions = new Map<
@@ -592,6 +593,58 @@ export async function handleErpCatalog(
       });
     }
 
+    if (action === "changes") {
+      const clientBaseRev = Number(req.nextUrl.searchParams.get("base_rev") || 0);
+      const sinceDeltaRev = Number(req.nextUrl.searchParams.get("since_delta_rev") || 0);
+      const sincePosId = Number(req.nextUrl.searchParams.get("since_pos_id") || 0);
+      if (metaRev > 0 && clientBaseRev > 0 && clientBaseRev === metaRev) {
+        const changedDeltas =
+          sinceDeltaRev > 0
+            ? catalogDeltas.filter((d) => Number(d.rev || 0) > sinceDeltaRev)
+            : catalogDeltas;
+        const newStockEvents =
+          sincePosId > 0
+            ? pendingStockEvents.filter((ev) => Number(ev.id || 0) > sincePosId)
+            : pendingStockEvents;
+        return jsonResponseMaybeGzip(
+          req,
+          {
+            ok: true,
+            incremental: true,
+            baseRev: metaRev,
+            maxDeltaRev,
+            maxStockEvId,
+            etag: stateEtag,
+            catalogDeltas: changedDeltas,
+            pendingStockEvents: newStockEvents,
+          },
+          {
+            headers: {
+              ...(stateEtag ? { ETag: stateEtag } : {}),
+              "X-Erp-Base-Rev": String(metaRev),
+              "X-Erp-Max-Delta-Rev": String(maxDeltaRev),
+              "X-Erp-Max-Pos-Id": String(maxStockEvId),
+            },
+          }
+        );
+      }
+      return NextResponse.json(
+        {
+          ok: true,
+          incremental: false,
+          needFullReload: true,
+          baseRev: metaRev,
+          maxDeltaRev,
+          maxStockEvId,
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        }
+      );
+    }
+
     if (action !== "store") {
       if (metaRev > 0 && haveRev > 0 && haveRev === metaRev) {
         return jsonResponseMaybeGzip(
@@ -600,11 +653,20 @@ export async function handleErpCatalog(
             ok: true,
             incremental: true,
             baseRev: metaRev,
+            maxDeltaRev,
+            maxStockEvId,
             etag: stateEtag,
             catalogDeltas,
             pendingStockEvents,
           },
-          { headers: stateEtag ? { ETag: stateEtag } : {} }
+          {
+            headers: {
+              ...(stateEtag ? { ETag: stateEtag } : {}),
+              "X-Erp-Base-Rev": String(metaRev),
+              "X-Erp-Max-Delta-Rev": String(maxDeltaRev),
+              "X-Erp-Max-Pos-Id": String(maxStockEvId),
+            },
+          }
         );
       }
 
@@ -620,6 +682,9 @@ export async function handleErpCatalog(
             Vary: "Accept-Encoding",
             ETag: snapEtag,
             "X-Erp-Clean-Rev": String(snap.rev),
+            "X-Erp-Base-Rev": String(snap.rev),
+            "X-Erp-Max-Delta-Rev": "0",
+            "X-Erp-Max-Pos-Id": "0",
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
@@ -650,6 +715,9 @@ export async function handleErpCatalog(
             Vary: "Accept-Encoding",
             ETag: exactEtag,
             "X-Erp-Clean-Rev": cleanRevHdr,
+            "X-Erp-Base-Rev": String(rev),
+            "X-Erp-Max-Delta-Rev": String(maxDeltaRev),
+            "X-Erp-Max-Pos-Id": String(maxStockEvId),
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
@@ -692,12 +760,21 @@ export async function handleErpCatalog(
             Vary: "Accept-Encoding",
             ETag: exactEtag,
             "X-Erp-Clean-Rev": cleanRevHdr,
+            "X-Erp-Base-Rev": String(rev),
+            "X-Erp-Max-Delta-Rev": String(maxDeltaRev),
+            "X-Erp-Max-Pos-Id": String(maxStockEvId),
             "Cache-Control": "no-store, no-cache, must-revalidate",
           },
         });
       }
       return jsonResponseMaybeGzip(req, db, {
-        headers: { ETag: exactEtag, "X-Erp-Clean-Rev": cleanRevHdr },
+        headers: {
+          ETag: exactEtag,
+          "X-Erp-Clean-Rev": cleanRevHdr,
+          "X-Erp-Base-Rev": String(rev),
+          "X-Erp-Max-Delta-Rev": String(maxDeltaRev),
+          "X-Erp-Max-Pos-Id": String(maxStockEvId),
+        },
       });
     }
 
@@ -1251,9 +1328,18 @@ export async function handleErpCatalog(
           { status: 400 }
         );
       }
-      const id = isNewReq ? 0 : Number(artIn.id || 0);
-      if (!isNewReq && id > 0) {
-        const code5 = /^\d+$/.test(rawCode) ? rawCode.padStart(5, "0") : rawCode;
+      let id = isNewReq ? 0 : Number(artIn.id || 0);
+      let code5 = /^\d+$/.test(rawCode) ? rawCode.padStart(5, "0") : rawCode;
+      let codeReassignedFrom = "";
+      if (isNewReq || id <= 0) {
+        const allocated = await allocNewCatalogArticleInDb(tenant, code5);
+        if (allocated && allocated.id > 0) {
+          id = allocated.id;
+          code5 = allocated.c;
+          codeReassignedFrom = allocated.codeReassignedFrom;
+        }
+      }
+      if (id > 0) {
         const resolvedImg = await offloadInlineArticleImage(
           tenant,
           artIn.im ?? "",
@@ -1296,6 +1382,7 @@ export async function handleErpCatalog(
           im: resolvedImg.im,
           ims: resolvedImg.ims,
         };
+        delete directArticle.isNew;
         const saved = await upsertCatalogDeltas(tenant, {
           upserts: [directArticle],
           actor,
@@ -1311,6 +1398,7 @@ export async function handleErpCatalog(
           ok: true,
           rev: saved.rev,
           article: directArticle,
+          ...(codeReassignedFrom ? { codeReassignedFrom } : {}),
         });
       }
     }

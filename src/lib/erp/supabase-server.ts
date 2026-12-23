@@ -1580,6 +1580,36 @@ export interface ErpCatalogDeltaRecord {
  * guarda únicamente los artículos creados/editados/eliminados en public.erp_catalog_deltas
  * sin detoastear ni reescribir el blob de 11 MB de catalog_db ni invalidar el caché L2 Storage.
  */
+export async function allocNewCatalogArticleInDb(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
+  requestedCode: string
+): Promise<{ id: number; c: string; codeReassignedFrom: string } | null> {
+  try {
+    const sb = await getTenantDataSupabase(tenant);
+    const { data, error } = await sb.rpc("erp_catalog_alloc_new_article", {
+      p_schema: tenant.db_schema,
+      p_requested_code: requestedCode,
+    });
+    if (error || !data || typeof data !== "object") return null;
+    const row = data as {
+      ok?: boolean;
+      id?: number;
+      c?: string;
+      code_reassigned_from?: string;
+    };
+    const id = Number(row.id || 0);
+    const c = String(row.c || "").trim();
+    if (!row.ok || id <= 0 || !c) return null;
+    return {
+      id,
+      c,
+      codeReassignedFrom: String(row.code_reassigned_from || ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function upsertCatalogDeltas(
   tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">,
   params: {
