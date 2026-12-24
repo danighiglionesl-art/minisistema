@@ -14,6 +14,7 @@
     trucoInstance: null,
     ruletaInstance: null,
     ruletaCasinoInstance: null,
+    poolInstance: null,
     db: null,
     summary: null,
     loading: false,
@@ -549,6 +550,14 @@
       JSTATE.ruletaCasinoInstance.destroy();
       JSTATE.ruletaCasinoInstance = null;
     }
+    if (JSTATE.poolInstance && typeof JSTATE.poolInstance.destroy === 'function') {
+      JSTATE.poolInstance.destroy();
+      JSTATE.poolInstance = null;
+    }
+    if (JSTATE.bingoInstance && typeof JSTATE.bingoInstance.destroy === 'function') {
+      JSTATE.bingoInstance.destroy();
+      JSTATE.bingoInstance = null;
+    }
     if (typeof window.__MS_SWITCH_SECTION__ === 'function') {
       window.__MS_SWITCH_SECTION__('sec-juegos-workspace');
     } else {
@@ -567,6 +576,7 @@
       truco: 'Truco',
       ruleta: 'Rueda de la Fortuna',
       ruleta_casino: 'Ruleta',
+      pool: 'Pool',
       bingo: 'Bingo'
     };
     var subTitle = titles[JSTATE.sub] || 'Jugar Ahora';
@@ -1072,6 +1082,36 @@
     );
   }
 
+  function renderJugarPoolView() {
+    injectSlots3x3Styles();
+    var accent = getAccentColor();
+    return (
+      '<div id="erp-juegos-stage" class="erp-slots-cabinet" style="--slots-accent:' + accent + ';max-width:860px;">' +
+        (isWindowsClient()
+          ? '<div class="erp-slots-topbar">' +
+              '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' +
+            '</div>'
+          : '') +
+        '<div id="erp-pool-mount" style="width:100%;"></div>' +
+      '</div>'
+    );
+  }
+
+  function renderJugarBingoView() {
+    injectSlots3x3Styles();
+    var accent = getAccentColor();
+    return (
+      '<div id="erp-juegos-stage" class="erp-slots-cabinet" style="--slots-accent:' + accent + ';max-width:1020px;">' +
+        (isWindowsClient()
+          ? '<div class="erp-slots-topbar">' +
+              '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' +
+            '</div>'
+          : '') +
+        '<div id="erp-bingo-mount" style="width:100%;"></div>' +
+      '</div>'
+    );
+  }
+
   var RULETA_CASILLEROS_OPTIONS = [8, 12, 16, 20, 24];
   var RULETA_PLENOS_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -1221,10 +1261,69 @@
           ? 'Rueda de la Fortuna'
           : activeKey === 'ruleta_casino'
             ? 'Ruleta'
-            : 'Slots');
+            : activeKey === 'pool'
+              ? 'Pool'
+              : activeKey === 'bingo'
+                ? 'Bingo'
+                : 'Slots');
     var isCurrent = db.juegoVigente === activeKey;
     var isRuleta = activeKey === 'ruleta';
     var isRuletaCasino = activeKey === 'ruleta_casino';
+    var isBingo = activeKey === 'bingo';
+    var bingoSt = (db && db.bingoState) || null;
+    var bingoDurVal = Math.max(1, Math.min(365, Number(bingoSt && bingoSt.duracionDias) || 30));
+    var fmtIsoAr = function (iso) {
+      var p = String(iso || '').split('-');
+      return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '—';
+    };
+    var bingoPanelHtml = '';
+    if (isBingo && bingoSt) {
+      var todayAr = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      var isFinished = Boolean(bingoSt.cortadoManualmente || !bingoSt.activo || (bingoSt.fechaFinIso && todayAr > bingoSt.fechaFinIso));
+      var cartonesArr = Object.values(bingoSt.cartonesPorDni || {}).filter(function (c) { return c && c.dni && c.dni !== '22523947'; });
+      var linesTotal = cartonesArr.reduce(function (acc, c) { return acc + (Array.isArray(c.completedRows) ? c.completedRows.length : 0); }, 0);
+      var fullTotal = cartonesArr.reduce(function (acc, c) { return acc + (c.fullCardCompleted ? 1 : 0); }, 0);
+      var histArr = Array.isArray(bingoSt.historialEdiciones) ? bingoSt.historialEdiciones : [];
+      var histTableHtml = histArr.length > 0
+        ? '<div class="table-wrapper" style="margin-top:0.85rem;">' +
+            '<table class="catalog-table">' +
+              '<thead><tr>' +
+                '<th>Edición</th><th>Duración</th><th>Motivo</th><th class="num-col">Jugadores</th><th class="num-col">Líneas</th><th class="num-col">Cartón Lleno</th>' +
+              '</tr></thead><tbody>' +
+              histArr.slice(0, 10).map(function (h) {
+                return '<tr>' +
+                  '<td><strong>#' + esc(h.edicionNumero) + '</strong></td>' +
+                  '<td>' + esc(h.duracionDias) + ' días</td>' +
+                  '<td>' + (h.motivoCierre === 'corte_manual' ? 'Corte manual' : 'Plazo cumplido') + '</td>' +
+                  '<td class="num-col">' + fmtInt(h.totalJugadores || 0) + '</td>' +
+                  '<td class="num-col">' + fmtInt(h.totalLineas || 0) + '</td>' +
+                  '<td class="num-col">' + fmtInt(h.totalCartonesLlenos || 0) + '</td>' +
+                '</tr>';
+              }).join('') +
+            '</tbody></table></div>'
+        : '';
+
+      bingoPanelHtml =
+        '<div class="catalog-toolbar" style="margin-top:0.9rem;grid-template-columns:1fr auto;align-items:center;">' +
+          '<div style="display:flex;flex-direction:column;gap:0.25rem;">' +
+            '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">' +
+              '<strong>Bingo Edición #' + esc(bingoSt.edicionNumero || 1) + '</strong>' +
+              '<span class="badge ' + (isFinished ? '' : 'badge--gold') + '">' + (isFinished ? 'Finalizada' : 'En curso') + '</span>' +
+            '</div>' +
+            '<div style="font-size:0.82rem;color:var(--text-secondary);">' +
+              'Período: ' + fmtIsoAr(bingoSt.fechaInicioIso) + ' al ' + fmtIsoAr(bingoSt.fechaFinIso) +
+              ' · Jugadores: ' + fmtInt(cartonesArr.length) +
+              ' · Líneas (×2): ' + fmtInt(linesTotal) +
+              ' · Cartón Lleno (×3): ' + fmtInt(fullTotal) +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">' +
+            '<button type="button" id="btn-jg-bingo-cut" class="btn-secondary" style="width:auto;height:38px;color:#ef4444;"' + (isFinished ? ' disabled' : '') + '>Cortar Bingo Ahora</button>' +
+            '<button type="button" id="btn-jg-bingo-new" class="btn-primary" style="width:auto;height:38px;">Iniciar Nueva Edición</button>' +
+          '</div>' +
+        '</div>' +
+        histTableHtml;
+    }
     var casillerosVal = Math.max(6, Math.min(24, Number(game && game.casillerosRueda) || 12));
     var plenosVal = Math.max(3, Math.min(12, Number(game && game.plenosPorJugada) || 3));
     var stats = computeLocalCycleStats(pool);
@@ -1290,6 +1389,12 @@
               '</select>' +
             '</div>'
           : '') +
+        (isBingo
+          ? '<div class="toolbar-filter">' +
+              '<label class="toolbar-label" for="jg-cfg-bingo-dias">Duración del Bingo (días)</label>' +
+              '<input type="number" id="jg-cfg-bingo-dias" class="form-input" min="1" max="365" value="' + esc(bingoDurVal) + '" style="text-align:right;">' +
+            '</div>'
+          : '') +
         '<div class="toolbar-filter">' +
           '<label class="toolbar-label" for="jg-cfg-validez">Plazo registro / canje (días)</label>' +
           '<input type="number" id="jg-cfg-validez" class="form-input" min="1" max="365" value="' + esc(db.validezDiasCodigo || 7) + '" style="text-align:right;">' +
@@ -1297,7 +1402,8 @@
         '<div class="toolbar-cta">' +
           '<button type="submit" class="btn-primary btn-new-art" style="width:100%;justify-content:center;">' + (isCurrent ? '✓ Vigente · Guardar' : 'Activar como Vigente') + '</button>' +
         '</div>' +
-      '</form>'
+      '</form>' +
+      bingoPanelHtml
     );
   }
 
@@ -2054,6 +2160,14 @@
       JSTATE.ruletaCasinoInstance.destroy();
       JSTATE.ruletaCasinoInstance = null;
     }
+    if (JSTATE.poolInstance && typeof JSTATE.poolInstance.destroy === 'function') {
+      JSTATE.poolInstance.destroy();
+      JSTATE.poolInstance = null;
+    }
+    if (JSTATE.bingoInstance && typeof JSTATE.bingoInstance.destroy === 'function') {
+      JSTATE.bingoInstance.destroy();
+      JSTATE.bingoInstance = null;
+    }
     if (JSTATE.loading && !JSTATE.db) {
       body.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Cargando Juegos y Sorteos...</div>';
       return;
@@ -2186,6 +2300,79 @@
             apiUrl: getApiUrl(),
             accentColor: isBaseTenant() ? '#56D7A1' : '#d4a017',
             plenosPorJugada: Math.max(3, Math.min(12, Number(rcGame.plenosPorJugada) || 3)),
+            onWin: function (resp, doneCb) { openWinnerPopup(resp, doneCb); },
+            onNotice: function (msg, doneCb) { openNoticePopup(msg, doneCb); },
+            onToast: function (msg, isErr) { showToast(msg, isErr); }
+          });
+        }
+        return;
+      }
+
+      if (activePlayKey === 'pool') {
+        body.innerHTML = renderJugarPoolView();
+        var plStage = body.querySelector('#erp-juegos-stage');
+        var plFsBtn = body.querySelector('#btn-erp-juegos-fs');
+        if (plFsBtn && plStage) {
+          var syncPlFsLabel = function () {
+            plFsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+          };
+          plFsBtn.addEventListener('click', async function () {
+            try {
+              if (document.fullscreenElement) await document.exitFullscreen();
+              else if (typeof plStage.requestFullscreen === 'function') await plStage.requestFullscreen();
+            } catch (_e) {}
+            syncPlFsLabel();
+          });
+          if (!window.__MS_ERP_JUEGOS_FS_BOUND__) {
+            window.__MS_ERP_JUEGOS_FS_BOUND__ = true;
+            document.addEventListener('fullscreenchange', function () {
+              var b = document.getElementById('btn-erp-juegos-fs');
+              if (b) b.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+            });
+          }
+        }
+        var plMount = body.querySelector('#erp-pool-mount');
+        if (plMount && window.MS_POOL && typeof window.MS_POOL.mount === 'function') {
+          JSTATE.poolInstance = window.MS_POOL.mount(plMount, {
+            mode: 'kiosco',
+            apiUrl: getApiUrl(),
+            accentColor: isBaseTenant() ? '#56D7A1' : '#d4a017',
+            onWin: function (resp, doneCb) { openWinnerPopup(resp, doneCb); },
+            onNotice: function (msg, doneCb) { openNoticePopup(msg, doneCb); },
+            onToast: function (msg, isErr) { showToast(msg, isErr); }
+          });
+        }
+        return;
+      }
+
+      if (activePlayKey === 'bingo') {
+        body.innerHTML = renderJugarBingoView();
+        var bgStage = body.querySelector('#erp-juegos-stage');
+        var bgFsBtn = body.querySelector('#btn-erp-juegos-fs');
+        if (bgFsBtn && bgStage) {
+          var syncBgFsLabel = function () {
+            bgFsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+          };
+          bgFsBtn.addEventListener('click', async function () {
+            try {
+              if (document.fullscreenElement) await document.exitFullscreen();
+              else if (typeof bgStage.requestFullscreen === 'function') await bgStage.requestFullscreen();
+            } catch (_e) {}
+            syncBgFsLabel();
+          });
+          if (!window.__MS_ERP_JUEGOS_FS_BOUND__) {
+            window.__MS_ERP_JUEGOS_FS_BOUND__ = true;
+            document.addEventListener('fullscreenchange', function () {
+              var b = document.getElementById('btn-erp-juegos-fs');
+              if (b) b.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+            });
+          }
+        }
+        var bgMount = body.querySelector('#erp-bingo-mount');
+        if (bgMount && window.MS_BINGO && typeof window.MS_BINGO.mount === 'function') {
+          JSTATE.bingoInstance = window.MS_BINGO.mount(bgMount, {
+            mode: 'kiosco',
+            apiUrl: getApiUrl(),
             onWin: function (resp, doneCb) { openWinnerPopup(resp, doneCb); },
             onNotice: function (msg, doneCb) { openNoticePopup(msg, doneCb); },
             onToast: function (msg, isErr) { showToast(msg, isErr); }
@@ -2404,7 +2591,7 @@
       return;
     }
 
-    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta' || JSTATE.sub === 'ruleta_casino') {
+    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta' || JSTATE.sub === 'ruleta_casino' || JSTATE.sub === 'pool' || JSTATE.sub === 'bingo') {
       var activeCfgKey = JSTATE.sub;
       var activeCfgTitle =
         activeCfgKey === 'truco'
@@ -2413,7 +2600,11 @@
             ? 'Rueda de la Fortuna'
             : activeCfgKey === 'ruleta_casino'
               ? 'Ruleta'
-              : 'Slots';
+              : activeCfgKey === 'pool'
+                ? 'Pool'
+                : activeCfgKey === 'bingo'
+                  ? 'Bingo'
+                  : 'Slots';
       body.innerHTML = renderGameConfigView(JSTATE.db, JSTATE.summary, activeCfgKey);
       var cfgForm = body.querySelector('#jg-slots-cfg-form');
       if (cfgForm) {
@@ -2433,12 +2624,54 @@
           if (activeCfgKey === 'ruleta_casino' && plenosSel) {
             cfgPayload.plenosPorJugada = Math.max(3, Math.min(12, parseInt(plenosSel.value || '3', 10) || 3));
           }
+          var bingoDiasInp = body.querySelector('#jg-cfg-bingo-dias');
+          if (activeCfgKey === 'bingo' && bingoDiasInp) {
+            cfgPayload.bingoDuracionDias = Math.max(1, Math.min(365, parseInt(bingoDiasInp.value || '30', 10) || 30));
+          }
           var res = await apiJuegos('POST', cfgPayload);
           if (!res.ok) { showToast(res.message || 'No se pudo guardar.', true); return; }
           JSTATE.db = res.db;
           JSTATE.summary = res.summary;
           showToast(activeCfgTitle + ' activado como juego vigente.');
           renderWorkspace();
+        });
+      }
+      var bingoCutBtn = body.querySelector('#btn-jg-bingo-cut');
+      if (bingoCutBtn) {
+        bingoCutBtn.addEventListener('click', function () {
+          openConfirmDialog(
+            'Cortar Bingo ahora',
+            'Se finalizará la edición actual del Bingo inmediatamente. Los clientes no podrán sacar más bolillas hasta iniciar una nueva edición.',
+            'Cortar Bingo',
+            async function () {
+              var res = await apiJuegos('POST', { action: 'bingo_cut' });
+              if (!res.ok) { showToast(res.message || 'No se pudo cortar el Bingo.', true); return; }
+              JSTATE.db = res.db;
+              JSTATE.summary = res.summary;
+              showToast('Edición de Bingo finalizada.');
+              renderWorkspace();
+            }
+          );
+        });
+      }
+      var bingoNewBtn = body.querySelector('#btn-jg-bingo-new');
+      if (bingoNewBtn) {
+        bingoNewBtn.addEventListener('click', function () {
+          var durInp = body.querySelector('#jg-cfg-bingo-dias');
+          var nextDur = Math.max(1, Math.min(365, parseInt((durInp && durInp.value) || '30', 10) || 30));
+          openConfirmDialog(
+            'Iniciar Nueva Edición de Bingo',
+            'Comenzará una nueva edición de ' + nextDur + ' días con cartones nuevos para todos los DNI.',
+            'Iniciar Nueva Edición',
+            async function () {
+              var res = await apiJuegos('POST', { action: 'bingo_new_edition', duracionDias: nextDur });
+              if (!res.ok) { showToast(res.message || 'No se pudo iniciar la nueva edición.', true); return; }
+              JSTATE.db = res.db;
+              JSTATE.summary = res.summary;
+              showToast('Nueva edición de Bingo iniciada por ' + nextDur + ' días.');
+              renderWorkspace();
+            }
+          );
         });
       }
       var casSelLive = body.querySelector('#jg-cfg-ruleta-casilleros');

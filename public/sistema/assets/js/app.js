@@ -175,7 +175,9 @@ const ALL_SYSTEM_MODULES = [
       { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
       { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] },
       { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] },
-      { key: 'juegos_sorteos:ruleta_casino', label: 'Ruleta', selector: '#sec-menu-juegos [data-juegos-sub="ruleta_casino"]', sections: [] }
+      { key: 'juegos_sorteos:ruleta_casino', label: 'Ruleta', selector: '#sec-menu-juegos [data-juegos-sub="ruleta_casino"]', sections: [] },
+      { key: 'juegos_sorteos:pool', label: 'Pool', selector: '#sec-menu-juegos [data-juegos-sub="pool"]', sections: [] },
+      { key: 'juegos_sorteos:bingo', label: 'Bingo', selector: '#sec-menu-juegos [data-juegos-sub="bingo"]', sections: [] }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
@@ -1844,6 +1846,9 @@ function expandTenantModuleKeys(rawList) {
   if (set.has('fidelizacion') || Array.from(set).some((k) => k.startsWith('fidelizacion:'))) {
     set.add('fidelizacion:cumpleanos');
   }
+  if (set.has('juegos_sorteos') || Array.from(set).some((k) => k.startsWith('juegos_sorteos:'))) {
+    set.add('juegos_sorteos:bingo');
+  }
   return Array.from(set);
 }
 
@@ -1979,7 +1984,8 @@ function applyUserAllowedModules(user) {
       allowed.has('juegos_sorteos:slots') ||
       allowed.has('juegos_sorteos:truco') ||
       allowed.has('juegos_sorteos:ruleta') ||
-      allowed.has('juegos_sorteos:ruleta_casino');
+      allowed.has('juegos_sorteos:ruleta_casino') ||
+      allowed.has('juegos_sorteos:pool');
     const hideBingo = (hasTenantRestriction && !tenantModSet.has('juegos_sorteos')) || !canSeeBingo;
     bingoCard.hidden = hideBingo;
     bingoCard.style.display = hideBingo ? 'none' : '';
@@ -20954,7 +20960,7 @@ function initApp() {
                   articuloId: rec.articuloId || null,
                   articuloCodigo: rec.articuloCodigo || '',
                   articuloNombre: rec.articuloNombre || rec.premioNombre || '',
-                  cantidad: 1
+                  cantidad: Math.max(1, Number(rec.cantidadPremio || rec.multiplicador || 1))
                 }
               ];
         itemsToAdd.forEach((ci, idx) => {

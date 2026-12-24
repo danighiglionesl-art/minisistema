@@ -5744,7 +5744,9 @@
     data: null,
     initializedCols: false,
     ruletaCasinoInstance: null,
-    ruletaCasinoMountSig: ''
+    ruletaCasinoMountSig: '',
+    poolInstance: null,
+    poolMountSig: ''
   };
 
   const isWindowsDevice = () => {
@@ -6064,6 +6066,8 @@
     const trucoCabinet = document.getElementById('nx-truco-cabinet');
     const ruletaCabinet = document.getElementById('nx-ruleta-cabinet');
     const ruletaCasinoCabinet = document.getElementById('nx-ruleta-casino-cabinet');
+    const poolCabinet = document.getElementById('nx-pool-cabinet');
+    const bingoCabinet = document.getElementById('nx-bingo-cabinet');
     const spinBtn = document.getElementById('nx-slots-spin-btn');
     const dniBar = document.getElementById('nx-slots-dni-bar');
     const dniField = document.getElementById('nx-slots-dni-field');
@@ -6105,6 +6109,8 @@
       if (trucoCabinet) trucoCabinet.hidden = true;
       if (ruletaCabinet) ruletaCabinet.hidden = true;
       if (ruletaCasinoCabinet) ruletaCasinoCabinet.hidden = true;
+      if (poolCabinet) poolCabinet.hidden = true;
+      if (bingoCabinet) bingoCabinet.hidden = true;
       return;
     }
 
@@ -6116,11 +6122,15 @@
     const isTrucoActive = activeOk && data.juegoActivo?.key === 'truco';
     const isRuletaActive = activeOk && data.juegoActivo?.key === 'ruleta';
     const isRuletaCasinoActive = activeOk && data.juegoActivo?.key === 'ruleta_casino';
+    const isPoolActive = activeOk && data.juegoActivo?.key === 'pool';
+    const isBingoActive = activeOk && data.juegoActivo?.key === 'bingo';
     if (disabledEl) disabledEl.hidden = activeOk;
-    if (cabinet) cabinet.hidden = !activeOk || isTrucoActive || isRuletaActive || isRuletaCasinoActive;
+    if (cabinet) cabinet.hidden = !activeOk || isTrucoActive || isRuletaActive || isRuletaCasinoActive || isPoolActive || isBingoActive;
     if (trucoCabinet) trucoCabinet.hidden = !isTrucoActive;
     if (ruletaCabinet) ruletaCabinet.hidden = !isRuletaActive;
     if (ruletaCasinoCabinet) ruletaCasinoCabinet.hidden = !isRuletaCasinoActive;
+    if (poolCabinet) poolCabinet.hidden = !isPoolActive;
+    if (bingoCabinet) bingoCabinet.hidden = !isBingoActive;
 
     if (!isTrucoActive && juegosState.trucoInstance) {
       try { juegosState.trucoInstance.destroy(); } catch (_e) {}
@@ -6136,6 +6146,16 @@
       try { juegosState.ruletaCasinoInstance.destroy(); } catch (_e) {}
       juegosState.ruletaCasinoInstance = null;
       juegosState.ruletaCasinoMountSig = '';
+    }
+    if (!isPoolActive && juegosState.poolInstance) {
+      try { juegosState.poolInstance.destroy(); } catch (_e) {}
+      juegosState.poolInstance = null;
+      juegosState.poolMountSig = '';
+    }
+    if (!isBingoActive && juegosState.bingoInstance) {
+      try { juegosState.bingoInstance.destroy(); } catch (_e) {}
+      juegosState.bingoInstance = null;
+      juegosState.bingoMountSig = '';
     }
 
     const isDemo = Boolean(data.isDemoDni);
@@ -6288,6 +6308,102 @@
             nombre: cli.nombre || cli.no || ''
           } : {},
           onSpinStarted: (respData) => {
+            if (juegosState.data && respData) {
+              juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
+              juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;
+              juegosState.data.isDemoDni = Boolean(respData.esDemo);
+              if (turnsLbl && !isKiosk && !respData.esDemo) {
+                turnsLbl.textContent = 'Próxima posibilidad mañana';
+              }
+            }
+          },
+          onWin: (respData, doneCb) => {
+            if (juegosState.data && !isKiosk && respData?.codigoRecord && !respData?.esDemo) {
+              juegosState.data.misCodigos = [respData.codigoRecord, ...(juegosState.data.misCodigos || [])];
+              renderJuegosMyCodes(juegosState.data.misCodigos);
+            }
+            openNxWinnerPopup(respData, doneCb);
+          },
+          onNotice: (msg, doneCb) => {
+            openNxNoticePopup(msg, doneCb);
+          },
+          onToast: (msg) => {
+            showToast(msg);
+          }
+        });
+      }
+      renderJuegosMyCodes(isKiosk ? [] : data.misCodigos);
+      return;
+    }
+
+    if (isPoolActive && poolCabinet && window.MS_POOL && typeof window.MS_POOL.mount === 'function') {
+      const plMountSig = `${isKiosk ? 'k' : 'a'}|${cliDni}|${noTurns ? 1 : 0}`;
+      if (juegosState.poolMountSig !== plMountSig || !juegosState.poolInstance) {
+        if (juegosState.poolInstance && typeof juegosState.poolInstance.destroy === 'function') {
+          juegosState.poolInstance.destroy();
+        }
+        juegosState.poolMountSig = plMountSig;
+        const cli = state.client || {};
+        const boot = window.__ERP_TENANT_BOOT__ || {};
+        const isBase = Boolean(boot.isBase);
+        juegosState.poolInstance = window.MS_POOL.mount(poolCabinet, {
+          mode: isKiosk ? 'kiosco' : 'app',
+          apiUrl: JUEGOS_API_URL,
+          accentColor: isBase ? '#56D7A1' : '#d4a017',
+          noTurns,
+          clientDni: !isKiosk ? cliDni : '',
+          clientInfo: !isKiosk ? {
+            id: cli.id || null,
+            codigo: cli.codigo || cli.co || '',
+            nombre: cli.nombre || cli.no || ''
+          } : {},
+          onHandStarted: (respData) => {
+            if (juegosState.data && respData) {
+              juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
+              juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;
+              juegosState.data.isDemoDni = Boolean(respData.esDemo);
+              if (turnsLbl && !isKiosk && !respData.esDemo) {
+                turnsLbl.textContent = 'Próxima posibilidad mañana';
+              }
+            }
+          },
+          onWin: (respData, doneCb) => {
+            if (juegosState.data && !isKiosk && respData?.codigoRecord && !respData?.esDemo) {
+              juegosState.data.misCodigos = [respData.codigoRecord, ...(juegosState.data.misCodigos || [])];
+              renderJuegosMyCodes(juegosState.data.misCodigos);
+            }
+            openNxWinnerPopup(respData, doneCb);
+          },
+          onNotice: (msg, doneCb) => {
+            openNxNoticePopup(msg, doneCb);
+          },
+          onToast: (msg) => {
+            showToast(msg);
+          }
+        });
+      }
+      renderJuegosMyCodes(isKiosk ? [] : data.misCodigos);
+      return;
+    }
+
+    if (isBingoActive && bingoCabinet && window.MS_BINGO && typeof window.MS_BINGO.mount === 'function') {
+      const edNum = Number(data.juegoActivo?.bingoEdition?.edicionNumero || 1);
+      const edFin = data.juegoActivo?.bingoEdition?.finalizado ? 1 : 0;
+      const bgMountSig = `${isKiosk ? 'k' : 'a'}|${cliDni}|${edNum}|${edFin}`;
+      if (juegosState.bingoMountSig !== bgMountSig || !juegosState.bingoInstance) {
+        if (juegosState.bingoInstance && typeof juegosState.bingoInstance.destroy === 'function') {
+          juegosState.bingoInstance.destroy();
+        }
+        juegosState.bingoMountSig = bgMountSig;
+        const cli = state.client || {};
+        juegosState.bingoInstance = window.MS_BINGO.mount(bingoCabinet, {
+          mode: isKiosk ? 'kiosco' : 'app',
+          apiUrl: JUEGOS_API_URL,
+          edition: data.juegoActivo?.bingoEdition || null,
+          clientDni: !isKiosk ? cliDni : '',
+          clientId: !isKiosk ? (cli.id || null) : null,
+          clientCodigo: !isKiosk ? (cli.codigo || cli.co || '') : '',
+          onResult: (respData) => {
             if (juegosState.data && respData) {
               juegosState.data.jugadasUsadasHoy = respData.jugadasUsadasHoy;
               juegosState.data.jugadasRestantesHoy = respData.jugadasRestantesHoy;

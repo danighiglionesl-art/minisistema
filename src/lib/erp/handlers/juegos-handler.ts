@@ -18,11 +18,26 @@ import {
   isAlcoholicArticleOrPremio,
   isMinorFromBirthDate,
 } from "../alcohol-age-guard";
+import {
+  addDaysIsoBingo,
+  buildBingoEditionStats,
+  buildDefaultBingoState,
+  createPlayerBingoCard,
+  DEFAULT_BINGO_DURACION_DIAS,
+  evaluateBingoBallOnCard,
+  getBingoDaysRemaining,
+  isBingoEditionFinished,
+  MAX_BINGO_DURACION_DIAS,
+  MIN_BINGO_DURACION_DIAS,
+  normalizeBingoState,
+  pickBingoBallForOutcome,
+  type BingoStateRecord,
+} from "../bingo-utils";
 import type { ErpTenantRecord } from "../types";
 
 type AnyObj = Record<string, any>;
 
-export type JuegoKey = "slots" | "truco" | "ruleta" | "ruleta_casino" | "bingo";
+export type JuegoKey = "slots" | "truco" | "ruleta" | "ruleta_casino" | "pool" | "bingo";
 export type PremioTipo =
   | "descuento_pct"
   | "premio_catalogo"
@@ -105,6 +120,9 @@ export interface PremioEmitidoRecord {
   canjeItems?: ClubFidelCanjePrizeItem[];
   canjeMovIds?: number[];
   puntosCanjeados?: number;
+  cantidadPremio?: number;
+  multiplicador?: number;
+  bingoHitType?: "numero" | "linea" | "carton_lleno";
 }
 
 export interface CicloCompletadoPremioItem {
@@ -158,6 +176,8 @@ export interface JuegosSorteosDb {
   ciclosInformes: CicloCompletadoInforme[];
   jugadasDiarias: Record<string, number>;
   trucoUsedHands?: string[];
+  poolUsedHands?: string[];
+  bingoState?: BingoStateRecord;
 }
 
 const VALID_JUEGO_KEYS: JuegoKey[] = [
@@ -165,6 +185,7 @@ const VALID_JUEGO_KEYS: JuegoKey[] = [
   "truco",
   "ruleta",
   "ruleta_casino",
+  "pool",
   "bingo",
 ];
 const DEFAULT_PLENOS_RULETA = 3;
@@ -1106,6 +1127,155 @@ function verifyTrucoHandToken(token: string): TrucoHandTokenPayload | null {
   }
 }
 
+interface PoolHandTokenPayload {
+  handId: string;
+  tenantSlug: string;
+  dni: string;
+  isDemo: boolean;
+  origen: "app" | "kiosco_windows";
+  clienteId: number | null;
+  clienteCodigo: string;
+  clienteNombre: string;
+  clienteRegistradoWeb: boolean;
+  esMenorDe18?: boolean;
+  width: number;
+  height: number;
+  x0: number;
+  y0: number;
+  dx0: number;
+  dy0: number;
+  correctPocket: PoolPocketId;
+  exp: number;
+}
+
+type PoolPocketId = "A" | "B" | "C" | "D" | "E" | "F";
+const POOL_WIDTH = 8;
+const POOL_HEIGHT = 5;
+const VALID_POOL_POCKETS: PoolPocketId[] = ["A", "B", "C", "D", "E", "F"];
+const POOL_POCKET_COORDS: Record<PoolPocketId, [number, number]> = {
+  A: [0, 0],
+  B: [POOL_WIDTH / 2, 0],
+  C: [POOL_WIDTH, 0],
+  D: [0, POOL_HEIGHT],
+  E: [POOL_WIDTH / 2, POOL_HEIGHT],
+  F: [POOL_WIDTH, POOL_HEIGHT],
+};
+
+function simulatePoolTrajectory(
+  x0: number,
+  y0: number,
+  dx0: number,
+  dy0: number
+): { pocket: PoolPocketId; bounces: number; steps: number } | null {
+  let x = x0;
+  let y = y0;
+  let dx = dx0;
+  let dy = dy0;
+  let bounces = 0;
+  let steps = 0;
+  while (steps < 200) {
+    x += dx;
+    y += dy;
+    steps++;
+    for (const pk of VALID_POOL_POCKETS) {
+      const [px, py] = POOL_POCKET_COORDS[pk];
+      if (x === px && y === py) {
+        return { pocket: pk, bounces, steps };
+      }
+    }
+    let bounced = false;
+    if (x === 0 || x === POOL_WIDTH) {
+      dx = -dx;
+      bounced = true;
+    }
+    if (y === 0 || y === POOL_HEIGHT) {
+      dy = -dy;
+      bounced = true;
+    }
+    if (bounced) bounces++;
+  }
+  return null;
+}
+
+function generateRandomPoolPuzzle(): {
+  width: number;
+  height: number;
+  x0: number;
+  y0: number;
+  dx0: number;
+  dy0: number;
+  correctPocket: PoolPocketId;
+  bounces: number;
+} {
+  const byPocket: Record<PoolPocketId, Array<{ x0: number; y0: number; dx0: number; dy0: number; bounces: number }>> = {
+    A: [],
+    B: [],
+    C: [],
+    D: [],
+    E: [],
+    F: [],
+  };
+  for (let x = 1; x < POOL_WIDTH; x++) {
+    for (let y = 1; y < POOL_HEIGHT; y++) {
+      for (const dx of [-1, 1]) {
+        for (const dy of [-1, 1]) {
+          const sim = simulatePoolTrajectory(x, y, dx, dy);
+          if (sim && sim.bounces >= 2 && sim.bounces <= 7) {
+            byPocket[sim.pocket].push({ x0: x, y0: y, dx0: dx, dy0: dy, bounces: sim.bounces });
+          }
+        }
+      }
+    }
+  }
+  // Seleccionar primero un agujero A..F equiprobable (1/6 cada uno) para que los 6 agujeros salgan parejo
+  const nonEmptyPockets = VALID_POOL_POCKETS.filter((pk) => byPocket[pk].length > 0);
+  const chosenPocket = nonEmptyPockets[crypto.randomInt(0, nonEmptyPockets.length)];
+  const candidates = byPocket[chosenPocket];
+  const pick = candidates[crypto.randomInt(0, candidates.length)];
+  return {
+    width: POOL_WIDTH,
+    height: POOL_HEIGHT,
+    x0: pick.x0,
+    y0: pick.y0,
+    dx0: pick.dx0,
+    dy0: pick.dy0,
+    correctPocket: chosenPocket,
+    bounces: pick.bounces,
+  };
+}
+
+function signPoolHandToken(payload: PoolHandTokenPayload): string {
+  const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getTrucoTokenSecret())
+    .update(`pool:${b64}`)
+    .digest("base64url");
+  return `${b64}.${sig}`;
+}
+
+function verifyPoolHandToken(token: string): PoolHandTokenPayload | null {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 2) return null;
+  const [b64, sig] = parts;
+  if (!b64 || !sig) return null;
+  const expected = crypto
+    .createHmac("sha256", getTrucoTokenSecret())
+    .update(`pool:${b64}`)
+    .digest("base64url");
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const parsed = JSON.parse(Buffer.from(b64, "base64url").toString("utf8")) as PoolHandTokenPayload;
+    if (!parsed || !parsed.handId || !parsed.dni || !parsed.exp) return null;
+    if (!VALID_POOL_POCKETS.includes(parsed.correctPocket)) return null;
+    if (Date.now() > Number(parsed.exp)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function dealTrucoSixCards(): {
   userCards: TrucoCardDto[];
   aiCards: TrucoCardDto[];
@@ -1203,11 +1373,23 @@ function buildDefaultDb(): JuegosSorteosDb {
         seqCodigo: 0,
         premios: defaultPremios.map((p) => ({ ...p })),
       },
+      pool: {
+        key: "pool",
+        nombre: "Pool",
+        prefijoCodigo: "PL",
+        implementado: true,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
+        totalParticipantes: 0,
+        seqCodigo: 0,
+        premios: defaultPremios.map((p) => ({ ...p })),
+      },
       bingo: {
         key: "bingo",
         nombre: "Bingo",
         prefijoCodigo: "BG",
-        implementado: false,
+        implementado: true,
         jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
         cicloNumero: 1,
         jugadasEnCiclo: 0,
@@ -1219,6 +1401,7 @@ function buildDefaultDb(): JuegosSorteosDb {
     codigos: [],
     ciclosInformes: [],
     jugadasDiarias: {},
+    bingoState: buildDefaultBingoState(todayArgentinaIso()),
   };
   return db;
 }
@@ -1719,6 +1902,9 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
           redeemedAt: c?.redeemedAt ? String(c.redeemedAt) : null,
           redeemedBy: c?.redeemedBy ? String(c.redeemedBy) : null,
           comprobanteNumero: c?.comprobanteNumero ? String(c.comprobanteNumero) : null,
+          ...(Number(c?.cantidadPremio) > 1 ? { cantidadPremio: cleanInt(c.cantidadPremio, 1, 10) } : {}),
+          ...(Number(c?.multiplicador) > 1 ? { multiplicador: cleanInt(c.multiplicador, 1, 10) } : {}),
+          ...(c?.bingoHitType ? { bingoHitType: c.bingoHitType } : {}),
         };
       })
     : [];
@@ -1753,6 +1939,10 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
     trucoUsedHands: Array.isArray(raw.trucoUsedHands)
       ? raw.trucoUsedHands.map((x: unknown) => String(x || "")).filter(Boolean).slice(0, 400)
       : [],
+    poolUsedHands: Array.isArray(raw.poolUsedHands)
+      ? raw.poolUsedHands.map((x: unknown) => String(x || "")).filter(Boolean).slice(0, 400)
+      : [],
+    bingoState: normalizeBingoState(raw.bingoState, todayArgentinaIso()),
   };
   mirrorPoolToGames(normalized);
   return normalized;
@@ -1995,9 +2185,69 @@ export async function handleErpJuegos(
                     MAX_PLENOS_RULETA
                   )
                 : undefined,
+            bingoEdition:
+              activeGame.key === "bingo" && db.bingoState
+                ? {
+                    edicionNumero: db.bingoState.edicionNumero,
+                    duracionDias: db.bingoState.duracionDias,
+                    fechaInicioIso: db.bingoState.fechaInicioIso,
+                    fechaFinIso: db.bingoState.fechaFinIso,
+                    diasRestantes: getBingoDaysRemaining(db.bingoState, today),
+                    finalizado: isBingoEditionFinished(db.bingoState, today),
+                    cortadoManualmente: db.bingoState.cortadoManualmente,
+                  }
+                : undefined,
             premios: premiosPublicos,
           },
           misCodigos,
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+
+    if (action === "bingo_card") {
+      const today = todayArgentinaIso();
+      if (!db.bingoState) db.bingoState = buildDefaultBingoState(today);
+      const bs = db.bingoState;
+      const clienteDni = cleanDniDigits(req.nextUrl.searchParams.get("clienteDni") || "");
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
+      const finalizado = isBingoEditionFinished(bs, today);
+      const diasRestantes = getBingoDaysRemaining(bs, today);
+
+      let card = null;
+      let dirty = false;
+      if (clienteDni && clienteDni.length >= 6 && clienteDni.length <= 10) {
+        if (!bs.cartonesPorDni[clienteDni]) {
+          bs.cartonesPorDni[clienteDni] = createPlayerBingoCard(clienteDni);
+          dirty = true;
+        }
+        card = bs.cartonesPorDni[clienteDni];
+      }
+
+      if (dirty) {
+        db.updatedAt = new Date().toISOString();
+        await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      }
+
+      const usedToday =
+        clienteDni && !isDemoDni ? Number(db.jugadasDiarias[`${today}|dni:${clienteDni}`] || 0) : 0;
+
+      return NextResponse.json(
+        {
+          ok: true,
+          esDemo: isDemoDni,
+          edition: {
+            edicionNumero: bs.edicionNumero,
+            duracionDias: bs.duracionDias,
+            fechaInicioIso: bs.fechaInicioIso,
+            fechaFinIso: bs.fechaFinIso,
+            diasRestantes,
+            finalizado,
+            cortadoManualmente: bs.cortadoManualmente,
+          },
+          card,
+          jugadasUsadasHoy: usedToday,
+          jugadasRestantesHoy: isDemoDni ? 999 : Math.max(0, 1 - usedToday),
         },
         { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
       );
@@ -2858,6 +3108,424 @@ export async function handleErpJuegos(
       });
     }
 
+    // Bingo 90 bolillas: gira el bolillero por 1 bolilla diaria por DNI
+    if (action === "bingo_draw") {
+      if (!moduleEnabled || !db.activo) {
+        return NextResponse.json(
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
+          { status: 403 }
+        );
+      }
+      const bingoGame = db.juegos.bingo;
+      if (!bingoGame || !bingoGame.implementado) {
+        return NextResponse.json(
+          { ok: false, message: "El juego Bingo no está habilitado." },
+          { status: 400 }
+        );
+      }
+      const today = todayArgentinaIso();
+      if (!db.bingoState) db.bingoState = buildDefaultBingoState(today);
+      const bs = db.bingoState;
+      if (isBingoEditionFinished(bs, today)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            editionFinished: true,
+            message: bs.cortadoManualmente
+              ? "Esta edición del Bingo fue finalizada por el comercio. ¡Pronto comienza una nueva!"
+              : "Finalizó el período de esta edición del Bingo. ¡Pronto comienza una nueva!",
+          },
+          { status: 400 }
+        );
+      }
+
+      const clienteDni = cleanDniDigits(body.clienteDni || body.dni || "");
+      if (!clienteDni || clienteDni.length < 6 || clienteDni.length > 10) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un número de documento (DNI) válido para jugar." },
+          { status: 400 }
+        );
+      }
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
+      const origen: "app" | "kiosco_windows" =
+        body.origen === "kiosco_windows" ? "kiosco_windows" : "app";
+
+      const dailyKey = `${today}|dni:${clienteDni}`;
+      const usedToday = Number(db.jugadasDiarias[dailyKey] || 0);
+      if (!isDemoDni && usedToday >= 1) {
+        return NextResponse.json(
+          {
+            ok: false,
+            limitReached: true,
+            jugadasUsadasHoy: usedToday,
+            jugadasRestantesHoy: 0,
+            message: "Próxima posibilidad mañana",
+          },
+          { status: 429 }
+        );
+      }
+
+      // Obtener o crear el cartón 3×9 del DNI en esta edición (si ya hizo cartón lleno, emitir nuevo cartón limpio)
+      if (!bs.cartonesPorDni[clienteDni] || bs.cartonesPorDni[clienteDni].fullCardCompleted) {
+        bs.cartonesPorDni[clienteDni] = createPlayerBingoCard(clienteDni);
+      }
+      const card = bs.cartonesPorDni[clienteDni];
+
+      const webStatus = await lookupClientWebStatusByDni(
+        tenant,
+        clienteDni,
+        body.clienteId ? Number(body.clienteId) : null,
+        String(body.clienteCodigo || "")
+      );
+      const clienteRegistradoWeb = Boolean(webStatus.registeredWeb && webStatus.found);
+      const clienteId = clienteRegistradoWeb ? webStatus.clienteId : null;
+      const clienteCodigo = clienteRegistradoWeb ? webStatus.clienteCodigo : "";
+      const clienteNombre = clienteRegistradoWeb
+        ? webStatus.clienteNombre
+        : String(isDemoDni ? "MODO DEMO (22.523.947)" : `DNI ${clienteDni}`)
+            .trim()
+            .slice(0, 120);
+
+      const sharedPool = db.premiosPool;
+      const esMenorDe18Play = !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
+      const hasCatalogPrizesPlay = sharedPool.premios.some(
+        (p) => p.activo && isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0
+      );
+      const playCatalogMeta =
+        hasCatalogPrizesPlay || esMenorDe18Play
+          ? await loadLiveCanjeCatalogWithStock(tenant)
+          : null;
+      const playStockMap = playCatalogMeta ? playCatalogMeta.stockByArtId : null;
+      const playAlcoholArtIds = playCatalogMeta ? playCatalogMeta.alcoholArtIds : null;
+      const isPremioStockEligible = (p: SlotPremioConfig) => {
+        if (!isPremioEligibleForAge(p, esMenorDe18Play, playAlcoholArtIds)) return false;
+        if (isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0 && playStockMap) {
+          return (playStockMap.get(Number(p.articuloId)) ?? 0) > 0;
+        }
+        return true;
+      };
+
+      const applyBingoMultiplierToPrize = (
+        basePremio: SlotPremioConfig,
+        mult: 1 | 2 | 3,
+        hitType: "numero" | "linea" | "carton_lleno"
+      ) => {
+        const suffix =
+          hitType === "carton_lleno"
+            ? " · CARTÓN LLENO (×3)"
+            : hitType === "linea"
+              ? " · LÍNEA (×2)"
+              : "";
+        let effectiveValor = basePremio.valor;
+        let cantidadPremio = 1;
+        let displayNombre = basePremio.nombre;
+
+        if (basePremio.tipo === "descuento_pct") {
+          effectiveValor = Math.min(100, round2(basePremio.valor * mult));
+          displayNombre =
+            mult > 1
+              ? `${effectiveValor}% OFF (${basePremio.nombre}${suffix})`
+              : basePremio.nombre;
+        } else if (basePremio.tipo === "puntos_club") {
+          effectiveValor = Math.round(basePremio.valor * mult);
+          displayNombre =
+            mult > 1
+              ? `${effectiveValor.toLocaleString("es-AR")} pts Club Fidel${suffix}`
+              : basePremio.nombre;
+        } else if (isArticlePremioTipo(basePremio.tipo)) {
+          cantidadPremio = mult;
+          displayNombre =
+            mult > 1 ? `${mult}× ${basePremio.nombre}${suffix}` : basePremio.nombre;
+        } else if (suffix) {
+          displayNombre = `${basePremio.nombre}${suffix}`;
+        }
+
+        return { effectiveValor, cantidadPremio, displayNombre };
+      };
+
+      if (isDemoDni) {
+        const activeWinningPrizes = sharedPool.premios.filter(
+          (p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p)
+        );
+        const demoWins = activeWinningPrizes.length > 0 && Math.random() < 0.72;
+        const drawnBall = pickBingoBallForOutcome(card, demoWins);
+        const evalRes = evaluateBingoBallOnCard(card, drawnBall);
+        card.lastPlayedDate = today;
+
+        let winner: SlotPremioConfig | null = null;
+        let codigoRecord: PremioEmitidoRecord | null = null;
+        let premioPub: AnyObj | null = null;
+
+        if (evalRes.isHit && activeWinningPrizes.length > 0) {
+          winner = activeWinningPrizes[Math.floor(Math.random() * activeWinningPrizes.length)];
+          const scaled = applyBingoMultiplierToPrize(
+            winner,
+            evalRes.multiplicador,
+            evalRes.hitType as "numero" | "linea" | "carton_lleno"
+          );
+          const nowIso = new Date().toISOString();
+          const expiresAt = new Date(
+            Date.now() + Math.max(1, db.validezDiasCodigo) * 24 * 60 * 60 * 1000
+          ).toISOString();
+          const demoNum = String(Math.floor(1000 + Math.random() * 9000));
+          codigoRecord = {
+            id: `demo_${Date.now()}`,
+            codigo: `${bingoGame.prefijoCodigo || "BG"}-DEMO-${demoNum}`,
+            juegoKey: "bingo",
+            juegoNombre: bingoGame.nombre,
+            premioId: winner.id,
+            premioNombre: scaled.displayNombre,
+            tipo: winner.tipo,
+            valor: scaled.effectiveValor,
+            articuloId: winner.articuloId,
+            articuloCodigo: winner.articuloCodigo,
+            articuloNombre: winner.articuloNombre,
+            articuloPrecio: winner.articuloPrecio,
+            imagenUrl: winner.imagenUrl,
+            participanteNumero: 0,
+            clienteId,
+            clienteCodigo,
+            clienteNombre: "DNI DE PRUEBA (22.523.947)",
+            clienteDni,
+            clienteRegistradoWeb: true,
+            esDemo: true,
+            origen,
+            estado: "DEMO",
+            createdAt: nowIso,
+            expiresAt,
+            redeemedAt: null,
+            redeemedBy: null,
+            comprobanteNumero: null,
+            cantidadPremio: scaled.cantidadPremio,
+            multiplicador: evalRes.multiplicador,
+            bingoHitType: evalRes.hitType as "numero" | "linea" | "carton_lleno",
+          };
+          premioPub = {
+            ...buildPublicPremioView(winner),
+            nombre: scaled.displayNombre,
+            valor: scaled.effectiveValor,
+            cantidadPremio: scaled.cantidadPremio,
+            multiplicador: evalRes.multiplicador,
+          };
+        }
+
+        // Persistir únicamente el cartón demo para poder probar aciertos, Línea ×2 y Cartón Lleno ×3 seguidos
+        db.updatedAt = new Date().toISOString();
+        await putTenantDoc(tenant, "juegos_sorteos_db", db);
+
+        return NextResponse.json({
+          ok: true,
+          esDemo: true,
+          won: Boolean(winner),
+          ball: drawnBall,
+          isHit: evalRes.isHit,
+          hitType: evalRes.hitType,
+          multiplicador: evalRes.multiplicador,
+          newCompletedRows: evalRes.newCompletedRows,
+          card,
+          edition: {
+            edicionNumero: bs.edicionNumero,
+            duracionDias: bs.duracionDias,
+            fechaInicioIso: bs.fechaInicioIso,
+            fechaFinIso: bs.fechaFinIso,
+            diasRestantes: getBingoDaysRemaining(bs, today),
+            finalizado: false,
+            cortadoManualmente: false,
+          },
+          premioGanado: premioPub,
+          codigoRecord,
+          clienteRegistradoWeb: true,
+          requiereRegistroWeb: false,
+          validezDiasCodigo: db.validezDiasCodigo,
+          jugadasUsadasHoy: 0,
+          jugadasRestantesHoy: 999,
+        });
+      }
+
+      // Jugada real: sorteo tipo urna sin reposición sobre el pool compartido de premios
+      syncPremiosPoolState(sharedPool);
+      const remainingPlays = Math.max(1, sharedPool.jugadasPorCiclo - sharedPool.jugadasEnCiclo);
+      const winningPool = sharedPool.premios
+        .filter((p) => p.activo && p.tipo !== "siga_participando" && isPremioStockEligible(p))
+        .map((p) => ({
+          premio: p,
+          rem: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
+        }))
+        .filter((item) => item.rem > 0);
+
+      const totalWinningRem = winningPool.reduce((acc, item) => acc + item.rem, 0);
+      const urnSize = Math.max(remainingPlays, totalWinningRem);
+      const roll = Math.floor(Math.random() * urnSize);
+
+      let winner: SlotPremioConfig | null = null;
+      let cursor = 0;
+      for (const item of winningPool) {
+        cursor += item.rem;
+        if (roll < cursor) {
+          winner = item.premio;
+          break;
+        }
+      }
+
+      const drawnBall = pickBingoBallForOutcome(card, Boolean(winner));
+      const evalRes = evaluateBingoBallOnCard(card, drawnBall);
+      card.lastPlayedDate = today;
+
+      sharedPool.totalParticipantes = cleanInt(sharedPool.totalParticipantes, 0) + 1;
+      sharedPool.jugadasEnCiclo = cleanInt(sharedPool.jugadasEnCiclo, 0) + 1;
+      const turn = sharedPool.totalParticipantes;
+      db.jugadasDiarias[dailyKey] = usedToday + 1;
+
+      let codigoRecord: PremioEmitidoRecord | null = null;
+      let premioPub: AnyObj | null = null;
+      let puntosAcreditados = false;
+      let puntosAcreditadosCantidad = 0;
+      let nuevoSaldoPuntos: number | null = null;
+
+      if (winner && evalRes.isHit) {
+        winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
+        winner.otorgadosCiclo = cleanInt(winner.otorgadosCiclo, 0) + 1;
+        bingoGame.seqCodigo = cleanInt(bingoGame.seqCodigo, 0) + 1;
+        const prefix = bingoGame.prefijoCodigo || "BG";
+        const codigo = `${prefix}-${String(bingoGame.seqCodigo).padStart(4, "0")}`;
+        const scaled = applyBingoMultiplierToPrize(
+          winner,
+          evalRes.multiplicador,
+          evalRes.hitType as "numero" | "linea" | "carton_lleno"
+        );
+        const nowIso = new Date().toISOString();
+        const validityDays = clienteRegistradoWeb
+          ? Math.max(1, db.validezDiasCodigo)
+          : UNREGISTERED_REGISTRATION_DAYS;
+        const expiresAt = new Date(
+          Date.now() + validityDays * 24 * 60 * 60 * 1000
+        ).toISOString();
+
+        codigoRecord = {
+          id: `jm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          codigo,
+          juegoKey: "bingo",
+          juegoNombre: bingoGame.nombre,
+          premioId: winner.id,
+          premioNombre: scaled.displayNombre,
+          tipo: winner.tipo,
+          valor: scaled.effectiveValor,
+          articuloId: winner.articuloId,
+          articuloCodigo: winner.articuloCodigo,
+          articuloNombre: winner.articuloNombre,
+          articuloPrecio: winner.articuloPrecio,
+          imagenUrl: winner.imagenUrl,
+          participanteNumero: turn,
+          clienteId,
+          clienteCodigo,
+          clienteNombre,
+          clienteDni,
+          clienteRegistradoWeb,
+          esDemo: false,
+          origen,
+          estado: "PENDIENTE",
+          createdAt: nowIso,
+          expiresAt,
+          redeemedAt: null,
+          redeemedBy: null,
+          comprobanteNumero: null,
+          cantidadPremio: scaled.cantidadPremio,
+          multiplicador: evalRes.multiplicador,
+          bingoHitType: evalRes.hitType as "numero" | "linea" | "carton_lleno",
+        };
+
+        if (winner.tipo === "puntos_club" && clienteRegistradoWeb) {
+          const cred = await creditClubFidelPrizePoints(
+            tenant,
+            codigoRecord,
+            {
+              clienteId,
+              clienteCodigo,
+              clienteNombre,
+              clienteDni,
+            },
+            "auto_club_fidel"
+          );
+          if (cred.ok && cred.accredited) {
+            puntosAcreditados = true;
+            puntosAcreditadosCantidad = cred.puntos;
+            nuevoSaldoPuntos = cred.saldoPuntos ?? null;
+            codigoRecord.estado = "CANJEADO";
+            codigoRecord.redeemedAt = nowIso;
+            codigoRecord.redeemedBy = "auto_club_fidel";
+            codigoRecord.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+          }
+        }
+
+        db.codigos.unshift(codigoRecord);
+        if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
+        premioPub = {
+          ...buildPublicPremioView(winner),
+          nombre: scaled.displayNombre,
+          valor: scaled.effectiveValor,
+          cantidadPremio: scaled.cantidadPremio,
+          multiplicador: evalRes.multiplicador,
+        };
+      } else {
+        winner = null;
+        const siga = sharedPool.premios.find(
+          (p) => p.tipo === "siga_participando" && p.activo
+        );
+        if (siga) {
+          siga.otorgados = cleanInt(siga.otorgados, 0) + 1;
+          siga.otorgadosCiclo = cleanInt(siga.otorgadosCiclo, 0) + 1;
+        }
+      }
+
+      const cycleCompleted = sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo;
+      const completedCycleReport = cycleCompleted
+        ? completeCycleAndRecordReport(db, bingoGame.nombre)
+        : null;
+
+      mirrorPoolToGames(db);
+      db.updatedAt = new Date().toISOString();
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+
+      return NextResponse.json({
+        ok: true,
+        esDemo: false,
+        won: Boolean(winner),
+        ball: drawnBall,
+        isHit: evalRes.isHit,
+        hitType: evalRes.hitType,
+        multiplicador: evalRes.multiplicador,
+        newCompletedRows: evalRes.newCompletedRows,
+        card,
+        edition: {
+          edicionNumero: bs.edicionNumero,
+          duracionDias: bs.duracionDias,
+          fechaInicioIso: bs.fechaInicioIso,
+          fechaFinIso: bs.fechaFinIso,
+          diasRestantes: getBingoDaysRemaining(bs, today),
+          finalizado: isBingoEditionFinished(bs, today),
+          cortadoManualmente: bs.cortadoManualmente,
+        },
+        turno: turn,
+        cicloNumero: sharedPool.cicloNumero,
+        jugadasEnCiclo: sharedPool.jugadasEnCiclo,
+        jugadasPorCiclo: sharedPool.jugadasPorCiclo,
+        cycleCompleted,
+        completedCycleReport,
+        premioGanado: premioPub,
+        codigoRecord,
+        puntosAcreditados,
+        puntosAcreditadosCantidad,
+        nuevoSaldoPuntos,
+        clienteRegistradoWeb,
+        requiereRegistroWeb: Boolean(winner && !clienteRegistradoWeb),
+        validezDiasCodigo: clienteRegistradoWeb
+          ? db.validezDiasCodigo
+          : UNREGISTERED_REGISTRATION_DAYS,
+        jugadasUsadasHoy: usedToday + 1,
+        jugadasRestantesHoy: 0,
+      });
+    }
+
     // Truco Argentino: iniciar mano (valida DNI y límite diario, reparte 6 cartas y sortea quién es mano)
     if (action === "truco_start") {
       if (!moduleEnabled || !db.activo) {
@@ -3238,6 +3906,397 @@ export async function handleErpJuegos(
       });
     }
 
+    // Pool: iniciar jugada (valida DNI y límite diario, sortea posición/dirección 45° en tablero 8×5)
+    if (action === "pool_start") {
+      if (!moduleEnabled || !db.activo) {
+        return NextResponse.json(
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
+          { status: 403 }
+        );
+      }
+
+      const poolGame = db.juegos.pool;
+      if (!poolGame || !poolGame.implementado) {
+        return NextResponse.json(
+          { ok: false, message: "El juego Pool no está habilitado." },
+          { status: 400 }
+        );
+      }
+
+      const clienteDni = cleanDniDigits(body.clienteDni || body.dni || "");
+      if (!clienteDni || clienteDni.length < 6 || clienteDni.length > 10) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un número de documento (DNI) válido para jugar." },
+          { status: 400 }
+        );
+      }
+
+      const isDemoDni = clienteDni === DEMO_UNLIMITED_DNI;
+      const origen: "app" | "kiosco_windows" =
+        body.origen === "kiosco_windows" ? "kiosco_windows" : "app";
+
+      const today = todayArgentinaIso();
+      const dailyKey = `${today}|dni:${clienteDni}`;
+      const usedToday = Number(db.jugadasDiarias[dailyKey] || 0);
+
+      if (!isDemoDni && usedToday >= 1) {
+        return NextResponse.json(
+          {
+            ok: false,
+            limitReached: true,
+            jugadasUsadasHoy: usedToday,
+            jugadasRestantesHoy: 0,
+            message: "Próxima posibilidad mañana",
+          },
+          { status: 429 }
+        );
+      }
+
+      const webStatus = await lookupClientWebStatusByDni(
+        tenant,
+        clienteDni,
+        body.clienteId ? Number(body.clienteId) : null,
+        String(body.clienteCodigo || "")
+      );
+      const clienteRegistradoWeb = Boolean(webStatus.registeredWeb && webStatus.found);
+      const clienteId = clienteRegistradoWeb ? webStatus.clienteId : null;
+      const clienteCodigo = clienteRegistradoWeb ? webStatus.clienteCodigo : "";
+      const clienteNombre = clienteRegistradoWeb
+        ? webStatus.clienteNombre
+        : String(isDemoDni ? "DNI DE PRUEBA (22.523.947)" : `DNI ${clienteDni}`)
+            .trim()
+            .slice(0, 120);
+
+      // Consumir la jugada diaria al iniciar para evitar recargas buscando otro tablero
+      if (!isDemoDni) {
+        db.jugadasDiarias[dailyKey] = usedToday + 1;
+        db.updatedAt = new Date().toISOString();
+        await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      }
+
+      const esMenorDe18Pool =
+        !isDemoDni && (Boolean(webStatus.esMenorDe18) || !clienteRegistradoWeb);
+      const puzzle = generateRandomPoolPuzzle();
+      const handId = `pl_${Date.now()}_${crypto.randomBytes(5).toString("hex")}`;
+      const poolToken = signPoolHandToken({
+        handId,
+        tenantSlug: tenant.slug,
+        dni: clienteDni,
+        isDemo: isDemoDni,
+        origen,
+        clienteId,
+        clienteCodigo,
+        clienteNombre,
+        clienteRegistradoWeb,
+        esMenorDe18: esMenorDe18Pool,
+        width: puzzle.width,
+        height: puzzle.height,
+        x0: puzzle.x0,
+        y0: puzzle.y0,
+        dx0: puzzle.dx0,
+        dy0: puzzle.dy0,
+        correctPocket: puzzle.correctPocket,
+        exp: Date.now() + 20 * 60 * 1000,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        esDemo: isDemoDni,
+        poolToken,
+        width: puzzle.width,
+        height: puzzle.height,
+        x0: puzzle.x0,
+        y0: puzzle.y0,
+        dx0: puzzle.dx0,
+        dy0: puzzle.dy0,
+        clienteNombre,
+        clienteRegistradoWeb,
+        validezDiasCodigo: db.validezDiasCodigo,
+        jugadasUsadasHoy: isDemoDni ? 0 : usedToday + 1,
+        jugadasRestantesHoy: isDemoDni ? 999 : 0,
+      });
+    }
+
+    // Pool: resolver jugada al elegir uno de los 6 agujeros (A..F)
+    if (action === "pool_finish") {
+      if (!moduleEnabled || !db.activo) {
+        return NextResponse.json(
+          { ok: false, message: "Juegos y Premios no está activo en este momento." },
+          { status: 403 }
+        );
+      }
+
+      const payload = verifyPoolHandToken(String(body.poolToken || ""));
+      if (!payload || payload.tenantSlug !== tenant.slug) {
+        return NextResponse.json(
+          { ok: false, message: "Partida de Pool inválida o expirada." },
+          { status: 400 }
+        );
+      }
+
+      const chosenPocketRaw = String(body.chosenPocket || "").trim().toUpperCase() as PoolPocketId;
+      if (!VALID_POOL_POCKETS.includes(chosenPocketRaw)) {
+        return NextResponse.json(
+          { ok: false, message: "Elegí un agujero válido (A, B, C, D, E o F)." },
+          { status: 400 }
+        );
+      }
+
+      const usedPoolHands = Array.isArray(db.poolUsedHands) ? db.poolUsedHands : [];
+      if (usedPoolHands.includes(payload.handId)) {
+        return NextResponse.json(
+          { ok: false, message: "Esta jugada de Pool ya fue resuelta." },
+          { status: 409 }
+        );
+      }
+
+      const poolGame = db.juegos.pool;
+      const sharedPool = db.premiosPool;
+      const playerWon = chosenPocketRaw === payload.correctPocket;
+
+      if (payload.isDemo) {
+        let winner: SlotPremioConfig | null = null;
+        let codigoRecord: PremioEmitidoRecord | null = null;
+        if (playerWon) {
+          const activeWinningPrizes = (sharedPool.premios || []).filter(
+            (p) => p.activo && p.tipo !== "siga_participando"
+          );
+          if (activeWinningPrizes.length > 0) {
+            winner = activeWinningPrizes[crypto.randomInt(0, activeWinningPrizes.length)];
+            const nowIso = new Date().toISOString();
+            const expiresAt = new Date(
+              Date.now() + Math.max(1, db.validezDiasCodigo) * 24 * 60 * 60 * 1000
+            ).toISOString();
+            const demoNum = String(crypto.randomInt(1000, 10000));
+            codigoRecord = {
+              id: `demo_${Date.now()}`,
+              codigo: `${poolGame.prefijoCodigo || "PL"}-DEMO-${demoNum}`,
+              juegoKey: "pool",
+              juegoNombre: poolGame.nombre || "Pool",
+              premioId: winner.id,
+              premioNombre: winner.nombre,
+              tipo: winner.tipo,
+              valor: winner.valor,
+              articuloId: winner.articuloId,
+              articuloCodigo: winner.articuloCodigo,
+              articuloNombre: winner.articuloNombre,
+              articuloPrecio: winner.articuloPrecio,
+              imagenUrl: winner.imagenUrl,
+              participanteNumero: 0,
+              clienteId: payload.clienteId,
+              clienteCodigo: payload.clienteCodigo,
+              clienteNombre: "DNI DE PRUEBA (22.523.947)",
+              clienteDni: payload.dni,
+              clienteRegistradoWeb: true,
+              esDemo: true,
+              origen: payload.origen,
+              estado: "DEMO",
+              createdAt: nowIso,
+              expiresAt,
+              redeemedAt: null,
+              redeemedBy: null,
+              comprobanteNumero: null,
+            };
+          }
+        }
+        return NextResponse.json({
+          ok: true,
+          esDemo: true,
+          won: Boolean(playerWon && winner),
+          matchedPocket: playerWon,
+          chosenPocket: chosenPocketRaw,
+          correctPocket: payload.correctPocket,
+          premioGanado: winner ? buildPublicPremioView(winner) : null,
+          codigoRecord,
+          clienteRegistradoWeb: true,
+          requiereRegistroWeb: false,
+          validezDiasCodigo: db.validezDiasCodigo,
+          jugadasUsadasHoy: 0,
+          jugadasRestantesHoy: 999,
+        });
+      }
+
+      // Jugada real: cerrar handId y actualizar el pool compartido de premios
+      db.poolUsedHands = [payload.handId, ...usedPoolHands].slice(0, 400);
+      syncPremiosPoolState(sharedPool);
+      sharedPool.totalParticipantes = cleanInt(sharedPool.totalParticipantes, 0) + 1;
+      sharedPool.jugadasEnCiclo = cleanInt(sharedPool.jugadasEnCiclo, 0) + 1;
+      const turn = sharedPool.totalParticipantes;
+
+      let winner: SlotPremioConfig | null = null;
+      let codigoRecord: PremioEmitidoRecord | null = null;
+      let poolPuntosAcreditados = false;
+      let poolPuntosAcreditadosCantidad = 0;
+      let poolNuevoSaldoPuntos: number | null = null;
+
+      if (playerWon) {
+        const liveCheck = await lookupClientWebStatusByDni(
+          tenant,
+          payload.dni,
+          payload.clienteId,
+          payload.clienteCodigo
+        );
+        const esMenorDe18Finish =
+          Boolean(payload.esMenorDe18) ||
+          Boolean(liveCheck.esMenorDe18) ||
+          !(liveCheck.registeredWeb && liveCheck.found);
+        const hasPoolCatalogPrizes = (sharedPool.premios || []).some(
+          (p) => p.activo && isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0
+        );
+        const poolFinishCatalogMeta =
+          esMenorDe18Finish || hasPoolCatalogPrizes
+            ? await loadLiveCanjeCatalogWithStock(tenant)
+            : null;
+        const poolStockMap = poolFinishCatalogMeta?.stockByArtId || null;
+        const poolAlcoholArtIds = poolFinishCatalogMeta?.alcoholArtIds || null;
+
+        const activeWinning = (sharedPool.premios || []).filter((p) => {
+          if (!p.activo || p.tipo === "siga_participando") return false;
+          if (!isPremioEligibleForAge(p, esMenorDe18Finish, poolAlcoholArtIds)) return false;
+          if (isArticlePremioTipo(p.tipo) && Number(p.articuloId) > 0 && poolStockMap) {
+            return (poolStockMap.get(Number(p.articuloId)) ?? 0) > 0;
+          }
+          return true;
+        });
+        const weightedPool = activeWinning
+          .map((p) => ({
+            premio: p,
+            weight: Math.max(0, cleanInt(p.cantidadPorCiclo, 0) - cleanInt(p.otorgadosCiclo, 0)),
+          }))
+          .filter((it) => it.weight > 0);
+
+        const totalWeight = weightedPool.reduce((acc, it) => acc + it.weight, 0);
+        if (totalWeight > 0) {
+          const roll = crypto.randomInt(0, totalWeight);
+          let cursor = 0;
+          for (const it of weightedPool) {
+            cursor += it.weight;
+            if (roll < cursor) {
+              winner = it.premio;
+              break;
+            }
+          }
+        }
+
+        if (winner) {
+          winner.otorgados = cleanInt(winner.otorgados, 0) + 1;
+          winner.otorgadosCiclo = cleanInt(winner.otorgadosCiclo, 0) + 1;
+          poolGame.seqCodigo = cleanInt(poolGame.seqCodigo, 0) + 1;
+          const prefix = poolGame.prefijoCodigo || "PL";
+          const codigo = `${prefix}-${String(poolGame.seqCodigo).padStart(4, "0")}`;
+          const nowIso = new Date().toISOString();
+          const isRegisteredNow = Boolean(liveCheck.registeredWeb && liveCheck.found);
+          const validityDays = isRegisteredNow
+            ? Math.max(1, db.validezDiasCodigo)
+            : UNREGISTERED_REGISTRATION_DAYS;
+          const expiresAt = new Date(
+            Date.now() + validityDays * 24 * 60 * 60 * 1000
+          ).toISOString();
+
+          codigoRecord = {
+            id: `pl_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+            codigo,
+            juegoKey: "pool",
+            juegoNombre: poolGame.nombre || "Pool",
+            premioId: winner.id,
+            premioNombre: winner.nombre,
+            tipo: winner.tipo,
+            valor: winner.valor,
+            articuloId: winner.articuloId,
+            articuloCodigo: winner.articuloCodigo,
+            articuloNombre: winner.articuloNombre,
+            articuloPrecio: winner.articuloPrecio,
+            imagenUrl: winner.imagenUrl,
+            participanteNumero: turn,
+            clienteId: isRegisteredNow ? liveCheck.clienteId : null,
+            clienteCodigo: isRegisteredNow ? liveCheck.clienteCodigo : "",
+            clienteNombre: isRegisteredNow ? liveCheck.clienteNombre : `DNI ${payload.dni}`,
+            clienteDni: payload.dni,
+            clienteRegistradoWeb: isRegisteredNow,
+            esDemo: false,
+            origen: payload.origen,
+            estado: "PENDIENTE",
+            createdAt: nowIso,
+            expiresAt,
+            redeemedAt: null,
+            redeemedBy: null,
+            comprobanteNumero: null,
+          };
+
+          if (winner.tipo === "puntos_club" && isRegisteredNow) {
+            const cred = await creditClubFidelPrizePoints(
+              tenant,
+              codigoRecord,
+              {
+                clienteId: liveCheck.clienteId,
+                clienteCodigo: liveCheck.clienteCodigo,
+                clienteNombre: liveCheck.clienteNombre,
+                clienteDni: payload.dni,
+              },
+              "auto_club_fidel"
+            );
+            if (cred.ok && cred.accredited) {
+              poolPuntosAcreditados = true;
+              poolPuntosAcreditadosCantidad = cred.puntos;
+              poolNuevoSaldoPuntos = cred.saldoPuntos ?? null;
+              codigoRecord.estado = "CANJEADO";
+              codigoRecord.redeemedAt = nowIso;
+              codigoRecord.redeemedBy = "auto_club_fidel";
+              codigoRecord.comprobanteNumero = `CLUB FIDEL +${cred.puntos.toLocaleString("es-AR")} PTS`;
+            }
+          }
+
+          db.codigos.unshift(codigoRecord);
+          if (db.codigos.length > 2000) db.codigos = db.codigos.slice(0, 2000);
+        }
+      }
+      if (!winner) {
+        const siga = (sharedPool.premios || []).find(
+          (p) => p.tipo === "siga_participando" && p.activo
+        );
+        if (siga) {
+          siga.otorgados = cleanInt(siga.otorgados, 0) + 1;
+          siga.otorgadosCiclo = cleanInt(siga.otorgadosCiclo, 0) + 1;
+        }
+      }
+
+      const poolCycleCompleted = sharedPool.jugadasEnCiclo >= sharedPool.jugadasPorCiclo;
+      const poolCompletedCycleReport = poolCycleCompleted
+        ? completeCycleAndRecordReport(db, poolGame.nombre || "Pool")
+        : null;
+
+      mirrorPoolToGames(db);
+      db.updatedAt = new Date().toISOString();
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+
+      return NextResponse.json({
+        ok: true,
+        esDemo: false,
+        won: Boolean(playerWon && winner),
+        matchedPocket: playerWon,
+        chosenPocket: chosenPocketRaw,
+        correctPocket: payload.correctPocket,
+        turno: turn,
+        cycleCompleted: poolCycleCompleted,
+        completedCycleReport: poolCompletedCycleReport,
+        premioGanado: winner ? buildPublicPremioView(winner) : null,
+        codigoRecord,
+        puntosAcreditados: poolPuntosAcreditados,
+        puntosAcreditadosCantidad: poolPuntosAcreditadosCantidad,
+        nuevoSaldoPuntos: poolNuevoSaldoPuntos,
+        clienteRegistradoWeb: Boolean(
+          codigoRecord ? codigoRecord.clienteRegistradoWeb : payload.clienteRegistradoWeb
+        ),
+        requiereRegistroWeb: Boolean(winner && codigoRecord && !codigoRecord.clienteRegistradoWeb),
+        validezDiasCodigo:
+          codigoRecord && !codigoRecord.clienteRegistradoWeb
+            ? UNREGISTERED_REGISTRATION_DAYS
+            : db.validezDiasCodigo,
+        jugadasUsadasHoy: 1,
+        jugadasRestantesHoy: 0,
+      });
+    }
+
     // Authenticated ERP POST actions
     const session = extractErpSessionFromRequest(req, tenant.slug);
     if (!session) {
@@ -3517,6 +4576,24 @@ export async function handleErpJuegos(
           MAX_PLENOS_RULETA
         );
       }
+      if (
+        rawTargetKey === "bingo" &&
+        body.bingoDuracionDias !== undefined &&
+        body.bingoDuracionDias !== null
+      ) {
+        const todayAr = todayArgentinaIso();
+        if (!db.bingoState) db.bingoState = buildDefaultBingoState(todayAr);
+        const nextDur = cleanInt(
+          body.bingoDuracionDias,
+          MIN_BINGO_DURACION_DIAS,
+          MAX_BINGO_DURACION_DIAS
+        );
+        db.bingoState.duracionDias = nextDur;
+        db.bingoState.fechaFinIso = addDaysIsoBingo(
+          db.bingoState.fechaInicioIso || todayAr,
+          nextDur - 1
+        );
+      }
       if (!keepJuegoVigente) {
         db.juegoVigente = jv;
       }
@@ -3533,6 +4610,75 @@ export async function handleErpJuegos(
       db.permitirModoKioscoSinLogin = true;
       mirrorPoolToGames(db);
       db.updatedAt = new Date().toISOString();
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
+    }
+
+    if (action === "bingo_cut") {
+      const todayAr = todayArgentinaIso();
+      if (!db.bingoState) db.bingoState = buildDefaultBingoState(todayAr);
+      const bs = db.bingoState;
+      const nowIso = new Date().toISOString();
+      if (!bs.cortadoManualmente) {
+        const stats = buildBingoEditionStats(bs, DEMO_UNLIMITED_DNI);
+        bs.historialEdiciones.unshift({
+          edicionNumero: bs.edicionNumero,
+          iniciadoAt: bs.iniciadoAt,
+          finalizadoAt: nowIso,
+          duracionDias: bs.duracionDias,
+          motivoCierre: "corte_manual",
+          cerradoPor: String(session.username || "admin"),
+          ...stats,
+        });
+        bs.historialEdiciones = bs.historialEdiciones.slice(0, 30);
+      }
+      bs.cortadoManualmente = true;
+      bs.activo = false;
+      bs.cortadoAt = nowIso;
+      bs.cortadoPor = String(session.username || "admin");
+      db.updatedAt = nowIso;
+      await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
+    }
+
+    if (action === "bingo_new_edition") {
+      const todayAr = todayArgentinaIso();
+      const prev = db.bingoState || buildDefaultBingoState(todayAr);
+      const nextDur = cleanInt(
+        body.duracionDias ?? body.bingoDuracionDias ?? prev.duracionDias ?? DEFAULT_BINGO_DURACION_DIAS,
+        MIN_BINGO_DURACION_DIAS,
+        MAX_BINGO_DURACION_DIAS
+      );
+      const nowIso = new Date().toISOString();
+      const hist = Array.isArray(prev.historialEdiciones) ? prev.historialEdiciones.slice() : [];
+      if (!prev.cortadoManualmente) {
+        const stats = buildBingoEditionStats(prev, DEMO_UNLIMITED_DNI);
+        if (stats.totalJugadores > 0 || stats.totalBolillasSacadas > 0) {
+          hist.unshift({
+            edicionNumero: prev.edicionNumero,
+            iniciadoAt: prev.iniciadoAt,
+            finalizadoAt: nowIso,
+            duracionDias: prev.duracionDias,
+            motivoCierre: todayAr > prev.fechaFinIso ? "plazo_cumplido" : "corte_manual",
+            cerradoPor: String(session.username || "admin"),
+            ...stats,
+          });
+        }
+      }
+      db.bingoState = {
+        edicionNumero: Math.max(1, prev.edicionNumero + 1),
+        activo: true,
+        duracionDias: nextDur,
+        iniciadoAt: nowIso,
+        fechaInicioIso: todayAr,
+        fechaFinIso: addDaysIsoBingo(todayAr, nextDur - 1),
+        cortadoManualmente: false,
+        cortadoAt: null,
+        cortadoPor: null,
+        cartonesPorDni: {},
+        historialEdiciones: hist.slice(0, 30),
+      };
+      db.updatedAt = nowIso;
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
       return NextResponse.json({ ok: true, db, summary: buildSummary(db) });
     }
