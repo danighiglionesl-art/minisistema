@@ -65,10 +65,19 @@ export interface JuegoConfigRecord {
   premios: SlotPremioConfig[];
 }
 
+export interface ClubFidelCanjePrizeItem {
+  movId: number;
+  articuloId: number | null;
+  articuloCodigo: string;
+  articuloNombre: string;
+  cantidad: number;
+  puntos: number;
+}
+
 export interface PremioEmitidoRecord {
   id: string;
   codigo: string;
-  juegoKey: JuegoKey;
+  juegoKey: JuegoKey | "club_fidel";
   juegoNombre: string;
   premioId: string;
   premioNombre: string;
@@ -86,13 +95,16 @@ export interface PremioEmitidoRecord {
   clienteDni: string;
   clienteRegistradoWeb: boolean;
   esDemo: boolean;
-  origen: "app" | "kiosco_windows";
+  origen: "app" | "kiosco_windows" | "club_fidel_canje";
   estado: "PENDIENTE" | "CANJEADO" | "ANULADO" | "VENCIDO" | "DEMO";
   createdAt: string;
   expiresAt: string;
   redeemedAt: string | null;
   redeemedBy: string | null;
   comprobanteNumero: string | null;
+  canjeItems?: ClubFidelCanjePrizeItem[];
+  canjeMovIds?: number[];
+  puntosCanjeados?: number;
 }
 
 export interface CicloCompletadoPremioItem {
@@ -404,6 +416,152 @@ async function creditClubFidelPrizePoints(
     puntos,
     saldoPuntos: cliRef.puntosFidelizacion,
   };
+}
+
+function buildClubFidelCanjePrizeRecordsFromDb(cliDb: AnyObj): PremioEmitidoRecord[] {
+  const movs = Array.isArray(cliDb?.movimientosFidelizacion) ? cliDb.movimientosFidelizacion : [];
+  const clientes = Array.isArray(cliDb?.clientes) ? cliDb.clientes : [];
+  const cliById = new Map<number, AnyObj>();
+  for (const c of clientes) {
+    const cid = Number(c?.id || 0);
+    if (cid > 0) cliById.set(cid, c);
+  }
+
+  const groups = new Map<string, AnyObj[]>();
+  for (const m of movs) {
+    if (!m || String(m.tipo || "").toUpperCase() !== "CANJE") continue;
+    if (m.anulado === true || String(m.estado || "APLICADO").toUpperCase() === "ANULADO") continue;
+    const mId = Number(m.id || 0);
+    const rawTk = String(m.nroTicketCanje || "").trim().toUpperCase();
+    const ticketCode = rawTk || (mId > 0 ? `CJ-${String(mId).padStart(5, "0")}` : "");
+    if (!ticketCode) continue;
+    const arr = groups.get(ticketCode) || [];
+    arr.push(m);
+    groups.set(ticketCode, arr);
+  }
+
+  const records: PremioEmitidoRecord[] = [];
+  for (const [ticketCode, rows] of groups.entries()) {
+    const pendingRows = rows.filter(
+      (r) => String(r.estadoEntrega || "PENDIENTE").trim().toUpperCase() !== "ENTREGADO"
+    );
+    const isPending = pendingRows.length > 0;
+    const activeRows = isPending ? pendingRows : rows;
+    const first = activeRows[0] || rows[0];
+    if (!first) continue;
+
+    const cid = Number(first.cId ?? first.clienteId ?? first.clientId ?? 0) || null;
+    const cliObj = cid ? cliById.get(cid) || null : null;
+    const clienteCodigo = String(
+      first.clienteCodigo || cliObj?.codigo || cliObj?.co || (cid ? String(cid) : "")
+    ).trim();
+    const clienteNombre = String(
+      first.clienteNombre || cliObj?.nombre || cliObj?.no || ""
+    ).trim();
+    const clienteDni = String(
+      first.dni || cliObj?.nroDoc || cliObj?.nd || cliObj?.cuit || ""
+    ).trim();
+
+    const canjeItems: ClubFidelCanjePrizeItem[] = activeRows.map((r) => {
+      const artIdRaw = Number(r.artId ?? r.articuloId ?? 0);
+      const qty = Math.max(1, Number(r.cantidad || 1));
+      const artNombre = String(
+        r.artNombre || r.productoNombre || r.detalle || "PRODUCTO CANJE CLUB FIDEL"
+      ).trim();
+      return {
+        movId: Number(r.id || 0),
+        articuloId: artIdRaw > 0 ? artIdRaw : null,
+        articuloCodigo: String(r.artCodigo ?? r.articuloCodigo ?? "").trim(),
+        articuloNombre: artNombre,
+        cantidad: qty,
+        puntos: Math.abs(Math.round(Number(r.puntos || 0))),
+      };
+    });
+
+    const totalPuntos = canjeItems.reduce((acc, it) => acc + it.puntos, 0);
+    const summaryLabel = canjeItems
+      .map((it) => `${it.cantidad > 1 ? `${it.cantidad}x ` : ""}${it.articuloNombre}`)
+      .join(" + ");
+    const firstItem = canjeItems[0];
+    const createdIso =
+      String(first.fechaEmisionIso || "").trim() ||
+      (typeof first.createdAt === "string" ? first.createdAt : "");
+
+    records.push({
+      id: `club_fidel_${ticketCode}`,
+      codigo: ticketCode,
+      juegoKey: "club_fidel",
+      juegoNombre: "Club Fidel",
+      premioId: `club_fidel:${ticketCode}`,
+      premioNombre: summaryLabel || "CANJE CLUB FIDEL",
+      tipo: "premio_catalogo",
+      valor: 0,
+      articuloId: firstItem?.articuloId ?? null,
+      articuloCodigo: firstItem?.articuloCodigo || "",
+      articuloNombre: firstItem?.articuloNombre || summaryLabel || "CANJE CLUB FIDEL",
+      articuloPrecio: 0,
+      imagenUrl: "",
+      participanteNumero: 0,
+      clienteId: cid,
+      clienteCodigo,
+      clienteNombre,
+      clienteDni,
+      clienteRegistradoWeb: true,
+      esDemo: false,
+      origen: "club_fidel_canje",
+      estado: isPending ? "PENDIENTE" : "CANJEADO",
+      createdAt: createdIso,
+      expiresAt: "",
+      redeemedAt: isPending ? null : String(first.entregadoAt || first.fechaEntrega || "") || null,
+      redeemedBy: isPending ? null : String(first.entregadoPor || "") || null,
+      comprobanteNumero: isPending
+        ? null
+        : String(first.comprobanteEntrega || first.comprobante || "") || null,
+      canjeItems,
+      canjeMovIds: activeRows.map((r) => Number(r.id || 0)).filter((n) => n > 0),
+      puntosCanjeados: totalPuntos,
+    });
+  }
+
+  return records;
+}
+
+async function loadClubFidelCanjePrizeRecords(tenant: ErpTenantRecord): Promise<{
+  cliDb: AnyObj;
+  records: PremioEmitidoRecord[];
+}> {
+  const fallbackCliDb = {
+    clientes: [] as AnyObj[],
+    movimientosFidelizacion: [] as AnyObj[],
+    movimientosCtaCte: [] as AnyObj[],
+    fidelizacionConfig: { porcentajeCompra: 0.8, diasVigencia: 365 },
+  };
+  const { payload: cliDb } = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallbackCliDb, {
+    bypassTrustWindow: true,
+  });
+  if (!Array.isArray(cliDb.clientes)) cliDb.clientes = [];
+  if (!Array.isArray(cliDb.movimientosFidelizacion)) cliDb.movimientosFidelizacion = [];
+  if (!Array.isArray(cliDb.movimientosCtaCte)) cliDb.movimientosCtaCte = [];
+  return {
+    cliDb,
+    records: buildClubFidelCanjePrizeRecordsFromDb(cliDb),
+  };
+}
+
+function isClubFidelCanjeAlcoholic(
+  rec: PremioEmitidoRecord,
+  alcoholArtIds: Set<number> | null
+): boolean {
+  if (isEmittedPrizeAlcoholic(rec, alcoholArtIds)) return true;
+  if (Array.isArray(rec.canjeItems)) {
+    for (const it of rec.canjeItems) {
+      if (Number(it.articuloId) > 0 && alcoholArtIds?.has(Number(it.articuloId))) return true;
+      if (isAlcoholicArticleOrPremio({ nombre: it.articuloNombre, articuloNombre: it.articuloNombre })) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function fmtDateAr(iso: string): string {
@@ -1958,6 +2116,35 @@ export async function handleErpJuegos(
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
       }
 
+      // Incorporar canjes pendientes del Club Fidel del mismo cliente
+      try {
+        const { records: canjeRecords } = await loadClubFidelCanjePrizeRecords(tenant);
+        for (const cj of canjeRecords) {
+          if (!cj || cj.estado !== "PENDIENTE") continue;
+          const cjDocKeys = extractDocKeys(cj.clienteDni);
+          const matchesId =
+            Boolean(regCheck.clienteId) &&
+            Number(cj.clienteId) > 1 &&
+            Number(cj.clienteId) === Number(regCheck.clienteId);
+          const matchesCod =
+            Boolean(regCheck.clienteCodigo) &&
+            Boolean(cj.clienteCodigo) &&
+            String(cj.clienteCodigo).trim() === String(regCheck.clienteCodigo).trim();
+          const matchesDni =
+            docKeySet.size > 0 && cjDocKeys.some((k) => docKeySet.has(k));
+          if (!matchesId && !matchesCod && !matchesDni) continue;
+          if (regCheck.esMenorDe18 && isClubFidelCanjeAlcoholic(cj, clientPrizesAlcoholIds)) {
+            continue;
+          }
+          matchingVigentes.push({
+            ...cj,
+            clienteId: regCheck.clienteId ?? cj.clienteId,
+            clienteCodigo: regCheck.clienteCodigo || cj.clienteCodigo,
+            clienteNombre: regCheck.clienteNombre || cj.clienteNombre,
+          });
+        }
+      } catch (_err) {}
+
       matchingVigentes.sort((a, b) => {
         const ea = Date.parse(a.expiresAt || "") || Number.MAX_SAFE_INTEGER;
         const eb = Date.parse(b.expiresAt || "") || Number.MAX_SAFE_INTEGER;
@@ -1994,7 +2181,13 @@ export async function handleErpJuegos(
       if (!code) {
         return NextResponse.json({ ok: false, message: "Ingresá un código de premio." }, { status: 400 });
       }
-      const rec = db.codigos.find((c) => c.codigo.toUpperCase() === code) || null;
+      let rec = db.codigos.find((c) => c.codigo.toUpperCase() === code) || null;
+      let isClubFidelCanjeRec = false;
+      if (!rec) {
+        const { records: canjeRecords } = await loadClubFidelCanjePrizeRecords(tenant);
+        rec = canjeRecords.find((c) => c.codigo.toUpperCase() === code) || null;
+        if (rec) isClubFidelCanjeRec = true;
+      }
       if (!rec) {
         return NextResponse.json({
           ok: true,
@@ -2018,7 +2211,9 @@ export async function handleErpJuegos(
           ok: true,
           found: true,
           valid: false,
-          reason: `El código ${code} ya fue otorgado${rec.comprobanteNumero ? ` en comprobante ${rec.comprobanteNumero}` : ""}.`,
+          reason: isClubFidelCanjeRec
+            ? `El canje Club Fidel ${code} ya fue entregado${rec.comprobanteNumero ? ` (${rec.comprobanteNumero})` : ""}.`
+            : `El código ${code} ya fue otorgado${rec.comprobanteNumero ? ` en comprobante ${rec.comprobanteNumero}` : ""}.`,
           record: rec,
         });
       }
@@ -2056,7 +2251,10 @@ export async function handleErpJuegos(
 
       if (webCheck.esMenorDe18) {
         const lookupCatalogMeta = await loadLiveCanjeCatalogWithStock(tenant);
-        if (isEmittedPrizeAlcoholic(rec, lookupCatalogMeta.alcoholArtIds)) {
+        const blockedAlcohol = isClubFidelCanjeRec
+          ? isClubFidelCanjeAlcoholic(rec, lookupCatalogMeta.alcoholArtIds)
+          : isEmittedPrizeAlcoholic(rec, lookupCatalogMeta.alcoholArtIds);
+        if (blockedAlcohol) {
           return NextResponse.json({
             ok: true,
             found: true,
@@ -2107,9 +2305,10 @@ export async function handleErpJuegos(
       }
 
       if (
-        !rec.clienteRegistradoWeb ||
-        rec.clienteId !== webCheck.clienteId ||
-        (webCheck.clienteNombre && rec.clienteNombre !== webCheck.clienteNombre)
+        !isClubFidelCanjeRec &&
+        (!rec.clienteRegistradoWeb ||
+          rec.clienteId !== webCheck.clienteId ||
+          (webCheck.clienteNombre && rec.clienteNombre !== webCheck.clienteNombre))
       ) {
         rec.clienteRegistradoWeb = true;
         rec.clienteId = webCheck.clienteId;
@@ -2117,6 +2316,14 @@ export async function handleErpJuegos(
         if (webCheck.clienteNombre) rec.clienteNombre = webCheck.clienteNombre;
         db.updatedAt = new Date().toISOString();
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
+      } else if (isClubFidelCanjeRec) {
+        rec = {
+          ...rec,
+          clienteId: webCheck.clienteId ?? rec.clienteId,
+          clienteCodigo: webCheck.clienteCodigo || rec.clienteCodigo,
+          clienteNombre: webCheck.clienteNombre || rec.clienteNombre,
+          clienteRegistradoWeb: true,
+        };
       }
 
       return NextResponse.json({
@@ -3054,10 +3261,81 @@ export async function handleErpJuegos(
       const comprobanteNumero = String(body.comprobanteNumero || "").trim().slice(0, 60);
       const rec = db.codigos.find((c) => c.codigo.toUpperCase() === code);
       if (!rec) {
-        return NextResponse.json(
-          { ok: false, message: `No se encontró el código ${code}.` },
-          { status: 404 }
+        // Verificar si corresponde a un Canje de Club Fidel (CJ-XXXXX)
+        const { cliDb, records: canjeRecords } = await loadClubFidelCanjePrizeRecords(tenant);
+        const canjeRec = canjeRecords.find((c) => c.codigo.toUpperCase() === code) || null;
+        if (!canjeRec) {
+          return NextResponse.json(
+            { ok: false, message: `No se encontró el código ${code}.` },
+            { status: 404 }
+          );
+        }
+        if (canjeRec.estado !== "PENDIENTE") {
+          return NextResponse.json(
+            { ok: false, message: `El canje Club Fidel ${code} ya fue entregado.` },
+            { status: 409 }
+          );
+        }
+
+        const { fmt: todayFmt, hora } = getArDatePartsForJuegos();
+        const fechaEntregaStr = `${todayFmt} ${hora}`;
+        const nowIso = new Date().toISOString();
+        const targetIds = new Set<number>(canjeRec.canjeMovIds || []);
+        let deliveredCount = 0;
+
+        for (const mRef of cliDb.movimientosFidelizacion) {
+          if (!mRef || String(mRef.tipo || "").toUpperCase() !== "CANJE") continue;
+          const mId = Number(mRef.id || 0);
+          const mTk = String(mRef.nroTicketCanje || "").trim().toUpperCase() ||
+            (mId > 0 ? `CJ-${String(mId).padStart(5, "0")}` : "");
+          if (mTk !== code && !targetIds.has(mId)) continue;
+          if (String(mRef.estadoEntrega || "PENDIENTE").trim().toUpperCase() === "ENTREGADO") continue;
+          if (!mRef.nroTicketCanje) mRef.nroTicketCanje = code;
+          mRef.estadoEntrega = "ENTREGADO";
+          // El stock ya fue descontado por el comprobante emitido en el Facturador (record_pos_sale)
+          mRef.stockDescontado = true;
+          mRef.fechaEntrega = fechaEntregaStr;
+          mRef.entregadoAt = nowIso;
+          mRef.entregadoPor = actor;
+          if (comprobanteNumero) mRef.comprobanteEntrega = comprobanteNumero;
+          deliveredCount++;
+        }
+
+        if (deliveredCount === 0) {
+          return NextResponse.json(
+            { ok: false, message: `El canje Club Fidel ${code} ya figura como ENTREGADO.` },
+            { status: 409 }
+          );
+        }
+
+        cliDb.updatedAt = nowIso;
+        cliDb.lastModifiedBy = actor;
+        cliDb.lastAction = "deliver_fidelizacion_canje_pos";
+        await patchTenantDocKeys(
+          tenant,
+          "clientes_db",
+          {
+            updatedAt: cliDb.updatedAt,
+            lastModifiedBy: actor,
+            lastAction: "deliver_fidelizacion_canje_pos",
+            movimientosFidelizacion: cliDb.movimientosFidelizacion,
+          },
+          cliDb,
+          actor,
+          "deliver_fidelizacion_canje_pos"
         );
+
+        return NextResponse.json({
+          ok: true,
+          origen: "club_fidel_canje",
+          record: {
+            ...canjeRec,
+            estado: "CANJEADO",
+            redeemedAt: nowIso,
+            redeemedBy: actor,
+            comprobanteNumero: comprobanteNumero || null,
+          },
+        });
       }
       if (rec.esDemo || rec.estado === "DEMO" || cleanDniDigits(rec.clienteDni) === DEMO_UNLIMITED_DNI) {
         return NextResponse.json(
