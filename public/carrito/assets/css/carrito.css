@@ -7046,18 +7046,27 @@ html[data-tenant="casanueva"] .store-req-bday-brand {
   object-fit: contain;
 }
 
+.store-req-bday-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
 .store-req-bday-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 900;
   line-height: 1.25;
 }
 
 .store-req-bday-sub {
   margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  opacity: 0.85;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  opacity: 0.88;
 }
 
 .store-req-bday-field {

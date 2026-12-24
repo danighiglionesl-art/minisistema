@@ -54,7 +54,7 @@
     html[data-juegos-kiosco="1"] #nx-subview-juegos-sorteos { display: block !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v74-20261224132000';
+    window.CARRITO_APP_VERSION = 'v75-20261224173500';
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -2816,8 +2816,19 @@
         <img id="store-req-bday-logo" src="../sistema/assets/img/logo-full.png?v=75" alt="" />
         <span id="store-req-bday-brand-name">CLUB FIDEL</span>
       </div>
-      <h3 id="store-req-bday-title" class="store-req-bday-title">Completá tu Fecha de Nacimiento</h3>
-      <p class="store-req-bday-sub">Es un dato obligatorio para continuar usando la App, validar mayoría de edad (+18) y activar tu beneficio de cumpleaños.</p>
+      <div class="store-req-bday-hero">
+        <div class="store-bday-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 12 20 22 4 22 4 12"></polyline>
+            <rect x="2" y="7" width="20" height="5" rx="1"></rect>
+            <line x1="12" y1="22" x2="12" y2="7"></line>
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
+          </svg>
+        </div>
+        <h3 id="store-req-bday-title" class="store-req-bday-title">¡Contanos cuándo cumplís años!</h3>
+        <p class="store-req-bday-sub">Queremos tener tu fecha de cumpleaños para saludarte en tu día con un obsequio especial.</p>
+      </div>
       <div class="store-req-bday-field">
         <label for="store-req-bday-input">Fecha de Nacimiento *</label>
         <input type="date" id="store-req-bday-input" class="store-req-bday-input" min="1900-01-01" autocomplete="bday" required />
@@ -2875,6 +2886,6 @@
   <script src="/sistema/assets/js/ruleta-casino-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/pool-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/bingo-engine.js?v=v59-20261206032000"></script>
-  <script src="assets/js/carrito.js?v=v74-20261224132000"></script>
+  <script src="assets/js/carrito.js?v=v76-20261224171500"></script>
 </body>
 </html>
