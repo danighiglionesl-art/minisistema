@@ -71278,21 +71278,21 @@ function initApp() {
     const pageSizeCss = isPortraitSheet ? 'A4 portrait' : 'A4 landscape';
     const sheetCss =
       fmt === 'a4'
-        ? `width:297mm; height:210mm; display:grid; grid-template-columns:1fr; grid-template-rows:210mm;`
+        ? `width:295mm; height:208mm; margin:1mm auto 0; display:grid; grid-template-columns:1fr; grid-template-rows:1fr;`
         : fmt === 'medio_a4'
-        ? `width:210mm; height:297mm; display:grid; grid-template-columns:210mm; grid-template-rows:repeat(2, 148.5mm);`
+        ? `width:208mm; height:294mm; margin:1.5mm auto 0; display:grid; grid-template-columns:1fr; grid-template-rows:repeat(2, 1fr);`
         : fmt === 'cuarto_a4'
-        ? `width:297mm; height:210mm; display:grid; grid-template-columns:repeat(2, 148.5mm); grid-template-rows:repeat(2, 105mm);`
-        : `width:210mm; height:297mm; display:grid; grid-template-columns:repeat(2, 105mm); grid-template-rows:repeat(4, 74.25mm);`;
+        ? `width:295mm; height:208mm; margin:1mm auto 0; display:grid; grid-template-columns:repeat(2, 1fr); grid-template-rows:repeat(2, 1fr);`
+        : `width:204mm; height:288mm; margin:4mm auto 0; display:grid; grid-template-columns:repeat(2, 102mm); grid-template-rows:repeat(4, 72mm);`;
 
     const fontScale =
       fmt === 'a4'
-        ? { head: '54pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '50mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
+        ? { head: '54pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '50mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm', logoMax: '82mm' }
         : fmt === 'medio_a4'
-        ? { head: '38pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '37mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
+        ? { head: '38pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '37mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm', logoMax: '58mm' }
         : fmt === 'cuarto_a4'
-        ? { head: '27pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '27mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' }
-        : { head: '19pt', title: '10.5pt', sub: '7.5pt', price: '25.5pt', priceLong: '22pt', bcMax: '24mm', line: '0.35mm', pad: '4.5mm 5mm 4mm 4.5mm' };
+        ? { head: '27pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '27mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm', logoMax: '40mm' }
+        : { head: '18pt', title: '10pt', sub: '7.5pt', price: '24pt', priceLong: '20.5pt', bcMax: '23mm', line: '0.35mm', pad: '3.5mm 4.5mm 3mm 4mm', logoMax: '26mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">
@@ -71307,6 +71307,7 @@ function initApp() {
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       background: #ffffff;
       color: #18181b;
       font-family: 'Montserrat', 'Segoe UI', Arial, Helvetica, sans-serif;
@@ -71317,6 +71318,8 @@ function initApp() {
       ${sheetCss}
       box-sizing: border-box;
       overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
       page-break-after: always;
       break-after: page;
     }
@@ -71327,8 +71330,12 @@ function initApp() {
     .op-sheet-cell {
       width: 100%;
       height: 100%;
+      min-width: 0;
+      min-height: 0;
       box-sizing: border-box;
       overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .op-preview-sheet--medio_a4 .op-sheet-cell:first-child {
       border-bottom: 0.35mm dashed #94a3b8;
@@ -71350,6 +71357,8 @@ function initApp() {
     .op-flyer {
       width: 100%;
       height: 100%;
+      min-width: 0;
+      min-height: 0;
       background: #ffffff;
       box-sizing: border-box;
       padding: ${fontScale.pad};
@@ -71357,19 +71366,25 @@ function initApp() {
       grid-template-columns: 33% ${fontScale.line} 1fr;
       column-gap: 4.2%;
       align-items: center;
+      overflow: hidden;
     }
     .op-flyer-logo-col {
       display: flex;
       align-items: center;
       justify-content: center;
       height: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
     }
     .op-flyer-logo-col img {
-      width: 92%;
+      width: ${fontScale.logoMax};
+      height: ${fontScale.logoMax};
+      max-width: 92%;
       max-height: 88%;
-      aspect-ratio: 1 / 1;
       object-fit: contain;
       border-radius: 50%;
+      display: block;
     }
     .op-flyer-vline {
       width: ${fontScale.line};
@@ -71379,11 +71394,13 @@ function initApp() {
     }
     .op-flyer-main {
       height: 92%;
+      min-width: 0;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       text-align: center;
-      min-width: 0;
+      overflow: hidden;
     }
     .op-flyer-head {
       font-size: ${fontScale.head};

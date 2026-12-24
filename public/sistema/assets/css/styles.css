@@ -14004,7 +14004,7 @@ html[data-theme="dark"] .op-fieldset .form-input:disabled {
 
 .op-format-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -14261,11 +14261,18 @@ html[data-theme="dark"] .op-fieldset .form-input:disabled {
 }
 
 .op-preview-sheet--octavo_a4 {
-  width: min(100%, 580px);
+  height: min(56vh, 520px);
+  width: auto;
+  max-width: 100%;
   aspect-ratio: 210 / 297;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(4, 1fr);
+}
+
+.op-preview-sheet--octavo_a4 .op-sheet-cell {
+  min-width: 0;
+  min-height: 0;
 }
 
 .op-preview-sheet--octavo_a4 .op-sheet-cell:nth-child(-n+6) {
@@ -14276,20 +14283,31 @@ html[data-theme="dark"] .op-fieldset .form-input:disabled {
   border-right: 1px dashed #94a3b8;
 }
 
+.op-preview-sheet--octavo_a4 .op-flyer {
+  padding: 5% 5.5%;
+  min-width: 0;
+  min-height: 0;
+}
+
 .op-preview-sheet--octavo_a4 .op-flyer-head {
-  font-size: clamp(13px, 10cqw, 40px);
+  font-size: clamp(9px, 9.2cqw, 22px);
 }
 
 .op-preview-sheet--octavo_a4 .op-flyer-title {
-  font-size: clamp(9px, 5.4cqw, 24px);
+  font-size: clamp(7px, 5cqw, 14px);
 }
 
 .op-preview-sheet--octavo_a4 .op-flyer-sub {
-  font-size: clamp(8px, 3.5cqw, 16px);
+  font-size: clamp(6px, 3.4cqw, 10px);
 }
 
 .op-preview-sheet--octavo_a4 .op-flyer-price {
-  font-size: clamp(15px, 11.4cqw, 48px);
+  font-size: clamp(11px, 10.6cqw, 26px);
+}
+
+.op-preview-sheet--octavo_a4 .op-flyer-bc-wrap svg {
+  width: 44%;
+  max-width: 90px;
 }
 
 .op-octavo-picker {
