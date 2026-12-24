@@ -70340,9 +70340,7 @@ function initApp() {
     const barcode13 = normalizeEan13Digits(op?.barcode || '290000100001');
     const svgBarcode = buildEan13BarcodeSvg(barcode13);
 
-    const titleLenCls =
-      titulo.length > 34 ? ' op-flyer-title--xlong' : titulo.length > 20 ? ' op-flyer-title--long' : '';
-    const priceLenCls = priceText.length >= 9 ? ' op-flyer-price--long' : '';
+    const priceLenCls = priceText.length >= 10 ? ' op-flyer-price--long' : '';
 
     return `
       <article class="op-flyer" style="--op-accent:${escapeHtml(brand.accentColor)};">
@@ -70354,7 +70352,7 @@ function initApp() {
           <div class="op-flyer-head">${escapeHtml(encabezado)}</div>
           <div class="op-flyer-hline" aria-hidden="true"></div>
           <div class="op-flyer-prod">
-            <div class="op-flyer-title${titleLenCls}">${escapeHtml(titulo)}</div>
+            <div class="op-flyer-title">${escapeHtml(titulo)}</div>
             ${presentacion ? `<div class="op-flyer-sub">${escapeHtml(presentacion)}</div>` : ''}
           </div>
           <div class="op-flyer-hline" aria-hidden="true"></div>
@@ -71229,10 +71227,10 @@ function initApp() {
 
     const fontScale =
       fmt === 'a4'
-        ? { head: '38pt', title: '29pt', titleLong: '23pt', titleXLong: '19.5pt', sub: '18.5pt', price: '66pt', priceLong: '53pt', bcMax: '46mm', line: '0.85mm', pad: '10mm 13mm 9mm 11mm' }
+        ? { head: '42pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '74mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
         : fmt === 'medio_a4'
-        ? { head: '26.5pt', title: '20pt', titleLong: '16pt', titleXLong: '13.5pt', sub: '13pt', price: '46pt', priceLong: '37pt', bcMax: '36mm', line: '0.65mm', pad: '7.5mm 9.5mm 6.5mm 8mm' }
-        : { head: '18.5pt', title: '14pt', titleLong: '11.2pt', titleXLong: '9.6pt', sub: '9.2pt', price: '32.5pt', priceLong: '26pt', bcMax: '28mm', line: '0.5mm', pad: '5.5mm 6.5mm 4.8mm 5.8mm' };
+        ? { head: '29pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '54mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
+        : { head: '20.5pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '39mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">
@@ -71289,9 +71287,8 @@ function initApp() {
       padding: ${fontScale.pad};
       display: grid;
       grid-template-columns: 33% ${fontScale.line} 1fr;
-      column-gap: 4%;
-      align-items: stretch;
-      overflow: hidden;
+      column-gap: 4.2%;
+      align-items: center;
     }
     .op-flyer-logo-col {
       display: flex;
@@ -71308,20 +71305,17 @@ function initApp() {
     }
     .op-flyer-vline {
       width: ${fontScale.line};
-      height: 96%;
-      align-self: center;
+      height: 92%;
       background: var(--op-accent, #c69d2b);
       border-radius: 2px;
     }
     .op-flyer-main {
-      height: 100%;
-      max-height: 100%;
+      height: 92%;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       text-align: center;
       min-width: 0;
-      overflow: hidden;
     }
     .op-flyer-head {
       font-size: ${fontScale.head};
@@ -71330,7 +71324,6 @@ function initApp() {
       color: var(--op-accent, #c69d2b);
       line-height: 1.04;
       text-transform: uppercase;
-      flex-shrink: 0;
     }
     .op-flyer-hline {
       width: 100%;
@@ -71340,35 +71333,27 @@ function initApp() {
       flex-shrink: 0;
     }
     .op-flyer-prod {
-      flex: 1 1 auto;
-      padding: 1.2% 1%;
+      padding: 1.5% 1%;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 0.14em;
-      min-height: 0;
+      gap: 0.16em;
     }
     .op-flyer-title {
       font-size: ${fontScale.title};
       font-weight: 800;
-      letter-spacing: 0.025em;
+      letter-spacing: 0.03em;
       color: #18181b;
       line-height: 1.1;
       text-transform: uppercase;
       overflow-wrap: anywhere;
     }
-    .op-flyer-title--long {
-      font-size: ${fontScale.titleLong};
-    }
-    .op-flyer-title--xlong {
-      font-size: ${fontScale.titleXLong};
-    }
     .op-flyer-sub {
       font-size: ${fontScale.sub};
       font-weight: 800;
-      letter-spacing: 0.025em;
+      letter-spacing: 0.03em;
       color: #18181b;
-      line-height: 1.12;
+      line-height: 1.14;
       text-transform: uppercase;
     }
     .op-flyer-price {
@@ -71378,7 +71363,6 @@ function initApp() {
       color: #18181b;
       line-height: 1;
       white-space: nowrap;
-      flex-shrink: 0;
     }
     .op-flyer-price--long {
       font-size: ${fontScale.priceLong};
