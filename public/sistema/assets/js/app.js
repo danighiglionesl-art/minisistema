@@ -70381,12 +70381,26 @@ function initApp() {
         reason: `Cupo máximo alcanzado (${op.cupoConsumido}/${op.cupoMaximo}).`
       };
     }
+    const hastaAgotarStock = Boolean(op.hastaAgotarStock);
+    if (hastaAgotarStock && Number(op.artId || 0) > 0) {
+      const linkedArt = (STATE.articulos || []).find(
+        (a) => Number(a.id) === Number(op.artId) && Number(a.bl) !== 1
+      );
+      if (linkedArt && Number(linkedArt.sf ?? 0) <= 0) {
+        return {
+          vigente: false,
+          code: 'AGOTADA',
+          label: 'Stock agotado',
+          reason: 'Stock agotado del artículo vinculado.'
+        };
+      }
+    }
     const y = refDate.getFullYear();
     const m = String(refDate.getMonth() + 1).padStart(2, '0');
     const d = String(refDate.getDate()).padStart(2, '0');
     const todayIso = `${y}-${m}-${d}`;
     const desde = String(op.fechaDesde || '').slice(0, 10);
-    const hasta = String(op.fechaHasta || '').slice(0, 10);
+    const hasta = hastaAgotarStock ? '' : String(op.fechaHasta || '').slice(0, 10);
 
     if (desde && todayIso < desde) {
       return {
@@ -70396,7 +70410,7 @@ function initApp() {
         reason: `Válida recién desde el ${formatIsoToAr(desde)}.`
       };
     }
-    if (hasta && todayIso > hasta) {
+    if (!hastaAgotarStock && hasta && todayIso > hasta) {
       return {
         vigente: false,
         code: 'VENCIDA',
@@ -70632,7 +70646,11 @@ function initApp() {
       const ev = evaluateOfertaPuntualVigencia(op);
       const desdeFmt = op.fechaDesde ? formatIsoToAr(op.fechaDesde) : '—';
       const hastaFmt = op.fechaHasta ? formatIsoToAr(op.fechaHasta) : '—';
-      const fechaTxt = desdeFmt === hastaFmt ? desdeFmt : `${desdeFmt} al ${hastaFmt}`;
+      const fechaTxt = op.hastaAgotarStock
+        ? `${desdeFmt} · Hasta Agotar Stock`
+        : desdeFmt === hastaFmt
+        ? desdeFmt
+        : `${desdeFmt} al ${hastaFmt}`;
       const horaTxt = op.todoElDia || (!op.horaDesde && !op.horaHasta)
         ? 'Todo el día'
         : `${String(op.horaDesde || '00:00').slice(0, 5)} a ${String(op.horaHasta || '23:59').slice(0, 5)} hs`;
@@ -70889,6 +70907,17 @@ function initApp() {
   }
 
   function syncOpTimeAndCupoControls() {
+    const hastaAgotar = Boolean(document.getElementById('op-hasta-agotar-stock')?.checked);
+    const fHasta = document.getElementById('op-fecha-hasta');
+    const fHastaGroup = document.getElementById('op-fecha-hasta-group');
+    if (fHasta) {
+      fHasta.disabled = hastaAgotar;
+      fHasta.required = !hastaAgotar;
+    }
+    if (fHastaGroup) {
+      fHastaGroup.classList.toggle('is-disabled-field', hastaAgotar);
+    }
+
     const allDay = Boolean(document.getElementById('op-todo-el-dia')?.checked);
     const hD = document.getElementById('op-hora-desde');
     const hH = document.getElementById('op-hora-hasta');
@@ -70909,9 +70938,12 @@ function initApp() {
 
     const fDesde = document.getElementById('op-fecha-desde');
     const fHasta = document.getElementById('op-fecha-hasta');
+    const chkHastaAgotar = document.getElementById('op-hasta-agotar-stock');
     const hDesde = document.getElementById('op-hora-desde');
     const hHasta = document.getElementById('op-hora-hasta');
     const chkTodo = document.getElementById('op-todo-el-dia');
+
+    if (chkHastaAgotar) chkHastaAgotar.checked = false;
 
     if (preset === 'hoy') {
       if (fDesde) fDesde.value = toIso(now);
@@ -70982,7 +71014,9 @@ function initApp() {
       document.getElementById('op-unidades').value = String(exUnits);
       document.getElementById('op-barcode').value = existing.barcode || generateOfertaPuntualTempBarcode(existing.id, existing.id);
       document.getElementById('op-fecha-desde').value = existing.fechaDesde || todayIso;
-      document.getElementById('op-fecha-hasta').value = existing.fechaHasta || todayIso;
+      document.getElementById('op-fecha-hasta').value = existing.fechaHasta || existing.fechaDesde || todayIso;
+      const chkHasEdit = document.getElementById('op-hasta-agotar-stock');
+      if (chkHasEdit) chkHasEdit.checked = Boolean(existing.hastaAgotarStock);
       document.getElementById('op-todo-el-dia').checked = existing.todoElDia !== false;
       document.getElementById('op-hora-desde').value = existing.horaDesde || '08:00';
       document.getElementById('op-hora-hasta').value = existing.horaHasta || '22:00';
@@ -71005,6 +71039,8 @@ function initApp() {
       document.getElementById('op-barcode').value = generateOfertaPuntualTempBarcode(0, 0);
       document.getElementById('op-fecha-desde').value = todayIso;
       document.getElementById('op-fecha-hasta').value = todayIso;
+      const chkHasNew = document.getElementById('op-hasta-agotar-stock');
+      if (chkHasNew) chkHasNew.checked = false;
       document.getElementById('op-todo-el-dia').checked = true;
       document.getElementById('op-hora-desde').value = '08:00';
       document.getElementById('op-hora-hasta').value = '22:00';
@@ -71043,8 +71079,11 @@ function initApp() {
     }
 
     const fechaDesde = document.getElementById('op-fecha-desde')?.value || getTodayIsoLocal();
-    const fechaHasta = document.getElementById('op-fecha-hasta')?.value || fechaDesde;
-    if (fechaHasta < fechaDesde) {
+    const hastaAgotarStock = Boolean(document.getElementById('op-hasta-agotar-stock')?.checked);
+    const fechaHasta = hastaAgotarStock
+      ? ''
+      : document.getElementById('op-fecha-hasta')?.value || fechaDesde;
+    if (!hastaAgotarStock && fechaHasta < fechaDesde) {
       setOpFormAlert('La Fecha Hasta no puede ser anterior a la Fecha Desde.');
       return;
     }
@@ -71081,6 +71120,7 @@ function initApp() {
       ivaPct: linkedArt ? Number(linkedArt.iva ?? 21) : 21,
       fechaDesde,
       fechaHasta,
+      hastaAgotarStock,
       todoElDia: Boolean(document.getElementById('op-todo-el-dia')?.checked),
       horaDesde: document.getElementById('op-hora-desde')?.value || '08:00',
       horaHasta: document.getElementById('op-hora-hasta')?.value || '22:00',
@@ -71227,10 +71267,10 @@ function initApp() {
 
     const fontScale =
       fmt === 'a4'
-        ? { head: '42pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '74mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
+        ? { head: '54pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '50mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
         : fmt === 'medio_a4'
-        ? { head: '29pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '54mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
-        : { head: '20.5pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '39mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
+        ? { head: '38pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '37mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
+        : { head: '27pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '27mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">
@@ -71557,6 +71597,7 @@ function initApp() {
   document.querySelectorAll('[data-op-preset]').forEach((btn) => {
     btn.addEventListener('click', () => applyOpVigenciaPreset(btn.getAttribute('data-op-preset')));
   });
+  document.getElementById('op-hasta-agotar-stock')?.addEventListener('change', syncOpTimeAndCupoControls);
   document.getElementById('op-todo-el-dia')?.addEventListener('change', syncOpTimeAndCupoControls);
   document.getElementById('op-limitar-cupo')?.addEventListener('change', syncOpTimeAndCupoControls);
 
