@@ -143,6 +143,8 @@ const CORE_RETAIL_MODULES: string[] = [
   "juegos_sorteos:slots",
   "juegos_sorteos:truco",
   "juegos_sorteos:ruleta",
+  "juegos_sorteos:ruleta_casino",
+  "juegos_sorteos:bingo",
   "juegos_sorteos:vigente",
   "whatsapp",
   "estadisticas",
