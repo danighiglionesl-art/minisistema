@@ -1666,11 +1666,16 @@
     try {
       const res = await fetch(`${OFERTAS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
-      if (data && data.ok && data.escalaMonto && typeof data.escalaMonto === 'object') {
-        state.escalaMonto = data.escalaMonto;
-        escalaMontoLoaded = true;
-        updateCartBadge();
-        syncCartCheckoutFieldsUi();
+      if (data && data.ok) {
+        if (Array.isArray(data.ofertasPuntuales)) {
+          state.ofertasPuntuales = data.ofertasPuntuales;
+        }
+        if (data.escalaMonto && typeof data.escalaMonto === 'object') {
+          state.escalaMonto = data.escalaMonto;
+          escalaMontoLoaded = true;
+          updateCartBadge();
+          syncCartCheckoutFieldsUi();
+        }
       }
     } catch (_e) {}
     return state.escalaMonto || null;
@@ -5706,11 +5711,13 @@
     if (state.activePortalSec === 'perfil') {
       renderPortalPerfilSection();
     } else if (state.activePortalSec === 'consultador') {
+      loadEscalaMontoFromApi(true);
       renderConsultadorSection();
       if (document.activeElement && typeof document.activeElement.blur === 'function') {
         document.activeElement.blur();
       }
     } else if (state.activePortalSec === 'soy-cajero') {
+      loadEscalaMontoFromApi(true);
       renderSoyCajeroSection();
       if (document.activeElement && typeof document.activeElement.blur === 'function') {
         document.activeElement.blur();
@@ -6051,6 +6058,7 @@
     const gameTag = document.getElementById('nx-juegos-active-name');
     const turnsLbl = document.getElementById('nx-slots-turns-lbl');
     const fsBtn = document.getElementById('nx-juegos-fs-btn');
+    const loadingEl = document.getElementById('nx-juegos-loading');
     const disabledEl = document.getElementById('nx-juegos-disabled-msg');
     const cabinet = document.getElementById('nx-slots-cabinet');
     const trucoCabinet = document.getElementById('nx-truco-cabinet');
@@ -6090,8 +6098,17 @@
       }
     }
 
-    if (!data || !data.ok) return;
+    if (!data || !data.ok) {
+      if (loadingEl) loadingEl.hidden = false;
+      if (disabledEl) disabledEl.hidden = true;
+      if (cabinet) cabinet.hidden = true;
+      if (trucoCabinet) trucoCabinet.hidden = true;
+      if (ruletaCabinet) ruletaCabinet.hidden = true;
+      if (ruletaCasinoCabinet) ruletaCasinoCabinet.hidden = true;
+      return;
+    }
 
+    if (loadingEl) loadingEl.hidden = true;
     if (titleEl) titleEl.textContent = data.tituloPublico || 'Juegos y Premios';
     if (gameTag) gameTag.textContent = data.juegoActivo?.nombre || 'Slots';
 
@@ -6349,6 +6366,10 @@
       }
     } catch (err) {
       console.warn('Error cargando Juegos y Sorteos:', err);
+      const loadingEl = document.getElementById('nx-juegos-loading');
+      const disabledEl = document.getElementById('nx-juegos-disabled-msg');
+      if (loadingEl) loadingEl.hidden = true;
+      if (disabledEl && !juegosState.data) disabledEl.hidden = false;
     }
   };
 
@@ -6500,6 +6521,7 @@
       });
     }
     juegosState.limitNoticeShown = false;
+    renderJuegosUiFromData(juegosState.data);
     loadJuegosPublicState();
     if (isJuegosSalonMode() && dniInp) {
       dniInp.value = '';
@@ -6709,6 +6731,48 @@
     const digits = q.replace(/\D/g, '');
     const isPureNumeric = /^\d+$/.test(q);
     let scaleMeta = null;
+
+    // 0a. Código de barras temporario de Oferta Puntual (EAN-13 prefijo 29...)
+    if (isPureNumeric && digits.length >= 12) {
+      const opCode13 = digits.length === 14 && digits.startsWith('029') ? digits.slice(1) : digits.slice(0, 13);
+      if (opCode13.length === 13 && opCode13.startsWith('29') && Array.isArray(state.ofertasPuntuales)) {
+        const now = new Date();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const nowHm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const op = state.ofertasPuntuales.find((x) => {
+          if (!x || x.bajaLogica || x.activa === false || String(x.barcode || '').trim() !== opCode13) return false;
+          if (x.limitarCupo && Number(x.cupoMaximo) > 0 && Number(x.cupoConsumido || 0) >= Number(x.cupoMaximo)) return false;
+          if (x.fechaDesde && todayIso < String(x.fechaDesde).slice(0, 10)) return false;
+          if (x.fechaHasta && todayIso > String(x.fechaHasta).slice(0, 10)) return false;
+          if (!x.todoElDia && x.horaDesde && x.horaHasta) {
+            const hd = String(x.horaDesde).slice(0, 5);
+            const hh = String(x.horaHasta).slice(0, 5);
+            if (x.fechaDesde === x.fechaHasta && (nowHm < hd || nowHm > hh)) return false;
+          }
+          return true;
+        });
+        if (op) {
+          const linked = op.artId ? catalogPool.find((a) => Number(a.id) === Number(op.artId)) : null;
+          const opArt = {
+            id: Number(op.artId || -Number(op.id || 1)),
+            c: op.codigo || 'OFERTA',
+            n: `${op.encabezado || 'OFERTA'} · ${op.titulo}${op.presentacion ? ' ' + op.presentacion : ''}`,
+            r: linked?.r || 0,
+            mk: linked?.mk || 0,
+            bc: [{ c: opCode13 }],
+            fr: 0,
+            bl: 0,
+            cw: 1,
+            sf: linked ? Number(linked.sf || 99) : 99,
+            al: Number(linked?.al || op.ivaPct || 21),
+            p1f: Number(op.precioOferta) || 0,
+            p2f: Number(op.precioOferta) || 0,
+            im: linked?.im || ''
+          };
+          return { exact: opArt, scaleMeta: null, list: [opArt] };
+        }
+      }
+    }
 
     // 0. Soporte para etiquetas de balanza EAN-13 (prefijos 20, 21 o 23 + PLU 5 dígitos + peso/importe 5 dígitos + verificador)
     let scaleDigits = digits;
@@ -11198,6 +11262,9 @@
         document.documentElement.setAttribute('data-juegos-kiosco', '1');
       }
       openClientPortalSection('juegos-sorteos', { kiosco: Boolean(state._juegosKioscoMode) });
+    } else if (state.client) {
+      // Precargar en segundo plano el juego vigente para abrir Juegos y Sorteos al instante sin delay
+      loadJuegosPublicState();
     }
     const bootMods = window.__ERP_TENANT_BOOT__?.enabledModules;
     if (
