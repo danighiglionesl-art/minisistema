@@ -295,7 +295,10 @@ export async function handleErpOfertas(
 
       const todayIso = getArgentinaDateIso();
       const fechaDesde = String(incoming.fechaDesde || todayIso).trim().slice(0, 10) || todayIso;
-      const fechaHasta = String(incoming.fechaHasta || fechaDesde).trim().slice(0, 10) || fechaDesde;
+      const hastaAgotarStock = Boolean(incoming.hastaAgotarStock);
+      const fechaHasta = hastaAgotarStock
+        ? ""
+        : String(incoming.fechaHasta || fechaDesde).trim().slice(0, 10) || fechaDesde;
       const todoElDia = incoming.todoElDia !== false;
       const horaDesde = todoElDia ? "" : String(incoming.horaDesde || "00:00").trim().slice(0, 5);
       const horaHasta = todoElDia ? "" : String(incoming.horaHasta || "23:59").trim().slice(0, 5);
@@ -338,6 +341,7 @@ export async function handleErpOfertas(
         ivaPct,
         fechaDesde,
         fechaHasta,
+        hastaAgotarStock,
         todoElDia,
         horaDesde,
         horaHasta,
