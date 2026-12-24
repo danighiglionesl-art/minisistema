@@ -1617,7 +1617,7 @@ export async function handleErpClientes(
       postAction === "get_client_portal_data";
 
     const docSnap = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
-      bypassTrustWindow: !isReadOnlyPostAction,
+      bypassTrustWindow: !isReadOnlyPostAction || postAction === "get_client_portal_data",
     });
     const initialRev = docSnap.rev;
     const rawLoadedDb = docSnap.payload;
@@ -5325,10 +5325,18 @@ export async function handleErpClientes(
         createdMovs.push(mov);
       }
 
-      const nuevoSaldoPuntos = Math.max(0, puntosDisponibles - puntosRequeridos);
-      cliRef.puntosFidelizacion = nuevoSaldoPuntos;
-      cliRef.puntosCanjeadosHist =
-        Math.round(Number(cliRef.puntosCanjeadosHist || 0)) + puntosRequeridos;
+      const hadSumaMovs = db.movimientosFidelizacion.some(
+        (m: AnyObj) => getfidMovClientId(m) === cId && String(m?.tipo || "").toUpperCase() === "SUMA"
+      );
+      let nuevoSaldoPuntos = Math.max(0, puntosDisponibles - puntosRequeridos);
+      if (hadSumaMovs) {
+        const recomputed = recomputeClientFidTotals(db, clientIdx);
+        nuevoSaldoPuntos = recomputed.vigentes;
+      } else {
+        cliRef.puntosFidelizacion = nuevoSaldoPuntos;
+        cliRef.puntosCanjeadosHist =
+          Math.round(Number(cliRef.puntosCanjeadosHist || 0)) + puntosRequeridos;
+      }
       cliRef.ultimoMovFidelizacion = todayFmt;
 
       if (entregarAhora) {

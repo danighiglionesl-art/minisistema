@@ -14836,7 +14836,16 @@ function renderFidClientMovementsTable(page = null) {
     return;
   }
 
-  const allMovs = STATE.movimientosFidelizacion.filter((m) => Number(m.clientId ?? m.cId ?? 0) === Number(client.id));
+  const allMovs = STATE.movimientosFidelizacion
+    .filter((m) => Number(m.clientId ?? m.cId ?? 0) === Number(client.id))
+    .slice()
+    .sort((a, b) => {
+      const idDiff = (Number(b.id) || 0) - (Number(a.id) || 0);
+      if (idDiff !== 0) return idDiff;
+      const dateA = `${String(a.fechaEmisionIso || '')} ${String(a.hora || '')}`;
+      const dateB = `${String(b.fechaEmisionIso || '')} ${String(b.hora || '')}`;
+      return dateB.localeCompare(dateA);
+    });
   const filteredMovs = allMovs.filter((m) => {
     if (filterEst === 'todos') return true;
     const tipo = String(m.tipo || 'SUMA').toUpperCase();
@@ -18003,7 +18012,12 @@ function initApp() {
       targetId === 'sec-fid-canjes' ||
       targetId === 'sec-fid-cumpleanos'
     ) {
-      Promise.all([loadCatalogDatabase(), loadClientesDatabase(targetId === 'sec-fid-canjes' || targetId === 'sec-fid-cumpleanos')]).then(() => {
+      const forceFreshFid =
+        targetId === 'sec-fid-operaciones' ||
+        targetId === 'sec-fid-clientes' ||
+        targetId === 'sec-fid-canjes' ||
+        targetId === 'sec-fid-cumpleanos';
+      Promise.all([loadCatalogDatabase(), loadClientesDatabase(forceFreshFid)]).then(() => {
         updateFidelizacionKpisAndSummary();
         if (targetId === 'sec-fid-operaciones') {
           renderFidOperacionesClientView();

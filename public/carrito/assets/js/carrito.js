@@ -5887,10 +5887,12 @@
       renderPortalJuegosSection();
     } else if (state.activePortalSec === 'puntos') {
       renderPortalPuntosSection();
+      loadClientPortalData();
     } else if (state.activePortalSec === 'compras') {
       renderPortalComprasSection();
     } else if (state.activePortalSec === 'premios') {
       renderPortalPremiosSection();
+      loadClientPortalData();
       syncStoreCatalogIfChanged(true);
     }
   };
@@ -9163,7 +9165,9 @@
 
     const myTicketsBox = document.getElementById('nx-premios-my-tickets-box');
     if (myTicketsBox) {
-      const movs = Array.isArray(state.portalData?.fidelizacionMovs) ? state.portalData.fidelizacionMovs : [];
+      const movs = Array.isArray(state.portalData?.movimientosFidelizacion)
+        ? state.portalData.movimientosFidelizacion
+        : [];
       const canjeMovs = movs.filter((m) => String(m.tipo || '').toUpperCase() === 'CANJE').slice(0, 8);
       if (canjeMovs.length === 0) {
         myTicketsBox.hidden = true;
@@ -9177,14 +9181,15 @@
           canjeMovs
             .map((m, idx) => {
               const tk = buildCanjeTicketFromMov(m, idx);
-              const isDelivered = tk.estadoEntrega === 'ENTREGADO';
+              const tkNum = tk?.nroTicketCanje || m.nroTicketCanje || `CJ-${String(m.id || idx + 1).padStart(5, '0')}`;
+              const isDelivered = tk?.estadoEntrega === 'ENTREGADO';
               const badge = isDelivered
                 ? `<span style="font-size:0.7rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:0.1rem 0.45rem; border-radius:999px;">✅ ENTREGADO</span>`
                 : `<span style="font-size:0.7rem; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #fde68a; padding:0.1rem 0.45rem; border-radius:999px;">⏳ PENDIENTE DE RETIRO</span>`;
               return `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:0.6rem; padding:0.42rem 0; border-bottom:1px solid #e2e8f0; font-size:0.84rem; flex-wrap:wrap;">
                   <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
-                    <strong style="font-family:monospace; color:#092837; background:#e0f2fe; padding:0.12rem 0.45rem; border-radius:6px;">${escapeHtml(tk.nroTicket)}</strong>
+                    <strong style="font-family:monospace; color:#092837; background:#e0f2fe; padding:0.12rem 0.45rem; border-radius:6px;">${escapeHtml(tkNum)}</strong>
                     <span><strong>${Number(m.cantidad || 1)}x</strong> ${escapeHtml(m.artNombre || m.motivo || 'Premio')}</span>
                     ${badge}
                   </div>
@@ -10822,8 +10827,31 @@
           throw new Error(data?.message || 'No se pudo completar el canje de premios.');
         }
         state.premiosCart = [];
-        if (data.client) saveSession(data.client);
+        if (data.client) {
+          saveSession(data.client);
+          state.portalData.puntosResumen = {
+            ...(state.portalData.puntosResumen || {}),
+            vigentes: Math.max(0, Math.round(Number(data.client.puntosFidelizacion) || 0)),
+            acumulados: Math.max(0, Math.round(Number(data.client.puntosAcumuladosHist ?? state.portalData.puntosResumen?.acumulados) || 0)),
+            canjeados: Math.max(0, Math.round(Number(data.client.puntosCanjeadosHist ?? state.portalData.puntosResumen?.canjeados) || 0))
+          };
+        }
+        if (Array.isArray(data.movements) && data.movements.length > 0) {
+          const prevMovs = Array.isArray(state.portalData.movimientosFidelizacion)
+            ? state.portalData.movimientosFidelizacion
+            : [];
+          const newIds = new Set(data.movements.map((x) => Number(x?.id || 0)));
+          state.portalData.movimientosFidelizacion = [
+            ...data.movements,
+            ...prevMovs.filter((x) => !newIds.has(Number(x?.id || 0)))
+          ];
+        }
+        renderPortalHomeCards();
+        renderPortalPuntosSection();
+        renderPortalPremiosSection();
         await loadClientPortalData();
+        renderPortalHomeCards();
+        renderPortalPuntosSection();
         renderPortalPremiosSection();
         showToast(`🎉 ¡Canje confirmado! ${data.summary || ''}`);
         const ticketToOpen =
@@ -10863,7 +10891,9 @@
       const btnOpenTk = e.target.closest('[data-open-canje-mov-id]');
       if (!btnOpenTk) return;
       const movId = String(btnOpenTk.getAttribute('data-open-canje-mov-id') || '');
-      const movs = Array.isArray(state.portalData?.fidelizacionMovs) ? state.portalData.fidelizacionMovs : [];
+      const movs = Array.isArray(state.portalData?.movimientosFidelizacion)
+        ? state.portalData.movimientosFidelizacion
+        : [];
       const idx = movs.findIndex((m) => String(m.id || '') === movId);
       const mov = idx >= 0 ? movs[idx] : null;
       if (!mov) return;
