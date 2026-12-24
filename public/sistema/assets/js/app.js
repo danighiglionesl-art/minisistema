@@ -103725,10 +103725,10 @@ function initApp() {
       const first = item.estado.firstName || 'Cliente';
       const pct = item.estado.descuentoPct || 20;
       const msg = item.estado.isBirthdayToday
-        ? `¡Feliz Cumple ${first}! Desde ${ACTIVE_BRAND.name} (${ACTIVE_BRAND.clubName}) te deseamos un gran día. Hoy en las compras para tu celebración gozás del ${pct}% de descuento (1 uso, excepto cigarrillos).`
+        ? `¡Feliz Cumple ${first}! Desde ${ACTIVE_BRAND.name} te deseamos un gran día. Hoy en las compras para tu celebración gozás del ${pct}% de descuento.`
         : item.estado.daysUntil === 1
-          ? `¡Hola ${first}! Falta 1 día para tu cumple y en ${ACTIVE_BRAND.clubName} se vienen sorpresas.`
-          : `¡Hola ${first}! Faltan ${item.estado.daysUntil} días para tu cumple y en ${ACTIVE_BRAND.clubName} se vienen sorpresas.`;
+          ? `¡Hola ${first}! Falta 1 día para tu cumple y en ${ACTIVE_BRAND.name} se vienen sorpresas.`
+          : `¡Hola ${first}! Faltan ${item.estado.daysUntil} días para tu cumple y en ${ACTIVE_BRAND.name} se vienen sorpresas.`;
       return `https://wa.me/${item.waDigits}?text=${encodeURIComponent(msg)}`;
     }
 
