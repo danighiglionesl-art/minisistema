@@ -39471,6 +39471,23 @@ function initApp() {
     const tipoDocVal = document.getElementById('cli-tipo-doc').value.toUpperCase() || 'DNI';
     const defaultEmptyDoc = (tipoDocVal === 'CUIT' || tipoDocVal === 'CUIL') ? '00-00000000-0' : '00000000';
     const nroDocVal = document.getElementById('cli-nro-doc').value.trim().toUpperCase() || defaultEmptyDoc;
+    const docDigitsClean = nroDocVal.replace(/\D/g, '');
+    const isEmpresaCuit = tipoDocVal === 'CUIT' && docDigitsClean.length === 11 && /^(30|33|34)/.test(docDigitsClean);
+    const isGenericCliCode = codigo === '1' || codigo === '2';
+    if (!isEmpresaCuit && !isGenericCliCode) {
+      const todayIsoLocal = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      if (!fechaNacimiento || !/^\d{4}-\d{2}-\d{2}$/.test(fechaNacimiento) || fechaNacimiento < '1900-01-01' || fechaNacimiento > todayIsoLocal) {
+        switchClientDialogTab('cli-tab-generales');
+        const fnEl = document.getElementById('cli-fecha-nacimiento');
+        if (fnEl) {
+          fnEl.classList.add('is-invalid');
+          fnEl.focus();
+        }
+        alertEl.textContent = 'LA FECHA DE NACIMIENTO ES OBLIGATORIA PARA CLIENTES PERSONA HUMANA.';
+        alertEl.hidden = false;
+        return;
+      }
+    }
     let dupDoc = findDuplicateClientByDoc(nroDocVal, STATE.editingClientId);
     let unifiedFromProveedor = null;
     if (dupDoc) {

@@ -16,6 +16,7 @@ import {
   buildAlcoholicArticleIdsSet,
   extractClientBirthDateRaw,
   isAlcoholicArticleOrPremio,
+  isAlcoholRestrictedByBirthDate,
   isMinorFromBirthDate,
 } from "../alcohol-age-guard";
 import {
@@ -705,7 +706,7 @@ async function lookupClientWebStatusByDni(
       };
     }
     const fechaNacimiento = extractClientBirthDateRaw(bestMatch);
-    const esMenorDe18 = isMinorFromBirthDate(fechaNacimiento, todayArgentinaIso());
+    const esMenorDe18 = isAlcoholRestrictedByBirthDate(fechaNacimiento, todayArgentinaIso());
     return {
       found: true,
       registeredWeb: true,

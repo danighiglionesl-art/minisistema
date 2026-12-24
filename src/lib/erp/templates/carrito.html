@@ -54,7 +54,7 @@
     html[data-juegos-kiosco="1"] #nx-subview-juegos-sorteos { display: block !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v73-20261223231500';
+    window.CARRITO_APP_VERSION = 'v74-20261224132000';
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -2809,6 +2809,27 @@
     <div id="store-bday-flyer-stage" class="store-bday-stage"></div>
   </div>
 
+  <!-- VENTANA EMERGENTE OBLIGATORIA: COMPLETAR FECHA DE NACIMIENTO -->
+  <div id="store-required-bday-overlay" class="store-req-bday-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="store-req-bday-title">
+    <form id="store-req-bday-form" class="store-req-bday-card" novalidate>
+      <div class="store-req-bday-brand">
+        <img id="store-req-bday-logo" src="../sistema/assets/img/logo-full.png?v=75" alt="" />
+        <span id="store-req-bday-brand-name">CLUB FIDEL</span>
+      </div>
+      <h3 id="store-req-bday-title" class="store-req-bday-title">Completá tu Fecha de Nacimiento</h3>
+      <p class="store-req-bday-sub">Es un dato obligatorio para continuar usando la App, validar mayoría de edad (+18) y activar tu beneficio de cumpleaños.</p>
+      <div class="store-req-bday-field">
+        <label for="store-req-bday-input">Fecha de Nacimiento *</label>
+        <input type="date" id="store-req-bday-input" class="store-req-bday-input" min="1900-01-01" autocomplete="bday" required />
+      </div>
+      <p id="store-req-bday-error" class="store-req-bday-error" hidden></p>
+      <div class="store-req-bday-actions">
+        <button type="submit" id="btn-store-req-bday-save" class="store-req-bday-btn-primary">Guardar y Continuar</button>
+        <button type="button" id="btn-store-req-bday-logout" class="store-req-bday-btn-secondary">Cerrar sesión</button>
+      </div>
+    </form>
+  </div>
+
   <!-- =========================================================
        BOTONES FLOTANTES FIJOS ABAJO (Diseño y ubicación Reikionline + WhatsApp, colores Casa Nueva)
        ========================================================= -->
@@ -2854,6 +2875,6 @@
   <script src="/sistema/assets/js/ruleta-casino-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/pool-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/bingo-engine.js?v=v59-20261206032000"></script>
-  <script src="assets/js/carrito.js?v=v72-20261223103000"></script>
+  <script src="assets/js/carrito.js?v=v74-20261224132000"></script>
 </body>
 </html>

@@ -86,6 +86,14 @@ export function isMinorFromBirthDate(
   return age !== null && age < 18;
 }
 
+export function isAlcoholRestrictedByBirthDate(
+  rawBirthDate: unknown,
+  todayIso?: string
+): boolean {
+  const age = computeAgeYearsArgentina(rawBirthDate, todayIso);
+  return age === null || age < 18;
+}
+
 export function isAlcoholicRubroName(rawRubroName: unknown): boolean {
   const norm = normalizeUpperNoAccents(rawRubroName);
   if (!norm) return false;

@@ -21,7 +21,9 @@ import {
   buildAlcoholicArticleIdsSet,
   extractClientBirthDateRaw,
   isAlcoholicArticleOrPremio,
+  isAlcoholRestrictedByBirthDate,
   isMinorFromBirthDate,
+  parseBirthDateYmd,
   todayArgentinaIsoDate,
 } from "../alcohol-age-guard";
 import {
@@ -1998,7 +2000,20 @@ export async function handleErpClientes(
       }
       if (Object.prototype.hasOwnProperty.call(data, "fechaNacimiento")) {
         const fnVal = String(data.fechaNacimiento || "").trim();
-        if (fnVal) cliRef.fechaNacimiento = fnVal;
+        if (fnVal) {
+          const parsedFn = parseBirthDateYmd(fnVal);
+          const todayArFn = todayArgentinaIsoDate();
+          const normIso = parsedFn
+            ? `${String(parsedFn.y).padStart(4, "0")}-${String(parsedFn.m).padStart(2, "0")}-${String(parsedFn.d).padStart(2, "0")}`
+            : "";
+          if (!parsedFn || normIso > todayArFn) {
+            return NextResponse.json(
+              { ok: false, message: "Ingresá una Fecha de Nacimiento válida." },
+              { status: 400 }
+            );
+          }
+          cliRef.fechaNacimiento = normIso;
+        }
       }
       if (cliRef.nombre) {
         cliRef.razonSocial = cliRef.razonSocial || cliRef.nombre;
@@ -2008,7 +2023,18 @@ export async function handleErpClientes(
         applyCasaNuevaAutoMayoristaIfEligible(tenant, cliRef);
       }
 
-      return commit(`${postAction}:${cId}`, { client: cliRef, cliente: cliRef });
+      const updatedCumpleanosEstado = buildClientCumpleanosEstado({
+        client: cliRef,
+        config: db.cumpleanosConfig,
+        usos: db.cumpleanosUsos,
+        todayIso: todayArgentinaIsoDate(),
+      });
+
+      return commit(`${postAction}:${cId}`, {
+        client: cliRef,
+        cliente: cliRef,
+        cumpleanosEstado: updatedCumpleanosEstado,
+      });
     }
 
     if (
@@ -2064,6 +2090,22 @@ export async function handleErpClientes(
           { ok: false, message: "El Nombre o Razón Social es obligatorio." },
           { status: 400 }
         );
+      }
+
+      if (isNewOnlineReg) {
+        const rawRegFn = String(incoming.fechaNacimiento ?? prev.fechaNacimiento ?? "").trim();
+        const parsedRegFn = parseBirthDateYmd(rawRegFn);
+        const todayArReg = todayArgentinaIsoDate();
+        const normRegFn = parsedRegFn
+          ? `${String(parsedRegFn.y).padStart(4, "0")}-${String(parsedRegFn.m).padStart(2, "0")}-${String(parsedRegFn.d).padStart(2, "0")}`
+          : "";
+        if (!parsedRegFn || normRegFn > todayArReg) {
+          return NextResponse.json(
+            { ok: false, message: "La Fecha de Nacimiento es obligatoria y debe ser una fecha válida." },
+            { status: 400 }
+          );
+        }
+        incoming.fechaNacimiento = normRegFn;
       }
 
       const cleanNum = sanitizeStreetNumber(incoming.numero ?? prev.numero ?? "S/N");
@@ -5144,7 +5186,7 @@ export async function handleErpClientes(
       }
       const cliRef = db.clientes[clientIdx];
       const cliBirthRaw = extractClientBirthDateRaw(cliRef);
-      if (isMinorFromBirthDate(cliBirthRaw, todayIso)) {
+      if (isAlcoholRestrictedByBirthDate(cliBirthRaw, todayIso)) {
         const { payload: rawCatalogForAge } = await getTenantDoc<AnyObj>(
           tenant,
           "catalog_db",
@@ -5160,8 +5202,9 @@ export async function handleErpClientes(
           return NextResponse.json(
             {
               ok: false,
-              message:
-                "Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.",
+              message: !cliBirthRaw
+                ? "Debés registrar tu Fecha de Nacimiento en la App para verificar mayoría de edad (+18) antes de canjear bebidas alcohólicas."
+                : "Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.",
             },
             { status: 403 }
           );

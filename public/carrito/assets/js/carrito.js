@@ -649,13 +649,20 @@
       }
       renderPortalHeader();
       renderPortalHomeCards();
-      if (typeof showLoggedClientPromoPopupIfNeeded === 'function') {
+      const missingBdayBlocked =
+        typeof enforceRequiredBirthDateModalIfNeeded === 'function'
+          ? enforceRequiredBirthDateModalIfNeeded()
+          : false;
+      if (!missingBdayBlocked && typeof showLoggedClientPromoPopupIfNeeded === 'function') {
         if (state._promoPopupShownMode === 'guest' && typeof closeLoggedClientPromoPopup === 'function') {
           closeLoggedClientPromoPopup();
         }
         showLoggedClientPromoPopupIfNeeded();
       }
     } else {
+      if (typeof enforceRequiredBirthDateModalIfNeeded === 'function') {
+        enforceRequiredBirthDateModalIfNeeded();
+      }
       document.documentElement.removeAttribute('data-has-client');
       if (guestActions) guestActions.hidden = true;
       if (floatingLoginBtn) floatingLoginBtn.hidden = false;
@@ -1787,12 +1794,157 @@
     };
   };
 
+  function getTodayArgentinaIsoLocal() {
+    return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+
+  function normalizeClientBirthDateIso(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    let y = 0, mo = 0, d = 0;
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      y = Number(m[1]); mo = Number(m[2]); d = Number(m[3]);
+    } else {
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (m) {
+        d = Number(m[1]); mo = Number(m[2]); y = Number(m[3]);
+      }
+    }
+    if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    const check = new Date(Date.UTC(y, mo - 1, d));
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
+      return '';
+    }
+    const iso = `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (iso > getTodayArgentinaIsoLocal()) return '';
+    return iso;
+  }
+
+  function hasValidClientBirthDate(cli) {
+    if (!cli || typeof cli !== 'object') return false;
+    return Boolean(
+      normalizeClientBirthDateIso(cli.fechaNacimiento || cli.fn || cli.fnac || cli.fecha_nacimiento || '')
+    );
+  }
+
+  var requiredBirthDateBound = false;
+
+  function bindRequiredBirthDateModalEvents() {
+    if (requiredBirthDateBound) return;
+    const form = document.getElementById('store-req-bday-form');
+    const logoutBtn = document.getElementById('btn-store-req-bday-logout');
+    if (!form) return;
+    requiredBirthDateBound = true;
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!state.client) return;
+      const inp = document.getElementById('store-req-bday-input');
+      const errEl = document.getElementById('store-req-bday-error');
+      const saveBtn = document.getElementById('btn-store-req-bday-save');
+      if (errEl) errEl.hidden = true;
+
+      const normIso = normalizeClientBirthDateIso(inp?.value || '');
+      if (!normIso) {
+        if (errEl) {
+          errEl.textContent = 'Ingresá una fecha de nacimiento válida para continuar.';
+          errEl.hidden = false;
+        }
+        inp?.focus();
+        return;
+      }
+
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+      }
+
+      try {
+        const res = await fetch(CLIENTES_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_client_profile',
+            cId: state.client.id,
+            profile: { fechaNacimiento: normIso }
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.ok || !data.client) {
+          throw new Error(data?.message || 'No se pudo guardar la fecha de nacimiento.');
+        }
+
+        state.client = { ...state.client, ...data.client, fechaNacimiento: normIso };
+        try {
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state.client));
+        } catch (_e) {}
+        if (data.cumpleanosEstado) {
+          state.portalData.cumpleanosEstado = data.cumpleanosEstado;
+        }
+        const profInput = document.getElementById('nx-prof-fecha-nacimiento');
+        if (profInput) profInput.value = normIso;
+
+        const ov = document.getElementById('store-required-bday-overlay');
+        if (ov) ov.hidden = true;
+        showToast('Fecha de nacimiento guardada.');
+        loadClientPortalData();
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || 'No se pudo guardar la fecha de nacimiento.';
+          errEl.hidden = false;
+        }
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Guardar y Continuar';
+        }
+      }
+    });
+
+    logoutBtn?.addEventListener('click', () => {
+      const ov = document.getElementById('store-required-bday-overlay');
+      if (ov) ov.hidden = true;
+      saveSession(null);
+      switchStoreView('catalogo');
+    });
+  }
+
+  function enforceRequiredBirthDateModalIfNeeded() {
+    const ov = document.getElementById('store-required-bday-overlay');
+    if (!ov) return false;
+    if (!state.client || hasValidClientBirthDate(state.client)) {
+      ov.hidden = true;
+      return false;
+    }
+    bindRequiredBirthDateModalEvents();
+    const logoEl = document.getElementById('store-req-bday-logo');
+    const brandNameEl = document.getElementById('store-req-bday-brand-name');
+    const inp = document.getElementById('store-req-bday-input');
+    const errEl = document.getElementById('store-req-bday-error');
+    if (logoEl && (STORE_BRAND.assets?.logoSymbol || STORE_BRAND.assets?.logo1x1)) {
+      logoEl.src = STORE_BRAND.assets.logoSymbol || STORE_BRAND.assets.logo1x1;
+    }
+    if (brandNameEl) {
+      brandNameEl.textContent = STORE_BRAND.clubUpper || STORE_BRAND.name || 'CLUB FIDEL';
+    }
+    if (inp) {
+      inp.max = getTodayArgentinaIsoLocal();
+    }
+    if (errEl) errEl.hidden = true;
+    if (typeof closeLoggedClientPromoPopup === 'function') closeLoggedClientPromoPopup();
+    closeStoreBirthdayFlyer();
+    ov.hidden = false;
+    return true;
+  }
+
   const closeStoreBirthdayFlyer = () => {
     const ov = document.getElementById('store-bday-flyer-overlay');
     if (ov) ov.hidden = true;
   };
 
   const showStoreBirthdayFlyerIfNeeded = (forceShow = false) => {
+    if (!forceShow && state.client && !hasValidClientBirthDate(state.client)) return;
     const ov = document.getElementById('store-bday-flyer-overlay');
     const stage = document.getElementById('store-bday-flyer-stage');
     const est = state.portalData?.cumpleanosEstado;
@@ -4710,13 +4862,17 @@
         : celLocal;
 
       const email = (document.getElementById('reg-email')?.value || '').trim().toLowerCase();
-      if (!nombrePila || !apellido || !calle || !email) {
+      const fechaNacimientoReg = normalizeClientBirthDateIso(document.getElementById('reg-fecha-nacimiento')?.value || '');
+      if (!nombrePila || !apellido || !calle || !email || !fechaNacimientoReg) {
         if (feedback) {
-          feedback.textContent = 'Completá los campos obligatorios (* Nombre, * Apellido, * Calle y E-mail de registro).';
+          feedback.textContent = !fechaNacimientoReg
+            ? 'La Fecha de Nacimiento es obligatoria y debe ser una fecha válida.'
+            : 'Completá los campos obligatorios (* Nombre, * Apellido, * Calle, * Fecha de Nacimiento y E-mail de registro).';
           feedback.className = 'form-feedback is-error';
           feedback.hidden = false;
         }
         setRegistrationActiveTab('reg-tab-generales');
+        if (!fechaNacimientoReg) document.getElementById('reg-fecha-nacimiento')?.focus();
         return;
       }
 
@@ -5641,7 +5797,9 @@
         // Si el cliente abrió la App instalada (standalone PWA) y aún no recibió sus +1.000 pts, acreditarlos automáticamente
         checkAndClaimPwaInstallBonus(false);
         syncCartCheckoutFieldsUi();
-        showStoreBirthdayFlyerIfNeeded(false);
+        if (!enforceRequiredBirthDateModalIfNeeded()) {
+          showStoreBirthdayFlyerIfNeeded(false);
+        }
       }
     } catch (err) {
       console.warn('No se pudieron actualizar los datos del portal del cliente:', err);
@@ -10246,6 +10404,17 @@
       const locVal = (document.getElementById('nx-prof-localidad')?.value || 'ALCIRA GIGENA').trim().toUpperCase();
       const cpVal = (document.getElementById('nx-prof-cp')?.value || '5813').trim().toUpperCase();
 
+      const profFechaNac = normalizeClientBirthDateIso(document.getElementById('nx-prof-fecha-nacimiento')?.value || '');
+      if (!profFechaNac) {
+        if (fb) {
+          fb.textContent = 'La Fecha de Nacimiento es obligatoria y debe ser una fecha válida.';
+          fb.className = 'form-feedback is-error';
+          fb.hidden = false;
+        }
+        document.getElementById('nx-prof-fecha-nacimiento')?.focus();
+        return;
+      }
+
       const profile = {
         nombre: nombreVal,
         nombrePila: nombrePilaVal,
@@ -10256,7 +10425,7 @@
         nroDoc: nroDocVal,
         respIva: document.getElementById('nx-prof-respiva')?.value || 'CONSUMIDOR FINAL',
         celular: formattedCel || rawCel,
-        fechaNacimiento: document.getElementById('nx-prof-fecha-nacimiento')?.value || '',
+        fechaNacimiento: profFechaNac,
         contacto: '',
         observacion: document.getElementById('nx-prof-observacion')?.value || '',
         calle: calleVal,
@@ -10569,26 +10738,28 @@
       const art = premiosAllSrc.find((a) => Number(a.id) === artId);
       if (!art) return;
 
-      const cliDobRaw = String(state.client?.fechaNacimiento || state.client?.fn || '').trim();
-      if (cliDobRaw) {
-        const mDob = cliDobRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || cliDobRaw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-        if (mDob) {
-          const isIso = /^(\d{4})-/.test(cliDobRaw);
-          const by = isIso ? Number(mDob[1]) : Number(mDob[3]);
-          const bm = Number(mDob[2]);
-          const bd = isIso ? Number(mDob[3]) : Number(mDob[1]);
-          const nowD = new Date();
-          let ageY = nowD.getFullYear() - by;
-          if (nowD.getMonth() + 1 < bm || (nowD.getMonth() + 1 === bm && nowD.getDate() < bd)) ageY -= 1;
-          const rNorm = String(state.rubrosMap.get(Number(art.r)) || '')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toUpperCase();
-          if (ageY >= 0 && ageY < 18 && !/\bSIN\s+ALCOHOL\b/.test(rNorm) && /\b(ALCOHOL|ALCOHOLIC\w*|VINOS?|CERVEZAS?|APERITIVOS?|ESPUMANTES?|LICORES?|WHISK|FERNET)\b/.test(rNorm)) {
-            showToast('Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.');
-            renderPortalPremiosSection();
-            return;
-          }
+      const cliDobIso = normalizeClientBirthDateIso(state.client?.fechaNacimiento || state.client?.fn || '');
+      const rNorm = String(state.rubrosMap.get(Number(art.r)) || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase();
+      const isAlcArt =
+        !/\bSIN\s+ALCOHOL\b/.test(rNorm) &&
+        /\b(ALCOHOL|ALCOHOLIC\w*|VINOS?|CERVEZAS?|APERITIVOS?|ESPUMANTES?|LICORES?|WHISK|FERNET)\b/.test(rNorm);
+      if (isAlcArt) {
+        if (!cliDobIso) {
+          showToast('Debés registrar tu Fecha de Nacimiento para verificar mayoría de edad (+18).');
+          enforceRequiredBirthDateModalIfNeeded();
+          return;
+        }
+        const [by, bm, bd] = cliDobIso.split('-').map(Number);
+        const nowD = new Date();
+        let ageY = nowD.getFullYear() - by;
+        if (nowD.getMonth() + 1 < bm || (nowD.getMonth() + 1 === bm && nowD.getDate() < bd)) ageY -= 1;
+        if (ageY < 18) {
+          showToast('Los premios de bebidas alcohólicas están habilitados únicamente para mayores de 18 años.');
+          renderPortalPremiosSection();
+          return;
         }
       }
 
@@ -10750,6 +10921,7 @@
 
   const showLoggedClientPromoPopupIfNeeded = () => {
     const isLogged = Boolean(state.client);
+    if (isLogged && !hasValidClientBirthDate(state.client)) return;
     const allPopups = Array.isArray(state._publicPopups) ? state._publicPopups : [];
     const popups = allPopups.filter((p) => {
       const aud = getPublicPopupAudience(p);
