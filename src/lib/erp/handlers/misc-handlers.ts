@@ -117,12 +117,16 @@ export async function handleErpOfertas(
     updatedAt: new Date().toISOString(),
     ofertas: [] as AnyObj[],
     gruposAfinidad: [] as AnyObj[],
+    ofertasPuntuales: [] as AnyObj[],
     escalaMonto: defaultEscalaMonto,
   };
   const { payload: db } = await getTenantDoc<AnyObj>(tenant, "ofertas_db", fallback);
   const ofertas: AnyObj[] = Array.isArray(db.ofertas) ? db.ofertas : [];
   const gruposAfinidad: AnyObj[] = Array.isArray(db.gruposAfinidad)
     ? db.gruposAfinidad
+    : [];
+  const ofertasPuntuales: AnyObj[] = Array.isArray(db.ofertasPuntuales)
+    ? db.ofertasPuntuales
     : [];
   const escalaMonto: AnyObj =
     db.escalaMonto && typeof db.escalaMonto === "object"
@@ -152,13 +156,62 @@ export async function handleErpOfertas(
     return String(c).padStart(5, "0");
   };
 
+  const calcEan13Check = (digits12: string): string => {
+    const clean = String(digits12 || "").replace(/\D/g, "").slice(0, 12).padStart(12, "0");
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      const d = Number(clean.charAt(i)) || 0;
+      sum += i % 2 === 0 ? d : d * 3;
+    }
+    return String((10 - (sum % 10)) % 10);
+  };
+
+  const ensureValidTempEan13 = (rawBc: string, opId: number, excludeId = 0): string => {
+    const used = new Set(
+      ofertasPuntuales
+        .filter((x) => Number(x.id || 0) !== Number(excludeId || 0))
+        .map((x) => String(x.barcode || "").trim())
+        .filter(Boolean)
+    );
+    const digits = String(rawBc || "").replace(/\D/g, "");
+    if (digits.length === 13 && digits.startsWith("29")) {
+      const body12 = digits.slice(0, 12);
+      const valid13 = `${body12}${calcEan13Check(body12)}`;
+      if (!used.has(valid13)) return valid13;
+    }
+    const id5 = String(Math.max(1, opId)).slice(-5).padStart(5, "0");
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const rand5 = String(Math.floor(10000 + Math.random() * 90000));
+      const body12 = `29${id5}${rand5}`;
+      const cand = `${body12}${calcEan13Check(body12)}`;
+      if (!used.has(cand)) return cand;
+    }
+    const fallback12 = `29${id5}${String(Date.now()).slice(-5)}`;
+    return `${fallback12}${calcEan13Check(fallback12)}`;
+  };
+
+  const buildDocPayload = (patch: Partial<{
+    ofertas: AnyObj[];
+    gruposAfinidad: AnyObj[];
+    ofertasPuntuales: AnyObj[];
+    escalaMonto: AnyObj;
+  }> = {}) => ({
+    updatedAt: new Date().toISOString(),
+    ofertas: patch.ofertas ?? ofertas,
+    gruposAfinidad: patch.gruposAfinidad ?? gruposAfinidad,
+    ofertasPuntuales: patch.ofertasPuntuales ?? ofertasPuntuales,
+    escalaMonto: patch.escalaMonto ?? escalaMonto,
+  });
+
   if (req.method === "GET") {
     return NextResponse.json({
       ok: true,
       ofertas,
       gruposAfinidad,
+      ofertasPuntuales,
       escalaMonto,
       nextCodigo: computeNext(ofertas),
+      nextCodigoPuntual: computeNext(ofertasPuntuales),
     });
   }
 
@@ -166,6 +219,193 @@ export async function handleErpOfertas(
     const body = ((await req.json().catch(() => ({}))) || {}) as AnyObj;
     const action = String(body.action || "");
     const actor = String(body.usuario || req.headers.get("x-erp-user") || "sistema");
+
+    if (action === "save_oferta_puntual") {
+      const incoming = (body.ofertaPuntual || body.oferta || {}) as AnyObj;
+      const titulo = String(incoming.titulo || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase()
+        .slice(0, 80);
+      if (!titulo) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá el título del producto u oferta para el flyer." },
+          { status: 400 }
+        );
+      }
+      const precioOferta = Math.round((Number(incoming.precioOferta) || 0) * 100) / 100;
+      if (!Number.isFinite(precioOferta) || precioOferta <= 0) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá un precio de oferta válido mayor a $ 0." },
+          { status: 400 }
+        );
+      }
+
+      let id = Number(incoming.id || 0);
+      if (id <= 0) {
+        id = ofertasPuntuales.reduce((m, o) => Math.max(m, Number(o.id || 0)), 0) + 1;
+      }
+      const existingIdx = ofertasPuntuales.findIndex((o) => Number(o.id) === id);
+      const existingRec = existingIdx >= 0 ? ofertasPuntuales[existingIdx] : null;
+
+      const rawCod = String(incoming.codigo || existingRec?.codigo || "").replace(/\D/g, "");
+      const codigo = rawCod
+        ? rawCod.slice(0, 5).padStart(5, "0")
+        : computeNext(ofertasPuntuales);
+
+      const encabezado =
+        String(incoming.encabezado || "OFERTA")
+          .replace(/\s+/g, " ")
+          .trim()
+          .toUpperCase()
+          .slice(0, 30) || "OFERTA";
+      const presentacion = String(incoming.presentacion || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase()
+        .slice(0, 60);
+      const unidadesPorOferta = Math.max(
+        0.001,
+        Math.round((Number(incoming.unidadesPorOferta) || 1) * 1000) / 1000
+      );
+      const artId = Math.max(0, Number(incoming.artId || 0) || 0);
+      const artCodigo = String(incoming.artCodigo || "").trim().slice(0, 20);
+      const artNombre = String(incoming.artNombre || "").replace(/\s+/g, " ").trim().slice(0, 140);
+      const ivaPct = Number.isFinite(Number(incoming.ivaPct)) ? Number(incoming.ivaPct) : 21;
+
+      const todayIso = getArgentinaDateIso();
+      const fechaDesde = String(incoming.fechaDesde || todayIso).trim().slice(0, 10) || todayIso;
+      const fechaHasta = String(incoming.fechaHasta || fechaDesde).trim().slice(0, 10) || fechaDesde;
+      const todoElDia = incoming.todoElDia !== false;
+      const horaDesde = todoElDia ? "" : String(incoming.horaDesde || "00:00").trim().slice(0, 5);
+      const horaHasta = todoElDia ? "" : String(incoming.horaHasta || "23:59").trim().slice(0, 5);
+
+      const limitarCupo = Boolean(incoming.limitarCupo);
+      const cupoMaximo = limitarCupo ? Math.max(1, Math.round(Number(incoming.cupoMaximo) || 1)) : 0;
+      const cupoConsumido = Math.max(
+        0,
+        Math.round(
+          Number(
+            incoming.cupoConsumido !== undefined
+              ? incoming.cupoConsumido
+              : existingRec?.cupoConsumido || 0
+          )
+        )
+      );
+
+      const barcode = ensureValidTempEan13(
+        String(incoming.barcode || existingRec?.barcode || ""),
+        id,
+        id
+      );
+
+      const savedPuntual: AnyObj = {
+        id,
+        codigo,
+        barcode,
+        encabezado,
+        titulo,
+        presentacion,
+        precioOferta,
+        unidadesPorOferta,
+        artId,
+        artCodigo,
+        artNombre,
+        ivaPct,
+        fechaDesde,
+        fechaHasta,
+        todoElDia,
+        horaDesde,
+        horaHasta,
+        limitarCupo,
+        cupoMaximo,
+        cupoConsumido,
+        activa: incoming.activa !== false,
+        bajaLogica: Boolean(incoming.bajaLogica),
+        formatoPreferido: ["a4", "medio_a4", "cuarto_a4"].includes(String(incoming.formatoPreferido || ""))
+          ? String(incoming.formatoPreferido)
+          : (existingRec?.formatoPreferido || "a4"),
+        updatedAt: new Date().toISOString(),
+        createdAt: existingRec?.createdAt || incoming.createdAt || new Date().toISOString(),
+      };
+
+      if (existingIdx >= 0) ofertasPuntuales[existingIdx] = savedPuntual;
+      else ofertasPuntuales.push(savedPuntual);
+
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        buildDocPayload({ ofertasPuntuales }),
+        actor,
+        "save_oferta_puntual"
+      );
+      return NextResponse.json({
+        ok: true,
+        ofertaPuntual: savedPuntual,
+        ofertasPuntuales,
+        nextCodigoPuntual: computeNext(ofertasPuntuales),
+      });
+    }
+
+    if (action === "toggle_oferta_puntual") {
+      const id = Number(body.id || 0);
+      const found = ofertasPuntuales.find((o) => Number(o.id) === id);
+      if (found) {
+        found.activa = Boolean(body.activa);
+        if (found.activa) found.bajaLogica = false;
+        found.updatedAt = new Date().toISOString();
+      }
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        buildDocPayload({ ofertasPuntuales }),
+        actor,
+        "toggle_oferta_puntual"
+      );
+      return NextResponse.json({ ok: true, ofertasPuntuales });
+    }
+
+    if (action === "delete_oferta_puntual") {
+      const id = Number(body.id || 0);
+      const nextPuntuales = ofertasPuntuales.filter((o) => Number(o.id) !== id);
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        buildDocPayload({ ofertasPuntuales: nextPuntuales }),
+        actor,
+        "delete_oferta_puntual"
+      );
+      return NextResponse.json({
+        ok: true,
+        ofertasPuntuales: nextPuntuales,
+        nextCodigoPuntual: computeNext(nextPuntuales),
+      });
+    }
+
+    if (action === "consume_oferta_puntual") {
+      const usages = Array.isArray(body.usages) ? body.usages : [];
+      for (const u of usages) {
+        const found = ofertasPuntuales.find(
+          (o) => Number(o.id) === Number(u.ofertaPuntualId || u.id || 0)
+        );
+        if (found) {
+          const addPacks = Math.max(1, Math.round(Number(u.cantidadPacks || u.packs || 1)));
+          found.cupoConsumido = Math.max(0, Number(found.cupoConsumido || 0)) + addPacks;
+          if (found.limitarCupo && Number(found.cupoMaximo || 0) > 0 && found.cupoConsumido >= Number(found.cupoMaximo)) {
+            found.activa = false;
+          }
+          found.updatedAt = new Date().toISOString();
+        }
+      }
+      await putTenantDoc(
+        tenant,
+        "ofertas_db",
+        buildDocPayload({ ofertasPuntuales }),
+        actor,
+        "consume_oferta_puntual"
+      );
+      return NextResponse.json({ ok: true, ofertasPuntuales });
+    }
 
     if (action === "save_escala_monto") {
       const incoming = (body.escalaMonto || {}) as AnyObj;
@@ -221,12 +461,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        {
-          updatedAt: new Date().toISOString(),
-          ofertas,
-          gruposAfinidad,
-          escalaMonto: savedEscala,
-        },
+        buildDocPayload({ escalaMonto: savedEscala }),
         actor,
         "save_escala_monto"
       );
@@ -299,7 +534,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
+        buildDocPayload({ gruposAfinidad }),
         actor,
         "save_grupo_afinidad"
       );
@@ -320,7 +555,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
+        buildDocPayload({ gruposAfinidad }),
         actor,
         "toggle_grupo_afinidad"
       );
@@ -333,7 +568,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad: nextGrupos, escalaMonto },
+        buildDocPayload({ gruposAfinidad: nextGrupos }),
         actor,
         "delete_grupo_afinidad"
       );
@@ -361,7 +596,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
+        buildDocPayload({ ofertas }),
         actor,
         "save_oferta"
       );
@@ -379,7 +614,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
+        buildDocPayload({ ofertas }),
         actor,
         "toggle_oferta"
       );
@@ -396,7 +631,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas: nextList, gruposAfinidad, escalaMonto },
+        buildDocPayload({ ofertas: nextList }),
         actor,
         "delete_oferta"
       );
@@ -421,7 +656,7 @@ export async function handleErpOfertas(
       await putTenantDoc(
         tenant,
         "ofertas_db",
-        { updatedAt: new Date().toISOString(), ofertas, gruposAfinidad, escalaMonto },
+        buildDocPayload({ ofertas }),
         actor,
         "consume_oferta"
       );
