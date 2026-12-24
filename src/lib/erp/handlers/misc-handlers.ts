@@ -350,7 +350,7 @@ export async function handleErpOfertas(
         cupoConsumido,
         activa: incoming.activa !== false,
         bajaLogica: Boolean(incoming.bajaLogica),
-        formatoPreferido: ["a4", "medio_a4", "cuarto_a4"].includes(String(incoming.formatoPreferido || ""))
+        formatoPreferido: ["a4", "medio_a4", "cuarto_a4", "octavo_a4"].includes(String(incoming.formatoPreferido || ""))
           ? String(incoming.formatoPreferido)
           : (existingRec?.formatoPreferido || "a4"),
         updatedAt: new Date().toISOString(),

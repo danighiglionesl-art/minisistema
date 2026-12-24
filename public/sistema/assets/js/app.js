@@ -70970,7 +70970,7 @@ function initApp() {
   }
 
   function setOpModalFormat(fmt) {
-    const valid = ['a4', 'medio_a4', 'cuarto_a4'].includes(fmt) ? fmt : 'a4';
+    const valid = ['a4', 'medio_a4', 'cuarto_a4', 'octavo_a4'].includes(fmt) ? fmt : 'a4';
     OF_STATE.puntualModalFormat = valid;
     document.querySelectorAll('[data-op-modal-fmt]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-op-modal-fmt') === valid);
@@ -71188,9 +71188,9 @@ function initApp() {
   }
 
   function buildOfertaPuntualSheetsHtml(targets, format, copiesEach) {
-    const fmt = ['a4', 'medio_a4', 'cuarto_a4'].includes(format) ? format : 'a4';
+    const fmt = ['a4', 'medio_a4', 'cuarto_a4', 'octavo_a4'].includes(format) ? format : 'a4';
     const copies = Math.max(1, Math.min(50, parseInt(copiesEach, 10) || 1));
-    const perSheet = fmt === 'cuarto_a4' ? 4 : fmt === 'medio_a4' ? 2 : 1;
+    const perSheet = fmt === 'octavo_a4' ? 8 : fmt === 'cuarto_a4' ? 4 : fmt === 'medio_a4' ? 2 : 1;
 
     const expanded = [];
     (targets || []).forEach((op) => {
@@ -71219,6 +71219,16 @@ function initApp() {
     document.querySelectorAll('[data-op-print-fmt]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-op-print-fmt') === OF_STATE.puntualPrintFormat);
     });
+    const octavoPicker = document.getElementById('op-print-octavo-picker');
+    const isOctavo = OF_STATE.puntualPrintFormat === 'octavo_a4';
+    if (octavoPicker) {
+      octavoPicker.hidden = !isOctavo;
+    }
+    if (isOctavo) {
+      document.querySelectorAll('[data-op-octavo-qty]').forEach((btn) => {
+        btn.classList.toggle('is-active', Number(btn.getAttribute('data-op-octavo-qty')) === copies);
+      });
+    }
   }
 
   function openOfertaPuntualPrintModal(targets, initialFormat = 'a4') {
@@ -71228,11 +71238,11 @@ function initApp() {
       return;
     }
     OF_STATE.puntualPrintTargets = list;
-    OF_STATE.puntualPrintFormat = ['a4', 'medio_a4', 'cuarto_a4'].includes(initialFormat) ? initialFormat : 'a4';
+    OF_STATE.puntualPrintFormat = ['a4', 'medio_a4', 'cuarto_a4', 'octavo_a4'].includes(initialFormat) ? initialFormat : 'a4';
     const copiesInp = document.getElementById('op-print-copies');
     if (copiesInp) {
       const defaultCopies = list.length === 1
-        ? (OF_STATE.puntualPrintFormat === 'cuarto_a4' ? 4 : OF_STATE.puntualPrintFormat === 'medio_a4' ? 2 : 1)
+        ? (OF_STATE.puntualPrintFormat === 'octavo_a4' ? 8 : OF_STATE.puntualPrintFormat === 'cuarto_a4' ? 4 : OF_STATE.puntualPrintFormat === 'medio_a4' ? 2 : 1)
         : 1;
       copiesInp.value = String(defaultCopies);
     }
@@ -71244,7 +71254,7 @@ function initApp() {
   function executeOfertaPuntualPrint() {
     const targets = OF_STATE.puntualPrintTargets || [];
     if (targets.length === 0) return;
-    const fmt = ['a4', 'medio_a4', 'cuarto_a4'].includes(OF_STATE.puntualPrintFormat)
+    const fmt = ['a4', 'medio_a4', 'cuarto_a4', 'octavo_a4'].includes(OF_STATE.puntualPrintFormat)
       ? OF_STATE.puntualPrintFormat
       : 'a4';
     const copies = Math.max(1, Math.min(50, parseInt(document.getElementById('op-print-copies')?.value || '1', 10) || 1));
@@ -71264,21 +71274,25 @@ function initApp() {
       document.body.appendChild(printIframe);
     }
 
-    const isPortraitSheet = fmt === 'medio_a4';
+    const isPortraitSheet = fmt === 'medio_a4' || fmt === 'octavo_a4';
     const pageSizeCss = isPortraitSheet ? 'A4 portrait' : 'A4 landscape';
     const sheetCss =
       fmt === 'a4'
         ? `width:297mm; height:210mm; display:grid; grid-template-columns:1fr; grid-template-rows:210mm;`
         : fmt === 'medio_a4'
         ? `width:210mm; height:297mm; display:grid; grid-template-columns:210mm; grid-template-rows:repeat(2, 148.5mm);`
-        : `width:297mm; height:210mm; display:grid; grid-template-columns:repeat(2, 148.5mm); grid-template-rows:repeat(2, 105mm);`;
+        : fmt === 'cuarto_a4'
+        ? `width:297mm; height:210mm; display:grid; grid-template-columns:repeat(2, 148.5mm); grid-template-rows:repeat(2, 105mm);`
+        : `width:210mm; height:297mm; display:grid; grid-template-columns:repeat(2, 105mm); grid-template-rows:repeat(4, 74.25mm);`;
 
     const fontScale =
       fmt === 'a4'
         ? { head: '54pt', title: '31pt', sub: '20pt', price: '72pt', priceLong: '63pt', bcMax: '50mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
         : fmt === 'medio_a4'
         ? { head: '38pt', title: '21.5pt', sub: '14pt', price: '51pt', priceLong: '44.5pt', bcMax: '37mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
-        : { head: '27pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '27mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
+        : fmt === 'cuarto_a4'
+        ? { head: '27pt', title: '15pt', sub: '10pt', price: '36pt', priceLong: '31.5pt', bcMax: '27mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' }
+        : { head: '19pt', title: '10.5pt', sub: '7.5pt', price: '25.5pt', priceLong: '22pt', bcMax: '24mm', line: '0.35mm', pad: '4.5mm 5mm 4mm 4.5mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">
@@ -71325,6 +71339,12 @@ function initApp() {
     }
     .op-preview-sheet--cuarto_a4 .op-sheet-cell:nth-child(1),
     .op-preview-sheet--cuarto_a4 .op-sheet-cell:nth-child(3) {
+      border-right: 0.35mm dashed #94a3b8;
+    }
+    .op-preview-sheet--octavo_a4 .op-sheet-cell:nth-child(-n+6) {
+      border-bottom: 0.35mm dashed #94a3b8;
+    }
+    .op-preview-sheet--octavo_a4 .op-sheet-cell:nth-child(odd) {
       border-right: 0.35mm dashed #94a3b8;
     }
     .op-flyer {
@@ -71627,8 +71647,16 @@ function initApp() {
       OF_STATE.puntualPrintFormat = nextFmt;
       const copiesInp = document.getElementById('op-print-copies');
       if (copiesInp && (OF_STATE.puntualPrintTargets || []).length === 1) {
-        copiesInp.value = String(nextFmt === 'cuarto_a4' ? 4 : nextFmt === 'medio_a4' ? 2 : 1);
+        copiesInp.value = String(nextFmt === 'octavo_a4' ? 8 : nextFmt === 'cuarto_a4' ? 4 : nextFmt === 'medio_a4' ? 2 : 1);
       }
+      renderOfertaPuntualPrintPreview();
+    });
+  });
+  document.querySelectorAll('[data-op-octavo-qty]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qty = Math.max(1, Math.min(8, parseInt(btn.getAttribute('data-op-octavo-qty') || '8', 10) || 8));
+      const copiesInp = document.getElementById('op-print-copies');
+      if (copiesInp) copiesInp.value = String(qty);
       renderOfertaPuntualPrintPreview();
     });
   });

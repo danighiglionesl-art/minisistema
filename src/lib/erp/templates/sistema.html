@@ -8481,6 +8481,7 @@
               <option value="a4">A4 (1 por hoja)</option>
               <option value="medio_a4">Medio A4 (2 por hoja)</option>
               <option value="cuarto_a4">1/4 A4 (4 por hoja)</option>
+              <option value="octavo_a4">1/8 A4 (8 por hoja)</option>
             </select>
           </div>
 
@@ -8668,6 +8669,7 @@
                   <button type="button" class="btn-secondary op-fmt-btn is-active" data-op-modal-fmt="a4">A4</button>
                   <button type="button" class="btn-secondary op-fmt-btn" data-op-modal-fmt="medio_a4">Medio A4</button>
                   <button type="button" class="btn-secondary op-fmt-btn" data-op-modal-fmt="cuarto_a4">1/4 A4</button>
+                  <button type="button" class="btn-secondary op-fmt-btn" data-op-modal-fmt="octavo_a4">1/8 A4</button>
                 </div>
 
                 <label class="checkbox-pill op-pill-control" for="op-activa">
@@ -8707,11 +8709,26 @@
                 <button type="button" class="btn-secondary op-fmt-btn is-active" data-op-print-fmt="a4">A4 (1 por hoja)</button>
                 <button type="button" class="btn-secondary op-fmt-btn" data-op-print-fmt="medio_a4">Medio A4 (2 por hoja)</button>
                 <button type="button" class="btn-secondary op-fmt-btn" data-op-print-fmt="cuarto_a4">1/4 A4 (4 por hoja)</button>
+                <button type="button" class="btn-secondary op-fmt-btn" data-op-print-fmt="octavo_a4">1/8 A4 (8 por hoja)</button>
               </div>
 
               <div class="op-copies-ctrl">
                 <label for="op-print-copies" class="form-label" style="margin:0; white-space:nowrap;">Copias c/u:</label>
                 <input type="number" id="op-print-copies" class="form-input op-copies-input" min="1" max="50" value="1">
+              </div>
+            </div>
+
+            <div id="op-print-octavo-picker" class="op-octavo-picker" hidden>
+              <span class="form-label" style="margin:0; white-space:nowrap;">Imprimir de 8:</span>
+              <div class="op-octavo-qty-group" role="group" aria-label="Cantidad a imprimir en hoja de 8">
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="1">1</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="2">2</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="3">3</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="4">4</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="5">5</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="6">6</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn" data-op-octavo-qty="7">7</button>
+                <button type="button" class="btn-secondary op-octavo-qty-btn is-active" data-op-octavo-qty="8">8</button>
               </div>
             </div>
 
