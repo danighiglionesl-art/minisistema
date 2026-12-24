@@ -27900,7 +27900,7 @@ function initApp() {
     const searchInp = document.getElementById('fact-missing-bc-search-input');
 
     if (dialog) {
-      dialog.style.maxInlineSize = '580px';
+      dialog.style.maxInlineSize = '620px';
     }
     if (searchPanel) {
       searchPanel.hidden = true;

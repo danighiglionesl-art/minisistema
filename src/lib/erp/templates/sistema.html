@@ -19141,7 +19141,7 @@
   <!-- ====================================================================
        MODAL NATIVO (<dialog>): ALERTA DE CÓDIGO DE BARRAS NO ENCONTRADO EN FACTURACIÓN
        ==================================================================== -->
-  <dialog id="fact-missing-barcode-dialog" class="erp-dialog" closedby="any" aria-labelledby="fact-missing-bc-title" style="max-inline-size:520px;">
+  <dialog id="fact-missing-barcode-dialog" class="erp-dialog" closedby="any" aria-labelledby="fact-missing-bc-title" style="max-inline-size:620px;">
     <div class="dialog-form">
       <header class="dialog-header" style="border-block-end-color:rgba(239,68,68,0.35); background:rgba(239,68,68,0.1);">
         <div class="dialog-title-wrap">
@@ -19217,13 +19217,12 @@
         </div>
       </div>
 
-      <footer class="dialog-footer" style="justify-content:center; gap:0.55rem; flex-wrap:wrap;">
+      <footer class="dialog-footer fact-missing-bc-footer">
         <button
           type="button"
           id="btn-fact-missing-bc-enable-frac"
           class="btn-primary"
           hidden
-          style="width:auto;"
         >
           ⚖️ Habilitar "Permitir fraccionamiento" y Cargar
         </button>
@@ -19231,7 +19230,6 @@
           type="button"
           id="btn-fact-missing-bc-search"
           class="btn-secondary"
-          style="width:auto;"
         >
           🔍 Buscar Producto Existente
         </button>
@@ -19239,7 +19237,6 @@
           type="button"
           id="btn-fact-missing-bc-duplicate"
           class="btn-secondary"
-          style="width:auto;"
         >
           📋 Duplicar Producto Existente
         </button>
@@ -19247,7 +19244,6 @@
           type="button"
           id="btn-fact-missing-bc-create"
           class="btn-secondary"
-          style="width:auto;"
         >
           ➕ Dar de Alta Artículo con este Código
         </button>
@@ -19255,7 +19251,6 @@
           type="button"
           id="btn-fact-missing-bc-ok"
           class="btn-primary"
-          style="width:auto; min-inline-size:180px;"
         >
           ⏎ Entendido (Enter / Esc)
         </button>

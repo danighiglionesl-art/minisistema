@@ -1940,6 +1940,39 @@ dialog::backdrop {
   border-block-start: 1px solid #e2e8f0;
 }
 
+#fact-missing-barcode-dialog .fact-missing-bc-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: stretch;
+}
+
+#fact-missing-barcode-dialog .fact-missing-bc-footer > button:not([hidden]) {
+  width: 100%;
+  min-height: 44px;
+  height: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm, 10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  text-align: center;
+  line-height: 1.25;
+  white-space: normal;
+  box-sizing: border-box;
+}
+
+#fact-missing-barcode-dialog .fact-missing-bc-footer > #btn-fact-missing-bc-enable-frac {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 540px) {
+  #fact-missing-barcode-dialog .fact-missing-bc-footer {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==========================================================================
    PRICE CONFIGURATIONS SECTION & SUMMARY
    ========================================================================== */
