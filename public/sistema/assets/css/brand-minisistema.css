@@ -459,6 +459,11 @@ html[data-tenant="casanueva"] .verificador-speech-bubble p strong {
   justify-content: space-between !important;
 }
 
+#ofertas-submodules-grid > .module-card.oferta-type-card:not([hidden]) {
+  justify-content: flex-start !important;
+  gap: 0.65rem !important;
+}
+
 .modules-grid > .module-card[hidden],
 .module-card[hidden] {
   display: none !important;
