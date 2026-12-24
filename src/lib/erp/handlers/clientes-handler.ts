@@ -1815,6 +1815,8 @@ export async function handleErpClientes(
         partialPatch = { ...metaPatch, fidelizacionConfig: targetDb.fidelizacionConfig };
       } else if (tag === "save_cumpleanos_config") {
         partialPatch = { ...metaPatch, cumpleanosConfig: targetDb.cumpleanosConfig };
+      } else if (tag === "ack_cumpleanos_daily_popup") {
+        partialPatch = { ...metaPatch, cumpleanosPopupAck: targetDb.cumpleanosPopupAck };
       } else if (tag === "redeem_cumpleanos_descuento") {
         partialPatch = { ...metaPatch, cumpleanosUsos: targetDb.cumpleanosUsos };
       } else if (tag === "save_google_oauth_config") {
@@ -4412,6 +4414,20 @@ export async function handleErpClientes(
       });
       return commit("save_cumpleanos_config", {
         cumpleanosConfig: db.cumpleanosConfig,
+      });
+    }
+
+    if (postAction === "ack_cumpleanos_daily_popup") {
+      const todayAr = todayArgentinaIsoDate();
+      const rawDate = String(payload.dateIso || "").trim();
+      const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayAr;
+      const rawUser = String(payload.username || actor || "user").trim().toLowerCase() || "user";
+      if (!db.cumpleanosPopupAck || typeof db.cumpleanosPopupAck !== "object") {
+        db.cumpleanosPopupAck = {};
+      }
+      db.cumpleanosPopupAck[rawUser] = dateIso;
+      return commit("ack_cumpleanos_daily_popup", {
+        cumpleanosPopupAck: db.cumpleanosPopupAck,
       });
     }
 
