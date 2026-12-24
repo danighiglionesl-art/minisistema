@@ -103722,13 +103722,14 @@ function initApp() {
 
     function buildWhatsappGreetingUrl(item) {
       if (!item || !item.waDigits) return '';
-      const first = item.estado.firstName || 'Cliente';
+      const first = String(item.estado.firstName || 'Cliente').trim();
+      const brandName = String(ACTIVE_BRAND.name || '').trim();
       const pct = item.estado.descuentoPct || 20;
       const msg = item.estado.isBirthdayToday
-        ? `¡Feliz Cumple ${first}! Desde ${ACTIVE_BRAND.name} te deseamos un gran día. Hoy en las compras para tu celebración gozás del ${pct}% de descuento.`
+        ? `*¡Feliz Cumple ${first}!* Desde _${brandName}_ te deseamos un gran día. Hoy en las compras para tu celebración gozás del ${pct}% de descuento.`
         : item.estado.daysUntil === 1
-          ? `¡Hola ${first}! Falta 1 día para tu cumple y en ${ACTIVE_BRAND.name} se vienen sorpresas.`
-          : `¡Hola ${first}! Faltan ${item.estado.daysUntil} días para tu cumple y en ${ACTIVE_BRAND.name} se vienen sorpresas.`;
+          ? `¡Hola ${first}! Falta 1 día para tu cumple y en _${brandName}_ se vienen sorpresas.`
+          : `¡Hola ${first}! Faltan ${item.estado.daysUntil} días para tu cumple y en _${brandName}_ se vienen sorpresas.`;
       return `https://wa.me/${item.waDigits}?text=${encodeURIComponent(msg)}`;
     }
 
