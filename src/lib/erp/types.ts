@@ -318,6 +318,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "juegos_sorteos:slots",
   "juegos_sorteos:truco",
   "juegos_sorteos:ruleta",
+  "juegos_sorteos:ruleta_casino",
   "juegos_sorteos:vigente",
   "whatsapp",
   "estadisticas",
@@ -935,6 +936,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "juegos_sorteos:slots",
       "juegos_sorteos:truco",
       "juegos_sorteos:ruleta",
+      "juegos_sorteos:ruleta_casino",
     ],
     submodules: [
       { key: "juegos_sorteos:jugar", name: "Jugar Ahora", defaultMonthlyArs: 4000 },
@@ -943,6 +945,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "juegos_sorteos:slots", name: "Slots", defaultMonthlyArs: 6000 },
       { key: "juegos_sorteos:truco", name: "Truco", defaultMonthlyArs: 6000 },
       { key: "juegos_sorteos:ruleta", name: "Rueda de la Fortuna", defaultMonthlyArs: 6000 },
+      { key: "juegos_sorteos:ruleta_casino", name: "Ruleta", defaultMonthlyArs: 6000 },
     ],
   },
   {

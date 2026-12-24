@@ -174,7 +174,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'juegos_sorteos:premios', label: 'Premios', selector: '#sec-menu-juegos [data-juegos-sub="premios"]', sections: [] },
       { key: 'juegos_sorteos:slots', label: 'Slots', selector: '#sec-menu-juegos [data-juegos-sub="slots"]', sections: [] },
       { key: 'juegos_sorteos:truco', label: 'Truco', selector: '#sec-menu-juegos [data-juegos-sub="truco"]', sections: [] },
-      { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] }
+      { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] },
+      { key: 'juegos_sorteos:ruleta_casino', label: 'Ruleta', selector: '#sec-menu-juegos [data-juegos-sub="ruleta_casino"]', sections: [] }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
@@ -1977,7 +1978,8 @@ function applyUserAllowedModules(user) {
       allowed.has('juegos_sorteos:bingo') ||
       allowed.has('juegos_sorteos:slots') ||
       allowed.has('juegos_sorteos:truco') ||
-      allowed.has('juegos_sorteos:ruleta');
+      allowed.has('juegos_sorteos:ruleta') ||
+      allowed.has('juegos_sorteos:ruleta_casino');
     const hideBingo = (hasTenantRestriction && !tenantModSet.has('juegos_sorteos')) || !canSeeBingo;
     bingoCard.hidden = hideBingo;
     bingoCard.style.display = hideBingo ? 'none' : '';

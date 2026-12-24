@@ -587,6 +587,25 @@
             <h3>Rueda de la Fortuna</h3>
           </article>
 
+          <article class="module-card" role="button" tabindex="0" data-juegos-sub="ruleta_casino">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="5"></circle>
+                <circle cx="12" cy="12" r="1.5"></circle>
+                <line x1="12" y1="3" x2="12" y2="7"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+                <line x1="3" y1="12" x2="7" y2="12"></line>
+                <line x1="17" y1="12" x2="21" y2="12"></line>
+                <line x1="5.6" y1="5.6" x2="8.5" y2="8.5"></line>
+                <line x1="15.5" y1="15.5" x2="18.4" y2="18.4"></line>
+                <line x1="18.4" y1="5.6" x2="15.5" y2="8.5"></line>
+                <line x1="8.5" y1="15.5" x2="5.6" y2="18.4"></line>
+              </svg>
+            </div>
+            <h3>Ruleta</h3>
+          </article>
+
           <article class="module-card" role="button" tabindex="0" data-juegos-sub="bingo">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -8063,6 +8082,18 @@
             </div>
             <h3>Escala por Monto</h3>
           </article>
+
+          <!-- 10. Oferta Puntual (Ofertas Flash con Código de Barras Temporario y Flyer A4 / 1/2 A4 / 1/4 A4) -->
+          <article class="module-card oferta-type-card" role="button" tabindex="0" data-open-section="sec-ofertas-puntuales">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+            <h3>Oferta Puntual</h3>
+            <p class="oferta-card-desc">Ofertas flash con código de barras temporario y flyer en A4, Medio A4 y 1/4 A4.</p>
+            <span class="badge badge--gold oferta-card-count" data-oferta-count="ofertas_puntuales" hidden></span>
+          </article>
         </div>
       </section>
 
@@ -8393,6 +8424,289 @@
             </tbody>
           </table>
         </div>
+      </section>
+
+      <!-- ================================================================
+           SECCIÓN A.9: OFERTA PUNTUAL (OFERTAS FLASH + FLYER + EAN TEMPORARIO)
+           ================================================================ -->
+      <section id="sec-ofertas-puntuales" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-ofertas">
+            ← Volver a Administración de Ofertas
+          </button>
+          <span class="module-breadcrumb">
+            Administración de Ofertas · <strong>Oferta Puntual</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card">
+          <div>
+            <h2>⚡ Oferta Puntual</h2>
+          </div>
+          <div class="op-header-actions">
+            <button type="button" id="btn-op-print-selected" class="btn-secondary op-header-btn">
+              🖨️ Imprimir Seleccionadas
+            </button>
+            <button type="button" id="btn-op-nueva" class="btn-primary op-header-btn">
+              ➕ Nueva Oferta Puntual
+            </button>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar op-toolbar">
+          <div class="toolbar-search">
+            <label for="op-filter-q" class="toolbar-label">Buscar Oferta, Artículo o Código Temporario</label>
+            <input
+              type="search"
+              id="op-filter-q"
+              class="form-input uppercase-input"
+              placeholder="EJ: MADALENAS, 2900001..."
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="toolbar-filter">
+            <label for="op-filter-estado" class="toolbar-label">Estado</label>
+            <select id="op-filter-estado" class="form-select">
+              <option value="vigentes">Vigentes ahora</option>
+              <option value="activas" selected>Activas</option>
+              <option value="vencidas">Pausadas / Vencidas</option>
+              <option value="todas">Todas</option>
+            </select>
+          </div>
+
+          <div class="toolbar-filter">
+            <label for="op-default-format" class="toolbar-label">Formato de Flyer</label>
+            <select id="op-default-format" class="form-select">
+              <option value="a4">A4 (1 por hoja)</option>
+              <option value="medio_a4">Medio A4 (2 por hoja)</option>
+              <option value="cuarto_a4">1/4 A4 (4 por hoja)</option>
+            </select>
+          </div>
+
+          <div class="toolbar-filter op-toolbar-btn-wrap">
+            <button type="button" id="btn-op-clear-filters" class="btn-secondary op-toolbar-btn">
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div class="table-meta-bar">
+          <div id="op-table-status" class="catalog-status-msg">0 ofertas puntuales registradas</div>
+        </div>
+
+        <div tabindex="0" role="region" aria-label="Listado de ofertas puntuales" class="table-wrapper">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col" style="width:42px; text-align:center;">
+                  <input type="checkbox" id="op-chk-all" aria-label="Seleccionar todas las ofertas puntuales">
+                </th>
+                <th scope="col" style="width:90px;">Código</th>
+                <th scope="col">Flyer / Producto</th>
+                <th scope="col" class="num-col" style="width:135px;">Precio Oferta</th>
+                <th scope="col" style="width:175px;">Cód. Barras Temp.</th>
+                <th scope="col" style="width:200px;">Vigencia / Cupo</th>
+                <th scope="col" style="width:130px;">Estado</th>
+                <th scope="col" class="actions-col" style="width:290px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="op-abm-tbody">
+              <tr>
+                <td colspan="8" class="table-loading-cell">No hay ofertas puntuales registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Modal ABM + Vista Previa en Vivo del Flyer -->
+        <dialog
+          id="oferta-puntual-dialog"
+          class="erp-dialog op-abm-dialog"
+          closedby="any"
+          aria-labelledby="op-dialog-title"
+        >
+          <form id="oferta-puntual-form" class="dialog-form" novalidate>
+            <input type="hidden" id="op-edit-id" value="">
+
+            <header class="dialog-header">
+              <div class="dialog-title-wrap">
+                <h2 id="op-dialog-title" style="margin:0; font-size:1.15rem;">⚡ Nueva Oferta Puntual</h2>
+              </div>
+              <button type="button" id="btn-op-close-modal" class="btn-icon-close" aria-label="Cerrar ventana">
+                ✕
+              </button>
+            </header>
+
+            <div class="dialog-body op-modal-grid">
+              <div class="op-modal-form-col">
+                <div id="op-form-alert" class="form-alert" role="alert" hidden style="margin:0;"></div>
+
+                <div class="form-group" style="margin:0; position:relative;">
+                  <label for="op-art-search" class="form-label">Artículo del Catálogo (opcional)</label>
+                  <input
+                    type="search"
+                    id="op-art-search"
+                    class="form-input uppercase-input"
+                    placeholder="BUSCAR POR CÓDIGO, EAN O NOMBRE..."
+                    autocomplete="off"
+                  >
+                  <div id="op-art-suggestions" class="fact-suggestions-popover" role="listbox" hidden></div>
+                  <div id="op-selected-art-chip" class="op-selected-art-chip" hidden>
+                    <span id="op-selected-art-text"></span>
+                    <button type="button" id="btn-op-unlink-art" class="op-chip-clear-btn" title="Desvincular artículo">✕</button>
+                  </div>
+                </div>
+
+                <div class="op-two-col">
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-encabezado" class="form-label">Encabezado</label>
+                    <input type="text" id="op-encabezado" class="form-input uppercase-input" maxlength="24" value="OFERTA">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-precio" class="form-label">Precio Oferta ($) *</label>
+                    <input type="number" id="op-precio" class="form-input" required min="0.01" step="0.01" placeholder="1490">
+                  </div>
+                </div>
+
+                <div class="op-two-col">
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-titulo" class="form-label">Título en Flyer *</label>
+                    <input type="text" id="op-titulo" class="form-input uppercase-input" required maxlength="60" placeholder="EJ: MADALENAS">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-presentacion" class="form-label">Presentación / Cantidad</label>
+                    <input type="text" id="op-presentacion" class="form-input uppercase-input" maxlength="50" placeholder="EJ: X 2 UNIDADES">
+                  </div>
+                </div>
+
+                <div class="op-two-col">
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-unidades" class="form-label">Unidades que descuenta</label>
+                    <input type="number" id="op-unidades" class="form-input" min="0.001" step="any" value="1">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="op-barcode" class="form-label">Cód. Barras Temporario</label>
+                    <div class="op-barcode-input-row">
+                      <input type="text" id="op-barcode" class="form-input code-mono-input" readonly>
+                      <button type="button" id="btn-op-regen-barcode" class="btn-secondary op-regen-btn" title="Generar nuevo código temporario">↻</button>
+                    </div>
+                  </div>
+                </div>
+
+                <fieldset class="op-fieldset">
+                  <legend>Vigencia Flash</legend>
+                  <div class="op-presets-row">
+                    <button type="button" class="btn-secondary op-preset-btn" data-op-preset="2h">2 hs</button>
+                    <button type="button" class="btn-secondary op-preset-btn" data-op-preset="4h">4 hs</button>
+                    <button type="button" class="btn-secondary op-preset-btn" data-op-preset="hoy">Hoy</button>
+                    <button type="button" class="btn-secondary op-preset-btn" data-op-preset="24h">24 hs</button>
+                    <button type="button" class="btn-secondary op-preset-btn" data-op-preset="48h">48 hs</button>
+                  </div>
+
+                  <div class="op-two-col">
+                    <div class="form-group" style="margin:0;">
+                      <label for="op-fecha-desde" class="form-label">Fecha Desde *</label>
+                      <input type="date" id="op-fecha-desde" class="form-input" required>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label for="op-fecha-hasta" class="form-label">Fecha Hasta *</label>
+                      <input type="date" id="op-fecha-hasta" class="form-input" required>
+                    </div>
+                  </div>
+
+                  <div class="op-time-row">
+                    <div class="form-group" style="margin:0;">
+                      <label for="op-hora-desde" class="form-label">Hora Desde</label>
+                      <input type="time" id="op-hora-desde" class="form-input" value="08:00">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label for="op-hora-hasta" class="form-label">Hora Hasta</label>
+                      <input type="time" id="op-hora-hasta" class="form-input" value="22:00">
+                    </div>
+                    <label class="checkbox-pill op-pill-control" for="op-todo-el-dia">
+                      <input type="checkbox" id="op-todo-el-dia" checked>
+                      <span>Todo el día</span>
+                    </label>
+                  </div>
+
+                  <div class="op-two-col" style="align-items:end;">
+                    <label class="checkbox-pill op-pill-control" for="op-limitar-cupo">
+                      <input type="checkbox" id="op-limitar-cupo">
+                      <span>Limitar cupo de ofertas</span>
+                    </label>
+                    <div class="form-group" style="margin:0;">
+                      <label for="op-cupo-max" class="form-label">Cupo Máximo</label>
+                      <input type="number" id="op-cupo-max" class="form-input" min="1" step="1" value="20" disabled>
+                    </div>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="op-modal-preview-col">
+                <div class="op-preview-stage-card">
+                  <div id="op-live-flyer-preview" class="op-live-flyer-wrap"></div>
+                </div>
+
+                <div class="op-format-tabs" role="group" aria-label="Formato de impresión del flyer">
+                  <button type="button" class="btn-secondary op-fmt-btn is-active" data-op-modal-fmt="a4">A4</button>
+                  <button type="button" class="btn-secondary op-fmt-btn" data-op-modal-fmt="medio_a4">Medio A4</button>
+                  <button type="button" class="btn-secondary op-fmt-btn" data-op-modal-fmt="cuarto_a4">1/4 A4</button>
+                </div>
+
+                <label class="checkbox-pill op-pill-control" for="op-activa">
+                  <input type="checkbox" id="op-activa" checked>
+                  <span>Oferta activa en Cajas POS</span>
+                </label>
+              </div>
+            </div>
+
+            <footer class="dialog-footer op-modal-footer">
+              <button type="button" id="btn-op-cancel" class="btn-secondary op-footer-btn">Cancelar</button>
+              <button type="submit" id="btn-op-save" class="btn-secondary op-footer-btn">💾 Guardar</button>
+              <button type="button" id="btn-op-save-print" class="btn-primary op-footer-btn">🖨️ Guardar e Imprimir</button>
+            </footer>
+          </form>
+        </dialog>
+
+        <!-- Modal Vista Previa e Impresión A4 / Medio A4 / 1/4 A4 -->
+        <dialog
+          id="oferta-puntual-print-dialog"
+          class="erp-dialog op-print-dialog"
+          closedby="any"
+          aria-labelledby="op-print-dialog-title"
+        >
+          <div class="dialog-form">
+            <header class="dialog-header">
+              <div class="dialog-title-wrap">
+                <h2 id="op-print-dialog-title" style="margin:0; font-size:1.15rem;">🖨️ Imprimir Flyer · Oferta Puntual</h2>
+              </div>
+              <button type="button" id="btn-op-print-close-top" class="btn-icon-close" aria-label="Cerrar vista previa">
+                ✕
+              </button>
+            </header>
+
+            <div class="op-print-toolbar">
+              <div class="op-format-tabs op-format-tabs--print" role="group" aria-label="Tamaño de impresión">
+                <button type="button" class="btn-secondary op-fmt-btn is-active" data-op-print-fmt="a4">A4 (1 por hoja)</button>
+                <button type="button" class="btn-secondary op-fmt-btn" data-op-print-fmt="medio_a4">Medio A4 (2 por hoja)</button>
+                <button type="button" class="btn-secondary op-fmt-btn" data-op-print-fmt="cuarto_a4">1/4 A4 (4 por hoja)</button>
+              </div>
+
+              <div class="op-copies-ctrl">
+                <label for="op-print-copies" class="form-label" style="margin:0; white-space:nowrap;">Copias c/u:</label>
+                <input type="number" id="op-print-copies" class="form-input op-copies-input" min="1" max="50" value="1">
+              </div>
+            </div>
+
+            <div id="op-print-preview-stage" class="op-print-preview-stage"></div>
+
+            <footer class="dialog-footer op-modal-footer">
+              <button type="button" id="btn-op-print-close" class="btn-secondary op-footer-btn">Cerrar</button>
+              <button type="button" id="btn-op-print-confirm" class="btn-primary op-footer-btn">🖨️ Imprimir</button>
+            </footer>
+          </div>
+        </dialog>
       </section>
 
       <!-- ================================================================

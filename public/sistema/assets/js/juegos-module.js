@@ -13,6 +13,7 @@
     playGameOverride: null,
     trucoInstance: null,
     ruletaInstance: null,
+    ruletaCasinoInstance: null,
     db: null,
     summary: null,
     loading: false,
@@ -544,6 +545,10 @@
       JSTATE.ruletaInstance.destroy();
       JSTATE.ruletaInstance = null;
     }
+    if (JSTATE.ruletaCasinoInstance && typeof JSTATE.ruletaCasinoInstance.destroy === 'function') {
+      JSTATE.ruletaCasinoInstance.destroy();
+      JSTATE.ruletaCasinoInstance = null;
+    }
     if (typeof window.__MS_SWITCH_SECTION__ === 'function') {
       window.__MS_SWITCH_SECTION__('sec-juegos-workspace');
     } else {
@@ -561,6 +566,7 @@
       slots: 'Slots',
       truco: 'Truco',
       ruleta: 'Rueda de la Fortuna',
+      ruleta_casino: 'Ruleta',
       bingo: 'Bingo'
     };
     var subTitle = titles[JSTATE.sub] || 'Jugar Ahora';
@@ -1051,7 +1057,23 @@
     );
   }
 
+  function renderJugarRuletaCasinoView() {
+    injectSlots3x3Styles();
+    var accent = getAccentColor();
+    return (
+      '<div id="erp-juegos-stage" class="erp-slots-cabinet" style="--slots-accent:' + accent + ';max-width:1040px;">' +
+        (isWindowsClient()
+          ? '<div class="erp-slots-topbar">' +
+              '<button type="button" class="btn-secondary" id="btn-erp-juegos-fs" style="height:38px;padding:0 0.85rem;">⛶ Pantalla Completa</button>' +
+            '</div>'
+          : '') +
+        '<div id="erp-ruleta-casino-mount" style="width:100%;"></div>' +
+      '</div>'
+    );
+  }
+
   var RULETA_CASILLEROS_OPTIONS = [8, 12, 16, 20, 24];
+  var RULETA_PLENOS_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
   function renderPremiosView(db, summary) {
     injectSlots3x3Styles();
@@ -1193,10 +1215,18 @@
     var pool = getSharedPremiosPool(db);
     var gameTitle =
       (game && game.nombre) ||
-      (activeKey === 'truco' ? 'Truco' : activeKey === 'ruleta' ? 'Rueda de la Fortuna' : 'Slots');
+      (activeKey === 'truco'
+        ? 'Truco'
+        : activeKey === 'ruleta'
+          ? 'Rueda de la Fortuna'
+          : activeKey === 'ruleta_casino'
+            ? 'Ruleta'
+            : 'Slots');
     var isCurrent = db.juegoVigente === activeKey;
     var isRuleta = activeKey === 'ruleta';
+    var isRuletaCasino = activeKey === 'ruleta_casino';
     var casillerosVal = Math.max(6, Math.min(24, Number(game && game.casillerosRueda) || 12));
+    var plenosVal = Math.max(3, Math.min(12, Number(game && game.plenosPorJugada) || 3));
     var stats = computeLocalCycleStats(pool);
     var nextCode = esc(game.prefijoCodigo) + '-' + String((game.seqCodigo || 0) + 1).padStart(4, '0');
 
@@ -1246,6 +1276,16 @@
               '<select id="jg-cfg-ruleta-casilleros" class="form-select">' +
                 RULETA_CASILLEROS_OPTIONS.map(function (n) {
                   return '<option value="' + n + '"' + (casillerosVal === n ? ' selected' : '') + '>' + n + ' casilleros</option>';
+                }).join('') +
+              '</select>' +
+            '</div>'
+          : '') +
+        (isRuletaCasino
+          ? '<div class="toolbar-filter">' +
+              '<label class="toolbar-label" for="jg-cfg-ruleta-plenos">Plenos por Jugada</label>' +
+              '<select id="jg-cfg-ruleta-plenos" class="form-select">' +
+                RULETA_PLENOS_OPTIONS.map(function (n) {
+                  return '<option value="' + n + '"' + (plenosVal === n ? ' selected' : '') + '>' + n + ' plenos</option>';
                 }).join('') +
               '</select>' +
             '</div>'
@@ -2010,6 +2050,10 @@
       JSTATE.ruletaInstance.destroy();
       JSTATE.ruletaInstance = null;
     }
+    if (JSTATE.ruletaCasinoInstance && typeof JSTATE.ruletaCasinoInstance.destroy === 'function') {
+      JSTATE.ruletaCasinoInstance.destroy();
+      JSTATE.ruletaCasinoInstance = null;
+    }
     if (JSTATE.loading && !JSTATE.db) {
       body.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Cargando Juegos y Sorteos...</div>';
       return;
@@ -2103,6 +2147,45 @@
             brandLogo: brandLogo,
             casillerosRueda: Number(rfGame.casillerosRueda) || 12,
             premios: rfPremios,
+            onWin: function (resp, doneCb) { openWinnerPopup(resp, doneCb); },
+            onNotice: function (msg, doneCb) { openNoticePopup(msg, doneCb); },
+            onToast: function (msg, isErr) { showToast(msg, isErr); }
+          });
+        }
+        return;
+      }
+
+      if (activePlayKey === 'ruleta_casino') {
+        body.innerHTML = renderJugarRuletaCasinoView();
+        var rcStage = body.querySelector('#erp-juegos-stage');
+        var rcFsBtn = body.querySelector('#btn-erp-juegos-fs');
+        if (rcFsBtn && rcStage) {
+          var syncRcFsLabel = function () {
+            rcFsBtn.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+          };
+          rcFsBtn.addEventListener('click', async function () {
+            try {
+              if (document.fullscreenElement) await document.exitFullscreen();
+              else if (typeof rcStage.requestFullscreen === 'function') await rcStage.requestFullscreen();
+            } catch (_e) {}
+            syncRcFsLabel();
+          });
+          if (!window.__MS_ERP_JUEGOS_FS_BOUND__) {
+            window.__MS_ERP_JUEGOS_FS_BOUND__ = true;
+            document.addEventListener('fullscreenchange', function () {
+              var b = document.getElementById('btn-erp-juegos-fs');
+              if (b) b.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+            });
+          }
+        }
+        var rcMount = body.querySelector('#erp-ruleta-casino-mount');
+        var rcGame = (JSTATE.db.juegos && JSTATE.db.juegos.ruleta_casino) || { plenosPorJugada: 3 };
+        if (rcMount && window.MS_RULETA_CASINO && typeof window.MS_RULETA_CASINO.mount === 'function') {
+          JSTATE.ruletaCasinoInstance = window.MS_RULETA_CASINO.mount(rcMount, {
+            mode: 'kiosco',
+            apiUrl: getApiUrl(),
+            accentColor: isBaseTenant() ? '#56D7A1' : '#d4a017',
+            plenosPorJugada: Math.max(3, Math.min(12, Number(rcGame.plenosPorJugada) || 3)),
             onWin: function (resp, doneCb) { openWinnerPopup(resp, doneCb); },
             onNotice: function (msg, doneCb) { openNoticePopup(msg, doneCb); },
             onToast: function (msg, isErr) { showToast(msg, isErr); }
@@ -2321,14 +2404,16 @@
       return;
     }
 
-    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta') {
+    if (JSTATE.sub === 'slots' || JSTATE.sub === 'truco' || JSTATE.sub === 'ruleta' || JSTATE.sub === 'ruleta_casino') {
       var activeCfgKey = JSTATE.sub;
       var activeCfgTitle =
         activeCfgKey === 'truco'
           ? 'Truco'
           : activeCfgKey === 'ruleta'
             ? 'Rueda de la Fortuna'
-            : 'Slots';
+            : activeCfgKey === 'ruleta_casino'
+              ? 'Ruleta'
+              : 'Slots';
       body.innerHTML = renderGameConfigView(JSTATE.db, JSTATE.summary, activeCfgKey);
       var cfgForm = body.querySelector('#jg-slots-cfg-form');
       if (cfgForm) {
@@ -2343,6 +2428,10 @@
           var casSel = body.querySelector('#jg-cfg-ruleta-casilleros');
           if (activeCfgKey === 'ruleta' && casSel) {
             cfgPayload.casillerosRueda = parseInt(casSel.value || '12', 10) || 12;
+          }
+          var plenosSel = body.querySelector('#jg-cfg-ruleta-plenos');
+          if (activeCfgKey === 'ruleta_casino' && plenosSel) {
+            cfgPayload.plenosPorJugada = Math.max(3, Math.min(12, parseInt(plenosSel.value || '3', 10) || 3));
           }
           var res = await apiJuegos('POST', cfgPayload);
           if (!res.ok) { showToast(res.message || 'No se pudo guardar.', true); return; }
@@ -2385,6 +2474,39 @@
           persistRuletaCasilleros(casSelLive.value, false);
         });
       }
+      var plenosSelLive = body.querySelector('#jg-cfg-ruleta-plenos');
+      var pendingPlenosSavePromise = null;
+      var persistRuletaPlenos = function (val, silent) {
+        var nextPlenos = Math.max(3, Math.min(12, parseInt(val || '3', 10) || 3));
+        if (JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta_casino) {
+          JSTATE.db.juegos.ruleta_casino.plenosPorJugada = nextPlenos;
+        }
+        var p = apiJuegos('POST', {
+          action: 'save_config',
+          gameKey: 'ruleta_casino',
+          keepJuegoVigente: true,
+          plenosPorJugada: nextPlenos
+        }).then(function (res) {
+          if (res && res.ok && res.db) {
+            JSTATE.db = res.db;
+            JSTATE.summary = res.summary || JSTATE.summary;
+            if (!silent) showToast('Ruleta configurada con ' + nextPlenos + ' plenos por jugada.');
+          } else if (!silent) {
+            showToast((res && res.message) || 'No se pudo guardar la cantidad de plenos.', true);
+          }
+          return res;
+        }).catch(function () {
+          if (!silent) showToast('No se pudo guardar la cantidad de plenos.', true);
+          return null;
+        });
+        pendingPlenosSavePromise = p;
+        return p;
+      };
+      if (activeCfgKey === 'ruleta_casino' && plenosSelLive) {
+        plenosSelLive.addEventListener('change', function () {
+          persistRuletaPlenos(plenosSelLive.value, false);
+        });
+      }
       var goPremiosBtn = body.querySelector('#btn-jg-go-premios');
       if (goPremiosBtn) {
         goPremiosBtn.addEventListener('click', function () {
@@ -2403,6 +2525,17 @@
             storedCas = Number(JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta && JSTATE.db.juegos.ruleta.casillerosRueda) || 12;
             if (storedCas !== desiredCas) {
               await persistRuletaCasilleros(desiredCas, true);
+            }
+          }
+          if (activeCfgKey === 'ruleta_casino' && plenosSelLive) {
+            var desiredPlenos = Math.max(3, Math.min(12, parseInt(plenosSelLive.value || '3', 10) || 3));
+            var storedPlenos = Number(JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta_casino && JSTATE.db.juegos.ruleta_casino.plenosPorJugada) || 3;
+            if (pendingPlenosSavePromise) {
+              try { await pendingPlenosSavePromise; } catch (_e) {}
+            }
+            storedPlenos = Number(JSTATE.db && JSTATE.db.juegos && JSTATE.db.juegos.ruleta_casino && JSTATE.db.juegos.ruleta_casino.plenosPorJugada) || 3;
+            if (storedPlenos !== desiredPlenos) {
+              await persistRuletaPlenos(desiredPlenos, true);
             }
           }
           openJuegosSubmodule('jugar', { playGame: activeCfgKey });

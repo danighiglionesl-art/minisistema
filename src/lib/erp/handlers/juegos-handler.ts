@@ -22,7 +22,7 @@ import type { ErpTenantRecord } from "../types";
 
 type AnyObj = Record<string, any>;
 
-export type JuegoKey = "slots" | "truco" | "ruleta" | "bingo";
+export type JuegoKey = "slots" | "truco" | "ruleta" | "ruleta_casino" | "bingo";
 export type PremioTipo =
   | "descuento_pct"
   | "premio_catalogo"
@@ -59,6 +59,7 @@ export interface JuegoConfigRecord {
   cicloNumero: number;
   jugadasEnCiclo: number;
   casillerosRueda?: number;
+  plenosPorJugada?: number;
   totalParticipantes: number;
   seqCodigo: number;
   premios: SlotPremioConfig[];
@@ -147,7 +148,29 @@ export interface JuegosSorteosDb {
   trucoUsedHands?: string[];
 }
 
-const VALID_JUEGO_KEYS: JuegoKey[] = ["slots", "truco", "ruleta", "bingo"];
+const VALID_JUEGO_KEYS: JuegoKey[] = [
+  "slots",
+  "truco",
+  "ruleta",
+  "ruleta_casino",
+  "bingo",
+];
+const DEFAULT_PLENOS_RULETA = 3;
+const MIN_PLENOS_RULETA = 3;
+const MAX_PLENOS_RULETA = 12;
+
+function pickCasinoWinningNumber(won: boolean, chosen: number[]): number {
+  const chosenSet = new Set(chosen);
+  if (won && chosen.length > 0) {
+    return chosen[crypto.randomInt(0, chosen.length)];
+  }
+  const nonChosen: number[] = [];
+  for (let n = 0; n <= 36; n++) {
+    if (!chosenSet.has(n)) nonChosen.push(n);
+  }
+  if (nonChosen.length === 0) return crypto.randomInt(0, 37);
+  return nonChosen[crypto.randomInt(0, nonChosen.length)];
+}
 const VALID_PREMIO_TIPOS: PremioTipo[] = [
   "descuento_pct",
   "premio_catalogo",
@@ -1009,6 +1032,19 @@ function buildDefaultDb(): JuegosSorteosDb {
         seqCodigo: 0,
         premios: defaultPremios.map((p) => ({ ...p })),
       },
+      ruleta_casino: {
+        key: "ruleta_casino",
+        nombre: "Ruleta",
+        prefijoCodigo: "RL",
+        implementado: true,
+        jugadasPorCiclo: DEFAULT_JUGADAS_POR_CICLO,
+        cicloNumero: 1,
+        jugadasEnCiclo: 0,
+        plenosPorJugada: DEFAULT_PLENOS_RULETA,
+        totalParticipantes: 0,
+        seqCodigo: 0,
+        premios: defaultPremios.map((p) => ({ ...p })),
+      },
       bingo: {
         key: "bingo",
         nombre: "Bingo",
@@ -1421,6 +1457,15 @@ function normalizeDb(raw: AnyObj | null | undefined): JuegosSorteosDb {
               ),
             }
           : {}),
+        ...(key === "ruleta_casino"
+          ? {
+              plenosPorJugada: cleanInt(
+                src.plenosPorJugada ?? DEFAULT_PLENOS_RULETA,
+                MIN_PLENOS_RULETA,
+                MAX_PLENOS_RULETA
+              ),
+            }
+          : {}),
         totalParticipantes,
         seqCodigo: cleanInt(src.seqCodigo, 0, 99999999),
         premios: rawPremiosList,
@@ -1783,6 +1828,14 @@ export async function handleErpJuegos(
             casillerosRueda:
               activeGame.key === "ruleta"
                 ? cleanInt(activeGame.casillerosRueda ?? DEFAULT_CASILLEROS_RUEDA, 6, 24)
+                : undefined,
+            plenosPorJugada:
+              activeGame.key === "ruleta_casino"
+                ? cleanInt(
+                    activeGame.plenosPorJugada ?? DEFAULT_PLENOS_RULETA,
+                    MIN_PLENOS_RULETA,
+                    MAX_PLENOS_RULETA
+                  )
                 : undefined,
             premios: premiosPublicos,
           },
@@ -2249,6 +2302,36 @@ export async function handleErpJuegos(
         );
       }
 
+      const isCasinoRuleta = playKey === "ruleta_casino";
+      const requiredPlenos = isCasinoRuleta
+        ? cleanInt(
+            activeGame.plenosPorJugada ?? DEFAULT_PLENOS_RULETA,
+            MIN_PLENOS_RULETA,
+            MAX_PLENOS_RULETA
+          )
+        : 0;
+      let chosenNumbers: number[] = [];
+      if (isCasinoRuleta) {
+        const rawChosen = Array.isArray(body.chosenNumbers) ? body.chosenNumbers : [];
+        const uniq = new Set<number>();
+        for (const item of rawChosen) {
+          const n = Number(item);
+          if (Number.isInteger(n) && n >= 0 && n <= 36) {
+            uniq.add(n);
+          }
+        }
+        chosenNumbers = Array.from(uniq);
+        if (chosenNumbers.length !== requiredPlenos) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `Elegí exactamente ${requiredPlenos} plenos en el paño antes de girar la ruleta.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       // DNI obligatorio en TODOS los canales (Salón y App)
       const clienteDni = cleanDniDigits(body.clienteDni || body.dni || "");
       if (!clienteDni || clienteDni.length < 6 || clienteDni.length > 10) {
@@ -2376,12 +2459,23 @@ export async function handleErpJuegos(
           reels = pickNonWinningReels(publicPool);
         }
 
+        const demoWinningNumber = isCasinoRuleta
+          ? pickCasinoWinningNumber(Boolean(winner), chosenNumbers)
+          : undefined;
+
         return NextResponse.json({
           ok: true,
           esDemo: true,
           won: Boolean(winner),
           turno: 0,
           reels,
+          ...(isCasinoRuleta
+            ? {
+                winningNumber: demoWinningNumber,
+                chosenNumbers,
+                plenosPorJugada: requiredPlenos,
+              }
+            : {}),
           premioGanado: winner ? buildPublicPremioView(winner) : null,
           codigoRecord,
           clienteRegistradoWeb: true,
@@ -2520,6 +2614,10 @@ export async function handleErpJuegos(
       db.updatedAt = new Date().toISOString();
       await putTenantDoc(tenant, "juegos_sorteos_db", db);
 
+      const realWinningNumber = isCasinoRuleta
+        ? pickCasinoWinningNumber(Boolean(winner), chosenNumbers)
+        : undefined;
+
       return NextResponse.json({
         ok: true,
         esDemo: false,
@@ -2531,6 +2629,13 @@ export async function handleErpJuegos(
         cycleCompleted,
         completedCycleReport,
         reels,
+        ...(isCasinoRuleta
+          ? {
+              winningNumber: realWinningNumber,
+              chosenNumbers,
+              plenosPorJugada: requiredPlenos,
+            }
+          : {}),
         premioGanado: winner ? buildPublicPremioView(winner) : null,
         codigoRecord,
         puntosAcreditados,
@@ -3122,6 +3227,17 @@ export async function handleErpJuegos(
         body.casillerosRueda !== null
       ) {
         targetGame.casillerosRueda = cleanInt(body.casillerosRueda, 6, 24);
+      }
+      if (
+        rawTargetKey === "ruleta_casino" &&
+        body.plenosPorJugada !== undefined &&
+        body.plenosPorJugada !== null
+      ) {
+        targetGame.plenosPorJugada = cleanInt(
+          body.plenosPorJugada,
+          MIN_PLENOS_RULETA,
+          MAX_PLENOS_RULETA
+        );
       }
       if (!keepJuegoVigente) {
         db.juegoVigente = jv;
