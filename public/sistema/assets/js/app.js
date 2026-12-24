@@ -68832,7 +68832,12 @@ function initApp() {
     }
     suggBox.textContent = '';
 
-    const anchorInpId = suggBoxId === 'of-amb-art-b-suggestions' ? 'of-amb-art-b-input' : 'of-art-search-input';
+    const anchorInpId =
+      suggBoxId === 'op-art-suggestions'
+        ? 'op-art-search'
+        : suggBoxId === 'of-amb-art-b-suggestions'
+        ? 'of-amb-art-b-input'
+        : 'of-art-search-input';
     const anchorInp = document.getElementById(anchorInpId);
     if (anchorInp) {
       const rect = anchorInp.getBoundingClientRect();
@@ -68889,7 +68894,8 @@ function initApp() {
       right.style.alignItems = 'center';
       right.style.gap = '0.65rem';
       right.style.flexShrink = '0';
-      right.innerHTML = `<span class="price-neto-val">Stock: ${art.sf ?? 0}</span><span class="price-final-val">$ ${formatArs(art.p1f || 0)}</span>`;
+      const costoSug = Number(art.cfn) > 0 ? `<span class="price-neto-val">Costo: $ ${formatArs(art.cfn)}</span>` : '';
+      right.innerHTML = `${suggBoxId === 'op-art-suggestions' ? costoSug : ''}<span class="price-neto-val">Stock: ${art.sf ?? 0}</span><span class="price-final-val">$ ${formatArs(art.p1f || 0)}</span>`;
 
       btn.appendChild(left);
       btn.appendChild(right);
@@ -70334,6 +70340,10 @@ function initApp() {
     const barcode13 = normalizeEan13Digits(op?.barcode || '290000100001');
     const svgBarcode = buildEan13BarcodeSvg(barcode13);
 
+    const titleLenCls =
+      titulo.length > 34 ? ' op-flyer-title--xlong' : titulo.length > 20 ? ' op-flyer-title--long' : '';
+    const priceLenCls = priceText.length >= 9 ? ' op-flyer-price--long' : '';
+
     return `
       <article class="op-flyer" style="--op-accent:${escapeHtml(brand.accentColor)};">
         <div class="op-flyer-logo-col">
@@ -70344,11 +70354,11 @@ function initApp() {
           <div class="op-flyer-head">${escapeHtml(encabezado)}</div>
           <div class="op-flyer-hline" aria-hidden="true"></div>
           <div class="op-flyer-prod">
-            <div class="op-flyer-title">${escapeHtml(titulo)}</div>
+            <div class="op-flyer-title${titleLenCls}">${escapeHtml(titulo)}</div>
             ${presentacion ? `<div class="op-flyer-sub">${escapeHtml(presentacion)}</div>` : ''}
           </div>
           <div class="op-flyer-hline" aria-hidden="true"></div>
-          <div class="op-flyer-price">${escapeHtml(priceText)}</div>
+          <div class="op-flyer-price${priceLenCls}">${escapeHtml(priceText)}</div>
           <div class="op-flyer-hline" aria-hidden="true"></div>
           <div class="op-flyer-bc-wrap">
             ${svgBarcode}
@@ -70658,7 +70668,16 @@ function initApp() {
             <span class="price-neto-val">${escapeHtml(linkedInfo)}</span>
           </div>
         </td>
-        <td class="num-col"><strong class="price-final-val">$ ${formatFlyerPriceArs(op.precioOferta || 0)}</strong></td>
+        <td class="num-col">
+          <div class="price-cell-stack">
+            <strong class="price-final-val">$ ${formatFlyerPriceArs(op.precioOferta || 0)}</strong>
+            ${
+              Number(op.costoOferta) > 0
+                ? `<span class="price-neto-val">Costo: $ ${formatArs(op.costoOferta)}${op.margenOferta !== null && op.margenOferta !== undefined ? ` · ${formatArs(op.margenOferta)}%` : ''}</span>`
+                : ''
+            }
+          </div>
+        </td>
         <td><code style="font-weight:700; font-size:0.86rem;">${escapeHtml(op.barcode || '')}</code></td>
         <td>
           <div class="price-cell-stack">
@@ -70754,23 +70773,108 @@ function initApp() {
     return { titulo: full, presentacion: '' };
   }
 
+  function getOpArticleUnitCostAndMargin(art) {
+    if (!art) return { unitCost: 0, habitualMargin: 0 };
+    const ivaFrac = (Number(art.iva ?? 21) || 0) / 100;
+    const unitCost =
+      Number(art.cfn) > 0
+        ? round2(Number(art.cfn))
+        : Number(art.cn) > 0
+        ? round2(Number(art.cn) * (1 + ivaFrac))
+        : 0;
+    const habitualMargin =
+      Number.isFinite(Number(art.m1)) && Number(art.m1) !== 0
+        ? round2(Number(art.m1))
+        : unitCost > 0 && Number(art.p1f) > 0
+        ? round2((Number(art.p1f) / unitCost - 1) * 100)
+        : 0;
+    return { unitCost, habitualMargin };
+  }
+
   function updateOpSelectedArticleChip() {
     const chip = document.getElementById('op-selected-art-chip');
     const txt = document.getElementById('op-selected-art-text');
+    const margenLbl = document.getElementById('op-margen-label');
+    const costoLbl = document.getElementById('op-costo-label');
+    const costoInp = document.getElementById('op-costo');
     if (!chip || !txt) return;
     const aid = Number(OF_STATE.puntualSelectedArtId || 0);
     if (!(aid > 0)) {
       chip.hidden = true;
       txt.textContent = '';
+      if (margenLbl) margenLbl.textContent = 'Margen Ganancia (%)';
+      if (costoLbl) costoLbl.textContent = 'Precio de Costo ($)';
+      if (costoInp) costoInp.readOnly = false;
       return;
     }
     const art = STATE.articulos.find((a) => Number(a.id) === aid);
     if (!art) {
       chip.hidden = true;
+      if (margenLbl) margenLbl.textContent = 'Margen Ganancia (%)';
+      if (costoLbl) costoLbl.textContent = 'Precio de Costo ($)';
+      if (costoInp) costoInp.readOnly = false;
       return;
     }
-    txt.textContent = `#${art.c} · ${art.n} (Lista: $ ${formatArs(art.p1f || 0)} · Stock: ${round2(art.sf ?? 0)})`;
+    const { unitCost, habitualMargin } = getOpArticleUnitCostAndMargin(art);
+    const units = Math.max(0.001, Number(document.getElementById('op-unidades')?.value) || 1);
+    txt.textContent = `#${art.c} · ${art.n} · Costo: $ ${formatArs(unitCost)} · Lista: $ ${formatArs(art.p1f || 0)} (${formatArs(habitualMargin)}%) · Stock: ${round2(art.sf ?? 0)}`;
+    if (margenLbl) {
+      margenLbl.textContent = `Margen Oferta (%) · Actual: ${formatArs(habitualMargin)}%`;
+    }
+    if (costoLbl) {
+      costoLbl.textContent = units !== 1 ? `Precio de Costo (×${units})` : 'Precio de Costo ($)';
+    }
+    if (costoInp) {
+      costoInp.readOnly = unitCost > 0;
+    }
     chip.hidden = false;
+  }
+
+  function recalcOpPricing(source = 'margen') {
+    const costoInp = document.getElementById('op-costo');
+    const margenInp = document.getElementById('op-margen');
+    const precioInp = document.getElementById('op-precio');
+    const unidadesInp = document.getElementById('op-unidades');
+    if (!costoInp || !margenInp || !precioInp) return;
+
+    const units = Math.max(0.001, Number(unidadesInp?.value) || 1);
+    const aid = Number(OF_STATE.puntualSelectedArtId || 0);
+    const linkedArt = aid > 0 ? STATE.articulos.find((a) => Number(a.id) === aid) : null;
+
+    if (source === 'unidades' && linkedArt) {
+      const { unitCost } = getOpArticleUnitCostAndMargin(linkedArt);
+      if (unitCost > 0) {
+        costoInp.value = String(round2(unitCost * units));
+      }
+      updateOpSelectedArticleChip();
+    }
+
+    const costo = Number(costoInp.value) || 0;
+    if (!(costo > 0)) {
+      updateOpLiveFlyerPreview();
+      return;
+    }
+
+    if (source === 'precio') {
+      const precio = Number(precioInp.value) || 0;
+      if (precio > 0) {
+        const calcMargen = round2((precio / costo - 1) * 100);
+        margenInp.value = String(calcMargen);
+      } else {
+        margenInp.value = '';
+      }
+    } else {
+      const rawMargen = String(margenInp.value ?? '').trim();
+      if (rawMargen !== '' && Number.isFinite(Number(rawMargen))) {
+        const nextPrice = Math.max(0.01, round2(costo * (1 + Number(rawMargen) / 100)));
+        precioInp.value = String(nextPrice);
+      } else if (Number(precioInp.value) > 0) {
+        const calcMargen = round2((Number(precioInp.value) / costo - 1) * 100);
+        margenInp.value = String(calcMargen);
+      }
+    }
+
+    updateOpLiveFlyerPreview();
   }
 
   function updateOpLiveFlyerPreview() {
@@ -70844,16 +70948,40 @@ function initApp() {
     const defFmt = document.getElementById('op-default-format')?.value || 'a4';
     const titleEl = document.getElementById('op-dialog-title');
 
+    const uInpReset = document.getElementById('op-unidades');
+    if (uInpReset) delete uInpReset.dataset.userTouched;
+
     if (existing) {
       OF_STATE.editingPuntualId = Number(existing.id);
       OF_STATE.puntualSelectedArtId = Number(existing.artId || 0);
+      const linkedExisting = existing.artId
+        ? STATE.articulos.find((a) => Number(a.id) === Number(existing.artId))
+        : null;
+      const exUnits = Math.max(0.001, Number(existing.unidadesPorOferta) || 1);
+      const { unitCost: exArtUnitCost } = getOpArticleUnitCostAndMargin(linkedExisting);
+      const resolvedCosto =
+        Number(existing.costoOferta) > 0
+          ? round2(Number(existing.costoOferta))
+          : exArtUnitCost > 0
+          ? round2(exArtUnitCost * exUnits)
+          : 0;
+      const exPrecio = Number(existing.precioOferta) || 0;
+      const resolvedMargen =
+        existing.margenOferta !== null && existing.margenOferta !== undefined && String(existing.margenOferta) !== ''
+          ? round2(Number(existing.margenOferta))
+          : resolvedCosto > 0 && exPrecio > 0
+          ? round2((exPrecio / resolvedCosto - 1) * 100)
+          : '';
+
       if (titleEl) titleEl.textContent = `✏️ Editar Oferta Puntual #${existing.codigo || existing.id}`;
       document.getElementById('op-edit-id').value = String(existing.id);
       document.getElementById('op-encabezado').value = existing.encabezado || 'OFERTA';
-      document.getElementById('op-precio').value = existing.precioOferta ? String(existing.precioOferta) : '';
+      document.getElementById('op-costo').value = resolvedCosto > 0 ? String(resolvedCosto) : '';
+      document.getElementById('op-margen').value = resolvedMargen !== '' ? String(resolvedMargen) : '';
+      document.getElementById('op-precio').value = exPrecio > 0 ? String(exPrecio) : '';
       document.getElementById('op-titulo').value = existing.titulo || '';
       document.getElementById('op-presentacion').value = existing.presentacion || '';
-      document.getElementById('op-unidades').value = String(existing.unidadesPorOferta || 1);
+      document.getElementById('op-unidades').value = String(exUnits);
       document.getElementById('op-barcode').value = existing.barcode || generateOfertaPuntualTempBarcode(existing.id, existing.id);
       document.getElementById('op-fecha-desde').value = existing.fechaDesde || todayIso;
       document.getElementById('op-fecha-hasta').value = existing.fechaHasta || todayIso;
@@ -70870,6 +70998,8 @@ function initApp() {
       if (titleEl) titleEl.textContent = '⚡ Nueva Oferta Puntual';
       document.getElementById('op-edit-id').value = '';
       document.getElementById('op-encabezado').value = 'OFERTA';
+      document.getElementById('op-costo').value = '';
+      document.getElementById('op-margen').value = '';
       document.getElementById('op-precio').value = '';
       document.getElementById('op-titulo').value = '';
       document.getElementById('op-presentacion').value = '';
@@ -70924,6 +71054,16 @@ function initApp() {
     const linkedArt = OF_STATE.puntualSelectedArtId
       ? STATE.articulos.find((a) => Number(a.id) === Number(OF_STATE.puntualSelectedArtId))
       : null;
+    const unidadesPorOferta = Math.max(0.001, Number(document.getElementById('op-unidades')?.value) || 1);
+    const { unitCost, habitualMargin } = getOpArticleUnitCostAndMargin(linkedArt);
+    const costoOferta = round2(Math.max(0, Number(document.getElementById('op-costo')?.value) || (unitCost * unidadesPorOferta) || 0));
+    const rawMargenStr = String(document.getElementById('op-margen')?.value ?? '').trim();
+    const margenOferta =
+      rawMargenStr !== '' && Number.isFinite(Number(rawMargenStr))
+        ? round2(Number(rawMargenStr))
+        : costoOferta > 0
+        ? round2((precioOferta / costoOferta - 1) * 100)
+        : null;
 
     const payload = {
       id: OF_STATE.editingPuntualId || 0,
@@ -70931,7 +71071,11 @@ function initApp() {
       titulo,
       presentacion: String(document.getElementById('op-presentacion')?.value || '').replace(/\s+/g, ' ').trim().toUpperCase(),
       precioOferta,
-      unidadesPorOferta: Math.max(0.001, Number(document.getElementById('op-unidades')?.value) || 1),
+      costoUnitario: unitCost > 0 ? unitCost : (unidadesPorOferta > 0 ? round2(costoOferta / unidadesPorOferta) : costoOferta),
+      costoOferta,
+      margenHabitual: linkedArt ? habitualMargin : null,
+      margenOferta,
+      unidadesPorOferta,
       barcode: normalizeEan13Digits(document.getElementById('op-barcode')?.value || ''),
       artId: linkedArt ? Number(linkedArt.id) : 0,
       artCodigo: linkedArt ? String(linkedArt.c || '') : '',
@@ -71085,10 +71229,10 @@ function initApp() {
 
     const fontScale =
       fmt === 'a4'
-        ? { head: '42pt', title: '31pt', sub: '20pt', price: '72pt', bcMax: '48mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
+        ? { head: '38pt', title: '29pt', titleLong: '23pt', titleXLong: '19.5pt', sub: '18.5pt', price: '66pt', priceLong: '53pt', bcMax: '46mm', line: '0.85mm', pad: '10mm 13mm 9mm 11mm' }
         : fmt === 'medio_a4'
-        ? { head: '29pt', title: '21.5pt', sub: '14pt', price: '51pt', bcMax: '38mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
-        : { head: '20.5pt', title: '15pt', sub: '10pt', price: '36pt', bcMax: '30mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
+        ? { head: '26.5pt', title: '20pt', titleLong: '16pt', titleXLong: '13.5pt', sub: '13pt', price: '46pt', priceLong: '37pt', bcMax: '36mm', line: '0.65mm', pad: '7.5mm 9.5mm 6.5mm 8mm' }
+        : { head: '18.5pt', title: '14pt', titleLong: '11.2pt', titleXLong: '9.6pt', sub: '9.2pt', price: '32.5pt', priceLong: '26pt', bcMax: '28mm', line: '0.5mm', pad: '5.5mm 6.5mm 4.8mm 5.8mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">
@@ -71145,8 +71289,9 @@ function initApp() {
       padding: ${fontScale.pad};
       display: grid;
       grid-template-columns: 33% ${fontScale.line} 1fr;
-      column-gap: 4.2%;
-      align-items: center;
+      column-gap: 4%;
+      align-items: stretch;
+      overflow: hidden;
     }
     .op-flyer-logo-col {
       display: flex;
@@ -71163,17 +71308,20 @@ function initApp() {
     }
     .op-flyer-vline {
       width: ${fontScale.line};
-      height: 92%;
+      height: 96%;
+      align-self: center;
       background: var(--op-accent, #c69d2b);
       border-radius: 2px;
     }
     .op-flyer-main {
-      height: 92%;
+      height: 100%;
+      max-height: 100%;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       text-align: center;
       min-width: 0;
+      overflow: hidden;
     }
     .op-flyer-head {
       font-size: ${fontScale.head};
@@ -71182,6 +71330,7 @@ function initApp() {
       color: var(--op-accent, #c69d2b);
       line-height: 1.04;
       text-transform: uppercase;
+      flex-shrink: 0;
     }
     .op-flyer-hline {
       width: 100%;
@@ -71191,27 +71340,35 @@ function initApp() {
       flex-shrink: 0;
     }
     .op-flyer-prod {
-      padding: 1.5% 1%;
+      flex: 1 1 auto;
+      padding: 1.2% 1%;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 0.16em;
+      gap: 0.14em;
+      min-height: 0;
     }
     .op-flyer-title {
       font-size: ${fontScale.title};
       font-weight: 800;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.025em;
       color: #18181b;
       line-height: 1.1;
       text-transform: uppercase;
       overflow-wrap: anywhere;
     }
+    .op-flyer-title--long {
+      font-size: ${fontScale.titleLong};
+    }
+    .op-flyer-title--xlong {
+      font-size: ${fontScale.titleXLong};
+    }
     .op-flyer-sub {
       font-size: ${fontScale.sub};
       font-weight: 800;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.025em;
       color: #18181b;
-      line-height: 1.14;
+      line-height: 1.12;
       text-transform: uppercase;
     }
     .op-flyer-price {
@@ -71221,6 +71378,10 @@ function initApp() {
       color: #18181b;
       line-height: 1;
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .op-flyer-price--long {
+      font-size: ${fontScale.priceLong};
     }
     .op-flyer-bc-wrap {
       display: flex;
@@ -71328,14 +71489,28 @@ function initApp() {
     const parsed = splitArticleNameForFlyer(art.n);
     const titEl = document.getElementById('op-titulo');
     const presEl = document.getElementById('op-presentacion');
+    const costoEl = document.getElementById('op-costo');
+    const margenEl = document.getElementById('op-margen');
     const prEl = document.getElementById('op-precio');
-    if (titEl && !titEl.value.trim()) titEl.value = parsed.titulo;
-    if (presEl && !presEl.value.trim() && parsed.presentacion) presEl.value = parsed.presentacion;
-    if (prEl && !(Number(prEl.value) > 0) && Number(art.p1f) > 0) {
-      prEl.value = String(round2(art.p1f));
+    const uEl = document.getElementById('op-unidades');
+    const units = Math.max(0.001, Number(uEl?.value) || 1);
+    const { unitCost, habitualMargin } = getOpArticleUnitCostAndMargin(art);
+
+    if (titEl) titEl.value = parsed.titulo;
+    if (presEl) presEl.value = parsed.presentacion || '';
+    if (costoEl) costoEl.value = unitCost > 0 ? String(round2(unitCost * units)) : '';
+    if (margenEl) margenEl.value = String(habitualMargin);
+    if (prEl) {
+      if (unitCost > 0) {
+        prEl.value = String(round2(unitCost * units * (1 + habitualMargin / 100)));
+      } else if (Number(art.p1f) > 0) {
+        prEl.value = String(round2(Number(art.p1f) * units));
+      }
     }
     updateOpSelectedArticleChip();
     updateOpLiveFlyerPreview();
+    margenEl?.focus();
+    margenEl?.select();
   };
 
   opArtSearchInp?.addEventListener('input', () => {
@@ -71371,7 +71546,11 @@ function initApp() {
     }
   });
 
-  ['op-encabezado', 'op-precio', 'op-titulo', 'op-presentacion'].forEach((id) => {
+  document.getElementById('op-costo')?.addEventListener('input', () => recalcOpPricing('costo'));
+  document.getElementById('op-margen')?.addEventListener('input', () => recalcOpPricing('margen'));
+  document.getElementById('op-precio')?.addEventListener('input', () => recalcOpPricing('precio'));
+
+  ['op-encabezado', 'op-titulo', 'op-presentacion'].forEach((id) => {
     document.getElementById(id)?.addEventListener('input', () => {
       if (id === 'op-presentacion') {
         const val = String(document.getElementById('op-presentacion')?.value || '').trim();
@@ -71379,6 +71558,8 @@ function initApp() {
         const uInp = document.getElementById('op-unidades');
         if (mUnits && uInp && (uInp.value === '1' || !uInp.dataset.userTouched)) {
           uInp.value = mUnits[1];
+          recalcOpPricing('unidades');
+          return;
         }
       }
       updateOpLiveFlyerPreview();
@@ -71386,6 +71567,7 @@ function initApp() {
   });
   document.getElementById('op-unidades')?.addEventListener('input', (e) => {
     e.target.dataset.userTouched = '1';
+    recalcOpPricing('unidades');
   });
 
   document.querySelectorAll('[data-op-preset]').forEach((btn) => {

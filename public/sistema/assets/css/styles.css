@@ -14014,8 +14014,8 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
 }
 
 .op-footer-btn {
-  width: 182px !important;
-  min-width: 182px;
+  width: 208px !important;
+  min-width: 208px;
   height: 40px;
   min-height: 40px;
   border-radius: 10px;
@@ -14023,6 +14023,7 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
   align-items: center;
   justify-content: center;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Diseño del Flyer en Vista Previa (escalable por container query / porcentaje) */
@@ -14032,12 +14033,13 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
   background: #ffffff;
   color: #18181b;
   box-sizing: border-box;
-  padding: 5.5% 5.5% 4.5% 5%;
+  padding: 4% 4.8% 3.5% 4.4%;
   display: grid;
   grid-template-columns: 33% 2px 1fr;
-  column-gap: 4.2%;
-  align-items: center;
+  column-gap: 4%;
+  align-items: stretch;
   font-family: 'Montserrat', 'Segoe UI', Arial, Helvetica, sans-serif;
+  overflow: hidden;
 }
 
 .op-flyer-logo-col {
@@ -14057,28 +14059,32 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
 
 .op-flyer-vline {
   width: 2px;
-  height: 92%;
+  height: 96%;
+  align-self: center;
   background: var(--op-accent, #c69d2b);
   border-radius: 2px;
 }
 
 .op-flyer-main {
-  height: 92%;
+  height: 100%;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   text-align: center;
   min-width: 0;
+  overflow: hidden;
 }
 
 .op-flyer-head {
-  font-size: clamp(14px, 7.6cqw, 48px);
+  font-size: clamp(13px, 6.2cqw, 42px);
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--op-accent, #c69d2b);
-  line-height: 1.05;
+  line-height: 1.04;
   text-transform: uppercase;
-  padding-bottom: 1.5%;
+  padding-bottom: 0.8%;
+  flex-shrink: 0;
 }
 
 .op-flyer-hline {
@@ -14090,54 +14096,69 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
 }
 
 .op-flyer-prod {
-  padding: 2.2% 1%;
+  flex: 1 1 auto;
+  padding: 1.2% 1%;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.18em;
+  gap: 0.14em;
   min-height: 0;
 }
 
 .op-flyer-title {
-  font-size: clamp(12px, 5.4cqw, 36px);
+  font-size: clamp(11px, 5cqw, 33px);
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.025em;
   color: #18181b;
-  line-height: 1.12;
+  line-height: 1.1;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
+.op-flyer-title--long {
+  font-size: clamp(10px, 4cqw, 26px);
+}
+
+.op-flyer-title--xlong {
+  font-size: clamp(9.5px, 3.35cqw, 22px);
+}
+
 .op-flyer-sub {
-  font-size: clamp(10px, 3.5cqw, 23px);
+  font-size: clamp(9.5px, 3.2cqw, 21px);
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.025em;
   color: #18181b;
-  line-height: 1.15;
+  line-height: 1.12;
   text-transform: uppercase;
 }
 
 .op-flyer-price {
-  font-size: clamp(20px, 11.4cqw, 76px);
+  font-size: clamp(18px, 10.4cqw, 68px);
   font-weight: 900;
   letter-spacing: -0.015em;
   color: #18181b;
-  line-height: 1.02;
-  padding: 1.8% 0;
+  line-height: 1;
+  padding: 1.2% 0;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.op-flyer-price--long {
+  font-size: clamp(16px, 8.4cqw, 56px);
 }
 
 .op-flyer-bc-wrap {
-  padding-top: 1.8%;
+  padding-top: 1.2%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .op-flyer-bc-wrap svg {
-  width: 40%;
-  max-width: 155px;
+  width: 38%;
+  max-width: 148px;
   height: auto;
   display: block;
 }

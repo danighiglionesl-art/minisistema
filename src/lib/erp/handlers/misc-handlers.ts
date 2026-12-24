@@ -272,6 +272,26 @@ export async function handleErpOfertas(
       const artCodigo = String(incoming.artCodigo || "").trim().slice(0, 20);
       const artNombre = String(incoming.artNombre || "").replace(/\s+/g, " ").trim().slice(0, 140);
       const ivaPct = Number.isFinite(Number(incoming.ivaPct)) ? Number(incoming.ivaPct) : 21;
+      const costoUnitario = Math.max(
+        0,
+        Math.round((Number(incoming.costoUnitario) || 0) * 100) / 100
+      );
+      const costoOferta = Math.max(
+        0,
+        Math.round((Number(incoming.costoOferta) || 0) * 100) / 100
+      );
+      const margenHabitual = Number.isFinite(Number(incoming.margenHabitual))
+        ? Math.round(Number(incoming.margenHabitual) * 100) / 100
+        : null;
+      const margenOferta =
+        incoming.margenOferta !== null &&
+        incoming.margenOferta !== undefined &&
+        String(incoming.margenOferta).trim() !== "" &&
+        Number.isFinite(Number(incoming.margenOferta))
+          ? Math.round(Number(incoming.margenOferta) * 100) / 100
+          : costoOferta > 0
+          ? Math.round((precioOferta / costoOferta - 1) * 10000) / 100
+          : null;
 
       const todayIso = getArgentinaDateIso();
       const fechaDesde = String(incoming.fechaDesde || todayIso).trim().slice(0, 10) || todayIso;
@@ -307,6 +327,10 @@ export async function handleErpOfertas(
         titulo,
         presentacion,
         precioOferta,
+        costoUnitario,
+        costoOferta,
+        margenHabitual,
+        margenOferta,
         unidadesPorOferta,
         artId,
         artCodigo,
