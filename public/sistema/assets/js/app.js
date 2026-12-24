@@ -71085,10 +71085,10 @@ function initApp() {
 
     const fontScale =
       fmt === 'a4'
-        ? { head: '42pt', title: '31pt', sub: '20pt', price: '72pt', bcMax: '74mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
+        ? { head: '42pt', title: '31pt', sub: '20pt', price: '72pt', bcMax: '48mm', line: '0.85mm', pad: '13mm 15mm 11mm 13mm' }
         : fmt === 'medio_a4'
-        ? { head: '29pt', title: '21.5pt', sub: '14pt', price: '51pt', bcMax: '54mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
-        : { head: '20.5pt', title: '15pt', sub: '10pt', price: '36pt', bcMax: '39mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
+        ? { head: '29pt', title: '21.5pt', sub: '14pt', price: '51pt', bcMax: '38mm', line: '0.65mm', pad: '9mm 10.5mm 7.5mm 9mm' }
+        : { head: '20.5pt', title: '15pt', sub: '10pt', price: '36pt', bcMax: '30mm', line: '0.5mm', pad: '6.5mm 7.5mm 5.5mm 6.5mm' };
 
     const printDocHtml = `<!DOCTYPE html>
 <html lang="es-AR">

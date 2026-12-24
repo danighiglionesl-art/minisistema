@@ -14136,8 +14136,8 @@ html[data-theme="dark"] .ms-bday-client-link:hover {
 }
 
 .op-flyer-bc-wrap svg {
-  width: 62%;
-  max-width: 240px;
+  width: 40%;
+  max-width: 155px;
   height: auto;
   display: block;
 }
