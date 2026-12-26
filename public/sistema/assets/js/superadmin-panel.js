@@ -1872,6 +1872,7 @@
             renderCopyableUrlRow('🖥️ URL Sistema:', urls.erpUrl) +
             (tVis.hasCarrito ? renderCopyableUrlRow('🛒 URL Carrito:', urls.carritoUrl) : '') +
             (tVis.hasVerificador ? renderCopyableUrlRow('🏷️ URL Verificador:', urls.verificadorUrl) : '') +
+            (hasRealMpLink ? renderCopyableUrlRow('💳 Link Débito MP:', sub.mpInitPoint) : '') +
           '</div>' +
           (t.is_base
             ? ''
@@ -6648,9 +6649,33 @@
         btn.textContent = prevLabel;
 
         if (res && res.ok) {
-          showFeedback(res.message, false);
-          await reloadSuperAdminData(true);
           var mpUrl = res.subscription && res.subscription.mpInitPoint ? String(res.subscription.mpInitPoint) : '';
+          var autoCopied = false;
+          if (mpUrl) {
+            try {
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(mpUrl);
+                autoCopied = true;
+              }
+            } catch (_eClip) {}
+            if (!autoCopied) {
+              try {
+                var taTmp = document.createElement('textarea');
+                taTmp.value = mpUrl;
+                taTmp.style.position = 'fixed';
+                taTmp.style.opacity = '0';
+                document.body.appendChild(taTmp);
+                taTmp.select();
+                autoCopied = Boolean(document.execCommand('copy'));
+                document.body.removeChild(taTmp);
+              } catch (_eClip2) {}
+            }
+          }
+          showFeedback(
+            autoCopied ? '📋 Link de pago de Mercado Pago generado y copiado al portapapeles.' : res.message,
+            false
+          );
+          await reloadSuperAdminData(true);
           if (mpUrl) {
             var urlsNow = tObj ? resolveTenantPublicUrls(tObj) : { erpUrl: '', carritoUrl: '' };
             var visNow = tObj ? getTenantModuleVisibility(tObj) : { hasCarrito: false };
@@ -6674,10 +6699,15 @@
               title: 'Link de Adhesión Listo — ' + ((tObj && tObj.fantasy_name) || slug),
               messageHtml:
                 '<div style="display:grid;gap:0.75rem;">' +
-                  '<div><strong>Abono mensual:</strong> ' + esc(amountTxt) + '</div>' +
-                  '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;padding:0.55rem 0.7rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">' +
-                    '<a href="' + esc(mpUrl) + '" target="_blank" style="color:#0f766e;font-weight:700;word-break:break-all;flex:1;">' + esc(mpUrl) + '</a>' +
-                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-copy-url="' + esc(mpUrl) + '" style="padding:0.32rem 0.7rem;font-size:0.76rem;">📋 Copiar</button>' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+                    '<div><strong>Abono mensual:</strong> ' + esc(amountTxt) + '</div>' +
+                    (autoCopied
+                      ? '<span style="background:#dcfce7;color:#065f46;font-size:0.75rem;font-weight:800;padding:0.2rem 0.6rem;border-radius:999px;">✓ Copiado al portapapeles</span>'
+                      : '') +
+                  '</div>' +
+                  '<div style="display:grid;grid-template-columns:1fr auto;gap:0.45rem;align-items:center;">' +
+                    '<input type="text" readonly class="ms-sa-input" value="' + esc(mpUrl) + '" onclick="this.select()" style="font-size:0.8rem;font-weight:700;color:#0f766e;">' +
+                    '<button type="button" class="ms-sa-btn" data-copy-url="' + esc(mpUrl) + '" style="white-space:nowrap;">📋 Copiar</button>' +
                   '</div>' +
                   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">' +
                     '<a class="ms-sa-btn" href="' + esc(waShareUrl) + '" target="_blank" style="text-align:center;justify-content:center;">📲 Enviar por WhatsApp</a>' +
