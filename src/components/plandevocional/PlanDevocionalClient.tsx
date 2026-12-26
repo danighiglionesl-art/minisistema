@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Copy,
   Download,
   Home,
   LayoutGrid,
@@ -101,6 +102,7 @@ export function PlanDevocionalClient() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledPwa, setIsInstalledPwa] = useState(false);
   const [installingPwa, setInstallingPwa] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   const [syncError, setSyncError] = useState("");
   const syncInFlightRef = useRef(false);
@@ -577,6 +579,55 @@ export function PlanDevocionalClient() {
       : `*Plan Devocional • ${dayLabel}* (${reading})\n\n¡Lectura de hoy completada!`;
     const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function handleShareApp() {
+    const appUrl = "https://www.plandevocional.com.ar";
+    const shareTitle = "Plan Devocional · Centro Cristiano Nueva Vida";
+    const shareText =
+      "Te comparto la App del Plan Devocional para leer la Biblia en un año:";
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: appUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${appUrl}`)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function handleCopyAppLink() {
+    const appUrl = "https://www.plandevocional.com.ar";
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(appUrl);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = appUrl;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(appUrl)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    }
   }
 
   // Active Day Computed Data
@@ -1635,6 +1686,42 @@ export function PlanDevocionalClient() {
                     del grupo aunque sea un solo versículo.
                   </li>
                 </ul>
+              </div>
+
+              <div className="pd-guide-card">
+                <h3 className="pd-guide-title">
+                  <span className="pd-guide-icon" aria-hidden="true">
+                    <Share2 size={16} strokeWidth={2.2} />
+                  </span>
+                  <span>Compartir la App</span>
+                </h3>
+                <div className="pd-share-app-actions">
+                  <button
+                    type="button"
+                    className="pd-btn-primary"
+                    onClick={handleShareApp}
+                  >
+                    <Share2 size={16} strokeWidth={2.3} aria-hidden="true" />
+                    <span>Compartir</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="pd-btn-outline"
+                    onClick={handleCopyAppLink}
+                  >
+                    {shareCopied ? (
+                      <>
+                        <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                        <span>Copiado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <span>Copiar enlace</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div className="pd-guide-card">

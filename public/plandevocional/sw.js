@@ -1,4 +1,4 @@
-const CACHE_NAME = "minisistema-plandevocional-pwa-v3";
+const CACHE_NAME = "minisistema-plandevocional-pwa-v4";
 const PRECACHE_URLS = [
   "/plandevocional",
   "/plandevocional/logo.jpg",
