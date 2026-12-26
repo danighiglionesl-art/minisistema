@@ -25,6 +25,7 @@ import {
   sanitizeTenantSlug,
   savePlatformSecretsMap,
   savePricingConfig,
+  verifyMpAccessToken,
 } from "../tenant-service";
 import {
   DEFINED_USER_TYPES,
@@ -572,12 +573,69 @@ export async function handleErpSuperAdmin(
     }
 
     if (action === "save_platform_secrets") {
-      await savePlatformSecretsMap(body.secrets || {});
+      const incoming = (body.secrets || {}) as Record<string, string>;
+      const rawMpToken =
+        typeof incoming.mp_access_token === "string"
+          ? incoming.mp_access_token.trim()
+          : "";
+      let mpVerifiedInfo: {
+        id: string;
+        nickname: string;
+        email: string;
+        siteId: string;
+        isTest: boolean;
+      } | null = null;
+
+      if (rawMpToken && rawMpToken !== "••••••••") {
+        try {
+          mpVerifiedInfo = await verifyMpAccessToken(rawMpToken);
+        } catch (err) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                err instanceof Error
+                  ? err.message
+                  : "Mercado Pago rechazó el Access Token ingresado.",
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      await savePlatformSecretsMap(incoming);
+
+      const mpSummary = mpVerifiedInfo
+        ? ` Mercado Pago vinculado (${mpVerifiedInfo.isTest ? "Cuenta de Prueba" : "Producción"}: ${mpVerifiedInfo.nickname || mpVerifiedInfo.email || mpVerifiedInfo.id}).`
+        : "";
       return NextResponse.json({
         ok: true,
-        message:
-          "Credenciales de AFIP / ARCA, Mercado Pago, GitHub y Vercel guardadas de forma segura.",
+        message: `Credenciales guardadas de forma segura.${mpSummary}`,
+        mpAccount: mpVerifiedInfo,
       });
+    }
+
+    if (action === "test_mp_connection") {
+      const secrets = await getPlatformSecretsMap();
+      try {
+        const info = await verifyMpAccessToken(secrets.mp_access_token || "");
+        return NextResponse.json({
+          ok: true,
+          message: `Conexión real verificada con Mercado Pago (${info.isTest ? "Prueba" : "Producción"} · Cuenta: ${info.nickname || info.id}${info.email ? ` · ${info.email}` : ""}).`,
+          mpAccount: info,
+        });
+      } catch (err) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              err instanceof Error
+                ? err.message
+                : "No se pudo verificar la conexión con Mercado Pago.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     if (action === "save_tenant_afip_credentials") {
@@ -1843,8 +1901,10 @@ export async function handleErpSuperAdmin(
           { status: 404 }
         );
       }
-      if (body.payerEmail) {
-        tenant.subscription.payerEmail = String(body.payerEmail).trim();
+      if (body.payerEmail !== undefined) {
+        tenant.subscription.payerEmail = String(body.payerEmail || "")
+          .trim()
+          .toLowerCase();
       }
       try {
         const sub = await createOrUpdateMpPreapproval(tenant, siteOrigin);
@@ -1863,15 +1923,17 @@ export async function handleErpSuperAdmin(
           event_type: "MP_PREAPPROVAL_CREATED",
           mp_preapproval_id: sub.mpPreapprovalId,
           amount: sub.activeMonthlyAmount,
-          payload: { initPoint: sub.mpInitPoint, status: sub.mpStatus },
+          payload: {
+            initPoint: sub.mpInitPoint,
+            status: sub.mpStatus,
+            payerEmail: sub.payerEmail,
+          },
         });
 
         return NextResponse.json({
           ok: true,
           message:
-            sub.mpStatus === "sandbox_ready"
-              ? "Link de adhesión en Modo Prueba generado (cargá tu Access Token de Mercado Pago en Credenciales API para cobro real)."
-              : "Suscripción de Débito Automático generada en Mercado Pago.",
+            "Suscripción de Débito Automático generada en Mercado Pago.",
           subscription: sub,
           tenant: updated,
         });

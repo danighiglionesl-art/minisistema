@@ -1724,6 +1724,12 @@
             ? Math.max(0, Math.ceil((Date.parse(trial.endsAt) - Date.now()) / 3600000))
             : 0;
 
+        var hasRealMpLink = Boolean(
+          sub.mpInitPoint &&
+          /^https:\/\//i.test(String(sub.mpInitPoint)) &&
+          String(sub.mpInitPoint).indexOf('/api/mercadopago/sandbox') === -1
+        );
+
         var mpBadge = t.is_base
           ? '<span class="ms-sa-pill">Sistema Base Propio</span>'
           : t.status === 'cancelled' || (trial && trial.status === 'cancelled_baja')
@@ -1734,9 +1740,7 @@
                 : '<span class="ms-sa-pill" style="background:#ffedd5;color:#9a3412;">⌛ Prueba Vencida (+10d gracia)</span>'
               : sub.mpStatus === 'authorized'
                 ? '<span class="ms-sa-pill" style="background:#dcfce7;color:#065f46;">✅ Débito MP Activo</span>'
-                : sub.mpStatus === 'sandbox_ready'
-                  ? '<span class="ms-sa-pill" style="background:#fef3c7;color:#92400e;">🧪 Link Adhesión Prueba</span>'
-                  : '<span class="ms-sa-pill" style="background:#e0f2fe;color:#075985;">⏳ Pendiente Adhesión MP</span>';
+                : '<span class="ms-sa-pill" style="background:#e0f2fe;color:#075985;">⏳ Pendiente Adhesión MP</span>';
 
         var optBadge = t.is_base
           ? 'Base Oficial MiniSistema'
@@ -1746,7 +1750,7 @@
 
         var urls = resolveTenantPublicUrls(t);
         var tVis = getTenantModuleVisibility(t);
-        var waMsg = sub.mpInitPoint
+        var waMsg = hasRealMpLink
           ? 'https://wa.me/?text=' +
             encodeURIComponent(
               '¡Hola! Ya habilitamos el sistema ERP de ' +
@@ -1911,7 +1915,7 @@
             : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gen-mp="' +
               esc(t.slug) +
               '">💳 Link Débito MP</button>' +
-              (sub.mpInitPoint
+              (hasRealMpLink
                 ? '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
                   esc(sub.mpInitPoint) +
                   '" target="_blank">Ver Adhesión</a>'
@@ -3371,12 +3375,12 @@
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
       '<h4 style="margin:0;">💳 Mercado Pago (Débito Automático / Suscripciones)</h4>' +
       '<span class="ms-sa-pill">' +
-      (st.mpConfigured ? '🟢 Producción Activa' : '🧪 Modo Prueba') +
+      (st.mpConfigured ? '🟢 Producción Activa' : '⚠️ Sin vincular') +
       '</span>' +
       '</div>' +
       '<div style="display:grid;gap:0.65rem;">' +
       '<div><label class="ms-sa-label">Access Token de Producción (<code>APP_USR-...</code>)</label><input type="password" class="ms-sa-input" name="mp_access_token" placeholder="' +
-      esc(st.mpAccessTokenMasked || 'Pegar APP_USR-... cuando quieras pasar a cobro real') +
+      esc(st.mpAccessTokenMasked || 'APP_USR-...') +
       '"></div>' +
       '<div><label class="ms-sa-label">Public Key (<code>APP_USR-...</code>)</label><input class="ms-sa-input" name="mp_public_key" value="' +
       esc(st.mpPublicKey || '') +
@@ -3384,6 +3388,9 @@
       '<div><label class="ms-sa-label">Webhook URL para pegar en tu Panel de Mercado Pago</label><input class="ms-sa-input" readonly value="' +
       esc(webhookUrl) +
       '" onclick="this.select()"></div>' +
+      (st.mpConfigured
+        ? '<div><button type="button" id="ms-sa-test-mp-btn" class="ms-sa-btn ms-sa-btn--outline">🔌 Probar Conexión MP</button></div>'
+        : '') +
       '</div>' +
       '</div>' +
       '<div class="ms-sa-card">' +
@@ -4355,11 +4362,12 @@
       }
 
       var isHoursPrompt = opts.mode === 'hours';
+      var isEmailPrompt = opts.mode === 'email';
       var isDanger = Boolean(opts.danger);
-      var badgeText = opts.badge || (isHoursPrompt ? 'PERÍODO DE PRUEBA' : isDanger ? 'ATENCIÓN' : 'CONFIRMACIÓN');
+      var badgeText = opts.badge || (isHoursPrompt ? 'PERÍODO DE PRUEBA' : isEmailPrompt ? 'MERCADO PAGO' : isDanger ? 'ATENCIÓN' : 'CONFIRMACIÓN');
       var badgeBg = isDanger ? '#fca5a5' : '#56D7A1';
       var badgeColor = isDanger ? '#7f1d1d' : '#112D3A';
-      var defaultVal = opts.defaultValue !== undefined ? String(opts.defaultValue) : '72';
+      var defaultVal = opts.defaultValue !== undefined ? String(opts.defaultValue) : (isHoursPrompt ? '72' : '');
       var presets = [
         { hs: 24, lbl: '24 hs · 1d' },
         { hs: 48, lbl: '48 hs · 2d' },
@@ -4435,7 +4443,18 @@
                     esc(formatTrialHoursEquivalence(defaultVal)) +
                   '</div>' +
                 '</div>'
-              : '') +
+              : isEmailPrompt
+                ? '<div>' +
+                    '<label for="ms-sa-dlg-input" style="display:block;font-size:0.76rem;font-weight:800;color:#334155;margin-bottom:0.35rem;">' +
+                      esc(opts.inputLabel || 'Email del cliente (pagador Mercado Pago)') +
+                    '</label>' +
+                    '<input type="email" id="ms-sa-dlg-input" class="ms-sa-dlg-input lowercase-input" data-lowercase="true" autocapitalize="off" autocorrect="off" spellcheck="false" required value="' +
+                      esc(String(defaultVal || '').trim().toLowerCase()) +
+                      '" placeholder="' +
+                      esc(opts.placeholder || 'cliente@correo.com') +
+                      '" style="width:100%;padding:0.68rem 0.9rem;border-radius:11px;border:1.8px solid #94a3b8;font-size:0.95rem;font-weight:700;color:#112D3A;background:#ffffff;box-sizing:border-box;text-transform:none;">' +
+                  '</div>'
+                : '') +
           '</div>' +
           '<div style="display:flex;justify-content:flex-end;align-items:center;gap:0.55rem;padding:0.85rem 1.25rem;background:#f8fafc;border-top:1px solid #e2e8f0;">' +
             (opts.hideCancel
@@ -4515,17 +4534,28 @@
       }
 
       if (inp) {
-        inp.addEventListener('input', function () {
-          syncHourUi(inp.value);
-        });
-        presetBtns.forEach(function (b) {
-          b.addEventListener('click', function () {
-            inp.value = b.getAttribute('data-ms-dlg-preset') || '72';
+        if (isHoursPrompt) {
+          inp.addEventListener('input', function () {
             syncHourUi(inp.value);
-            inp.focus();
-            try { inp.select(); } catch (_e) {}
           });
-        });
+          presetBtns.forEach(function (b) {
+            b.addEventListener('click', function () {
+              inp.value = b.getAttribute('data-ms-dlg-preset') || '72';
+              syncHourUi(inp.value);
+              inp.focus();
+              try { inp.select(); } catch (_e) {}
+            });
+          });
+        } else if (isEmailPrompt) {
+          inp.addEventListener('input', function () {
+            var pos = inp.selectionStart;
+            var low = String(inp.value || '').toLowerCase();
+            if (inp.value !== low) {
+              inp.value = low;
+              try { inp.setSelectionRange(pos, pos); } catch (_e) {}
+            }
+          });
+        }
         setTimeout(function () {
           inp.focus();
           try { inp.select(); } catch (_e) {}
@@ -4538,22 +4568,22 @@
       var closeBtnDlg = dlg.querySelector('#ms-sa-dlg-close');
       if (closeBtnDlg) {
         closeBtnDlg.addEventListener('click', function () {
-          finish(isHoursPrompt ? null : false);
+          finish(isHoursPrompt || isEmailPrompt ? null : false);
         });
       }
       var cancelBtnDlg = dlg.querySelector('#ms-sa-dlg-cancel');
       if (cancelBtnDlg) {
         cancelBtnDlg.addEventListener('click', function () {
-          finish(isHoursPrompt ? null : false);
+          finish(isHoursPrompt || isEmailPrompt ? null : false);
         });
       }
       dlg.addEventListener('cancel', function (ev) {
         ev.preventDefault();
-        finish(isHoursPrompt ? null : false);
+        finish(isHoursPrompt || isEmailPrompt ? null : false);
       });
       dlg.addEventListener('click', function (ev) {
         if (ev.target === dlg) {
-          finish(isHoursPrompt ? null : false);
+          finish(isHoursPrompt || isEmailPrompt ? null : false);
         }
       });
       dlg.querySelector('#ms-sa-dlg-form').addEventListener('submit', function (ev) {
@@ -4566,6 +4596,13 @@
             return;
           }
           finish(String(n));
+        } else if (isEmailPrompt) {
+          var em = inp ? String(inp.value || '').trim().toLowerCase() : '';
+          if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+            if (inp) inp.focus();
+            return;
+          }
+          finish(em);
         } else {
           finish(true);
         }
@@ -6591,14 +6628,69 @@
     bodyEl.querySelectorAll('[data-gen-mp]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var slug = btn.getAttribute('data-gen-mp');
+        var tObj = ((STATE_SA.data && STATE_SA.data.tenants) || []).find(function (x) {
+          return x.slug === slug;
+        });
+        var curSub = (tObj && tObj.subscription) || {};
+        var curEmail = String(curSub.payerEmail || '').trim().toLowerCase();
+        var defaultEmail = curEmail && curEmail !== 'contacto@minisistema.com.ar' ? curEmail : '';
+        var amountTxt = fmtArs.format(Number(curSub.activeMonthlyAmount || 0)) + '/mes';
+
+        var chosenEmail = await openMiniSistemaDialog({
+          mode: 'email',
+          badge: 'MERCADO PAGO',
+          title: 'Generar Link de Débito Automático — ' + ((tObj && tObj.fantasy_name) || slug),
+          messageHtml:
+            '<div style="display:grid;gap:0.35rem;">' +
+              '<div><strong>Abono mensual:</strong> ' + esc(amountTxt) + '</div>' +
+              '<div>Ingresá el correo real de la cuenta Mercado Pago del cliente pagador (no puede ser tu propia cuenta cobradora).</div>' +
+            '</div>',
+          inputLabel: 'Email del cliente pagador',
+          defaultValue: defaultEmail,
+          placeholder: 'cliente@correo.com',
+          confirmLabel: 'Generar Link Real MP',
+          cancelLabel: 'Cancelar'
+        });
+        if (!chosenEmail) return;
+
         btn.disabled = true;
-        var res = await apiSuperAdmin('POST', { action: 'generate_mp_link', slug: slug });
+        var res = await apiSuperAdmin('POST', {
+          action: 'generate_mp_link',
+          slug: slug,
+          payerEmail: chosenEmail
+        });
         btn.disabled = false;
         if (res && res.ok) {
           showFeedback(res.message, false);
           await reloadSuperAdminData(true);
+          var mpUrl = res.subscription && res.subscription.mpInitPoint ? String(res.subscription.mpInitPoint) : '';
+          if (mpUrl) {
+            await openMiniSistemaDialog({
+              badge: 'LINK MERCADO PAGO',
+              title: 'Link de Adhesión Generado — ' + ((tObj && tObj.fantasy_name) || slug),
+              messageHtml:
+                '<div style="display:grid;gap:0.6rem;">' +
+                  '<div><strong>Pagador:</strong> ' + esc(chosenEmail) + ' · <strong>Abono:</strong> ' + esc(amountTxt) + '</div>' +
+                  '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;padding:0.55rem 0.7rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">' +
+                    '<a href="' + esc(mpUrl) + '" target="_blank" style="color:#0f766e;font-weight:700;word-break:break-all;flex:1;">' + esc(mpUrl) + '</a>' +
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-copy-url="' + esc(mpUrl) + '" style="padding:0.28rem 0.65rem;font-size:0.75rem;">📋 Copiar</button>' +
+                  '</div>' +
+                '</div>',
+              confirmLabel: 'Entendido',
+              hideCancel: true
+            });
+          }
         } else {
-          showFeedback((res && res.message) || 'Error generando link MP.', true);
+          var errMp = (res && res.message) || 'Error generando link de Mercado Pago.';
+          showFeedback(errMp, true);
+          await openMiniSistemaDialog({
+            danger: true,
+            badge: 'MERCADO PAGO',
+            title: 'No se pudo generar el link de adhesión',
+            message: errMp,
+            confirmLabel: 'Entendido',
+            hideCancel: true
+          });
         }
       });
     });
@@ -6948,6 +7040,36 @@
           await reloadSuperAdminData(true);
         } else {
           showFeedback((res && res.message) || 'Error al guardar credenciales AFIP / ARCA.', true);
+        }
+      });
+    }
+
+    var testMpBtn = bodyEl.querySelector('#ms-sa-test-mp-btn');
+    if (testMpBtn) {
+      testMpBtn.addEventListener('click', async function () {
+        testMpBtn.disabled = true;
+        var res = await apiSuperAdmin('POST', { action: 'test_mp_connection' });
+        testMpBtn.disabled = false;
+        if (res && res.ok) {
+          showFeedback(res.message, false);
+          await openMiniSistemaDialog({
+            badge: 'MERCADO PAGO',
+            title: 'Conexión verificada',
+            message: res.message,
+            confirmLabel: 'Aceptar',
+            hideCancel: true
+          });
+        } else {
+          var errMsg = (res && res.message) || 'No se pudo verificar la conexión con Mercado Pago.';
+          showFeedback(errMsg, true);
+          await openMiniSistemaDialog({
+            danger: true,
+            badge: 'MERCADO PAGO',
+            title: 'Error de conexión',
+            message: errMsg,
+            confirmLabel: 'Entendido',
+            hideCancel: true
+          });
         }
       });
     }

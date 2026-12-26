@@ -1350,6 +1350,39 @@ export async function savePricingConfig(
   return normalizePricingConfigWithSubmodules(data as ErpPricingConfigRecord);
 }
 
+export async function verifyMpAccessToken(mpToken: string): Promise<{
+  id: string;
+  nickname: string;
+  email: string;
+  siteId: string;
+  isTest: boolean;
+}> {
+  const token = String(mpToken || "").trim();
+  if (!token) {
+    throw new Error(
+      "Mercado Pago no está vinculado. Cargá tu Access Token de producción (APP_USR-...) en Administrador General → Credenciales API."
+    );
+  }
+  const res = await fetch("https://api.mercadopago.com/users/me", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok || !data.id) {
+    const detail = String(data.message || data.error || res.statusText || "Token inválido");
+    throw new Error(`Mercado Pago rechazó el Access Token (HTTP ${res.status}): ${detail}`);
+  }
+  return {
+    id: String(data.id),
+    nickname: String(data.nickname || ""),
+    email: String(data.email || "").trim().toLowerCase(),
+    siteId: String(data.site_id || ""),
+    isTest: token.startsWith("TEST-"),
+  };
+}
+
 export async function createOrUpdateMpPreapproval(
   tenant: ErpTenantRecord,
   siteOrigin = "https://www.minisistema.com.ar"
@@ -1367,15 +1400,20 @@ export async function createOrUpdateMpPreapproval(
   }
 
   if (!mpToken) {
-    // Modo prueba listo hasta que @danielg cargue su Access Token de Mercado Pago
-    sub.mpPreapprovalId = `sandbox_mp_${tenant.slug}_${Date.now()}`;
-    sub.mpInitPoint = `${siteOrigin}/api/mercadopago/sandbox?tenant=${encodeURIComponent(tenant.slug)}`;
-    sub.mpStatus = "sandbox_ready";
-    sub.lastSyncAt = new Date().toISOString();
-    return sub;
+    throw new Error(
+      "Mercado Pago no está vinculado todavía. Cargá tu Access Token de producción (APP_USR-...) en Administrador General → Credenciales API."
+    );
   }
 
-  const payerEmail = sub.payerEmail || tenant.branding.emailInfo || "cliente@comercio.com.ar";
+  const payerEmail = String(sub.payerEmail || tenant.branding.emailInfo || "")
+    .trim()
+    .toLowerCase();
+  if (!payerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
+    throw new Error(
+      "Ingresá un correo electrónico válido del cliente pagador en Mercado Pago antes de generar el link de adhesión."
+    );
+  }
+
   const body = {
     reason: `Abono Mensual MiniSistema ERP — ${tenant.fantasy_name}`,
     external_reference: tenant.slug,
@@ -1383,7 +1421,7 @@ export async function createOrUpdateMpPreapproval(
     auto_recurring: {
       frequency: 1,
       frequency_type: "months",
-      transaction_amount: amount,
+      transaction_amount: Number(amount.toFixed(2)),
       currency_id: "ARS",
     },
     back_url: `${siteOrigin}/sistema?mp_adhesion=${encodeURIComponent(tenant.slug)}`,
@@ -1397,19 +1435,33 @@ export async function createOrUpdateMpPreapproval(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12_000),
   });
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok || !data.id) {
+    const causes = Array.isArray(data.cause)
+      ? (data.cause as Array<Record<string, unknown>>)
+          .map((c) => String(c?.description || c?.code || "").trim())
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+    const msg = String(data.message || data.error || res.statusText || "Error desconocido");
     throw new Error(
-      `Mercado Pago rechazó la creación de la suscripción: ${String(
-        data.message || data.error || res.statusText
-      )}`
+      `Mercado Pago rechazó la suscripción (HTTP ${res.status}): ${msg}${causes ? ` (${causes})` : ""}`
     );
   }
 
+  const initPoint = String(data.init_point || "").trim();
+  if (!initPoint || !/^https:\/\//i.test(initPoint)) {
+    throw new Error(
+      "Mercado Pago no devolvió un enlace válido de adhesión (init_point). Verificá tus credenciales de producción."
+    );
+  }
+
+  sub.payerEmail = payerEmail;
   sub.mpPreapprovalId = String(data.id);
-  sub.mpInitPoint = String(data.init_point || data.sandbox_init_point || "");
+  sub.mpInitPoint = initPoint;
   sub.mpStatus =
     data.status === "authorized"
       ? "authorized"

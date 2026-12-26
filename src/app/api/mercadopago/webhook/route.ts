@@ -86,7 +86,10 @@ export async function POST(req: NextRequest) {
 
     const secrets = await getPlatformSecretsMap();
     if (!secrets.mp_access_token) {
-      return NextResponse.json({ ok: true, mode: "sandbox_no_token" });
+      return NextResponse.json(
+        { ok: false, error: "mp_access_token_not_configured" },
+        { status: 503 }
+      );
     }
 
     const mpRes = await fetch(
