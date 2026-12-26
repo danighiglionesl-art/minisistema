@@ -124,11 +124,41 @@ export function parseChapters(readingStr: string): string[] {
 export const PARSED_DAYS_PLAN: string[][] = READINGS_PLAN.map((r) => parseChapters(r));
 export const PARSED_DAYS_2027 = PARSED_DAYS_PLAN;
 
+export function getReadingIndexForDate(dateObj: Date): number {
+  const month = dateObj.getMonth();
+  const day = dateObj.getDate();
+  const safeDay = month === 1 && day === 29 ? 28 : day;
+  const jan1 = Date.UTC(2027, 0, 1);
+  const target = Date.UTC(2027, month, safeDay);
+  const idx = Math.round((target - jan1) / 86400000);
+  return Math.max(0, Math.min(364, idx));
+}
+
+export function getReadingIndexForCycleDay(
+  startDateIso: string,
+  dayIdx: number
+): number {
+  return getReadingIndexForDate(getDateForCycleDay(startDateIso, dayIdx));
+}
+
+export function isCycleDayFuture(
+  startDateIso: string,
+  dayIdx: number,
+  todayIso?: string
+): boolean {
+  const dayIso = formatIsoDate(getDateForCycleDay(startDateIso, dayIdx));
+  return dayIso > (todayIso || getTodayIsoArgentina());
+}
+
 export function isDayCompleted(
   dIdx: number,
-  chaptersDone: Record<string, boolean>
+  chaptersDone: Record<string, boolean>,
+  startDateIso?: string
 ): boolean {
-  const chaps = PARSED_DAYS_PLAN[dIdx];
+  const readingIdx = startDateIso
+    ? getReadingIndexForCycleDay(startDateIso, dIdx)
+    : dIdx;
+  const chaps = PARSED_DAYS_PLAN[readingIdx];
   if (!chaps || chaps.length === 0) return false;
   for (let c = 0; c < chaps.length; c++) {
     if (!chaptersDone[`${dIdx}_${c}`]) return false;

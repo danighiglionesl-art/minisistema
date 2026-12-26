@@ -16,6 +16,7 @@ import {
   sanitizeChaptersDone,
   sanitizeNotesList,
   savePlanDevocionalDb,
+  stripFutureChapters,
 } from "@/lib/plandevocional/store";
 
 export const dynamic = "force-dynamic";
@@ -193,12 +194,15 @@ export async function POST(req: NextRequest) {
       }
 
       const targetCycleNum = Number(body.cycle) || existing.currentCycle;
-      const nextChapters = sanitizeChaptersDone(body.chaptersDone);
-      const nextNotes = sanitizeNotesList(body.notesList);
-
       const prevCycle =
         existing.cycles.find((c) => c.cycle === targetCycleNum) ||
         existing.cycles[existing.cycles.length - 1];
+      const nextChapters = stripFutureChapters(
+        sanitizeChaptersDone(body.chaptersDone),
+        prevCycle.startDate,
+        todayArIso
+      );
+      const nextNotes = sanitizeNotesList(body.notesList);
 
       const prevDoneCount = Object.keys(prevCycle.chaptersDone).length;
       const nextDoneCount = Object.keys(nextChapters).length;
@@ -215,7 +219,10 @@ export async function POST(req: NextRequest) {
         nextDoneCount > prevDoneCount ||
         nextNotesCount > prevNotesCount;
 
-      const completedDaysCount = countCompletedDays(nextChapters).length;
+      const completedDaysCount = countCompletedDays(
+        nextChapters,
+        prevCycle.startDate
+      ).length;
       const updatedCycles = existing.cycles.map((c) =>
         c.cycle === prevCycle.cycle
           ? {

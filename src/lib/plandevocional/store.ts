@@ -7,6 +7,7 @@ import {
   getDateForCycleDay,
   getTodayDayIndexForCycle,
   getTodayIsoArgentina,
+  isCycleDayFuture,
   isDayCompleted,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -217,10 +218,31 @@ export async function savePlanDevocionalDb(
   await putTenantDoc(tenant, PLAN_DEVOCIONAL_DOC_KEY, db, actor, action);
 }
 
-export function countCompletedDays(chaptersDone: Record<string, boolean>): number[] {
+export function stripFutureChapters(
+  chaptersDone: Record<string, boolean>,
+  startDateIso: string,
+  todayIso = getTodayIsoArgentina()
+): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(chaptersDone)) {
+    if (v !== true) continue;
+    const [dStr] = k.split("_");
+    const dNum = Number(dStr);
+    if (!Number.isInteger(dNum) || dNum < 0 || dNum >= 365) continue;
+    if (!isCycleDayFuture(startDateIso, dNum, todayIso)) {
+      out[k] = true;
+    }
+  }
+  return out;
+}
+
+export function countCompletedDays(
+  chaptersDone: Record<string, boolean>,
+  startDateIso?: string
+): number[] {
   const list: number[] = [];
   for (let i = 0; i < 365; i++) {
-    if (isDayCompleted(i, chaptersDone)) list.push(i);
+    if (isDayCompleted(i, chaptersDone, startDateIso)) list.push(i);
   }
   return list;
 }
@@ -264,7 +286,10 @@ export function computeAdminReaderMetrics(
   const activeCycle =
     user.cycles.find((c) => c.cycle === user.currentCycle) ||
     user.cycles[user.cycles.length - 1];
-  const completedDayIndices = countCompletedDays(activeCycle.chaptersDone);
+  const completedDayIndices = countCompletedDays(
+    activeCycle.chaptersDone,
+    activeCycle.startDate
+  );
   const completedDaysCount = completedDayIndices.length;
   const progressPct = Math.round((completedDaysCount / 365) * 100);
   const currentPlanDay = getTodayDayIndexForCycle(activeCycle.startDate, todayIso) + 1;
@@ -287,7 +312,7 @@ export function computeAdminReaderMetrics(
   const endDate = formatIsoDate(getDateForCycleDay(activeCycle.startDate, 364));
 
   const cyclesSummary = user.cycles.map((c) => {
-    const doneCount = countCompletedDays(c.chaptersDone).length;
+    const doneCount = countCompletedDays(c.chaptersDone, c.startDate).length;
     return {
       cycle: c.cycle,
       startDate: c.startDate,
