@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#112D3A"/>
   <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#56D7A1" stroke-opacity="0.24" stroke-width="8"/>
-  <path d="M126 164c42-16 88-16 130 8 42-24 88-24 130-8v184c-42-16-88-16-130 8-42-24-88-24-130-8V164z" fill="none" stroke="#56D7A1" stroke-width="24" stroke-linejoin="round"/>
-  <line x1="256" y1="172" x2="256" y2="356" stroke="#56D7A1" stroke-width="20" stroke-linecap="round"/>
-  <text x="256" y="438" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="58" font-weight="800" fill="#FFFFFF" letter-spacing="3">2027</text>
+  <path d="M120 156c44-18 92-18 136 10 44-28 92-28 136-10v204c-44-18-92-18-136 10-44-28-92-28-136-10V156z" fill="none" stroke="#56D7A1" stroke-width="26" stroke-linejoin="round"/>
+  <line x1="256" y1="166" x2="256" y2="370" stroke="#56D7A1" stroke-width="22" stroke-linecap="round"/>
 </svg>

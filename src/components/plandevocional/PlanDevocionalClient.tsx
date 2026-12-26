@@ -18,8 +18,10 @@ import {
   List,
   MessageSquareText,
   Monitor,
+  Phone,
   Plus,
   Quote,
+  RefreshCw,
   Share2,
   Smartphone,
   UserRound,
@@ -28,12 +30,19 @@ import {
 import {
   DAILY_VERSES,
   MONTHS_ES,
-  PARSED_DAYS_2027,
-  READINGS_2027,
+  PARSED_DAYS_PLAN,
+  READINGS_PLAN,
   WEEKDAYS_ES,
-  getDateFromDayIndex,
-  getDayIndexForDate,
+  diffDaysIso,
+  formatIsoDate,
+  formatIsoToDisplayEs,
+  getDateForCycleDay,
+  getPlanCalendarMonths,
+  getTodayDayIndexForCycle,
+  getTodayIsoArgentina,
   isDayCompleted,
+  normalizeWhatsappDigits,
+  type DevocionalCycleRecord,
   type DevocionalUserRecord,
 } from "@/lib/plandevocional/readings";
 import "./plan-devocional.css";
@@ -41,7 +50,7 @@ import "./plan-devocional.css";
 const STORAGE_DNI_KEY = "ccnv_plan_devocional_dni_v1";
 
 type ActiveTab = "inicio" | "calendario" | "hoy" | "guia";
-type AuthStep = "dni" | "register";
+type AuthStep = "dni" | "register" | "complete_whatsapp";
 type CalMode = "grid" | "list";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -56,27 +65,32 @@ function formatDniDisplay(dni: string): string {
 }
 
 export function PlanDevocionalClient() {
-  const todayDayIndex = useMemo(() => getDayIndexForDate(new Date()), []);
-  const initialMonth = useMemo(() => {
-    const now = new Date();
-    return now.getFullYear() === 2027 ? now.getMonth() : 0;
-  }, []);
+  const todayIso = useMemo(() => getTodayIsoArgentina(), []);
 
   const [user, setUser] = useState<DevocionalUserRecord | null>(null);
+  const [viewingCycleNum, setViewingCycleNum] = useState<number>(1);
   const [initializing, setInitializing] = useState(true);
 
   const [authStep, setAuthStep] = useState<AuthStep>("dni");
   const [dniInput, setDniInput] = useState("");
   const [nombreInput, setNombreInput] = useState("");
   const [apellidoInput, setApellidoInput] = useState("");
+  const [whatsappInput, setWhatsappInput] = useState("");
+  const [startDateInput, setStartDateInput] = useState(todayIso);
+  const [pendingUserForWa, setPendingUserForWa] =
+    useState<DevocionalUserRecord | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("inicio");
-  const [activeDayIndex, setActiveDayIndex] = useState<number>(todayDayIndex);
-  const [currentMonth, setCurrentMonth] = useState<number>(initialMonth);
+  const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
+  const [calMonthIdx, setCalMonthIdx] = useState<number>(0);
   const [calMode, setCalMode] = useState<CalMode>("grid");
   const [reflectionInput, setReflectionInput] = useState("");
+
+  const [confirmNextCycle, setConfirmNextCycle] = useState(false);
+  const [startingNextCycle, setStartingNextCycle] = useState(false);
+
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledPwa, setIsInstalledPwa] = useState(false);
@@ -86,8 +100,10 @@ export function PlanDevocionalClient() {
   const syncInFlightRef = useRef(false);
   const pendingPayloadRef = useRef<{
     dni: string;
+    cycle: number;
     chaptersDone: Record<string, boolean>;
     notesList: Record<string, string[]>;
+    didReadNow: boolean;
   } | null>(null);
 
   const flushSyncQueue = useCallback(async () => {
@@ -107,8 +123,10 @@ export function PlanDevocionalClient() {
         body: JSON.stringify({
           action: "sync_progress",
           dni: payload.dni,
+          cycle: payload.cycle,
           chaptersDone: payload.chaptersDone,
           notesList: payload.notesList,
+          didReadNow: payload.didReadNow,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -134,10 +152,18 @@ export function PlanDevocionalClient() {
   const queueSync = useCallback(
     (
       dni: string,
+      cycle: number,
       chaptersDone: Record<string, boolean>,
-      notesList: Record<string, string[]>
+      notesList: Record<string, string[]>,
+      didReadNow: boolean
     ) => {
-      pendingPayloadRef.current = { dni, chaptersDone, notesList };
+      pendingPayloadRef.current = {
+        dni,
+        cycle,
+        chaptersDone,
+        notesList,
+        didReadNow,
+      };
       void flushSyncQueue();
     },
     [flushSyncQueue]
@@ -154,9 +180,13 @@ export function PlanDevocionalClient() {
     setIsInstalledPwa(standalone);
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/plandevocional/sw.js", { scope: "/plandevocional" })
-        .catch(() => {});
+      const host = window.location.hostname.toLowerCase();
+      const isDedicatedDomain =
+        host === "plandevocional.com.ar" ||
+        host === "www.plandevocional.com.ar";
+      const swUrl = isDedicatedDomain ? "/sw.js" : "/plandevocional/sw.js";
+      const swScope = isDedicatedDomain ? "/" : "/plandevocional";
+      navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => {});
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -191,6 +221,27 @@ export function PlanDevocionalClient() {
     }
   }
 
+  const applyLoggedInUser = useCallback(
+    (u: DevocionalUserRecord) => {
+      const curCycle =
+        u.cycles.find((c) => c.cycle === u.currentCycle) ||
+        u.cycles[u.cycles.length - 1];
+      const dayIdx = getTodayDayIndexForCycle(curCycle.startDate, todayIso);
+      const months = getPlanCalendarMonths(curCycle.startDate);
+      const todayDate = getDateForCycleDay(curCycle.startDate, dayIdx);
+      const foundMonthIdx = months.findIndex(
+        (m) =>
+          m.year === todayDate.getFullYear() && m.month === todayDate.getMonth()
+      );
+      setUser(u);
+      setViewingCycleNum(curCycle.cycle);
+      setActiveDayIndex(dayIdx);
+      setCalMonthIdx(foundMonthIdx >= 0 ? foundMonthIdx : 0);
+      setConfirmNextCycle(false);
+    },
+    [todayIso]
+  );
+
   // Auto-load saved DNI on mount
   useEffect(() => {
     let cancelled = false;
@@ -208,8 +259,14 @@ export function PlanDevocionalClient() {
           );
           const data = await res.json().catch(() => null);
           if (!cancelled && res.ok && data?.ok && data.found && data.user) {
-            setUser(data.user);
+            const loaded = data.user as DevocionalUserRecord;
             setDniInput(clean);
+            if (!loaded.whatsapp) {
+              setPendingUserForWa(loaded);
+              setAuthStep("complete_whatsapp");
+            } else {
+              applyLoggedInUser(loaded);
+            }
           } else if (!cancelled) {
             window.localStorage.removeItem(STORAGE_DNI_KEY);
           }
@@ -224,10 +281,47 @@ export function PlanDevocionalClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyLoggedInUser]);
 
-  const chaptersDone = useMemo(() => user?.chaptersDone ?? {}, [user]);
-  const notesList = useMemo(() => user?.notesList ?? {}, [user]);
+  const viewingCycle: DevocionalCycleRecord | null = useMemo(() => {
+    if (!user) return null;
+    return (
+      user.cycles.find((c) => c.cycle === viewingCycleNum) ||
+      user.cycles.find((c) => c.cycle === user.currentCycle) ||
+      user.cycles[user.cycles.length - 1] ||
+      null
+    );
+  }, [user, viewingCycleNum]);
+
+  const chaptersDone = useMemo(
+    () => viewingCycle?.chaptersDone ?? {},
+    [viewingCycle]
+  );
+  const notesList = useMemo(
+    () => viewingCycle?.notesList ?? {},
+    [viewingCycle]
+  );
+  const cycleStartDate = viewingCycle?.startDate || todayIso;
+  const cycleEndDate = useMemo(
+    () => formatIsoDate(getDateForCycleDay(cycleStartDate, 364)),
+    [cycleStartDate]
+  );
+  const todayDayIndex = useMemo(
+    () => getTodayDayIndexForCycle(cycleStartDate, todayIso),
+    [cycleStartDate, todayIso]
+  );
+  const calendarMonths = useMemo(
+    () => getPlanCalendarMonths(cycleStartDate),
+    [cycleStartDate]
+  );
+  const safeCalMonthIdx = Math.max(
+    0,
+    Math.min(calendarMonths.length - 1, calMonthIdx)
+  );
+  const activeCalMonth = calendarMonths[safeCalMonthIdx] || {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+  };
 
   const completedDays = useMemo(() => {
     const list: number[] = [];
@@ -240,6 +334,12 @@ export function PlanDevocionalClient() {
   }, [chaptersDone]);
 
   const completedPct = Math.round((completedDays.length / 365) * 100);
+  const canOfferNextCycle = Boolean(
+    user &&
+      viewingCycle &&
+      viewingCycle.cycle === user.currentCycle &&
+      (completedDays.length >= 365 || todayIso > cycleEndDate)
+  );
 
   async function handleLookupDni(e: React.FormEvent) {
     e.preventDefault();
@@ -263,13 +363,21 @@ export function PlanDevocionalClient() {
       }
 
       if (data.found && data.user) {
-        setUser(data.user);
-        setActiveTab("inicio");
+        const loaded = data.user as DevocionalUserRecord;
         if (typeof window !== "undefined") {
-          window.localStorage.setItem(STORAGE_DNI_KEY, data.user.dni);
+          window.localStorage.setItem(STORAGE_DNI_KEY, loaded.dni);
+        }
+        if (!loaded.whatsapp) {
+          setPendingUserForWa(loaded);
+          setDniInput(loaded.dni);
+          setAuthStep("complete_whatsapp");
+        } else {
+          applyLoggedInUser(loaded);
+          setActiveTab("inicio");
         }
       } else {
         setDniInput(clean);
+        setStartDateInput(todayIso);
         setAuthStep("register");
       }
     } catch {
@@ -284,6 +392,7 @@ export function PlanDevocionalClient() {
     const clean = dniInput.replace(/\D/g, "");
     const nombre = nombreInput.trim();
     const apellido = apellidoInput.trim();
+    const whatsapp = normalizeWhatsappDigits(whatsappInput);
 
     if (clean.length < 6 || clean.length > 10) {
       setAuthError("Ingresá un número de DNI válido (6 a 10 dígitos).");
@@ -291,6 +400,12 @@ export function PlanDevocionalClient() {
     }
     if (!nombre || !apellido) {
       setAuthError("Completá tu Nombre y Apellido para registrarte.");
+      return;
+    }
+    if (whatsapp.length < 8 || whatsapp.length > 15) {
+      setAuthError(
+        "Ingresá tu WhatsApp con código de área (sin 0 ni 15, ej: 3584123456)."
+      );
       return;
     }
 
@@ -305,6 +420,8 @@ export function PlanDevocionalClient() {
           dni: clean,
           nombre,
           apellido,
+          whatsapp,
+          startDate: startDateInput || todayIso,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -313,13 +430,15 @@ export function PlanDevocionalClient() {
         return;
       }
 
-      setUser(data.user);
+      const created = data.user as DevocionalUserRecord;
+      applyLoggedInUser(created);
       setActiveTab("inicio");
       setAuthStep("dni");
       setNombreInput("");
       setApellidoInput("");
+      setWhatsappInput("");
       if (typeof window !== "undefined") {
-        window.localStorage.setItem(STORAGE_DNI_KEY, data.user.dni);
+        window.localStorage.setItem(STORAGE_DNI_KEY, created.dni);
       }
     } catch {
       setAuthError("Error de conexión al registrar tus datos.");
@@ -328,18 +447,103 @@ export function PlanDevocionalClient() {
     }
   }
 
+  async function handleCompleteWhatsapp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingUserForWa) return;
+    const whatsapp = normalizeWhatsappDigits(whatsappInput);
+    if (whatsapp.length < 8 || whatsapp.length > 15) {
+      setAuthError(
+        "Ingresá tu WhatsApp con código de área (sin 0 ni 15, ej: 3584123456)."
+      );
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/plandevocional", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_whatsapp",
+          dni: pendingUserForWa.dni,
+          whatsapp,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.user) {
+        setAuthError(data?.message || "No se pudo guardar tu WhatsApp.");
+        return;
+      }
+      applyLoggedInUser(data.user as DevocionalUserRecord);
+      setPendingUserForWa(null);
+      setWhatsappInput("");
+      setAuthStep("dni");
+      setActiveTab("inicio");
+    } catch {
+      setAuthError("Error de conexión al guardar tu WhatsApp.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleStartNextCycle() {
+    if (!user) return;
+    setStartingNextCycle(true);
+    setSyncError("");
+    try {
+      const res = await fetch("/api/plandevocional", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "start_next_cycle",
+          dni: user.dni,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.user) {
+        setSyncError(data?.message || "No se pudo iniciar el siguiente año.");
+        return;
+      }
+      applyLoggedInUser(data.user as DevocionalUserRecord);
+      setConfirmNextCycle(false);
+    } catch {
+      setSyncError("Error de conexión al iniciar el siguiente año.");
+    } finally {
+      setStartingNextCycle(false);
+    }
+  }
+
   function handleChangeDni() {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(STORAGE_DNI_KEY);
     }
     setUser(null);
+    setPendingUserForWa(null);
     setDniInput("");
     setNombreInput("");
     setApellidoInput("");
+    setWhatsappInput("");
     setAuthStep("dni");
     setAuthError("");
     setSyncError("");
     setActiveTab("inicio");
+  }
+
+  function handleSwitchViewingCycle(nextCycleNum: number) {
+    if (!user) return;
+    const found = user.cycles.find((c) => c.cycle === nextCycleNum);
+    if (!found) return;
+    setViewingCycleNum(found.cycle);
+    const dayIdx = getTodayDayIndexForCycle(found.startDate, todayIso);
+    const months = getPlanCalendarMonths(found.startDate);
+    const dObj = getDateForCycleDay(found.startDate, dayIdx);
+    const mIdx = months.findIndex(
+      (m) => m.year === dObj.getFullYear() && m.month === dObj.getMonth()
+    );
+    setActiveDayIndex(dayIdx);
+    setCalMonthIdx(mIdx >= 0 ? mIdx : 0);
+    setConfirmNextCycle(false);
   }
 
   function openTodayView() {
@@ -356,78 +560,93 @@ export function PlanDevocionalClient() {
     setActiveDayIndex((prev) => Math.max(0, Math.min(364, prev + delta)));
   }
 
+  function updateViewingCycleState(
+    nextChapters: Record<string, boolean>,
+    nextNotes: Record<string, string[]>,
+    didReadNow: boolean
+  ) {
+    if (!user || !viewingCycle) return;
+    const targetNum = viewingCycle.cycle;
+    const nextCycles = user.cycles.map((c) =>
+      c.cycle === targetNum
+        ? { ...c, chaptersDone: nextChapters, notesList: nextNotes }
+        : c
+    );
+    const nextUser: DevocionalUserRecord = {
+      ...user,
+      cycles: nextCycles,
+      chaptersDone:
+        targetNum === user.currentCycle ? nextChapters : user.chaptersDone,
+      notesList: targetNum === user.currentCycle ? nextNotes : user.notesList,
+    };
+    setUser(nextUser);
+    queueSync(user.dni, targetNum, nextChapters, nextNotes, didReadNow);
+  }
+
   function toggleChapter(dayIdx: number, chapIdx: number) {
-    if (!user) return;
+    if (!user || !viewingCycle) return;
     const key = `${dayIdx}_${chapIdx}`;
-    const nextChaptersDone: Record<string, boolean> = { ...user.chaptersDone };
+    const nextChaptersDone: Record<string, boolean> = { ...chaptersDone };
+    let markedRead = false;
     if (nextChaptersDone[key]) {
       delete nextChaptersDone[key];
     } else {
       nextChaptersDone[key] = true;
+      markedRead = true;
     }
-    const nextUser: DevocionalUserRecord = {
-      ...user,
-      chaptersDone: nextChaptersDone,
-    };
-    setUser(nextUser);
-    queueSync(user.dni, nextChaptersDone, user.notesList);
+    updateViewingCycleState(nextChaptersDone, notesList, markedRead);
   }
 
   function handleAddReflection() {
-    if (!user) return;
+    if (!user || !viewingCycle) return;
     const txt = reflectionInput.trim();
     if (!txt) return;
     const dayKey = String(activeDayIndex);
-    const currentNotes = user.notesList[dayKey] || [];
+    const currentNotes = notesList[dayKey] || [];
     const nextNotesList: Record<string, string[]> = {
-      ...user.notesList,
+      ...notesList,
       [dayKey]: [...currentNotes, txt],
     };
-    const nextUser: DevocionalUserRecord = {
-      ...user,
-      notesList: nextNotesList,
-    };
-    setUser(nextUser);
     setReflectionInput("");
-    queueSync(user.dni, user.chaptersDone, nextNotesList);
+    updateViewingCycleState(chaptersDone, nextNotesList, true);
   }
 
   function handleDeleteReflection(nIdx: number) {
-    if (!user) return;
+    if (!user || !viewingCycle) return;
     const dayKey = String(activeDayIndex);
-    const currentNotes = [...(user.notesList[dayKey] || [])];
+    const currentNotes = [...(notesList[dayKey] || [])];
     currentNotes.splice(nIdx, 1);
-    const nextNotesList: Record<string, string[]> = { ...user.notesList };
+    const nextNotesList: Record<string, string[]> = { ...notesList };
     if (currentNotes.length > 0) {
       nextNotesList[dayKey] = currentNotes;
     } else {
       delete nextNotesList[dayKey];
     }
-    const nextUser: DevocionalUserRecord = {
-      ...user,
-      notesList: nextNotesList,
-    };
-    setUser(nextUser);
-    queueSync(user.dni, user.chaptersDone, nextNotesList);
+    updateViewingCycleState(chaptersDone, nextNotesList, false);
   }
 
   function handleShareWhatsApp() {
     const inputTxt = reflectionInput.trim();
     const savedNotes = notesList[String(activeDayIndex)] || [];
-    const reading = READINGS_2027[activeDayIndex];
+    const reading = READINGS_PLAN[activeDayIndex];
     const finalNote =
-      inputTxt || (savedNotes.length > 0 ? savedNotes[savedNotes.length - 1] : "");
+      inputTxt ||
+      (savedNotes.length > 0 ? savedNotes[savedNotes.length - 1] : "");
+    const cycleLabel =
+      viewingCycle && viewingCycle.cycle > 1
+        ? ` · Año ${viewingCycle.cycle}`
+        : "";
 
     const msg = finalNote
-      ? `*Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n*Mi reflexión:* ${finalNote}`
-      : `*Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n¡Lectura de hoy completada!`;
+      ? `*Plan Devocional${cycleLabel} • Día ${activeDayIndex + 1}* (${reading})\n\n*Mi reflexión:* ${finalNote}`
+      : `*Plan Devocional${cycleLabel} • Día ${activeDayIndex + 1}* (${reading})\n\n¡Lectura de hoy completada!`;
     const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
   // Active Day Computed Data
-  const activeDate = getDateFromDayIndex(activeDayIndex);
-  const activeChapters = PARSED_DAYS_2027[activeDayIndex] || [];
+  const activeDate = getDateForCycleDay(cycleStartDate, activeDayIndex);
+  const activeChapters = PARSED_DAYS_PLAN[activeDayIndex] || [];
   const activeFirstBook = activeChapters[0]
     ? activeChapters[0].replace(/\s+\d+$/, "")
     : "";
@@ -442,17 +661,56 @@ export function PlanDevocionalClient() {
       : 0;
   const activeDayNotes = notesList[String(activeDayIndex)] || [];
 
-  // Calendar Computed Data
+  // Calendar Computed Data for activeCalMonth
   const calData = useMemo(() => {
-    const firstDay = new Date(2027, currentMonth, 1);
+    const firstDay = new Date(activeCalMonth.year, activeCalMonth.month, 1);
     const startWeekday = firstDay.getDay();
-    const daysInMonth = new Date(2027, currentMonth + 1, 0).getDate();
-    const janStart = new Date(2027, 0, 1);
-    const monthStartIdx = Math.round(
-      (firstDay.getTime() - janStart.getTime()) / 86400000
-    );
-    return { startWeekday, daysInMonth, monthStartIdx };
-  }, [currentMonth]);
+    const daysInMonth = new Date(
+      activeCalMonth.year,
+      activeCalMonth.month + 1,
+      0
+    ).getDate();
+    const days: Array<{
+      dayNum: number;
+      dateObj: Date;
+      dayIdx: number | null;
+    }> = [];
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+      const dateObj = new Date(
+        activeCalMonth.year,
+        activeCalMonth.month,
+        dayNum
+      );
+      const iso = formatIsoDate(dateObj);
+      const diff = diffDaysIso(cycleStartDate, iso);
+      days.push({
+        dayNum,
+        dateObj,
+        dayIdx: diff >= 0 && diff < 365 ? diff : null,
+      });
+    }
+    return { startWeekday, days };
+  }, [activeCalMonth.year, activeCalMonth.month, cycleStartDate]);
+
+  const footerBrand = (
+    <footer className="pd-powered-footer">
+      <a
+        href="https://www.minisistema.com.ar"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="pd-powered-link"
+      >
+        <span>Desarrollado por</span>
+        <span className="pd-powered-badge">
+          <img
+            src="/brand/logotipo-minisistema.png"
+            alt="MiniSistema"
+            className="pd-powered-logo"
+          />
+        </span>
+      </a>
+    </footer>
+  );
 
   return (
     <div className="pd-root">
@@ -462,7 +720,7 @@ export function PlanDevocionalClient() {
             <img src="/brand/isotipo-nav.png" alt="" />
           </div>
           <div>
-            <span className="pd-header-title">Plan Devocional 2027</span>
+            <span className="pd-header-title">Plan Devocional</span>
             <span className="pd-header-sub">Centro Cristiano Nueva Vida</span>
           </div>
         </div>
@@ -491,17 +749,18 @@ export function PlanDevocionalClient() {
               Cargando Plan Devocional...
             </div>
           </div>
+          {footerBrand}
         </main>
       ) : !user ? (
         <main className="pd-view">
           <div className="pd-hero-card">
             <div className="pd-hero-kicker">CENTRO CRISTIANO NUEVA VIDA</div>
             <h1 className="pd-hero-title">
-              Plan Devocional<span>2027</span>
+              Plan Devocional<span>365 Días</span>
             </h1>
             <p className="pd-hero-desc" style={{ marginBottom: 0 }}>
-              Una aventura de 365 días a través de la Palabra de Dios, siguiendo
-              el modelo de la iglesia primitiva.
+              Una aventura continua a través de la Palabra de Dios, comenzando
+              el día que elijas.
             </p>
           </div>
 
@@ -511,7 +770,9 @@ export function PlanDevocionalClient() {
               <span>
                 {authStep === "dni"
                   ? "Ingresá con tu DNI"
-                  : "Completá tu registro"}
+                  : authStep === "complete_whatsapp"
+                    ? "Completá tu WhatsApp"
+                    : "Completá tu registro"}
               </span>
             </h2>
 
@@ -550,16 +811,67 @@ export function PlanDevocionalClient() {
                   {authLoading ? "Consultando..." : "Continuar"}
                 </button>
               </form>
+            ) : authStep === "complete_whatsapp" && pendingUserForWa ? (
+              <form onSubmit={handleCompleteWhatsapp}>
+                <div className="pd-alert-info">
+                  Hola {pendingUserForWa.nombre} {pendingUserForWa.apellido}.
+                  Agregá tu WhatsApp para mantener tu perfil completo.
+                </div>
+
+                <div className="pd-form-group">
+                  <label htmlFor="pd-wa-complete" className="pd-form-label">
+                    WhatsApp (con código de área, sin 0 ni 15)
+                  </label>
+                  <input
+                    id="pd-wa-complete"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    className="pd-input"
+                    placeholder="Ej: 3584123456"
+                    value={whatsappInput}
+                    onChange={(e) => {
+                      setWhatsappInput(
+                        e.target.value.replace(/[^0-9+\s-]/g, "").slice(0, 20)
+                      );
+                      setAuthError("");
+                    }}
+                    required
+                  />
+                </div>
+
+                <div className="pd-two-col" style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="pd-btn-outline"
+                    disabled={authLoading}
+                    onClick={() => {
+                      setPendingUserForWa(null);
+                      setAuthStep("dni");
+                      setAuthError("");
+                    }}
+                  >
+                    Volver
+                  </button>
+                  <button
+                    type="submit"
+                    className="pd-btn-primary"
+                    disabled={authLoading}
+                  >
+                    {authLoading ? "Guardando..." : "Guardar y entrar"}
+                  </button>
+                </div>
+              </form>
             ) : (
               <form onSubmit={handleRegister}>
                 <div className="pd-alert-info">
-                  DNI {formatDniDisplay(dniInput)} nuevo. Ingresá tu Nombre y
-                  Apellido para comenzar.
+                  DNI {formatDniDisplay(dniInput)} nuevo. Completá tus datos
+                  para comenzar tu plan.
                 </div>
 
                 <div className="pd-form-group">
                   <label htmlFor="pd-dni-readonly" className="pd-form-label">
-                    Número de DNI
+                    Número de DNI *
                   </label>
                   <input
                     id="pd-dni-readonly"
@@ -573,7 +885,7 @@ export function PlanDevocionalClient() {
                 <div className="pd-two-col">
                   <div className="pd-form-group">
                     <label htmlFor="pd-nombre-input" className="pd-form-label">
-                      Nombre
+                      Nombre *
                     </label>
                     <input
                       id="pd-nombre-input"
@@ -591,7 +903,7 @@ export function PlanDevocionalClient() {
                   </div>
                   <div className="pd-form-group">
                     <label htmlFor="pd-apellido-input" className="pd-form-label">
-                      Apellido
+                      Apellido *
                     </label>
                     <input
                       id="pd-apellido-input"
@@ -604,6 +916,43 @@ export function PlanDevocionalClient() {
                         setApellidoInput(e.target.value);
                         setAuthError("");
                       }}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="pd-two-col">
+                  <div className="pd-form-group">
+                    <label htmlFor="pd-wa-input" className="pd-form-label">
+                      WhatsApp *
+                    </label>
+                    <input
+                      id="pd-wa-input"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      className="pd-input"
+                      placeholder="Ej: 3584123456"
+                      value={whatsappInput}
+                      onChange={(e) => {
+                        setWhatsappInput(
+                          e.target.value.replace(/[^0-9+\s-]/g, "").slice(0, 20)
+                        );
+                        setAuthError("");
+                      }}
+                      required
+                    />
+                  </div>
+                  <div className="pd-form-group">
+                    <label htmlFor="pd-start-input" className="pd-form-label">
+                      Fecha de inicio
+                    </label>
+                    <input
+                      id="pd-start-input"
+                      type="date"
+                      className="pd-input"
+                      value={startDateInput}
+                      onChange={(e) => setStartDateInput(e.target.value)}
                       required
                     />
                   </div>
@@ -638,6 +987,8 @@ export function PlanDevocionalClient() {
             “Y perseveraban en la doctrina de los apóstoles, en la comunión unos
             con otros, en el partimiento del pan y en las oraciones.”
           </div>
+
+          {footerBrand}
         </main>
       ) : (
         <>
@@ -660,18 +1011,19 @@ export function PlanDevocionalClient() {
           )}
 
           {/* VIEW 1: INICIO */}
-          {activeTab === "inicio" && (
+          {activeTab === "inicio" && viewingCycle && (
             <main className="pd-view">
               <div className="pd-hero-card">
                 <div className="pd-hero-kicker">
                   {user.nombre} {user.apellido} · DNI {formatDniDisplay(user.dni)}
                 </div>
                 <h1 className="pd-hero-title">
-                  Plan Devocional<span>2027</span>
+                  Plan Devocional
+                  <span>Año {viewingCycle.cycle}</span>
                 </h1>
                 <p className="pd-hero-desc">
-                  Una aventura de 365 días a través de la Palabra de Dios,
-                  siguiendo el modelo de la iglesia primitiva.
+                  Del {formatIsoToDisplayEs(cycleStartDate)} al{" "}
+                  {formatIsoToDisplayEs(cycleEndDate)}
                 </p>
                 <div className="pd-hero-actions">
                   <button
@@ -680,7 +1032,7 @@ export function PlanDevocionalClient() {
                     onClick={openTodayView}
                   >
                     <BookOpen size={18} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Lectura de hoy</span>
+                    <span>Lectura de hoy (Día {todayDayIndex + 1})</span>
                   </button>
                   <button
                     type="button"
@@ -693,11 +1045,36 @@ export function PlanDevocionalClient() {
                 </div>
               </div>
 
+              {user.cycles.length > 1 && (
+                <div className="pd-stat-card">
+                  <div className="pd-stat-row" style={{ marginBottom: 8 }}>
+                    <span className="pd-stat-label">
+                      <RefreshCw size={15} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Ciclos de lectura</span>
+                    </span>
+                  </div>
+                  <div className="pd-cycle-tabs">
+                    {user.cycles.map((c) => (
+                      <button
+                        key={c.cycle}
+                        type="button"
+                        className={`pd-cycle-pill ${
+                          c.cycle === viewingCycle.cycle ? "active" : ""
+                        }`}
+                        onClick={() => handleSwitchViewingCycle(c.cycle)}
+                      >
+                        Año {c.cycle}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="pd-stat-card">
                 <div className="pd-stat-row">
                   <span className="pd-stat-label">
                     <BookMarked size={16} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Tu progreso anual</span>
+                    <span>Tu progreso (Año {viewingCycle.cycle})</span>
                   </span>
                   <span>
                     {completedPct}% ({completedDays.length} de 365 días)
@@ -711,6 +1088,48 @@ export function PlanDevocionalClient() {
                 </div>
               </div>
 
+              {(canOfferNextCycle || completedDays.length >= 365) && (
+                <div className="pd-stat-card">
+                  <div className="pd-stat-row" style={{ marginBottom: 8 }}>
+                    <span className="pd-stat-label">
+                      <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Continuar con el Año {user.currentCycle + 1}</span>
+                    </span>
+                  </div>
+                  {!confirmNextCycle ? (
+                    <button
+                      type="button"
+                      className="pd-btn-primary"
+                      onClick={() => setConfirmNextCycle(true)}
+                    >
+                      <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Comenzar Año {user.currentCycle + 1}</span>
+                    </button>
+                  ) : (
+                    <div className="pd-two-col">
+                      <button
+                        type="button"
+                        className="pd-btn-outline"
+                        disabled={startingNextCycle}
+                        onClick={() => setConfirmNextCycle(false)}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="pd-btn-primary"
+                        disabled={startingNextCycle}
+                        onClick={handleStartNextCycle}
+                      >
+                        {startingNextCycle
+                          ? "Iniciando..."
+                          : `Confirmar Año ${user.currentCycle + 1}`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="pd-stat-card">
                 <div className="pd-stat-row" style={{ marginBottom: 4 }}>
                   <span className="pd-stat-label">
@@ -721,12 +1140,12 @@ export function PlanDevocionalClient() {
                 </div>
                 {completedDays.length === 0 ? (
                   <p className="pd-completed-empty">
-                    Todavía no registrás días cumplidos.
+                    Todavía no registrás días cumplidos en este ciclo.
                   </p>
                 ) : (
                   <div className="pd-completed-list">
                     {completedDays.map((dIdx) => {
-                      const dObj = getDateFromDayIndex(dIdx);
+                      const dObj = getDateForCycleDay(cycleStartDate, dIdx);
                       return (
                         <button
                           key={dIdx}
@@ -737,10 +1156,11 @@ export function PlanDevocionalClient() {
                           <div>
                             <div className="pd-list-date">
                               Día {dIdx + 1} · {WEEKDAYS_ES[dObj.getDay()]}{" "}
-                              {dObj.getDate()} de {MONTHS_ES[dObj.getMonth()]}
+                              {dObj.getDate()} de {MONTHS_ES[dObj.getMonth()]}{" "}
+                              {dObj.getFullYear()}
                             </div>
                             <div className="pd-list-reading">
-                              {READINGS_2027[dIdx]}
+                              {READINGS_PLAN[dIdx]}
                             </div>
                           </div>
                           <div className="pd-checkbox-circle">
@@ -753,11 +1173,30 @@ export function PlanDevocionalClient() {
                 )}
               </div>
 
+              {user.whatsapp && (
+                <div className="pd-stat-card" style={{ padding: "12px 16px" }}>
+                  <div
+                    className="pd-stat-row"
+                    style={{ marginBottom: 0, fontSize: 13 }}
+                  >
+                    <span className="pd-stat-label">
+                      <Phone size={14} strokeWidth={2.2} aria-hidden="true" />
+                      <span>WhatsApp registrado</span>
+                    </span>
+                    <span style={{ color: "var(--text-muted)" }}>
+                      {user.whatsapp}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="pd-verse-card">
                 <strong>Nuestro propósito • Hechos 2:42</strong>
                 “Y perseveraban en la doctrina de los apóstoles, en la comunión
                 unos con otros, en el partimiento del pan y en las oraciones.”
               </div>
+
+              {footerBrand}
             </main>
           )}
 
@@ -769,18 +1208,26 @@ export function PlanDevocionalClient() {
                   <button
                     type="button"
                     className="pd-icon-btn"
-                    onClick={() => setCurrentMonth((m) => (m + 11) % 12)}
+                    onClick={() =>
+                      setCalMonthIdx((i) => Math.max(0, i - 1))
+                    }
+                    disabled={safeCalMonthIdx <= 0}
                     aria-label="Mes anterior"
                   >
                     <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
                   </button>
                   <div className="pd-month-label">
-                    {MONTHS_ES[currentMonth]} 2027
+                    {MONTHS_ES[activeCalMonth.month]} {activeCalMonth.year}
                   </div>
                   <button
                     type="button"
                     className="pd-icon-btn"
-                    onClick={() => setCurrentMonth((m) => (m + 1) % 12)}
+                    onClick={() =>
+                      setCalMonthIdx((i) =>
+                        Math.min(calendarMonths.length - 1, i + 1)
+                      )
+                    }
+                    disabled={safeCalMonthIdx >= calendarMonths.length - 1}
                     aria-label="Mes siguiente"
                   >
                     <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
@@ -821,11 +1268,19 @@ export function PlanDevocionalClient() {
                     {Array.from({ length: calData.startWeekday }).map((_, i) => (
                       <div key={`empty-${i}`} className="pd-day-tile empty" />
                     ))}
-                    {Array.from({ length: calData.daysInMonth }).map((_, idx) => {
-                      const dayNum = idx + 1;
-                      const dIdx = calData.monthStartIdx + idx;
-                      const done = isDayCompleted(dIdx, chaptersDone);
-                      const isToday = dIdx === todayDayIndex;
+                    {calData.days.map(({ dayNum, dayIdx }) => {
+                      if (dayIdx === null) {
+                        return (
+                          <div
+                            key={`out-${dayNum}`}
+                            className="pd-day-tile outside"
+                          >
+                            <span>{dayNum}</span>
+                          </div>
+                        );
+                      }
+                      const done = isDayCompleted(dayIdx, chaptersDone);
+                      const isToday = dayIdx === todayDayIndex;
                       const cls = [
                         "pd-day-tile",
                         isToday ? "today" : "",
@@ -835,10 +1290,10 @@ export function PlanDevocionalClient() {
                         .join(" ");
                       return (
                         <button
-                          key={dIdx}
+                          key={dayIdx}
                           type="button"
                           className={cls}
-                          onClick={() => openSpecificDay(dIdx)}
+                          onClick={() => openSpecificDay(dayIdx)}
                         >
                           <span>{dayNum}</span>
                           {done && (
@@ -861,37 +1316,48 @@ export function PlanDevocionalClient() {
                 </div>
               ) : (
                 <div>
-                  {Array.from({ length: calData.daysInMonth }).map((_, idx) => {
-                    const dayNum = idx + 1;
-                    const dIdx = calData.monthStartIdx + idx;
-                    const dObj = getDateFromDayIndex(dIdx);
-                    const done = isDayCompleted(dIdx, chaptersDone);
-                    return (
-                      <button
-                        key={dIdx}
-                        type="button"
-                        className={`pd-list-item ${done ? "completed strike-done" : ""}`}
-                        onClick={() => openSpecificDay(dIdx)}
-                      >
-                        <div>
-                          <div className="pd-list-date">
-                            {WEEKDAYS_ES[dObj.getDay()]} {dayNum} de{" "}
-                            {MONTHS_ES[currentMonth]} • Día {dIdx + 1}
+                  {calData.days
+                    .filter(
+                      (d): d is { dayNum: number; dateObj: Date; dayIdx: number } =>
+                        d.dayIdx !== null
+                    )
+                    .map(({ dayNum, dateObj, dayIdx }) => {
+                      const done = isDayCompleted(dayIdx, chaptersDone);
+                      return (
+                        <button
+                          key={dayIdx}
+                          type="button"
+                          className={`pd-list-item ${
+                            done ? "completed strike-done" : ""
+                          }`}
+                          onClick={() => openSpecificDay(dayIdx)}
+                        >
+                          <div>
+                            <div className="pd-list-date">
+                              {WEEKDAYS_ES[dateObj.getDay()]} {dayNum} de{" "}
+                              {MONTHS_ES[activeCalMonth.month]}{" "}
+                              {activeCalMonth.year} • Día {dayIdx + 1}
+                            </div>
+                            <div className="pd-list-reading">
+                              {READINGS_PLAN[dayIdx]}
+                            </div>
                           </div>
-                          <div className="pd-list-reading">
-                            {READINGS_2027[dIdx]}
+                          <div className="pd-checkbox-circle">
+                            {done && (
+                              <Check
+                                size={15}
+                                strokeWidth={2.8}
+                                aria-hidden="true"
+                              />
+                            )}
                           </div>
-                        </div>
-                        <div className="pd-checkbox-circle">
-                          {done && (
-                            <Check size={15} strokeWidth={2.8} aria-hidden="true" />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
                 </div>
               )}
+
+              {footerBrand}
             </section>
           )}
 
@@ -903,6 +1369,7 @@ export function PlanDevocionalClient() {
                   type="button"
                   className="pd-icon-btn"
                   onClick={() => changeActiveDay(-1)}
+                  disabled={activeDayIndex <= 0}
                   aria-label="Día anterior"
                 >
                   <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
@@ -914,13 +1381,15 @@ export function PlanDevocionalClient() {
                   </span>
                   <span className="pd-day-switcher-date">
                     {WEEKDAYS_ES[activeDate.getDay()]}, {activeDate.getDate()} de{" "}
-                    {MONTHS_ES[activeDate.getMonth()]} de 2027
+                    {MONTHS_ES[activeDate.getMonth()]} de{" "}
+                    {activeDate.getFullYear()}
                   </span>
                 </div>
                 <button
                   type="button"
                   className="pd-icon-btn"
                   onClick={() => changeActiveDay(1)}
+                  disabled={activeDayIndex >= 364}
                   aria-label="Día siguiente"
                 >
                   <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
@@ -1046,6 +1515,8 @@ export function PlanDevocionalClient() {
                   </div>
                 )}
               </div>
+
+              {footerBrand}
             </section>
           )}
 
@@ -1131,7 +1602,11 @@ export function PlanDevocionalClient() {
 
                 {isInstalledPwa ? (
                   <div className="pd-pwa-installed">
-                    <CheckCircle2 size={16} strokeWidth={2.4} aria-hidden="true" />
+                    <CheckCircle2
+                      size={16}
+                      strokeWidth={2.4}
+                      aria-hidden="true"
+                    />
                     <span>Aplicación instalada en este dispositivo</span>
                   </div>
                 ) : installPrompt ? (
@@ -1142,7 +1617,11 @@ export function PlanDevocionalClient() {
                       onClick={handleInstallPwa}
                       disabled={installingPwa}
                     >
-                      <Download size={17} strokeWidth={2.3} aria-hidden="true" />
+                      <Download
+                        size={17}
+                        strokeWidth={2.3}
+                        aria-hidden="true"
+                      />
                       <span>
                         {installingPwa
                           ? "Instalando..."
@@ -1155,13 +1634,17 @@ export function PlanDevocionalClient() {
                 <div className="pd-pwa-steps">
                   <div className="pd-pwa-platform">
                     <div className="pd-pwa-platform-title">
-                      <Smartphone size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <Smartphone
+                        size={14}
+                        strokeWidth={2.3}
+                        aria-hidden="true"
+                      />
                       <span>Android (Chrome)</span>
                     </div>
                     <ol>
                       <li>
-                        Tocá el menú de los <strong>tres puntos</strong> (arriba a
-                        la derecha).
+                        Tocá el menú de los <strong>tres puntos</strong> (arriba
+                        a la derecha).
                       </li>
                       <li>
                         Seleccioná <strong>“Instalar aplicación”</strong> o{" "}
@@ -1175,7 +1658,11 @@ export function PlanDevocionalClient() {
 
                   <div className="pd-pwa-platform">
                     <div className="pd-pwa-platform-title">
-                      <Smartphone size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <Smartphone
+                        size={14}
+                        strokeWidth={2.3}
+                        aria-hidden="true"
+                      />
                       <span>iPhone / iPad (Safari)</span>
                     </div>
                     <ol>
@@ -1195,7 +1682,11 @@ export function PlanDevocionalClient() {
 
                   <div className="pd-pwa-platform">
                     <div className="pd-pwa-platform-title">
-                      <Monitor size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <Monitor
+                        size={14}
+                        strokeWidth={2.3}
+                        aria-hidden="true"
+                      />
                       <span>Computadora (Chrome / Edge)</span>
                     </div>
                     <p>
@@ -1205,6 +1696,8 @@ export function PlanDevocionalClient() {
                   </div>
                 </div>
               </div>
+
+              {footerBrand}
             </section>
           )}
 
@@ -1222,7 +1715,9 @@ export function PlanDevocionalClient() {
             </button>
             <button
               type="button"
-              className={`pd-nav-btn ${activeTab === "calendario" ? "active" : ""}`}
+              className={`pd-nav-btn ${
+                activeTab === "calendario" ? "active" : ""
+              }`}
               onClick={() => setActiveTab("calendario")}
             >
               <span className="pd-nav-icon" aria-hidden="true">

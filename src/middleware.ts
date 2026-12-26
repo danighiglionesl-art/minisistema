@@ -25,6 +25,24 @@ export function middleware(req: NextRequest) {
     rawHost === "paseoalberdi.ar" ||
     rawHost === "www.paseoalberdi.ar";
 
+  // Dominio dedicado Plan Devocional (portada "/" = Plan Devocional, "/sistema" = Admin ERP)
+  const isPlanDevocionalHost =
+    rawHost === "plandevocional.com.ar" ||
+    rawHost === "www.plandevocional.com.ar";
+
+  if (isPlanDevocionalHost) {
+    if (req.nextUrl.pathname === "/") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/plandevocional";
+      return NextResponse.rewrite(url);
+    }
+    if (req.nextUrl.pathname === "/sw.js") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/plandevocional/sw.js";
+      return NextResponse.rewrite(url);
+    }
+  }
+
   // Reescribir rutas PWA con barra final (/sistema/, /carrito/, /verificador/) sin 308 redirect
   // para mantener apps de escritorio ya instaladas con scope "/sistema/" dentro de su alcance sin barra URL superior.
   if (
@@ -38,7 +56,7 @@ export function middleware(req: NextRequest) {
   }
 
   // En dominios propios de Opción 1, la raíz "/" redirige al Carrito (si es tienda) o a /sistema
-  if (!isMiniSistemaHost && req.nextUrl.pathname === "/") {
+  if (!isMiniSistemaHost && !isPlanDevocionalHost && req.nextUrl.pathname === "/") {
     const url = req.nextUrl.clone();
     url.pathname = isStorefrontRootHost ? "/carrito" : "/sistema";
     return NextResponse.redirect(url);
@@ -64,6 +82,7 @@ export function middleware(req: NextRequest) {
 export const config = {
   matcher: [
     "/",
+    "/sw.js",
     "/app",
     "/clientes",
     "/club",

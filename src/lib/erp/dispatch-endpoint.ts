@@ -14,6 +14,7 @@ import { handleErpInmobiliaria } from "@/lib/erp/handlers/inmobiliaria-handler";
 import { handleErpJuegos } from "@/lib/erp/handlers/juegos-handler";
 import { handleErpLaboratorio } from "@/lib/erp/handlers/laboratorio-handler";
 import { handleErpMateMatica } from "@/lib/erp/handlers/mate-matica-handler";
+import { handleErpPlanDevocional } from "@/lib/erp/handlers/plan-devocional-handler";
 import { handleErpMercadoLibre } from "@/lib/erp/handlers/mercadolibre-handler";
 import { handleErpReikiOnline } from "@/lib/erp/handlers/reiki-online-handler";
 import { handleErpBibliotecaRoncedo } from "@/lib/erp/handlers/biblioteca-roncedo-handler";
@@ -155,6 +156,10 @@ export async function dispatchErpEndpoint(
       case "matematica":
       case "minisistemas_medida":
         res = await handleErpMateMatica(req, tenant);
+        break;
+      case "plan_devocional":
+      case "plandevocional":
+        res = await handleErpPlanDevocional(req, tenant);
         break;
       case "appcadi":
       case "app_cadi":

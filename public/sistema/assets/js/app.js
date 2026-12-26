@@ -326,7 +326,8 @@ const ALL_SYSTEM_MODULES = [
     adminOnlyBase: true,
     sections: ['sec-menu-minisistemas-medida', 'sec-minisistemas-medida-detail'],
     submodules: [
-      { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica', selector: '', sections: [] }
+      { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica', selector: '', sections: [] },
+      { key: 'minisistema_medida:plan_devocional', label: 'Plan Devocional', selector: '', sections: [] }
     ]
   },
   {

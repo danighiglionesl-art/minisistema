@@ -1,4 +1,4 @@
-export const READINGS_2027: string[] = [
+export const READINGS_PLAN: string[] = [
   "Génesis 1, 2 y 3", "Génesis 4, 5, 6, 7", "Génesis 8, 9, 10", "Génesis 11, 12, 13, 14", "Génesis 15, 16, 17",
   "Génesis 18, 19, 20", "Génesis 21, 22, 23", "Génesis 24, 25", "Génesis 26, 27, 28", "Génesis 29, 30, 31",
   "Génesis 32, 33, 34", "Génesis 35, 36, 37", "Génesis 38, 39, 40", "Génesis 41, 42, 43", "Génesis 44, 45, 46",
@@ -74,6 +74,9 @@ export const READINGS_2027: string[] = [
   "Apocalipsis 10, 11, 12", "Apocalipsis 13, 14, 15", "Apocalipsis 16, 17, 18", "Apocalipsis 19, 20, 21", "Apocalipsis 22",
 ];
 
+// Alias de compatibilidad
+export const READINGS_2027 = READINGS_PLAN;
+
 export const DAILY_VERSES: Array<{ text: string; ref: string }> = [
   { text: "“Toda la Escritura es inspirada por Dios y útil para enseñar.”", ref: "2 Timoteo 3:16" },
   { text: "“La palabra de Dios es viva y eficaz.”", ref: "Hebreos 4:12" },
@@ -118,13 +121,14 @@ export function parseChapters(readingStr: string): string[] {
   return result;
 }
 
-export const PARSED_DAYS_2027: string[][] = READINGS_2027.map((r) => parseChapters(r));
+export const PARSED_DAYS_PLAN: string[][] = READINGS_PLAN.map((r) => parseChapters(r));
+export const PARSED_DAYS_2027 = PARSED_DAYS_PLAN;
 
 export function isDayCompleted(
   dIdx: number,
   chaptersDone: Record<string, boolean>
 ): boolean {
-  const chaps = PARSED_DAYS_2027[dIdx];
+  const chaps = PARSED_DAYS_PLAN[dIdx];
   if (!chaps || chaps.length === 0) return false;
   for (let c = 0; c < chaps.length; c++) {
     if (!chaptersDone[`${dIdx}_${c}`]) return false;
@@ -132,27 +136,152 @@ export function isDayCompleted(
   return true;
 }
 
-export function getDateFromDayIndex(dayIdx: number): Date {
-  return new Date(2027, 0, 1 + dayIdx);
+export function getTodayIsoArgentina(): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    const d = parts.find((p) => p.type === "day")?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback local
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
-export function getDayIndexForDate(dateObj: Date): number {
-  if (dateObj.getFullYear() !== 2027) return 0;
-  const start = new Date(2027, 0, 1);
-  const diff = Math.floor(
-    (new Date(2027, dateObj.getMonth(), dateObj.getDate()).getTime() -
-      start.getTime()) /
-      86400000
-  );
+export function isValidIsoDate(raw: unknown): raw is string {
+  return typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim());
+}
+
+export function parseIsoDateParts(iso: string): { year: number; month: number; day: number } {
+  const clean = isValidIsoDate(iso) ? iso.trim() : getTodayIsoArgentina();
+  const [y, m, d] = clean.split("-").map(Number);
+  return {
+    year: Number.isFinite(y) ? y : new Date().getFullYear(),
+    month: Number.isFinite(m) ? Math.max(0, Math.min(11, m - 1)) : 0,
+    day: Number.isFinite(d) ? Math.max(1, Math.min(31, d)) : 1,
+  };
+}
+
+export function formatIsoDate(dateObj: Date): string {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function formatIsoToDisplayEs(iso: string): string {
+  const { year, month, day } = parseIsoDateParts(iso);
+  return `${String(day).padStart(2, "0")}/${String(month + 1).padStart(2, "0")}/${year}`;
+}
+
+export function getDateForCycleDay(startDateIso: string, dayIdx: number): Date {
+  const { year, month, day } = parseIsoDateParts(startDateIso);
+  return new Date(year, month, day + dayIdx);
+}
+
+export function diffDaysIso(fromIso: string, toIso: string): number {
+  const a = parseIsoDateParts(fromIso);
+  const b = parseIsoDateParts(toIso);
+  const utcA = Date.UTC(a.year, a.month, a.day);
+  const utcB = Date.UTC(b.year, b.month, b.day);
+  return Math.round((utcB - utcA) / 86400000);
+}
+
+export function getTodayDayIndexForCycle(startDateIso: string, todayIso?: string): number {
+  const diff = diffDaysIso(startDateIso, todayIso || getTodayIsoArgentina());
   return Math.max(0, Math.min(364, diff));
+}
+
+export function getPlanCalendarMonths(
+  startDateIso: string
+): Array<{ year: number; month: number }> {
+  const start = getDateForCycleDay(startDateIso, 0);
+  const end = getDateForCycleDay(startDateIso, 364);
+  const months: Array<{ year: number; month: number }> = [];
+  let y = start.getFullYear();
+  let m = start.getMonth();
+  const endY = end.getFullYear();
+  const endM = end.getMonth();
+  while (y < endY || (y === endY && m <= endM)) {
+    months.push({ year: y, month: m });
+    m += 1;
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+    if (months.length > 14) break;
+  }
+  return months;
+}
+
+export function normalizeWhatsappDigits(raw: unknown): string {
+  const digits = String(raw ?? "")
+    .replace(/\D/g, "")
+    .slice(0, 15);
+  return digits;
+}
+
+export function buildWhatsappWaMeDigits(raw: string): string {
+  let digits = normalizeWhatsappDigits(raw);
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  if (digits.length === 10) {
+    return `549${digits}`;
+  }
+  if (digits.startsWith("54") && !digits.startsWith("549") && digits.length === 12) {
+    return `549${digits.slice(2)}`;
+  }
+  return digits;
+}
+
+export interface DevocionalCycleRecord {
+  cycle: number;
+  startDate: string;
+  chaptersDone: Record<string, boolean>;
+  notesList: Record<string, string[]>;
+  completedAt: string | null;
+  createdAt: string;
 }
 
 export interface DevocionalUserRecord {
   dni: string;
   nombre: string;
   apellido: string;
+  whatsapp: string;
+  startDate: string;
+  currentCycle: number;
+  cycles: DevocionalCycleRecord[];
   chaptersDone: Record<string, boolean>;
   notesList: Record<string, string[]>;
+  lastReadingAt: string | null;
+  lastReadingDate: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface PlanDevocionalSettings {
+  alertDaysThreshold: number;
+  whatsappTemplate: string;
+}
+
+export interface PlanDevocionalDb {
+  updatedAt: string;
+  settings: PlanDevocionalSettings;
+  users: Record<string, DevocionalUserRecord>;
+}
+
+export const DEFAULT_PLAN_SETTINGS: PlanDevocionalSettings = {
+  alertDaysThreshold: 3,
+  whatsappTemplate:
+    "Hola {nombre}, ¿cómo estás? Vimos que hace {dias_sin_leer} días que no registrás tu lectura en el Plan Devocional (vas por el Día {dia_actual}). ¡Queremos acompañarte para que puedas retomarlo hoy!",
+};

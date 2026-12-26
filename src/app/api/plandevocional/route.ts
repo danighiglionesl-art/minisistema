@@ -1,86 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureBaseMiniSistemaTenant } from "@/lib/erp/tenant-service";
-import { getTenantDoc, putTenantDoc } from "@/lib/erp/supabase-server";
-import type { DevocionalUserRecord } from "@/lib/plandevocional/readings";
+import {
+  formatIsoDate,
+  getDateForCycleDay,
+  getTodayIsoArgentina,
+  isValidIsoDate,
+  normalizeWhatsappDigits,
+  type DevocionalCycleRecord,
+  type DevocionalUserRecord,
+} from "@/lib/plandevocional/readings";
+import {
+  cleanPersonPart,
+  countCompletedDays,
+  loadPlanDevocionalDb,
+  normalizeDni,
+  sanitizeChaptersDone,
+  sanitizeNotesList,
+  savePlanDevocionalDb,
+} from "@/lib/plandevocional/store";
 
 export const dynamic = "force-dynamic";
-
-const DOC_KEY = "plan_devocional_db";
-
-interface PlanDevocionalDb {
-  updatedAt: string;
-  users: Record<string, DevocionalUserRecord>;
-}
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
 };
-
-function normalizeDni(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/\D/g, "")
-    .slice(0, 10);
-}
-
-function cleanPersonPart(raw: unknown): string {
-  return String(raw ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, 80);
-}
-
-function sanitizeChaptersDone(raw: unknown): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (v === true && /^\d{1,3}_\d{1,2}$/.test(k)) {
-      const [dStr] = k.split("_");
-      const dNum = Number(dStr);
-      if (Number.isInteger(dNum) && dNum >= 0 && dNum < 365) {
-        out[k] = true;
-      }
-    }
-  }
-  return out;
-}
-
-function sanitizeNotesList(raw: unknown): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!/^\d{1,3}$/.test(k) || !Array.isArray(v)) continue;
-    const dNum = Number(k);
-    if (!Number.isInteger(dNum) || dNum < 0 || dNum >= 365) continue;
-    const cleaned = v
-      .map((item) => String(item ?? "").trim().slice(0, 1200))
-      .filter(Boolean)
-      .slice(0, 30);
-    if (cleaned.length > 0) {
-      out[k] = cleaned;
-    }
-  }
-  return out;
-}
-
-async function loadPlanDb(): Promise<{
-  tenant: Awaited<ReturnType<typeof ensureBaseMiniSistemaTenant>>;
-  db: PlanDevocionalDb;
-}> {
-  const tenant = await ensureBaseMiniSistemaTenant();
-  const fallback: PlanDevocionalDb = {
-    updatedAt: new Date().toISOString(),
-    users: {},
-  };
-  const { payload } = await getTenantDoc<PlanDevocionalDb>(tenant, DOC_KEY, fallback);
-  const db: PlanDevocionalDb = {
-    updatedAt: String(payload?.updatedAt || fallback.updatedAt),
-    users:
-      payload?.users && typeof payload.users === "object"
-        ? payload.users
-        : {},
-  };
-  return { tenant, db };
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -92,7 +34,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { db } = await loadPlanDb();
+    const { db } = await loadPlanDevocionalDb();
     const existing = db.users[dni];
     if (!existing) {
       return NextResponse.json(
@@ -102,19 +44,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json(
-      {
-        ok: true,
-        found: true,
-        user: {
-          dni: existing.dni,
-          nombre: existing.nombre,
-          apellido: existing.apellido,
-          chaptersDone: sanitizeChaptersDone(existing.chaptersDone),
-          notesList: sanitizeNotesList(existing.notesList),
-          createdAt: existing.createdAt,
-          updatedAt: existing.updatedAt,
-        },
-      },
+      { ok: true, found: true, user: existing },
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
@@ -150,54 +80,105 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { tenant, db } = await loadPlanDb();
+    const { tenant, db } = await loadPlanDevocionalDb();
     const nowIso = new Date().toISOString();
+    const todayArIso = getTodayIsoArgentina();
 
     if (action === "register") {
       const existing = db.users[dni];
       if (existing) {
         return NextResponse.json(
-          {
-            ok: true,
-            alreadyRegistered: true,
-            user: {
-              dni: existing.dni,
-              nombre: existing.nombre,
-              apellido: existing.apellido,
-              chaptersDone: sanitizeChaptersDone(existing.chaptersDone),
-              notesList: sanitizeNotesList(existing.notesList),
-              createdAt: existing.createdAt,
-              updatedAt: existing.updatedAt,
-            },
-          },
+          { ok: true, alreadyRegistered: true, user: existing },
           { headers: NO_STORE_HEADERS }
         );
       }
 
       const nombre = cleanPersonPart(body.nombre);
       const apellido = cleanPersonPart(body.apellido);
+      const whatsapp = normalizeWhatsappDigits(body.whatsapp);
       if (!nombre || !apellido) {
         return NextResponse.json(
           { ok: false, message: "Ingresá tu Nombre y Apellido para registrarte." },
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
+      if (whatsapp.length < 8 || whatsapp.length > 15) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "Ingresá un número de WhatsApp válido (con código de área, sin 0 ni 15).",
+          },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const startDate = isValidIsoDate(body.startDate)
+        ? body.startDate.trim()
+        : todayArIso;
+      const chaptersDone = sanitizeChaptersDone(body.chaptersDone);
+      const notesList = sanitizeNotesList(body.notesList);
+      const firstCycle: DevocionalCycleRecord = {
+        cycle: 1,
+        startDate,
+        chaptersDone,
+        notesList,
+        completedAt: null,
+        createdAt: nowIso,
+      };
 
       const newUser: DevocionalUserRecord = {
         dni,
         nombre,
         apellido,
-        chaptersDone: sanitizeChaptersDone(body.chaptersDone),
-        notesList: sanitizeNotesList(body.notesList),
+        whatsapp,
+        startDate,
+        currentCycle: 1,
+        cycles: [firstCycle],
+        chaptersDone,
+        notesList,
+        lastReadingAt: null,
+        lastReadingDate: null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
       db.users[dni] = newUser;
-      db.updatedAt = nowIso;
 
-      await putTenantDoc(tenant, DOC_KEY, db, `dni:${dni}`, "register_devocional");
+      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "register_devocional");
       return NextResponse.json(
         { ok: true, alreadyRegistered: false, user: newUser },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (action === "update_whatsapp") {
+      const existing = db.users[dni];
+      if (!existing) {
+        return NextResponse.json(
+          { ok: false, message: "DNI no registrado." },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+      const whatsapp = normalizeWhatsappDigits(body.whatsapp);
+      if (whatsapp.length < 8 || whatsapp.length > 15) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "Ingresá un número de WhatsApp válido (con código de área, sin 0 ni 15).",
+          },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      const updated: DevocionalUserRecord = {
+        ...existing,
+        whatsapp,
+        updatedAt: nowIso,
+      };
+      db.users[dni] = updated;
+      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "update_whatsapp_devocional");
+      return NextResponse.json(
+        { ok: true, user: updated },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -206,21 +187,115 @@ export async function POST(req: NextRequest) {
       const existing = db.users[dni];
       if (!existing) {
         return NextResponse.json(
-          { ok: false, message: "DNI no registrado. Registrate primero con tu Nombre y Apellido." },
+          { ok: false, message: "DNI no registrado. Registrate primero para guardar tu avance." },
           { status: 404, headers: NO_STORE_HEADERS }
         );
       }
 
+      const targetCycleNum = Number(body.cycle) || existing.currentCycle;
+      const nextChapters = sanitizeChaptersDone(body.chaptersDone);
+      const nextNotes = sanitizeNotesList(body.notesList);
+
+      const prevCycle =
+        existing.cycles.find((c) => c.cycle === targetCycleNum) ||
+        existing.cycles[existing.cycles.length - 1];
+
+      const prevDoneCount = Object.keys(prevCycle.chaptersDone).length;
+      const nextDoneCount = Object.keys(nextChapters).length;
+      const prevNotesCount = Object.values(prevCycle.notesList).reduce(
+        (acc, arr) => acc + arr.length,
+        0
+      );
+      const nextNotesCount = Object.values(nextNotes).reduce(
+        (acc, arr) => acc + arr.length,
+        0
+      );
+      const hasNewActivity =
+        Boolean(body.didReadNow) ||
+        nextDoneCount > prevDoneCount ||
+        nextNotesCount > prevNotesCount;
+
+      const completedDaysCount = countCompletedDays(nextChapters).length;
+      const updatedCycles = existing.cycles.map((c) =>
+        c.cycle === prevCycle.cycle
+          ? {
+              ...c,
+              chaptersDone: nextChapters,
+              notesList: nextNotes,
+              completedAt:
+                completedDaysCount >= 365
+                  ? c.completedAt || nowIso
+                  : null,
+            }
+          : c
+      );
+
+      const activeCycle =
+        updatedCycles.find((c) => c.cycle === existing.currentCycle) ||
+        updatedCycles[updatedCycles.length - 1];
+
       const updated: DevocionalUserRecord = {
         ...existing,
-        chaptersDone: sanitizeChaptersDone(body.chaptersDone),
-        notesList: sanitizeNotesList(body.notesList),
+        cycles: updatedCycles,
+        startDate: activeCycle.startDate,
+        chaptersDone: activeCycle.chaptersDone,
+        notesList: activeCycle.notesList,
+        lastReadingAt: hasNewActivity ? nowIso : existing.lastReadingAt,
+        lastReadingDate: hasNewActivity ? todayArIso : existing.lastReadingDate,
         updatedAt: nowIso,
       };
       db.users[dni] = updated;
-      db.updatedAt = nowIso;
 
-      await putTenantDoc(tenant, DOC_KEY, db, `dni:${dni}`, "sync_devocional");
+      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "sync_devocional");
+      return NextResponse.json(
+        { ok: true, user: updated },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (action === "start_next_cycle") {
+      const existing = db.users[dni];
+      if (!existing) {
+        return NextResponse.json(
+          { ok: false, message: "DNI no registrado." },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const maxCycle = existing.cycles.reduce(
+        (max, c) => Math.max(max, c.cycle),
+        existing.currentCycle
+      );
+      const nextCycleNum = maxCycle + 1;
+      const lastCycle = existing.cycles[existing.cycles.length - 1];
+      const dayAfterLast = formatIsoDate(getDateForCycleDay(lastCycle.startDate, 365));
+      const requestedStart = isValidIsoDate(body.startDate)
+        ? body.startDate.trim()
+        : todayArIso > dayAfterLast
+          ? todayArIso
+          : dayAfterLast;
+
+      const newCycle: DevocionalCycleRecord = {
+        cycle: nextCycleNum,
+        startDate: requestedStart,
+        chaptersDone: {},
+        notesList: {},
+        completedAt: null,
+        createdAt: nowIso,
+      };
+
+      const updated: DevocionalUserRecord = {
+        ...existing,
+        currentCycle: nextCycleNum,
+        startDate: requestedStart,
+        cycles: [...existing.cycles, newCycle],
+        chaptersDone: {},
+        notesList: {},
+        updatedAt: nowIso,
+      };
+      db.users[dni] = updated;
+
+      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "start_next_cycle_devocional");
       return NextResponse.json(
         { ok: true, user: updated },
         { headers: NO_STORE_HEADERS }

@@ -492,6 +492,7 @@ export function renderErpHtmlResponse(params: {
       extraScripts.push(`/sistema/assets/js/reiki-online-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/biblioteca-roncedo-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
+      extraScripts.push(`/sistema/assets/js/plan-devocional-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/appcadi-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/campo-directo-module.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/alertahater-module.js?v=${assetVer}`);
@@ -546,6 +547,7 @@ export function renderErpHtmlResponse(params: {
     }
     if (hasMod("minisistema_medida")) {
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
+      extraScripts.push(`/sistema/assets/js/plan-devocional-module.js?v=${assetVer}`);
     }
     if (hasMod("cv") || hasMod("personal") || hasMod("administracion_personal")) {
       extraScripts.push(`/sistema/assets/js/cv-module.js?v=${assetVer}`);

@@ -413,6 +413,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "ayuda:reporte_mejoras",
   "minisistema_medida",
   "minisistema_medida:mate_matica",
+  "minisistema_medida:plan_devocional",
   "mega_sistemas",
   "mega_sistemas:reikionline",
   "mega_sistemas:feriarte",
@@ -1008,9 +1009,14 @@ export const NON_COMMERCIAL_ADMIN_MODULES: CommercialModuleDef[] = [
     name: "MiniSistemas a Medida",
     description: "MiniSistemas a medida gestionados desde MiniSistema Base (@danielg).",
     defaultMonthlyArs: 0,
-    erpModuleKeys: ["minisistema_medida", "minisistema_medida:mate_matica"],
+    erpModuleKeys: [
+      "minisistema_medida",
+      "minisistema_medida:mate_matica",
+      "minisistema_medida:plan_devocional",
+    ],
     submodules: [
       { key: "minisistema_medida:mate_matica", name: "Mate-Matica", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida:plan_devocional", name: "Plan Devocional", defaultMonthlyArs: 0 },
     ],
   },
   {

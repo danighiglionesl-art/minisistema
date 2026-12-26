@@ -595,6 +595,19 @@
   cursor: default;
 }
 
+.pd-day-tile.outside {
+  border-color: transparent;
+  background: transparent;
+  color: #CBD5E1;
+  cursor: default;
+  font-weight: 500;
+}
+
+.pd-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .pd-day-tile.today {
   background-color: var(--ms-petroleo);
   border-color: var(--ms-petroleo);
@@ -1156,6 +1169,72 @@
 
 .pd-pwa-platform p {
   margin: 0;
+}
+
+.pd-cycle-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pd-cycle-pill {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--ms-petroleo);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pd-cycle-pill.active {
+  background: var(--ms-petroleo);
+  border-color: var(--ms-petroleo);
+  color: var(--ms-menta);
+}
+
+/* Footer Desarrollado por MiniSistema */
+.pd-powered-footer {
+  margin-top: 20px;
+  padding: 12px 0 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.pd-powered-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 12px;
+  transition: opacity 0.15s ease;
+}
+
+.pd-powered-link:hover {
+  opacity: 0.88;
+}
+
+.pd-powered-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--ms-petroleo);
+  border-radius: 8px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 8px rgba(17, 45, 58, 0.16);
+}
+
+.pd-powered-logo {
+  height: 14px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 /* Bottom Navigation Bar */

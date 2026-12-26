@@ -22,6 +22,13 @@
         '<path d="M15 3l-3 7"></path>' +
         '<circle cx="15.5" cy="2.5" r="1"></circle>' +
         '<path d="M6 21h12"></path>'
+    },
+    {
+      key: 'plan_devocional',
+      label: 'Plan Devocional',
+      icon:
+        '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>' +
+        '<path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>'
     }
   ];
 
@@ -265,7 +272,7 @@
             '<button type="button" class="btn-back-home" id="mm-back-menu">← Volver a MiniSistemas a Medida</button>' +
             '<span class="module-breadcrumb">MiniSistemas a Medida · <strong id="mm-breadcrumb">Mate-Matica</strong></span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+          '<div id="mm-detail-actions" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
             '<a href="https://www.mate-matica.com.ar/clientes" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#1C4328;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">🛍️ Tienda Clientes ↗</a>' +
             '<a href="https://www.mate-matica.com.ar/comercio" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#2C603B;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">📦 Canal Comercio ↗</a>' +
             '<a href="https://www.mate-matica.com.ar/administrador" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;border:1px solid #1C4328;background:#EFECE1;color:#1C4328;font-size:12px;font-weight:800;text-decoration:none;">⚙️ Admin Web ↗</a>' +
@@ -2400,9 +2407,31 @@
     var bc = document.getElementById('mm-breadcrumb');
     if (bc) bc.textContent = meta ? meta.label : 'Mate-Matica';
 
+    var actionsEl = document.getElementById('mm-detail-actions');
+    if (actionsEl) {
+      if (STATE.view === 'plan_devocional') {
+        actionsEl.innerHTML =
+          '<a href="https://www.plandevocional.com.ar" target="_blank" rel="noopener noreferrer" style="height:36px;padding:0 14px;border-radius:10px;background:#112D3A;color:#56D7A1;font-size:12.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">Abrir Sitio Público ↗</a>';
+      } else {
+        actionsEl.innerHTML =
+          '<a href="https://www.mate-matica.com.ar/clientes" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#1C4328;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">🛍️ Tienda Clientes ↗</a>' +
+          '<a href="https://www.mate-matica.com.ar/comercio" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#2C603B;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">📦 Canal Comercio ↗</a>' +
+          '<a href="https://www.mate-matica.com.ar/administrador" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;border:1px solid #1C4328;background:#EFECE1;color:#1C4328;font-size:12px;font-weight:800;text-decoration:none;">⚙️ Admin Web ↗</a>';
+      }
+    }
+
     secs.menuSec.hidden = true;
     secs.detailSec.hidden = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (STATE.view === 'plan_devocional') {
+      var detailBody = document.getElementById('mm-detail-body');
+      if (detailBody && typeof window.__MS_PLAN_DEVOCIONAL_RENDER__ === 'function') {
+        await window.__MS_PLAN_DEVOCIONAL_RENDER__(detailBody);
+      }
+      return;
+    }
+
     if (!STATE.catalog) {
       await reloadData(false);
     } else {

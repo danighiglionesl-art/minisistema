@@ -9,10 +9,10 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Plan Devocional 2027 • Centro Cristiano Nueva Vida",
+    absolute: "Plan Devocional • Centro Cristiano Nueva Vida",
   },
   description:
-    "Plan Devocional 2027 de Centro Cristiano Nueva Vida. Una aventura de 365 días a través de la Palabra de Dios.",
+    "Plan Devocional de lectura bíblica continua de 365 días. Centro Cristiano Nueva Vida.",
   manifest: "/plandevocional/manifest.webmanifest",
   icons: {
     icon: "/sistema/assets/img/minisistema/icon-192.png?v=4",
@@ -21,10 +21,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Devocional 2027",
-  },
-  alternates: {
-    canonical: "https://www.minisistema.com.ar/plandevocional",
+    title: "Plan Devocional",
   },
 };
 

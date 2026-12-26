@@ -1,15 +1,29 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const host = (
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    ""
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+
+  const isDedicatedDomain =
+    host === "plandevocional.com.ar" || host === "www.plandevocional.com.ar";
+
   return NextResponse.json(
     {
       id: "minisistema-plandevocional",
-      name: "Plan Devocional 2027 • Centro Cristiano Nueva Vida",
-      short_name: "Devocional 2027",
+      name: "Plan Devocional • Centro Cristiano Nueva Vida",
+      short_name: "Plan Devocional",
       description:
-        "Plan de lectura bíblica de 365 días de Centro Cristiano Nueva Vida.",
-      start_url: "/plandevocional",
-      scope: "/plandevocional",
+        "Plan de lectura bíblica continua de 365 días. Centro Cristiano Nueva Vida.",
+      start_url: isDedicatedDomain ? "/" : "/plandevocional",
+      scope: isDedicatedDomain ? "/" : "/plandevocional",
       display: "standalone",
       orientation: "portrait",
       background_color: "#F4F7F9",
