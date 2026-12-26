@@ -106,13 +106,26 @@ export async function POST(req: NextRequest) {
     }
 
     const preapproval = (await mpRes.json()) as Record<string, any>;
-    const slug = String(preapproval.external_reference || "").trim().toLowerCase();
-    if (!slug) {
-      return NextResponse.json({ ok: true, noExternalRef: true });
+    const sb = await getPlatformSupabase();
+    let slug = String(preapproval.external_reference || "").trim().toLowerCase();
+    let tenant = slug ? await getTenantBySlug(slug) : null;
+
+    if (!tenant && preapproval.preapproval_plan_id) {
+      const planId = String(preapproval.preapproval_plan_id).trim();
+      const { data: matchedRows } = await sb
+        .from("erp_tenants")
+        .select("*")
+        .or(
+          `subscription->>mpPreapprovalPlanId.eq.${planId},subscription->>mpPreapprovalId.eq.${planId}`
+        )
+        .limit(1);
+      if (Array.isArray(matchedRows) && matchedRows[0]) {
+        tenant = matchedRows[0] as typeof tenant;
+        slug = String(matchedRows[0].slug || "").trim().toLowerCase();
+      }
     }
 
-    const tenant = await getTenantBySlug(slug);
-    if (!tenant) {
+    if (!tenant || !slug) {
       return NextResponse.json({ ok: true, tenantNotFound: true });
     }
 
@@ -126,9 +139,21 @@ export async function POST(req: NextRequest) {
             ? "cancelled"
             : "pending";
 
-    const sb = await getPlatformSupabase();
+    const realPayerEmail = String(
+      preapproval.payer_email || preapproval.payer?.email || ""
+    )
+      .trim()
+      .toLowerCase();
+
     const nextSub = {
       ...tenant.subscription,
+      ...(realPayerEmail ? { payerEmail: realPayerEmail } : {}),
+      mpPreapprovalPlanId:
+        String(
+          preapproval.preapproval_plan_id ||
+            tenant.subscription.mpPreapprovalPlanId ||
+            ""
+        ).trim() || null,
       mpPreapprovalId: String(preapproval.id || dataId),
       mpStatus: mappedStatus,
       lastSyncAt: new Date().toISOString(),

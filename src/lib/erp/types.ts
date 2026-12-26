@@ -72,6 +72,7 @@ export interface ErpTenantSubscription {
   activeMonthlyAmount: number;
   currency: "ARS";
   payerEmail: string;
+  mpPreapprovalPlanId?: string | null;
   mpPreapprovalId: string | null;
   mpInitPoint: string | null;
   mpStatus: "pending" | "authorized" | "paused" | "cancelled" | "sandbox_ready";

@@ -1750,8 +1750,11 @@
 
         var urls = resolveTenantPublicUrls(t);
         var tVis = getTenantModuleVisibility(t);
+        var waTenantDigits = String((t.branding && t.branding.whatsappDigits) || '').replace(/\D/g, '');
         var waMsg = hasRealMpLink
-          ? 'https://wa.me/?text=' +
+          ? 'https://wa.me/' +
+            waTenantDigits +
+            '?text=' +
             encodeURIComponent(
               '¡Hola! Ya habilitamos el sistema ERP de ' +
                 t.fantasy_name +
@@ -6632,51 +6635,56 @@
           return x.slug === slug;
         });
         var curSub = (tObj && tObj.subscription) || {};
-        var curEmail = String(curSub.payerEmail || '').trim().toLowerCase();
-        var defaultEmail = curEmail && curEmail !== 'contacto@minisistema.com.ar' ? curEmail : '';
         var amountTxt = fmtArs.format(Number(curSub.activeMonthlyAmount || 0)) + '/mes';
-
-        var chosenEmail = await openMiniSistemaDialog({
-          mode: 'email',
-          badge: 'MERCADO PAGO',
-          title: 'Generar Link de Débito Automático — ' + ((tObj && tObj.fantasy_name) || slug),
-          messageHtml:
-            '<div style="display:grid;gap:0.35rem;">' +
-              '<div><strong>Abono mensual:</strong> ' + esc(amountTxt) + '</div>' +
-              '<div>Ingresá el correo real de la cuenta Mercado Pago del cliente pagador (no puede ser tu propia cuenta cobradora).</div>' +
-            '</div>',
-          inputLabel: 'Email del cliente pagador',
-          defaultValue: defaultEmail,
-          placeholder: 'cliente@correo.com',
-          confirmLabel: 'Generar Link Real MP',
-          cancelLabel: 'Cancelar'
-        });
-        if (!chosenEmail) return;
+        var prevLabel = btn.textContent;
 
         btn.disabled = true;
+        btn.textContent = '⏳ Generando...';
         var res = await apiSuperAdmin('POST', {
           action: 'generate_mp_link',
-          slug: slug,
-          payerEmail: chosenEmail
+          slug: slug
         });
         btn.disabled = false;
+        btn.textContent = prevLabel;
+
         if (res && res.ok) {
           showFeedback(res.message, false);
           await reloadSuperAdminData(true);
           var mpUrl = res.subscription && res.subscription.mpInitPoint ? String(res.subscription.mpInitPoint) : '';
           if (mpUrl) {
+            var urlsNow = tObj ? resolveTenantPublicUrls(tObj) : { erpUrl: '', carritoUrl: '' };
+            var visNow = tObj ? getTenantModuleVisibility(tObj) : { hasCarrito: false };
+            var waNum = String((tObj && tObj.branding && tObj.branding.whatsappDigits) || '').replace(/\D/g, '');
+            var waShareUrl =
+              'https://wa.me/' +
+              waNum +
+              '?text=' +
+              encodeURIComponent(
+                '¡Hola! Te compartimos el enlace de adhesión al abono mensual de ' +
+                  ((tObj && tObj.fantasy_name) || slug) +
+                  ' por débito automático de Mercado Pago (' +
+                  amountTxt +
+                  '):\n' +
+                  mpUrl +
+                  (urlsNow.erpUrl ? '\n\n🖥️ Acceso al Sistema: ' + urlsNow.erpUrl : '') +
+                  (visNow.hasCarrito && urlsNow.carritoUrl ? '\n🛒 Carrito Web: ' + urlsNow.carritoUrl : '')
+              );
             await openMiniSistemaDialog({
               badge: 'LINK MERCADO PAGO',
-              title: 'Link de Adhesión Generado — ' + ((tObj && tObj.fantasy_name) || slug),
+              title: 'Link de Adhesión Listo — ' + ((tObj && tObj.fantasy_name) || slug),
               messageHtml:
-                '<div style="display:grid;gap:0.6rem;">' +
-                  '<div><strong>Pagador:</strong> ' + esc(chosenEmail) + ' · <strong>Abono:</strong> ' + esc(amountTxt) + '</div>' +
+                '<div style="display:grid;gap:0.75rem;">' +
+                  '<div><strong>Abono mensual:</strong> ' + esc(amountTxt) + '</div>' +
                   '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;padding:0.55rem 0.7rem;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">' +
                     '<a href="' + esc(mpUrl) + '" target="_blank" style="color:#0f766e;font-weight:700;word-break:break-all;flex:1;">' + esc(mpUrl) + '</a>' +
-                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-copy-url="' + esc(mpUrl) + '" style="padding:0.28rem 0.65rem;font-size:0.75rem;">📋 Copiar</button>' +
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-copy-url="' + esc(mpUrl) + '" style="padding:0.32rem 0.7rem;font-size:0.76rem;">📋 Copiar</button>' +
+                  '</div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">' +
+                    '<a class="ms-sa-btn" href="' + esc(waShareUrl) + '" target="_blank" style="text-align:center;justify-content:center;">📲 Enviar por WhatsApp</a>' +
+                    '<a class="ms-sa-btn ms-sa-btn--outline" href="' + esc(mpUrl) + '" target="_blank" style="text-align:center;justify-content:center;">🔗 Abrir Link MP</a>' +
                   '</div>' +
                 '</div>',
-              confirmLabel: 'Entendido',
+              confirmLabel: 'Cerrar',
               hideCancel: true
             });
           }

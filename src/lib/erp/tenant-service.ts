@@ -1405,19 +1405,15 @@ export async function createOrUpdateMpPreapproval(
     );
   }
 
-  const payerEmail = String(sub.payerEmail || tenant.branding.emailInfo || "")
-    .trim()
-    .toLowerCase();
-  if (!payerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
-    throw new Error(
-      "Ingresá un correo electrónico válido del cliente pagador en Mercado Pago antes de generar el link de adhesión."
-    );
-  }
-
+  // Usamos POST /preapproval_plan: genera un link oficial de adhesión de Mercado Pago (init_point)
+  // SIN exigir payer_email previo, ideal para enviar directo por WhatsApp y que el cliente ingrese
+  // con su propia cuenta de Mercado Pago al abrir el enlace.
+  const reason = `Abono MiniSistema - ${String(tenant.fantasy_name || tenant.slug).trim()}`.slice(
+    0,
+    60
+  );
   const body = {
-    reason: `Abono Mensual MiniSistema ERP — ${tenant.fantasy_name}`,
-    external_reference: tenant.slug,
-    payer_email: payerEmail,
+    reason,
     auto_recurring: {
       frequency: 1,
       frequency_type: "months",
@@ -1425,10 +1421,9 @@ export async function createOrUpdateMpPreapproval(
       currency_id: "ARS",
     },
     back_url: `${siteOrigin}/sistema?mp_adhesion=${encodeURIComponent(tenant.slug)}`,
-    status: "pending",
   };
 
-  const res = await fetch("https://api.mercadopago.com/preapproval", {
+  const res = await fetch("https://api.mercadopago.com/preapproval_plan", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${mpToken}`,
@@ -1448,7 +1443,7 @@ export async function createOrUpdateMpPreapproval(
       : "";
     const msg = String(data.message || data.error || res.statusText || "Error desconocido");
     throw new Error(
-      `Mercado Pago rechazó la suscripción (HTTP ${res.status}): ${msg}${causes ? ` (${causes})` : ""}`
+      `Mercado Pago rechazó la creación del plan de suscripción (HTTP ${res.status}): ${msg}${causes ? ` (${causes})` : ""}`
     );
   }
 
@@ -1459,15 +1454,10 @@ export async function createOrUpdateMpPreapproval(
     );
   }
 
-  sub.payerEmail = payerEmail;
+  sub.mpPreapprovalPlanId = String(data.id);
   sub.mpPreapprovalId = String(data.id);
   sub.mpInitPoint = initPoint;
-  sub.mpStatus =
-    data.status === "authorized"
-      ? "authorized"
-      : data.status === "paused"
-        ? "paused"
-        : "pending";
+  sub.mpStatus = "pending";
   sub.lastSyncAt = new Date().toISOString();
   return sub;
 }
