@@ -274,14 +274,18 @@
         '<div class="module-back-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">' +
           '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
             '<button type="button" class="btn-back-home" id="mm-back-menu">← Volver a MiniSistemas a Medida</button>' +
-            '<span class="module-breadcrumb">MiniSistemas a Medida · <strong id="mm-breadcrumb"></strong></span>' +
+            '<span class="module-breadcrumb" id="mm-breadcrumb-wrap">MiniSistemas a Medida · <strong id="mm-breadcrumb"></strong></span>' +
           '</div>' +
           '<div id="mm-detail-actions" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"></div>' +
         '</div>' +
         '<div id="mm-detail-body" style="padding:12px 0;"></div>';
       erpMain.appendChild(secDetail);
       secDetail.querySelector('#mm-back-menu').addEventListener('click', function () {
-        openMmView('menu');
+        if (getPromotedSingleSubmodule()) {
+          closeToHome();
+        } else {
+          openMmView('menu');
+        }
       });
     }
 
@@ -312,7 +316,7 @@
         if (navEl.id === 'btn-topbar-back-facturacion' && isMmActive) {
           ev.preventDefault();
           ev.stopPropagation();
-          if (detailSec && !detailSec.hidden) {
+          if (detailSec && !detailSec.hidden && !getPromotedSingleSubmodule()) {
             openMmView('menu');
           } else {
             closeToHome();
@@ -334,10 +338,21 @@
     return isGeneralAdmin();
   }
 
+  function getAllowedSubmodules() {
+    return SUBMODULES.filter(function (s) {
+      return isMmSubAllowed(s.key);
+    });
+  }
+
+  function getPromotedSingleSubmodule() {
+    var allowedSubs = getAllowedSubmodules();
+    return allowedSubs.length === 1 ? allowedSubs[0] : null;
+  }
+
   function renderSubmodulesMenu() {
     var grid = document.getElementById('mm-submodules-grid');
     if (!grid) return;
-    var visibleSubs = SUBMODULES.filter(function (s) { return isMmSubAllowed(s.key); });
+    var visibleSubs = getAllowedSubmodules();
     grid.innerHTML = visibleSubs.map(function (s) {
       return (
         '<article class="module-card" role="button" tabindex="0" data-mm-sub="' + esc(s.key) + '">' +
@@ -2377,9 +2392,13 @@
     var secs = ensureSections();
     if (!secs) return;
     hideAllErpSections();
-    STATE.view = viewKey || 'menu';
+    var singleSub = getPromotedSingleSubmodule();
+    STATE.view = viewKey || (singleSub ? singleSub.key : 'menu');
+    if (STATE.view === 'menu' && singleSub) {
+      STATE.view = singleSub.key;
+    }
     if (STATE.view !== 'menu' && !isMmSubAllowed(STATE.view)) {
-      STATE.view = 'menu';
+      STATE.view = singleSub ? singleSub.key : 'menu';
     }
     STATE.feedback = '';
     STATE.isError = false;
@@ -2396,7 +2415,9 @@
       topbarModInd.textContent =
         STATE.view === 'menu'
           ? 'MiniSistemas a Medida'
-          : 'MiniSistemas a Medida · ' + (meta ? meta.label : STATE.view);
+          : singleSub
+            ? (meta ? meta.label : STATE.view)
+            : 'MiniSistemas a Medida · ' + (meta ? meta.label : STATE.view);
     }
 
     if (STATE.view === 'menu') {
@@ -2407,8 +2428,21 @@
       return;
     }
 
-    var bc = document.getElementById('mm-breadcrumb');
-    if (bc) bc.textContent = meta ? meta.label : '';
+    var backMenuBtn = document.getElementById('mm-back-menu');
+    if (backMenuBtn) {
+      backMenuBtn.textContent = singleSub
+        ? '← Volver a Pantalla Principal'
+        : '← Volver a MiniSistemas a Medida';
+    }
+    var bcWrap = document.getElementById('mm-breadcrumb-wrap');
+    if (bcWrap) {
+      bcWrap.innerHTML = singleSub
+        ? '<strong id="mm-breadcrumb">' + esc(meta ? meta.label : '') + '</strong>'
+        : 'MiniSistemas a Medida · <strong id="mm-breadcrumb">' + esc(meta ? meta.label : '') + '</strong>';
+    } else {
+      var bc = document.getElementById('mm-breadcrumb');
+      if (bc) bc.textContent = meta ? meta.label : '';
+    }
 
     var actionsEl = document.getElementById('mm-detail-actions');
     if (actionsEl) {
@@ -2442,23 +2476,49 @@
     }
   }
 
+  var DEFAULT_MM_ICON =
+    '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>' +
+    '<line x1="8" y1="21" x2="16" y2="21"></line>' +
+    '<line x1="12" y1="17" x2="12" y2="21"></line>' +
+    '<path d="M9 10l2 2 4-4"></path>';
+
+  function applyHomeCardPresentation(card, singleSub) {
+    if (!card) return;
+    var modeKey = singleSub ? singleSub.key : 'menu';
+    if (card.getAttribute('data-mm-mode') === modeKey) return;
+    card.setAttribute('data-mm-mode', modeKey);
+    var iconMarkup = singleSub && singleSub.icon ? singleSub.icon : DEFAULT_MM_ICON;
+    var labelText = singleSub && singleSub.label ? singleSub.label : 'MiniSistemas a Medida';
+    card.innerHTML =
+      '<div class="module-icon" aria-hidden="true">' +
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          iconMarkup +
+        '</svg>' +
+      '</div>' +
+      '<h3>' + esc(labelText) + '</h3>';
+  }
+
   function bindMmCardEvents(card) {
     if (!card || card.__msBound) return;
     card.__msBound = true;
-    card.addEventListener('click', function () {
-      openMmView('menu');
-    });
+    function activate() {
+      var singleSub = getPromotedSingleSubmodule();
+      openMmView(singleSub ? singleSub.key : 'menu');
+    }
+    card.addEventListener('click', activate);
     card.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
-        openMmView('menu');
+        activate();
       }
     });
   }
 
   function syncHomeCard() {
     bindGlobalNavIntegration();
-    var allowed = isGeneralAdmin();
+    var allowedSubs = getAllowedSubmodules();
+    var allowed = isGeneralAdmin() && allowedSubs.length > 0;
+    var singleSub = allowedSubs.length === 1 ? allowedSubs[0] : null;
     var grid = document.querySelector('#sec-inicio .modules-grid');
     var existing = document.getElementById('ms-minisistemas-medida-home-card');
     if (allowed && grid && !existing) {
@@ -2467,16 +2527,7 @@
       card.className = 'module-card';
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.innerHTML =
-        '<div class="module-icon" aria-hidden="true">' +
-          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>' +
-            '<line x1="8" y1="21" x2="16" y2="21"></line>' +
-            '<line x1="12" y1="17" x2="12" y2="21"></line>' +
-            '<path d="M9 10l2 2 4-4"></path>' +
-          '</svg>' +
-        '</div>' +
-        '<h3>MiniSistemas a Medida</h3>';
+      applyHomeCardPresentation(card, singleSub);
       bindMmCardEvents(card);
       var anchorCard =
         document.getElementById('ms-megasistemas-home-card') ||
@@ -2487,10 +2538,13 @@
         document.getElementById('ms-feriarte-home-card');
       if (anchorCard && anchorCard.nextSibling) {
         grid.insertBefore(card, anchorCard.nextSibling);
+      } else if (singleSub && grid.firstChild) {
+        grid.insertBefore(card, grid.firstChild);
       } else {
         grid.appendChild(card);
       }
     } else if (existing) {
+      if (allowed) applyHomeCardPresentation(existing, singleSub);
       bindMmCardEvents(existing);
       existing.hidden = !allowed;
       existing.style.display = allowed ? '' : 'none';
@@ -2500,13 +2554,15 @@
           document.getElementById('ms-superadmin-home-card');
         if (megaOrSa && existing.previousElementSibling !== megaOrSa) {
           grid.insertBefore(existing, megaOrSa.nextSibling);
+        } else if (!megaOrSa && singleSub && grid.firstElementChild !== existing) {
+          grid.insertBefore(existing, grid.firstChild);
         }
       }
     }
 
     if (allowed && window.__MS_PENDING_HOME_CARD__ === 'ms-minisistemas-medida-home-card') {
       window.__MS_PENDING_HOME_CARD__ = '';
-      openMmView('menu');
+      openMmView(singleSub ? singleSub.key : 'menu');
     }
   }
 
