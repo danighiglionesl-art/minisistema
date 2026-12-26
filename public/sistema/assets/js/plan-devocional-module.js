@@ -102,9 +102,10 @@
     style.id = 'ms-pd-admin-styles';
     style.textContent = [
       '.ms-pd-wrap { display: flex; flex-direction: column; gap: 14px; }',
-      '.ms-pd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }',
+      '.ms-pd-wrap *, .ms-pd-modal-backdrop * { box-sizing: border-box; }',
+      '.ms-pd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch; gap: 12px; }',
       '@media (max-width: 900px) { .ms-pd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }',
-      '.ms-pd-kpi { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 12px rgba(17,45,58,0.04); }',
+      '.ms-pd-kpi { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; min-height: 88px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; box-shadow: 0 4px 12px rgba(17,45,58,0.04); }',
       '.ms-pd-kpi.alert-on { background: #fef2f2; border-color: #fca5a5; }',
       '.ms-pd-kpi-label { font-size: 12px; font-weight: 700; color: #5b707d; text-transform: uppercase; letter-spacing: 0.3px; }',
       '.ms-pd-kpi.alert-on .ms-pd-kpi-label { color: #991b1b; }',
@@ -112,6 +113,8 @@
       '.ms-pd-kpi.alert-on .ms-pd-kpi-val { color: #b91c1c; }',
       '.ms-pd-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; box-shadow: 0 4px 12px rgba(17,45,58,0.04); }',
       '.ms-pd-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }',
+      '.ms-pd-toolbar-actions { display: grid; grid-template-columns: repeat(2, 124px); gap: 8px; align-items: center; }',
+      '.ms-pd-toolbar-actions .ms-pd-btn { width: 100%; min-width: 0; }',
       '.ms-pd-input, .ms-pd-select { height: 40px; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 13.5px; color: #112D3A; background: #f8fafc; font-family: inherit; }',
       '.ms-pd-input:focus, .ms-pd-select:focus { outline: none; border-color: #56D7A1; background: #ffffff; }',
       '.ms-pd-btn { height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; white-space: nowrap; }',
@@ -136,7 +139,8 @@
       '.ms-pd-badge-cycle { background: #eef3f6; color: #112D3A; border: 1px solid #cbd5e1; }',
       '.ms-pd-bar-bg { width: 110px; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 4px; }',
       '.ms-pd-bar-fill { height: 100%; background: linear-gradient(90deg, #112D3A, #56D7A1); border-radius: 99px; }',
-      '.ms-pd-actions-row { display: flex; align-items: center; gap: 6px; }',
+      '.ms-pd-actions-row { display: grid; grid-template-columns: repeat(3, 92px); align-items: center; gap: 6px; }',
+      '.ms-pd-actions-row .ms-pd-btn { width: 100%; min-width: 0; padding: 0 8px; }',
       '.ms-pd-alert-banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 10px; }',
       '.ms-pd-alert-banner.ok { background: rgba(86,215,161,0.16); border: 1px solid rgba(86,215,161,0.5); color: #112D3A; }',
       '.ms-pd-alert-banner.err { background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; }',
@@ -329,10 +333,10 @@
               '<div class="ms-pd-field"><label>WhatsApp</label><input class="ms-pd-input" name="whatsapp" value="' + esc(reader.whatsapp) + '" required></div>' +
               '<div class="ms-pd-field"><label>Fecha de inicio (Año ' + esc(reader.currentCycle) + ')</label><input class="ms-pd-input" type="date" name="startDate" value="' + esc(reader.startDate) + '" required></div>' +
             '</div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">' +
-              '<button type="submit" class="ms-pd-btn ms-pd-btn-primary" ' + (STATE.saving ? 'disabled' : '') + '>Guardar cambios</button>' +
+            '<div style="display:grid;grid-template-columns:' + (waUrl ? 'repeat(2, minmax(0, 1fr))' : '1fr') + ';gap:10px;margin-bottom:14px;">' +
+              '<button type="submit" class="ms-pd-btn ms-pd-btn-primary" style="width:100%;" ' + (STATE.saving ? 'disabled' : '') + '>Guardar cambios</button>' +
               (waUrl
-                ? '<a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="ms-pd-btn ms-pd-btn-mint">Contactar por WhatsApp</a>'
+                ? '<a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="ms-pd-btn ms-pd-btn-mint" style="width:100%;">Contactar por WhatsApp</a>'
                 : '') +
             '</div>' +
           '</form>' +
@@ -420,7 +424,7 @@
                 '<option value="multiyear"' + (STATE.filter === 'multiyear' ? ' selected' : '') + '>Año 2 o más (' + esc(s.multiYearReaders) + ')</option>' +
               '</select>' +
             '</div>' +
-            '<div class="ms-pd-toolbar">' +
+            '<div class="ms-pd-toolbar-actions">' +
               '<button type="button" class="ms-pd-btn ms-pd-btn-outline" id="ms-pd-toggle-cfg">Alertas (' + esc(STATE.settings.alertDaysThreshold) + ' d)</button>' +
               '<button type="button" class="ms-pd-btn ms-pd-btn-primary" id="ms-pd-refresh">Actualizar</button>' +
             '</div>' +
