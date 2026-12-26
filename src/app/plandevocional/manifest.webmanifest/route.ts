@@ -11,8 +11,8 @@ export async function GET() {
       scope: "/plandevocional",
       display: "standalone",
       orientation: "portrait",
-      background_color: "#f8f6f0",
-      theme_color: "#3b3629",
+      background_color: "#F4F7F9",
+      theme_color: "#112D3A",
       icons: [
         {
           src: "/plandevocional-icon.svg",

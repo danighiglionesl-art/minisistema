@@ -2,6 +2,28 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
+  BookMarked,
+  BookOpen,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Home,
+  LayoutGrid,
+  Lightbulb,
+  List,
+  MessageSquareText,
+  Plus,
+  Quote,
+  Share2,
+  Smartphone,
+  UserRound,
+  X,
+} from "lucide-react";
+import {
   DAILY_VERSES,
   MONTHS_ES,
   PARSED_DAYS_2027,
@@ -338,8 +360,8 @@ export function PlanDevocionalClient() {
       inputTxt || (savedNotes.length > 0 ? savedNotes[savedNotes.length - 1] : "");
 
     const msg = finalNote
-      ? `📖 *Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n💬 *Mi reflexión:* ${finalNote}`
-      : `📖 *Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n¡Lectura de hoy completada! 🙌`;
+      ? `*Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n*Mi reflexión:* ${finalNote}`
+      : `*Plan Devocional 2027 • Día ${activeDayIndex + 1}* (${reading})\n\n¡Lectura de hoy completada!`;
     const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
@@ -376,9 +398,14 @@ export function PlanDevocionalClient() {
   return (
     <div className="pd-root">
       <header className="pd-header">
-        <div>
-          <span className="pd-header-title">Plan Devocional 2027</span>
-          <span className="pd-header-sub">Centro Cristiano Nueva Vida</span>
+        <div className="pd-header-brand">
+          <div className="pd-header-logo" aria-hidden="true">
+            <img src="/brand/isotipo-nav.png" alt="" />
+          </div>
+          <div>
+            <span className="pd-header-title">Plan Devocional 2027</span>
+            <span className="pd-header-sub">Centro Cristiano Nueva Vida</span>
+          </div>
         </div>
         <div className="pd-header-right">
           <div className="pd-progress-pill">{completedDays.length} / 365</div>
@@ -388,7 +415,8 @@ export function PlanDevocionalClient() {
               className="pd-switch-btn"
               onClick={handleChangeDni}
             >
-              Cambiar DNI
+              <ArrowLeftRight size={14} strokeWidth={2.2} aria-hidden="true" />
+              <span>Cambiar DNI</span>
             </button>
           )}
         </div>
@@ -397,7 +425,10 @@ export function PlanDevocionalClient() {
       {initializing ? (
         <main className="pd-view">
           <div className="pd-auth-card" style={{ textAlign: "center" }}>
-            <div className="pd-auth-title" style={{ marginBottom: 0 }}>
+            <div
+              className="pd-auth-title"
+              style={{ marginBottom: 0, justifyContent: "center" }}
+            >
               Cargando Plan Devocional...
             </div>
           </div>
@@ -417,9 +448,12 @@ export function PlanDevocionalClient() {
 
           <div className="pd-auth-card">
             <h2 className="pd-auth-title">
-              {authStep === "dni"
-                ? "Ingresá con tu DNI"
-                : "Completá tu registro"}
+              <UserRound size={18} strokeWidth={2.2} aria-hidden="true" />
+              <span>
+                {authStep === "dni"
+                  ? "Ingresá con tu DNI"
+                  : "Completá tu registro"}
+              </span>
             </h2>
 
             {authError && (
@@ -586,21 +620,26 @@ export function PlanDevocionalClient() {
                     className="pd-btn-primary"
                     onClick={openTodayView}
                   >
-                    📖 Lectura de hoy
+                    <BookOpen size={18} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Lectura de hoy</span>
                   </button>
                   <button
                     type="button"
                     className="pd-btn-secondary"
                     onClick={() => setActiveTab("calendario")}
                   >
-                    🗓️ Ver el Plan Completo
+                    <CalendarDays size={18} strokeWidth={2} aria-hidden="true" />
+                    <span>Ver el Plan Completo</span>
                   </button>
                 </div>
               </div>
 
               <div className="pd-stat-card">
                 <div className="pd-stat-row">
-                  <span>Tu progreso anual</span>
+                  <span className="pd-stat-label">
+                    <BookMarked size={16} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Tu progreso anual</span>
+                  </span>
                   <span>
                     {completedPct}% ({completedDays.length} de 365 días)
                   </span>
@@ -615,7 +654,10 @@ export function PlanDevocionalClient() {
 
               <div className="pd-stat-card">
                 <div className="pd-stat-row" style={{ marginBottom: 4 }}>
-                  <span>Días cumplidos</span>
+                  <span className="pd-stat-label">
+                    <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Días cumplidos</span>
+                  </span>
                   <span>{completedDays.length}</span>
                 </div>
                 {completedDays.length === 0 ? (
@@ -642,7 +684,9 @@ export function PlanDevocionalClient() {
                               {READINGS_2027[dIdx]}
                             </div>
                           </div>
-                          <div className="pd-checkbox-circle">✓</div>
+                          <div className="pd-checkbox-circle">
+                            <Check size={15} strokeWidth={2.8} aria-hidden="true" />
+                          </div>
                         </button>
                       );
                     })}
@@ -669,7 +713,7 @@ export function PlanDevocionalClient() {
                     onClick={() => setCurrentMonth((m) => (m + 11) % 12)}
                     aria-label="Mes anterior"
                   >
-                    ‹
+                    <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
                   </button>
                   <div className="pd-month-label">
                     {MONTHS_ES[currentMonth]} 2027
@@ -680,7 +724,7 @@ export function PlanDevocionalClient() {
                     onClick={() => setCurrentMonth((m) => (m + 1) % 12)}
                     aria-label="Mes siguiente"
                   >
-                    ›
+                    <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
                   </button>
                 </div>
                 <div className="pd-view-toggle">
@@ -690,7 +734,7 @@ export function PlanDevocionalClient() {
                     onClick={() => setCalMode("grid")}
                     aria-label="Vista grilla"
                   >
-                    📅
+                    <LayoutGrid size={16} strokeWidth={2.2} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -698,7 +742,7 @@ export function PlanDevocionalClient() {
                     onClick={() => setCalMode("list")}
                     aria-label="Vista lista"
                   >
-                    ☰
+                    <List size={16} strokeWidth={2.2} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -738,7 +782,11 @@ export function PlanDevocionalClient() {
                           onClick={() => openSpecificDay(dIdx)}
                         >
                           <span>{dayNum}</span>
-                          {done && <span className="pd-check-mark">✓</span>}
+                          {done && (
+                            <span className="pd-check-mark" aria-hidden="true">
+                              <Check size={11} strokeWidth={3} />
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -776,7 +824,9 @@ export function PlanDevocionalClient() {
                           </div>
                         </div>
                         <div className="pd-checkbox-circle">
-                          {done ? "✓" : ""}
+                          {done && (
+                            <Check size={15} strokeWidth={2.8} aria-hidden="true" />
+                          )}
                         </div>
                       </button>
                     );
@@ -796,7 +846,7 @@ export function PlanDevocionalClient() {
                   onClick={() => changeActiveDay(-1)}
                   aria-label="Día anterior"
                 >
-                  ‹
+                  <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
                 </button>
                 <div className="pd-day-switcher-center">
                   <span className="pd-day-switcher-book">{activeFirstBook}</span>
@@ -814,14 +864,19 @@ export function PlanDevocionalClient() {
                   onClick={() => changeActiveDay(1)}
                   aria-label="Día siguiente"
                 >
-                  ›
+                  <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
                 </button>
               </div>
 
               <div className="pd-quote-banner">
-                <span className="pd-quote-icon">❞</span>
+                <Quote
+                  size={18}
+                  strokeWidth={2.2}
+                  className="pd-quote-icon"
+                  aria-hidden="true"
+                />
                 <div className="pd-quote-text">
-                  <span>{activeVerse.text}</span> -{" "}
+                  <span>{activeVerse.text}</span> —{" "}
                   <span className="pd-quote-ref">{activeVerse.ref}</span>
                 </div>
               </div>
@@ -856,7 +911,9 @@ export function PlanDevocionalClient() {
                         onClick={() => toggleChapter(activeDayIndex, cIdx)}
                       >
                         <div className="pd-chap-checkbox">
-                          {isDone ? "✓" : ""}
+                          {isDone && (
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                          )}
                         </div>
                         <div className="pd-chap-info">
                           <span className="pd-chap-name">{chapTitle}</span>
@@ -864,7 +921,11 @@ export function PlanDevocionalClient() {
                             {isDone ? "Leído" : "Pendiente"}
                           </span>
                         </div>
-                        {isDone && <div className="pd-chap-right-tick">✓</div>}
+                        {isDone && (
+                          <div className="pd-chap-right-tick" aria-hidden="true">
+                            <Check size={16} strokeWidth={2.8} />
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -873,7 +934,12 @@ export function PlanDevocionalClient() {
 
               <div className="pd-reflection-box">
                 <h3 className="pd-reflection-title">
-                  💬 Reflexiones de la lectura de hoy
+                  <MessageSquareText
+                    size={17}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <span>Reflexiones de la lectura de hoy</span>
                   <span className="pd-reflection-count-badge">
                     ({activeDayNotes.length})
                   </span>
@@ -890,14 +956,16 @@ export function PlanDevocionalClient() {
                     className="pd-btn-save-note"
                     onClick={handleAddReflection}
                   >
-                    + Guardar reflexión
+                    <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                    <span>Guardar reflexión</span>
                   </button>
                   <button
                     type="button"
                     className="pd-btn-share-wa"
                     onClick={handleShareWhatsApp}
                   >
-                    📲 Compartir en grupo
+                    <Share2 size={15} strokeWidth={2.4} aria-hidden="true" />
+                    <span>Compartir en grupo</span>
                   </button>
                 </div>
                 {activeDayNotes.length > 0 && (
@@ -912,7 +980,7 @@ export function PlanDevocionalClient() {
                           title="Borrar"
                           aria-label="Borrar reflexión"
                         >
-                          ✕
+                          <X size={14} strokeWidth={2.4} aria-hidden="true" />
                         </button>
                       </div>
                     ))}
@@ -926,7 +994,12 @@ export function PlanDevocionalClient() {
           {activeTab === "guia" && (
             <section className="pd-view">
               <div className="pd-guide-card">
-                <h3>🌿 Ritmo Devocional Diario</h3>
+                <h3 className="pd-guide-title">
+                  <span className="pd-guide-icon" aria-hidden="true">
+                    <Compass size={16} strokeWidth={2.2} />
+                  </span>
+                  <span>Ritmo Devocional Diario</span>
+                </h3>
                 <ol>
                   <li>
                     <strong>Silencio y Entrega (1 min):</strong> Rendí tus
@@ -956,7 +1029,12 @@ export function PlanDevocionalClient() {
               </div>
 
               <div className="pd-guide-card">
-                <h3>💡 4 Tips para no perder el impulso</h3>
+                <h3 className="pd-guide-title">
+                  <span className="pd-guide-icon" aria-hidden="true">
+                    <Lightbulb size={16} strokeWidth={2.2} />
+                  </span>
+                  <span>4 Tips para no perder el impulso</span>
+                </h3>
                 <ul>
                   <li>
                     <strong>1. Abrazá la gracia, no la perfección:</strong> Si un
@@ -985,7 +1063,12 @@ export function PlanDevocionalClient() {
               </div>
 
               <div className="pd-guide-card">
-                <h3>📲 Cómo instalar en tu celular</h3>
+                <h3 className="pd-guide-title">
+                  <span className="pd-guide-icon" aria-hidden="true">
+                    <Smartphone size={16} strokeWidth={2.2} />
+                  </span>
+                  <span>Cómo instalar en tu celular</span>
+                </h3>
                 <p>
                   Abrí el menú de tu navegador (los tres puntitos arriba a la
                   derecha en Android, o el botón Compartir en iPhone) y tocá{" "}
@@ -1003,7 +1086,9 @@ export function PlanDevocionalClient() {
               className={`pd-nav-btn ${activeTab === "inicio" ? "active" : ""}`}
               onClick={() => setActiveTab("inicio")}
             >
-              <span className="pd-nav-icon">🏠</span>
+              <span className="pd-nav-icon" aria-hidden="true">
+                <Home size={19} strokeWidth={2.2} />
+              </span>
               <span>Inicio</span>
             </button>
             <button
@@ -1011,7 +1096,9 @@ export function PlanDevocionalClient() {
               className={`pd-nav-btn ${activeTab === "calendario" ? "active" : ""}`}
               onClick={() => setActiveTab("calendario")}
             >
-              <span className="pd-nav-icon">📅</span>
+              <span className="pd-nav-icon" aria-hidden="true">
+                <CalendarDays size={19} strokeWidth={2.2} />
+              </span>
               <span>Calendario</span>
             </button>
             <button
@@ -1019,7 +1106,9 @@ export function PlanDevocionalClient() {
               className={`pd-nav-btn ${activeTab === "hoy" ? "active" : ""}`}
               onClick={() => setActiveTab("hoy")}
             >
-              <span className="pd-nav-icon">📖</span>
+              <span className="pd-nav-icon" aria-hidden="true">
+                <BookOpen size={19} strokeWidth={2.2} />
+              </span>
               <span>Hoy</span>
             </button>
             <button
@@ -1027,7 +1116,9 @@ export function PlanDevocionalClient() {
               className={`pd-nav-btn ${activeTab === "guia" ? "active" : ""}`}
               onClick={() => setActiveTab("guia")}
             >
-              <span className="pd-nav-icon">💡</span>
+              <span className="pd-nav-icon" aria-hidden="true">
+                <Lightbulb size={19} strokeWidth={2.2} />
+              </span>
               <span>Guía</span>
             </button>
           </nav>

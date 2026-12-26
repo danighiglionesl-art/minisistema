@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { PlanDevocionalClient } from "@/components/plandevocional/PlanDevocionalClient";
 
 export const viewport: Viewport = {
-  themeColor: "#3b3629",
+  themeColor: "#112D3A",
   width: "device-width",
   initialScale: 1,
 };
