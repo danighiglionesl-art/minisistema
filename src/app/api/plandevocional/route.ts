@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  formatIsoDate,
-  getDateForCycleDay,
+  getCurrentCycleNumber,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
-  type DevocionalCycleRecord,
   type DevocionalUserRecord,
 } from "@/lib/plandevocional/readings";
 import {
   cleanPersonPart,
-  countCompletedDays,
   loadPlanDevocionalDb,
   normalizeDni,
   sanitizeChaptersDone,
   sanitizeNotesList,
   savePlanDevocionalDb,
   stripFutureChapters,
+  stripFutureNotes,
 } from "@/lib/plandevocional/store";
 
 export const dynamic = "force-dynamic";
@@ -117,16 +115,14 @@ export async function POST(req: NextRequest) {
       const startDate = isValidIsoDate(body.startDate)
         ? body.startDate.trim()
         : todayArIso;
-      const chaptersDone = sanitizeChaptersDone(body.chaptersDone);
-      const notesList = sanitizeNotesList(body.notesList);
-      const firstCycle: DevocionalCycleRecord = {
-        cycle: 1,
-        startDate,
-        chaptersDone,
-        notesList,
-        completedAt: null,
-        createdAt: nowIso,
-      };
+      const chaptersDone = stripFutureChapters(
+        sanitizeChaptersDone(body.chaptersDone, startDate),
+        todayArIso
+      );
+      const notesList = stripFutureNotes(
+        sanitizeNotesList(body.notesList, startDate),
+        todayArIso
+      );
 
       const newUser: DevocionalUserRecord = {
         dni,
@@ -134,8 +130,8 @@ export async function POST(req: NextRequest) {
         apellido,
         whatsapp,
         startDate,
-        currentCycle: 1,
-        cycles: [firstCycle],
+        currentCycle: getCurrentCycleNumber(startDate, todayArIso),
+        cycles: [],
         chaptersDone,
         notesList,
         lastReadingAt: null,
@@ -177,7 +173,12 @@ export async function POST(req: NextRequest) {
         updatedAt: nowIso,
       };
       db.users[dni] = updated;
-      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "update_whatsapp_devocional");
+      await savePlanDevocionalDb(
+        tenant,
+        db,
+        `dni:${dni}`,
+        "update_whatsapp_devocional"
+      );
       return NextResponse.json(
         { ok: true, user: updated },
         { headers: NO_STORE_HEADERS }
@@ -188,25 +189,27 @@ export async function POST(req: NextRequest) {
       const existing = db.users[dni];
       if (!existing) {
         return NextResponse.json(
-          { ok: false, message: "DNI no registrado. Registrate primero para guardar tu avance." },
+          {
+            ok: false,
+            message:
+              "DNI no registrado. Registrate primero para guardar tu avance.",
+          },
           { status: 404, headers: NO_STORE_HEADERS }
         );
       }
 
-      const targetCycleNum = Number(body.cycle) || existing.currentCycle;
-      const prevCycle =
-        existing.cycles.find((c) => c.cycle === targetCycleNum) ||
-        existing.cycles[existing.cycles.length - 1];
       const nextChapters = stripFutureChapters(
-        sanitizeChaptersDone(body.chaptersDone),
-        prevCycle.startDate,
+        sanitizeChaptersDone(body.chaptersDone, existing.startDate),
         todayArIso
       );
-      const nextNotes = sanitizeNotesList(body.notesList);
+      const nextNotes = stripFutureNotes(
+        sanitizeNotesList(body.notesList, existing.startDate),
+        todayArIso
+      );
 
-      const prevDoneCount = Object.keys(prevCycle.chaptersDone).length;
+      const prevDoneCount = Object.keys(existing.chaptersDone).length;
       const nextDoneCount = Object.keys(nextChapters).length;
-      const prevNotesCount = Object.values(prevCycle.notesList).reduce(
+      const prevNotesCount = Object.values(existing.notesList).reduce(
         (acc, arr) => acc + arr.length,
         0
       );
@@ -219,34 +222,11 @@ export async function POST(req: NextRequest) {
         nextDoneCount > prevDoneCount ||
         nextNotesCount > prevNotesCount;
 
-      const completedDaysCount = countCompletedDays(
-        nextChapters,
-        prevCycle.startDate
-      ).length;
-      const updatedCycles = existing.cycles.map((c) =>
-        c.cycle === prevCycle.cycle
-          ? {
-              ...c,
-              chaptersDone: nextChapters,
-              notesList: nextNotes,
-              completedAt:
-                completedDaysCount >= 365
-                  ? c.completedAt || nowIso
-                  : null,
-            }
-          : c
-      );
-
-      const activeCycle =
-        updatedCycles.find((c) => c.cycle === existing.currentCycle) ||
-        updatedCycles[updatedCycles.length - 1];
-
       const updated: DevocionalUserRecord = {
         ...existing,
-        cycles: updatedCycles,
-        startDate: activeCycle.startDate,
-        chaptersDone: activeCycle.chaptersDone,
-        notesList: activeCycle.notesList,
+        currentCycle: getCurrentCycleNumber(existing.startDate, todayArIso),
+        chaptersDone: nextChapters,
+        notesList: nextNotes,
         lastReadingAt: hasNewActivity ? nowIso : existing.lastReadingAt,
         lastReadingDate: hasNewActivity ? todayArIso : existing.lastReadingDate,
         updatedAt: nowIso,
@@ -254,55 +234,6 @@ export async function POST(req: NextRequest) {
       db.users[dni] = updated;
 
       await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "sync_devocional");
-      return NextResponse.json(
-        { ok: true, user: updated },
-        { headers: NO_STORE_HEADERS }
-      );
-    }
-
-    if (action === "start_next_cycle") {
-      const existing = db.users[dni];
-      if (!existing) {
-        return NextResponse.json(
-          { ok: false, message: "DNI no registrado." },
-          { status: 404, headers: NO_STORE_HEADERS }
-        );
-      }
-
-      const maxCycle = existing.cycles.reduce(
-        (max, c) => Math.max(max, c.cycle),
-        existing.currentCycle
-      );
-      const nextCycleNum = maxCycle + 1;
-      const lastCycle = existing.cycles[existing.cycles.length - 1];
-      const dayAfterLast = formatIsoDate(getDateForCycleDay(lastCycle.startDate, 365));
-      const requestedStart = isValidIsoDate(body.startDate)
-        ? body.startDate.trim()
-        : todayArIso > dayAfterLast
-          ? todayArIso
-          : dayAfterLast;
-
-      const newCycle: DevocionalCycleRecord = {
-        cycle: nextCycleNum,
-        startDate: requestedStart,
-        chaptersDone: {},
-        notesList: {},
-        completedAt: null,
-        createdAt: nowIso,
-      };
-
-      const updated: DevocionalUserRecord = {
-        ...existing,
-        currentCycle: nextCycleNum,
-        startDate: requestedStart,
-        cycles: [...existing.cycles, newCycle],
-        chaptersDone: {},
-        notesList: {},
-        updatedAt: nowIso,
-      };
-      db.users[dni] = updated;
-
-      await savePlanDevocionalDb(tenant, db, `dni:${dni}`, "start_next_cycle_devocional");
       return NextResponse.json(
         { ok: true, user: updated },
         { headers: NO_STORE_HEADERS }

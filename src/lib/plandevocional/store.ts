@@ -4,14 +4,14 @@ import {
   DEFAULT_PLAN_SETTINGS,
   diffDaysIso,
   formatIsoDate,
+  getCompletedIsoDates,
+  getCurrentCycleNumber,
+  getCycleDateRange,
   getDateForCycleDay,
-  getTodayDayIndexForCycle,
+  getReadingIndexForIsoDate,
   getTodayIsoArgentina,
-  isCycleDayFuture,
-  isDayCompleted,
   isValidIsoDate,
   normalizeWhatsappDigits,
-  type DevocionalCycleRecord,
   type DevocionalUserRecord,
   type PlanDevocionalDb,
   type PlanDevocionalSettings,
@@ -32,34 +32,108 @@ export function cleanPersonPart(raw: unknown): string {
     .slice(0, 80);
 }
 
-export function sanitizeChaptersDone(raw: unknown): Record<string, boolean> {
+/**
+ * Sanitiza el mapa perpetuo de capítulos leídos ("YYYY-MM-DD_<cIdx>" -> true).
+ * Migra automáticamente claves heredadas ("<dayIdx>_<cIdx>") si existieran.
+ */
+export function sanitizeChaptersDone(
+  raw: unknown,
+  legacyStartDateIso?: string
+): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   if (!raw || typeof raw !== "object") return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (v === true && /^\d{1,3}_\d{1,2}$/.test(k)) {
-      const [dStr] = k.split("_");
-      const dNum = Number(dStr);
-      if (Number.isInteger(dNum) && dNum >= 0 && dNum < 365) {
+    if (v !== true) continue;
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})_(\d{1,2})$/.exec(k);
+    if (isoMatch) {
+      const dateIso = isoMatch[1];
+      if (getReadingIndexForIsoDate(dateIso) !== null) {
         out[k] = true;
+      }
+      continue;
+    }
+    if (legacyStartDateIso) {
+      const legacyMatch = /^(\d{1,3})_(\d{1,2})$/.exec(k);
+      if (legacyMatch) {
+        const dNum = Number(legacyMatch[1]);
+        const cNum = legacyMatch[2];
+        if (Number.isInteger(dNum) && dNum >= 0 && dNum < 365) {
+          const dateIso = formatIsoDate(
+            getDateForCycleDay(legacyStartDateIso, dNum)
+          );
+          if (getReadingIndexForIsoDate(dateIso) !== null) {
+            out[`${dateIso}_${cNum}`] = true;
+          }
+        }
       }
     }
   }
   return out;
 }
 
-export function sanitizeNotesList(raw: unknown): Record<string, string[]> {
+/**
+ * Sanitiza el mapa perpetuo de reflexiones ("YYYY-MM-DD" -> string[]).
+ * Migra automáticamente claves heredadas ("<dayIdx>") si existieran.
+ */
+export function sanitizeNotesList(
+  raw: unknown,
+  legacyStartDateIso?: string
+): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   if (!raw || typeof raw !== "object") return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!/^\d{1,3}$/.test(k) || !Array.isArray(v)) continue;
-    const dNum = Number(k);
-    if (!Number.isInteger(dNum) || dNum < 0 || dNum >= 365) continue;
+    if (!Array.isArray(v)) continue;
     const cleaned = v
       .map((item) => String(item ?? "").trim().slice(0, 1200))
       .filter(Boolean)
       .slice(0, 30);
-    if (cleaned.length > 0) {
+    if (cleaned.length === 0) continue;
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
       out[k] = cleaned;
+      continue;
+    }
+    if (legacyStartDateIso && /^\d{1,3}$/.test(k)) {
+      const dNum = Number(k);
+      if (Number.isInteger(dNum) && dNum >= 0 && dNum < 365) {
+        const dateIso = formatIsoDate(
+          getDateForCycleDay(legacyStartDateIso, dNum)
+        );
+        out[dateIso] = [...(out[dateIso] || []), ...cleaned].slice(0, 30);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Impide marcar capítulos en días futuros (> hoy) o el 29 de febrero (sin lectura asignada).
+ */
+export function stripFutureChapters(
+  chaptersDone: Record<string, boolean>,
+  todayIso = getTodayIsoArgentina()
+): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(chaptersDone)) {
+    if (v !== true) continue;
+    const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
+    if (!match) continue;
+    const dateIso = match[1];
+    if (dateIso <= todayIso && getReadingIndexForIsoDate(dateIso) !== null) {
+      out[k] = true;
+    }
+  }
+  return out;
+}
+
+export function stripFutureNotes(
+  notesList: Record<string, string[]>,
+  todayIso = getTodayIsoArgentina()
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [dateIso, arr] of Object.entries(notesList)) {
+    if (dateIso <= todayIso && Array.isArray(arr) && arr.length > 0) {
+      out[dateIso] = arr;
     }
   }
   return out;
@@ -94,63 +168,47 @@ export function normalizeUserRecord(raw: unknown): DevocionalUserRecord | null {
       ? u.updatedAt.trim()
       : createdAt;
 
-  const fallbackStartDate = isValidIsoDate(u.startDate)
+  // Base startDate del lector (primer ciclo)
+  let baseStartDate = isValidIsoDate(u.startDate)
     ? u.startDate.trim()
     : isValidIsoDate(createdAt.slice(0, 10))
       ? createdAt.slice(0, 10)
       : todayIso;
 
-  const legacyChapters = sanitizeChaptersDone(u.chaptersDone);
-  const legacyNotes = sanitizeNotesList(u.notesList);
+  // Combinar capítulos y notas del nivel raíz + ciclos heredados
+  const mergedChapters: Record<string, boolean> = {};
+  const mergedNotes: Record<string, string[]> = {};
 
-  let cycles: DevocionalCycleRecord[] = [];
   if (Array.isArray(u.cycles) && u.cycles.length > 0) {
-    cycles = u.cycles
+    const sortedCycles = [...u.cycles]
       .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === "object"))
-      .map((c, idx) => {
-        const cNum = Number(c.cycle);
-        const startDate = isValidIsoDate(c.startDate)
-          ? c.startDate.trim()
-          : fallbackStartDate;
-        return {
-          cycle: Number.isInteger(cNum) && cNum > 0 ? cNum : idx + 1,
-          startDate,
-          chaptersDone: sanitizeChaptersDone(c.chaptersDone),
-          notesList: sanitizeNotesList(c.notesList),
-          completedAt:
-            typeof c.completedAt === "string" && c.completedAt.trim()
-              ? c.completedAt.trim()
-              : null,
-          createdAt:
-            typeof c.createdAt === "string" && c.createdAt.trim()
-              ? c.createdAt.trim()
-              : createdAt,
-        };
-      })
-      .sort((a, b) => a.cycle - b.cycle);
+      .sort((a, b) => (Number(a.cycle) || 1) - (Number(b.cycle) || 1));
+    const firstStart = sortedCycles[0]?.startDate;
+    if (isValidIsoDate(firstStart)) {
+      baseStartDate = firstStart.trim();
+    }
+    for (const c of sortedCycles) {
+      const cStart = isValidIsoDate(c.startDate) ? c.startDate.trim() : baseStartDate;
+      Object.assign(mergedChapters, sanitizeChaptersDone(c.chaptersDone, cStart));
+      const cNotes = sanitizeNotesList(c.notesList, cStart);
+      for (const [dIso, arr] of Object.entries(cNotes)) {
+        mergedNotes[dIso] = arr;
+      }
+    }
   }
 
-  if (cycles.length === 0) {
-    cycles = [
-      {
-        cycle: 1,
-        startDate: fallbackStartDate,
-        chaptersDone: legacyChapters,
-        notesList: legacyNotes,
-        completedAt: null,
-        createdAt,
-      },
-    ];
+  Object.assign(mergedChapters, sanitizeChaptersDone(u.chaptersDone, baseStartDate));
+  const rootNotes = sanitizeNotesList(u.notesList, baseStartDate);
+  for (const [dIso, arr] of Object.entries(rootNotes)) {
+    mergedNotes[dIso] = arr;
   }
 
-  const rawCur = Number(u.currentCycle);
-  const activeCycle =
-    cycles.find((c) => c.cycle === rawCur) || cycles[cycles.length - 1];
+  const currentCycle = getCurrentCycleNumber(baseStartDate, todayIso);
 
   const lastReadingAt =
     typeof u.lastReadingAt === "string" && u.lastReadingAt.trim()
       ? u.lastReadingAt.trim()
-      : Object.keys(activeCycle.chaptersDone).length > 0
+      : Object.keys(mergedChapters).length > 0
         ? updatedAt
         : null;
 
@@ -165,11 +223,11 @@ export function normalizeUserRecord(raw: unknown): DevocionalUserRecord | null {
     nombre: cleanPersonPart(u.nombre),
     apellido: cleanPersonPart(u.apellido),
     whatsapp: normalizeWhatsappDigits(u.whatsapp),
-    startDate: activeCycle.startDate,
-    currentCycle: activeCycle.cycle,
-    cycles,
-    chaptersDone: activeCycle.chaptersDone,
-    notesList: activeCycle.notesList,
+    startDate: baseStartDate,
+    currentCycle,
+    cycles: [],
+    chaptersDone: mergedChapters,
+    notesList: mergedNotes,
     lastReadingAt,
     lastReadingDate,
     createdAt,
@@ -196,7 +254,10 @@ export async function loadPlanDevocionalDb(): Promise<{
     payload?.users && typeof payload.users === "object" ? payload.users : {};
   const users: Record<string, DevocionalUserRecord> = {};
   for (const [k, v] of Object.entries(rawUsers)) {
-    const norm = normalizeUserRecord({ ...(v as object), dni: (v as DevocionalUserRecord)?.dni || k });
+    const norm = normalizeUserRecord({
+      ...(v as object),
+      dni: (v as DevocionalUserRecord)?.dni || k,
+    });
     if (norm) users[norm.dni] = norm;
   }
 
@@ -218,35 +279,6 @@ export async function savePlanDevocionalDb(
   await putTenantDoc(tenant, PLAN_DEVOCIONAL_DOC_KEY, db, actor, action);
 }
 
-export function stripFutureChapters(
-  chaptersDone: Record<string, boolean>,
-  startDateIso: string,
-  todayIso = getTodayIsoArgentina()
-): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
-  for (const [k, v] of Object.entries(chaptersDone)) {
-    if (v !== true) continue;
-    const [dStr] = k.split("_");
-    const dNum = Number(dStr);
-    if (!Number.isInteger(dNum) || dNum < 0 || dNum >= 365) continue;
-    if (!isCycleDayFuture(startDateIso, dNum, todayIso)) {
-      out[k] = true;
-    }
-  }
-  return out;
-}
-
-export function countCompletedDays(
-  chaptersDone: Record<string, boolean>,
-  startDateIso?: string
-): number[] {
-  const list: number[] = [];
-  for (let i = 0; i < 365; i++) {
-    if (isDayCompleted(i, chaptersDone, startDateIso)) list.push(i);
-  }
-  return list;
-}
-
 export interface AdminReaderMetrics {
   dni: string;
   nombre: string;
@@ -258,7 +290,7 @@ export interface AdminReaderMetrics {
   cyclesCount: number;
   completedCyclesCount: number;
   completedDaysCount: number;
-  completedDayIndices: number[];
+  totalCompletedDaysAllTime: number;
   progressPct: number;
   currentPlanDay: number;
   totalReflections: number;
@@ -283,19 +315,26 @@ export function computeAdminReaderMetrics(
   alertDaysThreshold: number,
   todayIso = getTodayIsoArgentina()
 ): AdminReaderMetrics {
-  const activeCycle =
-    user.cycles.find((c) => c.cycle === user.currentCycle) ||
-    user.cycles[user.cycles.length - 1];
-  const completedDayIndices = countCompletedDays(
-    activeCycle.chaptersDone,
-    activeCycle.startDate
+  const currentCycle = getCurrentCycleNumber(user.startDate, todayIso);
+  const { startIso: activeStart, endIso: activeEnd } = getCycleDateRange(
+    user.startDate,
+    currentCycle
   );
-  const completedDaysCount = completedDayIndices.length;
+
+  const activeDoneDates = getCompletedIsoDates(
+    user.chaptersDone,
+    activeStart,
+    activeEnd
+  );
+  const allDoneDates = getCompletedIsoDates(user.chaptersDone);
+
+  const completedDaysCount = activeDoneDates.length;
   const progressPct = Math.round((completedDaysCount / 365) * 100);
-  const currentPlanDay = getTodayDayIndexForCycle(activeCycle.startDate, todayIso) + 1;
+  const todayReadingIdx = getReadingIndexForIsoDate(todayIso);
+  const currentPlanDay = todayReadingIdx !== null ? todayReadingIdx + 1 : 59;
 
   let totalReflections = 0;
-  for (const arr of Object.values(activeCycle.notesList)) {
+  for (const arr of Object.values(user.notesList)) {
     totalReflections += Array.isArray(arr) ? arr.length : 0;
   }
 
@@ -303,25 +342,29 @@ export function computeAdminReaderMetrics(
     user.lastReadingDate ||
     (user.createdAt && isValidIsoDate(user.createdAt.slice(0, 10))
       ? user.createdAt.slice(0, 10)
-      : activeCycle.startDate);
+      : user.startDate);
 
   const daysInactive = Math.max(0, diffDaysIso(refDate, todayIso));
-  const isCompletedAll = completedDaysCount >= 365;
-  const isAlert = !isCompletedAll && daysInactive >= alertDaysThreshold;
+  const isAlert = daysInactive >= alertDaysThreshold;
 
-  const endDate = formatIsoDate(getDateForCycleDay(activeCycle.startDate, 364));
-
-  const cyclesSummary = user.cycles.map((c) => {
-    const doneCount = countCompletedDays(c.chaptersDone, c.startDate).length;
-    return {
-      cycle: c.cycle,
-      startDate: c.startDate,
-      endDate: formatIsoDate(getDateForCycleDay(c.startDate, 364)),
-      completedDaysCount: doneCount,
-      progressPct: Math.round((doneCount / 365) * 100),
-      completedAt: c.completedAt || (doneCount >= 365 ? user.updatedAt : null),
-    };
-  });
+  const cyclesSummary: AdminReaderMetrics["cycles"] = [];
+  for (let c = 1; c <= currentCycle; c++) {
+    const range = getCycleDateRange(user.startDate, c);
+    const doneInCycle = getCompletedIsoDates(
+      user.chaptersDone,
+      range.startIso,
+      range.endIso
+    );
+    cyclesSummary.push({
+      cycle: c,
+      startDate: range.startIso,
+      endDate: range.endIso,
+      completedDaysCount: doneInCycle.length,
+      progressPct: Math.round((doneInCycle.length / 365) * 100),
+      completedAt:
+        doneInCycle.length >= 365 ? doneInCycle[doneInCycle.length - 1] : null,
+    });
+  }
 
   const completedCyclesCount = cyclesSummary.filter(
     (c) => c.completedDaysCount >= 365
@@ -332,13 +375,13 @@ export function computeAdminReaderMetrics(
     nombre: user.nombre,
     apellido: user.apellido,
     whatsapp: user.whatsapp,
-    startDate: activeCycle.startDate,
-    endDate,
-    currentCycle: activeCycle.cycle,
-    cyclesCount: user.cycles.length,
+    startDate: activeStart,
+    endDate: activeEnd,
+    currentCycle,
+    cyclesCount: cyclesSummary.length,
     completedCyclesCount,
     completedDaysCount,
-    completedDayIndices,
+    totalCompletedDaysAllTime: allDoneDates.length,
     progressPct,
     currentPlanDay,
     totalReflections,

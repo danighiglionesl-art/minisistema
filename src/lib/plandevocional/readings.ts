@@ -74,7 +74,6 @@ export const READINGS_PLAN: string[] = [
   "Apocalipsis 10, 11, 12", "Apocalipsis 13, 14, 15", "Apocalipsis 16, 17, 18", "Apocalipsis 19, 20, 21", "Apocalipsis 22",
 ];
 
-// Alias de compatibilidad
 export const READINGS_2027 = READINGS_PLAN;
 
 export const DAILY_VERSES: Array<{ text: string; ref: string }> = [
@@ -124,46 +123,8 @@ export function parseChapters(readingStr: string): string[] {
 export const PARSED_DAYS_PLAN: string[][] = READINGS_PLAN.map((r) => parseChapters(r));
 export const PARSED_DAYS_2027 = PARSED_DAYS_PLAN;
 
-export function getReadingIndexForDate(dateObj: Date): number {
-  const month = dateObj.getMonth();
-  const day = dateObj.getDate();
-  const safeDay = month === 1 && day === 29 ? 28 : day;
-  const jan1 = Date.UTC(2027, 0, 1);
-  const target = Date.UTC(2027, month, safeDay);
-  const idx = Math.round((target - jan1) / 86400000);
-  return Math.max(0, Math.min(364, idx));
-}
-
-export function getReadingIndexForCycleDay(
-  startDateIso: string,
-  dayIdx: number
-): number {
-  return getReadingIndexForDate(getDateForCycleDay(startDateIso, dayIdx));
-}
-
-export function isCycleDayFuture(
-  startDateIso: string,
-  dayIdx: number,
-  todayIso?: string
-): boolean {
-  const dayIso = formatIsoDate(getDateForCycleDay(startDateIso, dayIdx));
-  return dayIso > (todayIso || getTodayIsoArgentina());
-}
-
-export function isDayCompleted(
-  dIdx: number,
-  chaptersDone: Record<string, boolean>,
-  startDateIso?: string
-): boolean {
-  const readingIdx = startDateIso
-    ? getReadingIndexForCycleDay(startDateIso, dIdx)
-    : dIdx;
-  const chaps = PARSED_DAYS_PLAN[readingIdx];
-  if (!chaps || chaps.length === 0) return false;
-  for (let c = 0; c < chaps.length; c++) {
-    if (!chaptersDone[`${dIdx}_${c}`]) return false;
-  }
-  return true;
+export function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
 export function getTodayIsoArgentina(): string {
@@ -202,6 +163,11 @@ export function parseIsoDateParts(iso: string): { year: number; month: number; d
   };
 }
 
+export function isoToDateObj(iso: string): Date {
+  const { year, month, day } = parseIsoDateParts(iso);
+  return new Date(year, month, day);
+}
+
 export function formatIsoDate(dateObj: Date): string {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -209,14 +175,14 @@ export function formatIsoDate(dateObj: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function shiftIsoDate(iso: string, deltaDays: number): string {
+  const { year, month, day } = parseIsoDateParts(iso);
+  return formatIsoDate(new Date(year, month, day + deltaDays));
+}
+
 export function formatIsoToDisplayEs(iso: string): string {
   const { year, month, day } = parseIsoDateParts(iso);
   return `${String(day).padStart(2, "0")}/${String(month + 1).padStart(2, "0")}/${year}`;
-}
-
-export function getDateForCycleDay(startDateIso: string, dayIdx: number): Date {
-  const { year, month, day } = parseIsoDateParts(startDateIso);
-  return new Date(year, month, day + dayIdx);
 }
 
 export function diffDaysIso(fromIso: string, toIso: string): number {
@@ -227,38 +193,133 @@ export function diffDaysIso(fromIso: string, toIso: string): number {
   return Math.round((utcB - utcA) / 86400000);
 }
 
-export function getTodayDayIndexForCycle(startDateIso: string, todayIso?: string): number {
-  const diff = diffDaysIso(startDateIso, todayIso || getTodayIsoArgentina());
-  return Math.max(0, Math.min(364, diff));
+/**
+ * Devuelve el índice de lectura (0..364) para una fecha del calendario.
+ * - Todos los 1 de enero = 0 ("Génesis 1, 2 y 3")
+ * - Todos los 26 de diciembre = 359 ("Apocalipsis 7, 8, 9")
+ * - Todos los 31 de diciembre = 364 ("Apocalipsis 22")
+ * - En años bisiestos, el 29 de febrero devuelve `null` (sin lectura sugerida).
+ */
+export function getReadingIndexForDate(dateObj: Date): number | null {
+  const month = dateObj.getMonth();
+  const day = dateObj.getDate();
+  if (month === 1 && day === 29) return null;
+  const jan1 = Date.UTC(2027, 0, 1);
+  const target = Date.UTC(2027, month, day);
+  const idx = Math.round((target - jan1) / 86400000);
+  return Math.max(0, Math.min(364, idx));
 }
 
-export function getPlanCalendarMonths(
-  startDateIso: string
-): Array<{ year: number; month: number }> {
-  const start = getDateForCycleDay(startDateIso, 0);
-  const end = getDateForCycleDay(startDateIso, 364);
-  const months: Array<{ year: number; month: number }> = [];
-  let y = start.getFullYear();
-  let m = start.getMonth();
-  const endY = end.getFullYear();
-  const endM = end.getMonth();
-  while (y < endY || (y === endY && m <= endM)) {
-    months.push({ year: y, month: m });
-    m += 1;
-    if (m > 11) {
-      m = 0;
-      y += 1;
-    }
-    if (months.length > 14) break;
+export function getReadingIndexForIsoDate(iso: string): number | null {
+  return getReadingIndexForDate(isoToDateObj(iso));
+}
+
+export function getChaptersForIsoDate(iso: string): string[] {
+  const idx = getReadingIndexForIsoDate(iso);
+  if (idx === null) return [];
+  return PARSED_DAYS_PLAN[idx] || [];
+}
+
+export function getReadingLabelForIsoDate(iso: string): string {
+  const idx = getReadingIndexForIsoDate(iso);
+  if (idx === null) return "";
+  return READINGS_PLAN[idx] || "";
+}
+
+export function isIsoDateCompleted(
+  iso: string,
+  chaptersDone: Record<string, boolean>
+): boolean {
+  const chaps = getChaptersForIsoDate(iso);
+  if (chaps.length === 0) return false;
+  for (let c = 0; c < chaps.length; c++) {
+    if (!chaptersDone[`${iso}_${c}`]) return false;
   }
-  return months;
+  return true;
+}
+
+export function getCompletedIsoDates(
+  chaptersDone: Record<string, boolean>,
+  rangeStartIso?: string,
+  rangeEndIso?: string
+): string[] {
+  const candidateDates = new Set<string>();
+  for (const [k, v] of Object.entries(chaptersDone)) {
+    if (v !== true) continue;
+    const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
+    if (!match) continue;
+    const dIso = match[1];
+    if (rangeStartIso && dIso < rangeStartIso) continue;
+    if (rangeEndIso && dIso > rangeEndIso) continue;
+    candidateDates.add(dIso);
+  }
+  const done: string[] = [];
+  for (const dIso of candidateDates) {
+    if (isIsoDateCompleted(dIso, chaptersDone)) {
+      done.push(dIso);
+    }
+  }
+  return done.sort();
+}
+
+/**
+ * Rango continuo de 1 año calendario para un ciclo dado (Año 1, Año 2, Año 3...).
+ * Como el 29 de febrero no tiene lectura asignada, cada ciclo contiene exactamente 365 días de lectura.
+ */
+export function getCycleDateRange(
+  baseStartDateIso: string,
+  cycleNum: number
+): { startIso: string; endIso: string } {
+  const safeCycle = Math.max(1, Math.floor(cycleNum));
+  const { year: sy, month: sm, day: sd } = parseIsoDateParts(baseStartDateIso);
+
+  const startY = sy + (safeCycle - 1);
+  const startDateObj =
+    sm === 1 && sd === 29 && !isLeapYear(startY)
+      ? new Date(startY, 2, 1)
+      : new Date(startY, sm, sd);
+
+  const nextStartY = sy + safeCycle;
+  const nextStartObj =
+    sm === 1 && sd === 29 && !isLeapYear(nextStartY)
+      ? new Date(nextStartY, 2, 1)
+      : new Date(nextStartY, sm, sd);
+
+  const endDateObj = new Date(
+    nextStartObj.getFullYear(),
+    nextStartObj.getMonth(),
+    nextStartObj.getDate() - 1
+  );
+
+  return {
+    startIso: formatIsoDate(startDateObj),
+    endIso: formatIsoDate(endDateObj),
+  };
+}
+
+export function getCurrentCycleNumber(
+  baseStartDateIso: string,
+  todayIso = getTodayIsoArgentina()
+): number {
+  if (todayIso <= baseStartDateIso) return 1;
+  let cycle = 1;
+  while (cycle < 100) {
+    const { endIso } = getCycleDateRange(baseStartDateIso, cycle);
+    if (todayIso <= endIso) return cycle;
+    cycle += 1;
+  }
+  return cycle;
+}
+
+export function getDateForCycleDay(startDateIso: string, dayIdx: number): Date {
+  const { year, month, day } = parseIsoDateParts(startDateIso);
+  return new Date(year, month, day + dayIdx);
 }
 
 export function normalizeWhatsappDigits(raw: unknown): string {
-  const digits = String(raw ?? "")
+  return String(raw ?? "")
     .replace(/\D/g, "")
     .slice(0, 15);
-  return digits;
 }
 
 export function buildWhatsappWaMeDigits(raw: string): string {
@@ -291,7 +352,9 @@ export interface DevocionalUserRecord {
   startDate: string;
   currentCycle: number;
   cycles: DevocionalCycleRecord[];
+  /** Mapa perpetuo por fecha ISO: "YYYY-MM-DD_<chapIdx>" -> true */
   chaptersDone: Record<string, boolean>;
+  /** Mapa perpetuo de reflexiones por fecha ISO: "YYYY-MM-DD" -> string[] */
   notesList: Record<string, string[]>;
   lastReadingAt: string | null;
   lastReadingDate: string | null;

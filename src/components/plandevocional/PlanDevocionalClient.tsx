@@ -22,7 +22,6 @@ import {
   Phone,
   Plus,
   Quote,
-  RefreshCw,
   Share2,
   Smartphone,
   UserRound,
@@ -34,19 +33,21 @@ import {
   PARSED_DAYS_PLAN,
   READINGS_PLAN,
   WEEKDAYS_ES,
-  diffDaysIso,
   formatIsoDate,
   formatIsoToDisplayEs,
-  getDateForCycleDay,
-  getPlanCalendarMonths,
-  getReadingIndexForCycleDay,
+  getChaptersForIsoDate,
+  getCompletedIsoDates,
+  getCurrentCycleNumber,
+  getCycleDateRange,
   getReadingIndexForDate,
-  getTodayDayIndexForCycle,
+  getReadingIndexForIsoDate,
+  getReadingLabelForIsoDate,
   getTodayIsoArgentina,
-  isCycleDayFuture,
-  isDayCompleted,
+  isIsoDateCompleted,
+  isoToDateObj,
   normalizeWhatsappDigits,
-  type DevocionalCycleRecord,
+  parseIsoDateParts,
+  shiftIsoDate,
   type DevocionalUserRecord,
 } from "@/lib/plandevocional/readings";
 import "./plan-devocional.css";
@@ -70,9 +71,9 @@ function formatDniDisplay(dni: string): string {
 
 export function PlanDevocionalClient() {
   const todayIso = useMemo(() => getTodayIsoArgentina(), []);
+  const todayParts = useMemo(() => parseIsoDateParts(todayIso), [todayIso]);
 
   const [user, setUser] = useState<DevocionalUserRecord | null>(null);
-  const [viewingCycleNum, setViewingCycleNum] = useState<number>(1);
   const [initializing, setInitializing] = useState(true);
 
   const [authStep, setAuthStep] = useState<AuthStep>("dni");
@@ -87,13 +88,11 @@ export function PlanDevocionalClient() {
   const [authError, setAuthError] = useState("");
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("inicio");
-  const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
-  const [calMonthIdx, setCalMonthIdx] = useState<number>(0);
+  const [activeDateIso, setActiveDateIso] = useState<string>(todayIso);
+  const [calYear, setCalYear] = useState<number>(todayParts.year);
+  const [calMonth, setCalMonth] = useState<number>(todayParts.month);
   const [calMode, setCalMode] = useState<CalMode>("grid");
   const [reflectionInput, setReflectionInput] = useState("");
-
-  const [confirmNextCycle, setConfirmNextCycle] = useState(false);
-  const [startingNextCycle, setStartingNextCycle] = useState(false);
 
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -104,7 +103,6 @@ export function PlanDevocionalClient() {
   const syncInFlightRef = useRef(false);
   const pendingPayloadRef = useRef<{
     dni: string;
-    cycle: number;
     chaptersDone: Record<string, boolean>;
     notesList: Record<string, string[]>;
     didReadNow: boolean;
@@ -127,7 +125,6 @@ export function PlanDevocionalClient() {
         body: JSON.stringify({
           action: "sync_progress",
           dni: payload.dni,
-          cycle: payload.cycle,
           chaptersDone: payload.chaptersDone,
           notesList: payload.notesList,
           didReadNow: payload.didReadNow,
@@ -156,14 +153,12 @@ export function PlanDevocionalClient() {
   const queueSync = useCallback(
     (
       dni: string,
-      cycle: number,
       chaptersDone: Record<string, boolean>,
       notesList: Record<string, string[]>,
       didReadNow: boolean
     ) => {
       pendingPayloadRef.current = {
         dni,
-        cycle,
         chaptersDone,
         notesList,
         didReadNow,
@@ -227,23 +222,12 @@ export function PlanDevocionalClient() {
 
   const applyLoggedInUser = useCallback(
     (u: DevocionalUserRecord) => {
-      const curCycle =
-        u.cycles.find((c) => c.cycle === u.currentCycle) ||
-        u.cycles[u.cycles.length - 1];
-      const dayIdx = getTodayDayIndexForCycle(curCycle.startDate, todayIso);
-      const months = getPlanCalendarMonths(curCycle.startDate);
-      const todayDate = getDateForCycleDay(curCycle.startDate, dayIdx);
-      const foundMonthIdx = months.findIndex(
-        (m) =>
-          m.year === todayDate.getFullYear() && m.month === todayDate.getMonth()
-      );
       setUser(u);
-      setViewingCycleNum(curCycle.cycle);
-      setActiveDayIndex(dayIdx);
-      setCalMonthIdx(foundMonthIdx >= 0 ? foundMonthIdx : 0);
-      setConfirmNextCycle(false);
+      setActiveDateIso(todayIso);
+      setCalYear(todayParts.year);
+      setCalMonth(todayParts.month);
     },
-    [todayIso]
+    [todayIso, todayParts.month, todayParts.year]
   );
 
   // Auto-load saved DNI on mount
@@ -287,62 +271,37 @@ export function PlanDevocionalClient() {
     };
   }, [applyLoggedInUser]);
 
-  const viewingCycle: DevocionalCycleRecord | null = useMemo(() => {
-    if (!user) return null;
-    return (
-      user.cycles.find((c) => c.cycle === viewingCycleNum) ||
-      user.cycles.find((c) => c.cycle === user.currentCycle) ||
-      user.cycles[user.cycles.length - 1] ||
-      null
-    );
-  }, [user, viewingCycleNum]);
+  const chaptersDone = useMemo(() => user?.chaptersDone ?? {}, [user]);
+  const notesList = useMemo(() => user?.notesList ?? {}, [user]);
+  const userStartDate = user?.startDate || todayIso;
+  const currentCycle = useMemo(
+    () => getCurrentCycleNumber(userStartDate, todayIso),
+    [userStartDate, todayIso]
+  );
+  const currentCycleRange = useMemo(
+    () => getCycleDateRange(userStartDate, currentCycle),
+    [userStartDate, currentCycle]
+  );
 
-  const chaptersDone = useMemo(
-    () => viewingCycle?.chaptersDone ?? {},
-    [viewingCycle]
+  const completedDatesInCycle = useMemo(
+    () =>
+      getCompletedIsoDates(
+        chaptersDone,
+        currentCycleRange.startIso,
+        currentCycleRange.endIso
+      ),
+    [chaptersDone, currentCycleRange.startIso, currentCycleRange.endIso]
   );
-  const notesList = useMemo(
-    () => viewingCycle?.notesList ?? {},
-    [viewingCycle]
-  );
-  const cycleStartDate = viewingCycle?.startDate || todayIso;
-  const cycleEndDate = useMemo(
-    () => formatIsoDate(getDateForCycleDay(cycleStartDate, 364)),
-    [cycleStartDate]
-  );
-  const todayDayIndex = useMemo(
-    () => getTodayDayIndexForCycle(cycleStartDate, todayIso),
-    [cycleStartDate, todayIso]
-  );
-  const calendarMonths = useMemo(
-    () => getPlanCalendarMonths(cycleStartDate),
-    [cycleStartDate]
-  );
-  const safeCalMonthIdx = Math.max(
-    0,
-    Math.min(calendarMonths.length - 1, calMonthIdx)
-  );
-  const activeCalMonth = calendarMonths[safeCalMonthIdx] || {
-    year: new Date().getFullYear(),
-    month: new Date().getMonth(),
-  };
 
-  const completedDays = useMemo(() => {
-    const list: number[] = [];
-    for (let i = 0; i < 365; i++) {
-      if (isDayCompleted(i, chaptersDone, cycleStartDate)) {
-        list.push(i);
-      }
-    }
-    return list;
-  }, [chaptersDone, cycleStartDate]);
+  const allCompletedDatesDesc = useMemo(
+    () => getCompletedIsoDates(chaptersDone).reverse(),
+    [chaptersDone]
+  );
 
-  const completedPct = Math.round((completedDays.length / 365) * 100);
-  const canOfferNextCycle = Boolean(
-    user &&
-      viewingCycle &&
-      viewingCycle.cycle === user.currentCycle &&
-      (completedDays.length >= 365 || todayIso > cycleEndDate)
+  const completedPct = Math.round((completedDatesInCycle.length / 365) * 100);
+  const todayReadingIdx = useMemo(
+    () => getReadingIndexForIsoDate(todayIso),
+    [todayIso]
   );
 
   async function handleLookupDni(e: React.FormEvent) {
@@ -491,33 +450,6 @@ export function PlanDevocionalClient() {
     }
   }
 
-  async function handleStartNextCycle() {
-    if (!user) return;
-    setStartingNextCycle(true);
-    setSyncError("");
-    try {
-      const res = await fetch("/api/plandevocional", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "start_next_cycle",
-          dni: user.dni,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok || !data.user) {
-        setSyncError(data?.message || "No se pudo iniciar el siguiente año.");
-        return;
-      }
-      applyLoggedInUser(data.user as DevocionalUserRecord);
-      setConfirmNextCycle(false);
-    } catch {
-      setSyncError("Error de conexión al iniciar el siguiente año.");
-    } finally {
-      setStartingNextCycle(false);
-    }
-  }
-
   function handleChangeDni() {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(STORAGE_DNI_KEY);
@@ -534,63 +466,51 @@ export function PlanDevocionalClient() {
     setActiveTab("inicio");
   }
 
-  function handleSwitchViewingCycle(nextCycleNum: number) {
-    if (!user) return;
-    const found = user.cycles.find((c) => c.cycle === nextCycleNum);
-    if (!found) return;
-    setViewingCycleNum(found.cycle);
-    const dayIdx = getTodayDayIndexForCycle(found.startDate, todayIso);
-    const months = getPlanCalendarMonths(found.startDate);
-    const dObj = getDateForCycleDay(found.startDate, dayIdx);
-    const mIdx = months.findIndex(
-      (m) => m.year === dObj.getFullYear() && m.month === dObj.getMonth()
-    );
-    setActiveDayIndex(dayIdx);
-    setCalMonthIdx(mIdx >= 0 ? mIdx : 0);
-    setConfirmNextCycle(false);
-  }
-
   function openTodayView() {
-    setActiveDayIndex(todayDayIndex);
+    setActiveDateIso(todayIso);
     setActiveTab("hoy");
   }
 
-  function openSpecificDay(dIdx: number) {
-    setActiveDayIndex(dIdx);
+  function openSpecificDate(dateIso: string) {
+    setActiveDateIso(dateIso);
     setActiveTab("hoy");
   }
 
-  function changeActiveDay(delta: number) {
-    setActiveDayIndex((prev) => Math.max(0, Math.min(364, prev + delta)));
+  function changeActiveDate(deltaDays: number) {
+    setActiveDateIso((prev) => shiftIsoDate(prev, deltaDays));
   }
 
-  function updateViewingCycleState(
+  function changeCalMonth(deltaMonths: number) {
+    const next = new Date(calYear, calMonth + deltaMonths, 1);
+    setCalYear(next.getFullYear());
+    setCalMonth(next.getMonth());
+  }
+
+  function jumpCalToToday() {
+    setCalYear(todayParts.year);
+    setCalMonth(todayParts.month);
+  }
+
+  function updateUserProgress(
     nextChapters: Record<string, boolean>,
     nextNotes: Record<string, string[]>,
     didReadNow: boolean
   ) {
-    if (!user || !viewingCycle) return;
-    const targetNum = viewingCycle.cycle;
-    const nextCycles = user.cycles.map((c) =>
-      c.cycle === targetNum
-        ? { ...c, chaptersDone: nextChapters, notesList: nextNotes }
-        : c
-    );
+    if (!user) return;
     const nextUser: DevocionalUserRecord = {
       ...user,
-      cycles: nextCycles,
-      chaptersDone:
-        targetNum === user.currentCycle ? nextChapters : user.chaptersDone,
-      notesList: targetNum === user.currentCycle ? nextNotes : user.notesList,
+      chaptersDone: nextChapters,
+      notesList: nextNotes,
     };
     setUser(nextUser);
-    queueSync(user.dni, targetNum, nextChapters, nextNotes, didReadNow);
+    queueSync(user.dni, nextChapters, nextNotes, didReadNow);
   }
 
-  function toggleChapter(dayIdx: number, chapIdx: number) {
-    if (!user || !viewingCycle) return;
-    if (isCycleDayFuture(cycleStartDate, dayIdx, todayIso)) return;
-    const key = `${dayIdx}_${chapIdx}`;
+  function toggleChapter(dateIso: string, chapIdx: number) {
+    if (!user) return;
+    if (dateIso > todayIso) return;
+    if (getReadingIndexForIsoDate(dateIso) === null) return;
+    const key = `${dateIso}_${chapIdx}`;
     const nextChaptersDone: Record<string, boolean> = { ...chaptersDone };
     let markedRead = false;
     if (nextChaptersDone[key]) {
@@ -599,123 +519,124 @@ export function PlanDevocionalClient() {
       nextChaptersDone[key] = true;
       markedRead = true;
     }
-    updateViewingCycleState(nextChaptersDone, notesList, markedRead);
+    updateUserProgress(nextChaptersDone, notesList, markedRead);
   }
 
   function handleAddReflection() {
-    if (!user || !viewingCycle) return;
-    if (isCycleDayFuture(cycleStartDate, activeDayIndex, todayIso)) return;
+    if (!user) return;
+    if (activeDateIso > todayIso) return;
     const txt = reflectionInput.trim();
     if (!txt) return;
-    const dayKey = String(activeDayIndex);
-    const currentNotes = notesList[dayKey] || [];
+    const currentNotes = notesList[activeDateIso] || [];
     const nextNotesList: Record<string, string[]> = {
       ...notesList,
-      [dayKey]: [...currentNotes, txt],
+      [activeDateIso]: [...currentNotes, txt],
     };
     setReflectionInput("");
-    updateViewingCycleState(chaptersDone, nextNotesList, true);
+    updateUserProgress(chaptersDone, nextNotesList, true);
   }
 
   function handleDeleteReflection(nIdx: number) {
-    if (!user || !viewingCycle) return;
-    const dayKey = String(activeDayIndex);
-    const currentNotes = [...(notesList[dayKey] || [])];
+    if (!user) return;
+    const currentNotes = [...(notesList[activeDateIso] || [])];
     currentNotes.splice(nIdx, 1);
     const nextNotesList: Record<string, string[]> = { ...notesList };
     if (currentNotes.length > 0) {
-      nextNotesList[dayKey] = currentNotes;
+      nextNotesList[activeDateIso] = currentNotes;
     } else {
-      delete nextNotesList[dayKey];
+      delete nextNotesList[activeDateIso];
     }
-    updateViewingCycleState(chaptersDone, nextNotesList, false);
+    updateUserProgress(chaptersDone, nextNotesList, false);
   }
 
   function handleShareWhatsApp() {
     const inputTxt = reflectionInput.trim();
-    const savedNotes = notesList[String(activeDayIndex)] || [];
-    const readingIdx = getReadingIndexForCycleDay(
-      cycleStartDate,
-      activeDayIndex
-    );
-    const reading = READINGS_PLAN[readingIdx];
+    const savedNotes = notesList[activeDateIso] || [];
+    const readingIdx = getReadingIndexForIsoDate(activeDateIso);
+    const reading =
+      readingIdx !== null ? READINGS_PLAN[readingIdx] : "Día de repaso";
+    const dayLabel =
+      readingIdx !== null
+        ? `Día ${readingIdx + 1}`
+        : formatIsoToDisplayEs(activeDateIso);
     const finalNote =
       inputTxt ||
       (savedNotes.length > 0 ? savedNotes[savedNotes.length - 1] : "");
-    const cycleLabel =
-      viewingCycle && viewingCycle.cycle > 1
-        ? ` · Año ${viewingCycle.cycle}`
-        : "";
 
     const msg = finalNote
-      ? `*Plan Devocional${cycleLabel} • Día ${activeDayIndex + 1}* (${reading})\n\n*Mi reflexión:* ${finalNote}`
-      : `*Plan Devocional${cycleLabel} • Día ${activeDayIndex + 1}* (${reading})\n\n¡Lectura de hoy completada!`;
+      ? `*Plan Devocional • ${dayLabel}* (${reading})\n\n*Mi reflexión:* ${finalNote}`
+      : `*Plan Devocional • ${dayLabel}* (${reading})\n\n¡Lectura de hoy completada!`;
     const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
   // Active Day Computed Data
-  const activeDate = getDateForCycleDay(cycleStartDate, activeDayIndex);
-  const activeReadingIdx = getReadingIndexForCycleDay(
-    cycleStartDate,
-    activeDayIndex
+  const activeDateObj = useMemo(
+    () => isoToDateObj(activeDateIso),
+    [activeDateIso]
   );
-  const isActiveDayFuture = isCycleDayFuture(
-    cycleStartDate,
-    activeDayIndex,
-    todayIso
+  const activeReadingIdx = useMemo(
+    () => getReadingIndexForIsoDate(activeDateIso),
+    [activeDateIso]
   );
-  const activeChapters = PARSED_DAYS_PLAN[activeReadingIdx] || [];
+  const isActiveDayLeapRest = activeReadingIdx === null;
+  const isActiveDayFuture = activeDateIso > todayIso;
+  const activeChapters = useMemo(
+    () => (activeReadingIdx !== null ? PARSED_DAYS_PLAN[activeReadingIdx] || [] : []),
+    [activeReadingIdx]
+  );
   const activeFirstBook = activeChapters[0]
     ? activeChapters[0].replace(/\s+\d+$/, "")
-    : "";
-  const activeVerse = DAILY_VERSES[activeReadingIdx % DAILY_VERSES.length];
+    : isActiveDayLeapRest
+      ? "Año bisiesto"
+      : "";
+  const activeVerse =
+    DAILY_VERSES[(activeReadingIdx ?? 58) % DAILY_VERSES.length];
   const activeDoneCount = activeChapters.reduce(
-    (acc, _, idx) => acc + (chaptersDone[`${activeDayIndex}_${idx}`] ? 1 : 0),
+    (acc, _, idx) => acc + (chaptersDone[`${activeDateIso}_${idx}`] ? 1 : 0),
     0
   );
   const activeChapPct =
     activeChapters.length > 0
       ? Math.round((activeDoneCount / activeChapters.length) * 100)
       : 0;
-  const activeDayNotes = notesList[String(activeDayIndex)] || [];
+  const activeDayNotes = notesList[activeDateIso] || [];
 
-  // Calendar Computed Data for activeCalMonth
+  // Perpetual Calendar Computed Data for (calYear, calMonth)
   const calData = useMemo(() => {
-    const firstDay = new Date(activeCalMonth.year, activeCalMonth.month, 1);
+    const firstDay = new Date(calYear, calMonth, 1);
     const startWeekday = firstDay.getDay();
-    const daysInMonth = new Date(
-      activeCalMonth.year,
-      activeCalMonth.month + 1,
-      0
-    ).getDate();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
     const days: Array<{
       dayNum: number;
+      dateIso: string;
       dateObj: Date;
-      dayIdx: number | null;
-      readingIdx: number;
+      readingIdx: number | null;
+      readingLabel: string;
       isFuture: boolean;
       isToday: boolean;
+      isLeapRest: boolean;
     }> = [];
     for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
-      const dateObj = new Date(
-        activeCalMonth.year,
-        activeCalMonth.month,
-        dayNum
-      );
-      const iso = formatIsoDate(dateObj);
-      const diff = diffDaysIso(cycleStartDate, iso);
+      const dateObj = new Date(calYear, calMonth, dayNum);
+      const dateIso = formatIsoDate(dateObj);
+      const readingIdx = getReadingIndexForDate(dateObj);
       days.push({
         dayNum,
+        dateIso,
         dateObj,
-        dayIdx: diff >= 0 && diff < 365 ? diff : null,
-        readingIdx: getReadingIndexForDate(dateObj),
-        isFuture: iso > todayIso,
-        isToday: iso === todayIso,
+        readingIdx,
+        readingLabel: readingIdx !== null ? READINGS_PLAN[readingIdx] : "",
+        isFuture: dateIso > todayIso,
+        isToday: dateIso === todayIso,
+        isLeapRest: readingIdx === null,
       });
     }
     return { startWeekday, days };
-  }, [activeCalMonth.year, activeCalMonth.month, cycleStartDate, todayIso]);
+  }, [calYear, calMonth, todayIso]);
+
+  const isViewingTodayMonth =
+    calYear === todayParts.year && calMonth === todayParts.month;
 
   const footerBrand = (
     <footer className="pd-powered-footer">
@@ -750,7 +671,9 @@ export function PlanDevocionalClient() {
           </div>
         </div>
         <div className="pd-header-right">
-          <div className="pd-progress-pill">{completedDays.length} / 365</div>
+          <div className="pd-progress-pill">
+            {completedDatesInCycle.length} / 365
+          </div>
           {user && (
             <button
               type="button"
@@ -1036,7 +959,7 @@ export function PlanDevocionalClient() {
           )}
 
           {/* VIEW 1: INICIO */}
-          {activeTab === "inicio" && viewingCycle && (
+          {activeTab === "inicio" && (
             <main className="pd-view">
               <div className="pd-hero-card">
                 <div className="pd-hero-kicker">
@@ -1044,11 +967,11 @@ export function PlanDevocionalClient() {
                 </div>
                 <h1 className="pd-hero-title">
                   Plan Devocional
-                  <span>Año {viewingCycle.cycle}</span>
+                  <span>Año {currentCycle}</span>
                 </h1>
                 <p className="pd-hero-desc">
-                  Del {formatIsoToDisplayEs(cycleStartDate)} al{" "}
-                  {formatIsoToDisplayEs(cycleEndDate)}
+                  Del {formatIsoToDisplayEs(currentCycleRange.startIso)} al{" "}
+                  {formatIsoToDisplayEs(currentCycleRange.endIso)}
                 </p>
                 <div className="pd-hero-actions">
                   <button
@@ -1057,7 +980,12 @@ export function PlanDevocionalClient() {
                     onClick={openTodayView}
                   >
                     <BookOpen size={18} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Lectura de hoy (Día {todayDayIndex + 1})</span>
+                    <span>
+                      Lectura de hoy
+                      {todayReadingIdx !== null
+                        ? ` (${READINGS_PLAN[todayReadingIdx]})`
+                        : ""}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1070,39 +998,14 @@ export function PlanDevocionalClient() {
                 </div>
               </div>
 
-              {user.cycles.length > 1 && (
-                <div className="pd-stat-card">
-                  <div className="pd-stat-row" style={{ marginBottom: 8 }}>
-                    <span className="pd-stat-label">
-                      <RefreshCw size={15} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Ciclos de lectura</span>
-                    </span>
-                  </div>
-                  <div className="pd-cycle-tabs">
-                    {user.cycles.map((c) => (
-                      <button
-                        key={c.cycle}
-                        type="button"
-                        className={`pd-cycle-pill ${
-                          c.cycle === viewingCycle.cycle ? "active" : ""
-                        }`}
-                        onClick={() => handleSwitchViewingCycle(c.cycle)}
-                      >
-                        Año {c.cycle}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="pd-stat-card">
                 <div className="pd-stat-row">
                   <span className="pd-stat-label">
                     <BookMarked size={16} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Tu progreso (Año {viewingCycle.cycle})</span>
+                    <span>Tu progreso (Año {currentCycle})</span>
                   </span>
                   <span>
-                    {completedPct}% ({completedDays.length} de 365 días)
+                    {completedPct}% ({completedDatesInCycle.length} de 365 días)
                   </span>
                 </div>
                 <div className="pd-progress-bar-bg">
@@ -1113,84 +1016,36 @@ export function PlanDevocionalClient() {
                 </div>
               </div>
 
-              {(canOfferNextCycle || completedDays.length >= 365) && (
-                <div className="pd-stat-card">
-                  <div className="pd-stat-row" style={{ marginBottom: 8 }}>
-                    <span className="pd-stat-label">
-                      <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Continuar con el Año {user.currentCycle + 1}</span>
-                    </span>
-                  </div>
-                  {!confirmNextCycle ? (
-                    <button
-                      type="button"
-                      className="pd-btn-primary"
-                      onClick={() => setConfirmNextCycle(true)}
-                    >
-                      <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Comenzar Año {user.currentCycle + 1}</span>
-                    </button>
-                  ) : (
-                    <div className="pd-two-col">
-                      <button
-                        type="button"
-                        className="pd-btn-outline"
-                        disabled={startingNextCycle}
-                        onClick={() => setConfirmNextCycle(false)}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        className="pd-btn-primary"
-                        disabled={startingNextCycle}
-                        onClick={handleStartNextCycle}
-                      >
-                        {startingNextCycle
-                          ? "Iniciando..."
-                          : `Confirmar Año ${user.currentCycle + 1}`}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div className="pd-stat-card">
                 <div className="pd-stat-row" style={{ marginBottom: 4 }}>
                   <span className="pd-stat-label">
                     <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />
                     <span>Días cumplidos</span>
                   </span>
-                  <span>{completedDays.length}</span>
+                  <span>{allCompletedDatesDesc.length}</span>
                 </div>
-                {completedDays.length === 0 ? (
+                {allCompletedDatesDesc.length === 0 ? (
                   <p className="pd-completed-empty">
-                    Todavía no registrás días cumplidos en este ciclo.
+                    Todavía no registrás días cumplidos.
                   </p>
                 ) : (
                   <div className="pd-completed-list">
-                    {completedDays.map((dIdx) => {
-                      const dObj = getDateForCycleDay(cycleStartDate, dIdx);
-                      const rIdx = getReadingIndexForCycleDay(
-                        cycleStartDate,
-                        dIdx
-                      );
+                    {allCompletedDatesDesc.map((dIso) => {
+                      const dObj = isoToDateObj(dIso);
+                      const rLabel = getReadingLabelForIsoDate(dIso);
                       return (
                         <button
-                          key={dIdx}
+                          key={dIso}
                           type="button"
                           className="pd-list-item completed"
-                          onClick={() => openSpecificDay(dIdx)}
+                          onClick={() => openSpecificDate(dIso)}
                         >
                           <div>
                             <div className="pd-list-date">
-                              Día {dIdx + 1} · {WEEKDAYS_ES[dObj.getDay()]}{" "}
-                              {dObj.getDate()} de {MONTHS_ES[dObj.getMonth()]}{" "}
-                              {dObj.getFullYear()}
+                              {WEEKDAYS_ES[dObj.getDay()]} {dObj.getDate()} de{" "}
+                              {MONTHS_ES[dObj.getMonth()]} {dObj.getFullYear()}
                             </div>
-                            <div className="pd-list-reading">
-                              {READINGS_PLAN[rIdx]}
-                            </div>
+                            <div className="pd-list-reading">{rLabel}</div>
                           </div>
                           <div className="pd-checkbox-circle">
                             <Check size={15} strokeWidth={2.8} aria-hidden="true" />
@@ -1227,7 +1082,7 @@ export function PlanDevocionalClient() {
             </main>
           )}
 
-          {/* VIEW 2: CALENDARIO */}
+          {/* VIEW 2: CALENDARIO PERPETUO */}
           {activeTab === "calendario" && (
             <section className="pd-view pd-view-cal">
               <div className="pd-cal-controls">
@@ -1235,48 +1090,51 @@ export function PlanDevocionalClient() {
                   <button
                     type="button"
                     className="pd-icon-btn"
-                    onClick={() =>
-                      setCalMonthIdx((i) => Math.max(0, i - 1))
-                    }
-                    disabled={safeCalMonthIdx <= 0}
+                    onClick={() => changeCalMonth(-1)}
                     aria-label="Mes anterior"
                   >
                     <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
                   </button>
                   <div className="pd-month-label">
-                    {MONTHS_ES[activeCalMonth.month]} {activeCalMonth.year}
+                    {MONTHS_ES[calMonth]} {calYear}
                   </div>
                   <button
                     type="button"
                     className="pd-icon-btn"
-                    onClick={() =>
-                      setCalMonthIdx((i) =>
-                        Math.min(calendarMonths.length - 1, i + 1)
-                      )
-                    }
-                    disabled={safeCalMonthIdx >= calendarMonths.length - 1}
+                    onClick={() => changeCalMonth(1)}
                     aria-label="Mes siguiente"
                   >
                     <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
                   </button>
                 </div>
-                <div className="pd-view-toggle">
-                  <button
-                    type="button"
-                    className={`pd-toggle-btn ${calMode === "grid" ? "active" : ""}`}
-                    onClick={() => setCalMode("grid")}
-                    aria-label="Vista grilla"
-                  >
-                    <LayoutGrid size={16} strokeWidth={2.2} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`pd-toggle-btn ${calMode === "list" ? "active" : ""}`}
-                    onClick={() => setCalMode("list")}
-                    aria-label="Vista lista"
-                  >
-                    <List size={16} strokeWidth={2.2} aria-hidden="true" />
-                  </button>
+                <div className="pd-cal-right-tools">
+                  {!isViewingTodayMonth && (
+                    <button
+                      type="button"
+                      className="pd-today-jump-btn"
+                      onClick={jumpCalToToday}
+                    >
+                      Hoy
+                    </button>
+                  )}
+                  <div className="pd-view-toggle">
+                    <button
+                      type="button"
+                      className={`pd-toggle-btn ${calMode === "grid" ? "active" : ""}`}
+                      onClick={() => setCalMode("grid")}
+                      aria-label="Vista grilla"
+                    >
+                      <LayoutGrid size={16} strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className={`pd-toggle-btn ${calMode === "list" ? "active" : ""}`}
+                      onClick={() => setCalMode("list")}
+                      aria-label="Vista lista"
+                    >
+                      <List size={16} strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1296,28 +1154,28 @@ export function PlanDevocionalClient() {
                       <div key={`empty-${i}`} className="pd-day-tile empty" />
                     ))}
                     {calData.days.map(
-                      ({ dayNum, dayIdx, readingIdx, isFuture, isToday }) => {
-                        const readingLabel = READINGS_PLAN[readingIdx];
-                        if (dayIdx === null) {
+                      ({
+                        dayNum,
+                        dateIso,
+                        readingLabel,
+                        isFuture,
+                        isToday,
+                        isLeapRest,
+                      }) => {
+                        if (isLeapRest) {
                           return (
                             <div
-                              key={`out-${dayNum}`}
-                              className="pd-day-tile outside"
+                              key={dateIso}
+                              className={`pd-day-tile leap-rest ${isToday ? "today" : ""}`}
+                              title="29 de febrero (año bisiesto — sin lectura asignada)"
                             >
                               <div className="pd-day-tile-top">
                                 <span>{dayNum}</span>
                               </div>
-                              <span className="pd-day-tile-reading">
-                                {readingLabel}
-                              </span>
                             </div>
                           );
                         }
-                        const done = isDayCompleted(
-                          dayIdx,
-                          chaptersDone,
-                          cycleStartDate
-                        );
+                        const done = isIsoDateCompleted(dateIso, chaptersDone);
                         const cls = [
                           "pd-day-tile",
                           isToday ? "today" : "",
@@ -1328,10 +1186,10 @@ export function PlanDevocionalClient() {
                           .join(" ");
                         return (
                           <button
-                            key={dayIdx}
+                            key={dateIso}
                             type="button"
                             className={cls}
-                            onClick={() => openSpecificDay(dayIdx)}
+                            onClick={() => openSpecificDate(dateIso)}
                             title={
                               isFuture
                                 ? `${readingLabel} (Bloqueado hasta esta fecha)`
@@ -1379,18 +1237,39 @@ export function PlanDevocionalClient() {
                 </div>
               ) : (
                 <div>
-                  {calData.days
-                    .filter((d) => d.dayIdx !== null)
-                    .map(({ dayNum, dateObj, dayIdx, readingIdx, isFuture }) => {
-                      const safeIdx = dayIdx as number;
-                      const done = isDayCompleted(
-                        safeIdx,
-                        chaptersDone,
-                        cycleStartDate
-                      );
+                  {calData.days.map(
+                    ({
+                      dayNum,
+                      dateIso,
+                      dateObj,
+                      readingIdx,
+                      readingLabel,
+                      isFuture,
+                      isLeapRest,
+                    }) => {
+                      if (isLeapRest) {
+                        return (
+                          <div
+                            key={dateIso}
+                            className="pd-list-item locked"
+                            style={{ cursor: "default" }}
+                          >
+                            <div>
+                              <div className="pd-list-date">
+                                {WEEKDAYS_ES[dateObj.getDay()]} {dayNum} de{" "}
+                                {MONTHS_ES[calMonth]} {calYear}
+                              </div>
+                              <div className="pd-list-reading">
+                                Año bisiesto — sin lectura asignada
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+                      const done = isIsoDateCompleted(dateIso, chaptersDone);
                       return (
                         <button
-                          key={safeIdx}
+                          key={dateIso}
                           type="button"
                           className={`pd-list-item ${
                             done
@@ -1399,16 +1278,16 @@ export function PlanDevocionalClient() {
                                 ? "locked"
                                 : ""
                           }`}
-                          onClick={() => openSpecificDay(safeIdx)}
+                          onClick={() => openSpecificDate(dateIso)}
                         >
                           <div>
                             <div className="pd-list-date">
                               {WEEKDAYS_ES[dateObj.getDay()]} {dayNum} de{" "}
-                              {MONTHS_ES[activeCalMonth.month]}{" "}
-                              {activeCalMonth.year} • Día {safeIdx + 1}
+                              {MONTHS_ES[calMonth]} {calYear} • Día{" "}
+                              {(readingIdx ?? 0) + 1}
                             </div>
                             <div className="pd-list-reading">
-                              {READINGS_PLAN[readingIdx]}
+                              {readingLabel}
                             </div>
                           </div>
                           <div className="pd-checkbox-circle">
@@ -1428,7 +1307,8 @@ export function PlanDevocionalClient() {
                           </div>
                         </button>
                       );
-                    })}
+                    }
+                  )}
                 </div>
               )}
             </section>
@@ -1441,8 +1321,7 @@ export function PlanDevocionalClient() {
                 <button
                   type="button"
                   className="pd-icon-btn"
-                  onClick={() => changeActiveDay(-1)}
-                  disabled={activeDayIndex <= 0}
+                  onClick={() => changeActiveDate(-1)}
                   aria-label="Día anterior"
                 >
                   <ChevronLeft size={19} strokeWidth={2.4} aria-hidden="true" />
@@ -1450,19 +1329,21 @@ export function PlanDevocionalClient() {
                 <div className="pd-day-switcher-center">
                   <span className="pd-day-switcher-book">{activeFirstBook}</span>
                   <span className="pd-day-switcher-num">
-                    Día {activeDayIndex + 1}
+                    {activeReadingIdx !== null
+                      ? `Día ${activeReadingIdx + 1}`
+                      : "29 de Febrero"}
                   </span>
                   <span className="pd-day-switcher-date">
-                    {WEEKDAYS_ES[activeDate.getDay()]}, {activeDate.getDate()} de{" "}
-                    {MONTHS_ES[activeDate.getMonth()]} de{" "}
-                    {activeDate.getFullYear()}
+                    {WEEKDAYS_ES[activeDateObj.getDay()]},{" "}
+                    {activeDateObj.getDate()} de{" "}
+                    {MONTHS_ES[activeDateObj.getMonth()]} de{" "}
+                    {activeDateObj.getFullYear()}
                   </span>
                 </div>
                 <button
                   type="button"
                   className="pd-icon-btn"
-                  onClick={() => changeActiveDay(1)}
-                  disabled={activeDayIndex >= 364}
+                  onClick={() => changeActiveDate(1)}
                   aria-label="Día siguiente"
                 >
                   <ChevronRight size={19} strokeWidth={2.4} aria-hidden="true" />
@@ -1482,81 +1363,107 @@ export function PlanDevocionalClient() {
                 </div>
               </div>
 
-              <div className="pd-chapters-box">
-                <div className="pd-chapters-header">
-                  <span className="pd-chapters-title">Capítulos del día</span>
-                  <span className="pd-chapters-count">
-                    {isActiveDayFuture
-                      ? "Bloqueado"
-                      : `${activeDoneCount} de ${activeChapters.length} leídos`}
-                  </span>
-                </div>
-                {isActiveDayFuture && (
-                  <div className="pd-locked-notice">
-                    <Lock size={14} strokeWidth={2.3} aria-hidden="true" />
-                    <span>
-                      Lectura disponible el{" "}
-                      {formatIsoToDisplayEs(formatIsoDate(activeDate))}. Podés
-                      consultarla, pero no adelantarla.
+              {isActiveDayLeapRest ? (
+                <div className="pd-chapters-box">
+                  <div className="pd-chapters-header">
+                    <span className="pd-chapters-title">
+                      Día libre (año bisiesto)
                     </span>
                   </div>
-                )}
-                <div className="pd-chap-progress-bar">
-                  <div
-                    className={`pd-chap-progress-fill ${
-                      activeDoneCount === activeChapters.length &&
-                      activeChapters.length > 0
-                        ? "all-done"
-                        : ""
-                    }`}
-                    style={{ width: `${activeChapPct}%` }}
-                  />
+                  <p className="pd-completed-empty" style={{ marginTop: 0 }}>
+                    El 29 de febrero no tiene lectura asignada. Podés usarlo
+                    para repasar o recuperar algún día pendiente desde el
+                    Calendario.
+                  </p>
                 </div>
-                <div>
-                  {activeChapters.map((chapTitle, cIdx) => {
-                    const key = `${activeDayIndex}_${cIdx}`;
-                    const isDone = !isActiveDayFuture && !!chaptersDone[key];
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        disabled={isActiveDayFuture}
-                        className={`pd-chapter-row ${
-                          isActiveDayFuture
-                            ? "locked"
-                            : isDone
-                              ? "done"
-                              : ""
-                        }`}
-                        onClick={() => toggleChapter(activeDayIndex, cIdx)}
-                      >
-                        <div className="pd-chap-checkbox">
-                          {isActiveDayFuture ? (
-                            <Lock size={13} strokeWidth={2.4} aria-hidden="true" />
-                          ) : isDone ? (
-                            <Check size={14} strokeWidth={3} aria-hidden="true" />
-                          ) : null}
-                        </div>
-                        <div className="pd-chap-info">
-                          <span className="pd-chap-name">{chapTitle}</span>
-                          <span className="pd-chap-status">
-                            {isActiveDayFuture
-                              ? "Bloqueado"
+              ) : (
+                <div className="pd-chapters-box">
+                  <div className="pd-chapters-header">
+                    <span className="pd-chapters-title">Capítulos del día</span>
+                    <span className="pd-chapters-count">
+                      {isActiveDayFuture
+                        ? "Bloqueado"
+                        : `${activeDoneCount} de ${activeChapters.length} leídos`}
+                    </span>
+                  </div>
+                  {isActiveDayFuture && (
+                    <div className="pd-locked-notice">
+                      <Lock size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <span>
+                        Lectura disponible el{" "}
+                        {formatIsoToDisplayEs(activeDateIso)}. Podés
+                        consultarla, pero no adelantarla.
+                      </span>
+                    </div>
+                  )}
+                  <div className="pd-chap-progress-bar">
+                    <div
+                      className={`pd-chap-progress-fill ${
+                        activeDoneCount === activeChapters.length &&
+                        activeChapters.length > 0
+                          ? "all-done"
+                          : ""
+                      }`}
+                      style={{ width: `${activeChapPct}%` }}
+                    />
+                  </div>
+                  <div>
+                    {activeChapters.map((chapTitle, cIdx) => {
+                      const key = `${activeDateIso}_${cIdx}`;
+                      const isDone = !isActiveDayFuture && !!chaptersDone[key];
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={isActiveDayFuture}
+                          className={`pd-chapter-row ${
+                            isActiveDayFuture
+                              ? "locked"
                               : isDone
-                                ? "Leído"
-                                : "Pendiente"}
-                          </span>
-                        </div>
-                        {isDone && (
-                          <div className="pd-chap-right-tick" aria-hidden="true">
-                            <Check size={16} strokeWidth={2.8} />
+                                ? "done"
+                                : ""
+                          }`}
+                          onClick={() => toggleChapter(activeDateIso, cIdx)}
+                        >
+                          <div className="pd-chap-checkbox">
+                            {isActiveDayFuture ? (
+                              <Lock
+                                size={13}
+                                strokeWidth={2.4}
+                                aria-hidden="true"
+                              />
+                            ) : isDone ? (
+                              <Check
+                                size={14}
+                                strokeWidth={3}
+                                aria-hidden="true"
+                              />
+                            ) : null}
                           </div>
-                        )}
-                      </button>
-                    );
-                  })}
+                          <div className="pd-chap-info">
+                            <span className="pd-chap-name">{chapTitle}</span>
+                            <span className="pd-chap-status">
+                              {isActiveDayFuture
+                                ? "Bloqueado"
+                                : isDone
+                                  ? "Leído"
+                                  : "Pendiente"}
+                            </span>
+                          </div>
+                          {isDone && (
+                            <div
+                              className="pd-chap-right-tick"
+                              aria-hidden="true"
+                            >
+                              <Check size={16} strokeWidth={2.8} />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="pd-reflection-box">
                 <h3 className="pd-reflection-title">
