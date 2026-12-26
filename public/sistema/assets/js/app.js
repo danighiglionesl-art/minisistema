@@ -1990,6 +1990,17 @@ function applyUserAllowedModules(user) {
     bingoCard.hidden = hideBingo;
     bingoCard.style.display = hideBingo ? 'none' : '';
   }
+  const negro11Card = document.getElementById('juegos-card-convenio-negro11');
+  if (negro11Card) {
+    const bootSlug = String(window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase();
+    const isCasaNuevaHere = bootSlug === 'casanueva' || (!bootSlug && /cn\.com\.ar/i.test(window.location.hostname || ''));
+    const canSeeN11 =
+      isCasaNuevaHere &&
+      !(hasTenantRestriction && !tenantModSet.has('juegos_sorteos')) &&
+      (isPrimary || allowed.has('juegos_sorteos') || allowed.has('fidelizacion'));
+    negro11Card.hidden = !canSeeN11;
+    negro11Card.style.display = canSeeN11 ? '' : 'none';
+  }
   const btnGoCrm = document.getElementById('btn-reporte-go-crm');
   if (btnGoCrm) {
     btnGoCrm.hidden = false;
@@ -9419,10 +9430,20 @@ async function loadClientesDatabase(forceReload = false) {
       STATE.cumpleanosUsos = [];
     }
     if (data.cumpleanosPopupAck && typeof data.cumpleanosPopupAck === 'object') {
-      STATE.cumpleanosPopupAck = {
-        ...(STATE.cumpleanosPopupAck && typeof STATE.cumpleanosPopupAck === 'object' ? STATE.cumpleanosPopupAck : {}),
-        ...data.cumpleanosPopupAck
-      };
+      const mergedAck =
+        STATE.cumpleanosPopupAck && typeof STATE.cumpleanosPopupAck === 'object'
+          ? { ...STATE.cumpleanosPopupAck }
+          : {};
+      Object.entries(data.cumpleanosPopupAck).forEach(([k, v]) => {
+        const key = String(k || '').trim().toLowerCase().replace(/^@+/, '');
+        const val = String(v || '').trim();
+        if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return;
+        const prev = String(mergedAck[key] || '');
+        if (!prev || val > prev) {
+          mergedAck[key] = val;
+        }
+      });
+      STATE.cumpleanosPopupAck = mergedAck;
     } else if (!STATE.cumpleanosPopupAck || typeof STATE.cumpleanosPopupAck !== 'object') {
       STATE.cumpleanosPopupAck = {};
     }
@@ -103878,6 +103899,7 @@ function initApp() {
 
       const cfg = getCumpleConfig();
       if (!forceShow && (!cfg.activo || !cfg.mostrarPopupUsuarios)) return;
+      if (!forceShow && isDailyCumpleanosPopupDismissedToday()) return;
 
       const todayList = getAllBirthdaysAgendaList().filter((it) => it.estado.isBirthdayToday);
       if (!forceShow && todayList.length === 0) return;
@@ -103925,18 +103947,43 @@ function initApp() {
 
     function getDailyCumpleanosAckInfo() {
       const todayIso = getTodayArgentinaIso();
-      const uKey = String(STATE.currentUser?.username || 'user').trim().toLowerCase() || 'user';
+      const rawUser = String(STATE.currentUser?.username || 'user').trim().toLowerCase().replace(/^@+/, '') || 'user';
+      const uKey = rawUser;
       const memKey = `${uKey}_${todayIso}`;
       const lsKey = `${ACTIVE_BRAND.storagePrefix}bday_daily_popup_${uKey}_${todayIso}`;
-      return { todayIso, uKey, memKey, lsKey };
+      const safePrefix = String(ACTIVE_BRAND.storagePrefix || 'ms_').replace(/[^a-z0-9_]/gi, '_');
+      const safeUser = uKey.replace(/[^a-z0-9_]/gi, '_');
+      const cookieKey = `${safePrefix}bday_ack_${safeUser}`;
+      return { todayIso, uKey, memKey, lsKey, cookieKey };
+    }
+
+    function readDailyCumpleanosAckCookie(cookieKey) {
+      try {
+        const parts = String(document.cookie || '').split(';');
+        const prefix = `${cookieKey}=`;
+        for (let i = 0; i < parts.length; i++) {
+          const item = parts[i].trim();
+          if (item.startsWith(prefix)) {
+            return decodeURIComponent(item.slice(prefix.length));
+          }
+        }
+      } catch {}
+      return '';
+    }
+
+    function writeDailyCumpleanosAckCookie(cookieKey, todayIso) {
+      try {
+        document.cookie = `${cookieKey}=${encodeURIComponent(todayIso)}; path=/; max-age=172800; SameSite=Lax`;
+      } catch {}
     }
 
     function isDailyCumpleanosPopupDismissedToday() {
-      const { todayIso, uKey, memKey, lsKey } = getDailyCumpleanosAckInfo();
+      const { todayIso, uKey, memKey, lsKey, cookieKey } = getDailyCumpleanosAckInfo();
       if (dailyPopupDismissedKeys.has(memKey)) return true;
-      if (STATE.cumpleanosPopupAck && String(STATE.cumpleanosPopupAck[uKey] || '') === todayIso) {
-        return true;
-      }
+      const srvVal = STATE.cumpleanosPopupAck ? String(STATE.cumpleanosPopupAck[uKey] || '') : '';
+      if (srvVal && srvVal >= todayIso) return true;
+      const ckVal = readDailyCumpleanosAckCookie(cookieKey);
+      if (ckVal && ckVal >= todayIso) return true;
       try {
         if (sessionStorage.getItem(lsKey) === '1') return true;
       } catch {}
@@ -103952,24 +103999,57 @@ function initApp() {
         dailyPopupTimerId = null;
       }
       if (!STATE.currentUser) return;
-      const { todayIso, uKey, memKey, lsKey } = getDailyCumpleanosAckInfo();
+      const { todayIso, uKey, memKey, lsKey, cookieKey } = getDailyCumpleanosAckInfo();
       dailyPopupDismissedKeys.add(memKey);
       if (!STATE.cumpleanosPopupAck || typeof STATE.cumpleanosPopupAck !== 'object') {
         STATE.cumpleanosPopupAck = {};
       }
       STATE.cumpleanosPopupAck[uKey] = todayIso;
+      writeDailyCumpleanosAckCookie(cookieKey, todayIso);
       try { sessionStorage.setItem(lsKey, '1'); } catch {}
       try { localStorage.setItem(lsKey, '1'); } catch {}
+      try {
+        erpIdbSetSnapshot(`bday_ack_${uKey}`, { dateIso: todayIso, updatedAt: Date.now() });
+      } catch {}
       if (persistServer) {
         fetch('api/clientes.php', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ERP-User': uKey
+          },
           body: JSON.stringify({
             action: 'ack_cumpleanos_daily_popup',
             username: uKey,
             dateIso: todayIso
           })
-        }).catch(() => {});
+        })
+          .then((r) => r.json().catch(() => null))
+          .then(async (json) => {
+            if (!json || !json.ok) return;
+            if (json.cumpleanosPopupAck && typeof json.cumpleanosPopupAck === 'object') {
+              STATE.cumpleanosPopupAck = {
+                ...(STATE.cumpleanosPopupAck || {}),
+                ...json.cumpleanosPopupAck,
+                [uKey]: todayIso
+              };
+            }
+            try {
+              const cachedCli = await erpIdbGetSnapshot('clientes_db_all');
+              if (cachedCli && cachedCli.data && typeof cachedCli.data === 'object') {
+                cachedCli.data.cumpleanosPopupAck = {
+                  ...(cachedCli.data.cumpleanosPopupAck || {}),
+                  ...(STATE.cumpleanosPopupAck || {}),
+                  [uKey]: todayIso
+                };
+                if (json.rev) cachedCli.etag = `"cli-r${json.rev}"`;
+                await erpIdbSetSnapshot('clientes_db_all', cachedCli);
+              }
+            } catch {}
+          })
+          .catch(() => {});
       }
     }
 
@@ -103982,8 +104062,18 @@ function initApp() {
       if (dlg?.open || dailyPopupTimerId) return;
       const todayList = getAllBirthdaysAgendaList().filter((it) => it.estado.isBirthdayToday);
       if (todayList.length === 0) return;
-      dailyPopupTimerId = setTimeout(() => {
+      const { todayIso, uKey, memKey, cookieKey } = getDailyCumpleanosAckInfo();
+      dailyPopupTimerId = setTimeout(async () => {
         dailyPopupTimerId = null;
+        if (!STATE.currentUser || isDailyCumpleanosPopupDismissedToday()) return;
+        try {
+          const idbAck = await erpIdbGetSnapshot(`bday_ack_${uKey}`);
+          if (idbAck && String(idbAck.dateIso || '') >= todayIso) {
+            dailyPopupDismissedKeys.add(memKey);
+            writeDailyCumpleanosAckCookie(cookieKey, todayIso);
+            return;
+          }
+        } catch {}
         if (STATE.currentUser && !isDailyCumpleanosPopupDismissedToday()) {
           openDailyCumpleanosPopup(false);
         }
@@ -104292,7 +104382,10 @@ function initApp() {
       switchSection('sec-cli-cumpleanos');
     });
     document.getElementById('erp-cumpleanos-hoy-dialog')?.addEventListener('cancel', () => {
-      markDailyCumpleanosPopupDismissedToday(true);
+      if (!isDailyCumpleanosPopupDismissedToday()) markDailyCumpleanosPopupDismissedToday(true);
+    });
+    document.getElementById('erp-cumpleanos-hoy-dialog')?.addEventListener('close', () => {
+      if (!isDailyCumpleanosPopupDismissedToday()) markDailyCumpleanosPopupDismissedToday(true);
     });
 
     ['cli-cumple-filter-q', 'cli-cumple-filter-mes', 'cli-cumple-filter-rango', 'cli-cumple-filter-wa', 'cli-cumple-filter-orden'].forEach((id) => {

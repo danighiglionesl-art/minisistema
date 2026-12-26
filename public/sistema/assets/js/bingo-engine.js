@@ -66,9 +66,15 @@
       '.ms-bg-cage-drum{width:146px;height:146px;border-radius:50%;border:4px solid var(--bg-accent);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,0.18),rgba(15,23,42,0.88) 72%);box-shadow:inset 0 0 22px rgba(0,0,0,0.7),0 10px 26px rgba(0,0,0,0.45);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}' +
       '.ms-bg-cage-drum.is-spinning{animation:msBgSpinDrum 0.45s linear infinite;}' +
       '@keyframes msBgSpinDrum{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}' +
-      '.ms-bg-mini-ball{position:absolute;width:24px;height:24px;border-radius:50%;font-size:0.65rem;font-weight:900;color:#ffffff;display:flex;align-items:center;justify-content:center;box-shadow:inset -3px -3px 6px rgba(0,0,0,0.35),0 2px 5px rgba(0,0,0,0.4);}' +
+      '.ms-bg-mini-ball{position:absolute;width:24px;height:24px;border-radius:50%;font-size:0.65rem;font-weight:900;color:#ffffff;display:flex;align-items:center;justify-content:center;box-shadow:inset -3px -3px 6px rgba(0,0,0,0.35),0 2px 5px rgba(0,0,0,0.4);will-change:transform;}' +
+      '.ms-bg-cage-drum.is-spinning .ms-bg-mini-ball{animation:msBgMiniTumble 0.42s ease-in-out infinite alternate;}' +
+      '.ms-bg-cage-drum.is-spinning .ms-bg-mini-ball.is-center-ball{animation:msBgCenterOrbit 0.5s linear infinite;}' +
+      '@keyframes msBgMiniTumble{0%{transform:translate(0,0) rotate(0deg) scale(1);}50%{transform:translate(6px,-6px) rotate(-180deg) scale(1.06);}100%{transform:translate(-5px,5px) rotate(-360deg) scale(0.95);}}' +
+      '@keyframes msBgCenterOrbit{0%{transform:translate(16px,0) rotate(0deg);}25%{transform:translate(0,16px) rotate(-90deg);}50%{transform:translate(-16px,0) rotate(-180deg);}75%{transform:translate(0,-16px) rotate(-270deg);}100%{transform:translate(16px,0) rotate(-360deg);}}' +
       '.ms-bg-drawn-ball-wrap{display:flex;flex-direction:column;align-items:center;gap:0.3rem;min-height:84px;justify-content:center;}' +
       '.ms-bg-drawn-ball{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:900;color:#ffffff;border:3px solid rgba(255,255,255,0.85);box-shadow:inset -6px -6px 14px rgba(0,0,0,0.35),0 10px 24px rgba(0,0,0,0.45);font-variant-numeric:tabular-nums;transition:transform 0.28s cubic-bezier(0.22,1,0.36,1);}' +
+      '.ms-bg-drawn-ball.is-spinning{animation:msBgDrawnSpin 0.36s linear infinite;}' +
+      '@keyframes msBgDrawnSpin{0%{transform:rotate(0deg) scale(0.94);}50%{transform:rotate(180deg) scale(1.05);}100%{transform:rotate(360deg) scale(0.94);}}' +
       '.ms-bg-drawn-ball.is-pop{transform:scale(1.1);}' +
       '.ms-bg-drawn-ball.is-empty{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.25);font-size:1.1rem;color:rgba(255,255,255,0.55);}' +
       '.ms-bg-status{min-height:24px;font-size:0.86rem;font-weight:800;text-align:center;line-height:1.35;color:#f8fafc;}' +
@@ -107,19 +113,23 @@
       { n: 58, x: 30, y: 74 },
       { n: 74, x: 74, y: 84 },
       { n: 89, x: 102, y: 92 },
-      { n: 15, x: 56, y: 54 },
+      { n: 15, x: 58, y: 56, isCenter: true },
       { n: 62, x: 18, y: 100 }
     ];
     return samples
-      .map(function (b) {
+      .map(function (b, idx) {
         return (
-          '<span class="ms-bg-mini-ball" style="left:' +
+          '<span class="ms-bg-mini-ball' +
+          (b.isCenter ? ' is-center-ball' : '') +
+          '" style="left:' +
           b.x +
           'px;top:' +
           b.y +
           'px;background:' +
           ballColorForNumber(b.n) +
-          ';">' +
+          ';animation-delay:-' +
+          ((idx * 0.07).toFixed(2)) +
+          's;">' +
           b.n +
           '</span>'
         );
@@ -370,12 +380,20 @@
       if (drumEl) drumEl.classList.add('is-spinning');
       setDrawnBallDisplay(null, 'Mezclando las 90 bolillas...', '');
 
+      var miniBalls = drumEl ? drumEl.querySelectorAll('.ms-bg-mini-ball') : [];
       var spinAnimTimer = setInterval(function () {
         if (ballEl) {
           var rnd = Math.floor(1 + Math.random() * 90);
-          ballEl.className = 'ms-bg-drawn-ball';
+          ballEl.className = 'ms-bg-drawn-ball is-spinning';
           ballEl.style.background = ballColorForNumber(rnd);
           ballEl.textContent = String(rnd);
+        }
+        if (miniBalls && miniBalls.length > 0) {
+          for (var i = 0; i < miniBalls.length; i++) {
+            var rn = Math.floor(1 + Math.random() * 90);
+            miniBalls[i].textContent = String(rn);
+            miniBalls[i].style.background = ballColorForNumber(rn);
+          }
         }
       }, 90);
 

@@ -203,6 +203,7 @@
     var destroyed = false;
     var phase = 'idle'; // 'idle' | 'starting' | 'choose' | 'animating' | 'done'
     var rafId = null;
+    var autoClearTimer = null;
     var activeHand = null; // { poolToken, x0, y0, dx0, dy0 }
 
     container.innerHTML =
@@ -287,6 +288,35 @@
           btn.disabled = !enabled;
         });
       }
+    }
+
+    function clearAutoClearTimer() {
+      if (autoClearTimer) {
+        clearTimeout(autoClearTimer);
+        autoClearTimer = null;
+      }
+    }
+
+    function clearBoard() {
+      clearAutoClearTimer();
+      resetPocketVisuals();
+      setChoosingEnabled(false);
+      if (ballGrp) ballGrp.setAttribute('opacity', '0');
+      if (arrowGrp) arrowGrp.setAttribute('opacity', '0');
+      if (trailEl) trailEl.setAttribute('d', '');
+      if (bounceEl) bounceEl.setAttribute('opacity', '0');
+      if (statusEl) statusEl.textContent = '';
+    }
+
+    function scheduleBoardAutoClear() {
+      clearAutoClearTimer();
+      autoClearTimer = setTimeout(function () {
+        autoClearTimer = null;
+        if (destroyed) return;
+        if (phase === 'idle' || phase === 'done') {
+          clearBoard();
+        }
+      }, 10000);
     }
 
     function placeBallAndArrow(x0, y0, dx0, dy0) {
@@ -466,6 +496,7 @@
       }
 
       phase = 'starting';
+      clearAutoClearTimer();
       resetPocketVisuals();
       setChoosingEnabled(false);
       if (startBtn) {
@@ -634,6 +665,7 @@
         if (statusEl) {
           statusEl.textContent = '🎉 ¡Acertaste el agujero ' + realPocket + '! ' + (resp.codigoRecord.premioNombre || '¡Ganaste!');
         }
+        scheduleBoardAutoClear();
         if (typeof opts.onWin === 'function') {
           opts.onWin(resp, function () {
             phase = 'idle';
@@ -649,6 +681,7 @@
             : '🍀 La bola cayó en el agujero ' + realPocket + ' · Siga Participando';
         }
         phase = 'idle';
+        scheduleBoardAutoClear();
         if (!autoUseAppDni && dniInp) {
           setTimeout(function () {
             if (!destroyed && phase === 'idle') dniInp.focus();
@@ -657,8 +690,8 @@
       }
     }
 
-    // Mostrar una posición de vista previa elegante antes de iniciar
-    placeBallAndArrow(5, 3, -1, 1);
+    // Tablero limpio hasta iniciar una nueva jugada
+    clearBoard();
 
     if (startBtn) startBtn.addEventListener('click', handleStart);
     if (dniInp && !autoUseAppDni) {
@@ -694,6 +727,7 @@
     return {
       destroy: function () {
         destroyed = true;
+        clearAutoClearTimer();
         if (rafId) cancelAnimationFrame(rafId);
         container.innerHTML = '';
       }
