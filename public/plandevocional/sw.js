@@ -1,9 +1,10 @@
-const CACHE_NAME = "minisistema-plandevocional-pwa-v1";
+const CACHE_NAME = "minisistema-plandevocional-pwa-v2";
 const PRECACHE_URLS = [
   "/plandevocional",
-  "/sistema/assets/img/minisistema/icon-192.png?v=4",
-  "/sistema/assets/img/minisistema/icon-512.png?v=4",
-  "/brand/isotipo-nav.png",
+  "/plandevocional/logo.jpg",
+  "/plandevocional/icon-192.png",
+  "/plandevocional/icon-512.png",
+  "/brand/header-isologotipo.png",
 ];
 
 self.addEventListener("install", (event) => {

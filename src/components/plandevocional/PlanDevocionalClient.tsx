@@ -663,7 +663,7 @@ export function PlanDevocionalClient() {
       <header className="pd-header">
         <div className="pd-header-brand">
           <div className="pd-header-logo" aria-hidden="true">
-            <img src="/brand/isotipo-nav.png" alt="" />
+            <img src="/plandevocional/logo.jpg" alt="" />
           </div>
           <div>
             <span className="pd-header-title">Plan Devocional</span>
@@ -702,6 +702,12 @@ export function PlanDevocionalClient() {
       ) : !user ? (
         <main className="pd-view">
           <div className="pd-hero-card">
+            <div className="pd-hero-emblem">
+              <img
+                src="/plandevocional/logo.jpg"
+                alt="Plan Devocional • Centro Cristiano Nueva Vida"
+              />
+            </div>
             <div className="pd-hero-kicker">CENTRO CRISTIANO NUEVA VIDA</div>
             <h1 className="pd-hero-title">
               Plan Devocional<span>365 Días</span>
@@ -964,6 +970,12 @@ export function PlanDevocionalClient() {
           {activeTab === "inicio" && (
             <main className="pd-view">
               <div className="pd-hero-card">
+                <div className="pd-hero-emblem">
+                  <img
+                    src="/plandevocional/logo.jpg"
+                    alt="Plan Devocional • Centro Cristiano Nueva Vida"
+                  />
+                </div>
                 <div className="pd-hero-kicker">
                   {user.nombre} {user.apellido} · DNI {formatDniDisplay(user.dni)}
                 </div>
