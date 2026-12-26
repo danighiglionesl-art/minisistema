@@ -1745,6 +1745,7 @@
             : 'Opción 2 · minisistema.com.ar/' + t.slug;
 
         var urls = resolveTenantPublicUrls(t);
+        var tVis = getTenantModuleVisibility(t);
         var waMsg = sub.mpInitPoint
           ? 'https://wa.me/?text=' +
             encodeURIComponent(
@@ -1752,8 +1753,7 @@
                 t.fantasy_name +
                 '\n🖥️ Sistema: ' +
                 urls.erpUrl +
-                '\n🛒 Carrito Web: ' +
-                urls.carritoUrl +
+                (tVis.hasCarrito ? '\n🛒 Carrito Web: ' + urls.carritoUrl : '') +
                 '\nTe compartimos el enlace de adhesión al abono mensual por débito automático de Mercado Pago (' +
                 fmtArs.format(sub.activeMonthlyAmount || 0) +
                 '/mes): ' +
@@ -1774,10 +1774,8 @@
                 (trial.trialHours || 72) +
                 ' hs):\n🖥️ Acceso Sistema: ' +
                 urls.erpUrl +
-                '\n🛒 Carrito Web: ' +
-                urls.carritoUrl +
-                '\n🏷️ Verificador de Precios: ' +
-                urls.verificadorUrl +
+                (tVis.hasCarrito ? '\n🛒 Carrito Web: ' + urls.carritoUrl : '') +
+                (tVis.hasVerificador ? '\n🏷️ Verificador de Precios: ' + urls.verificadorUrl : '') +
                 '\n👤 Usuario: ' +
                 (trial.demoUsername || 'demo') +
                 '\n🔑 Contraseña: ' +
@@ -1865,8 +1863,8 @@
               })()) +
           '<div style="display:grid;gap:0.22rem;margin-top:0.15rem;padding-top:0.35rem;border-top:1px dashed rgba(17,45,58,0.14);">' +
             renderCopyableUrlRow('🖥️ URL Sistema:', urls.erpUrl) +
-            renderCopyableUrlRow('🛒 URL Carrito:', urls.carritoUrl) +
-            renderCopyableUrlRow('🏷️ URL Verificador:', urls.verificadorUrl) +
+            (tVis.hasCarrito ? renderCopyableUrlRow('🛒 URL Carrito:', urls.carritoUrl) : '') +
+            (tVis.hasVerificador ? renderCopyableUrlRow('🏷️ URL Verificador:', urls.verificadorUrl) : '') +
           '</div>' +
           (t.is_base
             ? ''
@@ -1887,12 +1885,16 @@
           '<a class="ms-sa-btn" href="' +
           esc(urls.erpUrl) +
           '" target="_blank">🖥️ Abrir ERP</a>' +
-          '<a class="ms-sa-btn ms-sa-btn--outline" style="border-color:#0f766e;color:#0f766e;" href="' +
-          esc(urls.carritoUrl) +
-          '" target="_blank">🛒 Abrir Carrito</a>' +
-          '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
-          esc(urls.verificadorUrl) +
-          '" target="_blank">🏷️ Verificador</a>' +
+          (tVis.hasCarrito
+            ? '<a class="ms-sa-btn ms-sa-btn--outline" style="border-color:#0f766e;color:#0f766e;" href="' +
+              esc(urls.carritoUrl) +
+              '" target="_blank">🛒 Abrir Carrito</a>'
+            : '') +
+          (tVis.hasVerificador
+            ? '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
+              esc(urls.verificadorUrl) +
+              '" target="_blank">🏷️ Verificador</a>'
+            : '') +
           '<button type="button" class="ms-sa-btn ms-sa-btn--dark" data-manage-users="' +
           esc(t.slug) +
           '">👥 Admin / Usuarios</button>' +
@@ -1958,6 +1960,24 @@
     );
   }
 
+  function getTenantModuleVisibility(t) {
+    if (!t) return { hasCarrito: false, hasVerificador: false };
+    if (t.is_base) return { hasCarrito: true, hasVerificador: true };
+    var mods = Array.isArray(t.enabled_modules) ? t.enabled_modules : [];
+    var hasMod = function (key) {
+      var exact = String(key || '').toLowerCase();
+      var pref = exact + ':';
+      return mods.some(function (k) {
+        var c = String(k || '').trim().toLowerCase();
+        return c === exact || c.indexOf(pref) === 0;
+      });
+    };
+    return {
+      hasCarrito: hasMod('carrito'),
+      hasVerificador: hasMod('verificador')
+    };
+  }
+
   function resolveTenantPublicUrls(t) {
     var dep = (t && t.deployment) || {};
     var origin = (window.location && window.location.origin) || 'https://www.minisistema.com.ar';
@@ -2005,27 +2025,36 @@
     var erpUrl = dbn.url || '';
     var carritoUrl = dbn.carritoUrl || (erpUrl ? erpUrl.replace(/\/+$/, '') + '/carrito' : '');
     var verifUrl = dbn.verificadorUrl || (erpUrl ? erpUrl.replace(/\/+$/, '') + '/verificador' : '');
+    var matchedTenant =
+      dbn.slug && STATE_SA.data && Array.isArray(STATE_SA.data.tenants)
+        ? STATE_SA.data.tenants.find(function (x) { return x && x.slug === dbn.slug; })
+        : null;
+    var fallbackVis = getTenantModuleVisibility(matchedTenant);
+    var hasCarrito = dbn.hasCarrito !== undefined ? Boolean(dbn.hasCarrito) : fallbackVis.hasCarrito;
+    var hasVerificador = dbn.hasVerificador !== undefined ? Boolean(dbn.hasVerificador) : fallbackVis.hasVerificador;
     var isTrialBnr = dbn.isTrialMode !== false;
     var waLines = isTrialBnr
       ? [
           '¡Hola! Te habilitamos el Período de Prueba sin cargo de *' + dbn.fantasyName + '* por *' + dbn.trialHours + ' horas*:',
           '🖥️ Acceso al Sistema: ' + erpUrl,
-          '🛒 Carrito Web: ' + carritoUrl,
-          '🏷️ Verificador de Precios: ' + verifUrl,
+          hasCarrito ? '🛒 Carrito Web: ' + carritoUrl : '',
+          hasVerificador ? '🏷️ Verificador de Precios: ' + verifUrl : '',
           '👤 Usuario: ' + dbn.demoUsername,
           '🔑 Contraseña: ' + dbn.demoPassword,
           '⏱️ Vigencia de la prueba: hasta el ' + formatDateTimeAr(dbn.endsAt)
-        ]
+        ].filter(Boolean)
       : [
           '¡Hola! Ya quedó habilitado el sistema de *' + dbn.fantasyName + '*:',
           '🖥️ Acceso al Sistema: ' + erpUrl,
-          '🛒 Carrito Web: ' + carritoUrl,
-          '🏷️ Verificador de Precios: ' + verifUrl
-        ].concat(
-          dbn.demoUsername
-            ? ['👤 Usuario Admin: ' + dbn.demoUsername, '🔑 Contraseña: ' + (dbn.demoPassword || '')]
-            : []
-        );
+          hasCarrito ? '🛒 Carrito Web: ' + carritoUrl : '',
+          hasVerificador ? '🏷️ Verificador de Precios: ' + verifUrl : ''
+        ]
+          .filter(Boolean)
+          .concat(
+            dbn.demoUsername
+              ? ['👤 Usuario Admin: ' + dbn.demoUsername, '🔑 Contraseña: ' + (dbn.demoPassword || '')]
+              : []
+          );
     var waCreatedHref =
       'https://wa.me/' +
       String(dbn.whatsappDigits || '').replace(/\D/g, '') +
@@ -2042,8 +2071,8 @@
             '</div>' +
             '<div style="font-size:0.82rem;color:#064e3b;display:grid;gap:0.25rem;padding:0.55rem 0.7rem;background:rgba(255,255,255,0.75);border-radius:8px;border:1px solid rgba(16,185,129,0.35);">' +
               renderCopyableUrlRow('🖥️ Sistema (ERP):', erpUrl) +
-              renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) +
-              renderCopyableUrlRow('🏷️ Verificador:', verifUrl) +
+              (hasCarrito ? renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) : '') +
+              (hasVerificador ? renderCopyableUrlRow('🏷️ Verificador:', verifUrl) : '') +
             '</div>' +
             (dbn.demoUsername || isTrialBnr
               ? '<div style="font-size:0.82rem;color:#064e3b;">' +
@@ -2059,7 +2088,9 @@
           '</div>' +
           '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
             '<a class="ms-sa-btn" style="padding:0.38rem 0.75rem;font-size:0.78rem;" href="' + esc(erpUrl) + '" target="_blank">🖥️ Abrir Sistema</a>' +
-            '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.38rem 0.75rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>' +
+            (hasCarrito
+              ? '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.38rem 0.75rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>'
+              : '') +
             '<a class="ms-sa-btn ms-sa-btn--dark" style="padding:0.38rem 0.75rem;font-size:0.78rem;" href="' + esc(waCreatedHref) + '" target="_blank">📲 Enviar Accesos por WA</a>' +
             '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-close-demo-banner" style="padding:0.38rem 0.65rem;font-size:0.78rem;">✕</button>' +
           '</div>' +
@@ -2142,11 +2173,12 @@
         var trialNote = '';
         if (linkedT) {
           var qUrls = resolveTenantPublicUrls(linkedT);
+          var qVis = getTenantModuleVisibility(linkedT);
           var qLinksInline =
             '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.2rem;font-size:0.72rem;">' +
               '<a href="' + esc(qUrls.erpUrl) + '" target="_blank" style="color:#0f766e;font-weight:800;text-decoration:underline;">🖥️ Sistema ↗</a>' +
-              '<a href="' + esc(qUrls.carritoUrl) + '" target="_blank" style="color:#0369a1;font-weight:800;text-decoration:underline;">🛒 Carrito ↗</a>' +
-              '<a href="' + esc(qUrls.verificadorUrl) + '" target="_blank" style="color:#475569;font-weight:700;text-decoration:underline;">🏷️ Verificador ↗</a>' +
+              (qVis.hasCarrito ? '<a href="' + esc(qUrls.carritoUrl) + '" target="_blank" style="color:#0369a1;font-weight:800;text-decoration:underline;">🛒 Carrito ↗</a>' : '') +
+              (qVis.hasVerificador ? '<a href="' + esc(qUrls.verificadorUrl) + '" target="_blank" style="color:#475569;font-weight:700;text-decoration:underline;">🏷️ Verificador ↗</a>' : '') +
             '</div>';
           if (trial && trial.isTrial) {
             var remHs = Math.max(0, Math.ceil((Date.parse(trial.endsAt || '') - Date.now()) / 3600000));
@@ -5825,12 +5857,14 @@
     var erpUrl = info.erpUrl || '';
     var carritoUrl = info.carritoUrl || '';
     var verifUrl = info.verificadorUrl || '';
+    var hasCarrito = Boolean(info.hasCarrito);
+    var hasVerificador = Boolean(info.hasVerificador);
     var waLines = info.isTrialMode
       ? [
           '¡Hola! Te habilitamos el Período de Prueba sin cargo de *' + info.fantasyName + '* por *' + (info.trialHours || 72) + ' horas*:',
           '🖥️ Acceso al Sistema: ' + erpUrl,
-          '🛒 Carrito Web: ' + carritoUrl,
-          '🏷️ Verificador de Precios: ' + verifUrl,
+          hasCarrito ? '🛒 Carrito Web: ' + carritoUrl : '',
+          hasVerificador ? '🏷️ Verificador de Precios: ' + verifUrl : '',
           '👤 Usuario: ' + (info.username || 'demo'),
           '🔑 Contraseña: ' + (info.password || ''),
           info.endsAt ? '⏱️ Vigencia de la prueba: hasta el ' + formatDateTimeAr(info.endsAt) : ''
@@ -5838,13 +5872,15 @@
       : [
           '¡Hola! Ya quedó habilitado el sistema de *' + info.fantasyName + '*:',
           '🖥️ Acceso al Sistema: ' + erpUrl,
-          '🛒 Carrito Web: ' + carritoUrl,
-          '🏷️ Verificador de Precios: ' + verifUrl
-        ].concat(
-          info.username
-            ? ['👤 Usuario Admin: ' + info.username, '🔑 Contraseña: ' + (info.password || '')]
-            : []
-        );
+          hasCarrito ? '🛒 Carrito Web: ' + carritoUrl : '',
+          hasVerificador ? '🏷️ Verificador de Precios: ' + verifUrl : ''
+        ]
+          .filter(Boolean)
+          .concat(
+            info.username
+              ? ['👤 Usuario Admin: ' + info.username, '🔑 Contraseña: ' + (info.password || '')]
+              : []
+          );
     var waHref =
       'https://wa.me/' +
       String(info.whatsappDigits || '').replace(/\D/g, '') +
@@ -5858,8 +5894,8 @@
           : '') +
         '<div style="display:grid;gap:0.35rem;padding:0.7rem 0.85rem;background:#f0fdf4;border:1.5px solid #56D7A1;border-radius:11px;font-size:0.82rem;color:#064e3b;">' +
           renderCopyableUrlRow('🖥️ Sistema (ERP):', erpUrl) +
-          renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) +
-          renderCopyableUrlRow('🏷️ Verificador:', verifUrl) +
+          (hasCarrito ? renderCopyableUrlRow('🛒 Carrito Web:', carritoUrl) : '') +
+          (hasVerificador ? renderCopyableUrlRow('🏷️ Verificador:', verifUrl) : '') +
         '</div>' +
         (info.username || info.dbSchema || info.endsAt
           ? '<div style="display:grid;gap:0.25rem;padding:0.65rem 0.8rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:0.81rem;color:#1e293b;">' +
@@ -5884,7 +5920,9 @@
           : '') +
         '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;padding-top:0.15rem;">' +
           '<a class="ms-sa-btn" style="padding:0.42rem 0.8rem;font-size:0.79rem;text-decoration:none;" href="' + esc(erpUrl) + '" target="_blank">🖥️ Abrir Sistema</a>' +
-          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.8rem;font-size:0.79rem;border-color:#0f766e;color:#0f766e;text-decoration:none;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>' +
+          (hasCarrito
+            ? '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.8rem;font-size:0.79rem;border-color:#0f766e;color:#0f766e;text-decoration:none;" href="' + esc(carritoUrl) + '" target="_blank">🛒 Abrir Carrito</a>'
+            : '') +
           '<a class="ms-sa-btn ms-sa-btn--dark" style="padding:0.42rem 0.8rem;font-size:0.79rem;text-decoration:none;" href="' + esc(waHref) + '" target="_blank">📲 Enviar por WhatsApp</a>' +
         '</div>' +
       '</div>'
@@ -5958,6 +5996,7 @@
       var exUrls = resolveTenantPublicUrls(alreadyCreatedT);
       var exTrial = alreadyCreatedT.deployment && alreadyCreatedT.deployment.trial ? alreadyCreatedT.deployment.trial : null;
       var exIsTrial = Boolean(exTrial && exTrial.isTrial);
+      var exVis = getTenantModuleVisibility(alreadyCreatedT);
       showFeedback('El sistema "' + alreadyCreatedT.fantasy_name + '" (/' + alreadyCreatedT.slug + ') ya se encuentra creado.', false);
       await openMiniSistemaDialog({
         badge: exIsTrial ? 'PRUEBA YA CREADA' : 'SISTEMA YA CREADO',
@@ -5971,6 +6010,8 @@
           erpUrl: exUrls.erpUrl,
           carritoUrl: exUrls.carritoUrl,
           verificadorUrl: exUrls.verificadorUrl,
+          hasCarrito: exVis.hasCarrito,
+          hasVerificador: exVis.hasVerificador,
           dbSchema: alreadyCreatedT.db_schema,
           username: exTrial ? exTrial.demoUsername : '',
           password: exTrial ? exTrial.demoPassword : '',
@@ -6111,6 +6152,7 @@
       var createdT = provRes.tenant;
       var trInfo = (createdT.deployment && createdT.deployment.trial) || null;
       var createdUrls = resolveTenantPublicUrls(createdT);
+      var createdVis = getTenantModuleVisibility(createdT);
       resetNewConfiguratorBlank();
       if (isTrialMode && trInfo) {
         STATE_SA.lastCreatedDemoBanner = {
@@ -6120,6 +6162,8 @@
           url: createdUrls.erpUrl,
           carritoUrl: createdUrls.carritoUrl,
           verificadorUrl: createdUrls.verificadorUrl,
+          hasCarrito: createdVis.hasCarrito,
+          hasVerificador: createdVis.hasVerificador,
           demoUsername: trInfo.demoUsername,
           demoPassword: trInfo.demoPassword,
           trialHours: trInfo.trialHours,
@@ -6149,6 +6193,8 @@
             erpUrl: createdUrls.erpUrl,
             carritoUrl: createdUrls.carritoUrl,
             verificadorUrl: createdUrls.verificadorUrl,
+            hasCarrito: createdVis.hasCarrito,
+            hasVerificador: createdVis.hasVerificador,
             dbSchema: createdT.db_schema,
             username: trInfo.demoUsername,
             password: trInfo.demoPassword,
@@ -6168,6 +6214,8 @@
           url: createdUrls.erpUrl,
           carritoUrl: createdUrls.carritoUrl,
           verificadorUrl: createdUrls.verificadorUrl,
+          hasCarrito: createdVis.hasCarrito,
+          hasVerificador: createdVis.hasVerificador,
           demoUsername: adminUser || '',
           demoPassword: adminPass || '',
           whatsappDigits: (createdT.branding && createdT.branding.whatsappDigits) || ''
@@ -6188,6 +6236,8 @@
             erpUrl: createdUrls.erpUrl,
             carritoUrl: createdUrls.carritoUrl,
             verificadorUrl: createdUrls.verificadorUrl,
+            hasCarrito: createdVis.hasCarrito,
+            hasVerificador: createdVis.hasVerificador,
             dbSchema: createdT.db_schema,
             username: adminUser || '',
             password: adminPass || '',
