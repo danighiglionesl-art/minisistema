@@ -5209,6 +5209,12 @@
         });
         syncIndeterminateAndDomTotals();
         if (mKey === 'minisistema_medida' && nextVal) {
+          STATE_SA.expandedModules[mKey] = true;
+          var mmArrow = bodyEl.querySelector('[data-tree-arrow="' + mKey + '"]');
+          if (mmArrow) mmArrow.textContent = '▼';
+          bodyEl.querySelectorAll('[data-sub-row-of="' + mKey + '"]').forEach(function (row) {
+            row.style.display = '';
+          });
           var freeInp = bodyEl.querySelector('[data-cfg-mod-price="' + mKey + '"]');
           if (freeInp) {
             freeInp.disabled = false;
@@ -5244,8 +5250,7 @@
         var sChk = bodyEl.querySelector('[data-tree-sub-chk="' + sKey + '"]');
         if (sChk) {
           sChk.checked = !sChk.checked;
-          STATE_SA.selectedSubmodules[sKey] = Boolean(sChk.checked);
-          syncIndeterminateAndDomTotals();
+          sChk.dispatchEvent(new Event('change'));
         }
       });
     });

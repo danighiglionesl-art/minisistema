@@ -414,6 +414,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "minisistema_medida",
   "minisistema_medida:mate_matica",
   "minisistema_medida:plan_devocional",
+  "minisistema_medida:personalizado",
   "mega_sistemas",
   "mega_sistemas:reikionline",
   "mega_sistemas:feriarte",
@@ -990,9 +991,16 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     name: "Minisistema a medida",
     description: "Desarrollo y configuración de un Minisistema personalizado a medida con precio de colocación libre al tildarlo.",
     defaultMonthlyArs: 0,
-    erpModuleKeys: ["minisistema_medida"],
+    erpModuleKeys: [
+      "minisistema_medida",
+      "minisistema_medida:mate_matica",
+      "minisistema_medida:plan_devocional",
+      "minisistema_medida:personalizado",
+    ],
     submodules: [
-      { key: "minisistema_medida", name: "Minisistema a medida (Precio libre)", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida:mate_matica", name: "Mate-Matica", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida:plan_devocional", name: "Plan Devocional", defaultMonthlyArs: 0 },
+      { key: "minisistema_medida:personalizado", name: "Otro desarrollo a medida (Precio libre)", defaultMonthlyArs: 0 },
     ],
   },
 ];

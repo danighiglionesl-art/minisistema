@@ -245,11 +245,15 @@
       secMenu.id = 'sec-menu-minisistemas-medida';
       secMenu.className = 'erp-section';
       secMenu.hidden = true;
+      var isBaseBread = Boolean(
+        (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) ||
+          (window.ERP_BRAND && window.ERP_BRAND.isBase)
+      );
       secMenu.innerHTML =
         '<div class="module-back-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">' +
           '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
             '<button type="button" class="btn-back-home" id="mm-back-home">← Volver a Pantalla Principal</button>' +
-            '<span class="module-breadcrumb">Administrador General · <strong>MiniSistemas a Medida</strong></span>' +
+            '<span class="module-breadcrumb">' + (isBaseBread ? 'Administrador General · ' : '') + '<strong>MiniSistemas a Medida</strong></span>' +
           '</div>' +
         '</div>' +
         '<div class="modules-grid" id="mm-submodules-grid" aria-label="Submódulos de MiniSistemas a Medida"></div>';

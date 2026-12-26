@@ -43552,7 +43552,14 @@ function initApp() {
       parentLbl.appendChild(parentSpan);
       branch.appendChild(parentLbl);
 
-      const subs = Array.isArray(mod.submodules) ? mod.submodules : [];
+      const rawSubs = Array.isArray(mod.submodules) ? mod.submodules : [];
+      const hasEnabledChildForMod =
+        hasTenantFilter &&
+        !alwaysAllowedModKeys.has(mod.key) &&
+        rawSubs.some((s) => tenantEnabledSet.has(String(s.key || '').trim().toLowerCase()));
+      const subs = hasEnabledChildForMod
+        ? rawSubs.filter((s) => tenantEnabledSet.has(String(s.key || '').trim().toLowerCase()))
+        : rawSubs;
       const childCheckboxes = [];
 
       if (subs.length > 0) {
