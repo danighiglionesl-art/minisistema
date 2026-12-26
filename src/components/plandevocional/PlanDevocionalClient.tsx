@@ -703,8 +703,8 @@ export function PlanDevocionalClient() {
         <span>Desarrollado por</span>
         <span className="pd-powered-badge">
           <img
-            src="/brand/logotipo-minisistema.png"
-            alt="MiniSistema"
+            src="/brand/header-isologotipo.png"
+            alt="MiniSistema — Sistemas a Medida"
             className="pd-powered-logo"
           />
         </span>
@@ -1195,8 +1195,6 @@ export function PlanDevocionalClient() {
                 “Y perseveraban en la doctrina de los apóstoles, en la comunión
                 unos con otros, en el partimiento del pan y en las oraciones.”
               </div>
-
-              {footerBrand}
             </main>
           )}
 
@@ -1356,8 +1354,6 @@ export function PlanDevocionalClient() {
                     })}
                 </div>
               )}
-
-              {footerBrand}
             </section>
           )}
 
@@ -1515,8 +1511,6 @@ export function PlanDevocionalClient() {
                   </div>
                 )}
               </div>
-
-              {footerBrand}
             </section>
           )}
 
@@ -1696,55 +1690,71 @@ export function PlanDevocionalClient() {
                   </div>
                 </div>
               </div>
-
-              {footerBrand}
             </section>
           )}
 
           {/* BOTTOM NAV */}
           <nav className="pd-bottom-nav" aria-label="Navegación principal">
-            <button
-              type="button"
-              className={`pd-nav-btn ${activeTab === "inicio" ? "active" : ""}`}
-              onClick={() => setActiveTab("inicio")}
-            >
-              <span className="pd-nav-icon" aria-hidden="true">
-                <Home size={19} strokeWidth={2.2} />
-              </span>
-              <span>Inicio</span>
-            </button>
-            <button
-              type="button"
-              className={`pd-nav-btn ${
-                activeTab === "calendario" ? "active" : ""
-              }`}
-              onClick={() => setActiveTab("calendario")}
-            >
-              <span className="pd-nav-icon" aria-hidden="true">
-                <CalendarDays size={19} strokeWidth={2.2} />
-              </span>
-              <span>Calendario</span>
-            </button>
-            <button
-              type="button"
-              className={`pd-nav-btn ${activeTab === "hoy" ? "active" : ""}`}
-              onClick={() => setActiveTab("hoy")}
-            >
-              <span className="pd-nav-icon" aria-hidden="true">
-                <BookOpen size={19} strokeWidth={2.2} />
-              </span>
-              <span>Hoy</span>
-            </button>
-            <button
-              type="button"
-              className={`pd-nav-btn ${activeTab === "guia" ? "active" : ""}`}
-              onClick={() => setActiveTab("guia")}
-            >
-              <span className="pd-nav-icon" aria-hidden="true">
-                <Lightbulb size={19} strokeWidth={2.2} />
-              </span>
-              <span>Guía</span>
-            </button>
+            <div className="pd-bottom-nav-inner">
+              <button
+                type="button"
+                className={`pd-nav-btn ${activeTab === "inicio" ? "active" : ""}`}
+                onClick={() => setActiveTab("inicio")}
+              >
+                <span className="pd-nav-icon" aria-hidden="true">
+                  <Home size={19} strokeWidth={2.2} />
+                </span>
+                <span>Inicio</span>
+              </button>
+              <button
+                type="button"
+                className={`pd-nav-btn ${
+                  activeTab === "calendario" ? "active" : ""
+                }`}
+                onClick={() => setActiveTab("calendario")}
+              >
+                <span className="pd-nav-icon" aria-hidden="true">
+                  <CalendarDays size={19} strokeWidth={2.2} />
+                </span>
+                <span>Calendario</span>
+              </button>
+              <button
+                type="button"
+                className={`pd-nav-btn ${activeTab === "hoy" ? "active" : ""}`}
+                onClick={() => setActiveTab("hoy")}
+              >
+                <span className="pd-nav-icon" aria-hidden="true">
+                  <BookOpen size={19} strokeWidth={2.2} />
+                </span>
+                <span>Hoy</span>
+              </button>
+              <button
+                type="button"
+                className={`pd-nav-btn ${activeTab === "guia" ? "active" : ""}`}
+                onClick={() => setActiveTab("guia")}
+              >
+                <span className="pd-nav-icon" aria-hidden="true">
+                  <Lightbulb size={19} strokeWidth={2.2} />
+                </span>
+                <span>Guía</span>
+              </button>
+              <a
+                href="https://www.minisistema.com.ar"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pd-nav-powered"
+                title="Desarrollado por MiniSistema"
+              >
+                <span className="pd-nav-powered-label">Desarrollado por</span>
+                <span className="pd-nav-powered-badge">
+                  <img
+                    src="/brand/header-isologotipo.png"
+                    alt="MiniSistema — Sistemas a Medida"
+                    className="pd-nav-powered-logo"
+                  />
+                </span>
+              </a>
+            </div>
           </nav>
         </>
       )}
