@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getCurrentCycleNumber,
+  getFirstMarkedReadingIso,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -222,9 +223,13 @@ export async function POST(req: NextRequest) {
         nextDoneCount > prevDoneCount ||
         nextNotesCount > prevNotesCount;
 
+      const firstMarkedIso = getFirstMarkedReadingIso(nextChapters);
+      const effectiveStartDate = firstMarkedIso || existing.startDate;
+
       const updated: DevocionalUserRecord = {
         ...existing,
-        currentCycle: getCurrentCycleNumber(existing.startDate, todayArIso),
+        startDate: effectiveStartDate,
+        currentCycle: getCurrentCycleNumber(effectiveStartDate, todayArIso),
         chaptersDone: nextChapters,
         notesList: nextNotes,
         lastReadingAt: hasNewActivity ? nowIso : existing.lastReadingAt,

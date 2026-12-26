@@ -311,6 +311,82 @@ export function getCurrentCycleNumber(
   return cycle;
 }
 
+export function countLeapDaysBetweenInclusive(
+  fromIso: string,
+  toIso: string
+): number {
+  if (toIso < fromIso) return 0;
+  const a = parseIsoDateParts(fromIso);
+  const b = parseIsoDateParts(toIso);
+  let count = 0;
+  for (let y = a.year; y <= b.year; y++) {
+    if (!isLeapYear(y)) continue;
+    const feb29 = `${y}-02-29`;
+    if (feb29 >= fromIso && feb29 <= toIso) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Devuelve la fecha ISO más temprana en la que el lector marcó al menos un capítulo leído.
+ * Esa fecha ancla el "Día 1" real de su Plan Devocional.
+ */
+export function getFirstMarkedReadingIso(
+  chaptersDone: Record<string, boolean>
+): string | null {
+  let earliest: string | null = null;
+  for (const [k, v] of Object.entries(chaptersDone)) {
+    if (v !== true) continue;
+    const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
+    if (!match) continue;
+    const dIso = match[1];
+    if (getReadingIndexForIsoDate(dIso) === null) continue;
+    if (!earliest || dIso < earliest) {
+      earliest = dIso;
+    }
+  }
+  return earliest;
+}
+
+/**
+ * Fecha efectiva del Día 1 del lector:
+ * - Si ya marcó al menos una lectura, es la fecha de su primer día marcado.
+ * - Si todavía no marcó ninguna lectura, es hoy (si empieza hoy, hoy es su Día 1).
+ */
+export function getEffectiveStartDateIso(
+  chaptersDone: Record<string, boolean>,
+  todayIso = getTodayIsoArgentina()
+): string {
+  const firstMarked = getFirstMarkedReadingIso(chaptersDone);
+  if (firstMarked) return firstMarked;
+  return todayIso;
+}
+
+/**
+ * Calcula el día personal dentro del plan (1..365) y el año/ciclo (1, 2, 3...)
+ * para `targetIso` contando desde `startDateIso` (Día 1), excluyendo el 29 de febrero.
+ * Devuelve `null` si `targetIso` es anterior al Día 1 del lector o si es 29 de febrero.
+ */
+export function getPersonalPlanDayInfo(
+  startDateIso: string,
+  targetIso: string
+): { cycle: number; dayInCycle: number; absoluteDay: number } | null {
+  if (getReadingIndexForIsoDate(targetIso) === null) return null;
+  if (targetIso < startDateIso) return null;
+  const calDiff = diffDaysIso(startDateIso, targetIso);
+  const leapDays = countLeapDaysBetweenInclusive(startDateIso, targetIso);
+  const readingOffset = Math.max(0, calDiff - leapDays);
+  const cycle = Math.floor(readingOffset / 365) + 1;
+  const dayInCycle = (readingOffset % 365) + 1;
+  return {
+    cycle,
+    dayInCycle,
+    absoluteDay: readingOffset + 1,
+  };
+}
+
 export function getDateForCycleDay(startDateIso: string, dayIdx: number): Date {
   const { year, month, day } = parseIsoDateParts(startDateIso);
   return new Date(year, month, day + dayIdx);

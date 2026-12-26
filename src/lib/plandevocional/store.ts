@@ -8,6 +8,8 @@ import {
   getCurrentCycleNumber,
   getCycleDateRange,
   getDateForCycleDay,
+  getEffectiveStartDateIso,
+  getPersonalPlanDayInfo,
   getReadingIndexForIsoDate,
   getTodayIsoArgentina,
   isValidIsoDate,
@@ -316,9 +318,10 @@ export function computeAdminReaderMetrics(
   alertDaysThreshold: number,
   todayIso = getTodayIsoArgentina()
 ): AdminReaderMetrics {
-  const currentCycle = getCurrentCycleNumber(user.startDate, todayIso);
+  const effectiveStart = getEffectiveStartDateIso(user.chaptersDone, todayIso);
+  const currentCycle = getCurrentCycleNumber(effectiveStart, todayIso);
   const { startIso: activeStart, endIso: activeEnd } = getCycleDateRange(
-    user.startDate,
+    effectiveStart,
     currentCycle
   );
 
@@ -331,8 +334,8 @@ export function computeAdminReaderMetrics(
 
   const completedDaysCount = activeDoneDates.length;
   const progressPct = Math.round((completedDaysCount / 365) * 100);
-  const todayReadingIdx = getReadingIndexForIsoDate(todayIso);
-  const currentPlanDay = todayReadingIdx !== null ? todayReadingIdx + 1 : 59;
+  const personalToday = getPersonalPlanDayInfo(effectiveStart, todayIso);
+  const currentPlanDay = personalToday ? personalToday.dayInCycle : 1;
 
   let totalReflections = 0;
   for (const arr of Object.values(user.notesList)) {
@@ -343,14 +346,14 @@ export function computeAdminReaderMetrics(
     user.lastReadingDate ||
     (user.createdAt && isValidIsoDate(user.createdAt.slice(0, 10))
       ? user.createdAt.slice(0, 10)
-      : user.startDate);
+      : effectiveStart);
 
   const daysInactive = Math.max(0, diffDaysIso(refDate, todayIso));
   const isAlert = daysInactive >= alertDaysThreshold;
 
   const cyclesSummary: AdminReaderMetrics["cycles"] = [];
   for (let c = 1; c <= currentCycle; c++) {
-    const range = getCycleDateRange(user.startDate, c);
+    const range = getCycleDateRange(effectiveStart, c);
     const doneInCycle = getCompletedIsoDates(
       user.chaptersDone,
       range.startIso,
