@@ -29,6 +29,7 @@ export function cleanPersonPart(raw: unknown): string {
   return String(raw ?? "")
     .trim()
     .replace(/\s+/g, " ")
+    .toLocaleUpperCase("es-AR")
     .slice(0, 80);
 }
 

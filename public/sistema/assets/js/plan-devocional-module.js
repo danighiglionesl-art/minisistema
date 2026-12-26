@@ -226,8 +226,8 @@
       var data = await apiCall('POST', {
         action: 'update_reader',
         dni: payload.dni,
-        nombre: payload.nombre,
-        apellido: payload.apellido,
+        nombre: String(payload.nombre || '').trim().toLocaleUpperCase('es-AR'),
+        apellido: String(payload.apellido || '').trim().toLocaleUpperCase('es-AR'),
         whatsapp: payload.whatsapp,
         startDate: payload.startDate
       });
@@ -324,8 +324,8 @@
           '</div>' +
           '<form id="ms-pd-edit-reader-form">' +
             '<div class="ms-pd-form-grid">' +
-              '<div class="ms-pd-field"><label>Nombre</label><input class="ms-pd-input" name="nombre" value="' + esc(reader.nombre) + '" required></div>' +
-              '<div class="ms-pd-field"><label>Apellido</label><input class="ms-pd-input" name="apellido" value="' + esc(reader.apellido) + '" required></div>' +
+              '<div class="ms-pd-field"><label>Nombre</label><input class="ms-pd-input" name="nombre" style="text-transform:uppercase;" value="' + esc(String(reader.nombre || '').toLocaleUpperCase('es-AR')) + '" required></div>' +
+              '<div class="ms-pd-field"><label>Apellido</label><input class="ms-pd-input" name="apellido" style="text-transform:uppercase;" value="' + esc(String(reader.apellido || '').toLocaleUpperCase('es-AR')) + '" required></div>' +
               '<div class="ms-pd-field"><label>WhatsApp</label><input class="ms-pd-input" name="whatsapp" value="' + esc(reader.whatsapp) + '" required></div>' +
               '<div class="ms-pd-field"><label>Fecha de inicio (Año ' + esc(reader.currentCycle) + ')</label><input class="ms-pd-input" type="date" name="startDate" value="' + esc(reader.startDate) + '" required></div>' +
             '</div>' +
@@ -367,7 +367,7 @@
         return (
           '<tr class="' + (r.isAlert ? 'is-alert' : '') + '">' +
             '<td>' +
-              '<div style="font-weight:700;color:#112D3A;">' + esc(r.apellido + ', ' + r.nombre) + '</div>' +
+              '<div style="font-weight:700;color:#112D3A;">' + esc((String(r.apellido || '') + ', ' + String(r.nombre || '')).toLocaleUpperCase('es-AR')) + '</div>' +
               '<div style="font-size:11.5px;color:#5b707d;">DNI ' + esc(formatDni(r.dni)) + '</div>' +
             '</td>' +
             '<td>' + (r.whatsapp ? esc(r.whatsapp) : '<span style="color:#94a3b8;">Sin WhatsApp</span>') + '</td>' +
@@ -580,13 +580,25 @@
 
     var editForm = STATE.container.querySelector('#ms-pd-edit-reader-form');
     if (editForm) {
+      ['nombre', 'apellido'].forEach(function (fieldName) {
+        var inp = editForm.querySelector('input[name="' + fieldName + '"]');
+        if (inp) {
+          inp.addEventListener('input', function () {
+            var pos = inp.selectionStart;
+            inp.value = String(inp.value || '').toLocaleUpperCase('es-AR');
+            if (typeof pos === 'number') {
+              try { inp.setSelectionRange(pos, pos); } catch (_e) {}
+            }
+          });
+        }
+      });
       editForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
         var fd = new FormData(editForm);
         updateReader({
           dni: STATE.detailDni,
-          nombre: fd.get('nombre'),
-          apellido: fd.get('apellido'),
+          nombre: String(fd.get('nombre') || '').trim().toLocaleUpperCase('es-AR'),
+          apellido: String(fd.get('apellido') || '').trim().toLocaleUpperCase('es-AR'),
           whatsapp: fd.get('whatsapp'),
           startDate: fd.get('startDate')
         });

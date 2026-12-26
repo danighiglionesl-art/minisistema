@@ -353,8 +353,8 @@ export function PlanDevocionalClient() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     const clean = dniInput.replace(/\D/g, "");
-    const nombre = nombreInput.trim();
-    const apellido = apellidoInput.trim();
+    const nombre = nombreInput.trim().toLocaleUpperCase("es-AR");
+    const apellido = apellidoInput.trim().toLocaleUpperCase("es-AR");
     const whatsapp = normalizeWhatsappDigits(whatsappInput);
 
     if (clean.length < 6 || clean.length > 10) {
@@ -840,10 +840,11 @@ export function PlanDevocionalClient() {
                       type="text"
                       autoComplete="given-name"
                       className="pd-input"
-                      placeholder="Tu nombre"
+                      style={{ textTransform: "uppercase" }}
+                      placeholder="TU NOMBRE"
                       value={nombreInput}
                       onChange={(e) => {
-                        setNombreInput(e.target.value);
+                        setNombreInput(e.target.value.toLocaleUpperCase("es-AR"));
                         setAuthError("");
                       }}
                       required
@@ -858,10 +859,11 @@ export function PlanDevocionalClient() {
                       type="text"
                       autoComplete="family-name"
                       className="pd-input"
-                      placeholder="Tu apellido"
+                      style={{ textTransform: "uppercase" }}
+                      placeholder="TU APELLIDO"
                       value={apellidoInput}
                       onChange={(e) => {
-                        setApellidoInput(e.target.value);
+                        setApellidoInput(e.target.value.toLocaleUpperCase("es-AR"));
                         setAuthError("");
                       }}
                       required
