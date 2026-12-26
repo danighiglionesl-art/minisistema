@@ -46820,12 +46820,21 @@ function initApp() {
 
   function executeAtajoAction(accionCode, shortcutObj = null) {
     if (!accionCode) return;
+    if (!isAtajoAllowedForActiveUser(accionCode)) return;
 
     if (shortcutObj) {
       const lastEl = document.getElementById('kpi-atajos-last');
       const lastSub = document.getElementById('kpi-atajos-last-sub');
       if (lastEl) lastEl.textContent = `CTRL + ${shortcutObj.tecla}`;
       if (lastSub) lastSub.textContent = shortcutObj.nombre;
+    }
+
+    if (accionCode.startsWith('mm:')) {
+      const mmKey = accionCode.slice(3);
+      if (typeof window.__MS_MINISISTEMAS_MEDIDA_OPEN__ === 'function') {
+        window.__MS_MINISISTEMAS_MEDIDA_OPEN__(mmKey);
+      }
+      return;
     }
 
     if (accionCode.startsWith('nav:')) {
@@ -47090,6 +47099,21 @@ function initApp() {
   }
 
   function isAtajoAllowedForActiveUser(accionCode) {
+    const code = String(accionCode || '').trim().toLowerCase();
+    if (code.startsWith('mm:')) {
+      const subKey = code.slice(3);
+      if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+        return Boolean(window.__MS_HAS_MODULE_ACCESS__('minisistema_medida', 'minisistema_medida:' + subKey));
+      }
+      const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+      return new Set(getUserAllowedModules(uKey)).has('minisistema_medida:' + subKey);
+    }
+    if (code === 'nav:sec-reporte-mejoras') {
+      if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+        return Boolean(window.__MS_HAS_MODULE_ACCESS__('ayuda', 'ayuda:reporte_mejoras'));
+      }
+      return true;
+    }
     const reqMod = getAtajoActionRequiredModule(accionCode);
     if (!reqMod) return true;
     if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
@@ -47126,6 +47150,28 @@ function initApp() {
   function renderAtajosSection() {
     if (!Array.isArray(STATE.atajos) || STATE.atajos.length === 0) {
       loadAtajosStore();
+    }
+    // Asegurar atajo directo útil para Plan Devocional cuando el usuario lo tiene habilitado
+    if (
+      isAtajoAllowedForActiveUser('mm:plan_devocional') &&
+      !STATE.atajos.some((a) => String(a.accion || '').toLowerCase() === 'mm:plan_devocional')
+    ) {
+      const nextId = STATE.atajos.reduce((mx, a) => Math.max(mx, Number(a.id) || 0), 0) + 1;
+      const usedAllowedKeys = new Set(
+        STATE.atajos
+          .filter((a) => isAtajoAllowedForActiveUser(a.accion))
+          .map((a) => normalizeAtajoKey(a.tecla))
+      );
+      const prefKey = !usedAllowedKeys.has('1') ? '1' : !usedAllowedKeys.has('P') ? 'P' : 'D';
+      STATE.atajos.unshift({
+        id: nextId,
+        tecla: prefKey,
+        accion: 'mm:plan_devocional',
+        nombre: 'ABRIR PLAN DEVOCIONAL',
+        modulo: 'PLAN DEVOCIONAL',
+        activo: true,
+        esPersonalizado: false
+      });
     }
     syncAtajosUIInModules();
     syncAtajosFormSelectByPermissions();
@@ -47453,7 +47499,10 @@ function initApp() {
         const fnKey = `F${fnKeyMatch[1]}`;
         if (fnKey !== 'F5' && fnKey !== 'F11' && fnKey !== 'F12') {
           const fnShortcut = (STATE.atajos || []).find(
-            (a) => a.activo !== false && normalizeAtajoKey(a.tecla) === fnKey
+            (a) =>
+              a.activo !== false &&
+              normalizeAtajoKey(a.tecla) === fnKey &&
+              isAtajoAllowedForActiveUser(a.accion)
           );
           if (fnShortcut) {
             e.preventDefault();
@@ -47498,7 +47547,10 @@ function initApp() {
       }
 
       const match = (STATE.atajos || []).find(
-        (a) => a.activo !== false && normalizeAtajoKey(a.tecla) === pressedKey
+        (a) =>
+          a.activo !== false &&
+          normalizeAtajoKey(a.tecla) === pressedKey &&
+          isAtajoAllowedForActiveUser(a.accion)
       );
       if (!match) {
         // Si no hay un atajo configurado para esta tecla, dejamos el comportamiento nativo del navegador (ej. Ctrl+V, Ctrl+Z, Ctrl+A)
