@@ -1110,7 +1110,8 @@ function processReferralDualBonus(
 
 const CONVENIO_NEGRO11_CODE = "NEGRO11";
 const CONVENIO_NEGRO11_START_ISO = "2026-12-24";
-const CONVENIO_NEGRO11_DEADLINE_ISO = "2027-01-15"; // Vence 15/01/2027 a las 00:00 hs (Argentina)
+const CONVENIO_NEGRO11_DEADLINE_ISO = "2027-01-16"; // Abierto todo el viernes 15/01/2027 hasta medianoche (00:00 hs fin del 15/01)
+const CONVENIO_NEGRO11_SORTEO_TEXTO = "Sábado 16/01/2027 · 13:00 hs (EN VIVO)";
 const CONVENIO_NEGRO11_BONUS_PTS = 2000;
 const CONVENIO_NEGRO11_PREMIO_ARS = 50000;
 
@@ -1139,7 +1140,8 @@ function ensureConvenioNegro11State(db: AnyObj): AnyObj {
   conv.premioMonto = CONVENIO_NEGRO11_PREMIO_ARS;
   conv.premioDescripcion = '$ 50.000 para jugadas en Agencia "Negro el 11"';
   conv.cierreIso = CONVENIO_NEGRO11_DEADLINE_ISO;
-  conv.cierreTexto = "15/01/2027 · 00:00 hs";
+  conv.cierreTexto = "Viernes 15/01/2027 · 00:00 hs";
+  conv.sorteoProgramadoTexto = CONVENIO_NEGRO11_SORTEO_TEXTO;
   if (!Array.isArray(conv.participantes)) {
     conv.participantes = [];
   } else {
@@ -1384,7 +1386,8 @@ function buildClientConvenioNegro11PortalView(
     agenciaNombre: 'Agencia de Quinielas "Negro el 11"',
     inscripcionAbierta,
     cierreIso: CONVENIO_NEGRO11_DEADLINE_ISO,
-    cierreTexto: "15/01/2027 · 00:00 hs",
+    cierreTexto: "Viernes 15/01/2027 · 00:00 hs",
+    sorteoProgramadoTexto: CONVENIO_NEGRO11_SORTEO_TEXTO,
     premioMonto: CONVENIO_NEGRO11_PREMIO_ARS,
     premioDescripcion: '$ 50.000 para jugadas en Agencia "Negro el 11"',
     totalParticipantes: participantes.length,
@@ -5764,7 +5767,8 @@ export async function handleErpClientes(
           agenciaNombre: 'Agencia de Quinielas "Negro el 11"',
           bonoPuntos: CONVENIO_NEGRO11_BONUS_PTS,
           premioSorteo: '$ 50.000 para jugadas en Agencia "Negro el 11"',
-          cierreTexto: "15/01/2027 · 00:00 hs",
+          cierreTexto: "Viernes 15/01/2027 · 00:00 hs",
+          sorteoProgramadoTexto: CONVENIO_NEGRO11_SORTEO_TEXTO,
         });
       }
 
@@ -6678,7 +6682,7 @@ export async function handleErpClientes(
             {
               ok: false,
               message:
-                "La inscripción sigue abierta hasta el 15/01/2027 a las 00:00 hs. El sorteo oficial se habilita automáticamente al cumplirse el cierre.",
+                "La inscripción sigue abierta durante todo el viernes 15/01/2027 hasta medianoche (00:00 hs). El sorteo en vivo está programado para el Sábado 16/01/2027 a las 13:00 hs.",
             },
             { status: 400 }
           );

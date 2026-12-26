@@ -2919,10 +2919,10 @@
     var drawBtnLabel = sorteo.realizado
       ? '✓ Sorteo Oficial Realizado'
       : inscAbierta
-        ? '🔒 Habilitado el 15/01/2027 (00:00 hs)'
+        ? '🔒 Sorteo EN VIVO: Sáb 16/01 · 13:00 hs'
         : parts.length === 0
           ? 'Sin cupones en urna'
-          : '🎱 Girar Bolillero Oficial ($ 50.000)';
+          : '🎱 Girar Bolillero En Vivo ($ 50.000)';
 
     var drumDisplayCode = win
       ? win.cuponCodigo
@@ -2970,13 +2970,13 @@
         '</div>' +
         '<div class="kpi-box">' +
           '<span class="kpi-label">Cierre de Inscripción</span>' +
-          '<strong class="kpi-value" style="font-size:1.15rem;">15/01/2027 · 00:00 hs</strong>' +
+          '<strong class="kpi-value" style="font-size:1.12rem;">Vier 15/01/2027 · 00:00 hs</strong>' +
           '<span class="kpi-sub">' + (inscAbierta ? '🟢 Inscripción abierta' : '🔒 Padrón cerrado') + '</span>' +
         '</div>' +
         '<div class="kpi-box">' +
-          '<span class="kpi-label">Sorteo $ 50.000 (Negro el 11)</span>' +
-          '<strong class="kpi-value" style="font-size:1.15rem;">' + (win ? esc(win.cuponCodigo) : 'Pendiente') + '</strong>' +
-          '<span class="kpi-sub">' + (win ? esc(win.clienteNombre) : 'Bolillero Digital Oficial') + '</span>' +
+          '<span class="kpi-label">Sorteo EN VIVO ($ 50.000)</span>' +
+          '<strong class="kpi-value" style="font-size:1.12rem;">' + (win ? esc(win.cuponCodigo) : 'Sáb 16/01 · 13:00 hs') + '</strong>' +
+          '<span class="kpi-sub">' + (win ? esc(win.clienteNombre) : '🔴 En Vivo · Instagram y App') + '</span>' +
         '</div>' +
       '</div>' +
 
@@ -2987,7 +2987,7 @@
           '<img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
           '<div style="text-align:left;">' +
             '<div style="font-size:1.15rem;font-weight:950;color:#ffffff;line-height:1.15;">BOLILLERO OFICIAL · CASA NUEVA + NEGRO EL 11</div>' +
-            '<div style="font-size:0.84rem;font-weight:700;color:#fbd872;">Sorteo $ 50.000 en Jugadas · Código Agencia: NEGRO11</div>' +
+            '<div style="font-size:0.84rem;font-weight:700;color:#fbd872;">Sorteo $ 50.000 · 🔴 EN VIVO Sábado 16/01/2027 · 13:00 hs</div>' +
           '</div>' +
         '</div>' +
 

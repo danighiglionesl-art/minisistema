@@ -2754,9 +2754,9 @@
             d.style.color = '#e5e5ef';
             d.innerHTML = openNow
               ? compact
-                ? 'Registrate gratis: ganás <strong>+2.000 puntos</strong> y participás por <strong>$ 50.000 en jugadas</strong>.'
-                : 'Completá tu registro como nuevo usuario antes del <strong>15/01/2027 (00:00 hs)</strong>: ganás <strong>+2.000 puntos automáticos</strong> y tu cupón para el <strong>Sorteo de $ 50.000</strong> en Agencia "Negro el 11".'
-              : 'El período de inscripción cerró el 15/01/2027 a las 00:00 hs.';
+                ? 'Registrate gratis: ganás <strong>+2.000 puntos</strong> y participás del <strong>Sorteo EN VIVO (Sáb 16/01 · 13:00 hs)</strong> por <strong>$ 50.000</strong>.'
+                : 'Registrate como nuevo usuario hasta el <strong>viernes 15/01/2027 (00:00 hs)</strong>: ganás <strong>+2.000 puntos automáticos</strong> y participás del <strong>Sorteo EN VIVO (Sábado 16/01 · 13:00 hs)</strong> por <strong>$ 50.000</strong> en Agencia "Negro el 11".'
+              : 'El período de inscripción cerró el viernes 15/01/2027 a las 00:00 hs.';
           }
         };
         applyN11Banner('reg-referral-invite-banner', 'reg-referral-invite-title', 'reg-referral-invite-desc', false);
@@ -5720,9 +5720,9 @@
             <div style="font-size:1.35rem;font-weight:950;color:#fbd872;font-family:'JetBrains Mono',monospace;margin-top:0.2rem;">${escapeHtml(cuponCod)}</div>
           </div>
         </div>
-        <div style="background:rgba(212,164,30,0.1);border:1px solid rgba(212,164,30,0.35);border-radius:12px;padding:0.7rem 0.85rem;font-size:0.84rem;color:#e5e5ef;line-height:1.4;">
+        <div style="background:rgba(212,164,30,0.1);border:1px solid rgba(212,164,30,0.35);border-radius:12px;padding:0.7rem 0.85rem;font-size:0.84rem;color:#e5e5ef;line-height:1.45;">
           Ya participás por <strong>$ 50.000 en jugadas</strong> en <strong>Agencia "Negro el 11"</strong>.<br>
-          Cierre de inscripción: <strong>15/01/2027 · 00:00 hs</strong>.
+          🔴 <strong>Sorteo EN VIVO:</strong> Sábado 16/01/2027 · 13:00 hs (Instagram y App).
         </div>
       </div>
       <div style="padding:0.85rem 1.2rem;border-top:1px solid rgba(212,164,30,0.25);display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
@@ -5766,7 +5766,7 @@
     const voucher = conv?.miVoucherGanador || null;
 
     let statusPillHtml = `<span style="padding:0.25rem 0.7rem;border-radius:999px;background:rgba(75,227,154,0.16);border:1px solid #3ce096;color:#4be39a;font-size:0.73rem;font-weight:900;">EN URNA · PARTICIPANDO</span>`;
-    let detailHtml = `Sorteo de <strong>$ 50.000 en jugadas</strong> en Agencia "Negro el 11" · Cierre inscripción: <strong>15/01/2027 · 00:00 hs</strong>`;
+    let detailHtml = `Sorteo de <strong>$ 50.000 en jugadas</strong> en Agencia "Negro el 11" · 🔴 <strong>EN VIVO: Sábado 16/01/2027 · 13:00 hs</strong> (Instagram y App)`;
 
     if (esGanador && voucher) {
       const entregado = String(voucher.estadoEntrega || '').toUpperCase() === 'ENTREGADO';
