@@ -2982,11 +2982,11 @@
 
       '<div class="n11-stage-box" id="n11-bolillero-stage">' +
         '<div style="display:flex;align-items:center;justify-content:center;gap:0.9rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
-          '<img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:56px;height:56px;border-radius:50%;object-fit:contain;" />' +
-          '<span style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#f7d060,#d4a41e);color:#09090c;font-weight:950;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;">×</span>' +
-          '<img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:56px;height:56px;border-radius:50%;object-fit:contain;" />' +
+          '<img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
+          '<span style="width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#ffe07d,#d4a41e);color:#09090c;font-weight:950;display:inline-flex;align-items:center;justify-content:center;font-size:1.75rem;line-height:1;box-shadow:0 6px 18px rgba(212,164,30,0.4);">+</span>' +
+          '<img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
           '<div style="text-align:left;">' +
-            '<div style="font-size:1.15rem;font-weight:950;color:#ffffff;line-height:1.15;">BOLILLERO OFICIAL · CASA NUEVA × NEGRO EL 11</div>' +
+            '<div style="font-size:1.15rem;font-weight:950;color:#ffffff;line-height:1.15;">BOLILLERO OFICIAL · CASA NUEVA + NEGRO EL 11</div>' +
             '<div style="font-size:0.84rem;font-weight:700;color:#fbd872;">Sorteo $ 50.000 en Jugadas · Código Agencia: NEGRO11</div>' +
           '</div>' +
         '</div>' +

@@ -2747,7 +2747,7 @@
           if (t) {
             t.style.color = '#fbd872';
             t.textContent = openNow
-              ? 'Convenio Casa Nueva × Agencia "Negro el 11"'
+              ? 'Convenio Casa Nueva + Agencia "Negro el 11"'
               : 'Convenio Agencia "Negro el 11" finalizado';
           }
           if (d) {
@@ -5701,9 +5701,9 @@
     dlg.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.1rem;border-bottom:1px solid rgba(212,164,30,0.3);background:#16140d;">
         <div style="display:flex;align-items:center;gap:0.55rem;">
-          <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:32px;height:32px;border-radius:50%;object-fit:contain;" />
-          <span style="color:#fbd872;font-weight:900;">×</span>
-          <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:32px;height:32px;border-radius:50%;object-fit:contain;" />
+          <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
+          <span style="width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#ffe07d,#d4a41e);color:#09090c;font-size:1.15rem;font-weight:950;line-height:1;display:inline-flex;align-items:center;justify-content:center;">+</span>
+          <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
           <strong style="font-size:0.96rem;color:#fbd872;">Convenio Activado</strong>
         </div>
         <button type="button" id="nx-n11-wlc-x" aria-label="Cerrar" style="width:32px;height:32px;border-radius:10px;border:1px solid rgba(212,164,30,0.4);background:#1f1d14;color:#ffffff;font-weight:800;cursor:pointer;">✕</button>
