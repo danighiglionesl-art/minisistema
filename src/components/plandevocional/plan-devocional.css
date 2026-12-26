@@ -1113,6 +1113,51 @@
   margin-bottom: 6px;
 }
 
+.pd-pwa-installed {
+  background: var(--ms-menta-bg);
+  border: 1px solid var(--ms-menta-border);
+  color: var(--ms-menta-dark);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pd-pwa-action {
+  margin-bottom: 12px;
+}
+
+.pd-pwa-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pd-pwa-platform {
+  background: var(--surface-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.pd-pwa-platform-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ms-petroleo);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pd-pwa-platform p {
+  margin: 0;
+}
+
 /* Bottom Navigation Bar */
 .pd-bottom-nav {
   position: fixed;

@@ -11,11 +11,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Download,
   Home,
   LayoutGrid,
   Lightbulb,
   List,
   MessageSquareText,
+  Monitor,
   Plus,
   Quote,
   Share2,
@@ -41,6 +43,11 @@ const STORAGE_DNI_KEY = "ccnv_plan_devocional_dni_v1";
 type ActiveTab = "inicio" | "calendario" | "hoy" | "guia";
 type AuthStep = "dni" | "register";
 type CalMode = "grid" | "list";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
 
 function formatDniDisplay(dni: string): string {
   const digits = dni.replace(/\D/g, "");
@@ -70,6 +77,10 @@ export function PlanDevocionalClient() {
   const [currentMonth, setCurrentMonth] = useState<number>(initialMonth);
   const [calMode, setCalMode] = useState<CalMode>("grid");
   const [reflectionInput, setReflectionInput] = useState("");
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalledPwa, setIsInstalledPwa] = useState(false);
+  const [installingPwa, setInstallingPwa] = useState(false);
 
   const [syncError, setSyncError] = useState("");
   const syncInFlightRef = useRef(false);
@@ -131,6 +142,54 @@ export function PlanDevocionalClient() {
     },
     [flushSyncQueue]
   );
+
+  // Register PWA Service Worker & capture install prompt
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+        true;
+    setIsInstalledPwa(standalone);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/plandevocional/sw.js", { scope: "/plandevocional" })
+        .catch(() => {});
+    }
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setInstallPrompt(null);
+      setIsInstalledPwa(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  async function handleInstallPwa() {
+    if (!installPrompt) return;
+    setInstallingPwa(true);
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsInstalledPwa(true);
+        setInstallPrompt(null);
+      }
+    } finally {
+      setInstallingPwa(false);
+    }
+  }
 
   // Auto-load saved DNI on mount
   useEffect(() => {
@@ -1067,14 +1126,84 @@ export function PlanDevocionalClient() {
                   <span className="pd-guide-icon" aria-hidden="true">
                     <Smartphone size={16} strokeWidth={2.2} />
                   </span>
-                  <span>Cómo instalar en tu celular</span>
+                  <span>Cómo instalar como app (PWA)</span>
                 </h3>
-                <p>
-                  Abrí el menú de tu navegador (los tres puntitos arriba a la
-                  derecha en Android, o el botón Compartir en iPhone) y tocá{" "}
-                  <strong>“Agregar a la pantalla principal”</strong> para tenerlo
-                  como una app.
-                </p>
+
+                {isInstalledPwa ? (
+                  <div className="pd-pwa-installed">
+                    <CheckCircle2 size={16} strokeWidth={2.4} aria-hidden="true" />
+                    <span>Aplicación instalada en este dispositivo</span>
+                  </div>
+                ) : installPrompt ? (
+                  <div className="pd-pwa-action">
+                    <button
+                      type="button"
+                      className="pd-btn-primary"
+                      onClick={handleInstallPwa}
+                      disabled={installingPwa}
+                    >
+                      <Download size={17} strokeWidth={2.3} aria-hidden="true" />
+                      <span>
+                        {installingPwa
+                          ? "Instalando..."
+                          : "Instalar aplicación en este dispositivo"}
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className="pd-pwa-steps">
+                  <div className="pd-pwa-platform">
+                    <div className="pd-pwa-platform-title">
+                      <Smartphone size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <span>Android (Chrome)</span>
+                    </div>
+                    <ol>
+                      <li>
+                        Tocá el menú de los <strong>tres puntos</strong> (arriba a
+                        la derecha).
+                      </li>
+                      <li>
+                        Seleccioná <strong>“Instalar aplicación”</strong> o{" "}
+                        <strong>“Agregar a la pantalla principal”</strong>.
+                      </li>
+                      <li>
+                        Confirmá tocando <strong>“Instalar”</strong>.
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div className="pd-pwa-platform">
+                    <div className="pd-pwa-platform-title">
+                      <Smartphone size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <span>iPhone / iPad (Safari)</span>
+                    </div>
+                    <ol>
+                      <li>
+                        Tocá el botón <strong>Compartir</strong> en la barra
+                        inferior.
+                      </li>
+                      <li>
+                        Elegí <strong>“Agregar a inicio”</strong>.
+                      </li>
+                      <li>
+                        Confirmá con <strong>“Agregar”</strong> arriba a la
+                        derecha.
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div className="pd-pwa-platform">
+                    <div className="pd-pwa-platform-title">
+                      <Monitor size={14} strokeWidth={2.3} aria-hidden="true" />
+                      <span>Computadora (Chrome / Edge)</span>
+                    </div>
+                    <p>
+                      Hacé clic en el ícono de <strong>Instalar</strong> en el
+                      extremo derecho de la barra de direcciones y confirmá.
+                    </p>
+                  </div>
+                </div>
               </div>
             </section>
           )}
