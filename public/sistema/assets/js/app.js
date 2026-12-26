@@ -47030,31 +47030,140 @@ function initApp() {
     tInp?.select();
   }
 
+  function getAtajoActionRequiredModule(accionCode) {
+    const code = String(accionCode || '').trim().toLowerCase();
+    if (!code) return null;
+    if (
+      code === 'act:omnibox' ||
+      code === 'act:toggle-theme' ||
+      code === 'nav:sec-inicio' ||
+      code === 'nav:sec-perfil-usuario' ||
+      code === 'nav:sec-atajos' ||
+      code === 'nav:sec-manual-usuario'
+    ) {
+      return null;
+    }
+    if (code.startsWith('caja:') || code.startsWith('pos:') || code === 'nav:sec-comprobantes-emitidos' || code === 'nav:sec-menu-facturacion') {
+      return 'facturacion';
+    }
+    if (code === 'nav:sec-caja-central' || code === 'nav:sec-menu-fondos' || code === 'nav:sec-stock-valorizado') {
+      return 'fondos';
+    }
+    if (
+      code === 'nav:sec-articulos' ||
+      code === 'modal:nuevo-articulo' ||
+      code === 'modal:duplicar-articulo' ||
+      code === 'nav:sec-config-precios' ||
+      code === 'nav:sec-abm-marcas' ||
+      code === 'nav:sec-abm-rubros' ||
+      code === 'nav:sec-control-stock' ||
+      code === 'nav:sec-stock-negativo' ||
+      code === 'nav:sec-precios-gondola' ||
+      code === 'nav:sec-menu-ofertas' ||
+      code === 'nav:sec-menu-articulos'
+    ) {
+      return 'articulos';
+    }
+    if (code === 'nav:sec-clientes' || code === 'modal:nuevo-cliente' || code === 'nav:sec-cuentas-corrientes' || code === 'nav:sec-menu-clientes') {
+      return 'clientes';
+    }
+    if (
+      code === 'nav:sec-proveedores' ||
+      code === 'modal:nuevo-proveedor' ||
+      code === 'nav:sec-menu-proveedores' ||
+      code.startsWith('nav:sec-factura-proveedor') ||
+      code === 'nav:sec-menu-factura-proveedor' ||
+      code === 'nav:sec-factura-carga-rapida' ||
+      code === 'nav:sec-pedidos-proveedores'
+    ) {
+      return 'proveedores';
+    }
+    if (code === 'nav:sec-menu-fidelizacion' || code.startsWith('nav:sec-fid-')) {
+      return 'fidelizacion';
+    }
+    if (code === 'nav:sec-menu-carrito' || code.startsWith('nav:sec-carrito-') || code === 'modal:registro-web') {
+      return 'carrito';
+    }
+    if (code === 'nav:sec-menu-estadisticas') return 'estadisticas';
+    if (code === 'nav:sec-verificador-precios') return 'verificador';
+    return null;
+  }
+
+  function isAtajoAllowedForActiveUser(accionCode) {
+    const reqMod = getAtajoActionRequiredModule(accionCode);
+    if (!reqMod) return true;
+    if (typeof window.__MS_HAS_MODULE_ACCESS__ === 'function') {
+      return Boolean(window.__MS_HAS_MODULE_ACCESS__(reqMod));
+    }
+    const uKey = String(STATE.currentUser?.username || '').toLowerCase();
+    const allowed = new Set(getUserAllowedModules(uKey));
+    return allowed.has(reqMod);
+  }
+
+  function syncAtajosFormSelectByPermissions() {
+    const sel = document.getElementById('atajo-accion');
+    if (!sel) return;
+    let firstVisibleVal = '';
+    sel.querySelectorAll('optgroup').forEach((grp) => {
+      let anyOptVisible = false;
+      grp.querySelectorAll('option').forEach((opt) => {
+        const ok = isAtajoAllowedForActiveUser(opt.value);
+        opt.hidden = !ok;
+        opt.disabled = !ok;
+        if (ok) {
+          anyOptVisible = true;
+          if (!firstVisibleVal) firstVisibleVal = opt.value;
+        }
+      });
+      grp.hidden = !anyOptVisible;
+    });
+    const curOpt = sel.selectedOptions?.[0];
+    if ((!curOpt || curOpt.disabled || curOpt.hidden) && firstVisibleVal) {
+      sel.value = firstVisibleVal;
+    }
+  }
+
   function renderAtajosSection() {
     if (!Array.isArray(STATE.atajos) || STATE.atajos.length === 0) {
       loadAtajosStore();
     }
     syncAtajosUIInModules();
+    syncAtajosFormSelectByPermissions();
 
-    const total = STATE.atajos.length;
-    const activos = STATE.atajos.filter((a) => a.activo !== false).length;
-    const custom = STATE.atajos.filter((a) => a.esPersonalizado).length;
+    const scopedAtajos = STATE.atajos.filter((a) => isAtajoAllowedForActiveUser(a.accion));
+    const total = scopedAtajos.length;
+    const activos = scopedAtajos.filter((a) => a.activo !== false).length;
+    const custom = scopedAtajos.filter((a) => a.esPersonalizado).length;
 
     const kpiAct = document.getElementById('kpi-atajos-activos');
     const kpiSub = document.getElementById('kpi-atajos-total-sub');
     const kpiCus = document.getElementById('kpi-atajos-custom');
     if (kpiAct) kpiAct.textContent = String(activos);
-    if (kpiSub) kpiSub.textContent = `${total} atajos configurados en total`;
+    if (kpiSub) kpiSub.textContent = `${total} atajos habilitados en tu perfil`;
     if (kpiCus) kpiCus.textContent = String(custom);
 
     if (!STATE.editingAtajoId && !document.getElementById('atajo-nombre')?.value) {
       syncAtajoFormFieldsFromAction();
     }
 
+    const modFilterSel = document.getElementById('atajos-filter-modulo');
+    if (modFilterSel) {
+      const prevModVal = modFilterSel.value || '';
+      const validMods = Array.from(
+        new Set(scopedAtajos.map((a) => String(a.modulo || '').trim()).filter(Boolean))
+      );
+      modFilterSel.innerHTML =
+        '<option value="">Todos los módulos habilitados</option>' +
+        validMods
+          .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+          .join('');
+      modFilterSel.value = validMods.includes(prevModVal) ? prevModVal : '';
+    }
+
     const q = normalizeStr(document.getElementById('atajos-filter-q')?.value || '');
     const modFilter = (document.getElementById('atajos-filter-modulo')?.value || '').trim().toUpperCase();
 
-    const filtered = STATE.atajos.filter((a) => {
+    const filtered = scopedAtajos.filter((a) => {
       if (modFilter && String(a.modulo).toUpperCase() !== modFilter) return false;
       if (q) {
         const hay = normalizeStr(`CTRL + ${a.tecla} CTRL+${a.tecla} ${a.tecla} ${a.nombre} ${a.modulo}`);
@@ -99156,25 +99265,96 @@ function initApp() {
             shortcut: 'CTRL + Q / CTRL + K',
             openSection: 'sec-atajos',
             description:
-              'Permite consultar, crear o personalizar combinaciones rápidas de teclado en formato CTRL + Tecla para abrir cualquier caja, módulo o función sin usar el mouse.',
+              'Permite consultar, crear o personalizar combinaciones rápidas de teclado en formato CTRL + Tecla para abrir cualquiera de tus módulos habilitados sin usar el mouse.',
             steps: [
               'Presionar CTRL + K desde cualquier pantalla para abrir el Buscador Inteligente de Funciones (Omnibox) en la barra superior.',
-              'Presionar CTRL + Q o entrar a "Atajos" para ver la tabla completa de atajos activos (CTRL+1 Caja 1, CTRL+2 Caja 2, CTRL+3 Caja 3, CTRL+G Nuevo Artículo, CTRL+D Duplicar, CTRL+H Manual del Usuario, etc.).',
-              'Usar el formulario izquierdo para asignar o personalizar un nuevo atajo.'
+              'Presionar CTRL + Q o entrar a "Atajos" para ver los atajos disponibles para tus módulos habilitados (ej: CTRL + K Buscador, CTRL + H Manual del Usuario, CTRL + Q Atajos, CTRL + M Tema Claro/Oscuro).',
+              'Usar el formulario izquierdo para asignar o personalizar un nuevo atajo sobre tus pantallas habilitadas.'
             ],
-            keyRules: 'Todos los atajos se sincronizan en el servidor para mantenerse disponibles en todos los puestos de trabajo.',
+            keyRules: 'Cada usuario visualiza y ejecuta únicamente atajos vinculados a los módulos habilitados en su perfil.',
             sampleBadge: 'VELOCIDAD OPERATIVA · CTRL + TECLA',
             sampleTitle: 'Atajos de Teclado y Omnibox',
             kpi1: ['Buscador Global', 'CTRL + K (Omnibox)'],
             kpi2: ['Manual Usuario', 'CTRL + H'],
             kpi3: ['Módulo Atajos', 'CTRL + Q'],
             sampleRows: [
-              ['CTRL + 1 / 2 / 3 · Abrir Cajas', 'Acceso directo a Caja 1, 2 o 3', 'Activo'],
-              ['CTRL + G / CTRL + D · Artículos', 'Nuevo Artículo / Duplicar Artículo', 'Activo'],
-              ['CTRL + H · Manual del Usuario', 'Consulta con IA y Descarga PDF', 'Activo']
+              ['CTRL + K · Buscador Inteligente', 'Acceso directo a tus funciones', 'Activo'],
+              ['CTRL + H · Manual del Usuario', 'Consulta con IA y Descarga PDF', 'Activo'],
+              ['CTRL + M · Fondo Claro / Oscuro', 'Alterna el tema visual del puesto', 'Activo']
             ],
             sampleCallout: 'Todos los atajos operan con el estándar rápido CTRL + Tecla',
             sampleBtn: '⌨️ Abrir Módulo de Atajos'
+          }
+        ]
+      },
+      {
+        key: 'minisistema_medida',
+        title: 'MiniSistemas a Medida',
+        icon: '🧩',
+        summary: 'Módulos operativos desarrollados a medida habilitados para tu sistema.',
+        openSection: 'sec-menu-minisistemas-medida',
+        processes: [
+          {
+            key: 'minisistema_medida:plan_devocional',
+            promotedTitle: 'Plan Devocional',
+            promotedIcon: '📖',
+            promotedSummary:
+              'Seguimiento de lectores del plan bíblico anual de 365 días, control de avance diario, alertas de lectores atrasados y recordatorios directos por WhatsApp.',
+            openMmSub: 'plan_devocional',
+            title: 'Gestión de Lectores, Ciclo Continuo de 365 Días y Alertas de Atraso',
+            openSection: 'sec-minisistemas-medida-detail',
+            description:
+              'Permite visualizar en tiempo real a todos los lectores registrados en el sitio público, controlar su día de lectura dentro del ciclo continuo de 365 días, configurar el umbral de alertas por días sin leer y enviar recordatorios directos por WhatsApp.',
+            steps: [
+              'Ingresar al módulo "Plan Devocional" desde la Pantalla Principal para ver los KPIs: Lectores Registrados, Al Día, En Alerta y Avance Promedio.',
+              'Usar el buscador para filtrar lectores por DNI, nombre, apellido o WhatsApp, y el selector de estado para ver Todos, Al día o En alerta.',
+              'Ajustar el botón "Alertas (X d)" para definir cuántos días sin marcar lectura activan el estado de alerta automática.',
+              'En cada lector: pulsar "WhatsApp" para enviarle un mensaje directo, "Ver" para consultar su progreso día por día o "Eliminar" si corresponde darlo de baja.'
+            ],
+            keyRules:
+              'El conteo personal de cada lector inicia en Día 1 a partir del primer día de lectura que marca en el sitio público y avanza de forma continua en ciclos de 365 días.',
+            sampleBadge: 'PLAN DEVOCIONAL · SEGUIMIENTO 365 DÍAS',
+            sampleTitle: 'Panel de Lectores y Alertas',
+            kpi1: ['Ciclo Continuo', 'Año 1 · 365 Días'],
+            kpi2: ['Alertas Atraso', 'Umbral Configurable'],
+            kpi3: ['Contacto Directo', 'WhatsApp por Lector'],
+            sampleRows: [
+              ['① Buscador y Filtro por Estado', 'Filtra por DNI, nombre o estado de alerta', 'Instantáneo'],
+              ['② Seguimiento Individual ("Ver")', 'Detalle de avance y porcentaje de lectura', 'En vivo'],
+              ['③ Recordatorio por WhatsApp', 'Abre el chat directo con el lector', '1 Clic']
+            ],
+            sampleCallout: 'Sincronizado en tiempo real con el sitio público del Plan Devocional',
+            sampleBtn: '📖 Abrir Plan Devocional'
+          },
+          {
+            key: 'minisistema_medida:mate_matica',
+            promotedTitle: 'Mate-Matica',
+            promotedIcon: '🧉',
+            promotedSummary:
+              'Gestión integral de pedidos, catálogo de productos, condiciones mayoristas y control de ventas de Mate-Mática.',
+            openMmSub: 'mate_matica',
+            title: 'Gestión Integral de Mate-Mática (Pedidos, Catálogo y Condiciones)',
+            openSection: 'sec-minisistemas-medida-detail',
+            description:
+              'Centraliza los carritos recibidos, presupuestos PDF A4, administración de productos, stock, listas mayoristas y panel de control comercial de Mate-Mática.',
+            steps: [
+              'Ingresar al módulo "Mate-Matica" desde la Pantalla Principal.',
+              'Gestionar pedidos recibidos, actualizar precios/stock del catálogo o ajustar las condiciones mayoristas desde las pestañas superiores.',
+              'Emitir presupuestos en PDF A4 o enviar resúmenes por WhatsApp con un clic.'
+            ],
+            keyRules: 'Sincronizado en tiempo real con los canales web de Mate-Mática.',
+            sampleBadge: 'MATE-MÁTICA · GESTIÓN COMERCIAL',
+            sampleTitle: 'Pedidos, Catálogo y Listas',
+            kpi1: ['Pedidos Web', 'PDF A4 + WhatsApp'],
+            kpi2: ['Catálogo', 'Stock y 4 Listas'],
+            kpi3: ['Panel Control', 'Ventas y Ranking'],
+            sampleRows: [
+              ['① Bandeja de Pedidos y Presupuestos', 'Emisión A4 y seguimiento', 'En vivo'],
+              ['② ABM de Productos y Stock', 'Actualización de listas y fotos', 'Sincronizado'],
+              ['③ Condiciones Mayoristas', 'Reglas Listas 1, 2 y 3', 'Configurable']
+            ],
+            sampleCallout: 'Administración completa del ecosistema Mate-Mática',
+            sampleBtn: '🧉 Abrir Mate-Matica'
           }
         ]
       }
@@ -99185,82 +99365,148 @@ function initApp() {
       const targetKey = String(usernameOverride || manualTargetUsername || currentUname).toLowerCase();
       const dir = ADMIN_DIRECTORY[targetKey] || {};
       const isCurrent = targetKey === currentUname;
+      const rawAllowed = getUserAllowedModules(targetKey);
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const tenantModsRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+        ? ACTIVE_BRAND.enabledModules
+        : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+          ? window.__ERP_TENANT_BOOT__.enabledModules
+          : null;
+      let scopedAllowed = rawAllowed;
+      if (!isBaseTenant && Array.isArray(tenantModsRaw) && tenantModsRaw.length > 0) {
+        const tenantSet = new Set(expandTenantModuleKeys(tenantModsRaw));
+        ['perfil', 'tema', 'atajos', 'ayuda', 'ayuda:atajos', 'ayuda:manual_usuario', 'ayuda:reporte_mejoras', 'manual_usuario'].forEach((k) => tenantSet.add(k));
+        scopedAllowed = rawAllowed.filter((k) => {
+          const kl = String(k || '').trim().toLowerCase();
+          return tenantSet.has(kl);
+        });
+      }
       return {
         username: targetKey,
         name: dir.name || (isCurrent ? STATE.currentUser?.name : '') || targetKey.toUpperCase(),
         role: normalizeErpUserRole(dir.role || (isCurrent ? STATE.currentUser?.role : 'Usuario'), targetKey),
         branch: dir.branch || ACTIVE_BRAND.defaultBranch || 'Casa Central',
-        allowedList: getUserAllowedModules(targetKey)
+        allowedList: scopedAllowed
       };
+    }
+
+    function isInternalSensitiveUpdate(upd) {
+      if (!upd || typeof upd !== 'object') return false;
+      const hay = normalizeSearchText(
+        `${upd.moduloKey || ''} ${upd.moduloLabel || ''} ${upd.titulo || ''} ${upd.descripcion || ''}`
+      );
+      return (
+        hay.includes('superadmin') ||
+        hay.includes('preapproval') ||
+        hay.includes('link debito mp') ||
+        hay.includes('adhesion mp') ||
+        hay.includes('habilitar nuevo sistema') ||
+        hay.includes('comercios habilitados') ||
+        hay.includes('credenciales api')
+      );
     }
 
     // Construye dinámicamente el catálogo filtrado para los módulos habilitados del usuario
     // e incorpora cualquier módulo o submódulo nuevo que se agregue a ALL_SYSTEM_MODULES
     function getManualAllowedCatalogForUser(usernameOverride) {
       const userInfo = getTargetUserObject(usernameOverride);
-      const isPrimary = userInfo.username === PRIMARY_ADMIN_USER;
-      const allowedSet = new Set(userInfo.allowedList);
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const isPrimary = isBaseTenant && userInfo.username === PRIMARY_ADMIN_USER;
+      const allowedSet = new Set(userInfo.allowedList.map((k) => String(k || '').trim().toLowerCase()));
 
       const documentedKeys = new Set();
       const filteredModules = [];
 
       MANUAL_MODULES_CATALOG.forEach((mod) => {
-        const modAllowed = isPrimary || allowedSet.has(mod.key);
+        const modKeyLow = String(mod.key || '').trim().toLowerCase();
+        const isStrictSubContainer = modKeyLow === 'minisistema_medida' || modKeyLow === 'mega_sistemas';
+        const modAllowed =
+          isPrimary ||
+          allowedSet.has(modKeyLow) ||
+          Array.from(allowedSet).some((k) => k.startsWith(`${modKeyLow}:`));
         if (!modAllowed) return;
-        documentedKeys.add(mod.key);
+        documentedKeys.add(modKeyLow);
 
         const allowedProcs = (mod.processes || []).filter((proc) => {
-          documentedKeys.add(proc.key);
+          const procKeyLow = String(proc.key || '').trim().toLowerCase();
+          documentedKeys.add(procKeyLow);
           if (isPrimary) return true;
-          if (proc.key === mod.key) return allowedSet.has(mod.key);
-          return allowedSet.has(proc.key) || allowedSet.has(mod.key);
+          if (isStrictSubContainer) {
+            return allowedSet.has(procKeyLow);
+          }
+          if (procKeyLow === modKeyLow) return allowedSet.has(modKeyLow);
+          return allowedSet.has(procKeyLow) || allowedSet.has(modKeyLow);
         });
 
         // Verificar si en ALL_SYSTEM_MODULES se agregó algún submódulo nuevo aún no listado en MANUAL_MODULES_CATALOG
         const sysMod = ALL_SYSTEM_MODULES.find((m) => m.key === mod.key);
         if (sysMod && Array.isArray(sysMod.submodules)) {
           sysMod.submodules.forEach((sub) => {
-            if (!documentedKeys.has(sub.key) && (isPrimary || allowedSet.has(sub.key))) {
-              documentedKeys.add(sub.key);
+            const subKeyLow = String(sub.key || '').trim().toLowerCase();
+            if (!documentedKeys.has(subKeyLow) && (isPrimary || allowedSet.has(subKeyLow))) {
+              documentedKeys.add(subKeyLow);
               allowedProcs.push({
                 key: sub.key,
                 title: sub.label,
                 openSection: sub.sections?.[0] || mod.openSection || 'sec-inicio',
-                description: `Submódulo operativo "${sub.label}" perteneciente al módulo ${mod.title}, habilitado para tu perfil de usuario.`,
+                description: `Submódulo operativo "${sub.label}" habilitado para tu perfil de usuario.`,
                 steps: [
-                  `Ingresar al módulo principal "${mod.title}".`,
-                  `Seleccionar la tarjeta "${sub.label}" para operar el proceso en línea.`,
-                  'Verificar los datos en pantalla y confirmar la operación.'
+                  `Ingresar al módulo "${sub.label}" desde la Pantalla Principal.`,
+                  'Utilizar los filtros y controles en pantalla para gestionar los registros.',
+                  'Verificar los datos y confirmar la operación.'
                 ],
-                keyRules: 'Sincronizado automáticamente con la base de datos central del ERP.',
-                sampleBadge: 'SUBMÓDULO HABILITADO',
+                keyRules: 'Sincronizado automáticamente con la base de datos de tu sistema.',
+                sampleBadge: 'MÓDULO HABILITADO',
                 sampleTitle: sub.label,
-                kpi1: ['Módulo', mod.key.toUpperCase()],
-                kpi2: ['Submódulo', sub.label],
-                kpi3: ['Estado', 'Habilitado']
+                kpi1: ['Sección', sub.label],
+                kpi2: ['Acceso', 'Habilitado'],
+                kpi3: ['Estado', 'En línea']
               });
             }
           });
         }
 
         if (allowedProcs.length > 0) {
-          filteredModules.push({
-            ...mod,
-            processes: allowedProcs
-          });
+          // Regla GEMINI.md: si MiniSistemas a Medida tiene un único submódulo habilitado, promoverlo al raíz también en Manual/PDF/IA
+          if (modKeyLow === 'minisistema_medida' && allowedProcs.length === 1) {
+            const singleP = allowedProcs[0];
+            filteredModules.push({
+              ...mod,
+              key: singleP.key,
+              title: singleP.promotedTitle || singleP.title,
+              icon: singleP.promotedIcon || mod.icon,
+              summary: singleP.promotedSummary || singleP.description,
+              openMmSub: singleP.openMmSub || null,
+              processes: allowedProcs
+            });
+          } else {
+            filteredModules.push({
+              ...mod,
+              processes: allowedProcs
+            });
+          }
         }
       });
 
       // Si en el futuro se incorpora un módulo principal nuevo a ALL_SYSTEM_MODULES, incluirlo automáticamente
       ALL_SYSTEM_MODULES.forEach((sysMod) => {
-        if (sysMod.key === 'tema' || sysMod.key === 'manual_usuario' || documentedKeys.has(sysMod.key)) return;
-        if (!isPrimary && !allowedSet.has(sysMod.key)) return;
-        documentedKeys.add(sysMod.key);
+        const sysKeyLow = String(sysMod.key || '').trim().toLowerCase();
+        if (
+          sysKeyLow === 'tema' ||
+          sysKeyLow === 'manual_usuario' ||
+          sysKeyLow === 'ayuda' ||
+          sysKeyLow === 'mega_sistemas' ||
+          documentedKeys.has(sysKeyLow)
+        ) {
+          return;
+        }
+        if (!isPrimary && !allowedSet.has(sysKeyLow)) return;
+        documentedKeys.add(sysKeyLow);
         filteredModules.push({
           key: sysMod.key,
           title: sysMod.label,
           icon: '📌',
-          summary: `Módulo "${sysMod.label}" habilitado para el usuario en el sistema ERP.`,
+          summary: `Módulo "${sysMod.label}" habilitado para el usuario en el sistema.`,
           openSection: sysMod.sections?.[0] || 'sec-inicio',
           processes: [
             {
@@ -99274,7 +99520,7 @@ function initApp() {
                 'Confirmar los cambios para sincronizar con el servidor.'
               ],
               keyRules: 'Módulo incorporado dinámicamente al Manual del Usuario y a la exportación PDF.',
-              sampleBadge: 'MÓDULO ACTIVO EN EL ERP',
+              sampleBadge: 'MÓDULO ACTIVO',
               sampleTitle: sysMod.label
             }
           ]
@@ -99282,8 +99528,23 @@ function initApp() {
       });
 
       const allUpdates = getAllCombinedManualUpdates().filter((u) => {
-        if (isPrimary || !u.moduloKey || u.moduloKey === 'general') return true;
-        return allowedSet.has(u.moduloKey);
+        if (!u || !u.titulo) return false;
+        if (!isBaseTenant && isInternalSensitiveUpdate(u)) return false;
+        const uMod = String(u.moduloKey || '').trim().toLowerCase();
+        const uSub = String(u.submoduloKey || '').trim().toLowerCase();
+        if (isPrimary) return true;
+        // Regla estricta: jamás filtrar mejoras genéricas de MiniSistema ni de módulos no habilitados
+        if (!uMod || uMod === 'general' || uMod === 'superadmin' || uMod === 'mega_sistemas') {
+          return false;
+        }
+        if (uSub) {
+          return allowedSet.has(uSub);
+        }
+        if (uMod === 'minisistema_medida') {
+          // Solo mostrar si coincide específicamente con algún submódulo habilitado
+          return false;
+        }
+        return allowedSet.has(uMod);
       });
 
       return {
@@ -99296,6 +99557,10 @@ function initApp() {
 
     function navigateFromManualProcess(proc) {
       if (!proc) return;
+      if (proc.openMmSub && typeof window.__MS_MINISISTEMAS_MEDIDA_OPEN__ === 'function') {
+        window.__MS_MINISISTEMAS_MEDIDA_OPEN__(proc.openMmSub);
+        return;
+      }
       if (proc.modalAction === 'nuevo-articulo') {
         switchSection('sec-articulos');
         openArticleModal(null);
@@ -99319,33 +99584,89 @@ function initApp() {
       const sec = document.getElementById('sec-manual-usuario');
       if (!sec) return;
 
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const loggedUsername = String(STATE.currentUser?.username || PRIMARY_ADMIN_USER).toLowerCase();
+      const loggedIsGeneralAdmin = loggedUsername === PRIMARY_ADMIN_USER;
       const currentIsAdmin = isErpAdminUser(STATE.currentUser);
       const adminSelectorWrap = document.getElementById('manual-admin-user-selector-wrap');
       const userSelect = document.getElementById('manual-target-user-select');
       const btnNewUpd = document.getElementById('btn-manual-open-new-update');
 
-      if (adminSelectorWrap) adminSelectorWrap.hidden = !currentIsAdmin;
-      if (btnNewUpd) btnNewUpd.hidden = !currentIsAdmin;
+      // Regla estricta: jamás exponer al Administrador General (@danielg) en el selector de comercios clientes
+      const visibleUserKeys = Object.keys(ADMIN_DIRECTORY).filter((uKey) => {
+        const low = String(uKey || '').trim().toLowerCase();
+        if (!low) return false;
+        if (loggedIsGeneralAdmin) return true;
+        if (low === PRIMARY_ADMIN_USER) return false;
+        const roleLbl = normalizeErpUserRole(ADMIN_DIRECTORY[uKey]?.role, low);
+        if (roleLbl === 'Administrador General') return false;
+        return true;
+      });
+      if (!visibleUserKeys.includes(loggedUsername)) {
+        visibleUserKeys.unshift(loggedUsername);
+      }
 
-      const loggedUsername = String(STATE.currentUser?.username || PRIMARY_ADMIN_USER).toLowerCase();
-      if (!manualTargetUsername || (!currentIsAdmin && manualTargetUsername !== loggedUsername)) {
+      const showUserSelector = currentIsAdmin && visibleUserKeys.length > 1;
+      if (adminSelectorWrap) adminSelectorWrap.hidden = !showUserSelector;
+      if (btnNewUpd) btnNewUpd.hidden = !(currentIsAdmin && (isBaseTenant || loggedIsGeneralAdmin));
+
+      if (!manualTargetUsername || !showUserSelector || !visibleUserKeys.includes(manualTargetUsername)) {
         manualTargetUsername = loggedUsername;
       }
 
-      if (currentIsAdmin && userSelect) {
-        const userKeys = Object.keys(ADMIN_DIRECTORY);
-        userSelect.innerHTML = userKeys
+      if (showUserSelector && userSelect) {
+        userSelect.innerHTML = visibleUserKeys
           .map((uKey) => {
-            const u = ADMIN_DIRECTORY[uKey];
+            const u = ADMIN_DIRECTORY[uKey] || {};
             const roleLbl = normalizeErpUserRole(u.role, uKey);
-            const modsCount = getUserAllowedModules(uKey).filter((k) => !k.includes(':')).length;
-            return `<option value="${escapeHtml(uKey)}" ${uKey === manualTargetUsername ? 'selected' : ''}>${escapeHtml(u.name || uKey)} (@${escapeHtml(uKey)} · ${escapeHtml(roleLbl)} · ${modsCount} mód.)</option>`;
+            const uCat = getManualAllowedCatalogForUser(uKey);
+            return `<option value="${escapeHtml(uKey)}" ${uKey === manualTargetUsername ? 'selected' : ''}>${escapeHtml(u.name || uKey)} (@${escapeHtml(uKey)} · ${escapeHtml(roleLbl)} · ${uCat.modules.length} mód.)</option>`;
           })
           .join('');
       }
 
       const catalog = getManualAllowedCatalogForUser(manualTargetUsername);
       const { userInfo, modules, updates, totalProcesses } = catalog;
+
+      // Renderizar chips dinámicos de Consultas Rápidas EXCLUSIVAMENTE para los módulos habilitados del usuario
+      const chipsWrap = document.getElementById('manual-ai-chips-wrap');
+      if (chipsWrap) {
+        const dynamicChips = [];
+        modules.forEach((m) => {
+          (m.processes || []).forEach((p) => {
+            if (dynamicChips.length >= 5) return;
+            const shortTitle = String(p.title || m.title || '').split('(')[0].trim();
+            dynamicChips.push({
+              label: `${m.icon || '📌'} ${shortTitle.length > 42 ? `${shortTitle.slice(0, 40)}…` : shortTitle}`,
+              q: `¿Cómo funciona "${shortTitle}" en ${String(m.title || '').replace(/^\d+\.\s*/, '')}?`
+            });
+          });
+        });
+        if (updates.length > 0) {
+          dynamicChips.push({
+            label: '🆕 Últimas Actualizaciones de mis Módulos',
+            q: '¿Cuáles son las últimas actualizaciones incorporadas en mis módulos habilitados?'
+          });
+        }
+        chipsWrap.innerHTML =
+          dynamicChips.length > 0
+            ? `<span style="font-size:0.76rem; font-weight:700; color:var(--text-secondary);">Consultas rápidas:</span>` +
+              dynamicChips
+                .map(
+                  (c) =>
+                    `<button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="${escapeHtml(c.q)}">${escapeHtml(c.label)}</button>`
+                )
+                .join('')
+            : '';
+        chipsWrap.querySelectorAll('.manual-ai-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const q = chip.getAttribute('data-ai-q') || '';
+            const aiInp = document.getElementById('manual-ai-input');
+            if (aiInp) aiInp.value = q;
+            askManualAiAssistant(q);
+          });
+        });
+      }
 
       // Actualizar KPIs
       const kpiUser = document.getElementById('manual-kpi-user');
@@ -99372,21 +99693,27 @@ function initApp() {
         const prevVal = manualSelectedModuleFilter;
         filterModSel.innerHTML =
           `<option value="ALL">Todos los módulos habilitados (${modules.length})</option>` +
-          `<option value="UPDATES">🆕 Solo Últimas Actualizaciones (${updates.length})</option>` +
+          (updates.length > 0
+            ? `<option value="UPDATES">🆕 Solo Últimas Actualizaciones (${updates.length})</option>`
+            : '') +
           modules
             .map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.icon)} ${escapeHtml(m.title)}</option>`)
             .join('');
-        filterModSel.value = prevVal === 'UPDATES' || modules.some((m) => m.key === prevVal) ? prevVal : 'ALL';
+        filterModSel.value =
+          (prevVal === 'UPDATES' && updates.length > 0) || modules.some((m) => m.key === prevVal)
+            ? prevVal
+            : 'ALL';
         manualSelectedModuleFilter = filterModSel.value;
       }
 
       const updModSel = document.getElementById('manual-upd-modulo');
-      if (updModSel && !updModSel.options.length) {
-        updModSel.innerHTML =
-          `<option value="general" data-label="General (Todos los usuarios)">General (Todos los usuarios)</option>` +
-          ALL_SYSTEM_MODULES.map(
-            (m) => `<option value="${escapeHtml(m.key)}" data-label="${escapeHtml(m.label)}">${escapeHtml(m.label)}</option>`
-          ).join('');
+      if (updModSel) {
+        updModSel.innerHTML = modules
+          .map(
+            (m) =>
+              `<option value="${escapeHtml(m.key)}" data-label="${escapeHtml(m.title)}">${escapeHtml(m.title)}</option>`
+          )
+          .join('');
       }
 
       // Píldoras rápidas de módulos
@@ -99407,7 +99734,9 @@ function initApp() {
           return btn;
         };
         pillsBox.appendChild(makePill('ALL', `📚 Todos (${modules.length})`));
-        pillsBox.appendChild(makePill('UPDATES', `🆕 Últimas Actualizaciones (${updates.length})`));
+        if (updates.length > 0) {
+          pillsBox.appendChild(makePill('UPDATES', `🆕 Últimas Actualizaciones (${updates.length})`));
+        }
         modules.forEach((m) => {
           pillsBox.appendChild(makePill(m.key, `${m.icon} ${m.title.replace(/^\d+\.\s*/, '').split('(')[0].trim()}`));
         });
@@ -99556,7 +99885,11 @@ function initApp() {
 
         block.innerHTML = headerHtml;
         block.querySelector('[data-manual-open-sec]')?.addEventListener('click', () => {
-          switchSection(mod.openSection);
+          if (mod.openMmSub && typeof window.__MS_MINISISTEMAS_MEDIDA_OPEN__ === 'function') {
+            window.__MS_MINISISTEMAS_MEDIDA_OPEN__(mod.openMmSub);
+          } else {
+            switchSection(mod.openSection);
+          }
         });
         block.appendChild(procsWrap);
         container.appendChild(block);
@@ -100129,8 +100462,12 @@ function initApp() {
               <tbody>${tocRowsHtml}</tbody>
             </table>
 
-            <h3 style="margin:12px 0 6px; font-size:10.5pt; text-transform:uppercase; color:#15803d;">2. Últimas Actualizaciones del Sistema Incorporadas</h3>
-            ${updatesRowsHtml}
+            ${
+              updates.length > 0
+                ? `<h3 style="margin:12px 0 6px; font-size:10.5pt; text-transform:uppercase; color:#15803d;">2. Últimas Actualizaciones Incorporadas</h3>
+            ${updatesRowsHtml}`
+                : ''
+            }
 
             ${modulesPagesHtml}
           </div>
@@ -102758,8 +103095,83 @@ function initApp() {
       }
     }
 
+    function syncReporteMejorasModuleSelect() {
+      const modSel = document.getElementById('crm-rep-modulo');
+      if (!modSel) return;
+      const prevVal = modSel.value || '';
+      const uKey = String(STATE.currentUser?.username || '').trim().toLowerCase();
+      const isBaseTenant = Boolean(ACTIVE_BRAND?.isBase || window.__ERP_TENANT_BOOT__?.isBase);
+      const isBaseMaster = isBaseTenant && uKey === PRIMARY_ADMIN_USER;
+      const rawAllowed = typeof getUserAllowedModules === 'function' ? getUserAllowedModules(uKey) : [];
+      const tenantModsRaw = Array.isArray(ACTIVE_BRAND?.enabledModules)
+        ? ACTIVE_BRAND.enabledModules
+        : Array.isArray(window.__ERP_TENANT_BOOT__?.enabledModules)
+          ? window.__ERP_TENANT_BOOT__.enabledModules
+          : null;
+      const tenantSet = !isBaseTenant && Array.isArray(tenantModsRaw) && tenantModsRaw.length > 0
+        ? new Set(expandTenantModuleKeys(tenantModsRaw))
+        : null;
+      const allowedSet = new Set(
+        (Array.isArray(rawAllowed) ? rawAllowed : [])
+          .map((k) => String(k || '').trim().toLowerCase())
+          .filter((k) => k && (!tenantSet || tenantSet.has(k) || k === 'perfil' || k === 'ayuda' || k === 'tema'))
+      );
+
+      const opts = [];
+      const pushOpt = (value, label) => {
+        if (!value || opts.some((o) => o.value === value)) return;
+        opts.push({ value, label });
+      };
+
+      const mmSubs = [
+        { key: 'minisistema_medida:plan_devocional', label: 'Plan Devocional' },
+        { key: 'minisistema_medida:mate_matica', label: 'Mate-Matica' }
+      ].filter((s) => isBaseMaster || allowedSet.has(s.key));
+      if (mmSubs.length === 1) {
+        pushOpt(mmSubs[0].key, mmSubs[0].label);
+      } else if (mmSubs.length > 1) {
+        mmSubs.forEach((s) => pushOpt(s.key, s.label));
+      }
+
+      const stdMap = [
+        ['facturacion', 'Facturación Electrónica / Cajas'],
+        ['articulos', 'Artículos, Stock y Precios'],
+        ['clientes', 'Clientes y Cuentas Corrientes'],
+        ['proveedores', 'Proveedores y Ventas'],
+        ['fondos', 'Caja y Bancos / Cierre de Caja'],
+        ['carrito', 'Carrito Web / Tienda Online'],
+        ['fidelizacion', 'Fidelización de Clientes'],
+        ['juegos_sorteos', 'Juegos y Sorteos'],
+        ['whatsapp', 'WhatsApp Oficial'],
+        ['estadisticas', 'Estadísticas'],
+        ['verificador', 'Verificador de Precios'],
+        ['turnos', 'Turnos Online'],
+        ['inmobiliaria', 'Inmobiliaria'],
+        ['servicios', 'Servicios y Órdenes'],
+        ['academias', 'Academias y Cursos'],
+        ['mi_contador', 'Mi Contador'],
+        ['administracion_personal', 'Administración de Personal']
+      ];
+      stdMap.forEach(([k, lbl]) => {
+        if (isBaseMaster || allowedSet.has(k)) pushOpt(k, lbl);
+      });
+      pushOpt('perfil', 'Perfil de Usuario');
+      pushOpt('ayuda', 'Ayuda (Atajos / Manual del Usuario)');
+      pushOpt('general', 'General / Todo el Sistema');
+
+      modSel.innerHTML = opts
+        .map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+        .join('');
+      if (opts.some((o) => o.value === prevVal)) {
+        modSel.value = prevVal;
+      } else if (opts.length > 0) {
+        modSel.value = opts[0].value;
+      }
+    }
+
     window.initOrRefreshReporteMejorasSection = async function () {
       bindReporteMejorasAndCrmEvents();
+      syncReporteMejorasModuleSelect();
       updateReporteClockAndUserFields();
       if (crmReportsList.length === 0) {
         const cached = loadLocalCrmReports();

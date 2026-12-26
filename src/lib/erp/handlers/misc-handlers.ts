@@ -3904,10 +3904,13 @@ function normalizeCrmAttachments(rawList: unknown, legacyCaptura?: string): AnyO
     if (geminiKey) {
       try {
         const systemPrompt =
-          `Sos el Asistente de Inteligencia Artificial del Manual del Usuario del sistema ERP ${tenant.fantasy_name || "MiniSistema"}.\n` +
+          `Sos el Asistente de Inteligencia Artificial del Manual del Usuario del sistema ${tenant.fantasy_name || "MiniSistema"}.\n` +
           `Respondé SIEMPRE en español argentino claro, estructurado, preciso y amable al usuario ${userName} (${userRole}).\n` +
-          `Basate estrictamente en los módulos habilitados para este usuario y en las últimas actualizaciones del sistema provistas en el contexto.\n` +
-          `Incluí pasos numerados concretos, nombres exactos de botones y atajos de teclado cuando correspondan.`;
+          `REGLA DE CONFIDENCIALIDAD Y ALCANCE OBLIGATORIA:\n` +
+          `- Basate EXCLUSIVA Y ESTRICTAMENTE en los módulos habilitados y en la información provista en el contexto adjunto.\n` +
+          `- PROHIBIDO mencionar, explicar o revelar funciones internas de administración de MiniSistema (SuperAdmin, gestión de comercios, abonos, links de pago de Mercado Pago, webhooks, credenciales API, infraestructura o arquitectura interna) ni módulos o actualizaciones que NO figuren en el contexto del usuario.\n` +
+          `- Si el usuario pregunta por una función o módulo que no aparece en su contexto habilitado, indicá de forma breve que esa función no está habilitada en su perfil actual.\n` +
+          `Incluí pasos numerados concretos, nombres exactos de botones y atajos de teclado cuando correspondan a los módulos habilitados.`;
 
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
           geminiKey

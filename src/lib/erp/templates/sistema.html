@@ -16186,7 +16186,7 @@
                 type="search"
                 id="manual-ai-input"
                 class="form-input"
-                placeholder="Preguntale a la IA: ¿Cómo cierro la caja y dónde van los recibos de pago? ¿Cómo entrego un canje de Club Fidel?..."
+                placeholder="Preguntale a la IA sobre el funcionamiento de tus módulos habilitados..."
                 autocomplete="off"
                 style="height:44px; font-size:0.93rem; padding-inline:0.95rem;"
               >
@@ -16199,17 +16199,8 @@
             </button>
           </form>
 
-          <!-- Chips de preguntas frecuentes rápidas -->
-          <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
-            <span style="font-size:0.76rem; font-weight:700; color:var(--text-secondary);">Consultas rápidas:</span>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cómo se calcula el Cierre de Caja, dónde van los (+) Recibos de Pago y qué pasa con las Ventas en Cuenta Corriente?">💵 Cierre de Caja y (+) Recibos de Pago</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Qué debo hacer cuando escaneo un código de barras que no está encontrado en el sistema al facturar?">🚨 Código de Barras No Encontrado (Buscar / Duplicar)</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cómo funciona el módulo Canjes Efectuados de Club Fidel para entregar el premio, descontar stock y validar el ticket?">🎁 Canjes Efectuados y Ticket de Retiro</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cómo achico o agrando el ancho de las columnas estilo Excel en los listados del sistema?">📏 Achicar o Agrandar Columnas (Estilo Excel)</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cómo están divididos los campos Apellido y Nombre en Clientes y en el Carrito Web?">👤 División de Apellido y Nombre</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cómo cargo una Factura de Proveedor en PDF o foto JPG para actualizar stock y precios con IA?">📄 Factura Proveedor PDF/JPG con IA</button>
-            <button type="button" class="btn-secondary btn-sm manual-ai-chip" data-ai-q="¿Cuáles son todas las últimas actualizaciones incorporadas al sistema ERP y Carrito Web?">🆕 Últimas Actualizaciones del Sistema</button>
-          </div>
+          <!-- Chips dinámicos de preguntas frecuentes según módulos habilitados del usuario -->
+          <div id="manual-ai-chips-wrap" style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;"></div>
 
           <!-- Contenedor de Respuesta de la IA -->
           <div id="manual-ai-response-box" hidden style="margin-block-start:0.95rem; padding:1rem 1.15rem; border-radius:var(--radius-md); border:1px solid var(--border-subtle); background:var(--surface-card); box-shadow:0 6px 20px rgba(15,23,42,0.08);"></div>
@@ -16224,7 +16215,7 @@
                 type="search"
                 id="manual-filter-q"
                 class="form-input"
-                placeholder="Ej: recibo de pago, cierre de caja, duplicar artículo, canjes, stock negativo, ganancia neta..."
+                placeholder="Buscar procesos, botones o palabras clave de tus módulos habilitados..."
                 autocomplete="off"
               >
             </div>
@@ -16344,7 +16335,7 @@
                   type="text"
                   id="crm-rep-titulo"
                   class="form-input"
-                  placeholder="Ej: Agregar filtro por proveedor en planilla / Error al imprimir etiqueta / Nueva función en facturador..."
+                  placeholder="Ej: Describí brevemente la mejora o problema detectado en el módulo..."
                   required
                 >
               </div>
