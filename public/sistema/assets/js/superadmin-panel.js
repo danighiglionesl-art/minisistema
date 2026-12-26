@@ -1883,54 +1883,59 @@
               '</div>') +
           '</div>' +
           '</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:0.45rem;">' +
-          '<a class="ms-sa-btn" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
+          '<div class="ms-sa-tenant-actions">' +
+          '<a class="ms-sa-btn" href="' +
           esc(urls.erpUrl) +
           '" target="_blank">🖥️ Abrir ERP</a>' +
-          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" href="' +
+          '<a class="ms-sa-btn ms-sa-btn--outline" style="border-color:#0f766e;color:#0f766e;" href="' +
           esc(urls.carritoUrl) +
           '" target="_blank">🛒 Abrir Carrito</a>' +
-          '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
+          '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
           esc(urls.verificadorUrl) +
           '" target="_blank">🏷️ Verificador</a>' +
-          '<button type="button" class="ms-sa-btn ms-sa-btn--dark" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-manage-users="' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--dark" data-manage-users="' +
           esc(t.slug) +
           '">👥 Admin / Usuarios</button>' +
           (t.is_base
             ? ''
-            : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-manage-modules="' +
+            : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-manage-modules="' +
               esc(t.slug) +
               '">🧩 Módulos</button>') +
-          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-open-afip-tenant="' +
+          '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-open-afip-tenant="' +
           esc(t.slug) +
           '">🏛️ Credenciales AFIP</button>' +
           (t.is_base
             ? ''
-            : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-gen-mp="' +
+            : '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-gen-mp="' +
               esc(t.slug) +
               '">💳 Link Débito MP</button>' +
               (sub.mpInitPoint
-                ? '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
+                ? '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
                   esc(sub.mpInitPoint) +
                   '" target="_blank">Ver Adhesión</a>'
                 : '') +
               (waMsg
-                ? '<a class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" href="' +
+                ? '<a class="ms-sa-btn ms-sa-btn--outline" href="' +
                   esc(waMsg) +
                   '" target="_blank">📲 Enviar WA</a>'
                 : '') +
               (t.option_type === 1
-                ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-reprov-opt1="' +
+                ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-reprov-opt1="' +
                   esc(t.slug) +
                   '">🔗 Vercel+GitHub</button>'
                 : '') +
-              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.42rem 0.75rem;font-size:0.78rem;" data-toggle-status="' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-toggle-status="' +
               esc(t.slug) +
               '" data-curr-status="' +
               esc(t.status) +
               '">' +
               (t.status === 'active' ? '⏸ Suspender' : '▶ Reactivar') +
-              '</button>') +
+              '</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-btn--danger" data-delete-tenant="' +
+              esc(t.slug) +
+              '" data-tenant-name="' +
+              esc(t.fantasy_name || t.slug) +
+              '">🗑️ Eliminar</button>') +
           '</div>' +
           '</div>'
         );
@@ -6570,6 +6575,42 @@
         if (res && res.ok) {
           showFeedback(res.message, false);
           await reloadSuperAdminData(true);
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-delete-tenant]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var slug = btn.getAttribute('data-delete-tenant');
+        var tName = btn.getAttribute('data-tenant-name') || slug;
+        if (!slug) return;
+        var okDel = await openMiniSistemaDialog({
+          badge: 'ELIMINAR COMERCIO',
+          title: 'Eliminar comercio habilitado',
+          message:
+            '¿Eliminar definitivamente "' +
+            tName +
+            '" (/' +
+            slug +
+            ')? Se borrará el registro del comercio, sus usuarios y toda su base de datos aislada. Esta acción no se puede deshacer.',
+          confirmLabel: '🗑️ Eliminar Comercio',
+          danger: true
+        });
+        if (!okDel) return;
+        btn.disabled = true;
+        var res = await apiSuperAdmin('POST', {
+          action: 'delete_tenant',
+          slug: slug
+        });
+        btn.disabled = false;
+        if (res && res.ok) {
+          if (STATE_SA.lastCreatedDemoBanner && STATE_SA.lastCreatedDemoBanner.slug === slug) {
+            STATE_SA.lastCreatedDemoBanner = null;
+          }
+          showFeedback(res.message || 'Comercio eliminado correctamente.', false);
+          await reloadSuperAdminData(true);
+        } else {
+          showFeedback((res && res.message) || 'No se pudo eliminar el comercio.', true);
         }
       });
     });

@@ -12,6 +12,7 @@ import {
 import {
   calculateSubscriptionQuote,
   createOrUpdateMpPreapproval,
+  deleteTenantPermanently,
   enforceOptionBranding,
   ensureBaseMiniSistemaTenant,
   evaluateAndSyncTenantTrial,
@@ -1764,6 +1765,72 @@ export async function handleErpSuperAdmin(
         ok: true,
         message: `Comercio "${updated.fantasy_name}" actualizado.`,
         tenant: updated,
+      });
+    }
+
+    if (action === "delete_tenant") {
+      const slug = String(body.slug || "").trim().toLowerCase();
+      const targetTenant = await getTenantBySlug(slug);
+      if (!targetTenant) {
+        return NextResponse.json(
+          { ok: false, message: "Comercio no encontrado." },
+          { status: 404 }
+        );
+      }
+      if (targetTenant.is_base || targetTenant.slug === "minisistema") {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: "El sistema base de MiniSistema no puede eliminarse.",
+          },
+          { status: 400 }
+        );
+      }
+
+      try {
+        await deleteTenantPermanently(targetTenant);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              err instanceof Error
+                ? err.message
+                : "No se pudo eliminar el comercio.",
+          },
+          { status: 500 }
+        );
+      }
+
+      try {
+        const quotesDoc = await getQuotesDoc(baseTenant);
+        let quotesChanged = false;
+        for (const q of quotesDoc.items) {
+          if (String(q.linkedTenantSlug || "").trim().toLowerCase() === targetTenant.slug) {
+            q.linkedTenantSlug = null;
+            q.updatedAt = new Date().toISOString();
+            q.historial = [
+              {
+                fecha: formatNowArShort(),
+                accion: "COMERCIO ELIMINADO",
+                detalle: `Se eliminó el comercio habilitado "${targetTenant.fantasy_name}" (/${targetTenant.slug}) y su esquema ${targetTenant.db_schema}.`,
+              },
+              ...(Array.isArray(q.historial) ? q.historial : []),
+            ].slice(0, 50);
+            quotesChanged = true;
+          }
+        }
+        if (quotesChanged) {
+          await saveQuotesDoc(baseTenant, quotesDoc, `delete_tenant:${targetTenant.slug}`);
+        }
+      } catch {
+        // Non-fatal: tenant and schema were already removed
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: `Comercio "${targetTenant.fantasy_name}" (/${targetTenant.slug}) eliminado definitivamente.`,
+        deletedSlug: targetTenant.slug,
       });
     }
 

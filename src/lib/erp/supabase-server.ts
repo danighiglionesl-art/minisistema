@@ -293,6 +293,31 @@ export async function provisionTenantSchemaInDb(
   }
 }
 
+export async function dropTenantSchemaInDb(
+  tenant: Pick<ErpTenantRecord, "db_schema" | "external_supabase_url" | "external_supabase_key">
+): Promise<void> {
+  const schema = String(tenant.db_schema || "").trim();
+  if (!schema || schema === "erp_minisistema") {
+    throw new Error("El esquema base de MiniSistema no puede eliminarse.");
+  }
+  const sb = await getTenantDataSupabase(tenant);
+  const { error } = await sb.rpc("erp_drop_tenant_schema", {
+    p_schema: schema,
+  });
+  if (error) {
+    throw new Error(`Error eliminando esquema ${schema}: ${error.message}`);
+  }
+  const prefix = `${schema}::`;
+  for (const k of Array.from(docMemoryCache.keys())) {
+    if (k.startsWith(prefix)) docMemoryCache.delete(k);
+  }
+  statusMemoryCache.delete(schema);
+  usersMemoryCache.delete(schema);
+  for (const k of Array.from(sessionMemoryCache.keys())) {
+    if (k.startsWith(prefix)) sessionMemoryCache.delete(k);
+  }
+}
+
 function isUsingPlatformStorage(
   tenant: Pick<ErpTenantRecord, "external_supabase_url" | "external_supabase_key">
 ): boolean {

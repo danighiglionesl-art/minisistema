@@ -14377,3 +14377,45 @@ html[data-theme="dark"] .op-fieldset .form-input:disabled {
     width: 100% !important;
   }
 }
+
+/* SuperAdmin: grilla uniforme 2 columnas para comandos de cada comercio habilitado */
+.ms-sa-tenant-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.ms-sa-tenant-actions > a,
+.ms-sa-tenant-actions > button {
+  width: 100%;
+  min-height: 36px;
+  height: 100%;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ms-sa-tenant-actions > .ms-sa-btn--danger {
+  border: 1px solid #ef4444;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.ms-sa-tenant-actions > .ms-sa-btn--danger:hover {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { buildCleanTenantSeed } from "./seed-clean-tenant";
 import {
+  dropTenantSchemaInDb,
   getPlatformSupabase,
   provisionTenantSchemaInDb,
 } from "./supabase-server";
@@ -1934,4 +1935,38 @@ export async function evaluateAndSyncTenantTrial(
   }
 
   return { tenant, changed: false, autoCancelledNow: false };
+}
+
+export async function deleteTenantPermanently(
+  tenant: ErpTenantRecord
+): Promise<void> {
+  const cleanSlug = String(tenant.slug || "").trim().toLowerCase();
+  if (!cleanSlug || tenant.is_base || cleanSlug === "minisistema") {
+    throw new Error("El sistema base de MiniSistema no puede eliminarse.");
+  }
+
+  const sb = await getPlatformSupabase();
+
+  const { error: evErr } = await sb
+    .from("erp_subscription_events")
+    .delete()
+    .eq("tenant_slug", cleanSlug);
+  if (evErr) {
+    throw new Error(`No se pudieron eliminar los eventos de suscripción: ${evErr.message}`);
+  }
+
+  const { error: delErr } = await sb
+    .from("erp_tenants")
+    .delete()
+    .eq("slug", cleanSlug)
+    .eq("is_base", false);
+  if (delErr) {
+    throw new Error(`No se pudo eliminar el comercio "${cleanSlug}": ${delErr.message}`);
+  }
+
+  if (tenant.db_schema && tenant.db_schema !== "erp_minisistema") {
+    await dropTenantSchemaInDb(tenant);
+  }
+
+  invalidateTenantCache(cleanSlug);
 }
