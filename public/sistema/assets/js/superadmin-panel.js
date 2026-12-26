@@ -18,6 +18,7 @@
     quotesSubMode: 'list', // 'list' | 'editor'
     enableQuoteId: '',
     enableClientId: '__AUTO__',
+    quoteClientId: '__NEW__',
     clientesCache: [],
     clientesLoaded: false,
     data: null,
@@ -588,7 +589,7 @@
   }
 
   function getViewTitle(viewKey) {
-    if (viewKey === 'tenants') return 'Comercios Habilitados';
+    if (viewKey === 'tenants') return 'Sistemas Habilitados';
     if (viewKey === 'new' || viewKey === 'pricing') return 'Habilitar Nuevo Sistema';
     if (viewKey === 'quotes') return 'Alta y Seguimiento de Presupuestos';
     if (viewKey === 'secrets') return 'Credenciales API';
@@ -672,6 +673,7 @@
     STATE_SA.editingQuoteId = '';
     STATE_SA.editingQuoteNumero = '';
     STATE_SA.editingQuoteEstado = 'BORRADOR';
+    STATE_SA.quoteClientId = '__NEW__';
     STATE_SA.newOptionType = 1;
     STATE_SA.newMaxUsers = null;
     STATE_SA.newCajasCount = null;
@@ -719,6 +721,10 @@
     STATE_SA.editingQuoteId = q.id || '';
     STATE_SA.editingQuoteNumero = q.numero || '';
     STATE_SA.editingQuoteEstado = q.estado || 'ENVIADO';
+    var matchedQuoteCli =
+      (q.linkedClientId && (STATE_SA.clientesCache || []).find(function (c) { return c && String(c.id) === String(q.linkedClientId); })) ||
+      findMatchingSaClientForQuote(q);
+    STATE_SA.quoteClientId = matchedQuoteCli ? String(matchedQuoteCli.id) : '__NEW__';
     STATE_SA.newOptionType = Number(q.optionType) === 2 ? 2 : 1;
     STATE_SA.newActividadNegocio = q.actividadNegocio || 'comercial';
     STATE_SA.quoteGlobalType = q.globalDiscountType || 'none';
@@ -992,12 +998,13 @@
     var menuSec = document.getElementById('sec-menu-superadmin');
     var detailSec = document.getElementById('sec-superadmin-detail');
 
-    // Si había un menú viejo sin el orden Presupuestos -> Habilitar Nuevo Sistema, reconstruirlo limpio
+    // Reconstruir limpio si había una versión previa del menú
     if (
       menuSec &&
       (menuSec.querySelector('[data-sa-open-view="pricing"]') ||
+        menuSec.querySelector('[data-sa-open-view="crm"]') ||
         !menuSec.querySelector('[data-sa-open-view="quotes"]') ||
-        !menuSec.dataset.saCircuitV2)
+        !menuSec.dataset.saCircuitV3)
     ) {
       menuSec.remove();
       menuSec = null;
@@ -1006,7 +1013,7 @@
     if (!menuSec) {
       menuSec = document.createElement('section');
       menuSec.id = 'sec-menu-superadmin';
-      menuSec.dataset.saCircuitV2 = '1';
+      menuSec.dataset.saCircuitV3 = '1';
       menuSec.className = 'erp-section';
       menuSec.hidden = true;
       menuSec.innerHTML =
@@ -1021,18 +1028,6 @@
           '</div>' +
         '</div>' +
         '<div class="modules-grid" aria-label="Submódulos de Administrador General">' +
-          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="tenants">' +
-            '<div class="module-icon" aria-hidden="true">' +
-              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
-                '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>' +
-                '<path d="M9 22v-4h6v4"></path>' +
-                '<path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M12 6h.01"></path>' +
-                '<path d="M12 10h.01"></path><path d="M12 14h.01"></path><path d="M16 10h.01"></path>' +
-                '<path d="M16 14h.01"></path><path d="M8 10h.01"></path><path d="M8 14h.01"></path>' +
-              '</svg>' +
-            '</div>' +
-            '<h3>Comercios Habilitados</h3>' +
-          '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="quotes">' +
             '<div class="module-icon" aria-hidden="true">' +
               '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -1055,14 +1050,17 @@
             '</div>' +
             '<h3>Habilitar Nuevo Sistema</h3>' +
           '</article>' +
-          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="secrets">' +
+          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="tenants">' +
             '<div class="module-icon" aria-hidden="true">' +
               '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
-                '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
-                '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+                '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>' +
+                '<path d="M9 22v-4h6v4"></path>' +
+                '<path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M12 6h.01"></path>' +
+                '<path d="M12 10h.01"></path><path d="M12 14h.01"></path><path d="M16 10h.01"></path>' +
+                '<path d="M16 14h.01"></path><path d="M8 10h.01"></path><path d="M8 14h.01"></path>' +
               '</svg>' +
             '</div>' +
-            '<h3>Credenciales API</h3>' +
+            '<h3>Sistemas Habilitados</h3>' +
           '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="users">' +
             '<div class="module-icon" aria-hidden="true">' +
@@ -1075,13 +1073,14 @@
             '</div>' +
             '<h3>Usuarios</h3>' +
           '</article>' +
-          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="crm">' +
+          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="secrets">' +
             '<div class="module-icon" aria-hidden="true">' +
-              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>' +
+              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+                '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
               '</svg>' +
             '</div>' +
-            '<h3>CRM · Reporte de Mejoras</h3>' +
+            '<h3>Credenciales API</h3>' +
           '</article>' +
         '</div>';
 
@@ -1115,7 +1114,7 @@
         '<div class="module-back-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">' +
           '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
             '<button type="button" class="btn-back-home" id="ms-sa-back-menu-btn">← Volver a Administrador General</button>' +
-            '<span class="module-breadcrumb">ERP en Línea · Administrador General · <strong id="ms-sa-detail-breadcrumb">Comercios Habilitados</strong></span>' +
+            '<span class="module-breadcrumb">ERP en Línea · Administrador General · <strong id="ms-sa-detail-breadcrumb">Sistemas Habilitados</strong></span>' +
           '</div>' +
           '<div style="display:inline-flex;align-items:center;gap:0.65rem;background:#112D3A;border-radius:12px;padding:0.35rem 0.85rem;">' +
             '<img src="/sistema/assets/img/minisistema/logo-horizontal.png" alt="MiniSistema" style="height:26px;width:auto;object-fit:contain;background:transparent;border:none;display:block;">' +
@@ -1942,7 +1941,7 @@
       '<div>' +
       renderProvisionedAccessBannerHtml() +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.6rem;">' +
-      '<h3 style="margin:0;">Sistemas y Comercios Habilitados (' +
+      '<h3 style="margin:0;">Sistemas Habilitados (' +
       tenants.length +
       ')</h3>' +
       '<button type="button" class="ms-sa-btn" id="ms-sa-go-new">+ Habilitar Nuevo Sistema</button>' +
@@ -2550,9 +2549,48 @@
         '</div>' +
 
         /* PASO 2 DEL PRESUPUESTO: DATOS DEL PROSPECTO / CLIENTE Y ACCIONES DE PRESUPUESTO */
-        '<div class="ms-sa-card">' +
-          '<h4 style="margin-top:0;">2. Datos del Cliente para el Presupuesto</h4>' +
-          '<div style="display:grid;gap:0.65rem;">' +
+        (function () {
+          var qClientsList = (STATE_SA.clientesCache || [])
+            .filter(function (c) { return c && !c.bajaLogica && Number(c.codigo || 0) > 2; })
+            .slice()
+            .sort(function (a, b) { return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'); });
+          var selectedQuoteCli =
+            STATE_SA.quoteClientId && STATE_SA.quoteClientId !== '__NEW__'
+              ? qClientsList.find(function (c) { return String(c.id) === String(STATE_SA.quoteClientId); })
+              : null;
+          var qClientOptsHtml =
+            '<option value="__NEW__"' + (!selectedQuoteCli ? ' selected' : '') + '>+ Nuevo cliente (dar de alta en ABM de Clientes al guardar)</option>' +
+            qClientsList
+              .map(function (c) {
+                var isSel = selectedQuoteCli && String(c.id) === String(selectedQuoteCli.id);
+                return (
+                  '<option value="' + esc(c.id) + '"' + (isSel ? ' selected' : '') + '>' +
+                    '#' + esc(c.codigo || c.id) + ' · ' + esc(c.nombre) + (c.nroDoc ? ' (' + esc(c.nroDoc) + ')' : '') +
+                  '</option>'
+                );
+              })
+              .join('');
+          return (
+            '<div class="ms-sa-card">' +
+              '<h4 style="margin-top:0;">2. Datos del Cliente para el Presupuesto</h4>' +
+              '<div style="display:grid;gap:0.65rem;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:0.6rem;padding-bottom:0.55rem;border-bottom:1px solid #e2e8f0;">' +
+                  '<div style="flex:1;min-width:260px;">' +
+                    '<label class="ms-sa-label" for="ms-q-client-select">Cliente (ABM de Clientes)</label>' +
+                    '<select id="ms-q-client-select" class="ms-sa-select" style="height:40px;">' + qClientOptsHtml + '</select>' +
+                  '</div>' +
+                  '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-q-open-abm-cliente" style="height:40px;">' +
+                    (selectedQuoteCli ? '👤 Editar Ficha Cliente' : '+ Alta de Cliente') +
+                  '</button>' +
+                '</div>' +
+                (selectedQuoteCli
+                  ? '<div style="padding:0.48rem 0.75rem;border-radius:8px;background:#ecfdf5;border:1px solid #56D7A1;font-size:0.8rem;color:#065f46;font-weight:700;">' +
+                      '✓ Cliente vinculado: #' + esc(selectedQuoteCli.codigo || selectedQuoteCli.id) + ' · ' + esc(selectedQuoteCli.nombre) +
+                      (selectedQuoteCli.nroDoc ? ' (' + esc(selectedQuoteCli.tipoDoc || 'DOC') + ': ' + esc(selectedQuoteCli.nroDoc) + ')' : '') +
+                    '</div>'
+                  : '')
+          );
+        })() +
             '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:0.6rem;">' +
               '<div><label class="ms-sa-label">Nombre Comercial / Fantasía *</label><input class="ms-sa-input" name="fantasyName" id="ms-inp-fantasy" required value="' + esc(df.fantasyName) + '" placeholder="Ej: Supermercado El Sol"></div>' +
               '<div><label class="ms-sa-label">Identificador Ruta (slug) *</label><input class="ms-sa-input" name="slug" id="ms-inp-slug" value="' + esc(df.slug) + '" placeholder="ej: superelsol"></div>' +
@@ -2707,6 +2745,69 @@
     } catch (_e) {
       return { ok: false, message: 'Error de red al vincular con Alta de Cliente.' };
     }
+  }
+
+  function applySaClientToQuoteDraft(cli) {
+    if (!cli || !cli.id) return;
+    STATE_SA.quoteClientId = String(cli.id);
+    STATE_SA.enableClientId = String(cli.id);
+    var df = STATE_SA.draftForm;
+    var displayFantasy = String(cli.nombreFantasia || cli.nombre || cli.razonSocial || '').trim();
+    var displayBusiness = String(cli.razonSocial || cli.nombre || displayFantasy).trim();
+    df.fantasyName = displayFantasy;
+    df.businessName = displayBusiness;
+    if (!String(df.slug || '').trim() || !STATE_SA.editingQuoteId) {
+      df.slug = sanitizeSlugLocal(displayFantasy || displayBusiness);
+    }
+    df.cuit = String(cli.nroDoc || '').trim();
+    df.contactName = String(cli.contacto || '').trim();
+    df.whatsappDigits = String(cli.celular || cli.telefono || '').trim();
+    df.payerEmail = String(cli.email || '').trim().toLowerCase();
+    df.localidad = String(cli.localidad || cli.localidadFiscal || 'RÍO CUARTO').trim();
+  }
+
+  async function ensureQuoteClientLinkedInAbm(df, quoteNumero) {
+    await ensureSaClientesLoaded(false);
+    var curSel = String(STATE_SA.quoteClientId || '__NEW__');
+    if (curSel && curSel !== '__NEW__') {
+      var foundSel = (STATE_SA.clientesCache || []).find(function (c) {
+        return c && String(c.id) === curSel;
+      });
+      if (foundSel) {
+        STATE_SA.enableClientId = String(foundSel.id);
+        return { ok: true, client: foundSel, created: false };
+      }
+    }
+
+    var autoMatch = findMatchingSaClientForQuote({
+      cuit: df.cuit,
+      businessName: df.businessName,
+      fantasyName: df.fantasyName
+    });
+    if (autoMatch) {
+      STATE_SA.quoteClientId = String(autoMatch.id);
+      STATE_SA.enableClientId = String(autoMatch.id);
+      return { ok: true, client: autoMatch, created: false };
+    }
+
+    // No existe en el ABM de Clientes: darlo de alta automáticamente
+    STATE_SA.enableClientId = '__AUTO__';
+    var createdRes = await syncProvisionClientInAltaCliente({
+      numero: quoteNumero || STATE_SA.editingQuoteNumero || '',
+      fantasyName: String(df.fantasyName || '').trim(),
+      businessName: String(df.businessName || df.fantasyName || '').trim(),
+      cuit: String(df.cuit || '').trim(),
+      contactName: String(df.contactName || '').trim(),
+      whatsappDigits: String(df.whatsappDigits || '').trim(),
+      payerEmail: String(df.payerEmail || '').trim().toLowerCase(),
+      localidad: String(df.localidad || 'RÍO CUARTO').trim(),
+      slug: sanitizeSlugLocal(df.slug || df.fantasyName || '')
+    });
+    if (createdRes && createdRes.ok && createdRes.client) {
+      STATE_SA.quoteClientId = String(createdRes.client.id);
+      STATE_SA.enableClientId = String(createdRes.client.id);
+    }
+    return createdRes;
   }
 
   function renderEnableSystemFromQuoteTab() {
@@ -4645,10 +4746,17 @@
       subSnap[sk] = Number(STATE_SA.submodulePrices[sk] || 0);
     });
 
+    var linkedCliSel =
+      STATE_SA.quoteClientId && STATE_SA.quoteClientId !== '__NEW__'
+        ? (STATE_SA.clientesCache || []).find(function (c) { return c && String(c.id) === String(STATE_SA.quoteClientId); })
+        : null;
+
     return {
       id: STATE_SA.editingQuoteId || '',
       estado: targetStatus || STATE_SA.editingQuoteEstado || 'ENVIADO',
       histAction: histAction || undefined,
+      linkedClientId: linkedCliSel ? Number(linkedCliSel.id || 0) : 0,
+      linkedClientCodigo: linkedCliSel ? Number(linkedCliSel.codigo || 0) : 0,
       slug: slugClean,
       fantasyName: fantasy,
       businessName: String(df.businessName || fantasy).trim(),
@@ -5516,6 +5624,52 @@
       });
     }
 
+    // 0. Vínculo con ABM de Clientes en el Presupuesto (traer existente o abrir Alta de Cliente)
+    var qClientSel = bodyEl.querySelector('#ms-q-client-select');
+    if (qClientSel) {
+      qClientSel.addEventListener('change', function () {
+        captureDraftFormFromDom(bodyEl);
+        var val = String(qClientSel.value || '__NEW__');
+        if (val === '__NEW__') {
+          STATE_SA.quoteClientId = '__NEW__';
+          STATE_SA.enableClientId = '__AUTO__';
+          renderBody();
+          return;
+        }
+        var found = (STATE_SA.clientesCache || []).find(function (c) {
+          return c && String(c.id) === val;
+        });
+        if (found) {
+          applySaClientToQuoteDraft(found);
+          renderBody();
+        }
+      });
+    }
+
+    var qOpenAbmBtn = bodyEl.querySelector('#ms-q-open-abm-cliente');
+    if (qOpenAbmBtn) {
+      qOpenAbmBtn.addEventListener('click', async function () {
+        captureDraftFormFromDom(bodyEl);
+        var dfNow = STATE_SA.draftForm;
+        var curCliId =
+          STATE_SA.quoteClientId && STATE_SA.quoteClientId !== '__NEW__'
+            ? Number(STATE_SA.quoteClientId)
+            : null;
+        if (typeof window.__MS_OPEN_ALTA_CLIENTE_PREFILL__ === 'function') {
+          await window.__MS_OPEN_ALTA_CLIENTE_PREFILL__(curCliId, {
+            nombre: dfNow.businessName || dfNow.fantasyName || '',
+            razonSocial: dfNow.businessName || dfNow.fantasyName || '',
+            cuit: dfNow.cuit || '',
+            contacto: dfNow.contactName || '',
+            celular: dfNow.whatsappDigits || '',
+            email: String(dfNow.payerEmail || '').trim().toLowerCase(),
+            localidad: dfNow.localidad || 'RÍO CUARTO',
+            observacion: 'MINISISTEMA' + (dfNow.slug ? ' · /' + dfNow.slug : '')
+          });
+        }
+      });
+    }
+
     // 1A. Guardar y Generar Presupuesto en PDF
     var btnQuotePdf = bodyEl.querySelector('#ms-btn-quote-pdf');
     if (btnQuotePdf) {
@@ -5527,20 +5681,27 @@
           if (fEl) fEl.focus();
           return;
         }
+        btnQuotePdf.disabled = true;
+        var abmRes = await ensureQuoteClientLinkedInAbm(STATE_SA.draftForm, STATE_SA.editingQuoteNumero);
+        if (!abmRes || !abmRes.ok) {
+          btnQuotePdf.disabled = false;
+          showFeedback((abmRes && abmRes.message) || 'No se pudo vincular el cliente en el ABM de Clientes.', true);
+          return;
+        }
         var qPayload = buildQuotePayloadFromState(
           STATE_SA.editingQuoteId && STATE_SA.editingQuoteEstado !== 'BORRADOR'
             ? STATE_SA.editingQuoteEstado
             : 'ENVIADO',
           'EMISIÓN DE PRESUPUESTO PDF'
         );
-        btnQuotePdf.disabled = true;
         var res = await apiSuperAdmin('POST', { action: 'save_quote', quote: qPayload });
         btnQuotePdf.disabled = false;
         if (res && res.ok && res.quote) {
           STATE_SA.editingQuoteId = res.quote.id;
           STATE_SA.editingQuoteNumero = res.quote.numero;
           STATE_SA.editingQuoteEstado = res.quote.estado;
-          showFeedback('📄 Presupuesto ' + res.quote.numero + ' guardado y abierto en PDF.', false);
+          var abmNote = abmRes.created ? ' y cliente dado de alta en ABM de Clientes' : '';
+          showFeedback('📄 Presupuesto ' + res.quote.numero + ' guardado' + abmNote + ' y abierto en PDF.', false);
           openQuotePdfWindow(res.quote);
           await reloadSuperAdminData(true);
         } else {
@@ -5558,17 +5719,24 @@
           showFeedback('Ingresá el Nombre Comercial del cliente para guardar el presupuesto.', true);
           return;
         }
+        btnQuoteSave.disabled = true;
+        var abmRes = await ensureQuoteClientLinkedInAbm(STATE_SA.draftForm, STATE_SA.editingQuoteNumero);
+        if (!abmRes || !abmRes.ok) {
+          btnQuoteSave.disabled = false;
+          showFeedback((abmRes && abmRes.message) || 'No se pudo vincular el cliente en el ABM de Clientes.', true);
+          return;
+        }
         var qPayload = buildQuotePayloadFromState(
           STATE_SA.editingQuoteId ? STATE_SA.editingQuoteEstado : 'BORRADOR'
         );
-        btnQuoteSave.disabled = true;
         var res = await apiSuperAdmin('POST', { action: 'save_quote', quote: qPayload });
         btnQuoteSave.disabled = false;
         if (res && res.ok && res.quote) {
           STATE_SA.editingQuoteId = res.quote.id;
           STATE_SA.editingQuoteNumero = res.quote.numero;
           STATE_SA.editingQuoteEstado = res.quote.estado;
-          showFeedback('💾 ' + res.message, false);
+          var abmNoteSave = abmRes.created ? ' · Cliente registrado en ABM de Clientes.' : '';
+          showFeedback('💾 ' + res.message + abmNoteSave, false);
           await reloadSuperAdminData(true);
         } else {
           showFeedback((res && res.message) || 'Error guardando presupuesto.', true);
@@ -5585,10 +5753,16 @@
           showFeedback('Ingresá el Nombre Comercial del cliente para guardar el presupuesto.', true);
           return;
         }
+        btnQuoteToEnable.disabled = true;
+        var abmRes = await ensureQuoteClientLinkedInAbm(STATE_SA.draftForm, STATE_SA.editingQuoteNumero);
+        if (!abmRes || !abmRes.ok) {
+          btnQuoteToEnable.disabled = false;
+          showFeedback((abmRes && abmRes.message) || 'No se pudo vincular el cliente en el ABM de Clientes.', true);
+          return;
+        }
         var qPayload = buildQuotePayloadFromState(
           STATE_SA.editingQuoteId ? STATE_SA.editingQuoteEstado : 'ENVIADO'
         );
-        btnQuoteToEnable.disabled = true;
         var res = await apiSuperAdmin('POST', { action: 'save_quote', quote: qPayload });
         btnQuoteToEnable.disabled = false;
         if (res && res.ok && res.quote) {
@@ -5596,10 +5770,9 @@
           STATE_SA.editingQuoteNumero = res.quote.numero;
           STATE_SA.editingQuoteEstado = res.quote.estado;
           STATE_SA.enableQuoteId = res.quote.id;
-          await ensureSaClientesLoaded(false);
-          var autoMatch = findMatchingSaClientForQuote(res.quote);
-          STATE_SA.enableClientId = autoMatch ? String(autoMatch.id) : '__AUTO__';
-          showFeedback('Presupuesto ' + res.quote.numero + ' guardado. Elegí el cliente y habilitá el sistema.', false);
+          STATE_SA.enableClientId =
+            abmRes && abmRes.client ? String(abmRes.client.id) : '__AUTO__';
+          showFeedback('Presupuesto ' + res.quote.numero + ' guardado y cliente vinculado en ABM de Clientes.', false);
           openSuperAdminView('new');
         } else {
           showFeedback((res && res.message) || 'Error guardando presupuesto.', true);
@@ -5801,7 +5974,7 @@
           autoCancelAt: exTrial ? exTrial.autoCancelAt : '',
           whatsappDigits: (alreadyCreatedT.branding && alreadyCreatedT.branding.whatsappDigits) || '',
           introText:
-            'Este comercio ya tiene su base de datos y accesos habilitados. Podés abrirlos o copiarlos directamente desde acá (o administrarlo desde <strong>Comercios Habilitados</strong>):'
+            'Este comercio ya tiene su base de datos y accesos habilitados. Podés abrirlos o copiarlos directamente desde acá (o administrarlo desde <strong>Sistemas Habilitados</strong>):'
         })
       });
       return;
@@ -6057,6 +6230,24 @@
       }
       bodyEl.innerHTML = renderEnableSystemFromQuoteTab();
     } else if (STATE_SA.activeView === 'quotes') {
+      if (STATE_SA.quotesSubMode === 'editor' && !STATE_SA.clientesLoaded) {
+        ensureSaClientesLoaded(false).then(function () {
+          if (STATE_SA.activeView === 'quotes' && STATE_SA.quotesSubMode === 'editor') {
+            if (STATE_SA.editingQuoteId && STATE_SA.quoteClientId === '__NEW__') {
+              var qCur = (STATE_SA.data && STATE_SA.data.quotes || []).find(function (x) {
+                return x && x.id === STATE_SA.editingQuoteId;
+              });
+              if (qCur) {
+                var mCli =
+                  (qCur.linkedClientId && (STATE_SA.clientesCache || []).find(function (c) { return c && String(c.id) === String(qCur.linkedClientId); })) ||
+                  findMatchingSaClientForQuote(qCur);
+                if (mCli) STATE_SA.quoteClientId = String(mCli.id);
+              }
+            }
+            renderBody();
+          }
+        });
+      }
       bodyEl.innerHTML =
         STATE_SA.quotesSubMode === 'editor'
           ? renderUnifiedNewSystemTab()
@@ -6715,6 +6906,9 @@
       await ensureSaClientesLoaded(true);
       if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
         STATE_SA.enableClientId = String(savedCli.id);
+        renderBody();
+      } else if (STATE_SA.activeView === 'quotes' && STATE_SA.quotesSubMode === 'editor') {
+        applySaClientToQuoteDraft(savedCli);
         renderBody();
       }
     });
