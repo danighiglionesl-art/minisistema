@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#3b3629"/>
+  <path d="M126 164c42-16 88-16 130 8 42-24 88-24 130-8v184c-42-16-88-16-130 8-42-24-88-24-130-8V164z" fill="none" stroke="#f5d020" stroke-width="24" stroke-linejoin="round"/>
+  <line x1="256" y1="172" x2="256" y2="356" stroke="#f5d020" stroke-width="20" stroke-linecap="round"/>
+  <text x="256" y="438" text-anchor="middle" font-family="Georgia, serif" font-size="62" font-weight="700" fill="#f5d020">2027</text>
+</svg>

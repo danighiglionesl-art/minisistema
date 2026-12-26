@@ -1,0 +1,1029 @@
+.pd-root {
+  --bg-cream: #f8f6f0;
+  --card-bg: #ffffff;
+  --olive-dark: #3b3629;
+  --olive-mid: #6b6447;
+  --olive-light: #8a8368;
+  --accent-yellow: #f5d020;
+  --accent-yellow-hover: #e5be10;
+  --done-green: #16a34a;
+  --done-border: #86efac;
+  --done-bg: #f0fdf4;
+  --border-soft: #e2decb;
+  --text-main: #2d2a22;
+  --text-muted: #787364;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-text: #b91c1c;
+
+  min-height: 100dvh;
+  background-color: var(--bg-cream);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: 86px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pd-root * {
+  box-sizing: border-box;
+}
+
+.pd-header {
+  background-color: var(--olive-dark);
+  color: #ffffff;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.pd-header-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  display: block;
+  line-height: 1.25;
+}
+
+.pd-header-sub {
+  font-size: 11px;
+  color: #d6d0bc;
+  display: block;
+  line-height: 1.25;
+}
+
+.pd-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pd-progress-pill {
+  background: rgba(255, 255, 255, 0.14);
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-yellow);
+  white-space: nowrap;
+}
+
+.pd-switch-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.pd-switch-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.pd-view {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 16px;
+  animation: pdFadeIn 0.2s ease;
+}
+
+@keyframes pdFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Hero Card */
+.pd-hero-card {
+  background: linear-gradient(160deg, #4b4535 0%, #2d291f 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 26px 20px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(45, 41, 31, 0.18);
+  margin-bottom: 16px;
+}
+
+.pd-hero-kicker {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #d8d1bc;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.pd-hero-title {
+  font-family: Georgia, serif;
+  font-size: 26px;
+  line-height: 1.15;
+  margin: 0 0 10px 0;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pd-hero-title span {
+  color: var(--accent-yellow);
+  display: block;
+  font-size: 30px;
+}
+
+.pd-hero-desc {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e6e1d3;
+  margin: 0 0 20px 0;
+}
+
+.pd-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pd-btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  background-color: var(--accent-yellow);
+  color: #26231a;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.pd-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-yellow-hover);
+}
+
+.pd-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.pd-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.pd-btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.pd-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.pd-btn-outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  background-color: #f3f0e4;
+  color: var(--olive-dark);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.pd-btn-outline:hover:not(:disabled) {
+  background-color: #e9e4d3;
+}
+
+/* Auth / DNI Card */
+.pd-auth-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 14px rgba(45, 41, 31, 0.06);
+  margin-bottom: 16px;
+}
+
+.pd-auth-title {
+  margin: 0 0 14px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--olive-dark);
+}
+
+.pd-form-group {
+  margin-bottom: 12px;
+}
+
+.pd-form-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--olive-mid);
+  margin-bottom: 6px;
+}
+
+.pd-input {
+  width: 100%;
+  height: 46px;
+  border: 1.5px solid #dcd7c5;
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text-main);
+  background: #fcfbf8;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pd-input:focus {
+  outline: none;
+  border-color: var(--olive-mid);
+  background: #ffffff;
+}
+
+.pd-input:read-only {
+  background: #f3f0e4;
+  color: var(--olive-mid);
+  font-weight: 600;
+}
+
+.pd-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pd-alert-error {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pd-alert-info {
+  background: #f5f2e6;
+  border: 1px solid #e2decb;
+  color: var(--olive-dark);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.pd-retry-btn {
+  background: #ffffff;
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Stat & Completed Days Card */
+.pd-stat-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.pd-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--olive-dark);
+}
+
+.pd-progress-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: #ebe7da;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.pd-progress-bar-fill {
+  height: 100%;
+  background: var(--olive-mid);
+  transition: width 0.3s ease;
+}
+
+.pd-completed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 10px;
+  padding-right: 2px;
+}
+
+.pd-completed-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 6px 0 0 0;
+}
+
+.pd-verse-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-left: 4px solid var(--olive-mid);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.pd-verse-card strong {
+  display: block;
+  color: var(--olive-mid);
+  margin-bottom: 4px;
+}
+
+/* Calendar Controls */
+.pd-cal-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.pd-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pd-icon-btn {
+  background: #f0ede2;
+  border: 1px solid transparent;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--olive-dark);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pd-icon-btn:hover {
+  background: #e7e2d1;
+}
+
+.pd-month-label {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--olive-dark);
+  min-width: 135px;
+  text-align: center;
+}
+
+.pd-view-toggle {
+  display: flex;
+  background: #f0ede2;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.pd-toggle-btn {
+  border: none;
+  background: transparent;
+  width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-toggle-btn.active {
+  background: var(--accent-yellow);
+  color: var(--olive-dark);
+}
+
+.pd-cal-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 12px 8px;
+}
+
+.pd-weekdays-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.pd-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.pd-day-tile {
+  aspect-ratio: 1 / 1.05;
+  border-radius: 10px;
+  border: 1px solid #ece8da;
+  background: #fcfbf8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  padding: 0;
+}
+
+.pd-day-tile.empty {
+  border: none;
+  background: transparent;
+  cursor: default;
+}
+
+.pd-day-tile.today {
+  background-color: var(--accent-yellow);
+  border-color: #d9b50b;
+  color: #1f1c14;
+  font-weight: 800;
+}
+
+.pd-day-tile.completed {
+  background-color: var(--done-bg);
+  border-color: var(--done-border);
+  color: var(--done-green);
+}
+
+.pd-day-tile.completed.today {
+  background: linear-gradient(135deg, var(--accent-yellow) 55%, #dcfce7 55%);
+  color: #1f1c14;
+}
+
+.pd-check-mark {
+  font-size: 10px;
+  line-height: 1;
+  margin-top: 2px;
+  color: var(--done-green);
+}
+
+.pd-legend-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.pd-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pd-dot-done {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--done-bg);
+  border: 1px solid var(--done-border);
+}
+
+.pd-dot-today {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent-yellow);
+}
+
+/* List Item (Calendar List + Completed Days List) */
+.pd-list-item {
+  width: 100%;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.pd-list-item + .pd-list-item {
+  margin-top: 8px;
+}
+
+.pd-completed-list .pd-list-item + .pd-list-item {
+  margin-top: 0;
+}
+
+.pd-list-item.completed {
+  background: var(--done-bg);
+  border-color: var(--done-border);
+}
+
+.pd-list-date {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--olive-light);
+  text-transform: uppercase;
+}
+
+.pd-list-item.completed .pd-list-date {
+  color: var(--done-green);
+}
+
+.pd-list-reading {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
+.pd-list-item.strike-done .pd-list-reading {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.pd-checkbox-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--olive-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #ffffff;
+}
+
+.pd-list-item.completed .pd-checkbox-circle {
+  background: var(--done-green);
+  border-color: var(--done-green);
+}
+
+/* Hoy View */
+.pd-day-switcher {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.pd-day-switcher-center {
+  text-align: center;
+}
+
+.pd-day-switcher-book {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b49a28;
+  display: block;
+}
+
+.pd-day-switcher-num {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--olive-dark);
+  display: block;
+}
+
+.pd-day-switcher-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: block;
+}
+
+.pd-quote-banner {
+  background: #f5f2e6;
+  border: 1px solid #e6e0c8;
+  border-radius: 14px;
+  padding: 13px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.pd-quote-icon {
+  font-size: 20px;
+  color: #e2be16;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.pd-quote-text {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--olive-dark);
+  line-height: 1.42;
+}
+
+.pd-quote-ref {
+  display: inline;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--olive-mid);
+}
+
+.pd-chapters-box {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.pd-chapters-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.pd-chapters-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--olive-dark);
+}
+
+.pd-chapters-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pd-chap-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: #ebe7da;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.pd-chap-progress-fill {
+  height: 100%;
+  background: var(--accent-yellow);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.pd-chap-progress-fill.all-done {
+  background: var(--done-green);
+}
+
+.pd-chapter-row {
+  width: 100%;
+  text-align: left;
+  border: 1.5px solid #e5e1d3;
+  background: #fcfbf8;
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pd-chapter-row:last-child {
+  margin-bottom: 0;
+}
+
+.pd-chapter-row.done {
+  background: var(--done-bg);
+  border-color: var(--done-border);
+}
+
+.pd-chap-checkbox {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid #c9c3ae;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.pd-chapter-row.done .pd-chap-checkbox {
+  background: var(--done-green);
+  border-color: var(--done-green);
+}
+
+.pd-chap-info {
+  flex: 1;
+}
+
+.pd-chap-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  display: block;
+}
+
+.pd-chap-status {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.pd-chapter-row.done .pd-chap-status {
+  color: var(--done-green);
+  font-weight: 600;
+}
+
+.pd-chap-right-tick {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--done-green);
+}
+
+/* Reflections Box */
+.pd-reflection-box {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.pd-reflection-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--olive-dark);
+  margin: 0 0 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pd-reflection-count-badge {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pd-reflection-textarea {
+  width: 100%;
+  min-height: 78px;
+  border: 1.5px solid #dcd7c5;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text-main);
+  background: #fcfbf8;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+.pd-reflection-textarea:focus {
+  outline: none;
+  border-color: var(--olive-mid);
+  background: #ffffff;
+}
+
+.pd-reflection-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pd-btn-save-note {
+  min-height: 42px;
+  background: var(--olive-dark);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pd-btn-share-wa {
+  min-height: 42px;
+  background: #25d366;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pd-notes-history {
+  margin-top: 12px;
+  border-top: 1px solid #eeeadd;
+  padding-top: 10px;
+}
+
+.pd-note-entry {
+  background: #faf9f5;
+  border: 1px solid #ebe7da;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 7px;
+  font-size: 13px;
+  line-height: 1.4;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pd-note-del-btn {
+  background: #efeadd;
+  border: none;
+  border-radius: 8px;
+  color: #787364;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Guide / Tips */
+.pd-guide-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.pd-guide-card h3 {
+  margin: 0 0 8px 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--olive-dark);
+}
+
+.pd-guide-card p,
+.pd-guide-card li {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.pd-guide-card ul,
+.pd-guide-card ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.pd-guide-card li {
+  margin-bottom: 6px;
+}
+
+/* Bottom Navigation Bar */
+.pd-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  justify-content: space-around;
+  padding: 7px 4px 9px 4px;
+  z-index: 30;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.pd-nav-btn {
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+.pd-nav-icon {
+  font-size: 19px;
+  line-height: 1;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.pd-nav-btn.active {
+  color: var(--olive-dark);
+}
+
+.pd-nav-btn.active .pd-nav-icon {
+  background-color: var(--accent-yellow);
+}
+
+@media (max-width: 420px) {
+  .pd-two-col {
+    grid-template-columns: 1fr;
+  }
+}
