@@ -22,7 +22,11 @@
     codeFilter: 'ALL',
     spinning: false,
     canjeArticulos: null,
-    saleArticulos: null
+    saleArticulos: null,
+    negro11Data: null,
+    negro11Loading: false,
+    negro11Search: '',
+    negro11Drawing: false
   };
 
   function esc(str) {
@@ -71,6 +75,37 @@
 
   function isBaseTenant() {
     return Boolean(window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase);
+  }
+
+  function isCasaNuevaTenant() {
+    var boot = window.__ERP_TENANT_BOOT__;
+    if (boot && boot.slug) return String(boot.slug).toLowerCase() === 'casanueva';
+    return /cn\.com\.ar/i.test(window.location.hostname || '');
+  }
+
+  function getClientesApiUrl() {
+    var boot = window.__ERP_TENANT_BOOT__;
+    if (boot && !boot.isBase && boot.optionType === 2 && boot.slug) {
+      return '/' + encodeURIComponent(boot.slug) + '/api/clientes.php';
+    }
+    return '/sistema/api/clientes.php';
+  }
+
+  async function apiClientesConvenio(payload) {
+    var u = getActiveUser();
+    var headers = { 'Content-Type': 'application/json' };
+    if (u && u.username) headers['X-ERP-User'] = u.username;
+    var res = await fetch(getClientesApiUrl(), {
+      method: 'POST',
+      credentials: 'include',
+      headers: headers,
+      body: JSON.stringify(payload || {})
+    });
+    var json = await res.json().catch(function () {
+      return { ok: false, message: 'Respuesta inválida del servidor' };
+    });
+    if (!res.ok && json.ok !== false) json.ok = false;
+    return json;
   }
 
   function getAccentColor() {
@@ -577,7 +612,8 @@
       ruleta: 'Rueda de la Fortuna',
       ruleta_casino: 'Ruleta',
       pool: 'Pool',
-      bingo: 'Bingo'
+      bingo: 'Bingo',
+      convenio_negro11: 'Convenio Negro el 11'
     };
     var subTitle = titles[JSTATE.sub] || 'Jugar Ahora';
     var bc = document.getElementById('juegos-workspace-breadcrumb');
@@ -2818,13 +2854,310 @@
       return;
     }
 
+    if (JSTATE.sub === 'convenio_negro11') {
+      loadAndRenderConvenioNegro11(body);
+      return;
+    }
+
     body.innerHTML = renderUpcomingGameView(JSTATE.sub, JSTATE.db);
+  }
+
+  function injectConvenioNegro11Styles() {
+    if (document.getElementById('ms-n11-bolillero-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'ms-n11-bolillero-styles';
+    st.textContent =
+      '@keyframes n11OrbFloat{0%,100%{transform:translateY(0) rotate(0deg);}50%{transform:translateY(-10px) rotate(8deg);}}' +
+      '@keyframes n11DrumPulse{0%,100%{box-shadow:0 0 28px rgba(212,164,30,0.28),inset 0 0 36px rgba(238,160,18,0.18);}50%{box-shadow:0 0 54px rgba(245,194,66,0.56),inset 0 0 50px rgba(238,160,18,0.34);}}' +
+      '.n11-stage-box{background:linear-gradient(160deg,#0b0b10 0%,#141109 55%,#0a0a0e 100%);border:2px solid #d4a41e;border-radius:20px;padding:1.5rem;color:#ffffff;box-shadow:0 18px 42px rgba(0,0,0,0.35);}' +
+      '.n11-stage-box:fullscreen{width:100vw;height:100dvh;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2rem;overflow-y:auto;}' +
+      '.n11-toolbar-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.75rem;width:100%;max-width:860px;margin:0 auto;}' +
+      '@media (max-width:720px){.n11-toolbar-grid{grid-template-columns:1fr;}}' +
+      '.n11-uniform-btn{height:44px;width:100%;border-radius:11px;font-weight:800;font-size:0.88rem;display:inline-flex;align-items:center;justify-content:center;gap:0.45rem;cursor:pointer;box-sizing:border-box;transition:transform 0.12s,opacity 0.15s;}' +
+      '.n11-uniform-btn:disabled{opacity:0.55;cursor:not-allowed;}' +
+      '.n11-drum-ring{width:clamp(220px,28vw,290px);height:clamp(220px,28vw,290px);border-radius:50%;margin:0.65rem auto;background:radial-gradient(circle at 35% 28%,#292110 0%,#0f0e13 72%);border:4px solid #f5c242;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;box-shadow:0 14px 36px rgba(0,0,0,0.6),inset 0 0 34px rgba(212,164,30,0.22);}' +
+      '.n11-drum-ring.is-spinning{animation:n11DrumPulse 0.65s infinite ease-in-out;}' +
+      '.n11-mini-ball{position:absolute;width:38px;height:38px;border-radius:50%;background:#eca019;border:3px solid #09090c;color:#09090c;font-weight:950;font-size:0.85rem;display:flex;align-items:center;justify-content:center;animation:n11OrbFloat 2.4s infinite ease-in-out;box-shadow:0 4px 10px rgba(0,0,0,0.45);}';
+    document.head.appendChild(st);
+  }
+
+  async function loadAndRenderConvenioNegro11(body, forceFetch) {
+    injectConvenioNegro11Styles();
+    if (!JSTATE.negro11Data || forceFetch) {
+      JSTATE.negro11Loading = true;
+      body.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Cargando padrón oficial Convenio Negro el 11...</div>';
+      var res = await apiClientesConvenio({ action: 'get_convenio_negro11_admin' });
+      JSTATE.negro11Loading = false;
+      if (!res || !res.ok) {
+        body.innerHTML = '<div style="padding:2rem;text-align:center;color:#dc2626;font-weight:700;">' + esc((res && res.message) || 'No se pudo cargar el Convenio Negro el 11.') + '</div>';
+        return;
+      }
+      JSTATE.negro11Data = res;
+    }
+    renderConvenioNegro11Workspace(body);
+  }
+
+  function renderConvenioNegro11Workspace(body) {
+    var d = JSTATE.negro11Data || {};
+    var conv = d.convenio || {};
+    var parts = Array.isArray(conv.participantes) ? conv.participantes : [];
+    var sorteo = conv.sorteo || {};
+    var win = (sorteo.realizado && sorteo.ganador) ? sorteo.ganador : null;
+    var inscAbierta = d.inscripcionAbierta !== false;
+    var puedeSortear = Boolean(d.puedeSortear);
+    var totalPts = Number(d.totalPuntosOtorgados || parts.length * 2000);
+
+    var q = normalizeSearchText(JSTATE.negro11Search || '');
+    var filtered = parts.slice().sort(function (a, b) {
+      return Number(b.cuponNumero || 0) - Number(a.cuponNumero || 0);
+    }).filter(function (p) {
+      if (!q) return true;
+      var hay = normalizeSearchText([p.cuponCodigo, p.clienteNombre, p.clienteDni, p.clienteEmail, p.clienteCelular].join(' '));
+      return hay.indexOf(q) !== -1;
+    });
+
+    var drawBtnLabel = sorteo.realizado
+      ? '✓ Sorteo Oficial Realizado'
+      : inscAbierta
+        ? '🔒 Habilitado el 15/01/2027 (00:00 hs)'
+        : parts.length === 0
+          ? 'Sin cupones en urna'
+          : '🎱 Girar Bolillero Oficial ($ 50.000)';
+
+    var drumDisplayCode = win
+      ? win.cuponCodigo
+      : parts.length > 0
+        ? 'N11-••••'
+        : 'N11-0000';
+
+    var drumSubText = win
+      ? (win.clienteNombre + ' · DNI ' + (win.clienteDniMasked || ''))
+      : (fmtInt(parts.length) + ' cupón(es) habilitado(s) en urna');
+
+    var winnerBannerHtml = '';
+    if (win) {
+      var isDelivered = String(win.estadoEntrega || '').toUpperCase() === 'ENTREGADO';
+      winnerBannerHtml =
+        '<div style="width:100%;max-width:860px;margin:1rem auto 0;background:linear-gradient(135deg,#1d1709 0%,#121118 100%);border:2px solid #f5c242;border-radius:18px;padding:1.15rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">' +
+            '<div id="n11-admin-winner-qr" data-voucher="' + esc(win.voucherCodigo) + '" data-cupon="' + esc(win.cuponCodigo) + '" style="width:112px;height:112px;background:#ffffff;border-radius:12px;padding:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"></div>' +
+            '<div>' +
+              '<span style="display:inline-block;padding:0.2rem 0.65rem;border-radius:999px;background:' + (isDelivered ? '#15803d' : '#f5c242') + ';color:' + (isDelivered ? '#ffffff' : '#09090c') + ';font-size:0.73rem;font-weight:900;">' +
+                (isDelivered ? ('✓ PREMIO ENTREGADO (' + esc(win.entregadoAt || '') + ')') : '🏆 GANADOR OFICIAL · PENDIENTE DE ENTREGA') +
+              '</span>' +
+              '<div style="font-size:1.28rem;font-weight:950;color:#ffffff;margin-top:0.35rem;">' + esc(win.cuponCodigo) + ' — ' + esc(win.clienteNombre) + '</div>' +
+              '<div style="font-size:0.84rem;color:#cbd5e1;margin-top:0.15rem;">DNI: <strong>' + esc(win.clienteDni || '—') + '</strong> · Celular: <strong>' + esc(win.clienteCelular || '—') + '</strong> · Voucher: <strong style="color:#fbd872;font-family:monospace;">' + esc(win.voucherCodigo) + '</strong></div>' +
+              '<div style="font-size:0.76rem;color:#94a3b8;margin-top:0.15rem;">Sorteado el ' + esc(sorteo.realizadoFechaFmt || '—') + ' sobre ' + fmtInt(sorteo.totalCuponesEnUrna || parts.length) + ' cupones · Operador: ' + esc(sorteo.realizadoPor || 'admin') + '</div>' +
+            '</div>' +
+          '</div>' +
+          (!isDelivered
+            ? '<button type="button" id="btn-n11-mark-delivered" class="n11-uniform-btn" style="width:auto;min-width:220px;padding:0 1.15rem;border:none;background:#16a34a;color:#ffffff;">✓ Marcar Premio Entregado</button>'
+            : '') +
+        '</div>';
+    }
+
+    body.innerHTML =
+      '<div class="kpi-strip" style="margin-bottom:1rem;">' +
+        '<div class="kpi-box kpi-box--gold">' +
+          '<span class="kpi-label">Cupones en Urna (NEGRO11)</span>' +
+          '<strong class="kpi-value">' + fmtInt(parts.length) + '</strong>' +
+          '<span class="kpi-sub">Nuevos usuarios registrados</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Puntos Acreditados</span>' +
+          '<strong class="kpi-value">' + fmtInt(totalPts) + ' pts</strong>' +
+          '<span class="kpi-sub">+2.000 pts automáticos c/u</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Cierre de Inscripción</span>' +
+          '<strong class="kpi-value" style="font-size:1.15rem;">15/01/2027 · 00:00 hs</strong>' +
+          '<span class="kpi-sub">' + (inscAbierta ? '🟢 Inscripción abierta' : '🔒 Padrón cerrado') + '</span>' +
+        '</div>' +
+        '<div class="kpi-box">' +
+          '<span class="kpi-label">Sorteo $ 50.000 (Negro el 11)</span>' +
+          '<strong class="kpi-value" style="font-size:1.15rem;">' + (win ? esc(win.cuponCodigo) : 'Pendiente') + '</strong>' +
+          '<span class="kpi-sub">' + (win ? esc(win.clienteNombre) : 'Bolillero Digital Oficial') + '</span>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="n11-stage-box" id="n11-bolillero-stage">' +
+        '<div style="display:flex;align-items:center;justify-content:center;gap:0.9rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
+          '<img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:56px;height:56px;border-radius:50%;object-fit:contain;" />' +
+          '<span style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#f7d060,#d4a41e);color:#09090c;font-weight:950;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;">×</span>' +
+          '<img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:56px;height:56px;border-radius:50%;object-fit:contain;" />' +
+          '<div style="text-align:left;">' +
+            '<div style="font-size:1.15rem;font-weight:950;color:#ffffff;line-height:1.15;">BOLILLERO OFICIAL · CASA NUEVA × NEGRO EL 11</div>' +
+            '<div style="font-size:0.84rem;font-weight:700;color:#fbd872;">Sorteo $ 50.000 en Jugadas · Código Agencia: NEGRO11</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="n11-drum-ring" id="n11-drum-ring">' +
+          '<span class="n11-mini-ball" style="top:12px;left:18px;animation-delay:0s;">11</span>' +
+          '<span class="n11-mini-ball" style="bottom:16px;right:16px;animation-delay:0.8s;">CN</span>' +
+          '<div style="font-size:0.74rem;font-weight:800;letter-spacing:1.6px;color:#fbd872;text-transform:uppercase;">' + (win ? 'Cupón Ganador' : 'Urna Oficial') + '</div>' +
+          '<div id="n11-drum-code" style="font-size:clamp(2rem,4vw,2.75rem);font-weight:950;font-family:\'JetBrains Mono\',monospace;color:#ffffff;letter-spacing:1px;margin:0.25rem 0;">' + esc(drumDisplayCode) + '</div>' +
+          '<div id="n11-drum-sub" style="font-size:0.8rem;font-weight:700;color:#cbd5e1;text-align:center;padding:0 1rem;max-width:250px;">' + esc(drumSubText) + '</div>' +
+        '</div>' +
+
+        '<div class="n11-toolbar-grid" style="margin-top:0.85rem;">' +
+          '<button type="button" id="btn-n11-refresh" class="n11-uniform-btn" style="border:1.5px solid rgba(245,194,66,0.45);background:rgba(255,255,255,0.06);color:#ffffff;">🔄 Actualizar Padrón</button>' +
+          '<button type="button" id="btn-n11-fullscreen" class="n11-uniform-btn" style="border:1.5px solid rgba(245,194,66,0.45);background:rgba(255,255,255,0.06);color:#fbd872;">⛶ Pantalla Completa</button>' +
+          '<button type="button" id="btn-n11-draw" class="n11-uniform-btn" style="border:none;background:linear-gradient(135deg,#f7d060 0%,#d4a41e 100%);color:#09090c;" ' + (puedeSortear && !JSTATE.negro11Drawing ? '' : 'disabled') + '>' + esc(drawBtnLabel) + '</button>' +
+        '</div>' +
+
+        winnerBannerHtml +
+      '</div>' +
+
+      '<div class="card" style="margin-top:1.1rem;border-radius:16px;padding:1.1rem;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">' +
+          '<h3 style="margin:0;font-size:1rem;">Padrón de Cupones Habilitados (' + fmtInt(filtered.length) + ')</h3>' +
+          '<input type="search" id="n11-search-input" class="form-control" value="' + esc(JSTATE.negro11Search || '') + '" placeholder="Buscar por cupón, nombre, DNI o correo..." style="max-width:340px;height:40px;border-radius:10px;" />' +
+        '</div>' +
+        '<div class="table-responsive">' +
+          '<table class="data-table">' +
+            '<thead><tr><th>Cupón</th><th>Nuevo Usuario</th><th>DNI</th><th>Contacto</th><th>Puntos</th><th>Fecha Alta</th></tr></thead>' +
+            '<tbody>' +
+              (filtered.length === 0
+                ? '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text-muted);">Aún no hay cupones registrados con el código NEGRO11.</td></tr>'
+                : filtered.map(function (p) {
+                    var isWinRow = win && String(win.cuponCodigo) === String(p.cuponCodigo);
+                    return '<tr' + (isWinRow ? ' style="background:rgba(245,194,66,0.14);font-weight:700;"' : '') + '>' +
+                      '<td><strong style="font-family:monospace;">' + esc(p.cuponCodigo) + (isWinRow ? ' 🏆' : '') + '</strong></td>' +
+                      '<td>' + esc(p.clienteNombre) + ' <span style="color:var(--text-muted);font-size:0.78rem;">(#' + esc(p.clienteCodigo) + ')</span></td>' +
+                      '<td style="font-family:monospace;">' + esc(p.clienteDni || '—') + '</td>' +
+                      '<td>' + esc(p.clienteCelular || p.clienteEmail || '—') + '</td>' +
+                      '<td style="color:#16a34a;font-weight:800;">+' + fmtInt(p.puntosOtorgados || 2000) + ' pts</td>' +
+                      '<td>' + esc(p.fechaInscripcion || '—') + '</td>' +
+                    '</tr>';
+                  }).join('')) +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
+
+    var qrBox = body.querySelector('#n11-admin-winner-qr');
+    if (qrBox && window.ZXing && window.ZXing.BrowserQRCodeSvgWriter) {
+      try {
+        var writer = new window.ZXing.BrowserQRCodeSvgWriter();
+        var vCode = qrBox.getAttribute('data-voucher') || '';
+        var cCode = qrBox.getAttribute('data-cupon') || '';
+        var svg = writer.write('CONVENIO-NEGRO11|CUPON:' + cCode + '|VOUCHER:' + vCode + '|MONTO:50000', 100, 100);
+        qrBox.appendChild(svg);
+      } catch (_e) {}
+    }
+
+    var btnRef = body.querySelector('#btn-n11-refresh');
+    if (btnRef) {
+      btnRef.addEventListener('click', function () {
+        loadAndRenderConvenioNegro11(body, true);
+      });
+    }
+
+    var stageEl = body.querySelector('#n11-bolillero-stage');
+    var btnFs = body.querySelector('#btn-n11-fullscreen');
+    if (btnFs && stageEl) {
+      var syncFsTxt = function () {
+        btnFs.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa';
+      };
+      syncFsTxt();
+      btnFs.addEventListener('click', async function () {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else if (typeof stageEl.requestFullscreen === 'function') await stageEl.requestFullscreen();
+        } catch (_e) {}
+        syncFsTxt();
+      });
+    }
+
+    var sInp = body.querySelector('#n11-search-input');
+    if (sInp) {
+      sInp.addEventListener('input', function () {
+        JSTATE.negro11Search = sInp.value;
+        renderConvenioNegro11Workspace(body);
+        var again = document.getElementById('n11-search-input');
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      });
+    }
+
+    var btnDeliv = body.querySelector('#btn-n11-mark-delivered');
+    if (btnDeliv && win) {
+      btnDeliv.addEventListener('click', function () {
+        openConfirmDialog(
+          'Confirmar Entrega de Premio ($ 50.000)',
+          '¿Confirmás que se entregó el premio de $ 50.000 en jugadas al ganador ' + win.clienteNombre + ' (Cupón ' + win.cuponCodigo + ' · Voucher ' + win.voucherCodigo + ')?',
+          'Confirmar Entrega',
+          async function () {
+            var res = await apiClientesConvenio({ action: 'mark_convenio_negro11_delivered' });
+            if (!res || !res.ok) {
+              showToast((res && res.message) || 'No se pudo registrar la entrega.', true);
+              return;
+            }
+            showToast('Premio marcado como entregado.');
+            loadAndRenderConvenioNegro11(body, true);
+          }
+        );
+      });
+    }
+
+    var btnDraw = body.querySelector('#btn-n11-draw');
+    if (btnDraw && puedeSortear) {
+      btnDraw.addEventListener('click', function () {
+        openConfirmDialog(
+          'Iniciar Sorteo Oficial ($ 50.000)',
+          'Se sorteará de forma definitiva e inalterable al ganador de $ 50.000 para Agencia "Negro el 11" entre los ' + fmtInt(parts.length) + ' cupones registrados.',
+          'Girar Bolillero',
+          async function () {
+            if (JSTATE.negro11Drawing) return;
+            JSTATE.negro11Drawing = true;
+            btnDraw.disabled = true;
+            var drumRing = document.getElementById('n11-drum-ring');
+            var drumCodeEl = document.getElementById('n11-drum-code');
+            var drumSubEl = document.getElementById('n11-drum-sub');
+            if (drumRing) drumRing.classList.add('is-spinning');
+            if (drumSubEl) drumSubEl.textContent = 'Girando bolillero oficial...';
+
+            var codesList = parts.map(function (p) { return p.cuponCodigo; });
+            var tickIdx = 0;
+            var spinTimer = setInterval(function () {
+              if (drumCodeEl && codesList.length > 0) {
+                drumCodeEl.textContent = codesList[tickIdx % codesList.length];
+                tickIdx++;
+              }
+            }, 65);
+
+            var res = await apiClientesConvenio({ action: 'execute_convenio_negro11_sorteo' });
+            if (!res || !res.ok || !res.ganador) {
+              clearInterval(spinTimer);
+              JSTATE.negro11Drawing = false;
+              if (drumRing) drumRing.classList.remove('is-spinning');
+              showToast((res && res.message) || 'No se pudo ejecutar el sorteo.', true);
+              loadAndRenderConvenioNegro11(body, true);
+              return;
+            }
+
+            setTimeout(function () {
+              clearInterval(spinTimer);
+              JSTATE.negro11Drawing = false;
+              if (drumRing) drumRing.classList.remove('is-spinning');
+              if (drumCodeEl) drumCodeEl.textContent = res.ganador.cuponCodigo;
+              if (drumSubEl) drumSubEl.textContent = '🏆 ' + res.ganador.clienteNombre;
+              showToast('¡Cupón ganador: ' + res.ganador.cuponCodigo + ' (' + res.ganador.clienteNombre + ')!');
+              loadAndRenderConvenioNegro11(body, true);
+            }, 4600);
+          }
+        );
+      });
+    }
   }
 
   function bindJuegosMenuCards() {
     var menuSec = document.getElementById('sec-menu-juegos');
     if (!menuSec || menuSec.__msJuegosBound) return;
     menuSec.__msJuegosBound = true;
+    var n11Card = document.getElementById('juegos-card-convenio-negro11');
+    if (n11Card && isCasaNuevaTenant()) {
+      n11Card.hidden = false;
+    }
     menuSec.querySelectorAll('[data-juegos-sub]').forEach(function (card) {
       var handler = function () {
         openJuegosSubmodule(card.getAttribute('data-juegos-sub'));

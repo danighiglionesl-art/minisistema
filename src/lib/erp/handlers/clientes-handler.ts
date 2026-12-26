@@ -1,7 +1,10 @@
+import crypto from "crypto";
 import { after, NextRequest, NextResponse } from "next/server";
+import { extractErpSessionFromRequest } from "../erp-session";
 import { jsonResponseMaybeGzip } from "../json-response";
 import { buildCleanTenantSeed } from "../seed-clean-tenant";
 import {
+  canSessionAccessTenantModuleAsync,
   getTenantDoc,
   getTenantDocGzippedSnapshot,
   getTenantDocMeta,
@@ -1105,6 +1108,323 @@ function processReferralDualBonus(
   };
 }
 
+const CONVENIO_NEGRO11_CODE = "NEGRO11";
+const CONVENIO_NEGRO11_START_ISO = "2026-12-24";
+const CONVENIO_NEGRO11_DEADLINE_ISO = "2027-01-15"; // Vence 15/01/2027 a las 00:00 hs (Argentina)
+const CONVENIO_NEGRO11_BONUS_PTS = 2000;
+const CONVENIO_NEGRO11_PREMIO_ARS = 50000;
+
+function isConvenioNegro11Code(rawCode: unknown): boolean {
+  const clean = String(rawCode || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s\-_."']/g, "");
+  return clean === "NEGRO11" || clean === "NEGROEL11";
+}
+
+function maskDniForSorteo(rawDni: unknown): string {
+  const digits = cleanDocDigits(rawDni);
+  if (digits.length <= 3) return digits ? `•••${digits}` : "•••";
+  return `•••.•••.${digits.slice(-3)}`;
+}
+
+function ensureConvenioNegro11State(db: AnyObj): AnyObj {
+  if (!db.convenioNegro11 || typeof db.convenioNegro11 !== "object") {
+    db.convenioNegro11 = {};
+  }
+  const conv = db.convenioNegro11 as AnyObj;
+  conv.codigo = CONVENIO_NEGRO11_CODE;
+  conv.agenciaNombre = 'Agencia de Quinielas "Negro el 11"';
+  conv.puntosBienvenida = CONVENIO_NEGRO11_BONUS_PTS;
+  conv.premioMonto = CONVENIO_NEGRO11_PREMIO_ARS;
+  conv.premioDescripcion = '$ 50.000 para jugadas en Agencia "Negro el 11"';
+  conv.cierreIso = CONVENIO_NEGRO11_DEADLINE_ISO;
+  conv.cierreTexto = "15/01/2027 · 00:00 hs";
+  if (!Array.isArray(conv.participantes)) {
+    conv.participantes = [];
+  } else {
+    conv.participantes = [...conv.participantes];
+  }
+  const maxCupon = conv.participantes.reduce(
+    (mx: number, p: AnyObj) => Math.max(mx, Number(p?.cuponNumero || 0)),
+    0
+  );
+  conv.seqCupon = Math.max(Number(conv.seqCupon || 0), maxCupon);
+  if (!conv.sorteo || typeof conv.sorteo !== "object") {
+    conv.sorteo = {
+      realizado: false,
+      realizadoAt: null,
+      realizadoFechaFmt: null,
+      realizadoPor: null,
+      totalCuponesEnUrna: 0,
+      ganador: null,
+    };
+  }
+  return conv;
+}
+
+function processConvenioNegro11Bonus(
+  tenant: ErpTenantRecord,
+  db: AnyObj,
+  newClientIdx: number,
+  rawRefCode: string,
+  opts: { isNewAppRegistration: boolean; origen: string }
+): AnyObj {
+  if (tenant.slug !== "casanueva" || !isConvenioNegro11Code(rawRefCode)) {
+    return { granted: false };
+  }
+  if (newClientIdx < 0 || !db.clientes[newClientIdx]) {
+    return { granted: false, isConvenioNegro11: true };
+  }
+
+  const { iso: todayIso, fmt, hora } = getArDateParts();
+  if (todayIso >= CONVENIO_NEGRO11_DEADLINE_ISO) {
+    return {
+      granted: false,
+      isConvenioNegro11: true,
+      expired: true,
+      message:
+        'El período de inscripción del Convenio Agencia "Negro el 11" finalizó el 15/01/2027 a las 00:00 hs.',
+    };
+  }
+
+  const newCli = db.clientes[newClientIdx];
+  const newCod = Number(newCli.codigo || 0);
+  const newId = Number(newCli.id || 0);
+  if (newCod > 0 && newCod <= 3) {
+    return { granted: false, isConvenioNegro11: true };
+  }
+
+  if (newCli.convenioNegro11Otorgado || newCli.bonoReferidoBienvenidaOtorgado) {
+    return {
+      granted: false,
+      isConvenioNegro11: true,
+      alreadyGranted: true,
+      message: "Esta cuenta ya utilizó un código promocional o de bienvenida anteriormente.",
+    };
+  }
+
+  if (!opts.isNewAppRegistration) {
+    return {
+      granted: false,
+      isConvenioNegro11: true,
+      existingUser: true,
+      message:
+        'El beneficio del Convenio Agencia "Negro el 11" es exclusivo para nuevos usuarios de la App.',
+    };
+  }
+
+  const conv = ensureConvenioNegro11State(db);
+  const newDocKeys = extractDocKeys(newCli.nroDoc);
+  const newEmailLower = String(newCli.email || "").trim().toLowerCase();
+  const newGoogleSub = String(newCli.googleSub || "").trim();
+
+  // Control anti-duplicado por ID, DNI, correo en minúsculas o cuenta Google
+  for (const p of conv.participantes) {
+    if (!p) continue;
+    if (Number(p.clienteId || 0) === newId) {
+      return {
+        granted: false,
+        isConvenioNegro11: true,
+        alreadyGranted: true,
+        message: "Ya contás con un cupón asignado para este sorteo.",
+      };
+    }
+    if (newDocKeys.length > 0 && hasDocIntersection(newDocKeys, extractDocKeys(p.clienteDni))) {
+      return {
+        granted: false,
+        isConvenioNegro11: true,
+        alreadyGranted: true,
+        message: "Este DNI ya se encuentra registrado en el Convenio Negro el 11.",
+      };
+    }
+    const pEmail = String(p.clienteEmail || "").trim().toLowerCase();
+    if (newEmailLower && pEmail && newEmailLower === pEmail) {
+      return {
+        granted: false,
+        isConvenioNegro11: true,
+        alreadyGranted: true,
+        message: "Este correo electrónico ya participó del Convenio Negro el 11.",
+      };
+    }
+  }
+
+  for (let i = 0; i < db.clientes.length; i++) {
+    if (i === newClientIdx) continue;
+    const other = db.clientes[i];
+    if (!other) continue;
+    if (other.convenioNegro11Otorgado || other.bonoReferidoBienvenidaOtorgado) {
+      if (newDocKeys.length > 0 && hasDocIntersection(newDocKeys, extractDocKeys(other.nroDoc))) {
+        return {
+          granted: false,
+          isConvenioNegro11: true,
+          alreadyGranted: true,
+          message: "Este DNI ya recibió un bono de bienvenida en la App.",
+        };
+      }
+      const oEmail = String(other.email || "").trim().toLowerCase();
+      if (newEmailLower && oEmail && newEmailLower === oEmail) {
+        return {
+          granted: false,
+          isConvenioNegro11: true,
+          alreadyGranted: true,
+          message: "Este correo electrónico ya recibió un bono de bienvenida en la App.",
+        };
+      }
+      const oSub = String(other.googleSub || "").trim();
+      if (newGoogleSub && oSub && newGoogleSub === oSub) {
+        return {
+          granted: false,
+          isConvenioNegro11: true,
+          alreadyGranted: true,
+          message: "Esta cuenta de Google ya recibió un bono de bienvenida en la App.",
+        };
+      }
+    }
+  }
+
+  const nextCuponNum = Number(conv.seqCupon || 0) + 1;
+  const cuponCodigo = `N11-${String(nextCuponNum).padStart(4, "0")}`;
+  conv.seqCupon = nextCuponNum;
+
+  const movConvenio = grantClubFidelBonusPoints(
+    db,
+    newClientIdx,
+    CONVENIO_NEGRO11_BONUS_PTS,
+    `BONO-CONV-NEGRO11-${newId}`,
+    `CONVENIO AGENCIA NEGRO EL 11 (+${CONVENIO_NEGRO11_BONUS_PTS} PTS) · CUPÓN SORTEO ${cuponCodigo}`,
+    "CONVENIO_NEGRO11"
+  );
+
+  const participanteEntry = {
+    cuponNumero: nextCuponNum,
+    cuponCodigo,
+    clienteId: newId,
+    clienteCodigo: newCod,
+    clienteNombre: String(newCli.nombre || "NUEVO USUARIO"),
+    clienteDni: String(newCli.nroDoc || ""),
+    clienteDniMasked: maskDniForSorteo(newCli.nroDoc),
+    clienteEmail: newEmailLower,
+    clienteCelular: String(newCli.celular || newCli.telefono || ""),
+    puntosOtorgados: CONVENIO_NEGRO11_BONUS_PTS,
+    fechaInscripcion: `${fmt} ${hora}`,
+    fechaIso: todayIso,
+    hora,
+    origen: String(opts.origen || "REGISTRO_APP"),
+  };
+  conv.participantes.push(participanteEntry);
+
+  db.clientes[newClientIdx].convenioNegro11Otorgado = true;
+  db.clientes[newClientIdx].convenioNegro11Cupon = cuponCodigo;
+  db.clientes[newClientIdx].convenioNegro11Fecha = `${fmt} ${hora}`;
+  db.clientes[newClientIdx].bonoReferidoBienvenidaOtorgado = true;
+  db.clientes[newClientIdx].bonoReferidoFecha = `${fmt} ${hora}`;
+  db.clientes[newClientIdx].referidoPorCodigo = CONVENIO_NEGRO11_CODE;
+  db.clientes[newClientIdx].referidoPorNombre = 'AGENCIA DE QUINIELAS "NEGRO EL 11"';
+
+  return {
+    granted: true,
+    isConvenioNegro11: true,
+    codigoConvenio: CONVENIO_NEGRO11_CODE,
+    agenciaNombre: 'Agencia de Quinielas "Negro el 11"',
+    puntosOtorgados: CONVENIO_NEGRO11_BONUS_PTS,
+    cuponNumero: nextCuponNum,
+    cuponCodigo,
+    premioMonto: CONVENIO_NEGRO11_PREMIO_ARS,
+    premioDescripcion: conv.premioDescripcion,
+    cierreTexto: conv.cierreTexto,
+    movimiento: movConvenio,
+  };
+}
+
+function buildClientConvenioNegro11PortalView(
+  tenant: ErpTenantRecord,
+  db: AnyObj,
+  clientObj: AnyObj
+): AnyObj | null {
+  if (tenant.slug !== "casanueva" || !clientObj) return null;
+  const conv =
+    db.convenioNegro11 && typeof db.convenioNegro11 === "object"
+      ? (db.convenioNegro11 as AnyObj)
+      : null;
+  const participantes = Array.isArray(conv?.participantes) ? conv!.participantes : [];
+  const targetId = Number(clientObj.id || 0);
+  const targetDocKeys = extractDocKeys(clientObj.nroDoc);
+
+  const miPart =
+    participantes.find((p: AnyObj) => {
+      if (!p) return false;
+      if (targetId > 0 && Number(p.clienteId || 0) === targetId) return true;
+      if (targetDocKeys.length > 0 && hasDocIntersection(targetDocKeys, extractDocKeys(p.clienteDni))) {
+        return true;
+      }
+      return false;
+    }) || null;
+
+  const { iso: todayIso } = getArDateParts();
+  const inscripcionAbierta = todayIso < CONVENIO_NEGRO11_DEADLINE_ISO;
+  const sorteoObj = conv?.sorteo && typeof conv.sorteo === "object" ? conv.sorteo : null;
+  const sorteoRealizado = Boolean(sorteoObj?.realizado && sorteoObj?.ganador);
+  const win = sorteoRealizado ? sorteoObj.ganador : null;
+  const esGanador = Boolean(
+    win &&
+      ((targetId > 0 && Number(win.clienteId || 0) === targetId) ||
+        (miPart && String(win.cuponCodigo || "") === String(miPart.cuponCodigo || "")))
+  );
+
+  // Solo enviar vista al cliente si participa en el convenio o si ya se realizó el sorteo y participó
+  if (!miPart && !clientObj.convenioNegro11Cupon && !esGanador) {
+    return null;
+  }
+
+  return {
+    activo: true,
+    participa: true,
+    codigoConvenio: CONVENIO_NEGRO11_CODE,
+    agenciaNombre: 'Agencia de Quinielas "Negro el 11"',
+    inscripcionAbierta,
+    cierreIso: CONVENIO_NEGRO11_DEADLINE_ISO,
+    cierreTexto: "15/01/2027 · 00:00 hs",
+    premioMonto: CONVENIO_NEGRO11_PREMIO_ARS,
+    premioDescripcion: '$ 50.000 para jugadas en Agencia "Negro el 11"',
+    totalParticipantes: participantes.length,
+    miCupon: miPart
+      ? {
+          cuponNumero: miPart.cuponNumero,
+          cuponCodigo: miPart.cuponCodigo,
+          fechaInscripcion: miPart.fechaInscripcion,
+          puntosOtorgados: Number(miPart.puntosOtorgados || CONVENIO_NEGRO11_BONUS_PTS),
+        }
+      : {
+          cuponNumero: 0,
+          cuponCodigo: String(clientObj.convenioNegro11Cupon || ""),
+          fechaInscripcion: String(clientObj.convenioNegro11Fecha || ""),
+          puntosOtorgados: CONVENIO_NEGRO11_BONUS_PTS,
+        },
+    sorteoRealizado,
+    realizadoFechaFmt: sorteoObj?.realizadoFechaFmt || null,
+    esGanador,
+    ganadorPublico: win
+      ? {
+          cuponCodigo: win.cuponCodigo,
+          clienteNombre: win.clienteNombre,
+          clienteDniMasked: win.clienteDniMasked || maskDniForSorteo(win.clienteDni),
+        }
+      : null,
+    miVoucherGanador: esGanador && win
+      ? {
+          voucherCodigo: win.voucherCodigo,
+          cuponCodigo: win.cuponCodigo,
+          premioMonto: Number(win.premioMonto || CONVENIO_NEGRO11_PREMIO_ARS),
+          premioDescripcion:
+            win.premioDescripcion || '$ 50.000 para jugadas en Agencia "Negro el 11"',
+          estadoEntrega: win.estadoEntrega || "PENDIENTE",
+          entregadoAt: win.entregadoAt || null,
+        }
+      : null,
+  };
+}
+
 function parseCtaCteDateToIso(raw: unknown): string {
   const s = String(raw || "").trim();
   if (!s) return "";
@@ -1614,10 +1934,14 @@ export async function handleErpClientes(
       postAction === "peek_soy_cajero_next_code" ||
       postAction === "get_soy_cajero_ticket" ||
       postAction === "list_soy_cajero_tickets" ||
-      postAction === "get_client_portal_data";
+      postAction === "get_client_portal_data" ||
+      postAction === "get_convenio_negro11_admin";
 
     const docSnap = await getTenantDoc<AnyObj>(tenant, "clientes_db", fallback, {
-      bypassTrustWindow: !isReadOnlyPostAction || postAction === "get_client_portal_data",
+      bypassTrustWindow:
+        !isReadOnlyPostAction ||
+        postAction === "get_client_portal_data" ||
+        postAction === "get_convenio_negro11_admin",
     });
     const initialRev = docSnap.rev;
     const rawLoadedDb = docSnap.payload;
@@ -1824,6 +2148,14 @@ export async function handleErpClientes(
       } else if (tag === "save_google_oauth_config") {
         partialPatch = { ...metaPatch, googleOAuthConfig: targetDb.googleOAuthConfig };
       } else if (
+        tag === "execute_convenio_negro11_sorteo" ||
+        tag === "mark_convenio_negro11_delivered"
+      ) {
+        partialPatch = {
+          ...metaPatch,
+          convenioNegro11: targetDb.convenioNegro11,
+        };
+      } else if (
         tag === "add_fidelizacion_points" ||
         tag === "deduct_fidelizacion_nc_points" ||
         tag === "deliver_fidelizacion_canje" ||
@@ -1838,6 +2170,7 @@ export async function handleErpClientes(
           ...metaPatch,
           clientes: targetDb.clientes,
           movimientosFidelizacion: targetDb.movimientosFidelizacion,
+          ...(targetDb.convenioNegro11 ? { convenioNegro11: targetDb.convenioNegro11 } : {}),
         };
       } else if (
         tag === "save_client" ||
@@ -1854,6 +2187,7 @@ export async function handleErpClientes(
           ...metaPatch,
           clientes: targetDb.clientes,
           movimientosFidelizacion: targetDb.movimientosFidelizacion,
+          ...(targetDb.convenioNegro11 ? { convenioNegro11: targetDb.convenioNegro11 } : {}),
         };
       } else if (
         tag === "add_ctacte_movement"
@@ -2075,6 +2409,13 @@ export async function handleErpClientes(
       const wasExisting = idx >= 0;
       if (id <= 0) id = maxId + 1;
       const prev = wasExisting ? db.clientes[idx] : {};
+      const wasAlreadyAppUser =
+        wasExisting &&
+        (Number(prev.accesoWebHabilitado || 0) === 1 ||
+          Boolean(String(prev.googleSub || "").trim()) ||
+          Boolean(prev.bonoAppInstaladaOtorgado) ||
+          Boolean(prev.convenioNegro11Otorgado) ||
+          Boolean(prev.bonoReferidoBienvenidaOtorgado));
       const codigo = Number(incoming.codigo || prev.codigo || maxCod + 1);
       const nombre = toUpperUtf8(
         incoming.nombre ||
@@ -2112,7 +2453,7 @@ export async function handleErpClientes(
       const cleanNumFiscal = sanitizeStreetNumber(
         incoming.numeroFiscal ?? prev.numeroFiscal ?? cleanNum
       );
-      const { fmt: todayFmt } = getArDateParts();
+      const { iso: todayIsoReg, fmt: todayFmt } = getArDateParts();
 
       let claveWeb = String(incoming.claveWeb ?? prev.claveWeb ?? "").trim();
       if (isNewOnlineReg && !claveWeb) {
@@ -2159,6 +2500,9 @@ export async function handleErpClientes(
         esProveedor: isProv || Boolean(prev.esProveedor),
         estado: incoming.bajaLogica ? "B" : "A",
         fechaAlta: prev.fechaAlta || todayFmt,
+        ...(isNewOnlineReg && !wasAlreadyAppUser
+          ? { fechaAltaAppIso: prev.fechaAltaAppIso || todayIsoReg }
+          : {}),
         ...(claveWeb ? { claveWeb } : {}),
         accesoWebHabilitado: isNewOnlineReg
           ? 1
@@ -2194,7 +2538,14 @@ export async function handleErpClientes(
           incoming.codigoReferido ?? payload.codigoReferido ?? payload.refCode ?? ""
         ).trim();
         if (rawRef) {
-          referralBonus = processReferralDualBonus(db, targetIdx, rawRef);
+          if (tenant.slug === "casanueva" && isConvenioNegro11Code(rawRef)) {
+            referralBonus = processConvenioNegro11Bonus(tenant, db, targetIdx, rawRef, {
+              isNewAppRegistration: !wasAlreadyAppUser,
+              origen: merged.googleSub ? "GOOGLE_OAUTH" : "REGISTRO_APP",
+            });
+          } else {
+            referralBonus = processReferralDualBonus(db, targetIdx, rawRef);
+          }
         }
       }
 
@@ -2493,7 +2844,7 @@ export async function handleErpClientes(
             : `CN${String(nextCodigo).padStart(4, "0")}`;
       }
 
-      const { fmt: todayFmt } = getArDateParts();
+      const { iso: todayIsoGoogle, fmt: todayFmt } = getArDateParts();
       const cleanStreetNum = sanitizeStreetNumber(numeroRaw || "S/N");
       const newCli: AnyObj = {
         id: maxId + 1,
@@ -2505,6 +2856,7 @@ export async function handleErpClientes(
         bajaLogica: 0,
         accesoWebHabilitado: 1,
         fechaAlta: todayFmt,
+        fechaAltaAppIso: todayIsoGoogle,
         nombre: nombreUpper,
         razonSocial: nombreUpper,
         nombreFantasia: nombreUpper,
@@ -2558,7 +2910,17 @@ export async function handleErpClientes(
       ).trim();
       let referralBonusGoogle: AnyObj = { granted: false };
       if (rawRefGoogle) {
-        referralBonusGoogle = processReferralDualBonus(db, newCliIdx, rawRefGoogle);
+        if (tenant.slug === "casanueva" && isConvenioNegro11Code(rawRefGoogle)) {
+          referralBonusGoogle = processConvenioNegro11Bonus(
+            tenant,
+            db,
+            newCliIdx,
+            rawRefGoogle,
+            { isNewAppRegistration: true, origen: "GOOGLE_OAUTH" }
+          );
+        } else {
+          referralBonusGoogle = processReferralDualBonus(db, newCliIdx, rawRefGoogle);
+        }
       }
 
       return commit("client_google_auth", {
@@ -4463,11 +4825,18 @@ export async function handleErpClientes(
       const todayAr = todayArgentinaIsoDate();
       const rawDate = String(payload.dateIso || "").trim();
       const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayAr;
-      const rawUser = String(payload.username || actor || "user").trim().toLowerCase() || "user";
+      const rawUser =
+        String(payload.username || actor || "user")
+          .trim()
+          .toLowerCase()
+          .replace(/^@+/, "") || "user";
       if (!db.cumpleanosPopupAck || typeof db.cumpleanosPopupAck !== "object") {
         db.cumpleanosPopupAck = {};
       }
-      db.cumpleanosPopupAck[rawUser] = dateIso;
+      const prevDate = String(db.cumpleanosPopupAck[rawUser] || "").trim();
+      if (!prevDate || dateIso >= prevDate) {
+        db.cumpleanosPopupAck[rawUser] = dateIso;
+      }
       return commit("ack_cumpleanos_daily_popup", {
         cumpleanosPopupAck: db.cumpleanosPopupAck,
       });
@@ -5381,6 +5750,24 @@ export async function handleErpClientes(
       const rawRef = String(
         payload.ref ?? payload.codigoReferido ?? payload.refCode ?? ""
       ).trim();
+
+      if (tenant.slug === "casanueva" && isConvenioNegro11Code(rawRef)) {
+        const { iso: todayIso } = getArDateParts();
+        const inscripcionAbierta = todayIso < CONVENIO_NEGRO11_DEADLINE_ISO;
+        return NextResponse.json({
+          ok: true,
+          found: inscripcionAbierta,
+          isConvenio: true,
+          convenioKey: "negro11",
+          inscripcionAbierta,
+          codigoReferido: CONVENIO_NEGRO11_CODE,
+          agenciaNombre: 'Agencia de Quinielas "Negro el 11"',
+          bonoPuntos: CONVENIO_NEGRO11_BONUS_PTS,
+          premioSorteo: '$ 50.000 para jugadas en Agencia "Negro el 11"',
+          cierreTexto: "15/01/2027 · 00:00 hs",
+        });
+      }
+
       const refIdx = resolveReferrerClientIndex(db, rawRef, -1);
       const bonoPts = Math.max(
         1,
@@ -5391,13 +5778,19 @@ export async function handleErpClientes(
       }
       const refCli = db.clientes[refIdx];
       const refCod = Number(refCli.codigo || refCli.id || 0);
+      const refNombre = String(refCli.nombre || "SOCIO CLUB FIDEL");
       return NextResponse.json({
         ok: true,
         found: true,
         codigoReferido: `CF-${refCod}`,
         referrerCodigo: refCod,
-        referrerNombre: String(refCli.nombre || "SOCIO CLUB FIDEL"),
+        referrerNombre: refNombre,
         bonoPuntos: bonoPts,
+        referrer: {
+          nombre: refNombre,
+          refCode: `CF-${refCod}`,
+          codigo: refCod,
+        },
       });
     }
 
@@ -5530,6 +5923,36 @@ export async function handleErpClientes(
           { ok: false, message: "Socio no encontrado." },
           { status: 404 }
         );
+      }
+
+      if (tenant.slug === "casanueva" && isConvenioNegro11Code(rawRef)) {
+        const cliTarget = db.clientes[clientIdx];
+        const altaAppIso = String(cliTarget?.fechaAltaAppIso || "").trim();
+        const isRecentNewUser =
+          altaAppIso >= CONVENIO_NEGRO11_START_ISO &&
+          altaAppIso < CONVENIO_NEGRO11_DEADLINE_ISO;
+        const resConv = processConvenioNegro11Bonus(tenant, db, clientIdx, rawRef, {
+          isNewAppRegistration: isRecentNewUser,
+          origen: "CODIGO_MANUAL_APP",
+        });
+        if (!resConv.granted) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                resConv.message ||
+                'No se pudo aplicar el código del Convenio Agencia "Negro el 11".',
+              detail: resConv,
+            },
+            { status: 400 }
+          );
+        }
+        return commit(`apply_referral_code:${cId}`, {
+          granted: true,
+          message: `🎉 ¡Convenio Negro el 11 activado! Sumaste +2.000 puntos y tu cupón ${resConv.cuponCodigo} ya participa por $ 50.000.`,
+          referralBonus: resConv,
+          client: db.clientes[clientIdx],
+        });
       }
 
       const resBonus = processReferralDualBonus(db, clientIdx, rawRef);
@@ -6166,11 +6589,17 @@ export async function handleErpClientes(
         usos: db.cumpleanosUsos,
         todayIso: todayArgentinaIsoDate(),
       });
+      const convenioNegro11 = buildClientConvenioNegro11PortalView(
+        tenant,
+        db,
+        clientObj
+      );
 
       return NextResponse.json({
         ok: true,
         client: clientObj,
         cumpleanosEstado,
+        convenioNegro11,
         fidelizacionConfig: db.fidelizacionConfig || {
           pesosPorPunto: 1000,
           diasVencimiento: 365,
@@ -6190,6 +6619,144 @@ export async function handleErpClientes(
         nextSoyCajeroCode,
         nextSoyCajeroFormatted: `FM-${nextSoyCajeroCode}`,
       });
+    }
+
+    if (
+      postAction === "get_convenio_negro11_admin" ||
+      postAction === "execute_convenio_negro11_sorteo" ||
+      postAction === "mark_convenio_negro11_delivered"
+    ) {
+      if (tenant.slug !== "casanueva") {
+        return NextResponse.json(
+          { ok: false, message: "Este convenio es exclusivo de Casa Nueva Supermercado." },
+          { status: 403 }
+        );
+      }
+
+      const erpSession = extractErpSessionFromRequest(req, tenant.slug);
+      if (!erpSession) {
+        return NextResponse.json(
+          { ok: false, message: "Sesión ERP requerida." },
+          { status: 401 }
+        );
+      }
+      const canAdminN11 = await canSessionAccessTenantModuleAsync(
+        erpSession,
+        tenant,
+        ["juegos_sorteos", "fidelizacion"]
+      );
+      if (!canAdminN11) {
+        return NextResponse.json(
+          { ok: false, message: "Sin permiso para administrar el Convenio Negro el 11." },
+          { status: 403 }
+        );
+      }
+
+      const conv = ensureConvenioNegro11State(db);
+      const { iso: todayIso, fmt: todayFmt, hora } = getArDateParts();
+      const inscripcionAbierta = todayIso < CONVENIO_NEGRO11_DEADLINE_ISO;
+
+      if (postAction === "get_convenio_negro11_admin") {
+        return NextResponse.json({
+          ok: true,
+          convenio: conv,
+          inscripcionAbierta,
+          puedeSortear: !inscripcionAbierta && !conv.sorteo?.realizado && conv.participantes.length > 0,
+          serverFechaHora: `${todayFmt} ${hora}`,
+          serverIso: todayIso,
+          totalParticipantes: conv.participantes.length,
+          totalPuntosOtorgados: conv.participantes.reduce(
+            (acc: number, p: AnyObj) => acc + Number(p?.puntosOtorgados || CONVENIO_NEGRO11_BONUS_PTS),
+            0
+          ),
+        });
+      }
+
+      if (postAction === "execute_convenio_negro11_sorteo") {
+        if (inscripcionAbierta) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "La inscripción sigue abierta hasta el 15/01/2027 a las 00:00 hs. El sorteo oficial se habilita automáticamente al cumplirse el cierre.",
+            },
+            { status: 400 }
+          );
+        }
+        if (conv.sorteo?.realizado && conv.sorteo?.ganador) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `El sorteo oficial ya fue realizado (${conv.sorteo.realizadoFechaFmt || ""}) y resultó ganador el cupón ${conv.sorteo.ganador.cuponCodigo}.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (!Array.isArray(conv.participantes) || conv.participantes.length === 0) {
+          return NextResponse.json(
+            { ok: false, message: "No hay cupones registrados en la urna para sortear." },
+            { status: 400 }
+          );
+        }
+
+        const winIdx = crypto.randomInt(0, conv.participantes.length);
+        const chosen = conv.participantes[winIdx];
+        const voucherHex = crypto.randomBytes(3).toString("hex").toUpperCase();
+        const voucherCodigo = `N11-50K-${voucherHex}`;
+        const adminActor = String(erpSession?.username || actor || "admin");
+
+        const ganadorRecord = {
+          cuponNumero: chosen.cuponNumero,
+          cuponCodigo: chosen.cuponCodigo,
+          clienteId: chosen.clienteId,
+          clienteCodigo: chosen.clienteCodigo,
+          clienteNombre: chosen.clienteNombre,
+          clienteDni: chosen.clienteDni,
+          clienteDniMasked: chosen.clienteDniMasked || maskDniForSorteo(chosen.clienteDni),
+          clienteCelular: chosen.clienteCelular || "",
+          clienteEmail: chosen.clienteEmail || "",
+          voucherCodigo,
+          premioMonto: CONVENIO_NEGRO11_PREMIO_ARS,
+          premioDescripcion: conv.premioDescripcion,
+          estadoEntrega: "PENDIENTE",
+          entregadoAt: null,
+          entregadoPor: null,
+        };
+
+        conv.sorteo = {
+          realizado: true,
+          realizadoAt: new Date().toISOString(),
+          realizadoFechaFmt: `${todayFmt} ${hora}`,
+          realizadoPor: adminActor,
+          totalCuponesEnUrna: conv.participantes.length,
+          ganador: ganadorRecord,
+        };
+
+        return commit("execute_convenio_negro11_sorteo", {
+          convenio: conv,
+          sorteo: conv.sorteo,
+          ganador: ganadorRecord,
+          totalParticipantes: conv.participantes.length,
+        });
+      }
+
+      if (postAction === "mark_convenio_negro11_delivered") {
+        if (!conv.sorteo?.realizado || !conv.sorteo?.ganador) {
+          return NextResponse.json(
+            { ok: false, message: "Todavía no se realizó el sorteo oficial." },
+            { status: 400 }
+          );
+        }
+        const adminActor = String(erpSession?.username || actor || "admin");
+        conv.sorteo.ganador.estadoEntrega = "ENTREGADO";
+        conv.sorteo.ganador.entregadoAt = `${todayFmt} ${hora}`;
+        conv.sorteo.ganador.entregadoPor = adminActor;
+        return commit("mark_convenio_negro11_delivered", {
+          convenio: conv,
+          sorteo: conv.sorteo,
+          ganador: conv.sorteo.ganador,
+        });
+      }
     }
 
     // Soy Cajero / Facturador Móvil

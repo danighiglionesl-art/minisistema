@@ -2589,9 +2589,15 @@
   // ==========================================
   const PENDING_REF_STORAGE_KEY = STORE_BRAND.storagePrefix + 'pending_ref_code_v1';
 
+  const isConvenioNegro11CodeClient = (raw) => {
+    const clean = String(raw || '').trim().toUpperCase().replace(/[\s\-_."']/g, '');
+    return clean === 'NEGRO11' || clean === 'NEGROEL11';
+  };
+
   const normalizeReferralCodeInput = (raw) => {
     const clean = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
     if (!clean) return '';
+    if (isConvenioNegro11CodeClient(clean)) return 'NEGRO11';
     if (/^\d+$/.test(clean)) return `CF-${clean}`;
     return clean;
   };
@@ -2726,6 +2732,38 @@
         body: JSON.stringify({ action: 'get_referrer_info', ref: code })
       });
       const data = await res.json();
+      if (data && data.ok && data.isConvenio && data.convenioKey === 'negro11') {
+        const openNow = data.inscripcionAbierta !== false;
+        const applyN11Banner = (bannerId, titleId, descId, compact) => {
+          const b = document.getElementById(bannerId);
+          const t = document.getElementById(titleId);
+          const d = document.getElementById(descId);
+          if (!b) return;
+          b.hidden = false;
+          b.style.background = 'linear-gradient(135deg, #101015 0%, #1c170b 100%)';
+          b.style.border = '1.5px solid #d4a41e';
+          b.style.color = '#ffffff';
+          b.style.borderRadius = '12px';
+          if (t) {
+            t.style.color = '#fbd872';
+            t.textContent = openNow
+              ? 'Convenio Casa Nueva × Agencia "Negro el 11"'
+              : 'Convenio Agencia "Negro el 11" finalizado';
+          }
+          if (d) {
+            d.style.color = '#e5e5ef';
+            d.innerHTML = openNow
+              ? compact
+                ? 'Registrate gratis: ganás <strong>+2.000 puntos</strong> y participás por <strong>$ 50.000 en jugadas</strong>.'
+                : 'Completá tu registro como nuevo usuario antes del <strong>15/01/2027 (00:00 hs)</strong>: ganás <strong>+2.000 puntos automáticos</strong> y tu cupón para el <strong>Sorteo de $ 50.000</strong> en Agencia "Negro el 11".'
+              : 'El período de inscripción cerró el 15/01/2027 a las 00:00 hs.';
+          }
+        };
+        applyN11Banner('reg-referral-invite-banner', 'reg-referral-invite-title', 'reg-referral-invite-desc', false);
+        applyN11Banner('quick-reg-referral-banner', 'quick-reg-referral-title', 'quick-reg-referral-desc', true);
+        applyN11Banner('google-auth-referral-banner', 'google-auth-referral-title', 'google-auth-referral-desc', true);
+        return;
+      }
       if (data && data.ok && data.referrer) {
         const refName = String(data.referrer.nombre || 'UN AMIGO').trim();
         const refCodeNorm = String(data.referrer.refCode || code).trim();
@@ -4759,7 +4797,15 @@
         googleAuthDialog?.close();
         openClientPortalSection('home');
 
-        if (data.referralBonus?.granted) {
+        if (data.referralBonus?.isConvenioNegro11) {
+          if (data.referralBonus.granted) {
+            await loadClientPortalData();
+            openConvenioNegro11WelcomeModal(savedCli, data.referralBonus);
+          } else {
+            showToast(`⚠️ ${data.referralBonus.message || 'No se pudo aplicar el código NEGRO11.'}`);
+            if (data.isNew) openStoreClubQrModal(savedCli);
+          }
+        } else if (data.referralBonus?.granted) {
           showToast(
             `🎉 ¡Bienvenido ${savedCli.nombre}! Sumaste +1.000 pts de regalo por la invitación de ${data.referralBonus.referrerNombre || 'tu amigo'} (y tu amigo también sumó +1.000 pts).`
           );
@@ -4970,7 +5016,15 @@
         e.target.reset();
         initRegistrationGeoDropdowns();
         openClientPortalSection('home');
-        if (data.referralBonus?.granted) {
+        if (data.referralBonus?.isConvenioNegro11) {
+          if (data.referralBonus.granted) {
+            await loadClientPortalData();
+            openConvenioNegro11WelcomeModal(savedCli, data.referralBonus);
+          } else {
+            showToast(`⚠️ ${data.referralBonus.message || 'No se pudo aplicar el código NEGRO11.'}`);
+            if (!data.updatedExisting) openStoreClubQrModal(savedCli);
+          }
+        } else if (data.referralBonus?.granted) {
           showToast(
             `🎉 ¡Felicitaciones ${savedCli.nombre}! Sumaste +1.000 puntos de bienvenida por la invitación de ${data.referralBonus.referrerNombre || 'tu amigo'} (y tu amigo también sumó +1.000 pts).`
           );
@@ -5502,8 +5556,14 @@
     ) {
       switchStoreView('registro');
       if (hasRefInvite) {
+        const refRawUrl = urlParams.get('ref') || urlParams.get('invitacion') || urlParams.get('referido') || '';
+        const isN11Url = !STORE_BRAND.isPaseoAlberdi && isConvenioNegro11CodeClient(refRawUrl);
         setTimeout(() => {
-          showToast(`🎁 ¡Recibiste una invitación a ${STORE_BRAND.clubName}! Registrate gratis y sumen +1.000 puntos cada uno.`);
+          showToast(
+            isN11Url
+              ? 'Convenio Agencia "Negro el 11": registrate gratis, ganá +2.000 puntos y participá por $ 50.000.'
+              : `🎁 ¡Recibiste una invitación a ${STORE_BRAND.clubName}! Registrate gratis y sumen +1.000 puntos cada uno.`
+          );
         }, 250);
       } else if (urlParams.has('qr')) {
         setTimeout(() => {
@@ -5627,7 +5687,150 @@
     return Math.max(1, Math.round(basePrice * factor));
   };
 
+  const openConvenioNegro11WelcomeModal = (cli, bonusInfo) => {
+    const cuponCod = String(bonusInfo?.cuponCodigo || cli?.convenioNegro11Cupon || 'N11-0001');
+    const pts = Number(bonusInfo?.puntosOtorgados || 2000).toLocaleString('es-AR');
+    let dlg = document.getElementById('nx-convenio-n11-welcome-dlg');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'nx-convenio-n11-welcome-dlg';
+      dlg.className = 'nx-juegos-winner-dialog';
+      document.body.appendChild(dlg);
+    }
+    dlg.style.cssText = 'max-width:430px;width:calc(100% - 1.5rem);border-radius:18px;border:2px solid #d4a41e;background:#0e0e13;color:#ffffff;padding:0;overflow:hidden;box-shadow:0 22px 54px rgba(0,0,0,0.72);';
+    dlg.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.1rem;border-bottom:1px solid rgba(212,164,30,0.3);background:#16140d;">
+        <div style="display:flex;align-items:center;gap:0.55rem;">
+          <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:32px;height:32px;border-radius:50%;object-fit:contain;" />
+          <span style="color:#fbd872;font-weight:900;">×</span>
+          <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:32px;height:32px;border-radius:50%;object-fit:contain;" />
+          <strong style="font-size:0.96rem;color:#fbd872;">Convenio Activado</strong>
+        </div>
+        <button type="button" id="nx-n11-wlc-x" aria-label="Cerrar" style="width:32px;height:32px;border-radius:10px;border:1px solid rgba(212,164,30,0.4);background:#1f1d14;color:#ffffff;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:1.25rem 1.2rem;text-align:center;display:flex;flex-direction:column;gap:0.85rem;">
+        <div style="font-size:1.22rem;font-weight:900;color:#ffffff;line-height:1.25;">¡Bienvenido/a ${escapeHtml(extractClientFirstName(cli) || cli?.nombre || '')}!</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+          <div style="background:#171720;border:1.5px solid rgba(245,194,66,0.48);border-radius:14px;padding:0.8rem 0.6rem;">
+            <div style="font-size:0.7rem;font-weight:800;color:#fbd872;text-transform:uppercase;letter-spacing:0.8px;">Acreditado Hoy</div>
+            <div style="font-size:1.35rem;font-weight:950;color:#4be39a;margin-top:0.2rem;">+${pts} PTS</div>
+          </div>
+          <div style="background:#171720;border:1.5px solid rgba(245,194,66,0.48);border-radius:14px;padding:0.8rem 0.6rem;">
+            <div style="font-size:0.7rem;font-weight:800;color:#fbd872;text-transform:uppercase;letter-spacing:0.8px;">Tu Cupón Sorteo</div>
+            <div style="font-size:1.35rem;font-weight:950;color:#fbd872;font-family:'JetBrains Mono',monospace;margin-top:0.2rem;">${escapeHtml(cuponCod)}</div>
+          </div>
+        </div>
+        <div style="background:rgba(212,164,30,0.1);border:1px solid rgba(212,164,30,0.35);border-radius:12px;padding:0.7rem 0.85rem;font-size:0.84rem;color:#e5e5ef;line-height:1.4;">
+          Ya participás por <strong>$ 50.000 en jugadas</strong> en <strong>Agencia "Negro el 11"</strong>.<br>
+          Cierre de inscripción: <strong>15/01/2027 · 00:00 hs</strong>.
+        </div>
+      </div>
+      <div style="padding:0.85rem 1.2rem;border-top:1px solid rgba(212,164,30,0.25);display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+        <button type="button" id="nx-n11-wlc-juegos" style="height:42px;border-radius:10px;border:1.5px solid #d4a41e;background:transparent;color:#fbd872;font-weight:800;font-size:0.86rem;cursor:pointer;">Ver Mi Cupón</button>
+        <button type="button" id="nx-n11-wlc-ok" style="height:42px;border-radius:10px;border:none;background:linear-gradient(135deg,#f7d060 0%,#d4a41e 100%);color:#0b0b0f;font-weight:900;font-size:0.88rem;cursor:pointer;">Aceptar</button>
+      </div>
+    `;
+    const closeDlg = () => { try { if (dlg.open) dlg.close(); } catch (_e) {} };
+    dlg.querySelector('#nx-n11-wlc-x')?.addEventListener('click', closeDlg);
+    dlg.querySelector('#nx-n11-wlc-ok')?.addEventListener('click', closeDlg);
+    dlg.querySelector('#nx-n11-wlc-juegos')?.addEventListener('click', () => {
+      closeDlg();
+      openClientPortalSection('juegos-sorteos');
+    });
+    if (!dlg.open) dlg.showModal();
+  };
+
+  const renderConvenioNegro11PortalCards = () => {
+    const homeSlot = document.getElementById('nx-convenio-negro11-home-slot');
+    const juegosSlot = document.getElementById('nx-convenio-negro11-juegos-slot');
+    if (!homeSlot && !juegosSlot) return;
+
+    if (STORE_BRAND.isPaseoAlberdi || !state.client) {
+      if (homeSlot) { homeSlot.hidden = true; homeSlot.innerHTML = ''; }
+      if (juegosSlot) { juegosSlot.hidden = true; juegosSlot.innerHTML = ''; }
+      return;
+    }
+
+    const conv = state.portalData?.convenioNegro11;
+    const fallbackCupon = String(state.client?.convenioNegro11Cupon || '').trim();
+    if (!conv && !fallbackCupon) {
+      if (homeSlot) { homeSlot.hidden = true; homeSlot.innerHTML = ''; }
+      if (juegosSlot) { juegosSlot.hidden = true; juegosSlot.innerHTML = ''; }
+      return;
+    }
+
+    const cuponCodigo = String(conv?.miCupon?.cuponCodigo || fallbackCupon || 'N11-0001');
+    const sorteoRealizado = Boolean(conv?.sorteoRealizado);
+    const esGanador = Boolean(conv?.esGanador && conv?.miVoucherGanador);
+    const ganadorPub = conv?.ganadorPublico || null;
+    const voucher = conv?.miVoucherGanador || null;
+
+    let statusPillHtml = `<span style="padding:0.25rem 0.7rem;border-radius:999px;background:rgba(75,227,154,0.16);border:1px solid #3ce096;color:#4be39a;font-size:0.73rem;font-weight:900;">EN URNA · PARTICIPANDO</span>`;
+    let detailHtml = `Sorteo de <strong>$ 50.000 en jugadas</strong> en Agencia "Negro el 11" · Cierre inscripción: <strong>15/01/2027 · 00:00 hs</strong>`;
+
+    if (esGanador && voucher) {
+      const entregado = String(voucher.estadoEntrega || '').toUpperCase() === 'ENTREGADO';
+      statusPillHtml = `<span style="padding:0.25rem 0.75rem;border-radius:999px;background:linear-gradient(135deg,#f7d060,#d4a41e);color:#0b0b0f;font-size:0.75rem;font-weight:950;">${entregado ? '✓ PREMIO ENTREGADO' : '🏆 ¡CUPÓN GANADOR!'}</span>`;
+      detailHtml = `¡Felicitaciones! Ganaste <strong>$ 50.000 en jugadas</strong> · Voucher oficial: <strong style="color:#fbd872;font-family:'JetBrains Mono',monospace;">${escapeHtml(voucher.voucherCodigo)}</strong>`;
+    } else if (sorteoRealizado && ganadorPub) {
+      statusPillHtml = `<span style="padding:0.25rem 0.7rem;border-radius:999px;background:rgba(245,194,66,0.16);border:1px solid rgba(245,194,66,0.45);color:#fbd872;font-size:0.73rem;font-weight:800;">SORTEO FINALIZADO</span>`;
+      detailHtml = `Cupón ganador del sorteo: <strong>${escapeHtml(ganadorPub.cuponCodigo)}</strong> (${escapeHtml(ganadorPub.clienteNombre)} · DNI ${escapeHtml(ganadorPub.clienteDniMasked)})`;
+    }
+
+    const buildCardHtml = (withQr) => `
+      <div style="background:linear-gradient(135deg,#101016 0%,#1c160b 100%);border:1.5px solid #d4a41e;border-radius:16px;padding:0.95rem 1.05rem;color:#ffffff;box-shadow:0 10px 26px rgba(0,0,0,0.28);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:0.6rem;">
+            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
+            <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
+            <div>
+              <strong style="display:block;font-size:0.92rem;color:#fbd872;line-height:1.2;">Convenio Negro el 11</strong>
+              <span style="font-size:0.76rem;color:#cbd5e1;">Cupón Oficial: <strong style="color:#ffffff;font-family:'JetBrains Mono',monospace;">${escapeHtml(cuponCodigo)}</strong></span>
+            </div>
+          </div>
+          ${statusPillHtml}
+        </div>
+        <div style="margin-top:0.65rem;font-size:0.81rem;color:#e2e8f0;line-height:1.4;">
+          ${detailHtml}
+        </div>
+        ${
+          esGanador && voucher && withQr
+            ? `<div style="margin-top:0.85rem;padding:0.85rem;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(245,194,66,0.4);display:flex;align-items:center;gap:0.95rem;flex-wrap:wrap;">
+                 <div class="nx-n11-voucher-qr" data-voucher="${escapeHtml(voucher.voucherCodigo)}" style="width:116px;height:116px;background:#ffffff;border-radius:12px;padding:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"></div>
+                 <div style="flex:1;min-width:170px;">
+                   <div style="font-size:0.73rem;font-weight:800;color:#fbd872;text-transform:uppercase;letter-spacing:0.8px;">Voucher Verificable $ 50.000</div>
+                   <div style="font-size:1.18rem;font-weight:950;color:#ffffff;font-family:'JetBrains Mono',monospace;margin:0.2rem 0;">${escapeHtml(voucher.voucherCodigo)}</div>
+                   <div style="font-size:0.77rem;color:#cbd5e1;">Presentá este QR junto con tu DNI para acreditar tus $ 50.000 en jugadas en Agencia "Negro el 11".</div>
+                 </div>
+               </div>`
+            : ''
+        }
+      </div>
+    `;
+
+    if (homeSlot) {
+      homeSlot.innerHTML = buildCardHtml(esGanador);
+      homeSlot.hidden = false;
+    }
+    if (juegosSlot) {
+      juegosSlot.innerHTML = buildCardHtml(true);
+      juegosSlot.hidden = false;
+    }
+
+    if (esGanador && voucher && window.ZXing && window.ZXing.BrowserQRCodeSvgWriter) {
+      document.querySelectorAll('.nx-n11-voucher-qr').forEach((el) => {
+        if (el.childElementCount > 0) return;
+        try {
+          const writer = new window.ZXing.BrowserQRCodeSvgWriter();
+          const svg = writer.write(`CONVENIO-NEGRO11|CUPON:${cuponCodigo}|VOUCHER:${voucher.voucherCodigo}|MONTO:50000`, 104, 104);
+          el.appendChild(svg);
+        } catch (_e) {}
+      });
+    }
+  };
+
   const renderPortalHomeCards = () => {
+    renderConvenioNegro11PortalCards();
     if (!state.client) return;
     const pts = getActiveClientPoints();
     const hidden = state.privacyHidden;
