@@ -502,9 +502,9 @@ function expandUserModulesWithDefaults(rawModules) {
       const anySubChecked = mod.submodules.some((sub) => set.has(sub.key));
       if (anySubChecked) {
         set.add(mod.key);
-      } else if (mod.key === 'ayuda') {
-        // Respetar permisos granulares de Ayuda: no abrir Atajos/Manual si ningún submódulo está tildado
-        set.delete('ayuda');
+      } else if (mod.key === 'ayuda' || mod.key === 'minisistema_medida' || mod.key === 'mega_sistemas') {
+        // Respetar permisos granulares estrictos: no abrir submódulos no seleccionados
+        if (mod.key === 'ayuda') set.delete('ayuda');
       } else if (set.has(mod.key)) {
         mod.submodules.forEach((sub) => set.add(sub.key));
       }
@@ -1885,12 +1885,16 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
     'crm:eliminar'
   ]);
 
+  const strictExplicitParent =
+    cleanMod === 'minisistema_medida' || cleanMod === 'mega_sistemas';
+
   if (!isBaseTenant) {
     if (tenantMods.length === 0) return false;
     if (cleanSub) {
       const hasAnyChild = cleanMod && tenantMods.some((k) => k.startsWith(`${cleanMod}:`));
-      const tenantHasSub =
-        tenantSet.has(cleanSub) || (cleanMod && tenantSet.has(cleanMod) && !hasAnyChild);
+      const tenantHasSub = strictExplicitParent
+        ? tenantSet.has(cleanSub)
+        : tenantSet.has(cleanSub) || (cleanMod && tenantSet.has(cleanMod) && !hasAnyChild);
       if (!tenantHasSub) return false;
     } else if (cleanMod) {
       const tenantHasMod =
@@ -1906,6 +1910,7 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   const userAllowedList = getUserAllowedModules(uKey).map((k) => String(k || '').trim().toLowerCase());
   const userAllowed = new Set(userAllowedList);
   if (cleanSub) {
+    if (strictExplicitParent) return userAllowed.has(cleanSub);
     const hasAnyUserChild = cleanMod && userAllowedList.some((k) => k.startsWith(`${cleanMod}:`));
     return userAllowed.has(cleanSub) || (cleanMod && userAllowed.has(cleanMod) && !hasAnyUserChild);
   }

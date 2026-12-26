@@ -1915,6 +1915,9 @@ export async function canSessionAccessTenantModuleAsync(
     const colonIdx = clean.indexOf(":");
     if (colonIdx > 0) {
       const parent = clean.slice(0, colonIdx);
+      if (parent === "minisistema_medida" || parent === "mega_sistemas") {
+        continue;
+      }
       const hasAnyChild = userMods.some((k) => k.startsWith(`${parent}:`));
       if (userSet.has(parent) && !hasAnyChild) return true;
     } else if (userMods.some((k) => k.startsWith(`${clean}:`))) {

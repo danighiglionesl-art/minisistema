@@ -547,6 +547,8 @@ export function renderErpHtmlResponse(params: {
     }
     if (hasMod("minisistema_medida")) {
       extraScripts.push(`/sistema/assets/js/minisistemas-medida-module.js?v=${assetVer}`);
+    }
+    if (enabledList.includes("minisistema_medida:plan_devocional")) {
       extraScripts.push(`/sistema/assets/js/plan-devocional-module.js?v=${assetVer}`);
     }
     if (hasMod("cv") || hasMod("personal") || hasMod("administracion_personal")) {

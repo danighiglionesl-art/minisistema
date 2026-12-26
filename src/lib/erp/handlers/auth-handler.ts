@@ -69,7 +69,16 @@ function buildTenantAllowedModulesSet(tenant: ErpTenantRecord): Set<string> {
     "crm:eliminar",
   ]);
 
-  // Si un módulo padre está habilitado en el comercio, permitir todos sus submódulos del organigrama
+  // Si un módulo padre está habilitado en el comercio, permitir sus submódulos del organigrama,
+  // EXCEPTO contenedores de sistemas independientes (minisistema_medida, mega_sistemas), donde
+  // cada submódulo es un producto/cliente distinto y JAMÁS debe heredarse automáticamente.
+  const STRICT_EXPLICIT_CHILD_PARENTS = new Set([
+    "minisistema_medida",
+    "mega_sistemas",
+  ]);
+  const hasExplicitFactCajas = Array.from(allowed).some((k) =>
+    /^facturacion:caja\d+$/i.test(String(k || ""))
+  );
   const enabledParents = new Set<string>();
   for (const key of Array.from(allowed)) {
     const idx = key.indexOf(":");
@@ -83,6 +92,8 @@ function buildTenantAllowedModulesSet(tenant: ErpTenantRecord): Set<string> {
     const idx = fullKey.indexOf(":");
     if (idx > 0) {
       const parent = fullKey.slice(0, idx);
+      if (STRICT_EXPLICIT_CHILD_PARENTS.has(parent)) continue;
+      if (hasExplicitFactCajas && /^facturacion:caja\d+$/i.test(fullKey)) continue;
       if (enabledParents.has(parent)) {
         allowed.add(fullKey);
       }

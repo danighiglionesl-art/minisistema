@@ -1185,9 +1185,13 @@ export function canSessionAccessTenantModule(
     if (!clean) continue;
     if (enabledSet.has(clean)) return true;
     // Si está habilitado el módulo contenedor sin submódulos específicos, también autorizar
+    // (salvo contenedores de sistemas independientes que exigen habilitación explícita por submódulo)
     const colonIdx = clean.indexOf(":");
     if (colonIdx > 0) {
       const parent = clean.slice(0, colonIdx);
+      if (parent === "minisistema_medida" || parent === "mega_sistemas") {
+        continue;
+      }
       const hasAnyChild = enabled.some((k) => k.startsWith(`${parent}:`));
       if (enabledSet.has(parent) && !hasAnyChild) return true;
     }

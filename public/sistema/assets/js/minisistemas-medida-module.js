@@ -274,13 +274,9 @@
         '<div class="module-back-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">' +
           '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
             '<button type="button" class="btn-back-home" id="mm-back-menu">← Volver a MiniSistemas a Medida</button>' +
-            '<span class="module-breadcrumb">MiniSistemas a Medida · <strong id="mm-breadcrumb">Mate-Matica</strong></span>' +
+            '<span class="module-breadcrumb">MiniSistemas a Medida · <strong id="mm-breadcrumb"></strong></span>' +
           '</div>' +
-          '<div id="mm-detail-actions" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
-            '<a href="https://www.mate-matica.com.ar/clientes" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#1C4328;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">🛍️ Tienda Clientes ↗</a>' +
-            '<a href="https://www.mate-matica.com.ar/comercio" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#2C603B;color:#EFECE1;font-size:12px;font-weight:700;text-decoration:none;">📦 Canal Comercio ↗</a>' +
-            '<a href="https://www.mate-matica.com.ar/administrador" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;border:1px solid #1C4328;background:#EFECE1;color:#1C4328;font-size:12px;font-weight:800;text-decoration:none;">⚙️ Admin Web ↗</a>' +
-          '</div>' +
+          '<div id="mm-detail-actions" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"></div>' +
         '</div>' +
         '<div id="mm-detail-body" style="padding:12px 0;"></div>';
       erpMain.appendChild(secDetail);
@@ -2382,6 +2378,9 @@
     if (!secs) return;
     hideAllErpSections();
     STATE.view = viewKey || 'menu';
+    if (STATE.view !== 'menu' && !isMmSubAllowed(STATE.view)) {
+      STATE.view = 'menu';
+    }
     STATE.feedback = '';
     STATE.isError = false;
 
@@ -2409,7 +2408,7 @@
     }
 
     var bc = document.getElementById('mm-breadcrumb');
-    if (bc) bc.textContent = meta ? meta.label : 'Mate-Matica';
+    if (bc) bc.textContent = meta ? meta.label : '';
 
     var actionsEl = document.getElementById('mm-detail-actions');
     if (actionsEl) {
