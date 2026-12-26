@@ -73,17 +73,17 @@
 }
 
 .pd-header-logo {
-  width: 38px;
-  height: 38px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--ccnv-olive-deep);
-  border: 1.5px solid rgba(217, 180, 74, 0.6);
+  border: 2px solid rgba(217, 180, 74, 0.65);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
 }
 
 .pd-header-logo img {
@@ -187,14 +187,21 @@
 }
 
 .pd-hero-emblem {
-  width: 92px;
-  height: 92px;
+  width: 196px;
+  height: 196px;
   border-radius: 50%;
-  margin: 0 auto 14px;
-  border: 2px solid rgba(217, 180, 74, 0.65);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  margin: 0 auto 16px;
+  border: 3px solid rgba(217, 180, 74, 0.72);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
   overflow: hidden;
   background: var(--ccnv-olive-deep);
+}
+
+@media (max-width: 420px) {
+  .pd-hero-emblem {
+    width: 176px;
+    height: 176px;
+  }
 }
 
 .pd-hero-emblem img {
