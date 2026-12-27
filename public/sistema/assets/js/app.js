@@ -321,6 +321,18 @@ const ALL_SYSTEM_MODULES = [
     ]
   },
   {
+    key: 'gastronomia',
+    label: 'Gastronomía (Cafeterías, Bares y Restos)',
+    sections: ['sec-menu-gastronomia', 'sec-gastronomia-detail'],
+    submodules: [
+      { key: 'gastronomia:mesas', label: 'Salón, Mesas y Mostrador', selector: '#sec-menu-gastronomia [data-ga-sub="mesas"]', sections: [] },
+      { key: 'gastronomia:carta_combos', label: 'Carta, Combos y Modificadores', selector: '#sec-menu-gastronomia [data-ga-sub="carta_combos"]', sections: [] },
+      { key: 'gastronomia:comandas', label: 'Comandas Barra y Cocina', selector: '#sec-menu-gastronomia [data-ga-sub="comandas"]', sections: [] },
+      { key: 'gastronomia:mozos', label: 'Mozos, Cajeros y Turnos', selector: '#sec-menu-gastronomia [data-ga-sub="mozos"]', sections: [] },
+      { key: 'gastronomia:config', label: 'Configuración y Carta QR', selector: '#sec-menu-gastronomia [data-ga-sub="config"]', sections: [] }
+    ]
+  },
+  {
     key: 'minisistema_medida',
     label: 'MiniSistemas a Medida',
     adminOnlyBase: true,
@@ -32564,6 +32576,19 @@ function initApp() {
               },
               pendingSrvCtx
             );
+          } catch (_e) {}
+        }
+        if (
+          pendingSrvCtx &&
+          pendingSrvCtx.kind === 'gastronomia_order' &&
+          typeof window.__MS_ON_GASTRO_POS_COMPLETED__ === 'function'
+        ) {
+          try {
+            window.__MS_ON_GASTRO_POS_COMPLETED__({
+              orderId: pendingSrvCtx.orderId,
+              medioPago: String(method || 'POS ARCA'),
+              comprobanteNumero: String(saleRecord.numeroCompleto || '')
+            });
           } catch (_e) {}
         }
         STATE.pendingServiceBillingContext = null;
@@ -99409,6 +99434,70 @@ function initApp() {
             sampleBtn: '🧉 Abrir Mate-Matica'
           }
         ]
+      },
+      {
+        key: 'gastronomia',
+        title: 'Gastronomía (Cafeterías, Bares y Restos)',
+        icon: '☕',
+        summary:
+          'Gestión operativa de Salón, Mesas y Mostrador, Carta con Combos y Modificadores (leche, tamaño, extras), Comandas en Barra/Cocina, Mozos/Cajeros, Facturación Electrónica ARCA/AFIP y Carta Digital QR.',
+        openSection: 'sec-menu-gastronomia',
+        openGastroSub: 'menu',
+        processes: [
+          {
+            key: 'gastronomia:mesas',
+            openGastroSub: 'mesas',
+            title: 'Salón, Mesas, Mostrador y Cobro en Facturador ARCA',
+            openSection: 'sec-gastronomia-detail',
+            description:
+              'Permite abrir mesas por sector (Salón, Barra, Vereda) o pedidos de Mostrador/Para Llevar, cargar productos y combos con sus modificadores, imprimir pre-cuenta térmica 80mm y cobrar directo o enviar toda la cuenta al Facturador POS (ARCA/AFIP) cerrando la mesa automáticamente.',
+            steps: [
+              'Ingresar a "Gastronomía -> Salón, Mesas y Mostrador".',
+              'Tocar una mesa libre (o "+ Venta Mostrador") para asignar mozo/cajero y abrir el consumo.',
+              'Seleccionar productos y combos de la izquierda (eligiendo opciones como tipo de leche o tamaño cuando correspondan).',
+              'Al finalizar, pulsar "🧾 Pre-Cuenta 80mm", "✅ Cobro Rápido" o "💳 Facturar ARCA (POS)" para emitir el comprobante oficial y liberar la mesa automáticamente.'
+            ],
+            keyRules: 'Al facturar la mesa desde el Facturador POS ARCA, el sistema cierra y libera la mesa automáticamente dejando registrado el número de comprobante.',
+            sampleBadge: 'SALÓN, MESAS Y FACTURACIÓN ARCA',
+            sampleTitle: 'Gestión de Mesas y Mostrador',
+            kpi1: ['Salón y Mesas', 'Libre / Ocupada / Cuenta'],
+            kpi2: ['Combos y Opciones', 'Leche, Tamaño y Extras'],
+            kpi3: ['Cierre Oficial', 'Facturador POS ARCA'],
+            sampleRows: [
+              ['① Apertura por Mesa o Mostrador', 'Asignación de mozo y comensales', '1 Clic'],
+              ['② Carga con Combos y Modificadores', 'Recargos automáticos en tiempo real', 'En vivo'],
+              ['③ Facturación ARCA o Cobro Rápido', 'Libera la mesa automáticamente', 'Integrado']
+            ],
+            sampleCallout: 'Funciona desde PC de Caja o con Mozos desde celular/tablet',
+            sampleBtn: '☕ Abrir Salón y Mesas'
+          },
+          {
+            key: 'gastronomia:carta_combos',
+            openGastroSub: 'carta_combos',
+            title: 'Carta, Combos Promocionales y Modificadores',
+            openSection: 'sec-gastronomia-detail',
+            description:
+              'Administra los productos de cafetería/bar, promociones en combo con cálculo automático de ahorro y grupos de modificadores reutilizables (Tipo de Leche, Tamaño, Temperatura/Extras).',
+            steps: [
+              'Ingresar a "Gastronomía -> Carta, Combos y Modificadores".',
+              'Cargar productos individuales, crear combos en la pestaña "Combos y Promos" o cargar la plantilla inicial de cafetería en 1 clic.',
+              'Definir grupos de modificadores con sus recargos opcionales y asociarlos a cada bebida o combo.'
+            ],
+            keyRules: 'Todos los ítems visibles en Carta QR se reflejan instantáneamente en el enlace público del local.',
+            sampleBadge: 'CARTA, COMBOS Y VARIANTES',
+            sampleTitle: 'Combos y Modificadores',
+            kpi1: ['Combos', 'Precio Promo + Ahorro'],
+            kpi2: ['Modificadores', 'Leche, Tamaño, Extras'],
+            kpi3: ['Carta QR', 'Actualización en vivo'],
+            sampleRows: [
+              ['① Combos y Promos', 'Ej: Café c/ Leche + 2 Medialunas', 'Destacado'],
+              ['② Grupos de Modificadores', 'Tipo de leche, tamaño y extras', 'Reutilizable'],
+              ['③ Plantilla Inicial Cafetería', 'Arranque rápido en 1 clic', 'Incluido']
+            ],
+            sampleCallout: 'Control total de carta, combos y adicionales con precios en vivo',
+            sampleBtn: '📋 Abrir Carta y Combos'
+          }
+        ]
       }
     ];
 
@@ -99611,6 +99700,10 @@ function initApp() {
       if (!proc) return;
       if (proc.openMmSub && typeof window.__MS_MINISISTEMAS_MEDIDA_OPEN__ === 'function') {
         window.__MS_MINISISTEMAS_MEDIDA_OPEN__(proc.openMmSub);
+        return;
+      }
+      if (proc.openGastroSub && typeof window.__MS_GASTRONOMIA_OPEN__ === 'function') {
+        window.__MS_GASTRONOMIA_OPEN__(proc.openGastroSub);
         return;
       }
       if (proc.modalAction === 'nuevo-articulo') {
@@ -99939,6 +100032,8 @@ function initApp() {
         block.querySelector('[data-manual-open-sec]')?.addEventListener('click', () => {
           if (mod.openMmSub && typeof window.__MS_MINISISTEMAS_MEDIDA_OPEN__ === 'function') {
             window.__MS_MINISISTEMAS_MEDIDA_OPEN__(mod.openMmSub);
+          } else if (mod.openGastroSub && typeof window.__MS_GASTRONOMIA_OPEN__ === 'function') {
+            window.__MS_GASTRONOMIA_OPEN__(mod.openGastroSub);
           } else {
             switchSection(mod.openSection);
           }
@@ -103201,6 +103296,7 @@ function initApp() {
         ['inmobiliaria', 'Inmobiliaria'],
         ['servicios', 'Servicios y Órdenes'],
         ['academias', 'Academias y Cursos'],
+        ['gastronomia', 'Gastronomía (Cafeterías, Bares y Restos)'],
         ['mi_contador', 'Mi Contador'],
         ['administracion_personal', 'Administración de Personal']
       ];

@@ -33,6 +33,7 @@ const RESERVED_SLUGS = new Set([
   "cemep",
   "inmobiliaria",
   "academias",
+  "carta",
   "admin",
   "api",
   "privacidad",

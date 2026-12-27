@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleErpAcademias } from "@/lib/erp/handlers/academias-handler";
+import { handleErpGastronomia } from "@/lib/erp/handlers/gastronomia-handler";
 import { handleErpAsistencia } from "@/lib/erp/handlers/asistencia-handler";
 import { handleErpAuth } from "@/lib/erp/handlers/auth-handler";
 import { handleErpCatalog } from "@/lib/erp/handlers/catalog-handler";
@@ -135,6 +136,10 @@ export async function dispatchErpEndpoint(
       case "academias":
       case "gestion_academias":
         res = await handleErpAcademias(req, tenant);
+        break;
+      case "gastronomia":
+      case "gestion_gastronomia":
+        res = await handleErpGastronomia(req, tenant);
         break;
       case "feriarte":
         res = await handleErpFeriarte(req, tenant);

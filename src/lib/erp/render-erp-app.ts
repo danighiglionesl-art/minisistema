@@ -595,6 +595,9 @@ export function renderErpHtmlResponse(params: {
     if (hasMod("academias") || hasMod("gestion_academias")) {
       extraScripts.push(`/sistema/assets/js/academias-module.js?v=${assetVer}`);
     }
+    if (hasMod("gastronomia") || hasMod("gestion_gastronomia")) {
+      extraScripts.push(`/sistema/assets/js/gastronomia-module.js?v=${assetVer}`);
+    }
     if (hasMod("juegos_sorteos") || tenant.slug === "casanueva") {
       extraScripts.push(`/sistema/assets/js/truco-engine.js?v=${assetVer}`);
       extraScripts.push(`/sistema/assets/js/ruleta-engine.js?v=${assetVer}`);
