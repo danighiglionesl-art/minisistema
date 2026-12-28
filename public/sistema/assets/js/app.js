@@ -21449,8 +21449,9 @@ function initApp() {
   function isComprobanteReciboRecord(rec) {
     if (!rec || typeof rec !== 'object') return false;
     return (
+      rec.isRecibo === true ||
       String(rec.entryType || '').toLowerCase() === 'recibo' ||
-      /recibo/i.test(String(rec.tipo || rec.tipoBase || ''))
+      /recibo/i.test(`${rec.tipo || ''} ${rec.tipoBase || ''}`)
     );
   }
 
@@ -22206,8 +22207,18 @@ function initApp() {
     const selectedPv = pvSel?.value || 'TODOS';
     const selectedMedio = medioSel?.value || 'TODOS';
 
+    const isNonSaleCashMovement = (v) => {
+      if (isComprobanteReciboRecord(v)) return true;
+      const entryType = String(v.entryType || '').toLowerCase();
+      if (entryType === 'retiro' || entryType === 'movimiento') return true;
+      const tipoStr = `${v.tipo || ''} ${v.tipoBase || ''}`;
+      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return true;
+      return false;
+    };
+
     const allItems = getAllComprobantesEmitidos();
     const dateScopedItems = allItems.filter((item) => {
+      if (isNonSaleCashMovement(item)) return false;
       if (desdeIso && item.fechaIso && item.fechaIso < desdeIso) {
         return false;
       }
@@ -22245,23 +22256,9 @@ function initApp() {
       return (Number(b.nro) || 0) - (Number(a.nro) || 0);
     });
 
-    const isNonSaleCashMovement = (v) => {
-      if (isComprobanteReciboRecord(v)) return true;
-      const entryType = String(v.entryType || '').toLowerCase();
-      if (entryType === 'retiro' || entryType === 'movimiento') return true;
-      const tipoStr = String(v.tipo || v.tipoBase || '');
-      if (/retiro|orden\s*de\s*pago|apertura|cierre/i.test(tipoStr)) return true;
-      return false;
-    };
-
     let totalImporte = 0;
     let salesCompCount = 0;
-    let recibosCount = 0;
     filtered.forEach((v) => {
-      if (isComprobanteReciboRecord(v)) {
-        recibosCount++;
-        return;
-      }
       if (isNonSaleCashMovement(v)) return;
       salesCompCount++;
       const isNc = /cr[eé]dito|\bnc\b/i.test(String(v.tipo || v.tipoBase || '')) || Number(v.tc) === 6;
@@ -22288,10 +22285,7 @@ function initApp() {
       selectedCliente !== 'TODOS' ? ` · ${selectedCliente}` : '';
 
     if (statusEl) {
-      const countText = recibosCount > 0
-        ? `${salesCompCount} comprobante(s) de venta (+ ${recibosCount} recibo(s) de pago excluidos del total)`
-        : `${salesCompCount} comprobante(s) emitido(s)`;
-      statusEl.textContent = countText;
+      statusEl.textContent = `${salesCompCount} comprobante(s) emitido(s)`;
     }
     if (totalBadgeEl) {
       totalBadgeEl.textContent = `Total: $ ${formatArs(totalImporte)}`;
