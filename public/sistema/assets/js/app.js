@@ -88713,13 +88713,22 @@ function initApp() {
   // =========================================================================
   // SUBMÓDULO: PEDIDOS A PROVEEDORES Y CONTROL DE STOCK MÍNIMO SUGERIDO
   // =========================================================================
-  const PP_PAGE_SIZE = 50;
+  const PP_PAGE_SIZE_OPTIONS = [5, 10, 15, 25, 50, 100];
+  const PP_PAGE_SIZE_STORAGE_KEY = 'erp_pp_supplier_page_size_v1';
   const PP_HISTORY_PAGE_SIZE = 10;
+  function loadSavedPpPageSize() {
+    try {
+      const raw = Number(localStorage.getItem(PP_PAGE_SIZE_STORAGE_KEY) || 0);
+      if (PP_PAGE_SIZE_OPTIONS.includes(raw)) return raw;
+    } catch {}
+    return 50;
+  }
   const ppState = {
     initialized: false,
     selectedProvId: 0,
     supplierFiltered: [],
     currentPage: 1,
+    pageSize: loadSavedPpPageSize(),
     editingOrderId: '',
     editingOrderNumero: '',
     hasUnconfirmedChanges: false,
@@ -89134,7 +89143,8 @@ function initApp() {
     });
 
     ppState.supplierFiltered = matches;
-    const totalPages = Math.max(1, Math.ceil(matches.length / PP_PAGE_SIZE));
+    const pageSize = Number(ppState.pageSize) || 50;
+    const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
     ppState.currentPage = Math.min(Math.max(1, page), totalPages);
     renderPpSupplierTable();
     updatePpKpis();
@@ -89259,10 +89269,11 @@ function initApp() {
       return;
     }
 
+    const pageSize = Number(ppState.pageSize) || 50;
     const total = ppState.supplierFiltered.length;
-    const totalPages = Math.max(1, Math.ceil(total / PP_PAGE_SIZE));
-    const start = (ppState.currentPage - 1) * PP_PAGE_SIZE;
-    const pageItems = ppState.supplierFiltered.slice(start, start + PP_PAGE_SIZE);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const start = (ppState.currentPage - 1) * pageSize;
+    const pageItems = ppState.supplierFiltered.slice(start, start + pageSize);
 
     const statusText = `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos asignados al proveedor`;
     if (statusEl) statusEl.textContent = statusText;
@@ -91170,6 +91181,29 @@ function initApp() {
       const goToPpPageWithTopScroll = (nextPage) => {
         goToPpSupplierPagePreservingPosition(nextPage);
       };
+      const syncPpPageSizeSelects = () => {
+        const valStr = String(ppState.pageSize || 50);
+        const topSel = document.getElementById('pp-page-size-select');
+        const botSel = document.getElementById('pp-page-size-select-bottom');
+        if (topSel && topSel.value !== valStr) topSel.value = valStr;
+        if (botSel && botSel.value !== valStr) botSel.value = valStr;
+      };
+      const handlePpPageSizeChange = (rawVal) => {
+        const parsed = Number(rawVal) || 50;
+        ppState.pageSize = PP_PAGE_SIZE_OPTIONS.includes(parsed) ? parsed : 50;
+        try {
+          localStorage.setItem(PP_PAGE_SIZE_STORAGE_KEY, String(ppState.pageSize));
+        } catch {}
+        syncPpPageSizeSelects();
+        goToPpSupplierPagePreservingPosition(1);
+      };
+      syncPpPageSizeSelects();
+      document.getElementById('pp-page-size-select')?.addEventListener('change', (e) => {
+        handlePpPageSizeChange(e.target.value);
+      });
+      document.getElementById('pp-page-size-select-bottom')?.addEventListener('change', (e) => {
+        handlePpPageSizeChange(e.target.value);
+      });
       document.getElementById('btn-pp-prev-page')?.addEventListener('click', () => {
         if (ppState.currentPage > 1) goToPpPageWithTopScroll(ppState.currentPage - 1);
       });
