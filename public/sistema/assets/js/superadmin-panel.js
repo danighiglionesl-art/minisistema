@@ -13,7 +13,7 @@
   'use strict';
 
   var STATE_SA = {
-    activeView: 'menu', // 'menu' | 'tenants' | 'quotes' | 'new' | 'secrets' | 'users'
+    activeView: 'menu', // 'menu' | 'tenants' | 'quotes' | 'new' | 'modules_pricing' | 'secrets' | 'users'
     newSubTab: 'config',
     quotesSubMode: 'list', // 'list' | 'editor'
     enableQuoteId: '',
@@ -30,6 +30,14 @@
     newActividadNegocio: 'comercial',
     selectedSubmodules: {}, // { [subKey]: boolean }
     expandedModules: {}, // { [modKey]: boolean }
+    mpExpandedModules: {}, // { [modKey]: boolean } para vista Módulos y Precios
+    mpDraftPrices: {}, // { [subKey]: number } borrador editable en Módulos y Precios
+    mpDraftModDiscounts: {}, // { [modKey]: number } dto defecto por módulo en Módulos y Precios
+    mpDraftOpt1: null,
+    mpDraftOpt2: null,
+    mpDraftUserUnitPrice: null,
+    mpDraftDefaultMaxUsers: null,
+    mpDraftDefaultCajas: null,
     submodulePrices: {}, // { [subKey]: number }
     quoteDiscountsByMod: {}, // { [modKey]: number, '__opt1': number, '__opt2': number }
     quoteGlobalType: 'none',
@@ -95,6 +103,39 @@
     currency: 'ARS',
     maximumFractionDigits: 0
   });
+
+  function formatSaIntArs(num) {
+    var n = Math.max(0, Math.round(Number(num) || 0));
+    return n.toLocaleString('es-AR');
+  }
+
+  function parseSaIntArs(raw) {
+    var digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    return digits ? Math.max(0, Math.round(Number(digits))) : 0;
+  }
+
+  function bindSaLiveMoneyInput(inp, onValue) {
+    if (!inp) return;
+    var handle = function () {
+      var digits = String(inp.value || '').replace(/\D/g, '');
+      var val = digits ? Math.max(0, Math.round(Number(digits))) : 0;
+      inp.value = digits ? formatSaIntArs(val) : '';
+      if (typeof onValue === 'function') onValue(val);
+    };
+    inp.addEventListener('input', handle);
+    inp.addEventListener('change', handle);
+  }
+
+  function getOfficialSubmodulePrice(data, modKey, subObj) {
+    var cfg = (data && data.pricingConfig) || {};
+    var modPrices = cfg.module_prices || {};
+    var mEntry = modPrices[modKey] || {};
+    var srvSubMap = mEntry.submodulePrices || {};
+    if (srvSubMap[subObj.key] !== undefined) {
+      return Math.max(0, Math.round(Number(srvSubMap[subObj.key]) || 0));
+    }
+    return Math.max(0, Math.round(Number(subObj.defaultMonthlyArs || 0)));
+  }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -592,6 +633,7 @@
     if (viewKey === 'tenants') return 'Sistemas Habilitados';
     if (viewKey === 'new' || viewKey === 'pricing') return 'Habilitar Nuevo Sistema';
     if (viewKey === 'quotes') return 'Alta y Seguimiento de Presupuestos';
+    if (viewKey === 'modules_pricing') return 'Módulos y Precios';
     if (viewKey === 'secrets') return 'Credenciales API';
     if (viewKey === 'users') return 'Usuarios';
     return 'Administrador General';
@@ -604,7 +646,7 @@
     return [{ key: mod.key, name: mod.name, defaultMonthlyArs: Number(mod.defaultMonthlyArs || 0) }];
   }
 
-  function syncSubmodulePricesFromServer(data) {
+  function syncSubmodulePricesFromServer(data, forceOverwrite) {
     if (!data || !Array.isArray(data.commercialModules)) return;
     var cfg = data.pricingConfig || {};
     var modPrices = cfg.module_prices || {};
@@ -613,7 +655,7 @@
       var mEntry = modPrices[m.key] || {};
       var srvSubMap = mEntry.submodulePrices || {};
       subs.forEach(function (s) {
-        if (STATE_SA.submodulePrices[s.key] === undefined) {
+        if (forceOverwrite || STATE_SA.submodulePrices[s.key] === undefined) {
           var v =
             srvSubMap[s.key] !== undefined
               ? Number(srvSubMap[s.key])
@@ -622,11 +664,31 @@
         }
       });
       if (
-        STATE_SA.quoteDiscountsByMod[m.key] === undefined &&
+        (forceOverwrite || STATE_SA.quoteDiscountsByMod[m.key] === undefined) &&
         Number(mEntry.defaultDiscountPct || 0) > 0
       ) {
         STATE_SA.quoteDiscountsByMod[m.key] = Number(mEntry.defaultDiscountPct || 0);
       }
+    });
+  }
+
+  function initModulesPricingDraftFromServer(data) {
+    if (!data || !Array.isArray(data.commercialModules)) return;
+    var cfg = data.pricingConfig || {};
+    var modPrices = cfg.module_prices || {};
+    STATE_SA.mpDraftOpt1 = Math.max(0, Math.round(Number(cfg.option_1_base ?? 35000)));
+    STATE_SA.mpDraftOpt2 = Math.max(0, Math.round(Number(cfg.option_2_base ?? 15000)));
+    STATE_SA.mpDraftUserUnitPrice = Math.max(0, Math.round(Number(cfg.user_unit_price ?? 5000)));
+    STATE_SA.mpDraftDefaultMaxUsers = Math.max(1, Math.min(500, Math.round(Number(cfg.default_max_users ?? 3))));
+    STATE_SA.mpDraftDefaultCajas = Math.max(1, Math.min(20, Math.round(Number(cfg.default_cajas_count ?? 1))));
+    STATE_SA.mpDraftPrices = {};
+    STATE_SA.mpDraftModDiscounts = {};
+    data.commercialModules.forEach(function (m) {
+      var mEntry = modPrices[m.key] || {};
+      STATE_SA.mpDraftModDiscounts[m.key] = Math.min(100, Math.max(0, Number(mEntry.defaultDiscountPct || 0)));
+      getModuleSubmodules(m).forEach(function (s) {
+        STATE_SA.mpDraftPrices[s.key] = getOfficialSubmodulePrice(data, m.key, s);
+      });
     });
   }
 
@@ -1004,7 +1066,8 @@
       (menuSec.querySelector('[data-sa-open-view="pricing"]') ||
         menuSec.querySelector('[data-sa-open-view="crm"]') ||
         !menuSec.querySelector('[data-sa-open-view="quotes"]') ||
-        !menuSec.dataset.saCircuitV3)
+        !menuSec.querySelector('[data-sa-open-view="modules_pricing"]') ||
+        !menuSec.dataset.saCircuitV4)
     ) {
       menuSec.remove();
       menuSec = null;
@@ -1013,7 +1076,7 @@
     if (!menuSec) {
       menuSec = document.createElement('section');
       menuSec.id = 'sec-menu-superadmin';
-      menuSec.dataset.saCircuitV3 = '1';
+      menuSec.dataset.saCircuitV4 = '1';
       menuSec.className = 'erp-section';
       menuSec.hidden = true;
       menuSec.innerHTML =
@@ -1061,6 +1124,15 @@
               '</svg>' +
             '</div>' +
             '<h3>Sistemas Habilitados</h3>' +
+          '</article>' +
+          '<article class="module-card" role="button" tabindex="0" data-sa-open-view="modules_pricing">' +
+            '<div class="module-icon" aria-hidden="true">' +
+              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>' +
+                '<line x1="7" y1="7" x2="7.01" y2="7"></line>' +
+              '</svg>' +
+            '</div>' +
+            '<h3>Módulos y Precios</h3>' +
           '</article>' +
           '<article class="module-card" role="button" tabindex="0" data-sa-open-view="users">' +
             '<div class="module-icon" aria-hidden="true">' +
@@ -1258,7 +1330,10 @@
       return;
     }
     STATE_SA.data = json;
-    syncSubmodulePricesFromServer(json);
+    syncSubmodulePricesFromServer(json, STATE_SA.activeView === 'modules_pricing');
+    if (STATE_SA.activeView === 'modules_pricing') {
+      initModulesPricingDraftFromServer(json);
+    }
     if (Object.keys(STATE_SA.selectedSubmodules).length === 0) {
       applyActivityPresetSubmodules(STATE_SA.newActividadNegocio || 'comercial');
     }
@@ -2352,18 +2427,23 @@
       totalAllSubmodulesCount += getModuleSubmodules(m).length;
     });
 
+    var lockedPriceBoxStyle =
+      'height:36px;padding:0 0.65rem;border-radius:9px;border:1px solid #cbd5e1;background:#f1f5f9;color:#112D3A;font-weight:800;font-size:0.84rem;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap;';
+    var lockedSubPriceBoxStyle =
+      'height:30px;padding:0 0.55rem;border-radius:8px;border:1px solid #e2e8f0;background:#f1f5f9;color:#334155;font-weight:700;font-size:0.79rem;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap;';
+
     var optionRowsHtml =
       '<tr style="border-bottom:1px solid rgba(86,215,161,0.28);background:rgba(86,215,161,0.08);">' +
         '<td style="padding:0.5rem;"><input type="radio" name="ms_opt_radio" data-q-opt-chk="1" ' + (isOpt1 ? 'checked' : '') + '></td>' +
         '<td style="padding:0.5rem;"><strong>🌐 Opción 1 · Dominio y Marca Propia</strong> <small style="opacity:0.75;">(Web + ERP con dominio e identidad del cliente)</small></td>' +
-        '<td style="padding:0.5rem;width:145px;"><input type="number" min="0" step="500" class="ms-sa-input" id="ms-cfg-opt1" value="' + esc(opt1Price) + '"></td>' +
+        '<td style="padding:0.5rem;width:145px;"><div style="' + lockedPriceBoxStyle + '" title="Valor oficial configurado en Módulos y Precios">' + fmtArs.format(opt1Price) + '</div></td>' +
         '<td style="padding:0.5rem;width:105px;"><input type="number" min="0" max="100" class="ms-sa-input" data-q-opt-disc="1" value="' + esc(opt1Disc) + '"></td>' +
         '<td data-net-opt-cell="1" style="padding:0.5rem;font-weight:800;text-align:right;">' + (isOpt1 ? fmtArs.format(opt1Net) : '—') + '</td>' +
       '</tr>' +
       '<tr style="border-bottom:1px solid rgba(86,215,161,0.28);background:rgba(86,215,161,0.08);">' +
         '<td style="padding:0.5rem;"><input type="radio" name="ms_opt_radio" data-q-opt-chk="2" ' + (!isOpt1 ? 'checked' : '') + '></td>' +
         '<td style="padding:0.5rem;"><strong>⚡ Opción 2 · Subruta MiniSistema</strong> <small style="opacity:0.75;">(minisistema.com.ar/comercio con marca MiniSistema)</small></td>' +
-        '<td style="padding:0.5rem;width:145px;"><input type="number" min="0" step="500" class="ms-sa-input" id="ms-cfg-opt2" value="' + esc(opt2Price) + '"></td>' +
+        '<td style="padding:0.5rem;width:145px;"><div style="' + lockedPriceBoxStyle + '" title="Valor oficial configurado en Módulos y Precios">' + fmtArs.format(opt2Price) + '</div></td>' +
         '<td style="padding:0.5rem;width:105px;"><input type="number" min="0" max="100" class="ms-sa-input" data-q-opt-disc="2" value="' + esc(opt2Disc) + '"></td>' +
         '<td data-net-opt-cell="2" style="padding:0.5rem;font-weight:800;text-align:right;">' + (!isOpt1 ? fmtArs.format(opt2Net) : '—') + '</td>' +
       '</tr>' +
@@ -2376,7 +2456,7 @@
             '<small style="opacity:0.78;">usuarios (tope para el Administrador · valor fijo por usuario)</small>' +
           '</div>' +
         '</td>' +
-        '<td style="padding:0.5rem;width:145px;"><input type="number" min="0" step="500" class="ms-sa-input" id="ms-cfg-user-unit-price" value="' + esc(quote.userUnitPrice) + '" title="Monto fijo mensual por cada usuario"></td>' +
+        '<td style="padding:0.5rem;width:145px;"><div style="' + lockedPriceBoxStyle + '" title="Valor oficial por usuario configurado en Módulos y Precios">' + fmtArs.format(quote.userUnitPrice) + '</div></td>' +
         '<td style="padding:0.5rem;width:105px;"><input type="number" min="0" max="100" class="ms-sa-input" data-q-users-disc="1" value="' + esc(quote.usersDiscPct) + '"></td>' +
         '<td data-net-users-cell="1" style="padding:0.5rem;font-weight:800;text-align:right;color:#0f766e;">' + fmtArs.format(quote.usersNet) + '</td>' +
       '</tr>';
@@ -2391,6 +2471,11 @@
         var someChecked = selCnt > 0;
         var isExpanded = Boolean(STATE_SA.expandedModules[m.key]);
         var isFreePriceMod = m.key === 'minisistema_medida';
+        var hasFreeSubInMod =
+          isFreePriceMod &&
+          subs.some(function (s) {
+            return getOfficialSubmodulePrice(d, m.key, s) === 0;
+          });
         var modDisplayPrice = someChecked ? bInfo.selectedBaseSum : bInfo.catalogSum;
         var modDisc = bInfo.discountPct;
 
@@ -2408,7 +2493,7 @@
                   '<span data-tree-count="' + esc(m.key) + '">' + selCnt + '/' + totCnt + '</span>' +
                 '</button>' +
                 '<strong style="cursor:pointer;" data-tree-toggle="' + esc(m.key) + '">' + esc(m.name) + '</strong>' +
-                (isFreePriceMod
+                (hasFreeSubInMod
                   ? '<span data-tree-partial-note="' + esc(m.key) + '" style="font-size:0.71rem;color:#0f766e;font-weight:800;">(Precio libre al tildar)</span>'
                   : (function () {
                       var cajaTag =
@@ -2422,11 +2507,13 @@
               '</div>' +
             '</td>' +
             '<td style="padding:0.5rem;width:145px;">' +
-              '<input type="number" min="0" step="' + (isFreePriceMod ? '1' : '500') + '" class="ms-sa-input" data-cfg-mod-price="' + esc(m.key) + '" ' +
-                (isFreePriceMod && !someChecked
-                  ? 'disabled value="" placeholder="Tildar p/ colocar $" style="opacity:0.65;background:#f1f5f9;"'
-                  : 'value="' + esc(isFreePriceMod && modDisplayPrice === 0 ? '' : modDisplayPrice) + '" placeholder="' + (isFreePriceMod ? 'Precio libre ($)' : '0') + '"' + (isFreePriceMod ? ' style="border:2px solid #56D7A1;background:#ecfdf5;font-weight:800;"' : '')) +
-                ' title="' + (isFreePriceMod ? 'Precio libre de colocación al tildar Minisistema a medida' : 'Suma automática de sus submódulos (si editás este total se reparte entre sus submódulos)') + '">' +
+              (hasFreeSubInMod
+                ? '<input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" data-cfg-mod-price="' + esc(m.key) + '" ' +
+                    (!someChecked
+                      ? 'disabled value="" placeholder="Tildar p/ colocar $" style="opacity:0.65;background:#f1f5f9;text-align:right;"'
+                      : 'value="' + esc(modDisplayPrice === 0 ? '' : formatSaIntArs(modDisplayPrice)) + '" placeholder="Precio libre ($)" style="border:2px solid #56D7A1;background:#ecfdf5;font-weight:800;text-align:right;"') +
+                    ' title="Precio libre para desarrollos a medida sin valor fijo en Módulos y Precios">'
+                : '<div data-locked-mod-price="' + esc(m.key) + '" style="' + lockedPriceBoxStyle + '" title="Valor oficial configurado en Módulos y Precios">' + fmtArs.format(modDisplayPrice) + '</div>') +
             '</td>' +
             '<td style="padding:0.5rem;width:105px;">' +
               '<input type="number" min="0" max="100" class="ms-sa-input" data-q-mod-disc="' + esc(m.key) + '" value="' + esc(modDisc) + '">' +
@@ -2440,12 +2527,14 @@
           .map(function (s, sIdx) {
             var sChecked = Boolean(STATE_SA.selectedSubmodules[s.key]);
             var isCajaQtySub = s.key === 'facturacion:caja' || Boolean(s.isQuantityBased);
+            var officialSubPrice = getOfficialSubmodulePrice(d, m.key, s);
+            var isFreeSub = isFreePriceMod && officialSubPrice === 0;
             var sPrice = Math.max(
               0,
               Math.round(
                 STATE_SA.submodulePrices[s.key] !== undefined
                   ? Number(STATE_SA.submodulePrices[s.key])
-                  : Number(s.defaultMonthlyArs || 0)
+                  : officialSubPrice
               )
             );
             var sMult = isCajaQtySub ? quote.cajasCount : 1;
@@ -2471,14 +2560,15 @@
                       '<label style="cursor:pointer;" data-sub-lbl="' + esc(s.key) + '">' + esc(s.name) + '</label>') +
                 '</td>' +
                 '<td style="padding:0.32rem 0.5rem;width:145px;">' +
-                  '<input type="number" min="0" step="' + (isFreePriceMod ? '1' : '250') + '" class="ms-sa-input" style="padding:0.28rem 0.45rem;font-size:0.79rem;' +
-                    (isFreePriceMod && !sChecked ? 'opacity:0.65;background:#f1f5f9;' : isFreePriceMod ? 'border:2px solid #56D7A1;background:#ecfdf5;font-weight:800;' : '') +
-                  '" data-cfg-sub-price="' + esc(s.key) + '" data-parent-mod="' + esc(m.key) + '" ' +
-                    (isCajaQtySub ? 'title="Monto fijo mensual por cada caja" ' : '') +
-                    (isFreePriceMod && !sChecked
-                      ? 'disabled value="" placeholder="Tildar p/ colocar $"'
-                      : 'value="' + esc(isFreePriceMod && sPrice === 0 ? '' : sPrice) + '" placeholder="' + (isFreePriceMod ? 'Precio libre ($)' : '0') + '"') +
-                  '>' +
+                  (isFreeSub
+                    ? '<input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" style="padding:0.28rem 0.45rem;font-size:0.79rem;text-align:right;' +
+                        (!sChecked ? 'opacity:0.65;background:#f1f5f9;' : 'border:2px solid #56D7A1;background:#ecfdf5;font-weight:800;') +
+                      '" data-cfg-sub-price="' + esc(s.key) + '" data-parent-mod="' + esc(m.key) + '" ' +
+                        (!sChecked
+                          ? 'disabled value="" placeholder="Tildar p/ colocar $"'
+                          : 'value="' + esc(sPrice === 0 ? '' : formatSaIntArs(sPrice)) + '" placeholder="Precio libre ($)"') +
+                      '>'
+                    : '<div data-locked-sub-price="' + esc(s.key) + '" style="' + lockedSubPriceBoxStyle + '" title="Valor oficial configurado en Módulos y Precios">' + fmtArs.format(sPrice) + '</div>') +
                 '</td>' +
                 '<td style="padding:0.36rem 0.5rem;text-align:center;color:#94a3b8;font-size:0.74rem;">' +
                   (modDisc > 0 ? '-' + modDisc + '%' : '—') +
@@ -2510,10 +2600,9 @@
             '<div>' +
               '<h4 style="margin:0;">1. Modalidad, Árbol de Módulos y Submódulos y Valores Mensuales</h4>' +
             '</div>' +
-            '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-tree-expand-all" style="padding:0.38rem 0.7rem;font-size:0.76rem;">➕ Expandir Submódulos</button>' +
-              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-tree-collapse-all" style="padding:0.38rem 0.7rem;font-size:0.76rem;">➖ Contraer Todos</button>' +
-              '<button type="button" class="ms-sa-btn ms-sa-btn--dark" id="ms-save-pricing-btn" style="padding:0.38rem 0.8rem;font-size:0.78rem;">💾 Guardar Lista Oficial de Valores</button>' +
+            '<div style="display:grid;grid-template-columns:repeat(2,170px);gap:0.45rem;">' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-tree-expand-all" style="width:100%;height:36px;padding:0 0.7rem;font-size:0.76rem;">➕ Expandir Submódulos</button>' +
+              '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-tree-collapse-all" style="width:100%;height:36px;padding:0 0.7rem;font-size:0.76rem;">➖ Contraer Todos</button>' +
             '</div>' +
           '</div>' +
 
@@ -5131,19 +5220,11 @@
     // Sincronizar estado visual indeterminado inicial en checkboxes de módulos padres
     function syncIndeterminateAndDomTotals() {
       var cfgObj = d.pricingConfig || (d.pricingConfig = {});
-      var opt1Inp = bodyEl.querySelector('#ms-cfg-opt1');
-      var opt2Inp = bodyEl.querySelector('#ms-cfg-opt2');
       var maxUsersInp = bodyEl.querySelector('#ms-cfg-max-users');
-      var userUnitInp = bodyEl.querySelector('#ms-cfg-user-unit-price');
       var usersDiscInp = bodyEl.querySelector('[data-q-users-disc]');
       var cajasCountInp = bodyEl.querySelector('#ms-cfg-cajas-count');
-      if (opt1Inp) cfgObj.option_1_base = Math.max(0, Number(opt1Inp.value || 0));
-      if (opt2Inp) cfgObj.option_2_base = Math.max(0, Number(opt2Inp.value || 0));
       if (maxUsersInp) {
         STATE_SA.newMaxUsers = Math.max(1, Math.min(500, Math.round(Number(maxUsersInp.value || 1))));
-      }
-      if (userUnitInp) {
-        cfgObj.user_unit_price = Math.max(0, Math.round(Number(userUnitInp.value || 0)));
       }
       if (usersDiscInp) {
         STATE_SA.quoteDiscountsByMod.__users = Math.min(100, Math.max(0, Number(usersDiscInp.value || 0)));
@@ -5224,22 +5305,22 @@
           }
         }
 
+        var lockedModPriceEl = bodyEl.querySelector('[data-locked-mod-price="' + b.key + '"]');
+        if (lockedModPriceEl) {
+          lockedModPriceEl.textContent = fmtArs.format(b.selectedSubsCount > 0 ? b.selectedBaseSum : b.catalogSum);
+        }
         var modPriceInp = bodyEl.querySelector('[data-cfg-mod-price="' + b.key + '"]');
-        if (modPriceInp) {
-          if (isFreeMod) {
-            var enabledFree = b.selectedSubsCount > 0;
-            modPriceInp.disabled = !enabledFree;
-            modPriceInp.style.opacity = enabledFree ? '1' : '0.65';
-            modPriceInp.style.background = enabledFree ? '#ecfdf5' : '#f1f5f9';
-            modPriceInp.style.border = enabledFree ? '2px solid #56D7A1' : '';
-            modPriceInp.style.fontWeight = enabledFree ? '800' : '';
-            modPriceInp.placeholder = enabledFree ? 'Precio libre ($)' : 'Tildar p/ colocar $';
-            if (document.activeElement !== modPriceInp) {
-              var valNum = enabledFree ? b.selectedBaseSum : b.catalogSum;
-              modPriceInp.value = !enabledFree || valNum === 0 ? '' : String(valNum);
-            }
-          } else if (document.activeElement !== modPriceInp) {
-            modPriceInp.value = String(b.selectedSubsCount > 0 ? b.selectedBaseSum : b.catalogSum);
+        if (modPriceInp && isFreeMod) {
+          var enabledFree = b.selectedSubsCount > 0;
+          modPriceInp.disabled = !enabledFree;
+          modPriceInp.style.opacity = enabledFree ? '1' : '0.65';
+          modPriceInp.style.background = enabledFree ? '#ecfdf5' : '#f1f5f9';
+          modPriceInp.style.border = enabledFree ? '2px solid #56D7A1' : '';
+          modPriceInp.style.fontWeight = enabledFree ? '800' : '';
+          modPriceInp.placeholder = enabledFree ? 'Precio libre ($)' : 'Tildar p/ colocar $';
+          if (document.activeElement !== modPriceInp) {
+            var valNum = enabledFree ? b.selectedBaseSum : b.catalogSum;
+            modPriceInp.value = !enabledFree || valNum === 0 ? '' : formatSaIntArs(valNum);
           }
         }
 
@@ -5274,7 +5355,7 @@
             sInpEl.style.fontWeight = sChecked ? '800' : '';
             sInpEl.placeholder = sChecked ? 'Precio libre ($)' : 'Tildar p/ colocar $';
             if (document.activeElement !== sInpEl) {
-              sInpEl.value = !sChecked || sPrice === 0 ? '' : String(sPrice);
+              sInpEl.value = !sChecked || sPrice === 0 ? '' : formatSaIntArs(sPrice);
             }
           }
           var sNetCell = bodyEl.querySelector('[data-net-sub-cell="' + s.key + '"]');
@@ -5457,55 +5538,43 @@
       });
     }
 
-    // Edición de precio de submódulo -> suma automática en su módulo padre
+    // Edición de precio libre (únicamente desarrollos a medida sin precio oficial fijo)
     bodyEl.querySelectorAll('[data-cfg-sub-price]').forEach(function (inp) {
-      var handler = function () {
+      bindSaLiveMoneyInput(inp, function (val) {
         var sKey = inp.getAttribute('data-cfg-sub-price');
-        STATE_SA.submodulePrices[sKey] = Math.max(0, Math.round(Number(inp.value || 0)));
+        STATE_SA.submodulePrices[sKey] = val;
         syncIndeterminateAndDomTotals();
-      };
-      inp.addEventListener('input', handler);
-      inp.addEventListener('change', handler);
+      });
     });
 
-    // Edición de precio del módulo padre -> reparte proporcionalmente entre sus submódulos (o actualiza precio libre en tiempo real)
     bodyEl.querySelectorAll('[data-cfg-mod-price]').forEach(function (inp) {
-      var handleModPrice = function () {
+      bindSaLiveMoneyInput(inp, function (targetTotal) {
         var mKey = inp.getAttribute('data-cfg-mod-price');
         var mod = mods.find(function (x) { return x.key === mKey; });
-        if (!mod) return;
-        var targetTotal = Math.max(0, Math.round(Number(inp.value || 0)));
-        var subs = getModuleSubmodules(mod);
+        if (!mod || mKey !== 'minisistema_medida') return;
+        var subs = getModuleSubmodules(mod).filter(function (s) {
+          return getOfficialSubmodulePrice(d, mKey, s) === 0;
+        });
         var activeSubs = subs.filter(function (s) { return Boolean(STATE_SA.selectedSubmodules[s.key]); });
         var listToAdjust = activeSubs.length > 0 ? activeSubs : subs;
-        var curCajasN = Math.max(1, Math.min(20, Math.round(Number(STATE_SA.newCajasCount || (d.pricingConfig && d.pricingConfig.default_cajas_count) || 1))));
-        var getMult = function (s) {
-          return s.key === 'facturacion:caja' || s.isQuantityBased ? curCajasN : 1;
-        };
-        var currentSum = listToAdjust.reduce(function (a, s) {
-          return a + Math.max(0, Math.round(Number(STATE_SA.submodulePrices[s.key] || 0))) * getMult(s);
+        if (listToAdjust.length === 0) return;
+        var fixedSum = getModuleSubmodules(mod).reduce(function (acc, s) {
+          if (getOfficialSubmodulePrice(d, mKey, s) > 0 && STATE_SA.selectedSubmodules[s.key]) {
+            return acc + Math.max(0, Math.round(Number(STATE_SA.submodulePrices[s.key] || 0)));
+          }
+          return acc;
         }, 0);
+        var remTotal = Math.max(0, targetTotal - fixedSum);
         var running = 0;
         listToAdjust.forEach(function (s, idx) {
-          var mFactor = getMult(s);
-          var share;
-          if (idx === listToAdjust.length - 1) {
-            share = Math.max(0, targetTotal - running);
-          } else if (currentSum > 0) {
-            share = Math.round((targetTotal * Number(STATE_SA.submodulePrices[s.key] || 0) * mFactor) / currentSum);
-          } else {
-            share = Math.round(targetTotal / listToAdjust.length);
-          }
-          var unitVal = Math.max(0, Math.round(share / mFactor));
-          running += unitVal * mFactor;
-          STATE_SA.submodulePrices[s.key] = unitVal;
+          var share = idx === listToAdjust.length - 1 ? Math.max(0, remTotal - running) : Math.round(remTotal / listToAdjust.length);
+          running += share;
+          STATE_SA.submodulePrices[s.key] = share;
           var sInp = bodyEl.querySelector('[data-cfg-sub-price="' + s.key + '"]');
-          if (sInp && document.activeElement !== sInp) sInp.value = String(unitVal);
+          if (sInp && document.activeElement !== sInp) sInp.value = share > 0 ? formatSaIntArs(share) : '';
         });
         syncIndeterminateAndDomTotals();
-      };
-      inp.addEventListener('input', handleModPrice);
-      inp.addEventListener('change', handleModPrice);
+      });
     });
 
     bodyEl.querySelectorAll('[data-q-mod-disc]').forEach(function (inp) {
@@ -6303,6 +6372,362 @@
     }
   }
 
+  function renderModulesPricingTab() {
+    var d = STATE_SA.data || {};
+    var mods = d.commercialModules || [];
+    if (STATE_SA.mpDraftOpt1 === null || Object.keys(STATE_SA.mpDraftPrices || {}).length === 0) {
+      initModulesPricingDraftFromServer(d);
+    }
+
+    var opt1Price = Math.max(0, Math.round(Number(STATE_SA.mpDraftOpt1 || 0)));
+    var opt2Price = Math.max(0, Math.round(Number(STATE_SA.mpDraftOpt2 || 0)));
+    var userUnitPrice = Math.max(0, Math.round(Number(STATE_SA.mpDraftUserUnitPrice || 0)));
+    var defMaxUsers = Math.max(1, Math.min(500, Math.round(Number(STATE_SA.mpDraftDefaultMaxUsers || 3))));
+    var defCajas = Math.max(1, Math.min(20, Math.round(Number(STATE_SA.mpDraftDefaultCajas || 1))));
+
+    var optionRowsHtml =
+      '<tr style="border-bottom:1px solid rgba(86,215,161,0.28);background:rgba(86,215,161,0.08);">' +
+        '<td style="padding:0.55rem;"><strong>🌐 Opción 1 · Dominio y Marca Propia</strong> <small style="opacity:0.75;">(Web + ERP con dominio e identidad del cliente)</small></td>' +
+        '<td style="padding:0.5rem;width:160px;"><input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" id="ms-mp-opt1" style="text-align:right;font-weight:800;" value="' + esc(formatSaIntArs(opt1Price)) + '"></td>' +
+        '<td style="padding:0.5rem;width:110px;text-align:center;color:#94a3b8;font-size:0.76rem;">—</td>' +
+        '<td id="ms-mp-net-opt1" style="padding:0.5rem;font-weight:800;text-align:right;white-space:nowrap;">' + fmtArs.format(opt1Price) + '</td>' +
+      '</tr>' +
+      '<tr style="border-bottom:1px solid rgba(86,215,161,0.28);background:rgba(86,215,161,0.08);">' +
+        '<td style="padding:0.55rem;"><strong>⚡ Opción 2 · Subruta MiniSistema</strong> <small style="opacity:0.75;">(minisistema.com.ar/comercio con marca MiniSistema)</small></td>' +
+        '<td style="padding:0.5rem;width:160px;"><input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" id="ms-mp-opt2" style="text-align:right;font-weight:800;" value="' + esc(formatSaIntArs(opt2Price)) + '"></td>' +
+        '<td style="padding:0.5rem;width:110px;text-align:center;color:#94a3b8;font-size:0.76rem;">—</td>' +
+        '<td id="ms-mp-net-opt2" style="padding:0.5rem;font-weight:800;text-align:right;white-space:nowrap;">' + fmtArs.format(opt2Price) + '</td>' +
+      '</tr>' +
+      '<tr style="border-bottom:2px solid rgba(86,215,161,0.42);background:rgba(17,45,58,0.045);">' +
+        '<td style="padding:0.55rem;">' +
+          '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+            '<strong>👥 Valor Fijo Mensual por Usuario · Usuarios base:</strong>' +
+            '<input type="number" min="1" max="500" step="1" class="ms-sa-input" id="ms-mp-default-max-users" value="' + esc(defMaxUsers) + '" style="width:74px;padding:0.25rem 0.45rem;font-weight:900;text-align:center;border:2px solid #56D7A1;background:#ecfdf5;">' +
+          '</div>' +
+        '</td>' +
+        '<td style="padding:0.5rem;width:160px;"><input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" id="ms-mp-user-unit-price" style="text-align:right;font-weight:800;" value="' + esc(formatSaIntArs(userUnitPrice)) + '"></td>' +
+        '<td style="padding:0.5rem;width:110px;text-align:center;color:#94a3b8;font-size:0.76rem;">—</td>' +
+        '<td id="ms-mp-net-users" style="padding:0.5rem;font-weight:800;text-align:right;color:#0f766e;white-space:nowrap;">' + fmtArs.format(userUnitPrice * defMaxUsers) + '</td>' +
+      '</tr>';
+
+    var treeRowsHtml = mods
+      .map(function (m) {
+        var subs = getModuleSubmodules(m);
+        var isExpanded = Boolean(STATE_SA.mpExpandedModules[m.key]);
+        var isFreeMod = m.key === 'minisistema_medida';
+        var modDisc = Math.min(100, Math.max(0, Number(STATE_SA.mpDraftModDiscounts[m.key] || 0)));
+        var modSum = subs.reduce(function (acc, s) {
+          var sp = Math.max(0, Math.round(Number(STATE_SA.mpDraftPrices[s.key] || 0)));
+          var mult = s.key === 'facturacion:caja' || s.isQuantityBased ? defCajas : 1;
+          return acc + sp * mult;
+        }, 0);
+        var modNet = Math.max(0, Math.round(modSum * (1 - modDisc / 100)));
+
+        var parentRow =
+          '<tr data-mp-parent-row="' + esc(m.key) + '" style="border-bottom:1px solid rgba(17,45,58,0.12);">' +
+            '<td style="padding:0.5rem;">' +
+              '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+                '<button type="button" data-mp-toggle="' + esc(m.key) + '" style="border:1px solid rgba(17,45,58,0.2);background:#fff;color:#112D3A;border-radius:6px;padding:0.15rem 0.45rem;font-size:0.74rem;font-weight:900;cursor:pointer;" title="Desplegar / ocultar submódulos">' +
+                  '<span data-mp-arrow="' + esc(m.key) + '">' + (isExpanded ? '▼' : '▶') + '</span> ' +
+                  '<span>' + subs.length + '</span>' +
+                '</button>' +
+                '<strong style="cursor:pointer;" data-mp-toggle="' + esc(m.key) + '">' + esc(m.name) + '</strong>' +
+                '<span style="font-size:0.71rem;color:#64748b;">(' + (isFreeMod ? '0 = precio libre en presupuesto' : 'Σ ' + subs.length + ' submód.') + ')</span>' +
+              '</div>' +
+            '</td>' +
+            '<td style="padding:0.5rem;width:160px;">' +
+              '<input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" data-mp-mod-price="' + esc(m.key) + '" style="text-align:right;font-weight:800;" value="' + esc(formatSaIntArs(modSum)) + '">' +
+            '</td>' +
+            '<td style="padding:0.5rem;width:110px;">' +
+              '<input type="number" min="0" max="100" class="ms-sa-input" data-mp-mod-disc="' + esc(m.key) + '" value="' + esc(modDisc) + '">' +
+            '</td>' +
+            '<td data-mp-net-mod="' + esc(m.key) + '" style="padding:0.5rem;font-weight:800;text-align:right;white-space:nowrap;">' +
+              (modNet > 0 ? fmtArs.format(modNet) : (isFreeMod ? '$ 0 (libre)' : 'Sin cargo')) +
+            '</td>' +
+          '</tr>';
+
+        var childRows = subs
+          .map(function (s, sIdx) {
+            var isCajaQtySub = s.key === 'facturacion:caja' || Boolean(s.isQuantityBased);
+            var sp = Math.max(0, Math.round(Number(STATE_SA.mpDraftPrices[s.key] || 0)));
+            var sMult = isCajaQtySub ? defCajas : 1;
+            var sNet = Math.max(0, Math.round(sp * sMult * (1 - modDisc / 100)));
+            var branchChar = sIdx === subs.length - 1 ? '└─' : '├─';
+            return (
+              '<tr data-mp-sub-row-of="' + esc(m.key) + '" style="' +
+                (isExpanded ? '' : 'display:none;') +
+                'background:' + (isCajaQtySub ? 'rgba(86,215,161,0.06)' : '#f8fafc') + ';border-bottom:1px dashed rgba(148,163,184,0.35);font-size:0.81rem;">' +
+                '<td style="padding:0.36rem 0.5rem 0.36rem 1.8rem;color:#334155;">' +
+                  (isCajaQtySub
+                    ? '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+                        '<span style="color:#94a3b8;font-family:monospace;">' + branchChar + '</span>' +
+                        '<strong style="color:#112D3A;">' + esc(s.name) + '</strong>' +
+                        '<span style="color:#64748b;">· Cajas base:</span>' +
+                        '<input type="number" min="1" max="20" step="1" class="ms-sa-input" id="ms-mp-default-cajas" value="' + esc(defCajas) + '" style="width:66px;padding:0.2rem 0.4rem;font-weight:900;text-align:center;border:2px solid #56D7A1;background:#ecfdf5;">' +
+                        '<small style="opacity:0.78;">cajas (valor unitario por caja)</small>' +
+                      '</div>'
+                    : '<span style="color:#94a3b8;font-family:monospace;margin-right:0.35rem;">' + branchChar + '</span>' +
+                      '<span>' + esc(s.name) + '</span>') +
+                '</td>' +
+                '<td style="padding:0.32rem 0.5rem;width:160px;">' +
+                  '<input type="text" inputmode="numeric" autocomplete="off" class="ms-sa-input" data-mp-sub-price="' + esc(s.key) + '" data-mp-parent-mod="' + esc(m.key) + '" style="padding:0.28rem 0.55rem;font-size:0.79rem;text-align:right;" value="' + esc(formatSaIntArs(sp)) + '">' +
+                '</td>' +
+                '<td style="padding:0.36rem 0.5rem;text-align:center;color:#94a3b8;font-size:0.74rem;">' +
+                  (modDisc > 0 ? '-' + modDisc + '%' : '—') +
+                '</td>' +
+                '<td data-mp-net-sub="' + esc(s.key) + '" style="padding:0.36rem 0.5rem;text-align:right;font-weight:700;color:#0f766e;white-space:nowrap;">' +
+                  (sNet > 0 ? fmtArs.format(sNet) : (isFreeMod ? '$ 0 (libre)' : 'Sin cargo')) +
+                '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+
+        return parentRow + childRows;
+      })
+      .join('');
+
+    return (
+      '<div class="ms-sa-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.9rem;">' +
+          '<h4 style="margin:0;">Módulos y Precios · Lista Oficial de Valores Mensuales</h4>' +
+          '<div style="display:grid;grid-template-columns:repeat(3,190px);gap:0.45rem;">' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-mp-expand-all" style="width:100%;height:38px;padding:0 0.7rem;font-size:0.76rem;">➕ Expandir Submódulos</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--outline" id="ms-mp-collapse-all" style="width:100%;height:38px;padding:0 0.7rem;font-size:0.76rem;">➖ Contraer Todos</button>' +
+            '<button type="button" class="ms-sa-btn ms-sa-btn--dark" id="ms-mp-save-pricing-btn" style="width:100%;height:38px;padding:0 0.75rem;font-size:0.78rem;">💾 Guardar Lista Oficial</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+          '<table class="ms-sa-table" style="width:100%;border-collapse:collapse;font-size:0.84rem;">' +
+            '<thead><tr style="text-align:left;border-bottom:2px solid #56D7A1;">' +
+              '<th style="padding:0.5rem;">Opción Base / Árbol de Módulos y Submódulos</th>' +
+              '<th style="padding:0.5rem;width:160px;text-align:right;">Valor Mensual ($)</th>' +
+              '<th style="padding:0.5rem;width:110px;">Dto. Def. (%)</th>' +
+              '<th style="padding:0.5rem;text-align:right;">Neto Lista</th>' +
+            '</tr></thead>' +
+            '<tbody>' +
+              optionRowsHtml +
+              treeRowsHtml +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function bindModulesPricingEvents(bodyEl) {
+    var d = STATE_SA.data || {};
+    var mods = d.commercialModules || [];
+
+    function refreshMpDom() {
+      var defUsers = Math.max(1, Math.min(500, Math.round(Number(STATE_SA.mpDraftDefaultMaxUsers || 3))));
+      var defCajas = Math.max(1, Math.min(20, Math.round(Number(STATE_SA.mpDraftDefaultCajas || 1))));
+      var netOpt1 = bodyEl.querySelector('#ms-mp-net-opt1');
+      if (netOpt1) netOpt1.textContent = fmtArs.format(Number(STATE_SA.mpDraftOpt1 || 0));
+      var netOpt2 = bodyEl.querySelector('#ms-mp-net-opt2');
+      if (netOpt2) netOpt2.textContent = fmtArs.format(Number(STATE_SA.mpDraftOpt2 || 0));
+      var netUsers = bodyEl.querySelector('#ms-mp-net-users');
+      if (netUsers) netUsers.textContent = fmtArs.format(Number(STATE_SA.mpDraftUserUnitPrice || 0) * defUsers);
+
+      mods.forEach(function (m) {
+        var subs = getModuleSubmodules(m);
+        var isFreeMod = m.key === 'minisistema_medida';
+        var disc = Math.min(100, Math.max(0, Number(STATE_SA.mpDraftModDiscounts[m.key] || 0)));
+        var sum = 0;
+        subs.forEach(function (s) {
+          var sp = Math.max(0, Math.round(Number(STATE_SA.mpDraftPrices[s.key] || 0)));
+          var mult = s.key === 'facturacion:caja' || s.isQuantityBased ? defCajas : 1;
+          sum += sp * mult;
+          var sNet = Math.max(0, Math.round(sp * mult * (1 - disc / 100)));
+          var sNetEl = bodyEl.querySelector('[data-mp-net-sub="' + s.key + '"]');
+          if (sNetEl) sNetEl.textContent = sNet > 0 ? fmtArs.format(sNet) : (isFreeMod ? '$ 0 (libre)' : 'Sin cargo');
+        });
+        var modInp = bodyEl.querySelector('[data-mp-mod-price="' + m.key + '"]');
+        if (modInp && document.activeElement !== modInp) {
+          modInp.value = formatSaIntArs(sum);
+        }
+        var modNet = Math.max(0, Math.round(sum * (1 - disc / 100)));
+        var modNetEl = bodyEl.querySelector('[data-mp-net-mod="' + m.key + '"]');
+        if (modNetEl) {
+          modNetEl.textContent = modNet > 0 ? fmtArs.format(modNet) : (isFreeMod ? '$ 0 (libre)' : 'Sin cargo');
+        }
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-mp-toggle]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var mKey = el.getAttribute('data-mp-toggle');
+        var next = !STATE_SA.mpExpandedModules[mKey];
+        STATE_SA.mpExpandedModules[mKey] = next;
+        var arrow = bodyEl.querySelector('[data-mp-arrow="' + mKey + '"]');
+        if (arrow) arrow.textContent = next ? '▼' : '▶';
+        bodyEl.querySelectorAll('[data-mp-sub-row-of="' + mKey + '"]').forEach(function (row) {
+          row.style.display = next ? '' : 'none';
+        });
+      });
+    });
+
+    var expBtn = bodyEl.querySelector('#ms-mp-expand-all');
+    if (expBtn) {
+      expBtn.addEventListener('click', function () {
+        mods.forEach(function (m) {
+          STATE_SA.mpExpandedModules[m.key] = true;
+          var arrow = bodyEl.querySelector('[data-mp-arrow="' + m.key + '"]');
+          if (arrow) arrow.textContent = '▼';
+          bodyEl.querySelectorAll('[data-mp-sub-row-of="' + m.key + '"]').forEach(function (row) {
+            row.style.display = '';
+          });
+        });
+      });
+    }
+
+    var colBtn = bodyEl.querySelector('#ms-mp-collapse-all');
+    if (colBtn) {
+      colBtn.addEventListener('click', function () {
+        mods.forEach(function (m) {
+          STATE_SA.mpExpandedModules[m.key] = false;
+          var arrow = bodyEl.querySelector('[data-mp-arrow="' + m.key + '"]');
+          if (arrow) arrow.textContent = '▶';
+          bodyEl.querySelectorAll('[data-mp-sub-row-of="' + m.key + '"]').forEach(function (row) {
+            row.style.display = 'none';
+          });
+        });
+      });
+    }
+
+    bindSaLiveMoneyInput(bodyEl.querySelector('#ms-mp-opt1'), function (val) {
+      STATE_SA.mpDraftOpt1 = val;
+      refreshMpDom();
+    });
+    bindSaLiveMoneyInput(bodyEl.querySelector('#ms-mp-opt2'), function (val) {
+      STATE_SA.mpDraftOpt2 = val;
+      refreshMpDom();
+    });
+    bindSaLiveMoneyInput(bodyEl.querySelector('#ms-mp-user-unit-price'), function (val) {
+      STATE_SA.mpDraftUserUnitPrice = val;
+      refreshMpDom();
+    });
+
+    var defUsersInp = bodyEl.querySelector('#ms-mp-default-max-users');
+    if (defUsersInp) {
+      var hDefU = function () {
+        STATE_SA.mpDraftDefaultMaxUsers = Math.max(1, Math.min(500, Math.round(Number(defUsersInp.value || 1))));
+        refreshMpDom();
+      };
+      defUsersInp.addEventListener('input', hDefU);
+      defUsersInp.addEventListener('change', hDefU);
+    }
+
+    var defCajasInp = bodyEl.querySelector('#ms-mp-default-cajas');
+    if (defCajasInp) {
+      var hDefC = function () {
+        STATE_SA.mpDraftDefaultCajas = Math.max(1, Math.min(20, Math.round(Number(defCajasInp.value || 1))));
+        refreshMpDom();
+      };
+      defCajasInp.addEventListener('input', hDefC);
+      defCajasInp.addEventListener('change', hDefC);
+    }
+
+    bodyEl.querySelectorAll('[data-mp-sub-price]').forEach(function (inp) {
+      bindSaLiveMoneyInput(inp, function (val) {
+        var sKey = inp.getAttribute('data-mp-sub-price');
+        STATE_SA.mpDraftPrices[sKey] = val;
+        refreshMpDom();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-mp-mod-price]').forEach(function (inp) {
+      bindSaLiveMoneyInput(inp, function (targetTotal) {
+        var mKey = inp.getAttribute('data-mp-mod-price');
+        var mod = mods.find(function (x) { return x.key === mKey; });
+        if (!mod) return;
+        var subs = getModuleSubmodules(mod);
+        var curCajasN = Math.max(1, Math.min(20, Math.round(Number(STATE_SA.mpDraftDefaultCajas || 1))));
+        var getMult = function (s) {
+          return s.key === 'facturacion:caja' || s.isQuantityBased ? curCajasN : 1;
+        };
+        var currentSum = subs.reduce(function (acc, s) {
+          return acc + Math.max(0, Math.round(Number(STATE_SA.mpDraftPrices[s.key] || 0))) * getMult(s);
+        }, 0);
+        var running = 0;
+        subs.forEach(function (s, idx) {
+          var mFactor = getMult(s);
+          var share;
+          if (idx === subs.length - 1) {
+            share = Math.max(0, targetTotal - running);
+          } else if (currentSum > 0) {
+            share = Math.round((targetTotal * Number(STATE_SA.mpDraftPrices[s.key] || 0) * mFactor) / currentSum);
+          } else {
+            share = Math.round(targetTotal / subs.length);
+          }
+          var unitVal = Math.max(0, Math.round(share / mFactor));
+          running += unitVal * mFactor;
+          STATE_SA.mpDraftPrices[s.key] = unitVal;
+          var sInp = bodyEl.querySelector('[data-mp-sub-price="' + s.key + '"]');
+          if (sInp && document.activeElement !== sInp) sInp.value = formatSaIntArs(unitVal);
+        });
+        refreshMpDom();
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-mp-mod-disc]').forEach(function (inp) {
+      var hD = function () {
+        var mKey = inp.getAttribute('data-mp-mod-disc');
+        STATE_SA.mpDraftModDiscounts[mKey] = Math.min(100, Math.max(0, Number(inp.value || 0)));
+        refreshMpDom();
+      };
+      inp.addEventListener('input', hD);
+      inp.addEventListener('change', hD);
+    });
+
+    var saveBtn = bodyEl.querySelector('#ms-mp-save-pricing-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async function () {
+        var opt1 = Math.max(0, Math.round(Number(STATE_SA.mpDraftOpt1 || 0)));
+        var opt2 = Math.max(0, Math.round(Number(STATE_SA.mpDraftOpt2 || 0)));
+        var userUnitPrice = Math.max(0, Math.round(Number(STATE_SA.mpDraftUserUnitPrice || 0)));
+        var defaultMaxUsers = Math.max(1, Math.min(500, Math.round(Number(STATE_SA.mpDraftDefaultMaxUsers || 3))));
+        var defaultCajasCount = Math.max(1, Math.min(20, Math.round(Number(STATE_SA.mpDraftDefaultCajas || 1))));
+        var modulePrices = {};
+        mods.forEach(function (m) {
+          var subMap = {};
+          var sum = 0;
+          getModuleSubmodules(m).forEach(function (s) {
+            var sp = Math.max(0, Math.round(Number(STATE_SA.mpDraftPrices[s.key] || 0)));
+            subMap[s.key] = sp;
+            sum += (s.key === 'facturacion:caja' || s.isQuantityBased) ? sp * defaultCajasCount : sp;
+          });
+          modulePrices[m.key] = {
+            price: sum,
+            defaultDiscountPct: Math.min(100, Math.max(0, Number(STATE_SA.mpDraftModDiscounts[m.key] || 0))),
+            submodulePrices: subMap
+          };
+        });
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+        var res = await apiSuperAdmin('POST', {
+          action: 'save_pricing_config',
+          pricingConfig: {
+            option_1_base: opt1,
+            option_2_base: opt2,
+            user_unit_price: userUnitPrice,
+            default_max_users: defaultMaxUsers,
+            default_cajas_count: defaultCajasCount,
+            module_prices: modulePrices
+          }
+        });
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Guardar Lista Oficial';
+        if (res && res.ok) {
+          showFeedback(res.message || 'Lista oficial de Módulos y Precios guardada.', false);
+          await reloadSuperAdminData(true);
+        } else {
+          showFeedback((res && res.message) || 'Error guardando precios oficiales.', true);
+        }
+      });
+    }
+  }
+
   function renderBody() {
     var bodyEl = document.getElementById('ms-sa-body');
     if (!bodyEl || !STATE_SA.data) return;
@@ -6311,6 +6736,7 @@
     if (bc) bc.textContent = getViewTitle(STATE_SA.activeView);
 
     if (STATE_SA.activeView === 'tenants') bodyEl.innerHTML = renderTenantsTab();
+    else if (STATE_SA.activeView === 'modules_pricing') bodyEl.innerHTML = renderModulesPricingTab();
     else if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
       if (!STATE_SA.clientesLoaded) {
         ensureSaClientesLoaded(false).then(function () {
@@ -6352,7 +6778,9 @@
     else if (STATE_SA.activeView === 'users') bodyEl.innerHTML = renderUsersTab();
 
     bindBodyEvents(bodyEl);
-    if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
+    if (STATE_SA.activeView === 'modules_pricing') {
+      bindModulesPricingEvents(bodyEl);
+    } else if (STATE_SA.activeView === 'new' || STATE_SA.activeView === 'pricing') {
       bindEnableSystemEvents(bodyEl);
     } else if (STATE_SA.activeView === 'quotes') {
       if (STATE_SA.quotesSubMode === 'editor') {
