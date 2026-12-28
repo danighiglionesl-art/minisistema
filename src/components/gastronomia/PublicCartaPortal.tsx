@@ -265,7 +265,7 @@ export default function PublicCartaPortal({ apiEndpoint }: PublicCartaProps) {
             No hay productos publicados con ese filtro.
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gridAutoRows: "1fr", alignItems: "stretch", gap: 12 }}>
             {filteredItems.map((it) => {
               const qty = cart[it.id] || 0;
               const ahorro = it.esCombo && it.precioLista > it.precio ? it.precioLista - it.precio : 0;
@@ -281,6 +281,8 @@ export default function PublicCartaPortal({ apiEndpoint }: PublicCartaProps) {
                     border: it.esCombo ? `2px solid ${accent}` : "1px solid #e2e8f0",
                     borderRadius: 14,
                     padding: 14,
+                    height: "100%",
+                    boxSizing: "border-box",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "space-between",
