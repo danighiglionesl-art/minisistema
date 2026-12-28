@@ -1093,9 +1093,25 @@ export async function handleErpVentas(
         if (!existing) {
           mapByKey.set(key, copy);
         } else {
+          const existingItems =
+            Array.isArray(existing.items) && existing.items.length > 0
+              ? existing.items
+              : null;
+          const copyItems =
+            Array.isArray(copy.items) && copy.items.length > 0
+              ? copy.items
+              : null;
           const merged: AnyObj = {
             ...copy,
             ...existing,
+            items:
+              existingItems ||
+              copyItems ||
+              (Array.isArray(existing.items)
+                ? existing.items
+                : Array.isArray(copy.items)
+                  ? copy.items
+                  : []),
             fechaIso: existing.fechaIso || copy.fechaIso,
           };
           // Si alguno de los dos tiene CAE real de ARCA, prevalece ese CAE/Vto/QR

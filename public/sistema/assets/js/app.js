@@ -2345,7 +2345,6 @@ function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
       }
       return true;
     });
-    if (fromServer.length === 0) return;
     const closedServerKeySet = new Set(
       fromServer.filter((c) => c && c.cerradoEnTurno).map(getTurnoComprobanteUniqueKey)
     );
@@ -2353,7 +2352,9 @@ function syncTurnosCajasFromServerMap(comprobantesPorCaja) {
       .filter((c) => c && !c.cerradoEnTurno)
       .map((c) => Object.assign({}, c, { _inServerDailyRecords: true }));
     const openServerKeySet = new Set(openSlice.map(getTurnoComprobanteUniqueKey));
-    const unsyncedLocal = (STATE.turnosCajas[cajaKey] || []).filter((c) => {
+    const localExisting = Array.isArray(STATE.turnosCajas[cajaKey]) ? STATE.turnosCajas[cajaKey] : [];
+    if (fromServer.length === 0 && localExisting.length === 0) return;
+    const unsyncedLocal = localExisting.filter((c) => {
       if (!c || c.origenOliver || c.cerradoEnTurno) return false;
       const k = getTurnoComprobanteUniqueKey(c);
       if (closedServerKeySet.has(k) || openServerKeySet.has(k)) return false;
@@ -22082,7 +22083,14 @@ function initApp() {
       if (!existing) {
         mapByKey.set(key, normalized);
       } else {
-        mapByKey.set(key, { ...normalized, ...existing, fechaIso: existing.fechaIso || normalized.fechaIso });
+        const existingItems = Array.isArray(existing.items) && existing.items.length > 0 ? existing.items : null;
+        const normItems = Array.isArray(normalized.items) && normalized.items.length > 0 ? normalized.items : null;
+        mapByKey.set(key, {
+          ...normalized,
+          ...existing,
+          items: existingItems || normItems || (Array.isArray(existing.items) ? existing.items : Array.isArray(normalized.items) ? normalized.items : []),
+          fechaIso: existing.fechaIso || normalized.fechaIso
+        });
       }
     };
 
@@ -22096,11 +22104,7 @@ function initApp() {
     });
 
     if (STATE.ventasDb?.comprobantesPorCaja && typeof STATE.ventasDb.comprobantesPorCaja === 'object') {
-      if (Array.isArray(ceServerComprobantes) && ceServerComprobantes.length > 0) {
-      ceServerComprobantes.forEach((v) => addRecord(v, v?.cajaId || null));
-    }
-
-    getAllPosCajaIds().forEach((ck) => {
+      getAllPosCajaIds().forEach((ck) => {
         const srvArr = Array.isArray(STATE.ventasDb.comprobantesPorCaja[ck]) ? STATE.ventasDb.comprobantesPorCaja[ck] : [];
         srvArr.forEach((v) => addRecord(v, ck));
       });
@@ -30177,6 +30181,58 @@ function initApp() {
     };
   }
 
+  function parseReciboImputacionesFromText(obsText) {
+    const raw = String(obsText || '').trim();
+    if (!raw) return [];
+    const m = raw.match(/IMPUTADO\s+A:\s*([^·\n]+)/i);
+    if (!m || !m[1]) return [];
+    const segment = m[1].trim();
+    const out = [];
+    const re = /([^,(]+?)\s*\(\s*\$\s*([\d.,]+)(\s+PARCIAL)?\s*\)/gi;
+    let match;
+    while ((match = re.exec(segment)) !== null) {
+      const compLabel = String(match[1] || '').replace(/^,\s*/, '').trim();
+      const rawNum = String(match[2] || '').trim();
+      const amt = typeof parsePeMoney === 'function'
+        ? round2(parsePeMoney(rawNum))
+        : round2(Number(rawNum.replace(/\./g, '').replace(',', '.')) || 0);
+      const isParcial = Boolean(match[3]);
+      if (compLabel && amt > 0.009) {
+        const desc = `CANCELACIÓN ${compLabel}${isParcial ? ' [PARCIAL]' : ''}`;
+        out.push({
+          qty: 1,
+          n: desc,
+          descripcion: desc,
+          ivaPct: 0,
+          unitNeto: amt,
+          lineNeto: amt,
+          unitPrice: amt,
+          subtotal: amt
+        });
+      }
+    }
+    return out;
+  }
+
+  function findMatchingCtaCteReciboMovement(rawSale, pv, nro) {
+    if (!STATE || !STATE.movimientosPorCliente || typeof STATE.movimientosPorCliente !== 'object') return null;
+    const uidTarget = String(rawSale?.uid || '').trim();
+    const numTarget = `${pv}-${String(nro).padStart(8, '0')}`;
+    const lists = Object.values(STATE.movimientosPorCliente);
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const m of list) {
+        if (!m || typeof m !== 'object') continue;
+        if (uidTarget && m.uid && String(m.uid).trim() === uidTarget) return m;
+        const compStr = String(m.comprobante || m.n || '').trim();
+        if (compStr && compStr.includes(numTarget) && (Number(m.haber) > 0 || Number(m.dh) === -1 || /RECIBO|^RE\b/i.test(`${m.tipoComp || ''} ${compStr}`))) {
+          return m;
+        }
+      }
+    }
+    return null;
+  }
+
   function normalizeSaleRecordForPreview(rawSale) {
     if (!rawSale || typeof rawSale !== 'object') return rawSale;
     const rawNum = String(rawSale.numeroCompleto || rawSale.numero || '').trim();
@@ -30224,6 +30280,68 @@ function initApp() {
         subtotal
       };
     });
+    if (isReciboLike && !esCompensacion && !rawSale.reciboConformacion && normItems.length === 0) {
+      const matchedMov = findMatchingCtaCteReciboMovement(rawSale, pv, nro);
+      const srvImps = Array.isArray(matchedMov?.serverImputacionesAplicadas) && matchedMov.serverImputacionesAplicadas.length > 0
+        ? matchedMov.serverImputacionesAplicadas
+        : Array.isArray(matchedMov?.imputacionesAplicadas) && matchedMov.imputacionesAplicadas.length > 0
+          ? matchedMov.imputacionesAplicadas
+          : [];
+      if (srvImps.length > 0) {
+        let sumApplied = 0;
+        srvImps.forEach((imp) => {
+          const amt = round2(Number(imp.amount ?? imp.monto ?? 0));
+          if (amt <= 0.009) return;
+          sumApplied = round2(sumApplied + amt);
+          const compTxt = String(imp.comp || `MOV #${imp.movId || ''}`).trim();
+          const fechaTxt = String(imp.fecha || imp.fechaAr || '').trim();
+          const desc = `CANCELACIÓN ${compTxt}${fechaTxt ? ` (${fechaTxt})` : ''}`;
+          normItems.push({
+            qty: 1,
+            n: desc,
+            descripcion: desc,
+            ivaPct: 0,
+            unitNeto: amt,
+            lineNeto: amt,
+            unitPrice: amt,
+            subtotal: amt
+          });
+        });
+        const remPend = round2(Math.max(0, importe - sumApplied));
+        if (remPend > 0.01) {
+          const descPend = 'SALDO A FAVOR / PAGO A CUENTA PENDIENTE DE IMPUTAR';
+          normItems.push({
+            qty: 1,
+            n: descPend,
+            descripcion: descPend,
+            ivaPct: 0,
+            unitNeto: remPend,
+            lineNeto: remPend,
+            unitPrice: remPend,
+            subtotal: remPend
+          });
+        }
+      } else {
+        const parsedFromObs = parseReciboImputacionesFromText(
+          rawSale.payment?.observaciones || matchedMov?.obs || rawSale.obs || rawSale.comprobantesImputadosTexto || ''
+        );
+        if (parsedFromObs.length > 0) {
+          normItems.push(...parsedFromObs);
+        } else if (importe > 0.009) {
+          const fallbackDesc = `COBRO EN CUENTA CORRIENTE SEGÚN RECIBO ${pv}-${String(nro).padStart(8, '0')}`;
+          normItems.push({
+            qty: 1,
+            n: fallbackDesc,
+            descripcion: fallbackDesc,
+            ivaPct: 0,
+            unitNeto: importe,
+            lineNeto: importe,
+            unitPrice: importe,
+            subtotal: importe
+          });
+        }
+      }
+    }
     const payment = rawSale.payment || (esCompensacion
       ? {
           method: 'compensacion',
@@ -30802,7 +30920,11 @@ function initApp() {
         const qty = Number(it.qty) || 1;
         totalUnits += qty;
         const qtyFormatted = Number.isInteger(qty) ? String(qty) : qty.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-        const ivaPctStr = `${(Number(it.ivaPct) || 21).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+        const ivaRaw = it.ivaPct !== undefined && it.ivaPct !== null ? Number(it.ivaPct) : (it.iva !== undefined && it.iva !== null ? Number(it.iva) : (isRecibo ? 0 : 21));
+        const ivaVal = Number.isFinite(ivaRaw) ? ivaRaw : (isRecibo ? 0 : 21);
+        const ivaPctStr = isRecibo
+          ? '—'
+          : `${ivaVal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
         const prUnit = isFacturaA ? (Number(it.unitNeto) || Number(it.unitPrice) / 1.21) : Number(it.unitPrice);
         const importeRow = isFacturaA ? (Number(it.lineNeto) || Number(it.subtotal) / 1.21) : Number(it.subtotal);
         return `
@@ -30956,7 +31078,7 @@ function initApp() {
             <thead>
               <tr>
                 <th class="a4-center" style="width:58px;">CANT.</th>
-                <th>DESCRIPCION</th>
+                <th>${isRecibo ? 'COMPROBANTES CANCELADOS / DETALLE' : 'DESCRIPCION'}</th>
                 <th class="a4-num" style="width:78px;">% IVA</th>
                 <th class="a4-num" style="width:105px;">PR. UNIT.</th>
                 <th class="a4-num" style="width:105px;">IMPORTE</th>
@@ -30970,7 +31092,7 @@ function initApp() {
 
         <!-- PIE DE PÁGINA A4: SUBTOTALES, IVA, ARCA QR + CAE Y DETALLE DE VALORES DE CAJA -->
         <div class="a4-bottom-block">
-          <div class="a4-total-qty-line">Cantidad total de artículos: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.${sale.afinidadGrupoNombre && afinidadDescAmt > 0 ? ` &nbsp;·&nbsp; <strong>Grupo Afinidad: ${escapeHtml(sale.afinidadGrupoNombre)} (-${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%: -$ ${formatArs(afinidadDescAmt)})</strong>` : ''}</div>
+          <div class="a4-total-qty-line">${isRecibo ? 'Cantidad total de comprobantes imputados' : 'Cantidad total de artículos'}: ${Number.isInteger(totalUnits) ? totalUnits : totalUnits.toLocaleString('es-AR')}.${sale.afinidadGrupoNombre && afinidadDescAmt > 0 ? ` &nbsp;·&nbsp; <strong>Grupo Afinidad: ${escapeHtml(sale.afinidadGrupoNombre)} (-${Number(sale.afinidadPct || 0).toLocaleString('es-AR')}%: -$ ${formatArs(afinidadDescAmt)})</strong>` : ''}</div>
 
           <table class="a4-totals-table">
             <thead>
@@ -74118,7 +74240,17 @@ function initApp() {
             (x.fechaAr === movRow.fecha || x.fechaIso === movRow.fecha))
       );
       if (hit) {
-        enrichedMov = { ...movRow, ...hit };
+        const preservedSrvImps =
+          Array.isArray(hit.serverImputacionesAplicadas) && hit.serverImputacionesAplicadas.length > 0
+            ? hit.serverImputacionesAplicadas
+            : Array.isArray(movRow.serverImputacionesAplicadas)
+              ? movRow.serverImputacionesAplicadas
+              : [];
+        enrichedMov = {
+          ...movRow,
+          ...hit,
+          serverImputacionesAplicadas: preservedSrvImps
+        };
       }
     }
 
@@ -74386,13 +74518,104 @@ function initApp() {
       /RECIBO|^RE\b/i.test(`${tipoCompRaw} ${compRaw}`) ||
       (Number(enrichedMov.haber) > 0 && !/CR[EÉ]DITO|^NC\b/i.test(`${tipoCompRaw} ${compRaw}`));
 
-    const allEmitidos =
-      typeof getAllComprobantesEmitidos === 'function' ? getAllComprobantesEmitidos() : [];
-    const aceList =
-      typeof aceServerComprobantes !== 'undefined' && Array.isArray(aceServerComprobantes)
-        ? aceServerComprobantes
+    const buildReciboCancelledItemsFromCtaCte = (mov, fallbackSale, targetTotal, compLabel) => {
+      const itemsOut = [];
+      const cliMovsList = cliObj.id && Array.isArray(STATE.movimientosPorCliente?.[String(cliObj.id)])
+        ? STATE.movimientosPorCliente[String(cliObj.id)]
         : [];
-    const combinedPool = [...allEmitidos, ...aceList];
+      const movById = new Map();
+      cliMovsList.forEach((cm) => {
+        if (cm && cm.id !== undefined && cm.id !== null) movById.set(Number(cm.id), cm);
+      });
+
+      const srvImps = Array.isArray(mov?.serverImputacionesAplicadas) && mov.serverImputacionesAplicadas.length > 0
+        ? mov.serverImputacionesAplicadas
+        : [];
+      const fifoImps = Array.isArray(mov?.imputacionesAplicadas) && mov.imputacionesAplicadas.length > 0
+        ? mov.imputacionesAplicadas
+        : [];
+
+      const appendImputacionRows = (list, isServerSource) => {
+        let sumImputed = 0;
+        list.forEach((imp) => {
+          const amt = round2(Number(isServerSource ? (imp.amount ?? imp.monto) : (imp.monto ?? imp.amount)) || 0);
+          if (amt <= 0.009) return;
+          sumImputed = round2(sumImputed + amt);
+          const refMov = Number(imp.movId || 0) > 0 ? movById.get(Number(imp.movId)) : null;
+          const compTxt = String(imp.comp || refMov?.comprobante || `MOV #${imp.movId || ''}`).trim();
+          const tipoRef = String(imp.tipoComp || refMov?.tipoComp || '').trim();
+          const fechaTxt = String(imp.fecha || imp.fechaAr || refMov?.fecha || '').trim();
+          const labelPrefix = tipoRef && !compTxt.toUpperCase().includes(tipoRef.toUpperCase())
+            ? `${tipoRef} ${compTxt}`
+            : compTxt;
+          const desc = `CANCELACIÓN ${labelPrefix}${fechaTxt ? ` (${fechaTxt})` : ''}`;
+          itemsOut.push({
+            qty: 1,
+            n: desc,
+            descripcion: desc,
+            ivaPct: 0,
+            unitNeto: amt,
+            lineNeto: amt,
+            unitPrice: amt,
+            subtotal: amt
+          });
+        });
+        const expectedPend = round2(
+          Math.max(
+            Number(mov?.pendiente || 0),
+            Math.max(0, round2(Number(targetTotal || 0)) - sumImputed)
+          )
+        );
+        if (itemsOut.length > 0 && expectedPend > 0.01) {
+          const pendDesc = 'SALDO A FAVOR / PAGO A CUENTA PENDIENTE DE IMPUTAR';
+          itemsOut.push({
+            qty: 1,
+            n: pendDesc,
+            descripcion: pendDesc,
+            ivaPct: 0,
+            unitNeto: expectedPend,
+            lineNeto: expectedPend,
+            unitPrice: expectedPend,
+            subtotal: expectedPend
+          });
+        }
+      };
+
+      if (srvImps.length > 0) {
+        appendImputacionRows(srvImps, true);
+      } else if (fifoImps.length > 0) {
+        appendImputacionRows(fifoImps, false);
+      }
+
+      if (itemsOut.length === 0) {
+        const parsedObs = parseReciboImputacionesFromText(
+          fallbackSale?.payment?.observaciones || mov?.obs || ''
+        );
+        if (parsedObs.length > 0) {
+          itemsOut.push(...parsedObs);
+        }
+      }
+
+      if (itemsOut.length === 0 && Array.isArray(mov?.items) && mov.items.length > 0) {
+        itemsOut.push(...mov.items);
+      }
+
+      if (itemsOut.length === 0) {
+        const fallbackAmt = round2(Number(targetTotal) || 0);
+        const fallbackDesc = `COBRO EN CUENTA CORRIENTE SEGÚN ${compLabel !== '-' ? compLabel : 'RECIBO'}${mov?.obs ? ' · ' + mov.obs : ''}`;
+        itemsOut.push({
+          qty: 1,
+          n: fallbackDesc,
+          descripcion: fallbackDesc,
+          ivaPct: 0,
+          unitNeto: fallbackAmt,
+          lineNeto: fallbackAmt,
+          unitPrice: fallbackAmt,
+          subtotal: fallbackAmt
+        });
+      }
+      return itemsOut;
+    };
 
     const matchesEntryKind = (cand) => {
       const candIsRecibo = Boolean(
@@ -74403,26 +74626,68 @@ function initApp() {
       return candIsRecibo === isMovRecibo;
     };
 
-    let foundSale = null;
-    if (enrichedMov.uid) {
-      foundSale = combinedPool.find((x) => x.uid && String(x.uid) === String(enrichedMov.uid));
-    }
-    if (!foundSale && pvNroMatch) {
-      foundSale =
-        combinedPool.find(
-          (x) =>
-            ((x.numeroCompleto && x.numeroCompleto === nroCompleto) ||
-              (String(x.pv).padStart(4, '0') === pv && Number(x.nro) === nro)) &&
-            matchesEntryKind(x)
-        ) ||
-        combinedPool.find(
-          (x) =>
-            (x.numeroCompleto && x.numeroCompleto === nroCompleto) ||
-            (String(x.pv).padStart(4, '0') === pv && Number(x.nro) === nro)
-        );
+    const findSaleInCurrentPools = () => {
+      const allEmitidos =
+        typeof getAllComprobantesEmitidos === 'function' ? getAllComprobantesEmitidos() : [];
+      const aceList =
+        typeof aceServerComprobantes !== 'undefined' && Array.isArray(aceServerComprobantes)
+          ? aceServerComprobantes
+          : [];
+      const combinedPool = [...allEmitidos, ...aceList];
+      let hitSale = null;
+      if (enrichedMov.uid) {
+        hitSale = combinedPool.find((x) => x.uid && String(x.uid) === String(enrichedMov.uid));
+      }
+      if (!hitSale && pvNroMatch) {
+        hitSale =
+          combinedPool.find(
+            (x) =>
+              ((x.numeroCompleto && x.numeroCompleto === nroCompleto) ||
+                (String(x.pv).padStart(4, '0') === pv && Number(x.nro) === nro)) &&
+              matchesEntryKind(x)
+          ) ||
+          combinedPool.find(
+            (x) =>
+              (x.numeroCompleto && x.numeroCompleto === nroCompleto) ||
+              (String(x.pv).padStart(4, '0') === pv && Number(x.nro) === nro)
+          );
+      }
+      return hitSale;
+    };
+
+    let foundSale = findSaleInCurrentPools();
+    if (
+      (!foundSale || !Array.isArray(foundSale.items) || foundSale.items.length === 0) &&
+      !STATE.ventasHistoryLoaded &&
+      typeof ensureVentasHistoryLoaded === 'function'
+    ) {
+      try {
+        await ensureVentasHistoryLoaded();
+        const histHit = findSaleInCurrentPools();
+        if (histHit && (!foundSale || (Array.isArray(histHit.items) && histHit.items.length > 0))) {
+          foundSale = histHit;
+        }
+      } catch {}
     }
 
     if (foundSale) {
+      const saleIsRecibo =
+        isMovRecibo ||
+        foundSale.entryType === 'recibo' ||
+        Boolean(foundSale.payment?.isRecibo) ||
+        /recibo/i.test(String(foundSale.tipo || foundSale.tipoBase || ''));
+      const hasSaleItems = Array.isArray(foundSale.items) && foundSale.items.length > 0;
+      const resolvedItems =
+        hasSaleItems
+          ? foundSale.items
+          : saleIsRecibo
+            ? buildReciboCancelledItemsFromCtaCte(
+                enrichedMov,
+                foundSale,
+                round2(Number(foundSale.importe) || totalImp),
+                compRaw
+              )
+            : [];
       const obsMerged = [
         foundSale.payment?.observaciones || '',
         enrichedMov.imputacionTexto || ''
@@ -74432,6 +74697,7 @@ function initApp() {
         .join(' · ');
       const enrichedSale = {
         ...foundSale,
+        items: resolvedItems,
         cliente: foundSale.cliente || cliNombre,
         clienteCodigo: foundSale.clienteCodigo || cliCodigo,
         clienteDoc: foundSale.clienteDoc || cliDoc,
@@ -74456,48 +74722,7 @@ function initApp() {
     // CASO C: Comprobante o Recibo Histórico registrado en Cuenta Corriente (ej. migración / ajuste / recibo sin detalle en ventas_db)
     const letraHist = extractLetra();
     if (isMovRecibo) {
-      const reciboItems = [];
-      if (
-        Array.isArray(enrichedMov.imputacionesAplicadas) &&
-        enrichedMov.imputacionesAplicadas.length > 0
-      ) {
-        enrichedMov.imputacionesAplicadas.forEach((imp) => {
-          const impAmt = round2(Number(imp.monto) || 0);
-          reciboItems.push({
-            qty: 1,
-            n: `CANCELACIÓN CTA. CTE. · IMPUTADO A: ${imp.comp}${imp.fechaAr ? ` (Fecha ${imp.fechaAr})` : ''}`,
-            ivaPct: 0,
-            unitNeto: impAmt,
-            lineNeto: impAmt,
-            unitPrice: impAmt,
-            subtotal: impAmt
-          });
-        });
-        if (Number(enrichedMov.pendiente) > 0.009) {
-          const pendAmt = round2(Number(enrichedMov.pendiente));
-          reciboItems.push({
-            qty: 1,
-            n: 'SALDO A FAVOR / PAGO A CUENTA PENDIENTE DE IMPUTAR',
-            ivaPct: 0,
-            unitNeto: pendAmt,
-            lineNeto: pendAmt,
-            unitPrice: pendAmt,
-            subtotal: pendAmt
-          });
-        }
-      } else if (Array.isArray(enrichedMov.items) && enrichedMov.items.length > 0) {
-        reciboItems.push(...enrichedMov.items);
-      } else {
-        reciboItems.push({
-          qty: 1,
-          n: `COBRO EN CUENTA CORRIENTE SEGÚN ${compRaw !== '-' ? compRaw : 'RECIBO'}${enrichedMov.obs ? ' · ' + enrichedMov.obs : ''}`,
-          ivaPct: 0,
-          unitNeto: totalImp,
-          lineNeto: totalImp,
-          unitPrice: totalImp,
-          subtotal: totalImp
-        });
-      }
+      const reciboItems = buildReciboCancelledItemsFromCtaCte(enrichedMov, null, totalImp, compRaw);
 
       const obsRecibo = [enrichedMov.obs, enrichedMov.imputacionTexto]
         .filter(Boolean)
