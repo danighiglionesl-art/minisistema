@@ -2,6 +2,7 @@ import { ensureBaseMiniSistemaTenant } from "@/lib/erp/tenant-service";
 import { getTenantDoc, putTenantDoc } from "@/lib/erp/supabase-server";
 import {
   DEFAULT_PLAN_SETTINGS,
+  PLAN_LAUNCH_DATE_ISO,
   diffDaysIso,
   formatIsoDate,
   getCompletedIsoDates,
@@ -122,7 +123,11 @@ export function stripFutureChapters(
     const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
     if (!match) continue;
     const dateIso = match[1];
-    if (dateIso <= todayIso && getReadingIndexForIsoDate(dateIso) !== null) {
+    if (
+      dateIso >= PLAN_LAUNCH_DATE_ISO &&
+      dateIso <= todayIso &&
+      getReadingIndexForIsoDate(dateIso) !== null
+    ) {
       out[k] = true;
     }
   }
@@ -135,7 +140,12 @@ export function stripFutureNotes(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [dateIso, arr] of Object.entries(notesList)) {
-    if (dateIso <= todayIso && Array.isArray(arr) && arr.length > 0) {
+    if (
+      dateIso >= PLAN_LAUNCH_DATE_ISO &&
+      dateIso <= todayIso &&
+      Array.isArray(arr) &&
+      arr.length > 0
+    ) {
       out[dateIso] = arr;
     }
   }
@@ -171,12 +181,15 @@ export function normalizeUserRecord(raw: unknown): DevocionalUserRecord | null {
       ? u.updatedAt.trim()
       : createdAt;
 
-  // Base startDate del lector (primer ciclo)
+  // Base startDate del lector (primer ciclo, piso oficial 01/01/2027)
   let baseStartDate = isValidIsoDate(u.startDate)
     ? u.startDate.trim()
-    : isValidIsoDate(createdAt.slice(0, 10))
-      ? createdAt.slice(0, 10)
+    : todayIso < PLAN_LAUNCH_DATE_ISO
+      ? PLAN_LAUNCH_DATE_ISO
       : todayIso;
+  if (baseStartDate < PLAN_LAUNCH_DATE_ISO) {
+    baseStartDate = PLAN_LAUNCH_DATE_ISO;
+  }
 
   // Combinar capítulos y notas del nivel raíz + ciclos heredados
   const mergedChapters: Record<string, boolean> = {};
@@ -318,7 +331,11 @@ export function computeAdminReaderMetrics(
   alertDaysThreshold: number,
   todayIso = getTodayIsoArgentina()
 ): AdminReaderMetrics {
-  const effectiveStart = getEffectiveStartDateIso(user.chaptersDone, todayIso);
+  const effectiveStart = getEffectiveStartDateIso(
+    user.chaptersDone,
+    todayIso,
+    user.startDate
+  );
   const currentCycle = getCurrentCycleNumber(effectiveStart, todayIso);
   const { startIso: activeStart, endIso: activeEnd } = getCycleDateRange(
     effectiveStart,
@@ -328,9 +345,15 @@ export function computeAdminReaderMetrics(
   const activeDoneDates = getCompletedIsoDates(
     user.chaptersDone,
     activeStart,
-    activeEnd
+    activeEnd,
+    effectiveStart
   );
-  const allDoneDates = getCompletedIsoDates(user.chaptersDone);
+  const allDoneDates = getCompletedIsoDates(
+    user.chaptersDone,
+    undefined,
+    undefined,
+    effectiveStart
+  );
 
   const completedDaysCount = activeDoneDates.length;
   const progressPct = Math.round((completedDaysCount / 365) * 100);
@@ -342,13 +365,10 @@ export function computeAdminReaderMetrics(
     totalReflections += Array.isArray(arr) ? arr.length : 0;
   }
 
-  const refDate =
-    user.lastReadingDate ||
-    (user.createdAt && isValidIsoDate(user.createdAt.slice(0, 10))
-      ? user.createdAt.slice(0, 10)
-      : effectiveStart);
-
-  const daysInactive = Math.max(0, diffDaysIso(refDate, todayIso));
+  const daysInactive =
+    todayIso < effectiveStart
+      ? 0
+      : Math.max(0, diffDaysIso(user.lastReadingDate || effectiveStart, todayIso));
   const isAlert = daysInactive >= alertDaysThreshold;
 
   const cyclesSummary: AdminReaderMetrics["cycles"] = [];
@@ -357,7 +377,8 @@ export function computeAdminReaderMetrics(
     const doneInCycle = getCompletedIsoDates(
       user.chaptersDone,
       range.startIso,
-      range.endIso
+      range.endIso,
+      effectiveStart
     );
     cyclesSummary.push({
       cycle: c,

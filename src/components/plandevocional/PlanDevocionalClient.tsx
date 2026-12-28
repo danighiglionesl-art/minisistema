@@ -32,20 +32,20 @@ import {
   DAILY_VERSES,
   MONTHS_ES,
   PARSED_DAYS_PLAN,
+  PLAN_LAUNCH_DATE_ISO,
   READINGS_PLAN,
   WEEKDAYS_ES,
   formatIsoDate,
   formatIsoToDisplayEs,
-  getChaptersForIsoDate,
   getCompletedIsoDates,
   getCurrentCycleNumber,
   getCycleDateRange,
   getEffectiveStartDateIso,
-  getFirstMarkedReadingIso,
   getPersonalPlanDayInfo,
   getReadingIndexForDate,
   getReadingIndexForIsoDate,
-  getReadingLabelForIsoDate,
+  getReadingIndexForUserDate,
+  getReadingLabelForUserDate,
   getTodayIsoArgentina,
   isIsoDateCompleted,
   isoToDateObj,
@@ -75,7 +75,14 @@ function formatDniDisplay(dni: string): string {
 
 export function PlanDevocionalClient() {
   const todayIso = useMemo(() => getTodayIsoArgentina(), []);
-  const todayParts = useMemo(() => parseIsoDateParts(todayIso), [todayIso]);
+  const defaultStartIso = useMemo(
+    () => (todayIso < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : todayIso),
+    [todayIso]
+  );
+  const initialCalParts = useMemo(
+    () => parseIsoDateParts(defaultStartIso),
+    [defaultStartIso]
+  );
 
   const [user, setUser] = useState<DevocionalUserRecord | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -85,16 +92,16 @@ export function PlanDevocionalClient() {
   const [nombreInput, setNombreInput] = useState("");
   const [apellidoInput, setApellidoInput] = useState("");
   const [whatsappInput, setWhatsappInput] = useState("");
-  const [startDateInput, setStartDateInput] = useState(todayIso);
+  const [startDateInput, setStartDateInput] = useState(defaultStartIso);
   const [pendingUserForWa, setPendingUserForWa] =
     useState<DevocionalUserRecord | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("inicio");
-  const [activeDateIso, setActiveDateIso] = useState<string>(todayIso);
-  const [calYear, setCalYear] = useState<number>(todayParts.year);
-  const [calMonth, setCalMonth] = useState<number>(todayParts.month);
+  const [activeDateIso, setActiveDateIso] = useState<string>(defaultStartIso);
+  const [calYear, setCalYear] = useState<number>(initialCalParts.year);
+  const [calMonth, setCalMonth] = useState<number>(initialCalParts.month);
   const [calMode, setCalMode] = useState<CalMode>("grid");
   const [reflectionInput, setReflectionInput] = useState("");
 
@@ -227,12 +234,19 @@ export function PlanDevocionalClient() {
 
   const applyLoggedInUser = useCallback(
     (u: DevocionalUserRecord) => {
+      const effStart = getEffectiveStartDateIso(
+        u.chaptersDone || {},
+        todayIso,
+        u.startDate
+      );
+      const focusIso = todayIso < effStart ? effStart : todayIso;
+      const focusParts = parseIsoDateParts(focusIso);
       setUser(u);
-      setActiveDateIso(todayIso);
-      setCalYear(todayParts.year);
-      setCalMonth(todayParts.month);
+      setActiveDateIso(focusIso);
+      setCalYear(focusParts.year);
+      setCalMonth(focusParts.month);
     },
-    [todayIso, todayParts.month, todayParts.year]
+    [todayIso]
   );
 
   // Auto-load saved DNI on mount
@@ -279,8 +293,8 @@ export function PlanDevocionalClient() {
   const chaptersDone = useMemo(() => user?.chaptersDone ?? {}, [user]);
   const notesList = useMemo(() => user?.notesList ?? {}, [user]);
   const effectiveStartDate = useMemo(
-    () => getEffectiveStartDateIso(chaptersDone, todayIso),
-    [chaptersDone, todayIso]
+    () => getEffectiveStartDateIso(chaptersDone, todayIso, user?.startDate),
+    [chaptersDone, todayIso, user?.startDate]
   );
   const currentCycle = useMemo(
     () => getCurrentCycleNumber(effectiveStartDate, todayIso),
@@ -296,20 +310,35 @@ export function PlanDevocionalClient() {
       getCompletedIsoDates(
         chaptersDone,
         currentCycleRange.startIso,
-        currentCycleRange.endIso
+        currentCycleRange.endIso,
+        effectiveStartDate
       ),
-    [chaptersDone, currentCycleRange.startIso, currentCycleRange.endIso]
+    [chaptersDone, currentCycleRange.startIso, currentCycleRange.endIso, effectiveStartDate]
   );
 
   const allCompletedDatesDesc = useMemo(
-    () => getCompletedIsoDates(chaptersDone).reverse(),
-    [chaptersDone]
+    () =>
+      getCompletedIsoDates(
+        chaptersDone,
+        undefined,
+        undefined,
+        effectiveStartDate
+      ).reverse(),
+    [chaptersDone, effectiveStartDate]
   );
 
   const completedPct = Math.round((completedDatesInCycle.length / 365) * 100);
+  const focusTodayIso = useMemo(
+    () => (todayIso < effectiveStartDate ? effectiveStartDate : todayIso),
+    [todayIso, effectiveStartDate]
+  );
+  const focusTodayParts = useMemo(
+    () => parseIsoDateParts(focusTodayIso),
+    [focusTodayIso]
+  );
   const todayReadingIdx = useMemo(
-    () => getReadingIndexForIsoDate(todayIso),
-    [todayIso]
+    () => getReadingIndexForUserDate(effectiveStartDate, focusTodayIso),
+    [effectiveStartDate, focusTodayIso]
   );
 
   async function handleLookupDni(e: React.FormEvent) {
@@ -348,7 +377,7 @@ export function PlanDevocionalClient() {
         }
       } else {
         setDniInput(clean);
-        setStartDateInput(todayIso);
+        setStartDateInput(defaultStartIso);
         setAuthStep("register");
       }
     } catch {
@@ -392,7 +421,7 @@ export function PlanDevocionalClient() {
           nombre,
           apellido,
           whatsapp,
-          startDate: startDateInput || todayIso,
+          startDate: startDateInput || defaultStartIso,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -475,17 +504,21 @@ export function PlanDevocionalClient() {
   }
 
   function openTodayView() {
-    setActiveDateIso(todayIso);
+    setActiveDateIso(focusTodayIso);
     setActiveTab("hoy");
   }
 
   function openSpecificDate(dateIso: string) {
+    if (dateIso < effectiveStartDate) return;
     setActiveDateIso(dateIso);
     setActiveTab("hoy");
   }
 
   function changeActiveDate(deltaDays: number) {
-    setActiveDateIso((prev) => shiftIsoDate(prev, deltaDays));
+    setActiveDateIso((prev) => {
+      const next = shiftIsoDate(prev, deltaDays);
+      return next < effectiveStartDate ? effectiveStartDate : next;
+    });
   }
 
   function changeCalMonth(deltaMonths: number) {
@@ -495,8 +528,8 @@ export function PlanDevocionalClient() {
   }
 
   function jumpCalToToday() {
-    setCalYear(todayParts.year);
-    setCalMonth(todayParts.month);
+    setCalYear(focusTodayParts.year);
+    setCalMonth(focusTodayParts.month);
   }
 
   function updateUserProgress(
@@ -505,8 +538,11 @@ export function PlanDevocionalClient() {
     didReadNow: boolean
   ) {
     if (!user) return;
-    const firstMarkedIso = getFirstMarkedReadingIso(nextChapters);
-    const nextStartDate = firstMarkedIso || user.startDate;
+    const nextStartDate = getEffectiveStartDateIso(
+      nextChapters,
+      todayIso,
+      user.startDate
+    );
     const nextUser: DevocionalUserRecord = {
       ...user,
       startDate: nextStartDate,
@@ -519,8 +555,8 @@ export function PlanDevocionalClient() {
 
   function toggleChapter(dateIso: string, chapIdx: number) {
     if (!user) return;
-    if (dateIso > todayIso) return;
-    if (getReadingIndexForIsoDate(dateIso) === null) return;
+    if (dateIso < effectiveStartDate || dateIso > todayIso) return;
+    if (getReadingIndexForUserDate(effectiveStartDate, dateIso) === null) return;
     const key = `${dateIso}_${chapIdx}`;
     const nextChaptersDone: Record<string, boolean> = { ...chaptersDone };
     let markedRead = false;
@@ -563,7 +599,10 @@ export function PlanDevocionalClient() {
   function handleShareWhatsApp() {
     const inputTxt = reflectionInput.trim();
     const savedNotes = notesList[activeDateIso] || [];
-    const readingIdx = getReadingIndexForIsoDate(activeDateIso);
+    const readingIdx = getReadingIndexForUserDate(
+      effectiveStartDate,
+      activeDateIso
+    );
     const personalDay = getPersonalPlanDayInfo(effectiveStartDate, activeDateIso);
     const reading =
       readingIdx !== null ? READINGS_PLAN[readingIdx] : "Día de repaso";
@@ -636,14 +675,16 @@ export function PlanDevocionalClient() {
     [activeDateIso]
   );
   const activeReadingIdx = useMemo(
-    () => getReadingIndexForIsoDate(activeDateIso),
-    [activeDateIso]
+    () => getReadingIndexForUserDate(effectiveStartDate, activeDateIso),
+    [effectiveStartDate, activeDateIso]
   );
   const activePersonalDay = useMemo(
     () => getPersonalPlanDayInfo(effectiveStartDate, activeDateIso),
     [effectiveStartDate, activeDateIso]
   );
-  const isActiveDayLeapRest = activeReadingIdx === null;
+  const isActiveDayLeapRest =
+    activeDateIso >= effectiveStartDate &&
+    getReadingIndexForIsoDate(activeDateIso) === null;
   const isActiveDayFuture = activeDateIso > todayIso;
   const activeChapters = useMemo(
     () => (activeReadingIdx !== null ? PARSED_DAYS_PLAN[activeReadingIdx] || [] : []),
@@ -655,7 +696,7 @@ export function PlanDevocionalClient() {
       ? "Año bisiesto"
       : "";
   const activeVerse =
-    DAILY_VERSES[(activeReadingIdx ?? 58) % DAILY_VERSES.length];
+    DAILY_VERSES[(activeReadingIdx ?? 0) % DAILY_VERSES.length];
   const activeDoneCount = activeChapters.reduce(
     (acc, _, idx) => acc + (chaptersDone[`${activeDateIso}_${idx}`] ? 1 : 0),
     0
@@ -677,6 +718,7 @@ export function PlanDevocionalClient() {
       dateObj: Date;
       readingIdx: number | null;
       readingLabel: string;
+      isBeforeStart: boolean;
       isFuture: boolean;
       isToday: boolean;
       isLeapRest: boolean;
@@ -684,23 +726,28 @@ export function PlanDevocionalClient() {
     for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
       const dateObj = new Date(calYear, calMonth, dayNum);
       const dateIso = formatIsoDate(dateObj);
-      const readingIdx = getReadingIndexForDate(dateObj);
+      const isBeforeStart = dateIso < effectiveStartDate;
+      const isLeapRest = !isBeforeStart && getReadingIndexForDate(dateObj) === null;
+      const readingIdx = isBeforeStart
+        ? null
+        : getReadingIndexForUserDate(effectiveStartDate, dateIso);
       days.push({
         dayNum,
         dateIso,
         dateObj,
         readingIdx,
         readingLabel: readingIdx !== null ? READINGS_PLAN[readingIdx] : "",
+        isBeforeStart,
         isFuture: dateIso > todayIso,
-        isToday: dateIso === todayIso,
-        isLeapRest: readingIdx === null,
+        isToday: dateIso === focusTodayIso,
+        isLeapRest,
       });
     }
     return { startWeekday, days };
-  }, [calYear, calMonth, todayIso]);
+  }, [calYear, calMonth, todayIso, effectiveStartDate, focusTodayIso]);
 
   const isViewingTodayMonth =
-    calYear === todayParts.year && calMonth === todayParts.month;
+    calYear === focusTodayParts.year && calMonth === focusTodayParts.month;
 
   const footerBrand = (
     <footer className="pd-powered-footer">
@@ -970,9 +1017,15 @@ export function PlanDevocionalClient() {
                     <input
                       id="pd-start-input"
                       type="date"
+                      min={PLAN_LAUNCH_DATE_ISO}
                       className="pd-input"
                       value={startDateInput}
-                      onChange={(e) => setStartDateInput(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setStartDateInput(
+                          val && val < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : val
+                        );
+                      }}
                       required
                     />
                   </div>
@@ -1059,7 +1112,9 @@ export function PlanDevocionalClient() {
                   >
                     <BookOpen size={18} strokeWidth={2.2} aria-hidden="true" />
                     <span>
-                      Lectura de hoy
+                      {todayIso < effectiveStartDate
+                        ? `Día 1 · ${formatIsoToDisplayEs(effectiveStartDate)}`
+                        : "Lectura de hoy"}
                       {todayReadingIdx !== null
                         ? ` (${READINGS_PLAN[todayReadingIdx]})`
                         : ""}
@@ -1110,7 +1165,10 @@ export function PlanDevocionalClient() {
                   <div className="pd-completed-list">
                     {allCompletedDatesDesc.map((dIso) => {
                       const dObj = isoToDateObj(dIso);
-                      const rLabel = getReadingLabelForIsoDate(dIso);
+                      const rLabel = getReadingLabelForUserDate(
+                        effectiveStartDate,
+                        dIso
+                      );
                       const pDay = getPersonalPlanDayInfo(effectiveStartDate, dIso);
                       return (
                         <button
@@ -1238,10 +1296,24 @@ export function PlanDevocionalClient() {
                         dayNum,
                         dateIso,
                         readingLabel,
+                        isBeforeStart,
                         isFuture,
                         isToday,
                         isLeapRest,
                       }) => {
+                        if (isBeforeStart) {
+                          return (
+                            <div
+                              key={dateIso}
+                              className="pd-day-tile leap-rest"
+                              title={`Tu Plan Devocional comienza el ${formatIsoToDisplayEs(effectiveStartDate)}`}
+                            >
+                              <div className="pd-day-tile-top">
+                                <span>{dayNum}</span>
+                              </div>
+                            </div>
+                          );
+                        }
                         if (isLeapRest) {
                           return (
                             <div
@@ -1255,7 +1327,11 @@ export function PlanDevocionalClient() {
                             </div>
                           );
                         }
-                        const done = isIsoDateCompleted(dateIso, chaptersDone);
+                        const done = isIsoDateCompleted(
+                          dateIso,
+                          chaptersDone,
+                          effectiveStartDate
+                        );
                         const cls = [
                           "pd-day-tile",
                           isToday ? "today" : "",
@@ -1323,9 +1399,13 @@ export function PlanDevocionalClient() {
                       dateIso,
                       dateObj,
                       readingLabel,
+                      isBeforeStart,
                       isFuture,
                       isLeapRest,
                     }) => {
+                      if (isBeforeStart) {
+                        return null;
+                      }
                       if (isLeapRest) {
                         return (
                           <div
@@ -1345,7 +1425,11 @@ export function PlanDevocionalClient() {
                           </div>
                         );
                       }
-                      const done = isIsoDateCompleted(dateIso, chaptersDone);
+                      const done = isIsoDateCompleted(
+                        dateIso,
+                        chaptersDone,
+                        effectiveStartDate
+                      );
                       const personalDay = getPersonalPlanDayInfo(
                         effectiveStartDate,
                         dateIso
@@ -1406,6 +1490,7 @@ export function PlanDevocionalClient() {
                 <button
                   type="button"
                   className="pd-icon-btn"
+                  disabled={activeDateIso <= effectiveStartDate}
                   onClick={() => changeActiveDate(-1)}
                   aria-label="Día anterior"
                 >

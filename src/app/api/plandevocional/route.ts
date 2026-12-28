@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  PLAN_LAUNCH_DATE_ISO,
   getCurrentCycleNumber,
-  getFirstMarkedReadingIso,
+  getEffectiveStartDateIso,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -113,9 +114,13 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const startDate = isValidIsoDate(body.startDate)
+      const defaultStart =
+        todayArIso < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : todayArIso;
+      const requestedStart = isValidIsoDate(body.startDate)
         ? body.startDate.trim()
-        : todayArIso;
+        : defaultStart;
+      const startDate =
+        requestedStart < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : requestedStart;
       const chaptersDone = stripFutureChapters(
         sanitizeChaptersDone(body.chaptersDone, startDate),
         todayArIso
@@ -223,8 +228,11 @@ export async function POST(req: NextRequest) {
         nextDoneCount > prevDoneCount ||
         nextNotesCount > prevNotesCount;
 
-      const firstMarkedIso = getFirstMarkedReadingIso(nextChapters);
-      const effectiveStartDate = firstMarkedIso || existing.startDate;
+      const effectiveStartDate = getEffectiveStartDateIso(
+        nextChapters,
+        todayArIso,
+        existing.startDate
+      );
 
       const updated: DevocionalUserRecord = {
         ...existing,

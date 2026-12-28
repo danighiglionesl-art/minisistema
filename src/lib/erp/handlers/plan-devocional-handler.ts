@@ -3,6 +3,7 @@ import { extractErpSessionFromRequest } from "../erp-session";
 import { canSessionAccessTenantModuleAsync } from "../supabase-server";
 import { type ErpTenantRecord } from "../types";
 import {
+  PLAN_LAUNCH_DATE_ISO,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -139,9 +140,11 @@ export async function handleErpPlanDevocional(
         const whatsapp = normalizeWhatsappDigits(
           body.whatsapp !== undefined ? body.whatsapp : existing.whatsapp
         );
-        const nextStartDate = isValidIsoDate(body.startDate)
+        const rawNextStart = isValidIsoDate(body.startDate)
           ? body.startDate.trim()
           : existing.startDate;
+        const nextStartDate =
+          rawNextStart < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : rawNextStart;
 
         const updatedCycles = existing.cycles.map((c) =>
           c.cycle === existing.currentCycle

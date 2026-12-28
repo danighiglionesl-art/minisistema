@@ -75,6 +75,7 @@ export const READINGS_PLAN: string[] = [
 ];
 
 export const READINGS_2027 = READINGS_PLAN;
+export const PLAN_LAUNCH_DATE_ISO = "2027-01-01";
 
 export const DAILY_VERSES: Array<{ text: string; ref: string }> = [
   { text: "“Toda la Escritura es inspirada por Dios y útil para enseñar.”", ref: "2 Timoteo 3:16" },
@@ -228,9 +229,12 @@ export function getReadingLabelForIsoDate(iso: string): string {
 
 export function isIsoDateCompleted(
   iso: string,
-  chaptersDone: Record<string, boolean>
+  chaptersDone: Record<string, boolean>,
+  startDateIso?: string
 ): boolean {
-  const chaps = getChaptersForIsoDate(iso);
+  const chaps = startDateIso
+    ? getChaptersForUserDate(startDateIso, iso)
+    : getChaptersForIsoDate(iso);
   if (chaps.length === 0) return false;
   for (let c = 0; c < chaps.length; c++) {
     if (!chaptersDone[`${iso}_${c}`]) return false;
@@ -241,7 +245,8 @@ export function isIsoDateCompleted(
 export function getCompletedIsoDates(
   chaptersDone: Record<string, boolean>,
   rangeStartIso?: string,
-  rangeEndIso?: string
+  rangeEndIso?: string,
+  startDateIso?: string
 ): string[] {
   const candidateDates = new Set<string>();
   for (const [k, v] of Object.entries(chaptersDone)) {
@@ -249,13 +254,14 @@ export function getCompletedIsoDates(
     const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
     if (!match) continue;
     const dIso = match[1];
+    if (dIso < PLAN_LAUNCH_DATE_ISO) continue;
     if (rangeStartIso && dIso < rangeStartIso) continue;
     if (rangeEndIso && dIso > rangeEndIso) continue;
     candidateDates.add(dIso);
   }
   const done: string[] = [];
   for (const dIso of candidateDates) {
-    if (isIsoDateCompleted(dIso, chaptersDone)) {
+    if (isIsoDateCompleted(dIso, chaptersDone, startDateIso)) {
       done.push(dIso);
     }
   }
@@ -330,7 +336,7 @@ export function countLeapDaysBetweenInclusive(
 }
 
 /**
- * Devuelve la fecha ISO más temprana en la que el lector marcó al menos un capítulo leído.
+ * Devuelve la fecha ISO más temprana (>= 2027-01-01) en la que el lector marcó al menos un capítulo leído.
  * Esa fecha ancla el "Día 1" real de su Plan Devocional.
  */
 export function getFirstMarkedReadingIso(
@@ -342,6 +348,7 @@ export function getFirstMarkedReadingIso(
     const match = /^(\d{4}-\d{2}-\d{2})_\d{1,2}$/.exec(k);
     if (!match) continue;
     const dIso = match[1];
+    if (dIso < PLAN_LAUNCH_DATE_ISO) continue;
     if (getReadingIndexForIsoDate(dIso) === null) continue;
     if (!earliest || dIso < earliest) {
       earliest = dIso;
@@ -352,16 +359,29 @@ export function getFirstMarkedReadingIso(
 
 /**
  * Fecha efectiva del Día 1 del lector:
- * - Si ya marcó al menos una lectura, es la fecha de su primer día marcado.
- * - Si todavía no marcó ninguna lectura, es hoy (si empieza hoy, hoy es su Día 1).
+ * - Piso oficial del plan: 01/01/2027 (`PLAN_LAUNCH_DATE_ISO`).
+ * - Si ya marcó al menos una lectura (>= 01/01/2027), esa primera fecha ancla su Día 1.
+ * - Si todavía no marcó ninguna lectura:
+ *   - Si eligió una fecha futura >= max(hoy, 01/01/2027), se respeta esa fecha.
+ *   - Si hoy es anterior al 01/01/2027, el Día 1 es el 01/01/2027.
+ *   - Si hoy es >= 01/01/2027, el Día 1 es hoy (hasta que marque su primera lectura).
  */
 export function getEffectiveStartDateIso(
   chaptersDone: Record<string, boolean>,
-  todayIso = getTodayIsoArgentina()
+  todayIso = getTodayIsoArgentina(),
+  preferredStartDateIso?: string | null
 ): string {
   const firstMarked = getFirstMarkedReadingIso(chaptersDone);
   if (firstMarked) return firstMarked;
-  return todayIso;
+  const minFloor = todayIso < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : todayIso;
+  if (
+    preferredStartDateIso &&
+    isValidIsoDate(preferredStartDateIso) &&
+    preferredStartDateIso.trim() >= minFloor
+  ) {
+    return preferredStartDateIso.trim();
+  }
+  return minFloor;
 }
 
 /**
@@ -385,6 +405,41 @@ export function getPersonalPlanDayInfo(
     dayInCycle,
     absoluteDay: readingOffset + 1,
   };
+}
+
+/**
+ * Índice de lectura (0..364) relativo al Día 1 del lector:
+ * - Día 1 (`startDateIso`) = 0 ("Génesis 1, 2 y 3")
+ * - Día 2 (`startDateIso + 1 día`) = 1 ("Génesis 4, 5, 6, 7")
+ * - ...
+ * - Día 365 = 364 ("Apocalipsis 22"), reiniciando en Año 2 Día 1 = 0.
+ * Devuelve `null` si `targetIso` es anterior al Día 1 del lector o 29 de febrero.
+ */
+export function getReadingIndexForUserDate(
+  startDateIso: string,
+  targetIso: string
+): number | null {
+  const info = getPersonalPlanDayInfo(startDateIso, targetIso);
+  if (!info) return null;
+  return Math.max(0, Math.min(364, info.dayInCycle - 1));
+}
+
+export function getChaptersForUserDate(
+  startDateIso: string,
+  targetIso: string
+): string[] {
+  const idx = getReadingIndexForUserDate(startDateIso, targetIso);
+  if (idx === null) return [];
+  return PARSED_DAYS_PLAN[idx] || [];
+}
+
+export function getReadingLabelForUserDate(
+  startDateIso: string,
+  targetIso: string
+): string {
+  const idx = getReadingIndexForUserDate(startDateIso, targetIso);
+  if (idx === null) return "";
+  return READINGS_PLAN[idx] || "";
 }
 
 export function getDateForCycleDay(startDateIso: string, dayIdx: number): Date {
