@@ -7,8 +7,10 @@ import {
 } from "../erp-session";
 import { lookupOfficialArcaByCuitOrDni } from "../arca-padron-client";
 import {
+  arcaWsfeBuildQr,
   arcaWsfeConsultarComprobante,
   arcaWsfeDummy,
+  arcaWsfeFmtFchVto,
   arcaWsfePtosVenta,
   arcaWsfeResolveCbteTipo,
   arcaWsfeSolicitarCaeLote,
@@ -1730,18 +1732,137 @@ export async function handleErpArcaComprobantes(
           continue;
         }
 
+        // Consultar fecha del último comprobante autorizado en ARCA (evita error 10016 si hay pendientes de días previos)
+        let lastAuthDateIso = "";
+        if (ult.cbteNro > 0) {
+          const lastDet = await arcaWsfeConsultarComprobante(ta, grp.pvNum, grp.cbteTipo, ult.cbteNro);
+          if (lastDet.ok && lastDet.cbteFch && /^\d{8}$/.test(lastDet.cbteFch)) {
+            lastAuthDateIso = `${lastDet.cbteFch.slice(0, 4)}-${lastDet.cbteFch.slice(4, 6)}-${lastDet.cbteFch.slice(6, 8)}`;
+          }
+        }
+
+        // Auto-reconciliación anti-duplicados: si un pendiente dio timeout en caja pero ARCA SÍ lo autorizó
+        // con el mismo número e importe, recuperar su CAE real sin volver a emitirlo.
+        const pendingToEmit: AnyObj[] = [];
+        for (const it of grp.list) {
+          const origNro = Number(it.nro || 0);
+          const compImp = Math.round(Math.abs(Number(it.importe ?? it.total ?? 0)) * 100) / 100;
+          let reconciled = false;
+
+          if (origNro > 0 && origNro <= ult.cbteNro && compImp > 0) {
+            const existingArca = await arcaWsfeConsultarComprobante(
+              ta,
+              grp.pvNum,
+              grp.cbteTipo,
+              origNro
+            );
+            if (
+              existingArca.ok &&
+              existingArca.resultado === "A" &&
+              existingArca.cae &&
+              /^\d{14}$/.test(existingArca.cae) &&
+              Math.abs(Number(existingArca.impTotal || 0) - compImp) <= 0.05
+            ) {
+              const fArcaIso =
+                existingArca.cbteFch && /^\d{8}$/.test(existingArca.cbteFch)
+                  ? `${existingArca.cbteFch.slice(0, 4)}-${existingArca.cbteFch.slice(4, 6)}-${existingArca.cbteFch.slice(6, 8)}`
+                  : todayArIso;
+              const vtoAr = arcaWsfeFmtFchVto(existingArca.fchVto || "");
+              const qr = arcaWsfeBuildQr(
+                ta.cuit,
+                grp.pvNum,
+                grp.cbteTipo,
+                origNro,
+                fArcaIso,
+                Number(existingArca.impTotal || compImp),
+                Number(existingArca.docTipo || 99),
+                String(existingArca.docNro || "0"),
+                existingArca.cae
+              );
+              const letra = String(it.letra || grp.letra).trim().toUpperCase();
+              const tipoBase = String(it.tipoBase || grp.tipoBase).trim() || grp.tipoBase;
+              const numeroCompleto = `${grp.pv}-${String(origNro).padStart(8, "0")}`;
+              const uid = `${grp.pv}-${tipoBase}-${letra}-${String(origNro).padStart(8, "0")}`;
+              const origFechaIso =
+                typeof it.fechaIsoOriginal === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.fechaIsoOriginal.trim())
+                  ? it.fechaIsoOriginal.trim()
+                  : typeof it.fechaIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.fechaIso.trim())
+                    ? it.fechaIso.trim()
+                    : fArcaIso;
+
+              const updatedComp: AnyObj = {
+                ...it,
+                uid,
+                pv: grp.pv,
+                nro: origNro,
+                letra,
+                tipoBase,
+                tipo: `${tipoBase.toUpperCase()} ${letra}`,
+                numeroCompleto,
+                fechaIso: origFechaIso,
+                fechaIsoOriginal: origFechaIso,
+                fechaArcaIso: fArcaIso,
+                estadoArca: "informado",
+                arcaReal: true,
+                codArca: String(grp.cbteTipo).padStart(2, "0"),
+                cae: existingArca.cae,
+                caeVto: vtoAr,
+                arcaQrUrl: qr.arcaQrUrl,
+                qrImgSrc: qr.qrImgSrc,
+                totalGravado: Number(existingArca.impNeto ?? it.totalGravado ?? 0),
+                totalIva: Number(existingArca.impIVA ?? it.totalIva ?? 0),
+                importe: Number(existingArca.impTotal ?? compImp),
+                arcaError: "",
+                fechaInformado: nowStr,
+                informadoPor: usuario,
+              };
+
+              let foundIdx = it.uid
+                ? db.comprobantes.findIndex((c: AnyObj) => String(c?.uid || "") === String(it.uid))
+                : -1;
+              if (foundIdx < 0) {
+                foundIdx = findExistingArcaIdx(uid, numeroCompleto, letra, tipoBase);
+              }
+              if (foundIdx >= 0) {
+                db.comprobantes[foundIdx] = { ...db.comprobantes[foundIdx], ...updatedComp };
+              } else {
+                db.comprobantes.unshift(updatedComp);
+              }
+              informados.push(updatedComp);
+              db.auditoria.unshift({
+                fechaHora: nowStr,
+                operacion: "FECompConsultar (Reconciliación)",
+                comprobante: `${tipoBase.toUpperCase()} ${letra} ${numeroCompleto}`,
+                resultado: "AUTORIZADO",
+                detalle: `Comprobante ya autorizado previamente en ARCA · CAE recuperado: ${existingArca.cae} · Vto: ${vtoAr} (sin duplicar emisión)`,
+                usuario,
+              });
+              reconciled = true;
+            }
+          }
+
+          if (!reconciled) {
+            pendingToEmit.push(it);
+          }
+        }
+
         let nextNro = ult.cbteNro + 1;
         const CHUNK_SIZE = 25;
 
-        for (let offset = 0; offset < grp.list.length; offset += CHUNK_SIZE) {
-          const chunk = grp.list.slice(offset, offset + CHUNK_SIZE);
+        for (let offset = 0; offset < pendingToEmit.length; offset += CHUNK_SIZE) {
+          const chunk = pendingToEmit.slice(offset, offset + CHUNK_SIZE);
           const entries = chunk.map((it) => {
             const assignedNro = reassignCorrelativo ? nextNro++ : Math.max(1, Number(it.nro || 0));
-            const rawFecha =
+            let rawFecha =
               overrideFechaIso ||
               (typeof it.fechaIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.fechaIso.trim())
                 ? it.fechaIso.trim()
                 : todayArIso);
+            // Si ARCA ya autorizó comprobantes con fecha posterior en este PV/tipo, ajustar automáticamente
+            // a la fecha vigente (conservando la fecha original de venta en fechaIso del ERP)
+            if (!overrideFechaIso && lastAuthDateIso && rawFecha < lastAuthDateIso) {
+              rawFecha = todayArIso >= lastAuthDateIso ? todayArIso : lastAuthDateIso;
+            }
             return {
               comp: it,
               cbteNro: assignedNro,
