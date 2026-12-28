@@ -5225,14 +5225,27 @@ function applyCatalogFilters(page = 1) {
     return true;
   });
 
-  if (catalogSearchCtx && STATE.filtered.length > 1) {
-    const ranked = STATE.filtered.map((art, idx) => ({
-      art,
-      rank: rankArticleSearchMatch(art, catalogSearchCtx),
-      idx
-    }));
-    ranked.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx));
-    STATE.filtered = ranked.map((r) => r.art);
+  if (STATE.filtered.length > 1) {
+    const compareArtAlpha = (a, b) =>
+      String(a?.n || '').localeCompare(String(b?.n || ''), 'es-AR', {
+        sensitivity: 'base',
+        numeric: true
+      });
+    if (catalogSearchCtx) {
+      const ranked = STATE.filtered.map((art) => ({
+        art,
+        rank: rankArticleSearchMatch(art, catalogSearchCtx)
+      }));
+      ranked.sort((a, b) => {
+        const aExact = a.rank <= 2 ? a.rank : 99;
+        const bExact = b.rank <= 2 ? b.rank : 99;
+        if (aExact !== bExact) return aExact - bExact;
+        return compareArtAlpha(a.art, b.art);
+      });
+      STATE.filtered = ranked.map((r) => r.art);
+    } else {
+      STATE.filtered.sort(compareArtAlpha);
+    }
   }
 
   const totalPages = Math.max(1, Math.ceil(STATE.filtered.length / PAGE_SIZE));
