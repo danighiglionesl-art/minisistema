@@ -3,7 +3,10 @@ import { extractErpSessionFromRequest } from "../erp-session";
 import { canSessionAccessTenantModuleAsync } from "../supabase-server";
 import { type ErpTenantRecord } from "../types";
 import {
+  DAILY_VERSES,
+  PARSED_DAYS_PLAN,
   PLAN_LAUNCH_DATE_ISO,
+  READINGS_PLAN,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -78,6 +81,10 @@ export async function handleErpPlanDevocional(
         {
           ok: true,
           todayIso,
+          planLaunchDate: PLAN_LAUNCH_DATE_ISO,
+          readingsPlan: READINGS_PLAN,
+          parsedDaysPlan: PARSED_DAYS_PLAN,
+          dailyVerses: DAILY_VERSES,
           settings: db.settings,
           summary: {
             totalReaders,
