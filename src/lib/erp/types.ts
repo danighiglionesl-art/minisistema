@@ -334,6 +334,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "estadisticas:ganancia_neta",
   "estadisticas:estado_resultados",
   "estadisticas:art_generico",
+  "estadisticas:ticket_diario",
   "tema",
   "verificador",
   "administracion_personal",
@@ -698,6 +699,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "estadisticas:ganancia_neta",
       "estadisticas:estado_resultados",
       "estadisticas:art_generico",
+      "estadisticas:ticket_diario",
     ],
     submodules: [
       { key: "estadisticas:dashboard", name: "Tablero Ejecutivo", defaultMonthlyArs: 1500 },
@@ -709,6 +711,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "estadisticas:ganancia_neta", name: "Ganancia Neta", defaultMonthlyArs: 1500 },
       { key: "estadisticas:estado_resultados", name: "Estado de Resultados", defaultMonthlyArs: 1500 },
       { key: "estadisticas:art_generico", name: "Control Artículo Genérico", defaultMonthlyArs: 1500 },
+      { key: "estadisticas:ticket_diario", name: "Ticket diario", defaultMonthlyArs: 1500 },
     ],
   },
   {

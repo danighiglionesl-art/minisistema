@@ -14159,6 +14159,18 @@
             </div>
             <h3>Listado Artículo Genérico</h3>
           </article>
+
+          <article class="module-card" role="button" tabindex="0" data-open-section="sec-est-ticket-diario">
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"></path>
+                <line x1="8" y1="8" x2="16" y2="8"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+                <line x1="8" y1="16" x2="13" y2="16"></line>
+              </svg>
+            </div>
+            <h3>Ticket diario</h3>
+          </article>
         </div>
       </section>
 
@@ -15421,6 +15433,92 @@
           </table>
         </div>
         <div id="est-ag-pagination-bar"></div>
+      </section>
+
+      <!-- ================================================================
+           SUBMÓDULO ESTADÍSTICAS 9: TICKET DIARIO (CANTIDAD Y PROMEDIO)
+           ================================================================ -->
+      <section id="sec-est-ticket-diario" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-estadisticas">
+            ← Volver a Estadísticas
+          </button>
+          <span class="module-breadcrumb">
+            Estadísticas · <strong>Ticket diario</strong>
+          </span>
+        </div>
+
+        <div class="section-header-card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h2>Ticket diario</h2>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <span class="toolbar-label" style="margin:0;">Agrupar por:</span>
+            <div class="est-chart-type-pills" role="group" aria-label="Agrupación temporal de Ticket diario">
+              <button type="button" class="btn-secondary btn-sm est-td-group-btn is-active" data-est-td-group="dia" style="min-width:96px; border-radius:10px;">Por Día</button>
+              <button type="button" class="btn-secondary btn-sm est-td-group-btn" data-est-td-group="mes" style="min-width:96px; border-radius:10px;">Por Mes</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Filtros Globales de Estadísticas -->
+        <div id="est-shared-filter-slot-ticket-diario"></div>
+
+        <div class="kpi-strip">
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Total de Tickets Emitidos</span>
+            <strong id="est-td-kpi-total-tickets" class="kpi-value">0</strong>
+            <span id="est-td-kpi-total-tickets-sub" class="kpi-sub">0 días con actividad</span>
+          </div>
+          <div class="kpi-box">
+            <span id="est-td-kpi-prom-tickets-label" class="kpi-label">Promedio Diario de Tickets</span>
+            <strong id="est-td-kpi-prom-tickets" class="kpi-value">0</strong>
+            <span id="est-td-kpi-prom-tickets-sub" class="kpi-sub">Tickets por día con ventas</span>
+          </div>
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Valor Promedio por Ticket</span>
+            <strong id="est-td-kpi-ticket-prom" class="kpi-value">$ 0,00</strong>
+            <span id="est-td-kpi-ticket-prom-sub" class="kpi-sub">Facturación total ÷ tickets</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Facturación Total</span>
+            <strong id="est-td-kpi-fact-total" class="kpi-value">$ 0,00</strong>
+            <span id="est-td-kpi-fact-total-sub" class="kpi-sub">En el período y PVs seleccionados</span>
+          </div>
+        </div>
+
+        <div class="est-stack-1col" style="display:grid; grid-template-columns:1fr; gap:1.15rem; margin-block-end:1.15rem;">
+          <fieldset class="erp-fieldset">
+            <legend id="est-td-cantidad-legend" class="erp-legend">Cantidad de Tickets por Día</legend>
+            <div class="est-canvas-wrap">
+              <canvas id="canvas-est-td-cantidad" width="1150" height="320" style="height:320px;"></canvas>
+            </div>
+          </fieldset>
+
+          <fieldset class="erp-fieldset">
+            <legend id="est-td-promedio-legend" class="erp-legend">Valor Promedio por Ticket (Diario)</legend>
+            <div class="est-canvas-wrap">
+              <canvas id="canvas-est-td-promedio" width="1150" height="320" style="height:320px;"></canvas>
+            </div>
+          </fieldset>
+        </div>
+
+        <fieldset class="erp-fieldset">
+          <legend id="est-td-tabla-legend" class="erp-legend">Detalle por Día</legend>
+          <div tabindex="0" role="region" aria-label="Detalle de tickets y valor promedio por período" class="table-wrapper" style="max-height:420px; overflow-y:auto;">
+            <table class="catalog-table">
+              <thead>
+                <tr>
+                  <th scope="col" id="est-td-col-periodo">Día</th>
+                  <th scope="col" class="num-col">Cantidad de Tickets</th>
+                  <th scope="col" class="num-col">Facturación Total ($)</th>
+                  <th scope="col" class="num-col">Valor Promedio por Ticket ($)</th>
+                </tr>
+              </thead>
+              <tbody id="est-td-periodo-tbody"></tbody>
+            </table>
+          </div>
+        </fieldset>
       </section>
 
       <!-- Barra de Filtros Compartida (Puntos de Venta + Rango de Fechas / Meses Calendario) -->

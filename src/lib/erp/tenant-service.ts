@@ -159,6 +159,7 @@ const CORE_RETAIL_MODULES: string[] = [
   "estadisticas:ganancia_neta",
   "estadisticas:estado_resultados",
   "estadisticas:art_generico",
+  "estadisticas:ticket_diario",
   "mi_contador",
   "mi_contador:ia",
   "mi_contador:arca_ri",
@@ -405,6 +406,9 @@ function cacheTenantRecord(tenant: ErpTenantRecord | null, slugKey?: string, hos
         if (!nextMods.includes("juegos_sorteos:slots")) nextMods.push("juegos_sorteos:slots");
         if (!nextMods.includes("juegos_sorteos:truco")) nextMods.push("juegos_sorteos:truco");
         if (!nextMods.includes("juegos_sorteos:ruleta")) nextMods.push("juegos_sorteos:ruleta");
+      }
+      if (nextMods.includes("estadisticas") || nextMods.includes("estadisticas:facturacion")) {
+        if (!nextMods.includes("estadisticas:ticket_diario")) nextMods.push("estadisticas:ticket_diario");
       }
       for (const crmKey of ["crm", "crm:bandeja", "crm:gestion", "crm:antigravity", "crm:eliminar"]) {
         if (!nextMods.includes(crmKey)) nextMods.push(crmKey);

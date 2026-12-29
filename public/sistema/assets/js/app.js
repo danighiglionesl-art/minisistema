@@ -184,7 +184,7 @@ const ALL_SYSTEM_MODULES = [
   {
     key: 'estadisticas',
     label: 'Estadísticas',
-    sections: ['sec-menu-estadisticas', 'sec-est-dashboard', 'sec-est-facturacion', 'sec-est-ranking', 'sec-est-medios', 'sec-est-margenes', 'sec-est-ganancia-bruta', 'sec-est-ganancia-neta', 'sec-est-estado-resultados', 'sec-est-art-generico'],
+    sections: ['sec-menu-estadisticas', 'sec-est-dashboard', 'sec-est-facturacion', 'sec-est-ranking', 'sec-est-medios', 'sec-est-margenes', 'sec-est-ganancia-bruta', 'sec-est-ganancia-neta', 'sec-est-estado-resultados', 'sec-est-art-generico', 'sec-est-ticket-diario'],
     submodules: [
       { key: 'estadisticas:dashboard', label: 'Dashboard Automático', selector: '#sec-menu-estadisticas [data-open-section="sec-est-dashboard"]', sections: ['sec-est-dashboard'] },
       { key: 'estadisticas:facturacion', label: 'Facturación, Promedio Diario y Proyección', selector: '#sec-menu-estadisticas [data-open-section="sec-est-facturacion"]', sections: ['sec-est-facturacion'] },
@@ -194,7 +194,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'estadisticas:ganancia_bruta', label: 'Ganancia Bruta', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ganancia-bruta"]', sections: ['sec-est-ganancia-bruta'] },
       { key: 'estadisticas:ganancia_neta', label: 'Ganancia Neta', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ganancia-neta"]', sections: ['sec-est-ganancia-neta'] },
       { key: 'estadisticas:estado_resultados', label: 'Estado de Resultados', selector: '#sec-menu-estadisticas [data-open-section="sec-est-estado-resultados"]', sections: ['sec-est-estado-resultados'] },
-      { key: 'estadisticas:art_generico', label: 'Listado Artículo Genérico', selector: '#sec-menu-estadisticas [data-open-section="sec-est-art-generico"]', sections: ['sec-est-art-generico'] }
+      { key: 'estadisticas:art_generico', label: 'Listado Artículo Genérico', selector: '#sec-menu-estadisticas [data-open-section="sec-est-art-generico"]', sections: ['sec-est-art-generico'] },
+      { key: 'estadisticas:ticket_diario', label: 'Ticket diario', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ticket-diario"]', sections: ['sec-est-ticket-diario'] }
     ]
   },
   { key: 'tema', label: 'Fondo Claro / Fondo Oscuro', sections: [], submodules: [] },
@@ -17079,6 +17080,7 @@ const SECTION_TOPBAR_META = {
   'sec-est-ganancia-neta': { title: 'Estadísticas · Ganancia Neta', back: 'sec-menu-estadisticas' },
   'sec-est-estado-resultados': { title: 'Estadísticas · Estado de Resultados', back: 'sec-menu-estadisticas' },
   'sec-est-art-generico': { title: 'Estadísticas · Listado Artículo Genérico', back: 'sec-menu-estadisticas' },
+  'sec-est-ticket-diario': { title: 'Estadísticas · Ticket diario', back: 'sec-menu-estadisticas' },
   'sec-menu-juegos': { title: 'Juegos y Sorteos', back: 'sec-inicio' },
   'sec-juegos-workspace': { title: 'Juegos y Sorteos', back: 'sec-menu-juegos' }
 };
@@ -18162,7 +18164,8 @@ function initApp() {
       targetId === 'sec-est-ganancia-bruta' ||
       targetId === 'sec-est-ganancia-neta' ||
       targetId === 'sec-est-estado-resultados' ||
-      targetId === 'sec-est-art-generico'
+      targetId === 'sec-est-art-generico' ||
+      targetId === 'sec-est-ticket-diario'
     ) {
       mountEstSharedFilterBar(targetId);
       const estLoaders = [loadCatalogDatabase(), loadClientesDatabase(), ensureVentasHistoryLoaded()];
@@ -37020,6 +37023,12 @@ function initApp() {
       action: () => switchSection('sec-est-margenes')
     },
     {
+      title: 'Estadísticas: Ticket diario (Cantidad y Valor Promedio)',
+      category: 'Estadísticas',
+      keywords: 'estadisticas ticket diario cantidad de tickets emitidos valor promedio por ticket grafico lineas dia mes',
+      action: () => switchSection('sec-est-ticket-diario')
+    },
+    {
       title: 'Verificador de Precios (Modo Salón para Clientes)',
       category: 'Módulo Principal',
       keywords: 'verificador de precios consultor lector codigo de barras salon pantalla completa totem precio minorista',
@@ -47882,6 +47891,7 @@ function initApp() {
     chartTypeGananciaBruta: 'bar',
     chartTypeGananciaNeta: 'bar',
     chartTypeGananciaNetaGastos: 'bar',
+    ticketDiarioGroupBy: 'dia',
     populatedSelects: false,
     excludedRankProductKeys: new Set()
   };
@@ -47949,7 +47959,8 @@ function initApp() {
       'sec-est-medios': 'est-shared-filter-slot-medios',
       'sec-est-margenes': 'est-shared-filter-slot-margenes',
       'sec-est-ganancia-bruta': 'est-filter-host-ganancia-bruta',
-      'sec-est-art-generico': 'est-shared-filter-slot-art-generico'
+      'sec-est-art-generico': 'est-shared-filter-slot-art-generico',
+      'sec-est-ticket-diario': 'est-shared-filter-slot-ticket-diario'
     };
     const slotId = slotMap[targetId];
     if (!slotId) {
@@ -48480,18 +48491,19 @@ function initApp() {
 
     const isCurrency = options.isCurrency !== false;
     const isPercentValue = Boolean(options.isPercent);
+    const unitSuffix = typeof options.unitSuffix === 'string' ? options.unitSuffix : 'unid.';
     const fmtVal = (v) =>
       isPercentValue
         ? `${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`
         : isCurrency
           ? formatCompactArs(v)
-          : v.toLocaleString('es-AR');
+          : Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 });
     const fmtExactVal = (v) =>
       isPercentValue
         ? `${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
         : isCurrency
           ? `$ ${formatArs(v)}`
-          : `${Number(v || 0).toLocaleString('es-AR')} unid.`;
+          : `${Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })} ${unitSuffix}`;
 
     if (chartType === 'pie') {
       const centerX = Math.min(cssWidth * 0.25, cssHeight * 0.52);
@@ -48960,17 +48972,22 @@ function initApp() {
 
       const tip = getOrCreateEstChartTooltip();
       const valStr = meta.fmtExactVal(foundItem.val);
-      const pctStr = `${Number(foundItem.pct || 0).toLocaleString('es-AR', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1
-      })}% del total`;
+      const hidePct = Boolean(meta.options && meta.options.hidePctInTooltip);
+      const pctHtml = hidePct
+        ? ''
+        : ` <span style="color:#94a3b8; font-weight:600;">(${escapeHtml(
+            `${Number(foundItem.pct || 0).toLocaleString('es-AR', {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1
+            })}% del total`
+          )})</span>`;
       const extraHtml = foundItem.extra
         ? `<div style="color:#cbd5e1; font-size:11px; margin-top:2px;">${escapeHtml(foundItem.extra)}</div>`
         : '';
 
       tip.innerHTML = `
         <div style="font-weight:800; color:#fbbf24; margin-bottom:2px;">${escapeHtml(foundItem.label)}</div>
-        <div style="font-weight:700; color:#ffffff;">${escapeHtml(valStr)} <span style="color:#94a3b8; font-weight:600;">(${escapeHtml(pctStr)})</span></div>
+        <div style="font-weight:700; color:#ffffff;">${escapeHtml(valStr)}${pctHtml}</div>
         ${extraHtml}
       `;
       tip.hidden = false;
@@ -49149,6 +49166,203 @@ function initApp() {
           `;
         })
         .join('');
+    }
+  }
+
+  // =========================================================================
+  // RENDERIZADO DE SUBMÓDULO 9: TICKET DIARIO (CANTIDAD Y VALOR PROMEDIO)
+  // =========================================================================
+  function formatEstTicketMonthLabels(ym) {
+    const nombres = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const parts = String(ym || '').split('-');
+    const year = parts[0] || '';
+    const mIdx = Math.max(0, Math.min(11, (Number(parts[1]) || 1) - 1));
+    return {
+      shortLabel: `${nombres[mIdx].slice(0, 3)} ${year}`,
+      fullLabel: `${nombres[mIdx]} ${year}`
+    };
+  }
+
+  function renderEstTicketDiarioSubmodule() {
+    const records = getFilteredEstRecords();
+    const groupBy = EST_STATE.ticketDiarioGroupBy === 'mes' ? 'mes' : 'dia';
+
+    document.querySelectorAll('.est-td-group-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-est-td-group') === groupBy);
+    });
+
+    const groupMap = {};
+    const uniqueDays = new Set();
+    let totalTickets = 0;
+    let totalFacturado = 0;
+
+    records.forEach((r) => {
+      const tk = Number(r.tickets) || 1;
+      const imp = round2(r.importe || 0);
+      totalTickets += tk;
+      totalFacturado = round2(totalFacturado + imp);
+      if (r.fechaIso) uniqueDays.add(r.fechaIso);
+
+      let key = r.fechaIso;
+      let shortLabel = formatEstAxisDateShort(r.fechaIso);
+      let fullLabel = r.fechaIso.split('-').reverse().join('/');
+      if (groupBy === 'mes') {
+        key = r.ym;
+        const ml = formatEstTicketMonthLabels(r.ym);
+        shortLabel = ml.shortLabel;
+        fullLabel = ml.fullLabel;
+      }
+      if (!groupMap[key]) {
+        groupMap[key] = {
+          key,
+          shortLabel,
+          fullLabel,
+          tickets: 0,
+          total: 0,
+          days: new Set()
+        };
+      }
+      groupMap[key].tickets += tk;
+      groupMap[key].total = round2(groupMap[key].total + imp);
+      if (r.fechaIso) groupMap[key].days.add(r.fechaIso);
+    });
+
+    const groupedRows = Object.values(groupMap)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((g) => ({
+        ...g,
+        daysCount: Math.max(1, g.days.size),
+        ticketProm: g.tickets > 0 ? Math.max(0, round2(g.total / g.tickets)) : 0
+      }));
+
+    const daysCount = uniqueDays.size;
+    const periodsCount = groupedRows.length;
+    const promTicketsPeriodo =
+      groupBy === 'mes'
+        ? (periodsCount > 0 ? round2(totalTickets / periodsCount) : 0)
+        : (daysCount > 0 ? round2(totalTickets / daysCount) : 0);
+    const ticketPromGlobal = totalTickets > 0 ? Math.max(0, round2(totalFacturado / totalTickets)) : 0;
+
+    const kpiTotalEl = document.getElementById('est-td-kpi-total-tickets');
+    const kpiTotalSubEl = document.getElementById('est-td-kpi-total-tickets-sub');
+    const kpiPromLblEl = document.getElementById('est-td-kpi-prom-tickets-label');
+    const kpiPromEl = document.getElementById('est-td-kpi-prom-tickets');
+    const kpiPromSubEl = document.getElementById('est-td-kpi-prom-tickets-sub');
+    const kpiValPromEl = document.getElementById('est-td-kpi-ticket-prom');
+    const kpiValPromSubEl = document.getElementById('est-td-kpi-ticket-prom-sub');
+    const kpiFactEl = document.getElementById('est-td-kpi-fact-total');
+    const kpiFactSubEl = document.getElementById('est-td-kpi-fact-total-sub');
+
+    if (kpiTotalEl) kpiTotalEl.textContent = totalTickets.toLocaleString('es-AR');
+    if (kpiTotalSubEl) {
+      kpiTotalSubEl.textContent =
+        groupBy === 'mes'
+          ? `En ${periodsCount} mes(es) · ${daysCount} día(s) con actividad`
+          : `En ${daysCount} día(s) con actividad`;
+    }
+    if (kpiPromLblEl) {
+      kpiPromLblEl.textContent =
+        groupBy === 'mes' ? 'Promedio Mensual de Tickets' : 'Promedio Diario de Tickets';
+    }
+    if (kpiPromEl) {
+      kpiPromEl.textContent = promTicketsPeriodo.toLocaleString('es-AR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 1
+      });
+    }
+    if (kpiPromSubEl) {
+      kpiPromSubEl.textContent =
+        groupBy === 'mes'
+          ? `Promedio diario: ${(daysCount > 0 ? round2(totalTickets / daysCount) : 0).toLocaleString('es-AR', { maximumFractionDigits: 1 })} tickets/día`
+          : 'Tickets emitidos por día con ventas';
+    }
+    if (kpiValPromEl) kpiValPromEl.textContent = `$ ${formatArs(ticketPromGlobal)}`;
+    if (kpiValPromSubEl) kpiValPromSubEl.textContent = 'Facturación total ÷ tickets emitidos';
+    if (kpiFactEl) kpiFactEl.textContent = `$ ${formatArs(totalFacturado)}`;
+    if (kpiFactSubEl) kpiFactSubEl.textContent = `${totalTickets.toLocaleString('es-AR')} tickets contabilizados`;
+
+    const cantLegendEl = document.getElementById('est-td-cantidad-legend');
+    const promLegendEl = document.getElementById('est-td-promedio-legend');
+    const tablaLegendEl = document.getElementById('est-td-tabla-legend');
+    const colPeriodoEl = document.getElementById('est-td-col-periodo');
+
+    if (cantLegendEl) {
+      cantLegendEl.textContent =
+        groupBy === 'mes' ? 'Cantidad de Tickets por Mes' : 'Cantidad de Tickets por Día';
+    }
+    if (promLegendEl) {
+      promLegendEl.textContent =
+        groupBy === 'mes'
+          ? 'Valor Promedio por Ticket (Mensual)'
+          : 'Valor Promedio por Ticket (Diario)';
+    }
+    if (tablaLegendEl) {
+      tablaLegendEl.textContent = groupBy === 'mes' ? 'Detalle por Mes' : 'Detalle por Día';
+    }
+    if (colPeriodoEl) {
+      colPeriodoEl.textContent = groupBy === 'mes' ? 'Mes' : 'Día';
+    }
+
+    const chartLabels = groupedRows.map((g) => g.shortLabel);
+    const fullLabels = groupedRows.map((g) => g.fullLabel);
+
+    drawEstControlChart(
+      'canvas-est-td-cantidad',
+      'line',
+      chartLabels,
+      groupedRows.map((g) => g.tickets),
+      {
+        isCurrency: false,
+        unitSuffix: 'tickets',
+        showAverage: true,
+        fullLabels,
+        extraTooltipLines: groupedRows.map((g) =>
+          groupBy === 'mes'
+            ? `Promedio: $ ${formatArs(g.ticketProm)} · ${g.daysCount} día(s) (${round2(g.tickets / g.daysCount).toLocaleString('es-AR', { maximumFractionDigits: 1 })}/día)`
+            : `Valor promedio: $ ${formatArs(g.ticketProm)} · Facturación: $ ${formatArs(g.total)}`
+        )
+      }
+    );
+
+    drawEstControlChart(
+      'canvas-est-td-promedio',
+      'line',
+      chartLabels,
+      groupedRows.map((g) => g.ticketProm),
+      {
+        isCurrency: true,
+        showAverage: true,
+        hidePctInTooltip: true,
+        fullLabels,
+        extraTooltipLines: groupedRows.map(
+          (g) => `${g.tickets.toLocaleString('es-AR')} ticket(s) · Facturación: $ ${formatArs(g.total)}`
+        )
+      }
+    );
+
+    const tbody = document.getElementById('est-td-periodo-tbody');
+    if (tbody) {
+      if (groupedRows.length === 0) {
+        tbody.innerHTML =
+          '<tr><td colspan="4" style="text-align:center; padding:1.25rem; color:var(--silver-muted);">Sin tickets registrados para el período seleccionado.</td></tr>';
+      } else {
+        tbody.innerHTML = [...groupedRows]
+          .reverse()
+          .map(
+            (g) => `
+              <tr>
+                <td><strong>${escapeHtml(g.fullLabel)}</strong></td>
+                <td class="num-col text-right"><strong>${g.tickets.toLocaleString('es-AR')}</strong></td>
+                <td class="num-col text-right">$ ${formatArs(g.total)}</td>
+                <td class="num-col text-right"><strong>$ ${formatArs(g.ticketProm)}</strong></td>
+              </tr>
+            `
+          )
+          .join('');
+      }
     }
   }
 
@@ -51619,7 +51833,8 @@ function initApp() {
         'sec-est-ganancia-bruta',
         'sec-est-ganancia-neta',
         'sec-est-estado-resultados',
-        'sec-est-art-generico'
+        'sec-est-art-generico',
+        'sec-est-ticket-diario'
       ].find((id) => !document.getElementById(id)?.hidden);
     updateEstFilterSummaryBadge();
     if (activeId === 'sec-est-dashboard') renderEstDashboardSubmodule();
@@ -51631,6 +51846,7 @@ function initApp() {
     else if (activeId === 'sec-est-ganancia-neta') renderEstGananciaNetaSubmodule();
     else if (activeId === 'sec-est-estado-resultados') renderEstEstadoResultadosSubmodule();
     else if (activeId === 'sec-est-art-generico') renderEstArtGenericoSubmodule();
+    else if (activeId === 'sec-est-ticket-diario') renderEstTicketDiarioSubmodule();
   }
 
   window.__onVentasDbLoaded = () => {
@@ -51675,6 +51891,9 @@ function initApp() {
       const boxMeses = document.getElementById('est-date-meses-panel');
       if (boxRango) boxRango.hidden = mode !== 'rango';
       if (boxMeses) boxMeses.hidden = mode !== 'meses';
+      if (!document.getElementById('sec-est-ticket-diario')?.hidden) {
+        EST_STATE.ticketDiarioGroupBy = mode === 'meses' ? 'mes' : 'dia';
+      }
       renderActiveEstSection();
     });
   });
@@ -51733,6 +51952,13 @@ function initApp() {
 
   // Controles de Submódulos y Botones de Tipo de Gráfico (Línea, Barras, Torta)
   document.getElementById('est-fact-group-by')?.addEventListener('change', () => renderEstFacturacionSubmodule());
+  document.querySelectorAll('.est-td-group-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const grp = btn.getAttribute('data-est-td-group') === 'mes' ? 'mes' : 'dia';
+      EST_STATE.ticketDiarioGroupBy = grp;
+      renderEstTicketDiarioSubmodule();
+    });
+  });
   document.getElementById('est-rank-q')?.addEventListener('input', () => renderEstRankingSubmodule());
   document.getElementById('est-rank-orden')?.addEventListener('change', () => renderEstRankingSubmodule());
   document.getElementById('est-rank-rubro')?.addEventListener('change', () => renderEstRankingSubmodule());
