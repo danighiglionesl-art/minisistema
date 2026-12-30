@@ -188,4 +188,245 @@
       return origFetch(input, init);
     };
   }
+
+  // Auto-actualizador anti-caché del ERP: sincroniza Service Worker y detecta nuevos deploys automáticamente
+  (function installErpAutoUpdater() {
+    if (typeof window === 'undefined' || window.__MS_ERP_AUTO_UPDATER_INSTALLED__) return;
+    var loadedVersion = String(boot.appVersion || '').trim();
+    if (!loadedVersion) return;
+
+    var bootedAt = Date.now();
+    var lastCheckAt = 0;
+    var checking = false;
+    var pendingServerVersion = '';
+    var dismissedVersion = '';
+    var reloading = false;
+    var AUTO_RELOAD_KEY = storagePrefix + 'erp_auto_reloaded_ver_v1';
+
+    function isErpDocument() {
+      return Boolean(
+        document.getElementById('pwa-update-toast') ||
+        document.getElementById('dashboard-view')
+      );
+    }
+
+    function clearBrowserCachesAndReload() {
+      if (reloading) return;
+      reloading = true;
+      var tasks = [];
+      try {
+        if (window.caches && typeof window.caches.keys === 'function') {
+          tasks.push(
+            window.caches
+              .keys()
+              .then(function (keys) {
+                return Promise.all(
+                  keys.map(function (k) {
+                    return window.caches.delete(k).catch(function () {});
+                  })
+                );
+              })
+              .catch(function () {})
+          );
+        }
+      } catch (_e) {}
+
+      try {
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          tasks.push(
+            navigator.serviceWorker
+              .getRegistrations()
+              .then(function (regs) {
+                regs.forEach(function (reg) {
+                  try {
+                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    if (reg.active) reg.active.postMessage({ type: 'CLEAR_ALL_CACHES' });
+                    reg.update().catch(function () {});
+                  } catch (_e2) {}
+                });
+              })
+              .catch(function () {})
+          );
+        }
+      } catch (_e3) {}
+
+      Promise.all(tasks)
+        .catch(function () {})
+        .finally(function () {
+          try {
+            window.location.reload();
+          } catch (_e4) {
+            window.location.href = window.location.href;
+          }
+        });
+    }
+
+    window.__MS_FORCE_ERP_UPDATE__ = clearBrowserCachesAndReload;
+
+    function canSilentAutoReload(nextVer) {
+      try {
+        if (sessionStorage.getItem(AUTO_RELOAD_KEY) === nextVer) return false;
+      } catch (_e) {}
+      var loginView = document.getElementById('login-view');
+      var dashView = document.getElementById('dashboard-view');
+      if (loginView && !loginView.hidden && (!dashView || dashView.hidden)) {
+        return true;
+      }
+      if (Date.now() - bootedAt <= 12000) {
+        var inicioSec = document.getElementById('sec-inicio');
+        var openDialog = document.querySelector('dialog[open]');
+        if (inicioSec && !inicioSec.hidden && !openDialog) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function showUpdateToast(nextVer) {
+      if (!nextVer || nextVer === dismissedVersion) return;
+      pendingServerVersion = nextVer;
+      if (canSilentAutoReload(nextVer)) {
+        try {
+          sessionStorage.setItem(AUTO_RELOAD_KEY, nextVer);
+        } catch (_e) {}
+        clearBrowserCachesAndReload();
+        return;
+      }
+      var toast = document.getElementById('pwa-update-toast');
+      if (!toast) return;
+      var subEl = toast.querySelector('.pwa-update-toast__sub');
+      if (subEl) {
+        subEl.textContent = 'Actualizá ' + BRAND.erpTitle + ' al instante';
+      }
+      toast.hidden = false;
+    }
+
+    function checkServerVersion(force) {
+      if (!isErpDocument() || checking || reloading) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      var now = Date.now();
+      if (!force && now - lastCheckAt < 25000) return;
+      lastCheckAt = now;
+      checking = true;
+
+      var nativeFetch = typeof origFetch === 'function' ? origFetch : window.fetch.bind(window);
+      nativeFetch('/sistema/api/version?_t=' + now, { cache: 'no-store' })
+        .then(function (res) {
+          if (!res || !res.ok) return null;
+          return res.json().catch(function () { return null; });
+        })
+        .then(function (data) {
+          if (!data || !data.ok || !data.appVersion) return;
+          var srvVer = String(data.appVersion).trim();
+          if (srvVer && srvVer !== loadedVersion) {
+            showUpdateToast(srvVer);
+          }
+        })
+        .catch(function () {})
+        .finally(function () {
+          checking = false;
+        });
+    }
+
+    function syncServiceWorkers() {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker
+        .getRegistrations()
+        .then(function (regs) {
+          if (regs && regs.length > 0) {
+            regs.forEach(function (reg) {
+              try {
+                reg.update().catch(function () {});
+              } catch (_e) {}
+            });
+          } else {
+            navigator.serviceWorker
+              .register('/sistema/sw.js', { scope: '/', updateViaCache: 'none' })
+              .catch(function () {});
+          }
+        })
+        .catch(function () {});
+    }
+
+    function bootUpdater() {
+      if (!isErpDocument()) return;
+      window.__MS_ERP_AUTO_UPDATER_INSTALLED__ = true;
+
+      var applyBtn = document.getElementById('btn-pwa-apply-update');
+      var dismissBtn = document.getElementById('btn-pwa-dismiss-update');
+
+      if (applyBtn && applyBtn.dataset.msUpdaterBound !== '1') {
+        applyBtn.dataset.msUpdaterBound = '1';
+        applyBtn.addEventListener(
+          'click',
+          function (ev) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            applyBtn.disabled = true;
+            var sp = applyBtn.querySelector('span');
+            if (sp) sp.textContent = 'Actualizando...';
+            clearBrowserCachesAndReload();
+          },
+          true
+        );
+      }
+
+      if (dismissBtn && dismissBtn.dataset.msUpdaterBound !== '1') {
+        dismissBtn.dataset.msUpdaterBound = '1';
+        dismissBtn.addEventListener(
+          'click',
+          function (ev) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            dismissedVersion = pendingServerVersion || loadedVersion;
+            var toast = document.getElementById('pwa-update-toast');
+            if (toast) toast.hidden = true;
+          },
+          true
+        );
+      }
+
+      syncServiceWorkers();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', function (ev) {
+          var msg = ev && ev.data;
+          if (msg && msg.type === 'ERP_SW_ACTIVATED' && msg.version && msg.version !== loadedVersion) {
+            showUpdateToast(String(msg.version));
+          }
+        });
+      }
+
+      setTimeout(function () {
+        checkServerVersion(true);
+      }, 6000);
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+          syncServiceWorkers();
+          checkServerVersion(false);
+        }
+      });
+
+      window.addEventListener('focus', function () {
+        checkServerVersion(false);
+      });
+
+      window.addEventListener('online', function () {
+        syncServiceWorkers();
+        checkServerVersion(true);
+      });
+
+      setInterval(function () {
+        if (!document.hidden) {
+          checkServerVersion(false);
+        }
+      }, 120000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootUpdater);
+    } else {
+      bootUpdater();
+    }
+  })();
 })();

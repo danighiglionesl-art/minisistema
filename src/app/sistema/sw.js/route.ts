@@ -1,33 +1,66 @@
-const CACHE_NAME = 'minisistema-erp-v326.146';
-const SHELL_CACHE_NAME = 'minisistema-shell-v326.146';
+import { NextResponse } from "next/server";
+import { getErpAppVersion, getErpAssetVersion } from "@/lib/erp/erp-version";
+
+export const dynamic = "force-dynamic";
+export const preferredRegion = "gru1";
+
+export async function GET() {
+  const assetVer = getErpAssetVersion();
+  const appVer = getErpAppVersion();
+
+  const body = `/* MiniSistema ERP Service Worker — ${appVer} */
+const ASSET_VERSION = ${JSON.stringify(assetVer)};
+const APP_VERSION = ${JSON.stringify(appVer)};
+const CACHE_NAME = 'minisistema-erp-' + ASSET_VERSION;
+const SHELL_CACHE_NAME = 'minisistema-shell-' + ASSET_VERSION;
 const ACTIVE_CACHES = [CACHE_NAME, SHELL_CACHE_NAME];
-const ASSETS_TO_CACHE = [];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS_TO_CACHE).catch(() => {}))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => !ACTIVE_CACHES.includes(key))
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => !ACTIVE_CACHES.includes(key))
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
+      .then(() =>
+        self.clients
+          .matchAll({ type: 'window', includeUncontrolled: true })
+          .then((clients) => {
+            clients.forEach((client) => {
+              try {
+                client.postMessage({
+                  type: 'ERP_SW_ACTIVATED',
+                  version: APP_VERSION,
+                  assetVersion: ASSET_VERSION,
+                });
+              } catch (_e) {}
+            });
+          })
+      )
   );
-  self.clients.claim();
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+  if (data.type === 'CLEAR_ALL_CACHES') {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    );
   }
 });
 
@@ -60,15 +93,21 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   if (!request.url.startsWith(self.location.origin)) return;
-  if (request.url.includes('/api/')) return;
 
   const url = new URL(request.url);
+  if (
+    url.pathname.includes('/api/') ||
+    url.pathname.endsWith('/sw.js') ||
+    url.pathname.endsWith('/version.json')
+  ) {
+    return;
+  }
+
   const isHtmlNav =
     request.mode === 'navigate' ||
     (request.headers.get('accept') || '').includes('text/html');
 
-  // 1. Navegación HTML del ERP (App Shell por ruta exacta en el mismo origen -> 100% aislado por tenant)
-  // Estrategia: Network-First con timeout de 5s -> fallback al HTML guardado en caché local
+  // 1. Navegación HTML del ERP: siempre red primero (cache: 'no-store'), caché solo como respaldo offline real
   if (isHtmlNav) {
     const shellKey = new Request(url.origin + url.pathname, { method: 'GET' });
     event.respondWith(
@@ -81,7 +120,6 @@ self.addEventListener('fetch', (event) => {
             });
             return networkResponse;
           }
-          // Si el servidor devolvió 5xx, intentar servir el App Shell offline
           if (networkResponse && networkResponse.status >= 500) {
             return caches.open(SHELL_CACHE_NAME).then((cache) =>
               cache.match(shellKey).then((cached) => cached || networkResponse)
@@ -100,7 +138,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Recursos estáticos del ERP (JS, CSS, imágenes, fuentes): Network-First con timeout 45s -> fallback caché
+  // 2. Recursos estáticos JS/CSS versionados: red primero sin mezclar versiones distintas (?v= exacto)
+  const isVersionedAsset = url.searchParams.has('v');
   event.respondWith(
     fetchWithTimeout(request, 45000, { cache: 'no-store' })
       .then((networkResponse) => {
@@ -114,7 +153,7 @@ self.addEventListener('fetch', (event) => {
         if (networkResponse && networkResponse.status >= 500) {
           return caches
             .match(request)
-            .then((hit) => hit || caches.match(request, { ignoreSearch: true }))
+            .then((hit) => hit || (isVersionedAsset ? null : caches.match(request, { ignoreSearch: true })))
             .then((hit) => hit || networkResponse);
         }
         return networkResponse;
@@ -122,7 +161,22 @@ self.addEventListener('fetch', (event) => {
       .catch(() =>
         caches
           .match(request)
-          .then((hit) => hit || caches.match(request, { ignoreSearch: true }))
+          .then((hit) => hit || (isVersionedAsset ? null : caches.match(request, { ignoreSearch: true })))
       )
   );
 });
+`;
+
+  return new NextResponse(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Service-Worker-Allowed": "/",
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      "CDN-Cache-Control": "no-store",
+      "Vercel-CDN-Cache-Control": "no-store",
+      Pragma: "no-cache",
+      Expires: "0",
+    },
+  });
+}
