@@ -10682,13 +10682,11 @@ function renderClientesTable(totalPages) {
     // 3. Ficha
     const tdFicha = document.createElement('td');
     const fichaWrap = document.createElement('div');
-    fichaWrap.style.display = 'flex';
-    fichaWrap.style.gap = '0.4rem';
-    fichaWrap.style.flexWrap = 'wrap';
+    fichaWrap.className = 'cli-ficha-actions';
 
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
-    btnEdit.className = 'btn-edit-row';
+    btnEdit.className = 'btn-secondary btn-sm cli-row-cmd-btn';
     btnEdit.textContent = '✏️ Ver / Editar Ficha';
     btnEdit.title = 'Ver y editar la ficha completa del cliente';
     btnEdit.addEventListener('click', () => openClientModal(c.id));
@@ -10697,7 +10695,7 @@ function renderClientesTable(totalPages) {
     if (String(c.codigo) !== '1') {
       const btnQr = document.createElement('button');
       btnQr.type = 'button';
-      btnQr.className = 'btn-secondary btn-sm';
+      btnQr.className = 'btn-secondary btn-sm cli-row-cmd-btn';
       btnQr.textContent = '📱 QR Club';
       btnQr.title = 'Ver o descargar el código QR de Socio Club Fidel';
       btnQr.addEventListener('click', () => openClubMemberQrModal(c.id));
@@ -10710,10 +10708,7 @@ function renderClientesTable(totalPages) {
     // 4. Cuenta Corriente Unificada
     const tdCtaCte = document.createElement('td');
     const ctaWrap = document.createElement('div');
-    ctaWrap.style.display = 'flex';
-    ctaWrap.style.alignItems = 'center';
-    ctaWrap.style.gap = '0.5rem';
-    ctaWrap.style.flexWrap = 'wrap';
+    ctaWrap.className = 'cli-ctacte-cell';
 
     const saldo = Number(c.saldoActual) || 0;
     let saldoCls = 'saldo-badge--cero';
@@ -10725,15 +10720,18 @@ function renderClientesTable(totalPages) {
     const subLabel = c.esProveedor ? `${c.cantMovs || 0} comp. (Unificada)` : `${c.cantMovs || 0} comp.`;
     saldoStack.innerHTML = `<span class="saldo-badge ${saldoCls}">$ ${formatArs(saldo)}</span><span class="art-sub-meta">${subLabel}</span>`;
 
+    const ctaActions = document.createElement('div');
+    ctaActions.className = 'cli-ctacte-actions';
+
     const btnCta = document.createElement('button');
     btnCta.type = 'button';
-    btnCta.className = 'btn-secondary btn-sm';
+    btnCta.className = 'btn-secondary btn-sm cli-row-cmd-btn';
     btnCta.textContent = c.esProveedor ? '📒 Cta. Unificada' : '📒 Cuenta Corriente';
     btnCta.addEventListener('click', () => openCtaCteModal(c.id));
 
     const btnDetCta = document.createElement('button');
     btnDetCta.type = 'button';
-    btnDetCta.className = 'btn-secondary btn-sm';
+    btnDetCta.className = 'btn-secondary btn-sm cli-row-cmd-btn';
     btnDetCta.title = 'Ver composición del saldo en Detalle de Cuenta Corriente';
     btnDetCta.textContent = '📊 Detalle';
     btnDetCta.addEventListener('click', () => {
@@ -10742,9 +10740,10 @@ function renderClientesTable(totalPages) {
       }
     });
 
+    ctaActions.appendChild(btnCta);
+    ctaActions.appendChild(btnDetCta);
     ctaWrap.appendChild(saldoStack);
-    ctaWrap.appendChild(btnCta);
-    ctaWrap.appendChild(btnDetCta);
+    ctaWrap.appendChild(ctaActions);
     tdCtaCte.appendChild(ctaWrap);
     tr.appendChild(tdCtaCte);
 
@@ -10878,7 +10877,7 @@ function renderProveedoresTable(totalPages) {
     const tdFicha = document.createElement('td');
     const btnEdit = document.createElement('button');
     btnEdit.type = 'button';
-    btnEdit.className = 'btn-edit-row';
+    btnEdit.className = 'btn-secondary btn-sm cli-row-cmd-btn';
     btnEdit.textContent = '✏️ Ficha';
     btnEdit.addEventListener('click', () => openProveedorModal(p.id));
     tdFicha.appendChild(btnEdit);
@@ -10887,10 +10886,7 @@ function renderProveedoresTable(totalPages) {
     // 5. Cuenta Corriente Unificada
     const tdCtaCte = document.createElement('td');
     const ctaWrap = document.createElement('div');
-    ctaWrap.style.display = 'flex';
-    ctaWrap.style.alignItems = 'center';
-    ctaWrap.style.gap = '0.65rem';
-    ctaWrap.style.flexWrap = 'wrap';
+    ctaWrap.className = 'cli-ctacte-cell';
 
     const saldo = Number(p.saldoActual) || 0;
     let saldoCls = 'saldo-badge--cero';
@@ -10909,7 +10905,7 @@ function renderProveedoresTable(totalPages) {
 
     const btnCta = document.createElement('button');
     btnCta.type = 'button';
-    btnCta.className = 'btn-secondary btn-sm';
+    btnCta.className = 'btn-secondary btn-sm cli-row-cmd-btn';
     btnCta.textContent = '📒 Cta. Corriente';
     btnCta.addEventListener('click', () => openCtaCteModal(p.id));
 
