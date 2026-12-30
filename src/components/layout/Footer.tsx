@@ -72,6 +72,15 @@ export function Footer({ onOpenConfigurator }: FooterProps) {
                 </li>
               ))}
               <li>
+                <Link
+                  href="/registro"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-menta)] transition-colors hover:text-[var(--color-blanco)]"
+                >
+                  <span>Registro de clientes</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </li>
+              <li>
                 <button
                   type="button"
                   onClick={onOpenConfigurator}

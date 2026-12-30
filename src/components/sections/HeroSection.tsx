@@ -12,20 +12,8 @@ export function HeroSection({ onOpenConfigurator }: HeroSectionProps) {
   return (
     <section
       id="inicio"
-      className="relative overflow-hidden bg-[var(--color-petroleo)] pt-8 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28"
+      className="relative overflow-hidden pt-8 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28"
     >
-      {/* Patrón geométrico arquitectónico sumamente sutil en blanco */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage:
-            "radial-gradient(var(--color-blanco) 1px, transparent 1px), radial-gradient(var(--color-blanco) 1px, var(--color-petroleo) 1px)",
-          backgroundSize: "40px 40px",
-          backgroundPosition: "0 0, 20px 20px",
-        }}
-      />
-
       {/* Iluminación arquitectónica verde menta sumamente sutil en la esquina superior derecha */}
       <div
         aria-hidden="true"
@@ -137,7 +125,7 @@ export function HeroSection({ onOpenConfigurator }: HeroSectionProps) {
         </div>
 
         {/* Bloque Personas + Tecnología (55% texto / 45% imagen en escritorio) */}
-        <div className="mt-12 lg:mt-16 rounded-3xl border border-[var(--color-menta)]/35 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 lg:p-10">
+        <div className="mt-12 lg:mt-16 ms-card-surface rounded-3xl border border-[var(--color-menta)]/35 bg-[var(--color-petroleo)] p-6 sm:p-8 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             {/* 55% Texto (7 columnas de 12) */}
             <div className="lg:col-span-7">

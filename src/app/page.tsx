@@ -56,7 +56,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-petroleo)] text-[var(--color-blanco)]">
+    <div className="ms-tapiz-bg flex min-h-dvh flex-col text-[var(--color-blanco)]">
       <Header onOpenConfigurator={handleOpenGeneralConfigurator} />
 
       <main className="flex-1">

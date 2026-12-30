@@ -16,11 +16,11 @@ export function CommercialModelSection({
   onOpenConfiguratorWithService,
 }: CommercialModelSectionProps) {
   return (
-    <section className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24">
+    <section className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <span>Modelo comercial transparente</span>
           </span>
 
@@ -49,7 +49,7 @@ export function CommercialModelSection({
             return (
               <article
                 key={service.id}
-                className="flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-blanco)]/[0.05]"
+                className="ms-card-surface flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8 transition-all hover:border-[var(--color-menta)]"
               >
                 <div>
                   <div className="flex items-center justify-center text-center">
@@ -125,7 +125,7 @@ export function CommercialModelSection({
         </div>
 
         {/* Aclaraciones comerciales obligatorias (Sección 12) */}
-        <div className="mt-10 rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-5 sm:p-6">
+        <div className="mt-10 ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-menta)]" />
             <div className="text-xs leading-relaxed text-[var(--color-blanco)]/75 space-y-1.5">

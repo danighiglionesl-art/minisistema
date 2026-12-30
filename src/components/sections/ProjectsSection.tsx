@@ -26,6 +26,7 @@ interface CompletedProjectItem {
   displayUrl: string | null;
   href: string | null;
   image: string;
+  cardBg?: string;
 }
 
 const COMPLETED_PROJECTS_CAROUSEL: CompletedProjectItem[] = [
@@ -42,6 +43,30 @@ const COMPLETED_PROJECTS_CAROUSEL: CompletedProjectItem[] = [
     displayUrl: "www.paseoalberdi.ar",
     href: "https://www.paseoalberdi.ar/",
     image: "/projects/paseo-alberdi.jpg",
+  },
+  {
+    id: "plan-devocional",
+    name: "Plan Devocional",
+    displayUrl: "www.plandevocional.com.ar",
+    href: "https://www.plandevocional.com.ar/",
+    image: "/plandevocional/icon-512.png",
+    cardBg: "bg-[#3F3B2E]",
+  },
+  {
+    id: "alertahater",
+    name: "ALERTAhater",
+    displayUrl: "www.alertahater.com.ar",
+    href: "https://www.alertahater.com.ar/",
+    image: "https://www.alertahater.com.ar/brand/logo-master.png",
+    cardBg: "bg-[#BDBDBD]",
+  },
+  {
+    id: "don-contador",
+    name: "Don Contador",
+    displayUrl: "www.doncontador.com.ar",
+    href: "https://www.doncontador.com.ar/",
+    image: "https://www.doncontador.com.ar/brand/logo-1x1.png",
+    cardBg: "bg-[var(--color-blanco)]",
   },
   {
     id: "feriarte",
@@ -222,12 +247,12 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
   return (
     <section
       id="nuestros-proyectos"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <FolderKanban className="h-3.5 w-3.5" />
             <span>Nuestros proyectos y soluciones</span>
           </span>
@@ -240,7 +265,7 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
             </span>
           </h2>
 
-          <p className="mt-4 text-base sm:text-lg leading-relaxed text-[var(--color-blanco)]/80">
+          <p className="mt-4 text-base sm:text-lg leading-relaxed text-[var(--color-blanco)]/85">
             Cada proyecto es diferente
             <InverseDot fromColor="blanco" /> Cada solución también
             <InverseDot fromColor="blanco" />
@@ -249,7 +274,7 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
 
         {/* Carrusel de Proyectos Terminados */}
         <div
-          className="mt-14 rounded-3xl border border-[var(--color-menta)]/40 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8"
+          className="mt-14 ms-card-surface rounded-3xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-6 sm:p-8"
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
           onTouchStart={() => setIsPaused(true)}
@@ -297,7 +322,11 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
           >
             {COMPLETED_PROJECTS_CAROUSEL.map((item) => {
               const imageBox = (
-                <div className="flex h-[170px] w-[170px] sm:h-[200px] sm:w-[200px] items-center justify-center overflow-hidden rounded-3xl transition-transform duration-300 group-hover:scale-105">
+                <div
+                  className={`flex h-[170px] w-[170px] sm:h-[200px] sm:w-[200px] items-center justify-center overflow-hidden rounded-3xl transition-transform duration-300 group-hover:scale-105 ${
+                    item.cardBg || ""
+                  }`}
+                >
                   <img
                     src={item.image}
                     alt={item.name}
@@ -344,7 +373,7 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
             {publishedProjects.map((project) => (
               <article
                 key={project.id}
-                className="rounded-3xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/[0.04] p-6"
+                className="ms-card-surface rounded-3xl border border-[var(--color-menta)] bg-[var(--color-petroleo)] p-6"
               >
                 <span className="text-xs font-bold text-[var(--color-menta)]">{project.activity}</span>
                 <h3 className="mt-2 text-xl font-extrabold text-[var(--color-blanco)]">{project.name}</h3>
@@ -371,7 +400,7 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
                   className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                     selectedExample === idx
                       ? "bg-[var(--color-menta)] text-[var(--color-petroleo)]"
-                      : "border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/5 text-[var(--color-blanco)]/80 hover:border-[var(--color-menta)]"
+                      : "border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] text-[var(--color-blanco)]/85 hover:border-[var(--color-menta)]"
                   }`}
                 >
                   {item.activity}
@@ -385,7 +414,7 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
             const active = ILLUSTRATIVE_SHOWCASES[selectedExample];
             const Icon = active.icon;
             return (
-              <div className="mt-5 grid grid-cols-1 gap-8 rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
+              <div className="mt-5 ms-card-surface grid grid-cols-1 gap-8 rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-6">
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3 py-1 text-[11px] font-bold text-[var(--color-menta)]">
                     <Monitor className="h-3.5 w-3.5" />

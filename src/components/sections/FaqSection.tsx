@@ -15,12 +15,12 @@ export function FaqSection({ faqs }: FaqSectionProps) {
   return (
     <section
       id="preguntas-frecuentes"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <HelpCircle className="h-3.5 w-3.5" />
             <span>Preguntas frecuentes</span>
           </span>
@@ -46,7 +46,7 @@ export function FaqSection({ faqs }: FaqSectionProps) {
               key={faq.id}
               name="minisistema-faq"
               open={index === 0}
-              className="group rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] transition-colors open:border-[var(--color-menta)] open:bg-[var(--color-blanco)]/[0.06]"
+              className="group ms-card-surface rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] transition-colors open:border-[var(--color-menta)]"
             >
               <summary className="flex cursor-pointer items-center justify-between gap-4 px-6 py-5 text-left text-base sm:text-lg font-extrabold text-[var(--color-blanco)] transition-colors hover:text-[var(--color-menta)]">
                 <span>{renderWithBrandWordmark(faq.question)}</span>

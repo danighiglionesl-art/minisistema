@@ -2177,7 +2177,8 @@ export async function handleErpClientes(
         };
       } else if (
         tag === "save_client" ||
-        tag === "save_proveedor"
+        tag === "save_proveedor" ||
+        tag === "register_budget_client"
       ) {
         partialPatch = {
           ...metaPatch,
@@ -2377,7 +2378,8 @@ export async function handleErpClientes(
     if (
       postAction === "save_client" ||
       postAction === "save_proveedor" ||
-      postAction === "register_online_client"
+      postAction === "register_online_client" ||
+      postAction === "register_budget_client"
     ) {
       const incoming = (payload.client ||
         payload.cliente ||
@@ -2387,13 +2389,16 @@ export async function handleErpClientes(
       let id = Number(incoming.id || 0);
       let idx = db.clientes.findIndex((c: AnyObj) => id > 0 && Number(c.id) === id);
       const isNewOnlineReg = postAction === "register_online_client";
+      const isBudgetClientReg = postAction === "register_budget_client";
 
-      if (idx < 0 && isNewOnlineReg) {
+      if (idx < 0 && (isNewOnlineReg || isBudgetClientReg)) {
         const docKeys = extractDocKeys(incoming.nroDoc || incoming.dni);
         if (docKeys.length > 0) {
           idx = db.clientes.findIndex(
             (c: AnyObj) =>
-              Number(c.codigo) !== 1 && hasDocIntersection(docKeys, extractDocKeys(c.nroDoc))
+              Number(c.codigo) !== 1 &&
+              Number(c.codigo) !== 2 &&
+              hasDocIntersection(docKeys, extractDocKeys(c.nroDoc))
           );
           if (idx >= 0) id = Number(db.clientes[idx].id);
         }
@@ -2452,6 +2457,24 @@ export async function handleErpClientes(
         incoming.fechaNacimiento = normRegFn;
       }
 
+      if (isBudgetClientReg) {
+        const rawBudgetFn = String(incoming.fechaNacimiento ?? "").trim();
+        if (rawBudgetFn) {
+          const parsedFn = parseBirthDateYmd(rawBudgetFn);
+          const todayArReg = todayArgentinaIsoDate();
+          const normFn = parsedFn
+            ? `${String(parsedFn.y).padStart(4, "0")}-${String(parsedFn.m).padStart(2, "0")}-${String(parsedFn.d).padStart(2, "0")}`
+            : "";
+          if (!parsedFn || normFn > todayArReg) {
+            return NextResponse.json(
+              { ok: false, message: "Ingresá una Fecha de Nacimiento válida o dejala vacía." },
+              { status: 400 }
+            );
+          }
+          incoming.fechaNacimiento = normFn;
+        }
+      }
+
       const cleanNum = sanitizeStreetNumber(incoming.numero ?? prev.numero ?? "S/N");
       const cleanNumFiscal = sanitizeStreetNumber(
         incoming.numeroFiscal ?? prev.numeroFiscal ?? cleanNum
@@ -2466,6 +2489,31 @@ export async function handleErpClientes(
             ? dDigits.slice(-4)
             : `CN${String(codigo).padStart(4, "0")}`;
       }
+
+      const rawRespIva = toUpperUtf8(
+        incoming.respIva || incoming.condicionIva || prev.respIva || prev.condicionIva || "CONSUMIDOR FINAL"
+      );
+      const resolvedIdRespIva =
+        incoming.idRespIva !== undefined
+          ? Number(incoming.idRespIva)
+          : rawRespIva.includes("INSCRIPTO")
+            ? 2
+            : rawRespIva.includes("EXENTO")
+              ? 4
+              : rawRespIva.includes("MONOTRIBUTO")
+                ? 5
+                : Number(prev.idRespIva || 1);
+      const rawTipoDoc = toUpperUtf8(incoming.tipoDoc || prev.tipoDoc || "CUIT");
+      const resolvedIdTipoDoc =
+        incoming.idTipoDoc !== undefined
+          ? Number(incoming.idTipoDoc)
+          : rawTipoDoc === "CUIT"
+            ? 1
+            : rawTipoDoc === "CUIL"
+              ? 2
+              : rawTipoDoc === "DNI"
+                ? 6
+                : Number(prev.idTipoDoc || 1);
 
       const merged: AnyObj = {
         ...prev,
@@ -2485,6 +2533,15 @@ export async function handleErpClientes(
         provincia: toUpperUtf8(incoming.provincia || prev.provincia || defaultProv),
         localidad: toUpperUtf8(incoming.localidad || prev.localidad || defaultLoc),
         cp: String(incoming.cp || prev.cp || defaultCp),
+        paisFiscal: toUpperUtf8(incoming.paisFiscal || prev.paisFiscal || incoming.pais || prev.pais || "ARGENTINA"),
+        provinciaFiscal: toUpperUtf8(incoming.provinciaFiscal || prev.provinciaFiscal || incoming.provincia || prev.provincia || defaultProv),
+        localidadFiscal: toUpperUtf8(incoming.localidadFiscal || prev.localidadFiscal || incoming.localidad || prev.localidad || defaultLoc),
+        cpFiscal: String(incoming.cpFiscal || prev.cpFiscal || incoming.cp || prev.cp || defaultCp),
+        respIva: rawRespIva,
+        condicionIva: rawRespIva,
+        idRespIva: resolvedIdRespIva,
+        tipoDoc: rawTipoDoc,
+        idTipoDoc: resolvedIdTipoDoc,
         email: String(incoming.email ?? prev.email ?? "").trim().toLowerCase(),
         ...(incoming.emailSecundario !== undefined || prev.emailSecundario !== undefined
           ? {
@@ -2501,15 +2558,40 @@ export async function handleErpClientes(
             ? Boolean(incoming.esCliente)
             : prev.esCliente ?? !isProv,
         esProveedor: isProv || Boolean(prev.esProveedor),
-        estado: incoming.bajaLogica ? "B" : "A",
+        estado: (
+          isBudgetClientReg
+            ? false
+            : incoming.bajaLogica !== undefined
+              ? Boolean(incoming.bajaLogica)
+              : Boolean(prev.bajaLogica)
+        )
+          ? "B"
+          : "A",
+        bajaLogica: isBudgetClientReg
+          ? 0
+          : incoming.bajaLogica !== undefined
+            ? incoming.bajaLogica
+              ? 1
+              : 0
+            : Number(prev.bajaLogica || 0),
         fechaAlta: prev.fechaAlta || todayFmt,
         ...(isNewOnlineReg && !wasAlreadyAppUser
           ? { fechaAltaAppIso: prev.fechaAltaAppIso || todayIsoReg }
           : {}),
-        ...(claveWeb ? { claveWeb } : {}),
+        ...(claveWeb && !isBudgetClientReg ? { claveWeb } : prev.claveWeb ? { claveWeb: prev.claveWeb } : {}),
         accesoWebHabilitado: isNewOnlineReg
           ? 1
-          : Number(incoming.accesoWebHabilitado ?? prev.accesoWebHabilitado ?? 0),
+          : isBudgetClientReg
+            ? Number(prev.accesoWebHabilitado || 0)
+            : Number(incoming.accesoWebHabilitado ?? prev.accesoWebHabilitado ?? 0),
+        ...(isBudgetClientReg
+          ? {
+              origenRegistro: prev.origenRegistro || "WEB_PRESUPUESTO_FACTURACION",
+              observacion:
+                prev.observacion ||
+                "ALTA WEB DE CLIENTE (PRESUPUESTO / FACTURACIÓN)",
+            }
+          : {}),
       };
 
       if (isNewOnlineReg) {

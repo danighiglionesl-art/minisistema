@@ -54,13 +54,13 @@ export function AccompanimentSection() {
   return (
     <section
       id="acompanamiento"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
           {/* Columna Narrativa y 4 Pilares */}
           <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
               <span>Acompañamiento permanente</span>
             </span>
 
@@ -136,7 +136,7 @@ export function AccompanimentSection() {
               {ACCOMPANIMENT_PILLARS.map((pillar, idx) => (
                 <div
                   key={pillar.id}
-                  className="rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-5 transition-colors hover:border-[var(--color-menta)]"
+                  className="ms-card-surface rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-5 transition-colors hover:border-[var(--color-menta)]"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold tracking-widest text-[var(--color-menta)]">
@@ -157,7 +157,7 @@ export function AccompanimentSection() {
 
           {/* Representación visual interactiva: Plataforma sumando módulos */}
           <div className="lg:col-span-6">
-            <div className="rounded-3xl border-2 border-[var(--color-menta)] bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 shadow-2xl">
+            <div className="ms-card-surface rounded-3xl border-2 border-[var(--color-menta)] bg-[var(--color-petroleo)] p-6 sm:p-8 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-blanco)]/10 pb-4">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">

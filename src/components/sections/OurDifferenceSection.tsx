@@ -10,11 +10,11 @@ export function OurDifferenceSection() {
   const [selectedRow, setSelectedRow] = useState<number>(0);
 
   return (
-    <section className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24">
+    <section className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado de sección */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>Nuestra diferencia</span>
           </span>
@@ -47,7 +47,7 @@ export function OurDifferenceSection() {
         {/* Comparación visual interactiva */}
         <div className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* Columna Izquierda: Sistemas Genéricos */}
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8">
+          <div className="lg:col-span-5 ms-card-surface flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8">
             <div>
               <div className="flex items-center justify-between border-b border-[var(--color-blanco)]/10 pb-4">
                 <div>
@@ -113,7 +113,7 @@ export function OurDifferenceSection() {
           </div>
 
           {/* Columna Derecha: MiniSistema (Destacada) */}
-          <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl border-2 border-[var(--color-menta)] bg-[var(--color-blanco)]/[0.05] p-6 sm:p-8 shadow-2xl shadow-[var(--color-petroleo)]">
+          <div className="lg:col-span-7 ms-card-surface flex flex-col justify-between rounded-3xl border-2 border-[var(--color-menta)] bg-[var(--color-petroleo)] p-6 sm:p-8 shadow-2xl shadow-[var(--color-petroleo)]">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-blanco)]/15 pb-4">
                 <div>

@@ -12,8 +12,8 @@ export const metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-dvh bg-[var(--color-petroleo)] text-[var(--color-blanco)]">
-      <header className="border-b border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-5">
+    <div className="ms-tapiz-bg min-h-dvh text-[var(--color-blanco)]">
+      <header className="border-b border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)]/95 py-5 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link
             href="/"
@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
-        <div className="rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-10">
+        <div className="ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-10">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <ShieldCheck className="h-4 w-4" />
             <span>Protección de Datos Personales</span>

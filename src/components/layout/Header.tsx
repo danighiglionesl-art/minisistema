@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Menu, X, ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { Menu, X, ArrowUpRight, UserPlus } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/site-data";
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
 
@@ -68,11 +69,19 @@ export function Header({ onOpenConfigurator }: HeaderProps) {
         </nav>
 
         {/* Acción Principal Desktop */}
-        <div className="hidden md:flex shrink-0 items-center">
+        <div className="hidden md:flex shrink-0 items-center gap-2">
+          <Link
+            href="/registro"
+            className="inline-flex h-10 xl:h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-2.5 xl:px-3.5 text-xs font-bold tracking-wide text-[var(--color-menta)] transition-all hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
+          >
+            <UserPlus className="h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" />
+            <span>REGISTRO CLIENTES</span>
+          </Link>
+
           <button
             type="button"
             onClick={onOpenConfigurator}
-            className="inline-flex cursor-pointer items-center gap-1.5 xl:gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-3.5 xl:px-4 py-2 xl:py-2.5 text-xs xl:text-sm font-bold tracking-wide text-[var(--color-blanco)] shadow-md shadow-[var(--color-petroleo)]/50 transition-all hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
+            className="inline-flex h-10 xl:h-11 cursor-pointer items-center gap-1.5 xl:gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-3.5 xl:px-4 text-xs xl:text-sm font-bold tracking-wide text-[var(--color-blanco)] shadow-md shadow-[var(--color-petroleo)]/50 transition-all hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
           >
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span>QUIERO MI</span>
@@ -127,13 +136,22 @@ export function Header({ onOpenConfigurator }: HeaderProps) {
           </nav>
 
           <div className="mt-4 flex flex-col gap-2.5 border-t border-[var(--color-blanco)]/10 pt-4">
+            <Link
+              href="/registro"
+              onClick={handleNavClick}
+              className="flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-4 text-sm font-extrabold text-[var(--color-menta)] transition-colors hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)]"
+            >
+              <UserPlus className="h-4 w-4 shrink-0" />
+              <span>REGISTRO DE CLIENTES</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenConfigurator();
               }}
-              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-4 py-3.5 text-sm font-extrabold text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)]"
+              className="flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-4 text-sm font-extrabold text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)]"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span>QUIERO MI</span>

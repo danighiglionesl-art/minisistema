@@ -40,12 +40,12 @@ export function SolutionsSection({ onSelectCategory }: SolutionsSectionProps) {
   return (
     <section
       id="soluciones"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <span>Qué desarrollamos</span>
           </span>
 
@@ -72,7 +72,7 @@ export function SolutionsSection({ onSelectCategory }: SolutionsSectionProps) {
             return (
               <article
                 key={category.id}
-                className="group flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 transition-all duration-200 hover:border-[var(--color-menta)] hover:bg-[var(--color-blanco)]/[0.06] hover:shadow-xl active:border-[var(--color-menta)] active:bg-[var(--color-blanco)]/[0.06] focus-within:border-[var(--color-menta)] focus-within:bg-[var(--color-blanco)]/[0.06]"
+                className="group ms-card-surface flex flex-col justify-between rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 transition-all duration-200 hover:border-[var(--color-menta)] hover:shadow-xl active:border-[var(--color-menta)] focus-within:border-[var(--color-menta)]"
               >
                 <div>
                   {/* Ilustración tecnológica uniforme de la categoría */}
@@ -117,7 +117,7 @@ export function SolutionsSection({ onSelectCategory }: SolutionsSectionProps) {
         {/* Bloques Personas + Tecnología en Soluciones (Composiciones 55/45 alternando lados en escritorio) */}
         <div className="mt-16 space-y-8">
           {/* Escena 1: Comercio y atención en local (Referencia 02 — Imagen a la izquierda 45% / Texto a la derecha 55%) */}
-          <div className="rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 lg:p-10 transition-colors hover:border-[var(--color-menta)]/60">
+          <div className="ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8 lg:p-10 transition-colors hover:border-[var(--color-menta)]/60">
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
               <div className="lg:col-span-5">
                 <div className="group relative overflow-hidden rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] shadow-xl">
@@ -175,7 +175,7 @@ export function SolutionsSection({ onSelectCategory }: SolutionsSectionProps) {
           </div>
 
           {/* Escena 2: Operación, depósito y logística (Referencia 05 — Texto a la izquierda 55% / Imagen a la derecha 45%) */}
-          <div className="rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8 lg:p-10 transition-colors hover:border-[var(--color-menta)]/60">
+          <div className="ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8 lg:p-10 transition-colors hover:border-[var(--color-menta)]/60">
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
               <div className="order-2 lg:order-1 lg:col-span-7">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)]/60 bg-[var(--color-petroleo)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">

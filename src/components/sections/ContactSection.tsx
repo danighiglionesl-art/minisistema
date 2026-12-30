@@ -7,7 +7,7 @@ import { trackConsultaConversion } from "@/lib/analytics";
 import { WhatsAppIcon, InstagramIcon, FacebookIcon } from "@/components/icons/SocialIcons";
 import { BrandWordmark, InverseDot } from "@/components/brand/BrandWordmark";
 import { HumanVerificationCheck } from "@/components/ui/HumanVerificationCheck";
-import { Send, CheckCircle2, ArrowUpRight, AlertCircle, Sliders } from "lucide-react";
+import { Send, CheckCircle2, ArrowUpRight, AlertCircle, Sliders, UserPlus } from "lucide-react";
 
 interface ContactSectionProps {
   onOpenConfigurator: () => void;
@@ -107,7 +107,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
             city: "Argentina",
             province: "Argentina",
             whatsapp,
-            email,
+            email: email.trim().toLowerCase(),
             privacyConsent: consent,
           },
         }),
@@ -139,13 +139,13 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
   return (
     <section
       id="contacto"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           {/* Columna Izquierda: Canales Oficiales */}
           <div className="lg:col-span-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
               <span>Contacto y redes sociales</span>
             </span>
 
@@ -163,7 +163,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
             </p>
 
             {/* Recurso visual humano + tecnológico de cierre: Referencia 06 + Confianza, Cercanía e invitación a WhatsApp */}
-            <div className="mt-6 overflow-hidden rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-blanco)]/[0.03] p-4 shadow-xl">
+            <div className="mt-6 ms-card-surface overflow-hidden rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-4 shadow-xl">
               <div className="group relative mb-4 overflow-hidden rounded-xl border border-[var(--color-menta)]/35 bg-[var(--color-petroleo)]">
                 <div className="aspect-[16/10] w-full overflow-hidden">
                   <img
@@ -235,7 +235,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="WhatsApp"
-                  className="group flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
                 >
                   <WhatsAppIcon size={26} />
                 </a>
@@ -245,7 +245,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
-                  className="group flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
                 >
                   <InstagramIcon size={26} />
                 </a>
@@ -255,14 +255,34 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="group flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
                 >
                   <FacebookIcon size={26} />
                 </a>
               </div>
 
+              {/* Registro de Clientes para Presupuesto o Facturación */}
+              <div className="ms-card-surface rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-5">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+                  <UserPlus className="h-4 w-4" />
+                  <span>Registro de clientes</span>
+                </div>
+                <p className="mt-1.5 text-xs sm:text-sm text-[var(--color-blanco)]/80">
+                  Dejanos tus datos generales y fiscales para emitir un presupuesto o comenzar a
+                  facturar
+                  <InverseDot fromColor="blanco" />
+                </p>
+                <Link
+                  href="/registro"
+                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--color-menta)] bg-[var(--color-menta)]/15 px-4 text-xs font-extrabold text-[var(--color-menta)] transition-colors hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)]"
+                >
+                  <span>REGISTRAR MIS DATOS</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+
               {/* Acceso al Configurador Comercial */}
-              <div className="rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-5">
+              <div className="ms-card-surface rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-5">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
                   <Sliders className="h-4 w-4" />
                   <span>¿Preferís describir tu proyecto paso a paso?</span>
@@ -275,7 +295,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                 <button
                   type="button"
                   onClick={onOpenConfigurator}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--color-menta)] px-4 py-2.5 text-xs font-extrabold text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)]"
+                  className="mt-4 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[var(--color-menta)] px-4 text-xs font-extrabold text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)]"
                 >
                   <span>ABRIR CONFIGURADOR DE PROYECTOS</span>
                   <ArrowUpRight className="h-4 w-4" />
@@ -286,7 +306,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
 
           {/* Columna Derecha: Formulario de Contacto Directo */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] p-6 sm:p-8">
+            <div className="ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8">
               <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--color-blanco)]">
                 Envianos tu consulta
               </h3>
@@ -440,11 +460,14 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                         type="email"
                         required
                         autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         aria-describedby="contact-email-hint"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => setEmail(e.target.value.toLowerCase())}
                         placeholder="vos@tunegocio.com.ar"
-                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm lowercase text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
                       />
                       <div className="ms-error-msg mt-1.5 hidden items-center gap-1.5 text-xs font-semibold text-[var(--color-menta)]">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />

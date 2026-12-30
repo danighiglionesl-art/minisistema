@@ -37,12 +37,12 @@ export function HowWeWorkSection({ onOpenConfigurator }: HowWeWorkSectionProps) 
   return (
     <section
       id="como-trabajamos"
-      className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24"
+      className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <span>Cómo trabajamos</span>
           </span>
 
@@ -153,10 +153,10 @@ export function HowWeWorkSection({ onOpenConfigurator }: HowWeWorkSectionProps) 
                   key={step.number}
                   onMouseEnter={() => setActiveStepIndex(index)}
                   onClick={() => setActiveStepIndex(index)}
-                  className={`group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-6 sm:p-7 transition-all duration-200 ${
+                  className={`group ms-card-surface relative flex cursor-pointer flex-col justify-between rounded-3xl border bg-[var(--color-petroleo)] p-6 sm:p-7 transition-all duration-200 ${
                     isSelected
-                      ? "border-[var(--color-menta)] bg-[var(--color-blanco)]/[0.06] shadow-xl"
-                      : "border-[var(--color-blanco)]/15 bg-[var(--color-blanco)]/[0.03] hover:border-[var(--color-menta)] hover:bg-[var(--color-blanco)]/[0.06] active:border-[var(--color-menta)] active:bg-[var(--color-blanco)]/[0.06]"
+                      ? "border-[var(--color-menta)] shadow-xl"
+                      : "border-[var(--color-blanco)]/15 hover:border-[var(--color-menta)] active:border-[var(--color-menta)]"
                   }`}
                 >
                   <div>
@@ -195,7 +195,7 @@ export function HowWeWorkSection({ onOpenConfigurator }: HowWeWorkSectionProps) 
         </div>
 
         {/* Bloque colaborativo 55/45 con Referencia 03 + llamado a iniciar Etapa 1 */}
-        <div className="mt-14 rounded-3xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/[0.04] p-6 sm:p-8 lg:p-10">
+        <div className="mt-14 ms-card-surface rounded-3xl border border-[var(--color-menta)] bg-[var(--color-petroleo)] p-6 sm:p-8 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             {/* 45% Imagen Referencia 03 (5 columnas de 12) */}
             <div className="lg:col-span-5">

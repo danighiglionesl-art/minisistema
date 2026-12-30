@@ -203,7 +203,7 @@ export function ProjectConfiguratorModal({
             city,
             province,
             whatsapp,
-            email,
+            email: email.trim().toLowerCase(),
             privacyConsent,
           },
         }),
@@ -570,10 +570,13 @@ export function ProjectConfiguratorModal({
                 <input
                   type="email"
                   required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(e.target.value.toLowerCase())}
                   placeholder="vos@tunegocio.com.ar"
-                  className="mt-1 w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-blanco)]/[0.04] px-3.5 py-2.5 text-sm text-[var(--color-blanco)] focus:border-[var(--color-menta)] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-blanco)]/[0.04] px-3.5 py-2.5 text-sm lowercase text-[var(--color-blanco)] focus:border-[var(--color-menta)] focus:outline-none"
                 />
               </div>
             </div>

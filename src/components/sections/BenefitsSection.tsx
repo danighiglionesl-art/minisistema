@@ -23,11 +23,11 @@ const BENEFIT_ICONS: Record<string, React.ComponentType<{ className?: string }>>
 
 export function BenefitsSection() {
   return (
-    <section className="relative border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24">
+    <section className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado */}
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
             <span className="inline-flex items-center gap-1.5">
               <span>Beneficios de tener tu propio</span>
               <BrandWordmark className="h-3.5" />
@@ -53,7 +53,7 @@ export function BenefitsSection() {
                 key={benefit.id}
                 className="group relative flex items-start gap-4 border-l-2 border-[var(--color-menta)]/40 pl-5 py-2 transition-all hover:border-[var(--color-menta)]"
               >
-                <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-menta)]/60 bg-[var(--color-menta)]/10 text-[var(--color-menta)] shadow-[0_0_20px_rgba(86,215,161,0.12)] transition-all group-hover:bg-[var(--color-menta)] group-hover:text-[var(--color-petroleo)]">
+                <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-menta)]/60 bg-[var(--color-petroleo)] text-[var(--color-menta)] shadow-[0_0_20px_rgba(86,215,161,0.12)] transition-all group-hover:bg-[var(--color-menta)] group-hover:text-[var(--color-petroleo)]">
                   <Icon className="h-6 w-6" />
                 </div>
 

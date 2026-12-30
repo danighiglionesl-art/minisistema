@@ -10,17 +10,7 @@ interface FinalCtaSectionProps {
 
 export function FinalCtaSection({ onOpenConfigurator }: FinalCtaSectionProps) {
   return (
-    <section className="relative overflow-hidden border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)] py-20 sm:py-24 text-[var(--color-blanco)]">
-      {/* Patrón decorativo sutil en blanco sobre azul petróleo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage: "radial-gradient(var(--color-blanco) 1.5px, transparent 1.5px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
-
+    <section className="relative overflow-hidden border-t border-[var(--color-blanco)]/10 py-20 sm:py-24 text-[var(--color-blanco)]">
       <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
         {/* Ilustración tecnológica moderada y elegante de conexión y acompañamiento */}
         <div className="mx-auto mb-6 max-w-xs">
@@ -63,7 +53,7 @@ export function FinalCtaSection({ onOpenConfigurator }: FinalCtaSectionProps) {
           </svg>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--color-menta)]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--color-menta)]">
           <Sparkles className="h-3.5 w-3.5" />
           <span>Tecnología que se adapta a vos</span>
         </div>

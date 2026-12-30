@@ -26,6 +26,7 @@ const RESERVED_SLUGS = new Set([
   "carrito",
   "instalar",
   "verificador",
+  "registro",
   "cv",
   "asistencia",
   "turnos",
