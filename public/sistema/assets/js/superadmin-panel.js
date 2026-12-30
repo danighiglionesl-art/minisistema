@@ -476,11 +476,17 @@
           containerEl.querySelectorAll('[data-upt-of="crm"]').forEach(function (c) {
             if (!c.disabled) c.checked = true;
           });
+        } else {
+          containerEl.querySelectorAll('[data-upt-child^="crm:"]').forEach(function (c) {
+            if (!c.disabled) c.checked = true;
+          });
         }
         containerEl.querySelectorAll('[data-upt-parent]').forEach(function (p) {
           syncParent(p.getAttribute('data-upt-parent'));
         });
-        var crmBranch = containerEl.querySelector('[data-upt-branch="crm"]');
+        var crmBranch =
+          containerEl.querySelector('[data-upt-branch="crm"]') ||
+          containerEl.querySelector('[data-upt-branch="ayuda"]');
         if (crmBranch && typeof crmBranch.scrollIntoView === 'function') {
           crmBranch.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
@@ -533,6 +539,9 @@
         if (anyOn) set[modKey] = true;
       }
     });
+    if (Object.keys(set).some(function (k) { return k.indexOf('crm:') === 0; })) {
+      set['crm'] = true;
+    }
     return Object.keys(set);
   }
 

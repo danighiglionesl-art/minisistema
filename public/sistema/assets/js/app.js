@@ -377,25 +377,18 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mega_sistemas:clubfidel', label: 'Club Fidel', selector: '#ms-megasistemas-grid [data-mega-sub="clubfidel"]', sections: ['sec-menu-clubfidel', 'sec-clubfidel-detail'] }
     ]
   },
-  {
-    key: 'crm',
-    label: 'CRM · Reporte de Mejoras',
-    sections: ['sec-crm'],
-    submodules: [
-      { key: 'crm:bandeja', label: 'Bandeja Global de Tickets', selector: '', sections: [] },
-      { key: 'crm:gestion', label: 'Gestión de Estados y Respuestas', selector: '', sections: [] },
-      { key: 'crm:eliminar', label: 'Eliminar Tickets', selector: '', sections: [] }
-    ]
-  },
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
     label: 'Mesa de Ayuda',
-    sections: ['sec-menu-ayuda', 'sec-atajos', 'sec-manual-usuario', 'sec-reporte-mejoras'],
+    sections: ['sec-menu-ayuda', 'sec-atajos', 'sec-manual-usuario', 'sec-reporte-mejoras', 'sec-crm'],
     submodules: [
       { key: 'ayuda:atajos', label: 'Atajos', selector: '#sec-menu-ayuda [data-open-section="sec-atajos"]', sections: ['sec-atajos'] },
       { key: 'ayuda:manual_usuario', label: 'Manual del Usuario (Procesos, IA y PDF)', selector: '#sec-menu-ayuda [data-open-section="sec-manual-usuario"]', sections: ['sec-manual-usuario'] },
-      { key: 'ayuda:reporte_mejoras', label: 'Reporte de Mejoras', selector: '#sec-menu-ayuda [data-open-section="sec-reporte-mejoras"]', sections: ['sec-reporte-mejoras'] }
+      { key: 'ayuda:reporte_mejoras', label: 'Reporte de Mejoras', selector: '#sec-menu-ayuda [data-open-section="sec-reporte-mejoras"]', sections: ['sec-reporte-mejoras'] },
+      { key: 'crm:bandeja', label: 'CRM · Bandeja Global de Tickets', selector: '', sections: ['sec-crm'] },
+      { key: 'crm:gestion', label: 'CRM · Gestión de Estados y Respuestas', selector: '', sections: ['sec-crm'] },
+      { key: 'crm:eliminar', label: 'CRM · Eliminar Tickets', selector: '', sections: ['sec-crm'] }
     ]
   }
 ];
@@ -44203,6 +44196,9 @@ function initApp() {
         if (!checkedModules.includes(mod.key)) checkedModules.push(mod.key);
       }
     });
+    if (checkedModules.some((k) => String(k || '').startsWith('crm:')) && !checkedModules.includes('crm')) {
+      checkedModules.push('crm');
+    }
     const finalModules = targetUsername === PRIMARY_ADMIN_USER ? [...DEFAULT_MODULE_KEYS] : checkedModules;
 
     const saveBtn = document.getElementById('btn-admin-save-user');

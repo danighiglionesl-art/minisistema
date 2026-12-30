@@ -1234,6 +1234,17 @@ function normalizePricingConfigWithSubmodules(
         Math.round(Number(existingSubs["facturacion:caja1"] || 10000))
       );
     }
+    if (m.key === "manual_usuario") {
+      const legacyCrmSubs = nextModPrices["crm"]?.submodulePrices || {};
+      for (const crmSubKey of ["crm:bandeja", "crm:gestion", "crm:eliminar"]) {
+        if (existingSubs[crmSubKey] === undefined) {
+          existingSubs[crmSubKey] = Math.max(
+            0,
+            Math.round(Number(legacyCrmSubs[crmSubKey] ?? 0))
+          );
+        }
+      }
+    }
     const subMap: Record<string, number> = {};
     let hasAllSubs = m.submodules.every(
       (s) => existingSubs[s.key] !== undefined && Number.isFinite(Number(existingSubs[s.key]))
@@ -1292,6 +1303,7 @@ function normalizePricingConfigWithSubmodules(
       };
     }
   }
+  delete nextModPrices["crm"];
   return {
     ...raw,
     default_cajas_count: defaultCajasCount,

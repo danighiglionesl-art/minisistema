@@ -989,33 +989,29 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     ],
   },
   {
-    key: "crm",
-    name: "CRM · Reporte de Mejoras",
+    key: "manual_usuario",
+    name: "Mesa de Ayuda",
     description:
-      "Bandeja centralizada de tickets y soporte CRM: visualización de tickets y adjuntos, gestión de estados, respuestas a usuarios y eliminación.",
+      "Atajos rápidos de teclado, Manual del Usuario interactivo con IA y PDF, Reporte de Mejoras y bandeja CRM de tickets y soporte.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
+      "ayuda",
+      "ayuda:atajos",
+      "ayuda:manual_usuario",
+      "ayuda:reporte_mejoras",
+      "manual_usuario",
       "crm",
       "crm:bandeja",
       "crm:gestion",
       "crm:eliminar",
     ],
     submodules: [
-      { key: "crm:bandeja", name: "Bandeja Global de Tickets", defaultMonthlyArs: 0 },
-      { key: "crm:gestion", name: "Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
-      { key: "crm:eliminar", name: "Eliminar Tickets", defaultMonthlyArs: 0 },
-    ],
-  },
-  {
-    key: "manual_usuario",
-    name: "Mesa de Ayuda",
-    description: "Guía interactiva paso a paso por rol, asistente con Inteligencia Artificial, registro de actualizaciones y exportación PDF.",
-    defaultMonthlyArs: 0,
-    erpModuleKeys: ["ayuda", "ayuda:atajos", "ayuda:manual_usuario", "ayuda:reporte_mejoras", "manual_usuario"],
-    submodules: [
       { key: "ayuda:atajos", name: "Atajos Rápidos de Teclado", defaultMonthlyArs: 0 },
       { key: "ayuda:manual_usuario", name: "Manual Interactivo e IA", defaultMonthlyArs: 0 },
-      { key: "ayuda:reporte_mejoras", name: "Reporte de Mejoras y Soporte CRM", defaultMonthlyArs: 0 },
+      { key: "ayuda:reporte_mejoras", name: "Reporte de Mejoras", defaultMonthlyArs: 0 },
+      { key: "crm:bandeja", name: "CRM · Bandeja Global de Tickets", defaultMonthlyArs: 0 },
+      { key: "crm:gestion", name: "CRM · Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
+      { key: "crm:eliminar", name: "CRM · Eliminar Tickets", defaultMonthlyArs: 0 },
     ],
   },
   {
@@ -1319,6 +1315,9 @@ export function expandCommercialToErpModules(
             out.add("laboratorio");
           }
         }
+        if (matchedSubs.some((s) => s.key.startsWith("crm:"))) {
+          out.add("crm");
+        }
         for (const s of matchedSubs) {
           if (s.key === "facturacion:caja") {
             addCajaKeys(effectiveCajasCount);
@@ -1355,6 +1354,9 @@ export function expandCommercialToErpModules(
         if (childMatches.some((s) => s.key.startsWith("laboratorio:"))) {
           out.add("laboratorio");
         }
+      }
+      if (childMatches.some((s) => s.key.startsWith("crm:"))) {
+        out.add("crm");
       }
       for (const s of childMatches) {
         if (s.key === "facturacion:caja") {
