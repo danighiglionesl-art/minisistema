@@ -1841,6 +1841,7 @@
       var card = document.createElement('article');
       card.id = 'ms-gastronomia-home-card';
       card.className = 'module-card';
+      card.setAttribute('data-module-key', 'gastronomia');
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.innerHTML =
@@ -1855,9 +1856,13 @@
         '</div>' +
         '<h3>Gastronomía</h3>';
       bindHomeCardEvents(card);
-      var anchor = document.getElementById('ms-academias-home-card') || document.getElementById('ms-servicios-home-card');
-      if (anchor && anchor.nextSibling) {
-        grid.insertBefore(card, anchor.nextSibling);
+      var tailAnchor =
+        grid.querySelector('[data-module-key="perfil"]') ||
+        grid.querySelector('[data-module-key="ayuda"]') ||
+        document.getElementById('card-inicio-crm') ||
+        grid.querySelector('[data-module-key="crm"]');
+      if (tailAnchor && tailAnchor.parentNode === grid) {
+        grid.insertBefore(card, tailAnchor);
       } else {
         grid.appendChild(card);
       }
@@ -1865,6 +1870,20 @@
       bindHomeCardEvents(existing);
       existing.hidden = !allowed;
       existing.style.display = allowed ? '' : 'none';
+      if (allowed && grid && existing.parentNode === grid) {
+        var existingAnchor =
+          grid.querySelector('[data-module-key="perfil"]') ||
+          grid.querySelector('[data-module-key="ayuda"]') ||
+          document.getElementById('card-inicio-crm') ||
+          grid.querySelector('[data-module-key="crm"]');
+        if (
+          existingAnchor &&
+          existingAnchor.parentNode === grid &&
+          Boolean(existingAnchor.compareDocumentPosition(existing) & Node.DOCUMENT_POSITION_FOLLOWING)
+        ) {
+          grid.insertBefore(existing, existingAnchor);
+        }
+      }
     }
     if (allowed && window.__MS_PENDING_HOME_CARD__ === 'ms-gastronomia-home-card') {
       window.__MS_PENDING_HOME_CARD__ = '';

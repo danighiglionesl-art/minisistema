@@ -1777,7 +1777,16 @@
       if (anchorCard && anchorCard.nextSibling) {
         grid.insertBefore(card, anchorCard.nextSibling);
       } else {
-        grid.appendChild(card);
+        var tailAnchor =
+          grid.querySelector('[data-module-key="perfil"]') ||
+          grid.querySelector('[data-module-key="ayuda"]') ||
+          document.getElementById('card-inicio-crm') ||
+          grid.querySelector('[data-module-key="crm"]');
+        if (tailAnchor && tailAnchor.parentNode === grid) {
+          grid.insertBefore(card, tailAnchor);
+        } else {
+          grid.appendChild(card);
+        }
       }
     } else if (existing) {
       existing.hidden = !allowed;

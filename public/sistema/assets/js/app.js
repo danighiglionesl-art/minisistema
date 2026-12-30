@@ -2034,6 +2034,9 @@ function applyUserAllowedModules(user) {
   if (typeof window.refreshManualUsuarioViewIfOpen === 'function') {
     window.refreshManualUsuarioViewIfOpen();
   }
+  if (typeof window.enforceInicioTailModulesOrder === 'function') {
+    window.enforceInicioTailModulesOrder();
+  }
 }
 
 function isSectionAllowedForCurrentUser(sectionId) {
@@ -17753,6 +17756,9 @@ function initApp() {
     }
     if (targetId === 'sec-inicio' || targetId === 'sec-menu-juegos' || targetId === 'sec-menu-cuentas-bancarias') {
       applyUserAllowedModules(STATE.currentUser);
+      if (typeof window.enforceInicioTailModulesOrder === 'function') {
+        window.enforceInicioTailModulesOrder();
+      }
       if (typeof window.__MS_REFRESH_SESSION_PERMISSIONS__ === 'function') {
         window.__MS_REFRESH_SESSION_PERMISSIONS__(false);
       }
@@ -105564,7 +105570,56 @@ function initApp() {
   })();
 }
 
-document.addEventListener('DOMContentLoaded', initApp);
+function enforceInicioTailModulesOrder() {
+  if (enforceInicioTailModulesOrder._running) return;
+  const grid = document.querySelector('#sec-inicio .modules-grid');
+  if (!grid) return;
+  const perfilCard = grid.querySelector('[data-module-key="perfil"]');
+  const ayudaCard = grid.querySelector('[data-module-key="ayuda"]');
+  const crmCard =
+    document.getElementById('card-inicio-crm') ||
+    grid.querySelector('[data-module-key="crm"]');
+  const tailCards = [perfilCard, ayudaCard, crmCard].filter(
+    (el) => el && el.parentNode === grid
+  );
+  if (tailCards.length === 0) return;
+
+  const children = Array.from(grid.children);
+  const startIdx = children.length - tailCards.length;
+  let inOrder = startIdx >= 0;
+  if (inOrder) {
+    for (let i = 0; i < tailCards.length; i++) {
+      if (children[startIdx + i] !== tailCards[i]) {
+        inOrder = false;
+        break;
+      }
+    }
+  }
+  if (inOrder) return;
+
+  enforceInicioTailModulesOrder._running = true;
+  try {
+    tailCards.forEach((el) => {
+      grid.appendChild(el);
+    });
+  } finally {
+    enforceInicioTailModulesOrder._running = false;
+  }
+}
+
+window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
+
+document.addEventListener('DOMContentLoaded', () => {
+  initApp();
+  enforceInicioTailModulesOrder();
+  const inicioGrid = document.querySelector('#sec-inicio .modules-grid');
+  if (inicioGrid && typeof MutationObserver === 'function') {
+    const tailObs = new MutationObserver(() => {
+      enforceInicioTailModulesOrder();
+    });
+    tailObs.observe(inicioGrid, { childList: true });
+  }
+});
 
 window.__MS_GET_ACTIVE_USER__ = function() { return STATE.currentUser; };
 

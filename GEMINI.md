@@ -30,6 +30,9 @@
   - No agregar contenido extra que altere la altura o proporciones de unas tarjetas respecto de otras.
 - **Sin sobretítulos / badges / pills en las tarjetas de módulos**: No colocar etiquetas superiores ni contadores pill (por ejemplo `0 turnos`, `0 evol.`, `CMS + USERS`, `ACTIVO`, etc.) dentro de las tarjetas de navegación de módulos o submódulos.
 - **Sin descripciones en las tarjetas de módulos**: No incluir párrafos descriptivos (`<p>`) debajo del título `<h3>` en las tarjetas de módulos o submódulos.
+- **Orden obligatorio al final de la Pantalla Principal (`Ayuda` y `CRM` siempre últimos)**:
+  - En `#sec-inicio .modules-grid`, los módulos **Ayuda** (`[data-module-key="ayuda"]`) y **CRM** (`#card-inicio-crm` / `[data-module-key="crm"]`) deben ser **siempre los dos últimos módulos** visibles de la grilla (en ese orden: primero `Ayuda`, último `CRM`, precedidos por `Perfil de Usuario` cuando corresponde).
+  - **Prohibido usar `grid.appendChild(card)` sin ancla al inyectar módulos dinámicos por JS** (ej. `gastronomia-module.js`, `academias-module.js`, `servicios-module.js`, o cualquier módulo futuro): toda tarjeta nueva debe insertarse con `grid.insertBefore(card, anchor)` tomando como ancla `grid.querySelector('[data-module-key="perfil"], [data-module-key="ayuda"], [data-module-key="crm"]')`, y el cierre del render de `#sec-inicio` debe reubicar `Ayuda` y `CRM` al final si algún script los desplazó.
 - **Estructura canónica**: Cada tarjeta de módulo/submódulo lleva únicamente el ícono SVG monocromático dentro de `.module-icon` y su título en `<h3>`:
   ```html
   <article class="module-card" role="button" tabindex="0">
@@ -74,3 +77,8 @@ Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabl
 7. **Cifras e Importes Siempre con Puntos de Miles (`es-AR`)**:
    - Toda cifra monetaria o numérica de 4 o más dígitos (en tablas, KPIs, comprobantes, modales y **campos de entrada de importes**) debe mostrarse y escribirse en vivo con **separador de miles con punto (`.`) y decimales con coma (`,`)** (ej. `1.150.000` o `1.150.000,00`, nunca `1150000`).
    - En formularios de importes, usar `<input type="text" inputmode="decimal" autocomplete="off">` con formateo en vivo con puntos de miles (`formatPeMoneyLiveInput` / `parsePeMoney` / `formatArs`) en lugar de `<input type="number">` sin separadores.
+
+## Entorno Local (Ruta del Repositorio)
+
+- **Ruta real del proyecto en Windows**: `C:\Users\Usuario\Documents\MiniSistema` (sin `\Desktop`).
+- No abrir ni configurar el workspace como `C:\Users\Usuario\Desktop\Documents\MiniSistema`, ya que ese directorio no existe e impide ejecutar comandos de terminal (`node`, `tsc`, `git`).
