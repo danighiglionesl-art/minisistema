@@ -89191,6 +89191,7 @@ function initApp() {
     editingOrderNumero: '',
     hasUnconfirmedChanges: false,
     orderItems: [],
+    dismissedArtIds: new Set(),
     historyItems: [],
     historyPage: 1,
     selectedExtraArt: null,
@@ -89555,6 +89556,7 @@ function initApp() {
     if (provId <= 0) {
       ppState.supplierFiltered = [];
       ppState.currentPage = 1;
+      syncPpRestoreDismissedButton();
       renderPpSupplierTable();
       updatePpKpis();
       return;
@@ -89564,11 +89566,13 @@ function initApp() {
     const inOrderArtIds = new Set(
       (ppState.orderItems || []).map((it) => Number(it.artId)).filter((id) => id > 0)
     );
+    const dismissedIds = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds : new Set();
     const matches = (STATE.articulos || []).filter((art) => {
       if (!isArtAssignedToSupplier(art, provId)) return false;
       const aid = Number(art.id || 0);
       if (aid > 0) {
         if (inOrderArtIds.has(aid)) return false;
+        if (dismissedIds.has(aid)) return false;
         if (seenIds.has(aid)) return false;
         seenIds.add(aid);
       }
@@ -89604,8 +89608,40 @@ function initApp() {
     const pageSize = Number(ppState.pageSize) || 50;
     const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
     ppState.currentPage = Math.min(Math.max(1, page), totalPages);
+    syncPpRestoreDismissedButton();
     renderPpSupplierTable();
     updatePpKpis();
+  }
+
+  function syncPpRestoreDismissedButton() {
+    const btn = document.getElementById('btn-pp-restore-dismissed');
+    if (!btn) return;
+    const count = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds.size : 0;
+    const hasProv = (Number(ppState.selectedProvId) || 0) > 0;
+    btn.hidden = !(hasProv && count > 0);
+    btn.textContent = `↩ Restaurar (${count})`;
+  }
+
+  function dismissPpSupplierArticleForOrder(art) {
+    const aid = Number(art?.id || 0);
+    if (aid <= 0) return;
+    if (!(ppState.dismissedArtIds instanceof Set)) {
+      ppState.dismissedArtIds = new Set();
+    }
+    ppState.dismissedArtIds.add(aid);
+    const prevWinX = window.scrollX || window.pageXOffset || 0;
+    const prevWinY = window.scrollY || window.pageYOffset || 0;
+    const scrollWrap = document.getElementById('pp-supplier-products-tbody')?.closest('.pp-table-scroll');
+    const prevTableScrollTop = scrollWrap ? scrollWrap.scrollTop : 0;
+    applyPpSupplierFilters(ppState.currentPage);
+    const restoreScroll = () => {
+      if (scrollWrap) {
+        scrollWrap.scrollTop = Math.min(prevTableScrollTop, Math.max(0, scrollWrap.scrollHeight - scrollWrap.clientHeight));
+      }
+      window.scrollTo({ left: prevWinX, top: prevWinY, behavior: 'auto' });
+    };
+    restoreScroll();
+    requestAnimationFrame(restoreScroll);
   }
 
   async function saveInlineArticleStockMinimo(art, newSmValue, opts = {}) {
@@ -89744,7 +89780,10 @@ function initApp() {
       const td = document.createElement('td');
       td.colSpan = 7;
       td.className = 'table-loading-cell';
-      td.textContent = 'No hay productos del proveedor que coincidan con el filtro seleccionado.';
+      const dismissedCount = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds.size : 0;
+      td.textContent = dismissedCount > 0
+        ? 'No quedan productos pendientes por revisar en este pedido.'
+        : 'No hay productos del proveedor que coincidan con el filtro seleccionado.';
       tr.appendChild(td);
       tbody.replaceChildren(tr);
       return;
@@ -89913,7 +89952,7 @@ function initApp() {
 
       const btnAdd = document.createElement('button');
       btnAdd.type = 'button';
-      btnAdd.className = inOrder ? 'btn-secondary btn-sm' : 'btn-primary btn-sm';
+      btnAdd.className = (inOrder ? 'btn-secondary btn-sm' : 'btn-primary btn-sm') + ' pp-row-action-btn';
       btnAdd.textContent = inOrder ? '✓ Actualizar' : '+ Agregar';
       btnAdd.addEventListener('click', () => {
         const rawQ = Number(inpQty.value);
@@ -89922,8 +89961,18 @@ function initApp() {
         addOrUpdateArticleInOrder(art, qVal);
       });
 
+      const btnDismiss = document.createElement('button');
+      btnDismiss.type = 'button';
+      btnDismiss.className = 'btn-secondary btn-sm pp-row-action-btn pp-row-dismiss-btn';
+      btnDismiss.textContent = 'Eliminar';
+      btnDismiss.title = 'Quitar solo de este pedido (vuelve a aparecer la próxima vez)';
+      btnDismiss.addEventListener('click', () => {
+        dismissPpSupplierArticleForOrder(art);
+      });
+
       addWrap.appendChild(inpQty);
       addWrap.appendChild(btnAdd);
+      addWrap.appendChild(btnDismiss);
       tdAdd.appendChild(addWrap);
       tr.appendChild(tdAdd);
 
@@ -91084,6 +91133,7 @@ function initApp() {
         ppState.editingOrderNumero = ord.numero || '';
         ppState.hasUnconfirmedChanges = false;
         ppState.selectedProvId = Number(ord.proveedorId) || 0;
+        if (ppState.dismissedArtIds instanceof Set) ppState.dismissedArtIds.clear();
         populatePpProveedoresSelect();
         populatePpRubrosFilter();
         populatePpMarcasFilter();
@@ -91308,6 +91358,12 @@ function initApp() {
     ppState.editingOrderNumero = '';
     ppState.hasUnconfirmedChanges = false;
     ppState.orderItems = [];
+    if (ppState.dismissedArtIds instanceof Set) {
+      ppState.dismissedArtIds.clear();
+    } else {
+      ppState.dismissedArtIds = new Set();
+    }
+    syncPpRestoreDismissedButton();
     const inpObs = document.getElementById('pp-order-obs');
     if (inpObs) inpObs.value = '';
     const selEst = document.getElementById('pp-order-estado');
@@ -91323,6 +91379,7 @@ function initApp() {
       null;
 
     if (targetProvId !== prevProvId) {
+      if (ppState.dismissedArtIds instanceof Set) ppState.dismissedArtIds.clear();
       if (ppState.editingOrderId) {
         // Al cambiar de proveedor mientras se editaba un pedido guardado (ej. PP-0007 de otro proveedor),
         // limpiar automáticamente el editor para no mezclar ítems ni sobrescribir el pedido anterior.
@@ -91602,11 +91659,13 @@ function initApp() {
           return;
         }
         const seenLowIds = new Set();
+        const dismissedIds = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds : new Set();
         const lowArts = (STATE.articulos || [])
           .filter((art) => {
             if (!isArtAssignedToSupplier(art, provId) || !isArticleBelowStockMinimo(art)) return false;
             const aid = Number(art.id || 0);
             if (aid > 0) {
+              if (dismissedIds.has(aid)) return false;
               if (seenLowIds.has(aid)) return false;
               seenLowIds.add(aid);
             }
@@ -91661,6 +91720,10 @@ function initApp() {
       });
       document.getElementById('pp-page-size-select-bottom')?.addEventListener('change', (e) => {
         handlePpPageSizeChange(e.target.value);
+      });
+      document.getElementById('btn-pp-restore-dismissed')?.addEventListener('click', () => {
+        if (ppState.dismissedArtIds instanceof Set) ppState.dismissedArtIds.clear();
+        goToPpSupplierPagePreservingPosition(1);
       });
       document.getElementById('btn-pp-prev-page')?.addEventListener('click', () => {
         if (ppState.currentPage > 1) goToPpPageWithTopScroll(ppState.currentPage - 1);
