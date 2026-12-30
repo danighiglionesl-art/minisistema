@@ -390,7 +390,7 @@ const ALL_SYSTEM_MODULES = [
   { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
-    label: 'Ayuda',
+    label: 'Mesa de Ayuda',
     sections: ['sec-menu-ayuda', 'sec-atajos', 'sec-manual-usuario', 'sec-reporte-mejoras'],
     submodules: [
       { key: 'ayuda:atajos', label: 'Atajos', selector: '#sec-menu-ayuda [data-open-section="sec-atajos"]', sections: ['sec-atajos'] },
@@ -1955,7 +1955,7 @@ function applyUserAllowedModules(user) {
     'crm:eliminar'
   ]);
   const allowed = new Set(getUserAllowedModules(uKey));
-  document.querySelectorAll('#sec-inicio [data-module-key]').forEach((card) => {
+  document.querySelectorAll('#sec-inicio [data-module-key], #sec-menu-ayuda [data-module-key="crm"]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
     if (modKey === 'crm') {
@@ -17062,11 +17062,11 @@ const SECTION_TOPBAR_META = {
   'sec-whatsapp-cloud': { title: 'WhatsApp Oficial · Minorista y Mayorista', back: 'sec-inicio' },
   'sec-verificador-precios': { title: 'Verificador de Precios', back: 'sec-inicio' },
   'sec-perfil-usuario': { title: 'Perfil de Usuario', back: 'sec-inicio' },
-  'sec-menu-ayuda': { title: 'Ayuda', back: 'sec-inicio' },
+  'sec-menu-ayuda': { title: 'Mesa de Ayuda', back: 'sec-inicio' },
   'sec-atajos': { title: 'Atajos', back: 'sec-menu-ayuda' },
   'sec-manual-usuario': { title: '📘 Manual del Usuario (Procesos, IA y PDF)', back: 'sec-menu-ayuda' },
   'sec-reporte-mejoras': { title: '📝 Reporte de Mejoras', back: 'sec-menu-ayuda' },
-  'sec-crm': { title: (ACTIVE_BRAND?.isBase ? 'CRM · Reportes de Mejoras (Gestión General)' : 'CRM · Reportes del Equipo'), back: 'sec-inicio' },
+  'sec-crm': { title: (ACTIVE_BRAND?.isBase ? 'CRM · Reportes de Mejoras (Gestión General)' : 'CRM · Reportes del Equipo'), back: 'sec-menu-ayuda' },
   'sec-menu-micontador': { title: 'Mi Contador', back: 'sec-inicio' },
   'sec-micontador-workspace': { title: 'Mi Contador', back: 'sec-menu-micontador' },
   'sec-menu-estadisticas': { title: 'Estadísticas', back: 'sec-inicio' },
@@ -17754,7 +17754,7 @@ function initApp() {
         backBtnPp.textContent = '← Volver a Proveedores y Ventas';
       }
     }
-    if (targetId === 'sec-inicio' || targetId === 'sec-menu-juegos' || targetId === 'sec-menu-cuentas-bancarias') {
+    if (targetId === 'sec-inicio' || targetId === 'sec-menu-ayuda' || targetId === 'sec-menu-juegos' || targetId === 'sec-menu-cuentas-bancarias') {
       applyUserAllowedModules(STATE.currentUser);
       if (typeof window.enforceInicioTailModulesOrder === 'function') {
         window.enforceInicioTailModulesOrder();
@@ -103861,7 +103861,7 @@ function initApp() {
         if (isBaseMaster || allowedSet.has(k)) pushOpt(k, lbl);
       });
       pushOpt('perfil', 'Perfil de Usuario');
-      pushOpt('ayuda', 'Ayuda (Atajos / Manual del Usuario)');
+      pushOpt('ayuda', 'Mesa de Ayuda (Atajos / Manual del Usuario / CRM)');
       pushOpt('general', 'General / Todo el Sistema');
 
       modSel.innerHTML = opts
@@ -105576,10 +105576,7 @@ function enforceInicioTailModulesOrder() {
   if (!grid) return;
   const perfilCard = grid.querySelector('[data-module-key="perfil"]');
   const ayudaCard = grid.querySelector('[data-module-key="ayuda"]');
-  const crmCard =
-    document.getElementById('card-inicio-crm') ||
-    grid.querySelector('[data-module-key="crm"]');
-  const tailCards = [perfilCard, ayudaCard, crmCard].filter(
+  const tailCards = [perfilCard, ayudaCard].filter(
     (el) => el && el.parentNode === grid
   );
   if (tailCards.length === 0) return;

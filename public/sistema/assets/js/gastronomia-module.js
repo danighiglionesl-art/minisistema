@@ -1858,9 +1858,7 @@
       bindHomeCardEvents(card);
       var tailAnchor =
         grid.querySelector('[data-module-key="perfil"]') ||
-        grid.querySelector('[data-module-key="ayuda"]') ||
-        document.getElementById('card-inicio-crm') ||
-        grid.querySelector('[data-module-key="crm"]');
+        grid.querySelector('[data-module-key="ayuda"]');
       if (tailAnchor && tailAnchor.parentNode === grid) {
         grid.insertBefore(card, tailAnchor);
       } else {
@@ -1873,9 +1871,7 @@
       if (allowed && grid && existing.parentNode === grid) {
         var existingAnchor =
           grid.querySelector('[data-module-key="perfil"]') ||
-          grid.querySelector('[data-module-key="ayuda"]') ||
-          document.getElementById('card-inicio-crm') ||
-          grid.querySelector('[data-module-key="crm"]');
+          grid.querySelector('[data-module-key="ayuda"]');
         if (
           existingAnchor &&
           existingAnchor.parentNode === grid &&

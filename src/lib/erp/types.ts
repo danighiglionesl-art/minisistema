@@ -1008,7 +1008,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
   },
   {
     key: "manual_usuario",
-    name: "Ayuda",
+    name: "Mesa de Ayuda",
     description: "Guía interactiva paso a paso por rol, asistente con Inteligencia Artificial, registro de actualizaciones y exportación PDF.",
     defaultMonthlyArs: 0,
     erpModuleKeys: ["ayuda", "ayuda:atajos", "ayuda:manual_usuario", "ayuda:reporte_mejoras", "manual_usuario"],
