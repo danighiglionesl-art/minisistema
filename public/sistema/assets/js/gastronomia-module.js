@@ -1857,8 +1857,7 @@
         '<h3>Gastronomía</h3>';
       bindHomeCardEvents(card);
       var tailAnchor =
-        grid.querySelector('[data-module-key="perfil"]') ||
-        grid.querySelector('[data-module-key="ayuda"]');
+        grid.querySelector('[data-module-key=\"ayuda\"]');
       if (tailAnchor && tailAnchor.parentNode === grid) {
         grid.insertBefore(card, tailAnchor);
       } else {
@@ -1870,8 +1869,7 @@
       existing.style.display = allowed ? '' : 'none';
       if (allowed && grid && existing.parentNode === grid) {
         var existingAnchor =
-          grid.querySelector('[data-module-key="perfil"]') ||
-          grid.querySelector('[data-module-key="ayuda"]');
+          grid.querySelector('[data-module-key=\"ayuda\"]');
         if (
           existingAnchor &&
           existingAnchor.parentNode === grid &&

@@ -206,11 +206,11 @@
         } else {
           var anyChild = subs.some(function (s) { return Boolean(rawSet[s.key.toLowerCase()]); });
           subs.forEach(function (s) {
-            if (rawSet[s.key.toLowerCase()] || (!anyChild && m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
+            if (s.key === 'perfil' || rawSet[s.key.toLowerCase()] || (!anyChild && m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
               map[s.key] = true;
             }
           });
-          if (anyChild || (m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
+          if (anyChild || m.key === 'ayuda' || (m.key !== 'ayuda' && rawSet[m.key.toLowerCase()])) {
             map[m.key] = true;
           }
         }
@@ -257,10 +257,11 @@
             '<div class="admin-orgchart-children">' +
               subs
                 .map(function (s) {
-                  var on = isLocked || Boolean(selectedMap[s.key]);
+                  var isReqPerfil = s.key === 'perfil';
+                  var on = isLocked || isReqPerfil || Boolean(selectedMap[s.key]);
                   return (
                     '<label class="admin-orgchart-child-label' + (on ? ' is-checked' : '') + '">' +
-                      '<input type="checkbox" data-upt-child="' + esc(s.key) + '" data-upt-of="' + esc(m.key) + '" ' + (on ? 'checked' : '') + (isLocked ? ' disabled' : '') + '>' +
+                      '<input type="checkbox" data-upt-child="' + esc(s.key) + '" data-upt-of="' + esc(m.key) + '" ' + (on ? 'checked' : '') + (isLocked || isReqPerfil ? ' disabled' : '') + '>' +
                       '<span>' + esc(s.name) + '</span>' +
                     '</label>'
                   );
@@ -453,7 +454,8 @@
           }
           containerEl.querySelectorAll('[data-upt-of="' + modKey + '"]').forEach(function (c) {
             if (!c.disabled) {
-              c.checked = isOn;
+              var ck = c.getAttribute('data-upt-child');
+              c.checked = isOn || ck === 'perfil' || ck === 'tema';
             }
           });
           syncParent(modKey);
@@ -706,7 +708,7 @@
     if (!data || !Array.isArray(data.commercialModules)) return;
     var targetModKeys;
     if (actividad === 'servicios') {
-      targetModKeys = ['servicios', 'facturacion', 'clientes', 'tema', 'manual_usuario'];
+      targetModKeys = ['servicios', 'facturacion', 'clientes', 'manual_usuario'];
     } else if (actividad === 'mixta') {
       targetModKeys = [
         'servicios',
@@ -715,7 +717,6 @@
         'clientes',
         'proveedores',
         'fondos',
-        'tema',
         'manual_usuario'
       ];
     } else {
@@ -725,7 +726,6 @@
         'clientes',
         'proveedores',
         'fondos',
-        'tema',
         'manual_usuario'
       ];
     }

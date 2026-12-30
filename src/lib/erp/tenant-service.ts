@@ -1244,6 +1244,16 @@ function normalizePricingConfigWithSubmodules(
           );
         }
       }
+      if (existingSubs["perfil"] === undefined) {
+        existingSubs["perfil"] = 0;
+      }
+      if (existingSubs["tema"] === undefined) {
+        const legacyTemaPrice =
+          nextModPrices["tema"]?.submodulePrices?.["tema"] ??
+          nextModPrices["tema"]?.price ??
+          0;
+        existingSubs["tema"] = Math.max(0, Math.round(Number(legacyTemaPrice || 0)));
+      }
     }
     const subMap: Record<string, number> = {};
     let hasAllSubs = m.submodules.every(
@@ -1304,6 +1314,7 @@ function normalizePricingConfigWithSubmodules(
     }
   }
   delete nextModPrices["crm"];
+  delete nextModPrices["tema"];
   return {
     ...raw,
     default_cajas_count: defaultCajasCount,

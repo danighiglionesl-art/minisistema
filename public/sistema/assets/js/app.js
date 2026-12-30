@@ -198,8 +198,7 @@ const ALL_SYSTEM_MODULES = [
       { key: 'estadisticas:ticket_diario', label: 'Ticket diario', selector: '#sec-menu-estadisticas [data-open-section="sec-est-ticket-diario"]', sections: ['sec-est-ticket-diario'] }
     ]
   },
-  { key: 'tema', label: 'Fondo Claro / Fondo Oscuro', sections: [], submodules: [] },
-    { key: 'verificador', label: 'Consulta de Precios', sections: ['sec-verificador-precios'], submodules: [] },
+  { key: 'verificador', label: 'Consulta de Precios', sections: ['sec-verificador-precios'], submodules: [] },
   {
     key: 'cv',
     label: 'Administración de Personal',
@@ -377,18 +376,19 @@ const ALL_SYSTEM_MODULES = [
       { key: 'mega_sistemas:clubfidel', label: 'Club Fidel', selector: '#ms-megasistemas-grid [data-mega-sub="clubfidel"]', sections: ['sec-menu-clubfidel', 'sec-clubfidel-detail'] }
     ]
   },
-  { key: 'perfil', label: 'Perfil de Usuario', sections: ['sec-perfil-usuario'], submodules: [] },
   {
     key: 'ayuda',
     label: 'Mesa de Ayuda',
-    sections: ['sec-menu-ayuda', 'sec-atajos', 'sec-manual-usuario', 'sec-reporte-mejoras', 'sec-crm'],
+    sections: ['sec-menu-ayuda', 'sec-atajos', 'sec-manual-usuario', 'sec-reporte-mejoras', 'sec-crm', 'sec-perfil-usuario'],
     submodules: [
       { key: 'ayuda:atajos', label: 'Atajos', selector: '#sec-menu-ayuda [data-open-section="sec-atajos"]', sections: ['sec-atajos'] },
       { key: 'ayuda:manual_usuario', label: 'Manual del Usuario (Procesos, IA y PDF)', selector: '#sec-menu-ayuda [data-open-section="sec-manual-usuario"]', sections: ['sec-manual-usuario'] },
       { key: 'ayuda:reporte_mejoras', label: 'Reporte de Mejoras', selector: '#sec-menu-ayuda [data-open-section="sec-reporte-mejoras"]', sections: ['sec-reporte-mejoras'] },
       { key: 'crm:bandeja', label: 'CRM · Bandeja Global de Tickets', selector: '', sections: ['sec-crm'] },
       { key: 'crm:gestion', label: 'CRM · Gestión de Estados y Respuestas', selector: '', sections: ['sec-crm'] },
-      { key: 'crm:eliminar', label: 'CRM · Eliminar Tickets', selector: '', sections: ['sec-crm'] }
+      { key: 'crm:eliminar', label: 'CRM · Eliminar Tickets', selector: '', sections: ['sec-crm'] },
+      { key: 'perfil', label: 'Perfil de Usuario', selector: '#sec-menu-ayuda [data-module-key="perfil"]', sections: ['sec-perfil-usuario'] },
+      { key: 'tema', label: 'Fondo Claro / Fondo Oscuro', selector: '#sec-menu-ayuda [data-module-key="tema"]', sections: [] }
     ]
   }
 ];
@@ -1948,9 +1948,20 @@ function applyUserAllowedModules(user) {
     'crm:eliminar'
   ]);
   const allowed = new Set(getUserAllowedModules(uKey));
-  document.querySelectorAll('#sec-inicio [data-module-key], #sec-menu-ayuda [data-module-key="crm"]').forEach((card) => {
+  document.querySelectorAll('#sec-inicio [data-module-key], #sec-menu-ayuda [data-module-key]').forEach((card) => {
     const modKey = card.getAttribute('data-module-key');
     if (!modKey) return;
+    if (modKey === 'perfil' || modKey === 'ayuda') {
+      card.hidden = false;
+      card.style.display = '';
+      return;
+    }
+    if (modKey === 'tema') {
+      const hideTema = !isPrimary && !allowed.has('tema') && !allowed.has('ayuda');
+      card.hidden = hideTema;
+      card.style.display = hideTema ? 'none' : '';
+      return;
+    }
     if (modKey === 'crm') {
       const hasTenantCrm =
         isBaseTenant ||
@@ -1979,7 +1990,7 @@ function applyUserAllowedModules(user) {
   ALL_SYSTEM_MODULES.forEach((mod) => {
     if (!Array.isArray(mod.submodules)) return;
     mod.submodules.forEach((sub) => {
-      if (!sub.selector) return;
+      if (!sub.selector || sub.key === 'perfil' || sub.key === 'tema') return;
       const tenantBlockedSub = hasTenantRestriction && !tenantModSet.has(sub.key);
       const hideSub = tenantBlockedSub || (!isPrimary && (!allowed.has(mod.key) || !allowed.has(sub.key)));
       document.querySelectorAll(sub.selector).forEach((el) => {
@@ -17054,7 +17065,7 @@ const SECTION_TOPBAR_META = {
   'sec-fid-cumpleanos': { title: 'Cumpleaños', back: 'sec-menu-fidelizacion' },
   'sec-whatsapp-cloud': { title: 'WhatsApp Oficial · Minorista y Mayorista', back: 'sec-inicio' },
   'sec-verificador-precios': { title: 'Verificador de Precios', back: 'sec-inicio' },
-  'sec-perfil-usuario': { title: 'Perfil de Usuario', back: 'sec-inicio' },
+  'sec-perfil-usuario': { title: 'Perfil de Usuario', back: 'sec-menu-ayuda' },
   'sec-menu-ayuda': { title: 'Mesa de Ayuda', back: 'sec-inicio' },
   'sec-atajos': { title: 'Atajos', back: 'sec-menu-ayuda' },
   'sec-manual-usuario': { title: '📘 Manual del Usuario (Procesos, IA y PDF)', back: 'sec-menu-ayuda' },
@@ -43738,8 +43749,8 @@ function initApp() {
           childChk.name = 'admin_user_module';
           childChk.value = sub.key;
           childChk.dataset.submoduleOf = mod.key;
-          childChk.checked = isTargetPrimaryAdmin || (parentChk.checked && activeSet.has(sub.key));
-          if (isTargetPrimaryAdmin) {
+          childChk.checked = isTargetPrimaryAdmin || sub.key === 'perfil' || (parentChk.checked && activeSet.has(sub.key)) || (mod.key === 'ayuda' && activeSet.has(sub.key));
+          if (isTargetPrimaryAdmin || sub.key === 'perfil') {
             childChk.disabled = true;
           }
           childLbl.classList.toggle('is-checked', childChk.checked);
@@ -105570,9 +105581,8 @@ function enforceInicioTailModulesOrder() {
   if (enforceInicioTailModulesOrder._running) return;
   const grid = document.querySelector('#sec-inicio .modules-grid');
   if (!grid) return;
-  const perfilCard = grid.querySelector('[data-module-key="perfil"]');
   const ayudaCard = grid.querySelector('[data-module-key="ayuda"]');
-  const tailCards = [perfilCard, ayudaCard].filter(
+  const tailCards = [ayudaCard].filter(
     (el) => el && el.parentNode === grid
   );
   if (tailCards.length === 0) return;

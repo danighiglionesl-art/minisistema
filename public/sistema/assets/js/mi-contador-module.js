@@ -1193,7 +1193,7 @@
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openMcView('menu'); }
       });
 
-      var perfilCard = inicioGrid.querySelector('[data-module-key="perfil"]');
+      var perfilCard = inicioGrid.querySelector('[data-module-key="ayuda"]') || inicioGrid.querySelector('[data-module-key="perfil"]');
       if (perfilCard) inicioGrid.insertBefore(card, perfilCard);
       else inicioGrid.appendChild(card);
     } else if (existingCard) {

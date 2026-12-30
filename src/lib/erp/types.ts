@@ -715,16 +715,6 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     ],
   },
   {
-    key: "tema",
-    name: "Fondo Claro / Fondo Oscuro",
-    description: "Selector de tema claro y oscuro en la pantalla principal del ERP (disponible sin costo).",
-    defaultMonthlyArs: 0,
-    erpModuleKeys: ["tema"],
-    submodules: [
-      { key: "tema", name: "Selector de Modo Claro / Oscuro", defaultMonthlyArs: 0 },
-    ],
-  },
-  {
     key: "verificador",
     name: "Verificador de Precios",
     description: "Pantalla interactiva para lectores de código de barras en góndola / salón comercial.",
@@ -992,7 +982,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
     key: "manual_usuario",
     name: "Mesa de Ayuda",
     description:
-      "Atajos rápidos de teclado, Manual del Usuario interactivo con IA y PDF, Reporte de Mejoras y bandeja CRM de tickets y soporte.",
+      "Atajos rápidos de teclado, Manual del Usuario interactivo con IA y PDF, Reporte de Mejoras, bandeja CRM, Perfil de Usuario y selector Fondo Claro / Fondo Oscuro.",
     defaultMonthlyArs: 0,
     erpModuleKeys: [
       "ayuda",
@@ -1004,6 +994,8 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "crm:bandeja",
       "crm:gestion",
       "crm:eliminar",
+      "perfil",
+      "tema",
     ],
     submodules: [
       { key: "ayuda:atajos", name: "Atajos Rápidos de Teclado", defaultMonthlyArs: 0 },
@@ -1012,6 +1004,8 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "crm:bandeja", name: "CRM · Bandeja Global de Tickets", defaultMonthlyArs: 0 },
       { key: "crm:gestion", name: "CRM · Gestión de Estados y Respuestas", defaultMonthlyArs: 0 },
       { key: "crm:eliminar", name: "CRM · Eliminar Tickets", defaultMonthlyArs: 0 },
+      { key: "perfil", name: "Perfil de Usuario", defaultMonthlyArs: 0 },
+      { key: "tema", name: "Fondo Claro / Fondo Oscuro", defaultMonthlyArs: 0 },
     ],
   },
   {

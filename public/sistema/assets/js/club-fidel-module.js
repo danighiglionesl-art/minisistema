@@ -1778,8 +1778,7 @@
         grid.insertBefore(card, anchorCard.nextSibling);
       } else {
         var tailAnchor =
-          grid.querySelector('[data-module-key="perfil"]') ||
-          grid.querySelector('[data-module-key="ayuda"]');
+          grid.querySelector('[data-module-key=\"ayuda\"]');
         if (tailAnchor && tailAnchor.parentNode === grid) {
           grid.insertBefore(card, tailAnchor);
         } else {

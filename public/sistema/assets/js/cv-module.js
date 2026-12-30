@@ -2337,7 +2337,7 @@
       });
 
       // Insertar antes de Perfil / Ayuda para mantener orden natural de módulos operativos
-      var perfilCard = inicioGrid.querySelector('[data-module-key="perfil"]');
+      var perfilCard = inicioGrid.querySelector('[data-module-key="ayuda"]') || inicioGrid.querySelector('[data-module-key="perfil"]');
       if (perfilCard) {
         inicioGrid.insertBefore(card, perfilCard);
       } else {
