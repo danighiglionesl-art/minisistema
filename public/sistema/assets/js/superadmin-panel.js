@@ -1382,30 +1382,17 @@
     var fechaValidez = formatDateAr(vencDate.toISOString());
 
     var itemsRowsHtml = '';
-    var optRaw = Number(quoteRecord.optionBasePrice || 0);
-    var optDisc = Number(quoteRecord.optionDiscountPct || 0);
-    var optNet = Number(quoteRecord.optionNet != null ? quoteRecord.optionNet : Math.round(optRaw * (1 - optDisc / 100)));
 
     itemsRowsHtml +=
       '<tr class="mod-row">' +
         '<td><strong>Infraestructura Base — ' + esc(optLabel) + '</strong><div class="sub-note">Base de datos aislada en la nube, copias de seguridad, SSL y actualizaciones continuas.</div></td>' +
-        '<td class="num">' + fmtArs.format(optRaw) + '</td>' +
-        '<td class="num">' + (optDisc > 0 ? optDisc + '%' : '—') + '</td>' +
-        '<td class="num"><strong>' + fmtArs.format(optNet) + '</strong></td>' +
       '</tr>';
 
     var qMaxUsers = Math.max(0, Math.round(Number(quoteRecord.maxUsers || 0)));
-    var qUserUnit = Math.max(0, Math.round(Number(quoteRecord.userUnitPriceArs || 0)));
-    var qUsersDisc = Math.min(100, Math.max(0, Number(quoteRecord.usersDiscountPct || 0)));
-    var qUsersRaw = qMaxUsers * qUserUnit;
-    var qUsersNet = Number(quoteRecord.usersNet != null ? quoteRecord.usersNet : Math.round(qUsersRaw * (1 - qUsersDisc / 100)));
     if (qMaxUsers > 0) {
       itemsRowsHtml +=
         '<tr class="mod-row">' +
-          '<td><strong>Cupo de Usuarios del Sistema — Hasta ' + esc(qMaxUsers) + (qMaxUsers === 1 ? ' usuario' : ' usuarios') + '</strong><div class="sub-note">Límite máximo de cuentas habilitables por el Administrador (' + fmtArs.format(qUserUnit) + ' por usuario/mes · sesión única por usuario).</div></td>' +
-          '<td class="num">' + fmtArs.format(qUsersRaw) + '</td>' +
-          '<td class="num">' + (qUsersDisc > 0 ? qUsersDisc + '%' : '—') + '</td>' +
-          '<td class="num"><strong>' + (qUsersNet > 0 ? fmtArs.format(qUsersNet) : 'Sin cargo') + '</strong></td>' +
+          '<td><strong>Cupo de Usuarios del Sistema — Hasta ' + esc(qMaxUsers) + (qMaxUsers === 1 ? ' usuario' : ' usuarios') + '</strong><div class="sub-note">Límite máximo de cuentas habilitables por el Administrador · sesión única por usuario.</div></td>' +
         '</tr>';
     }
 
@@ -1427,22 +1414,9 @@
         return Boolean(selSubSet[s.key]);
       });
       if (!chosen.length) return;
-      var modSum = 0;
       var subsBadges = chosen
         .map(function (s) {
           var isCajaQty = s.key === 'facturacion:caja' || s.isQuantityBased;
-          var sp =
-            isCajaQty && quoteRecord.cajaUnitPriceArs != null
-              ? Number(quoteRecord.cajaUnitPriceArs)
-              : subMapCfg[s.key] !== undefined
-                ? Number(subMapCfg[s.key])
-                : isCajaQty && subMapCfg['facturacion:caja1'] !== undefined
-                  ? Number(subMapCfg['facturacion:caja1'])
-                  : STATE_SA.submodulePrices[s.key] !== undefined
-                    ? Number(STATE_SA.submodulePrices[s.key])
-                    : Number(s.defaultMonthlyArs || 0);
-          var lineTotal = isCajaQty ? sp * qCajasCount : sp;
-          modSum += lineTotal;
           if (isCajaQty) {
             return (
               '<span class="sub-chip">✓ ' +
@@ -1450,20 +1424,12 @@
               ' × ' +
               esc(qCajasCount) +
               (qCajasCount === 1 ? ' caja' : ' cajas') +
-              (lineTotal > 0 ? ' <em>(' + fmtArs.format(sp) + ' c/u = ' + fmtArs.format(lineTotal) + ')</em>' : '') +
               '</span>'
             );
           }
-          return (
-            '<span class="sub-chip">✓ ' +
-            esc(s.name) +
-            (sp > 0 ? ' <em>(' + fmtArs.format(sp) + ')</em>' : '') +
-            '</span>'
-          );
+          return '<span class="sub-chip">✓ ' + esc(s.name) + '</span>';
         })
         .join(' ');
-      var mDisc = Number(modDiscMap[m.key] || 0);
-      var mNet = Math.max(0, Math.round(modSum * (1 - mDisc / 100)));
 
       itemsRowsHtml +=
         '<tr class="mod-row">' +
@@ -1472,9 +1438,6 @@
             '<span style="font-size:11px;color:#475569;">(' + chosen.length + '/' + subs.length + ' submódulos)</span>' +
             '<div class="subs-wrap">' + subsBadges + '</div>' +
           '</td>' +
-          '<td class="num">' + (modSum > 0 ? fmtArs.format(modSum) : 'Sin cargo') + '</td>' +
-          '<td class="num">' + (mDisc > 0 ? mDisc + '%' : '—') + '</td>' +
-          '<td class="num"><strong>' + (mNet > 0 ? fmtArs.format(mNet) : 'Sin cargo') + '</strong></td>' +
         '</tr>';
     });
 
@@ -1613,7 +1576,7 @@
           '<div><strong>Email / WhatsApp:</strong> ' + esc(quoteRecord.payerEmail ? String(quoteRecord.payerEmail).trim().toLowerCase() : '—') + (quoteRecord.whatsappDigits ? ' · ' + esc(quoteRecord.whatsappDigits) : '') + '</div>' +
         '</div>' +
         '<table>' +
-          '<thead><tr><th>Módulo y Submódulos Incluidos</th><th class="num">Valor Lista</th><th class="num">Dto.</th><th class="num">Neto Mensual</th></tr></thead>' +
+          '<thead><tr><th>Módulo y Submódulos Incluidos</th></tr></thead>' +
           '<tbody>' + itemsRowsHtml + '</tbody>' +
         '</table>' +
         '<div class="closing-block">' +
@@ -1624,16 +1587,16 @@
               'Al finalizar la prueba, podés confirmar la habilitación del Plan conservando los datos cargados (de no contratarse, el entorno demo se da de baja automáticamente a los 10 días).' +
             '</div>' +
             '<div class="totals-card">' +
-              '<div class="tot-row"><span>Subtotal Mensual:</span><span>' + fmtArs.format(subtotal) + '</span></div>' +
               (ahorroGlobal > 0
-                ? '<div class="tot-row" style="color:#56D7A1 !important;"><span>Bonificación (' +
+                ? '<div class="tot-row"><span>Subtotal Mensual:</span><span>' + fmtArs.format(subtotal) + '</span></div>' +
+                  '<div class="tot-row" style="color:#56D7A1 !important;"><span>Bonificación (' +
                   (gPct > 0 ? gPct + '%' : '') +
                   (gFix > 0 ? (gPct > 0 ? ' + ' : '') + fmtArs.format(gFix) : '') +
                   '):</span><span>- ' +
                   fmtArs.format(ahorroGlobal) +
                   '</span></div>'
                 : '') +
-              '<div class="tot-final"><span>ABONO MENSUAL:</span><span>' + fmtArs.format(totalFinal) + ' / mes</span></div>' +
+              '<div class="tot-final"' + (ahorroGlobal > 0 ? '' : ' style="border-top:none;margin-top:0;padding-top:0;"') + '><span>ABONO MENSUAL:</span><span>' + fmtArs.format(totalFinal) + ' / mes</span></div>' +
               (gType === 'temporary' && quoteRecord.temporaryMonths > 0
                 ? '<div style="font-size:10.5px;color:#a7f3d0 !important;margin-top:6px;text-align:right;">Valor promocional durante ' +
                   quoteRecord.temporaryMonths +
