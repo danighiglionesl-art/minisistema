@@ -6455,7 +6455,7 @@
     const userPhoto = String(cli.fotoUrl || cli.picture || '').trim();
     const [bgImg, cnLogoImg, photoImg, qrImg] = await Promise.all([
       loadStoreFlyerImageSafe(bgSrc),
-      loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-full.webp'),
+      loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-flyer-3d.webp'),
       userPhoto ? loadStoreFlyerImageSafe(userPhoto) : Promise.resolve(null),
       loadStoreFlyerImageSafe(qrSrc)
     ]);

@@ -106006,7 +106006,7 @@ window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
     const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=111318&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
     const [bgImg, cnLogoImg, photoImg, qrImg] = await Promise.all([
       loadCanvasImg(bgSrc),
-      loadCanvasImg('/sistema/assets/img/casanueva/logo-full.webp'),
+      loadCanvasImg('/sistema/assets/img/casanueva/logo-flyer-3d.webp'),
       activeFlyerEmb.fotoUrl ? loadCanvasImg(activeFlyerEmb.fotoUrl) : Promise.resolve(null),
       loadCanvasImg(qrSrc)
     ]);
