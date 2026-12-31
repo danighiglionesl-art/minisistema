@@ -72,7 +72,7 @@
       '.ms-rc-result-pill.is-green{background:#15803d;}' +
 
       '.ms-rc-felt-col{width:100%;display:flex;flex-direction:column;gap:0.65rem;min-width:0;}' +
-      '.ms-rc-felt{width:100%;padding:0.75rem;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,#166534 0%,#14532d 55%,#0b351c 100%);border:3px solid var(--rc-accent,#d4a017);box-shadow:inset 0 0 28px rgba(0,0,0,0.42),0 12px 28px rgba(0,0,0,0.28);box-sizing:border-box;user-select:none;-webkit-user-select:none;}' +
+      '.ms-rc-felt{width:100%;padding:0.75rem;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,#166534 0%,#14532d 55%,#0b351c 100%);border:none;box-shadow:inset 0 0 28px rgba(0,0,0,0.42),0 12px 28px rgba(0,0,0,0.28);box-sizing:border-box;user-select:none;-webkit-user-select:none;}' +
       '.ms-rc-grid{display:grid;grid-template-columns:52px repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,54px);gap:4px;}' +
       ':fullscreen .ms-rc-grid,.is-juegos-fullscreen .ms-rc-grid{grid-template-columns:60px repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,64px);gap:5px;}' +
       '.ms-rc-cell{position:relative;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1.5px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.04);color:#ffffff;font-weight:900;font-size:0.96rem;cursor:pointer;padding:0;transition:transform 0.1s,background 0.14s,border-color 0.14s,box-shadow 0.14s;box-sizing:border-box;overflow:visible;}' +
