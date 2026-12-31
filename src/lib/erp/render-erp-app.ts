@@ -443,6 +443,10 @@ export function renderErpHtmlResponse(params: {
     /(<(?:div|span)\s+class="(?:reiki-brand-badge|floating-login-brand|nx-avatar-badge)"[^>]*>\s*<img\s+)src="[^"]*"/gi,
     `$1src="${brand.logoSymbolUrl}"`
   );
+  html = html.replace(
+    /src="(?:\.\.\/sistema\/)?assets\/img\/icon-192\.png(?:\?v=[^"]*)?"/gi,
+    `src="${icon192Href}"`
+  );
 
   // 5. Asegurar carga de brand.js, offline-pos.js (Capa 3 Contingencia) y superadmin-panel.js con la versión sincronizada del ERP
   html = html.replace(

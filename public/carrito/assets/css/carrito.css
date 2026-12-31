@@ -1670,10 +1670,11 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   position: absolute;
   top: 0.55rem;
   right: 0.55rem;
+  z-index: 2;
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.22rem 0.55rem;
-  border-radius: 4px;
+  border-radius: 6px;
   line-height: 1.1;
 }
 
@@ -1976,14 +1977,14 @@ body.has-nx-bottom-nav .productos-hero-wrap {
 }
 
 .reg-fieldset {
-  border: 1px solid #cbd4e1;
+  border: 1px solid #d6d0c2;
   border-radius: var(--radius-md);
   padding: 1.1rem 1.25rem 1.25rem;
   margin: 0;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  background: #e8edf3;
+  background: #ece9e0;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -1991,7 +1992,7 @@ body.has-nx-bottom-nav .productos-hero-wrap {
 
 .reg-fieldset-highlight {
   border-color: var(--theme-default);
-  background: #f5efe0;
+  background: #f3eee1;
 }
 
 .reg-fieldset legend {
@@ -1999,7 +2000,7 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   font-weight: 700;
   color: var(--theme-secondary);
   background: #ffffff;
-  border: 1px solid #cbd4e1;
+  border: 1px solid #d6d0c2;
   border-radius: 8px;
   padding: 0.2rem 0.65rem;
 }
@@ -2040,7 +2041,7 @@ body.has-nx-bottom-nav .productos-hero-wrap {
 .form-field label {
   font-size: 0.76rem;
   font-weight: 700;
-  color: #334155;
+  color: #4a453b;
   text-transform: uppercase;
 }
 
@@ -2051,13 +2052,13 @@ body.has-nx-bottom-nav .productos-hero-wrap {
   min-width: 0;
   box-sizing: border-box;
   padding: 0.55rem 0.75rem;
-  border: 1px solid #c0cad8;
+  border: 1px solid #cbc5b7;
   border-radius: 8px;
   background: #ffffff;
   color: var(--text-primary);
   font-family: inherit;
   font-size: 0.86rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(42, 37, 28, 0.06);
 }
 
 .form-field input:focus,
@@ -3582,8 +3583,8 @@ body.has-nx-bottom-nav .store-footer,
 
 #nx-subview-perfil .nx-panel-box,
 .registration-container {
-  background: #f3f5f8;
-  border-color: #d5dce6;
+  background: #f4f2ec;
+  border-color: #dfd9cb;
 }
 
 .nx-profile-header-strip {
@@ -3593,7 +3594,7 @@ body.has-nx-bottom-nav .store-footer,
   flex-wrap: wrap;
   gap: 0.75rem;
   padding-bottom: 0.95rem;
-  border-bottom: 1px solid #d5dce6;
+  border-bottom: 1px solid #dfd9cb;
 }
 
 .nx-badge-origin {
@@ -4784,17 +4785,17 @@ html[data-cn-auth-gate="registering"] #view-registro {
   display: flex;
   align-items: flex-end;
   gap: 0.4rem;
-  border-bottom: 1px solid #cbd4e1;
+  border-bottom: 1px solid #d8d2c3;
   margin-bottom: 1rem;
   padding-top: 0.25rem;
 }
 
 .reg-erp-tab-btn {
   appearance: none;
-  border: 1px solid #cbd4e1;
+  border: 1px solid #d8d2c3;
   border-bottom: none;
-  background: #e4e9f0;
-  color: #475569;
+  background: #ebe7dc;
+  color: #575246;
   font-family: inherit;
   font-size: 0.88rem;
   font-weight: 700;
@@ -4805,8 +4806,8 @@ html[data-cn-auth-gate="registering"] #view-registro {
 }
 
 .reg-erp-tab-btn:hover {
-  background: #dce3ec;
-  color: #1e293b;
+  background: #e3dfd2;
+  color: #2b2822;
 }
 
 .reg-erp-tab-btn.is-active {
@@ -4820,8 +4821,8 @@ html[data-cn-auth-gate="registering"] #view-registro {
 }
 
 .reg-erp-fieldset {
-  background: #e8edf3;
-  border: 1px solid #cbd4e1;
+  background: #ece9e0;
+  border: 1px solid #d6d0c2;
   border-radius: 12px;
   padding: 1.15rem 1.25rem 1.25rem;
   min-width: 0;
@@ -4835,7 +4836,7 @@ html[data-cn-auth-gate="registering"] #view-registro {
   letter-spacing: 0.05em;
   color: #8a6405;
   background: #ffffff;
-  border: 1px solid #cbd4e1;
+  border: 1px solid #d6d0c2;
   border-radius: 8px;
   padding: 0.22rem 0.7rem;
   text-transform: uppercase;
@@ -5058,14 +5059,14 @@ html[data-cn-auth-gate="registering"] #view-registro {
 .form-field textarea {
   width: 100%;
   padding: 0.52rem 0.68rem;
-  border: 1px solid #c0cad8;
+  border: 1px solid #cbc5b7;
   border-radius: 8px;
   background: #ffffff;
   color: var(--text-primary);
   font-family: inherit;
   font-size: 0.86rem;
   resize: vertical;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(42, 37, 28, 0.06);
 }
 
 .form-field textarea:focus {
@@ -5993,20 +5994,20 @@ html[data-theme="dark"] .cart-item-row {
 
 html[data-theme="dark"] .reg-erp-fieldset,
 html[data-theme="dark"] .reg-fieldset {
-  background: #090b10;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: #0c0d11;
+  border-color: rgba(255, 255, 255, 0.13);
   color: #f5f2eb;
 }
 
 html[data-theme="dark"] .reg-erp-fieldset > legend,
 html[data-theme="dark"] .reg-fieldset legend {
-  background: #151821;
+  background: #16171d;
   border-color: rgba(212, 164, 30, 0.35);
   color: #f3d791;
 }
 
 html[data-theme="dark"] .form-field label {
-  color: #cbd5e1;
+  color: #d6d2c8;
 }
 
 html[data-theme="dark"] .cart-item-price {
@@ -6051,9 +6052,9 @@ html[data-theme="dark"] .qty-stepper {
 html[data-theme="dark"] .form-field input,
 html[data-theme="dark"] .form-field select,
 html[data-theme="dark"] .form-field textarea {
-  background: #191e2b;
-  color: #f8fafc;
-  border-color: rgba(255, 255, 255, 0.24);
+  background: #1a1c22;
+  color: #f5f2eb;
+  border-color: rgba(255, 255, 255, 0.22);
   box-shadow: none;
 }
 
@@ -6246,21 +6247,21 @@ html[data-theme="black-bg"] .nx-cons-row {
 
 html[data-theme="black-bg"] .reg-fieldset,
 html[data-theme="black-bg"] .reg-erp-fieldset {
-  background: #d7dde7;
-  border-color: #bcc6d6;
+  background: #dcdad3;
+  border-color: #c5c1b6;
 }
 
 html[data-theme="black-bg"] .reg-fieldset legend,
 html[data-theme="black-bg"] .reg-erp-fieldset > legend {
   background: #ffffff;
-  border-color: #bcc6d6;
+  border-color: #c5c1b6;
 }
 
 html[data-theme="black-bg"] .form-field input,
 html[data-theme="black-bg"] .form-field select,
 html[data-theme="black-bg"] .form-field textarea {
   background: #ffffff;
-  border-color: #b4bfd0;
+  border-color: #bdb8ac;
 }
 
 /* =========================================================
@@ -7251,3 +7252,12 @@ html[data-tenant="casanueva"] .store-req-bday-btn-primary {
 
 
 
+
+html[data-brand="minisistema"] {
+  --nx-bonus-bg: linear-gradient(135deg, #112D3A 0%, #1C4456 100%);
+  --nx-bonus-border: #56D7A1;
+  --nx-bonus-title: #56D7A1;
+  --nx-bonus-desc: #e2f1f8;
+  --nx-bonus-pill-bg: #56D7A1;
+  --nx-bonus-pill-fg: #112D3A;
+}

@@ -1402,7 +1402,7 @@
         const mediaHtml = `<img src="${escapeHtml(resolvedImg.primary)}" data-fb="${escapeHtml(resolvedImg.fallback)}" alt="${name}" ${loadingAttr} onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fb;}else{this.onerror=null;this.src='../sistema/assets/img/icon-192.png';}" />`;
 
         const stockBadgeHtml = hasStock
-          ? `<span class="stock-badge in-stock">Disponible</span>`
+          ? ''
           : `<span class="stock-badge out-stock">Sin Stock</span>`;
 
         const unitPrice = isLogged ? getArticleUnitPrice(art) : 0;
@@ -1451,7 +1451,6 @@
         return `
           <article class="product-card ${hasStock ? '' : 'is-out-of-stock'}">
             <div class="product-card-media" data-action="quickview" data-art-id="${art.id}" title="Ver detalle del producto">
-              <span class="code-badge">#${code}</span>
               ${stockBadgeHtml}
               ${mediaHtml}
               <button type="button" class="btn-quickview-eye" data-action="quickview" data-art-id="${art.id}" title="Ver Detalle" aria-label="Ver detalle de ${name}">
@@ -1464,7 +1463,6 @@
                 <span> · ${rubroName}</span>
               </div>
               <h3 data-action="quickview" data-art-id="${art.id}">${name}</h3>
-              <p class="product-code-line">Cód. #${code}</p>
             </header>
             ${pricingSectionHtml}
             <footer>
@@ -1556,9 +1554,11 @@
           <img src="${escapeHtml(resolvedImg.primary)}" data-fb="${escapeHtml(resolvedImg.fallback)}" alt="${name}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fb;}else{this.onerror=null;this.src='../sistema/assets/img/icon-192.png';}" />
         </div>
         <div class="quickview-details">
-          <span class="stock-badge ${hasStock ? 'in-stock' : 'out-stock'}" style="position:static; display:inline-block; margin-bottom:0.5rem;">
-            ${hasStock ? 'Disponible' : 'Sin Stock'}
-          </span>
+          ${
+            hasStock
+              ? ''
+              : '<span class="stock-badge out-stock" style="position:static; display:inline-block; margin-bottom:0.5rem;">Sin Stock</span>'
+          }
           <h4>${name}</h4>
           <ul class="quickview-meta-list">
             <li><strong>Marca:</strong> ${marcaName}</li>
@@ -1633,12 +1633,13 @@
         <img src="${escapeHtml(resolvedImg.primary)}" data-fb="${escapeHtml(resolvedImg.fallback)}" alt="${name}" onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fb;}else{this.onerror=null;this.src='../sistema/assets/img/icon-192.png';}" />
       </div>
       <div class="quickview-details">
-        <span class="stock-badge ${hasStock ? 'in-stock' : 'out-stock'}" style="position:static; display:inline-block; margin-bottom:0.5rem;">
-          ${hasStock ? 'Disponible' : 'Sin Stock'}
-        </span>
+        ${
+          hasStock
+            ? ''
+            : '<span class="stock-badge out-stock" style="position:static; display:inline-block; margin-bottom:0.5rem;">Sin Stock</span>'
+        }
         <h4>${name}</h4>
         <ul class="quickview-meta-list">
-          <li><strong>Código de Artículo:</strong> #${code}</li>
           <li><strong>Marca:</strong> ${marcaName}</li>
           <li><strong>Categoría / Rubro:</strong> ${rubroName}</li>
           <li><strong>Código de Barras (EAN):</strong> ${barcodes}</li>
@@ -2642,7 +2643,7 @@
           <div class="cart-item-row">
             <div class="cart-item-info">
               <strong class="cart-item-title">${escapeHtml(item.no)}</strong>
-              <small class="cart-item-meta">Cód. #${escapeHtml(item.co)} · Unit. ${formatArs(unitPrice)}</small>
+              <small class="cart-item-meta">Unit. ${formatArs(unitPrice)}</small>
             </div>
             <input type="number" class="qty-stepper cart-item-qty" min="1" max="999" value="${item.qty}" data-cart-qty-id="${item.id}" aria-label="Cantidad" />
             <strong class="cart-item-price">${formatArs(subtotal)}</strong>
@@ -5862,9 +5863,17 @@
       subEl.hidden = true;
     }
     if (avatarEl) {
-      const defaultCnIcon = `<img src="assets/img/icon-192.png?v=25" alt="CN" style="width:100%;height:100%;border-radius:50%;object-fit:contain;background:#ffffff;display:block;" />`;
+      const tenantIconUrl =
+        (STORE_BRAND && STORE_BRAND.assets && STORE_BRAND.assets.icon192) ||
+        (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.slug === 'casanueva'
+          ? '/sistema/assets/img/casanueva/icon-192.png?v=26'
+          : window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase
+            ? '/sistema/assets/img/minisistema/icon-192.png?v=4'
+            : '/sistema/assets/img/casanueva/icon-192.png?v=26');
+      const safeIconUrl = escapeHtml(tenantIconUrl);
+      const defaultCnIcon = `<img src="${safeIconUrl}" alt="${escapeHtml(STORE_BRAND?.name || 'CN')}" style="width:100%;height:100%;border-radius:50%;object-fit:contain;background:#ffffff;display:block;" />`;
       if (fotoUrl) {
-        avatarEl.innerHTML = `<img src="${escapeHtml(fotoUrl)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;" onerror="this.outerHTML='<img src=&quot;assets/img/icon-192.png?v=25&quot; alt=&quot;CN&quot; style=&quot;width:100%;height:100%;border-radius:50%;object-fit:contain;background:#ffffff;display:block;&quot; />'" />`;
+        avatarEl.innerHTML = `<img src="${escapeHtml(fotoUrl)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;" onerror="this.outerHTML='<img src=&quot;${safeIconUrl}&quot; alt=&quot;&quot; style=&quot;width:100%;height:100%;border-radius:50%;object-fit:contain;background:#ffffff;display:block;&quot; />'" />`;
       } else {
         avatarEl.innerHTML = defaultCnIcon;
       }
@@ -6087,6 +6096,13 @@
       img.src = src;
     });
 
+  const getStoreEmbajadorInitials = (name) => {
+    const parts = String(name || '').replace(/,/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'CN';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
   const paintStoreEmbajadorFlyer = (canvas, cli, format, assets = {}) => {
     if (!canvas || !cli) return;
     const isFeed = format === 'feed';
@@ -6120,243 +6136,266 @@
       return lines.slice(0, maxLines);
     };
 
-    const { cnLogoImg, clubLogoImg, photoImg, qrImg } = assets;
+    // Paleta estricta oficial Casa Nueva Supermercado (logo-full.svg): SOLO Negro Grafito, Dorado y Blanco
+    const CN_BG = '#15171C';
+    const CN_SURFACE = '#1E2129';
+    const CN_GOLD = '#DFA91C';
+    const CN_WHITE = '#FFFFFF';
+    const CN_MUTED = '#E6E2D8';
+
+    const { cnLogoImg, photoImg, qrImg } = assets;
     const anio = getActiveEmbajadorBirthYear(cli);
     const refCode = getClientReferralCode(cli);
     const fullName = String(cli.nombre || cli.no || 'EMBAJADOR CASA NUEVA').trim().toUpperCase();
+    const initials = getStoreEmbajadorInitials(fullName);
 
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#07070b');
-    bg.addColorStop(0.5, '#12100a');
-    bg.addColorStop(1, '#050508');
-    ctx.fillStyle = bg;
+    ctx.fillStyle = CN_BG;
     ctx.fillRect(0, 0, W, H);
 
-    const glowTop = ctx.createRadialGradient(W / 2, isFeed ? 180 : 320, 20, W / 2, isFeed ? 180 : 320, isFeed ? 520 : 640);
-    glowTop.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
-    glowTop.addColorStop(1, 'rgba(212, 175, 55, 0)');
-    ctx.fillStyle = glowTop;
-    ctx.fillRect(0, 0, W, H);
-
-    const glowBot = ctx.createRadialGradient(W / 2, H - 180, 20, W / 2, H - 180, 480);
-    glowBot.addColorStop(0, 'rgba(67, 217, 147, 0.14)');
-    glowBot.addColorStop(1, 'rgba(67, 217, 147, 0)');
-    ctx.fillStyle = glowBot;
-    ctx.fillRect(0, H * 0.45, W, H * 0.55);
-
-    roundBox(32, 32, W - 64, H - 64, 42);
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    roundBox(48, 48, W - 96, H - 96, 34);
-    ctx.strokeStyle = 'rgba(243, 215, 145, 0.20)';
-    ctx.lineWidth = 2;
+    roundBox(34, 34, W - 68, H - 68, 36);
+    ctx.strokeStyle = CN_GOLD;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     if (!isFeed) {
-      if (cnLogoImg) ctx.drawImage(cnLogoImg, 84, 82, 134, 134);
-      if (clubLogoImg) {
-        const cH = 92;
-        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
-        ctx.drawImage(clubLogoImg, W - 84 - cW, 103, cW, cH);
+      // === FORMATO HISTORIA / ESTADO 9:16 (1080 x 1920) ===
+      const logoSize = 236;
+      const logoX = Math.round((W - logoSize) / 2);
+      const logoY = 74;
+      if (cnLogoImg) {
+        ctx.drawImage(cnLogoImg, logoX, logoY, logoSize, logoSize);
       }
 
-      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
-      ctx.font = '900 28px "Rubik", "Segoe UI", sans-serif';
-      const pillW = Math.min(860, Math.max(540, ctx.measureText(pillText).width + 90));
-      const pillX = Math.round((W - pillW) / 2);
-      const pillY = 258;
-      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
-      goldGrad.addColorStop(0, '#c8961e');
-      goldGrad.addColorStop(0.5, '#f6db88');
-      goldGrad.addColorStop(1, '#d4a41e');
-      roundBox(pillX, pillY, pillW, 64, 32);
-      ctx.fillStyle = goldGrad;
+      ctx.fillStyle = CN_GOLD;
+      roundBox(110, 336, W - 220, 4, 2);
       ctx.fill();
-      ctx.fillStyle = '#09090d';
+
+      const pillText = anio ? `EMBAJADOR OFICIAL · CLASE ${anio}` : 'EMBAJADOR OFICIAL';
+      ctx.font = '800 28px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(820, Math.max(480, ctx.measureText(pillText).width + 88));
+      const pillX = Math.round((W - pillW) / 2);
+      const pillY = 374;
+      roundBox(pillX, pillY, pillW, 60, 30);
+      ctx.fillStyle = CN_GOLD;
+      ctx.fill();
+      ctx.fillStyle = CN_BG;
       ctx.textAlign = 'center';
-      ctx.fillText(pillText, W / 2, pillY + 42);
+      ctx.fillText(pillText, W / 2, pillY + 40);
 
       const avCx = W / 2;
-      const avCy = 468;
-      const avR = 114;
+      const avCy = 556;
+      const avR = 92;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(avCx, avCy, avR + 10, 0, Math.PI * 2);
-      ctx.fillStyle = '#d4af37';
+      ctx.arc(avCx, avCy, avR + 6, 0, Math.PI * 2);
+      ctx.fillStyle = CN_GOLD;
       ctx.fill();
       ctx.restore();
+
       ctx.save();
       ctx.beginPath();
       ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
       ctx.closePath();
       ctx.clip();
-      ctx.fillStyle = '#14171f';
+      ctx.fillStyle = CN_SURFACE;
       ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
-      const avImg = photoImg || cnLogoImg;
-      if (avImg) ctx.drawImage(avImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
+      if (photoImg) {
+        ctx.drawImage(photoImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
+      } else {
+        ctx.fillStyle = CN_WHITE;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 66px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+        ctx.fillText(initials, avCx, avCy + 4);
+        ctx.textBaseline = 'alphabetic';
+      }
       ctx.restore();
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = CN_WHITE;
       ctx.textAlign = 'center';
-      ctx.font = '900 44px "Rubik", "Segoe UI", sans-serif';
-      const nLines = wrapLines(fullName, 880, 2);
-      nLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 650 + i * 50));
+      ctx.font = '800 44px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapLines(fullName, 860, 2);
+      nLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 712 + i * 50));
 
-      const afterNameY = nLines.length > 1 ? 748 : 706;
-      ctx.fillStyle = '#e5dcc5';
-      ctx.font = '600 28px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('TE INVITA A SUMARTE GRATIS A LA APP DE CASA NUEVA', W / 2, afterNameY);
+      const subY = nLines.length > 1 ? 808 : 764;
+      ctx.fillStyle = CN_MUTED;
+      ctx.font = '500 28px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Te invita a registrarte gratis en nuestra App', W / 2, subY);
 
-      const heroY = afterNameY + 44;
-      const heroH = 264;
-      roundBox(84, heroY, W - 168, heroH, 34);
-      const heroBg = ctx.createLinearGradient(84, heroY, W - 84, heroY + heroH);
-      heroBg.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
-      heroBg.addColorStop(1, 'rgba(20, 23, 31, 0.92)');
-      ctx.fillStyle = heroBg;
+      const heroY = subY + 42;
+      const heroH = 266;
+      roundBox(96, heroY, W - 192, heroH, 28);
+      ctx.fillStyle = CN_SURFACE;
       ctx.fill();
-      ctx.strokeStyle = '#d4af37';
+      ctx.strokeStyle = CN_GOLD;
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      ctx.fillStyle = '#f6db88';
-      ctx.font = '800 30px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('REGISTRATE CON MI RECOMENDACIÓN Y GANÁ', W / 2, heroY + 62);
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '700 26px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE CON MI RECOMENDACIÓN Y GANÁ', W / 2, heroY + 58);
 
-      ctx.fillStyle = '#43d993';
-      ctx.font = '900 84px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillStyle = CN_GOLD;
+      ctx.font = '900 88px "Montserrat", "Rubik", "Segoe UI", sans-serif';
       ctx.fillText('+1.500 PUNTOS', W / 2, heroY + 158);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 27px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Canjealos por premios reales en Club Fidel · Casa Nueva', W / 2, heroY + 218);
+      ctx.fillStyle = CN_GOLD;
+      roundBox(260, heroY + 186, W - 520, 3, 2);
+      ctx.fill();
 
-      const qrSize = 460;
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '600 26px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios en Casa Nueva Supermercado', W / 2, heroY + 232);
+
+      const qrSize = 440;
       const qrX = Math.round((W - qrSize) / 2);
       const qrY = heroY + heroH + 46;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 36;
-      ctx.shadowOffsetY = 14;
-      roundBox(qrX, qrY, qrSize, qrSize, 36);
-      ctx.fillStyle = '#ffffff';
+      roundBox(qrX, qrY, qrSize, qrSize, 28);
+      ctx.fillStyle = CN_WHITE;
       ctx.fill();
-      ctx.restore();
-      if (qrImg) ctx.drawImage(qrImg, qrX + 26, qrY + 26, qrSize - 52, qrSize - 52);
+      if (qrImg) ctx.drawImage(qrImg, qrX + 24, qrY + 24, qrSize - 48, qrSize - 48);
 
-      const codeY = qrY + qrSize + 34;
-      roundBox(210, codeY, W - 420, 74, 20);
-      ctx.fillStyle = '#181a22';
+      const codeY = qrY + qrSize + 32;
+      roundBox(220, codeY, W - 440, 72, 18);
+      ctx.fillStyle = CN_SURFACE;
       ctx.fill();
-      ctx.strokeStyle = '#d4af37';
+      ctx.strokeStyle = CN_GOLD;
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      ctx.fillStyle = '#f6db88';
-      ctx.font = '900 36px "JetBrains Mono", monospace';
-      ctx.fillText(`CÓDIGO: ${refCode}`, W / 2, codeY + 49);
+      ctx.fillStyle = CN_GOLD;
+      ctx.font = '800 34px "JetBrains Mono", monospace';
+      ctx.fillText(`CÓDIGO: ${refCode}`, W / 2, codeY + 47);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 28px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Escaneá el QR o ingresá en www.cn.com.ar', W / 2, H - 154);
+      ctx.fillStyle = CN_GOLD;
+      roundBox(110, H - 184, W - 220, 3, 2);
+      ctx.fill();
 
-      ctx.fillStyle = '#f6db88';
-      ctx.font = '800 25px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('PROMOCIÓN VIGENTE HASTA EL 31/01/2027 · ALCIRA GIGENA', W / 2, H - 98);
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '800 30px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar', W / 2, H - 134);
+
+      ctx.fillStyle = CN_GOLD;
+      ctx.font = '700 23px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Vigente hasta el 31/01/2027 · Alcira Gigena', W / 2, H - 88);
     } else {
-      if (cnLogoImg) ctx.drawImage(cnLogoImg, 72, 68, 108, 108);
-      if (clubLogoImg) {
-        const cH = 74;
-        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
-        ctx.drawImage(clubLogoImg, W - 72 - cW, 85, cW, cH);
+      // === FORMATO POSTEO CUADRADO 1:1 (1080 x 1080) ===
+      if (cnLogoImg) {
+        ctx.drawImage(cnLogoImg, 74, 66, 152, 152);
       }
 
-      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
-      ctx.font = '900 24px "Rubik", "Segoe UI", sans-serif';
-      const pillW = Math.min(760, Math.max(480, ctx.measureText(pillText).width + 72));
-      const pillX = Math.round((W - pillW) / 2);
-      const pillY = 196;
-      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
-      goldGrad.addColorStop(0, '#c8961e');
-      goldGrad.addColorStop(0.5, '#f6db88');
-      goldGrad.addColorStop(1, '#d4a41e');
-      roundBox(pillX, pillY, pillW, 54, 27);
-      ctx.fillStyle = goldGrad;
+      const pillText = anio ? `EMBAJADOR OFICIAL · CLASE ${anio}` : 'EMBAJADOR OFICIAL';
+      ctx.font = '800 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(720, Math.max(460, ctx.measureText(pillText).width + 64));
+      const pillX = 258;
+      const pillY = 92;
+      roundBox(pillX, pillY, pillW, 52, 26);
+      ctx.fillStyle = CN_GOLD;
       ctx.fill();
-      ctx.fillStyle = '#09090d';
+      ctx.fillStyle = CN_BG;
       ctx.textAlign = 'center';
-      ctx.fillText(pillText, W / 2, pillY + 35);
+      ctx.fillText(pillText, pillX + pillW / 2, pillY + 35);
 
-      const leftCx = 335;
-      const avR = 78;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '600 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Registrate gratis en la App de Casa Nueva', pillX + 8, 192);
+
+      ctx.fillStyle = CN_GOLD;
+      roundBox(74, 244, W - 148, 3.5, 2);
+      ctx.fill();
+
+      ctx.fillStyle = CN_GOLD;
+      roundBox(594, 278, 3.5, 650, 2);
+      ctx.fill();
+
+      const leftCx = 334;
+      const avR = 76;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(leftCx, 368, avR + 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#d4af37';
+      ctx.arc(leftCx, 368, avR + 5, 0, Math.PI * 2);
+      ctx.fillStyle = CN_GOLD;
       ctx.fill();
       ctx.restore();
+
       ctx.save();
       ctx.beginPath();
       ctx.arc(leftCx, 368, avR, 0, Math.PI * 2);
       ctx.closePath();
       ctx.clip();
-      ctx.fillStyle = '#14171f';
+      ctx.fillStyle = CN_SURFACE;
       ctx.fillRect(leftCx - avR, 368 - avR, avR * 2, avR * 2);
-      const avImg = photoImg || cnLogoImg;
-      if (avImg) ctx.drawImage(avImg, leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      if (photoImg) {
+        ctx.drawImage(photoImg, leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      } else {
+        ctx.fillStyle = CN_WHITE;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 54px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+        ctx.fillText(initials, leftCx, 372);
+        ctx.textBaseline = 'alphabetic';
+      }
       ctx.restore();
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = CN_WHITE;
       ctx.textAlign = 'center';
-      ctx.font = '900 32px "Rubik", "Segoe UI", sans-serif';
-      const nLines = wrapLines(fullName, 510, 2);
+      ctx.font = '800 32px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapLines(fullName, 490, 2);
       nLines.forEach((ln, i) => ctx.fillText(ln, leftCx, 496 + i * 38));
 
-      const boxY = 568;
-      roundBox(72, boxY, 526, 290, 28);
-      ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
+      const boxY = 582;
+      roundBox(74, boxY, 490, 310, 24);
+      ctx.fillStyle = CN_SURFACE;
       ctx.fill();
-      ctx.strokeStyle = '#d4af37';
+      ctx.strokeStyle = CN_GOLD;
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      ctx.fillStyle = '#f6db88';
-      ctx.font = '800 24px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('REGISTRATE GRATIS Y GANÁ', leftCx, boxY + 60);
-      ctx.fillStyle = '#43d993';
-      ctx.font = '900 66px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('+1.500 PTS', leftCx, boxY + 148);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 22px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Canjealos por premios reales', leftCx, boxY + 206);
-      ctx.fillText('en Club Fidel · Casa Nueva', leftCx, boxY + 240);
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '700 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE GRATIS Y GANÁ', leftCx, boxY + 62);
 
-      const qrBoxSize = 370;
+      ctx.fillStyle = CN_GOLD;
+      ctx.font = '900 66px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('+1.500 PTS', leftCx, boxY + 150);
+
+      ctx.fillStyle = CN_GOLD;
+      roundBox(leftCx - 140, boxY + 180, 280, 3, 2);
+      ctx.fill();
+
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '600 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios', leftCx, boxY + 228);
+      ctx.fillText('en Casa Nueva Supermercado', leftCx, boxY + 262);
+
+      const qrBoxSize = 368;
       const qrX = 636;
-      const qrY = 304;
-      roundBox(qrX, qrY, qrBoxSize, qrBoxSize, 30);
-      ctx.fillStyle = '#ffffff';
+      const qrY = 296;
+      roundBox(qrX, qrY, qrBoxSize, qrBoxSize, 26);
+      ctx.fillStyle = CN_WHITE;
       ctx.fill();
-      if (qrImg) ctx.drawImage(qrImg, qrX + 22, qrY + 22, qrBoxSize - 44, qrBoxSize - 44);
+      if (qrImg) ctx.drawImage(qrImg, qrX + 20, qrY + 20, qrBoxSize - 40, qrBoxSize - 40);
 
-      roundBox(qrX, qrY + qrBoxSize + 24, qrBoxSize, 72, 18);
-      ctx.fillStyle = '#181a22';
+      roundBox(qrX, qrY + qrBoxSize + 28, qrBoxSize, 72, 18);
+      ctx.fillStyle = CN_SURFACE;
       ctx.fill();
-      ctx.strokeStyle = '#d4af37';
+      ctx.strokeStyle = CN_GOLD;
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      ctx.fillStyle = '#f6db88';
-      ctx.font = '900 32px "JetBrains Mono", monospace';
-      ctx.fillText(refCode, qrX + qrBoxSize / 2, qrY + qrBoxSize + 70);
+      ctx.fillStyle = CN_GOLD;
+      ctx.font = '800 32px "JetBrains Mono", monospace';
+      ctx.fillText(`CÓDIGO: ${refCode}`, qrX + qrBoxSize / 2, qrY + qrBoxSize + 74);
 
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '600 21px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Escaneá el QR para registrarte', qrX + qrBoxSize / 2, qrY + qrBoxSize + 130);
+      ctx.fillStyle = CN_MUTED;
+      ctx.font = '600 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Escaneá el QR para registrarte', qrX + qrBoxSize / 2, qrY + qrBoxSize + 142);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 26px "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('www.cn.com.ar  ·  Vigente hasta el 31/01/2027', W / 2, H - 86);
+      ctx.fillStyle = CN_GOLD;
+      roundBox(74, H - 122, W - 148, 3, 2);
+      ctx.fill();
+
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '700 25px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar  ·  Vigente hasta el 31/01/2027  ·  Alcira Gigena', W / 2, H - 72);
     }
   };
 
@@ -6367,24 +6406,23 @@
     const cli = state.client;
     const shareUrl = getClientReferralUrl(cli);
     paintStoreEmbajadorFlyer(canvas, cli, storeEmbajadorFlyerFormat, {});
-    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=09090d&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=15171c&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
     const userPhoto = String(cli.fotoUrl || cli.picture || '').trim();
-    const [cnLogoImg, clubLogoImg, photoImg, qrImg] = await Promise.all([
+    const [cnLogoImg, photoImg, qrImg] = await Promise.all([
       loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-full.png'),
-      loadStoreFlyerImageSafe('assets/img/club-fidel/club-fidel-logo-horiz.png?v=40'),
       userPhoto ? loadStoreFlyerImageSafe(userPhoto) : Promise.resolve(null),
       loadStoreFlyerImageSafe(qrSrc)
     ]);
     if (seq === storeEmbajadorFlyerSeq) {
-      paintStoreEmbajadorFlyer(canvas, cli, storeEmbajadorFlyerFormat, { cnLogoImg, clubLogoImg, photoImg, qrImg });
+      paintStoreEmbajadorFlyer(canvas, cli, storeEmbajadorFlyerFormat, { cnLogoImg, photoImg, qrImg });
     }
   };
 
   const syncStoreEmbajadorFmtBtns = () => {
     const bS = document.getElementById('btn-nx-emb-fmt-story');
     const bF = document.getElementById('btn-nx-emb-fmt-feed');
-    const activeCss = 'height:38px; border-radius:10px; border:1.5px solid #d4a41e; background:linear-gradient(135deg,#f7d060,#d4a41e); color:#09090d; font-weight:900; font-size:0.84rem; cursor:pointer;';
-    const idleCss = 'height:38px; border-radius:10px; border:1.5px solid rgba(212,164,30,0.4); background:#181820; color:#f6db88; font-weight:800; font-size:0.84rem; cursor:pointer;';
+    const activeCss = 'height:38px; border-radius:10px; border:1.5px solid #DFA91C; background:#DFA91C; color:#15171C; font-weight:800; font-size:0.84rem; cursor:pointer;';
+    const idleCss = 'height:38px; border-radius:10px; border:1.5px solid rgba(223,169,28,0.45); background:#1E2129; color:#FFFFFF; font-weight:700; font-size:0.84rem; cursor:pointer;';
     if (bS) bS.style.cssText = storeEmbajadorFlyerFormat === 'story' ? activeCss : idleCss;
     if (bF) bF.style.cssText = storeEmbajadorFlyerFormat === 'feed' ? activeCss : idleCss;
   };
@@ -6438,35 +6476,35 @@
     const ptsEarned = Math.max(count * 2000, Number(embInfo.puntosGanadosEmbajador ?? state.client.embajadorPuntosGanados ?? 0));
 
     if (refBadge) {
-      refBadge.textContent = '★ EMBAJADOR OFICIAL · +2.000 PTS VOS / +1.500 PTS TU INVITADO';
-      refBadge.style.background = '#15130c';
-      refBadge.style.color = '#f6db88';
+      refBadge.textContent = 'EMBAJADOR OFICIAL · +2.000 PTS VOS / +1.500 PTS TU INVITADO';
+      refBadge.style.background = '#15171C';
+      refBadge.style.color = '#DFA91C';
     }
-    if (refTitle) refTitle.textContent = `★ Embajador Oficial Casa Nueva${anio ? ` · Clase ${anio}` : ''}`;
+    if (refTitle) refTitle.textContent = `Embajador Oficial Casa Nueva${anio ? ` · Clase ${anio}` : ''}`;
     if (refDesc) {
       refDesc.innerHTML = `Hasta el <strong>31/01/2027</strong>: ganás <strong>+2.000 puntos</strong> por cada usuario que registres en la App y cada invitado recibe <strong>+1.500 puntos</strong>.`;
     }
 
     if (!slot) return;
     slot.innerHTML = `
-      <div style="background:linear-gradient(135deg,#0d0d12 0%,#1c160a 100%);border:1.5px solid #d4a41e;border-radius:16px;padding:1rem 1.05rem;color:#ffffff;box-shadow:0 12px 28px rgba(0,0,0,0.34);">
+      <div style="background:#15171C;border:1.5px solid #DFA91C;border-radius:16px;padding:1rem 1.05rem;color:#FFFFFF;box-shadow:0 12px 28px rgba(0,0,0,0.34);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:0.6rem;">
-            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:36px;height:36px;border-radius:10px;object-fit:contain;" />
+          <div style="display:flex;align-items:center;gap:0.65rem;">
+            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:40px;height:40px;border-radius:50%;object-fit:contain;" />
             <div>
-              <strong style="display:block;font-size:0.95rem;color:#f6db88;line-height:1.2;">★ Embajador Oficial${anio ? ` · Clase ${anio}` : ''}</strong>
-              <span style="font-size:0.76rem;color:#cbd5e1;">Código: <strong style="color:#ffffff;font-family:'JetBrains Mono',monospace;">${escapeHtml(refCode)}</strong> · Hasta el 31/01/2027</span>
+              <strong style="display:block;font-size:0.95rem;color:#DFA91C;line-height:1.2;">Embajador Oficial${anio ? ` · Clase ${anio}` : ''}</strong>
+              <span style="font-size:0.76rem;color:#E6E2D8;">Código: <strong style="color:#FFFFFF;font-family:'JetBrains Mono',monospace;">${escapeHtml(refCode)}</strong> · Hasta el 31/01/2027</span>
             </div>
           </div>
-          <span style="padding:0.24rem 0.68rem;border-radius:999px;background:rgba(67,217,147,0.16);border:1px solid #43d993;color:#43d993;font-size:0.73rem;font-weight:900;">${count} registro(s) · +${ptsEarned.toLocaleString('es-AR')} pts</span>
+          <span style="padding:0.24rem 0.7rem;border-radius:999px;background:#1E2129;border:1px solid #DFA91C;color:#DFA91C;font-size:0.73rem;font-weight:800;">${count} registro(s) · +${ptsEarned.toLocaleString('es-AR')} pts</span>
         </div>
-        <div style="margin-top:0.6rem;font-size:0.81rem;color:#e5e5ef;line-height:1.4;">
-          Ganás <strong style="color:#43d993;">+2.000 pts</strong> por cada persona que registres y cada invitado gana <strong style="color:#f6db88;">+1.500 pts</strong>.
+        <div style="margin-top:0.6rem;font-size:0.81rem;color:#E6E2D8;line-height:1.4;">
+          Ganás <strong style="color:#DFA91C;">+2.000 pts</strong> por cada persona que registres y cada invitado gana <strong style="color:#FFFFFF;">+1.500 pts</strong>.
         </div>
         <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:0.5rem;margin-top:0.8rem;">
-          <button type="button" data-nx-emb-open-flyer="1" style="height:38px;border-radius:10px;border:none;background:linear-gradient(135deg,#f7d060,#d4a41e);color:#09090d;font-weight:900;font-size:0.79rem;cursor:pointer;">Mi Flyer</button>
-          <button type="button" data-nx-emb-wa="1" style="height:38px;border-radius:10px;border:1px solid rgba(67,217,147,0.55);background:rgba(22,163,74,0.22);color:#ffffff;font-weight:800;font-size:0.79rem;cursor:pointer;">WhatsApp</button>
-          <button type="button" data-nx-emb-copy="1" style="height:38px;border-radius:10px;border:1px solid rgba(212,164,30,0.45);background:rgba(255,255,255,0.06);color:#f6db88;font-weight:800;font-size:0.79rem;cursor:pointer;">Copiar Link</button>
+          <button type="button" data-nx-emb-open-flyer="1" style="height:38px;border-radius:10px;border:none;background:#DFA91C;color:#15171C;font-weight:800;font-size:0.79rem;cursor:pointer;">Mi Flyer</button>
+          <button type="button" data-nx-emb-wa="1" style="height:38px;border-radius:10px;border:1.5px solid #DFA91C;background:#1E2129;color:#FFFFFF;font-weight:700;font-size:0.79rem;cursor:pointer;">WhatsApp</button>
+          <button type="button" data-nx-emb-copy="1" style="height:38px;border-radius:10px;border:1.5px solid #DFA91C;background:#1E2129;color:#DFA91C;font-weight:700;font-size:0.79rem;cursor:pointer;">Copiar Link</button>
         </div>
       </div>
     `;
@@ -6583,6 +6621,7 @@
       if (instBannerPill) {
         instBannerPill.textContent = '✓ +1.000 PTS ACREDITADOS';
         instBannerPill.style.background = '#15803d';
+        instBannerPill.style.color = '#ffffff';
       }
     } else {
       if (instBannerTitle) instBannerTitle.textContent = '¡Regalo de +1.000 Puntos en el Catálogo!';
@@ -6593,6 +6632,7 @@
       if (instBannerPill) {
         instBannerPill.textContent = '+1.000 PTS GRATIS';
         instBannerPill.style.background = '#d4a41e';
+        instBannerPill.style.color = '#18181b';
       }
     }
 
@@ -8141,7 +8181,7 @@
     featuredEl.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
         <div>
-          <span style="font-size:0.74rem; font-weight:800; color:#b45309; text-transform:uppercase;">CÓD. #${escapeHtml(exact.c)} · ${escapeHtml(rubroName)} · ${escapeHtml(marcaName)}</span>
+          <span style="font-size:0.74rem; font-weight:800; color:#b45309; text-transform:uppercase;">${escapeHtml(rubroName)} · ${escapeHtml(marcaName)}</span>
           <h4 style="margin:0.25rem 0; font-size:1.25rem; color:#18181b;">${escapeHtml(exact.n)}</h4>
           <span style="font-size:0.78rem; color:#52525b;">EAN: ${escapeHtml(eanText)} · Stock: ${Number(exact.sf) > 0 ? 'Disponible' : 'Consultar'}</span>
           ${scaleLine}
@@ -8165,7 +8205,7 @@
           <div class="nx-cons-row">
             <div>
               <strong style="display:block; font-size:0.9rem; color:#18181b;">${escapeHtml(art.n)}</strong>
-              <small style="color:#71717a;">Cód. #${escapeHtml(art.c)} · ${escapeHtml(state.marcasMap.get(Number(art.mk)) || '')}</small>
+              <small style="color:#71717a;">${escapeHtml(state.marcasMap.get(Number(art.mk)) || '')}</small>
             </div>
             <div style="display:flex; align-items:center; gap:0.65rem;">
               <strong style="font-size:1.05rem; color:#18181b;">${formatArs(p)}</strong>
@@ -8332,7 +8372,7 @@
             <div class="nx-sc-item-row">
               <div style="flex:1 1 200px;">
                 <strong style="display:block; font-size:0.92rem; color:#18181b;">${escapeHtml(it.n)}</strong>
-                <small style="color:#71717a;">Cód. #${escapeHtml(it.c)} · Unit.: ${formatArs(it.precioUnit)}</small>
+                <small style="color:#71717a;">Unit.: ${formatArs(it.precioUnit)}</small>
               </div>
               <div style="display:flex; align-items:center; gap:0.45rem;">
                 <button type="button" class="btn-outline-theme" style="padding:0.25rem 0.6rem;" data-sc-dec="${idx}">−</button>
@@ -10186,7 +10226,7 @@
         return `
           <article class="product-card nx-premio-product-card ${canAfford ? '' : 'is-pts-insufficient'}">
             <div class="product-card-media" data-action="quickview" data-art-id="${art.id}" title="Ver detalle del premio">
-              <span class="stock-badge ${hasStock ? 'in-stock' : 'out-stock'}">${hasStock ? 'Disponible' : 'Sin Stock'}</span>
+              ${hasStock ? '' : '<span class="stock-badge out-stock">Sin Stock</span>'}
               ${mediaHtml}
               <button type="button" class="btn-quickview-eye" data-action="quickview" data-art-id="${art.id}" title="Ver Detalle" aria-label="Ver detalle de ${name}">
                 👁️
@@ -10701,7 +10741,7 @@
     });
 
     // Instalación PWA Oficial y Actualización Automática en Segundo Plano (Android / Chrome / Edge / iOS)
-    let deferredInstallPrompt = null;
+    let deferredInstallPrompt = window.__MS_DEFERRED_INSTALL_PROMPT__ || null;
     const CURRENT_PWA_VERSION = String(window.CARRITO_APP_VERSION || 'v49-20261124').trim();
     let pwaAutoReloading = false;
     let pendingAutoUpdateVer = '';
@@ -10820,7 +10860,7 @@
         }
       });
 
-      window.addEventListener('load', () => {
+      const registerCarritoSw = () => {
         const swScope =
           window.ERP_BRAND && window.ERP_BRAND.optionType === 2 && !window.ERP_BRAND.isBase && window.ERP_BRAND.slug
             ? '/' + window.ERP_BRAND.slug + '/'
@@ -10848,11 +10888,17 @@
           .catch(() => {});
 
         setTimeout(checkRemotePwaVersion, 1500);
-      });
+      };
+
+      registerCarritoSw();
     } else {
-      window.addEventListener('load', () => {
+      if (document.readyState === 'complete') {
         setTimeout(checkRemotePwaVersion, 1500);
-      });
+      } else {
+        window.addEventListener('load', () => {
+          setTimeout(checkRemotePwaVersion, 1500);
+        });
+      }
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -10891,19 +10937,190 @@
     window.addEventListener('beforeinstallprompt', (ev) => {
       ev.preventDefault();
       deferredInstallPrompt = ev;
+      window.__MS_DEFERRED_INSTALL_PROMPT__ = ev;
     });
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
+      window.__MS_DEFERRED_INSTALL_PROMPT__ = null;
       markPwaInstalledFlag();
       const stEl = document.getElementById('nx-install-pwa-status');
       if (stEl) {
-        stEl.textContent = '✅ ¡La App Oficial de Casa Nueva ya está instalada en tu dispositivo!';
+        stEl.textContent = `✅ ¡La App Oficial de ${(STORE_BRAND && STORE_BRAND.name) || 'Casa Nueva'} ya está instalada en tu dispositivo!`;
         stEl.className = 'form-feedback is-success';
         stEl.hidden = false;
       }
-      showToast('✅ ¡App Oficial Casa Nueva instalada correctamente!');
+      showToast(`✅ ¡App Oficial ${(STORE_BRAND && STORE_BRAND.name) || 'Casa Nueva'} instalada correctamente!`);
       checkAndClaimPwaInstallBonus(true);
     });
+
+    const getInstallGuideLogoUrl = () => {
+      if (STORE_BRAND && STORE_BRAND.assets && (STORE_BRAND.assets.icon192 || STORE_BRAND.assets.logo1x1)) {
+        return STORE_BRAND.assets.icon192 || STORE_BRAND.assets.logo1x1;
+      }
+      if (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.slug === 'casanueva') {
+        return '/sistema/assets/img/casanueva/icon-192.png?v=26';
+      }
+      if (window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.isBase) {
+        return '/sistema/assets/img/minisistema/icon-192.png?v=4';
+      }
+      return '/sistema/assets/img/casanueva/icon-192.png?v=26';
+    };
+
+    const detectAndroidBrowserContext = () => {
+      const uaNow = String(navigator.userAgent || '');
+      const isAndroid = /Android/i.test(uaNow);
+      const isWebView =
+        isAndroid &&
+        (/(?:;\s*wv\)|Version\/[\d.]+\s+Chrome\/)/i.test(uaNow) ||
+          /FBAN|FBAV|Instagram|WhatsApp|TikTok|Snapchat|LinkedInApp|Line\/|GSA\//i.test(uaNow));
+      const isSamsung = isAndroid && /SamsungBrowser/i.test(uaNow);
+      const isMiBrowser = isAndroid && /MiuiBrowser|XiaoMi/i.test(uaNow);
+      const isHuawei = isAndroid && /HuaweiBrowser|HBPC/i.test(uaNow);
+      const isFirefox = isAndroid && /Firefox|FxiOS/i.test(uaNow);
+      const isOpera = isAndroid && /OPR\/|Opera/i.test(uaNow);
+      const isEdge = isAndroid && /EdgA\//i.test(uaNow);
+      const isChrome =
+        isAndroid &&
+        /Chrome\//i.test(uaNow) &&
+        !isWebView &&
+        !isSamsung &&
+        !isMiBrowser &&
+        !isHuawei &&
+        !isOpera &&
+        !isEdge;
+      return {
+        isAndroid,
+        isWebView,
+        isSamsung,
+        isMiBrowser,
+        isHuawei,
+        isFirefox,
+        isOpera,
+        isEdge,
+        isChrome
+      };
+    };
+
+    const openAndroidInstallGuideModal = (ctx) => {
+      const existing = document.getElementById('nx-android-install-modal');
+      if (existing) existing.remove();
+
+      const brandName = (STORE_BRAND && STORE_BRAND.name) || 'Casa Nueva';
+      const logoUrl = getInstallGuideLogoUrl();
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const cardBg = isDark ? '#14161d' : '#ffffff';
+      const textMain = isDark ? '#f8fafc' : '#111827';
+      const textMuted = isDark ? '#cbd5e1' : '#475569';
+      const stepBg = isDark ? '#1e222d' : '#f8fafc';
+      const borderCol = isDark ? 'rgba(255,255,255,0.14)' : '#e2e8f0';
+      const accentCol =
+        STORE_BRAND && STORE_BRAND.isCasaNueva
+          ? '#d4a41e'
+          : (STORE_BRAND && STORE_BRAND.accentHex) || '#56D7A1';
+      const accentText = '#0f172a';
+
+      const targetPathAndQuery = `${window.location.pathname || '/carrito'}?panel=1&instalar=1`;
+      const targetFullUrl = `${window.location.origin}${targetPathAndQuery}`;
+      const chromeIntentUrl = `intent://${window.location.host}${targetPathAndQuery}#Intent;scheme=${window.location.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(targetFullUrl)};end`;
+
+      const needsChromeRedirect = ctx.isWebView || ctx.isMiBrowser || ctx.isHuawei;
+      let subtitle = 'Instalación en Android';
+      let stepsHtml = '';
+
+      if (needsChromeRedirect) {
+        subtitle = 'Este navegador interno bloquea la instalación';
+        stepsHtml = `
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>1.</strong> Tocá <strong>"Abrir en Chrome"</strong> abajo (o el menú <strong>⋮ → Abrir en el navegador</strong>).
+          </div>
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>2.</strong> En Google Chrome tocá <strong>"Instalar App Ahora"</strong> o <strong>⋮ → "Instalar aplicación"</strong>.
+          </div>`;
+      } else if (ctx.isSamsung) {
+        subtitle = 'Navegador Samsung Internet';
+        stepsHtml = `
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>1.</strong> Tocá el ícono de <strong>descarga (↓)</strong> en la barra o el menú <strong>≡</strong> abajo a la derecha.
+          </div>
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>2.</strong> Elegí <strong>"Añadir página a" → "Pantalla de inicio"</strong> (o abrí en Chrome).
+          </div>`;
+      } else if (ctx.isFirefox) {
+        subtitle = 'Navegador Firefox Android';
+        stepsHtml = `
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>1.</strong> Tocá el menú <strong>⋮</strong> y elegí <strong>"Instalar"</strong> (o <strong>"Agregar a pantalla de inicio"</strong>).
+          </div>`;
+      } else {
+        subtitle = 'Google Chrome / Android';
+        stepsHtml = `
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>1.</strong> Tocá el menú <strong>⋮</strong> (arriba a la derecha de Chrome).
+          </div>
+          <div style="padding:0.75rem;border-radius:12px;background:${stepBg};border:1px solid ${borderCol};font-size:0.86rem;line-height:1.45;color:${textMain};">
+            <strong>2.</strong> Elegí <strong>"Instalar aplicación"</strong> (o <strong>"Agregar a pantalla de inicio" → "Instalar"</strong>).
+          </div>`;
+      }
+
+      const showChromeBtn = needsChromeRedirect || ctx.isSamsung;
+      const overlay = document.createElement('div');
+      overlay.id = 'nx-android-install-modal';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.68);display:flex;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(3px);';
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:395px;background:${cardBg};color:${textMain};border:1px solid ${borderCol};border-radius:16px;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.95rem;">
+            <img src="${escapeHtml(logoUrl)}" alt="" width="44" height="44" style="width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid ${borderCol};flex-shrink:0;" />
+            <div>
+              <strong style="display:block;font-size:1rem;color:${textMain};">Instalar ${escapeHtml(brandName)}</strong>
+              <span style="font-size:0.78rem;color:${textMuted};">${escapeHtml(subtitle)}</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.6rem;margin-bottom:1.05rem;">
+            ${stepsHtml}
+          </div>
+          <div style="display:grid;grid-template-columns:${showChromeBtn ? '1fr 1fr' : '1fr'};gap:0.6rem;">
+            ${
+              showChromeBtn
+                ? `<a href="${escapeHtml(chromeIntentUrl)}" id="nx-android-open-chrome" style="height:42px;border-radius:10px;border:none;background:${accentCol};color:${accentText};font-weight:800;font-size:0.86rem;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;">Abrir en Chrome</a>
+                   <button type="button" id="nx-android-modal-copy" style="height:42px;border-radius:10px;border:1px solid ${borderCol};background:${stepBg};color:${textMain};font-weight:700;font-size:0.86rem;cursor:pointer;">Copiar enlace</button>`
+                : `<button type="button" id="nx-android-modal-close" style="height:42px;border-radius:10px;border:none;background:${accentCol};color:${accentText};font-weight:800;font-size:0.88rem;cursor:pointer;">Entendido</button>`
+            }
+          </div>
+          ${
+            showChromeBtn
+              ? `<button type="button" id="nx-android-modal-close" style="margin-top:0.55rem;width:100%;height:38px;border-radius:10px;border:1px solid ${borderCol};background:transparent;color:${textMuted};font-weight:700;font-size:0.82rem;cursor:pointer;">Cerrar</button>`
+              : ''
+          }
+        </div>`;
+
+      const closeModal = () => overlay.remove();
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay) closeModal();
+      });
+      overlay.querySelector('#nx-android-modal-close')?.addEventListener('click', closeModal);
+      overlay.querySelector('#nx-android-modal-copy')?.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(targetFullUrl);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = targetFullUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          showToast('Enlace copiado. Pegalo en Google Chrome para instalar la App.');
+        } catch (_e) {
+          showToast('Abrí esta dirección en Google Chrome para instalar la App.');
+        }
+      });
+
+      document.body.appendChild(overlay);
+    };
 
     const detectIosBrowserContext = () => {
       const uaNow = String(navigator.userAgent || '');
@@ -10924,9 +11141,7 @@
       if (existing) existing.remove();
 
       const brandName = (STORE_BRAND && STORE_BRAND.name) || 'la App';
-      const logoUrl =
-        (STORE_BRAND && STORE_BRAND.assets && (STORE_BRAND.assets.icon192 || STORE_BRAND.assets.logo1x1)) ||
-        'assets/img/icon-192.png?v=25';
+      const logoUrl = getInstallGuideLogoUrl();
       const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
       const cardBg = isDark ? '#14161d' : '#ffffff';
       const textMain = isDark ? '#f8fafc' : '#111827';
@@ -11050,12 +11265,14 @@
         checkAndClaimPwaInstallBonus(false);
         return true;
       }
-      if (deferredInstallPrompt) {
+      const activePrompt = deferredInstallPrompt || window.__MS_DEFERRED_INSTALL_PROMPT__ || null;
+      if (activePrompt) {
         try {
-          deferredInstallPrompt.prompt();
-          const choice = await deferredInstallPrompt.userChoice;
+          activePrompt.prompt();
+          const choice = await activePrompt.userChoice;
+          deferredInstallPrompt = null;
+          window.__MS_DEFERRED_INSTALL_PROMPT__ = null;
           if (choice && choice.outcome === 'accepted') {
-            deferredInstallPrompt = null;
             markPwaInstalledFlag();
           }
           return true;
@@ -11070,6 +11287,21 @@
             : iosCtx.isChromeIOS
               ? 'En Chrome para iPhone: tocá Compartir arriba a la derecha → "Agregar a pantalla de inicio" → Agregar.'
               : 'En Safari: tocá Compartir abajo en la barra → "Agregar a pantalla de inicio" → Agregar.';
+          stEl.className = 'form-feedback is-success';
+          stEl.hidden = false;
+        }
+        return false;
+      }
+      const androidCtx = detectAndroidBrowserContext();
+      if (androidCtx.isAndroid) {
+        openAndroidInstallGuideModal(androidCtx);
+        if (stEl) {
+          stEl.textContent =
+            androidCtx.isWebView || androidCtx.isMiBrowser || androidCtx.isHuawei
+              ? 'Este navegador interno no permite instalar la App. Tocá "Abrir en Chrome" y luego instalá desde ahí.'
+              : androidCtx.isSamsung
+                ? 'En Samsung Internet: tocá el ícono ↓ o el menú ≡ → "Añadir página a" → "Pantalla de inicio".'
+                : 'En Chrome Android: tocá el menú ⋮ (arriba a la derecha) → "Instalar aplicación".';
           stEl.className = 'form-feedback is-success';
           stEl.hidden = false;
         }
@@ -11222,7 +11454,7 @@
         const sec = secBtn.getAttribute('data-nx-open-sec') || 'home';
         const autoScan = secBtn.getAttribute('data-nx-sc-scan') === '1';
         openClientPortalSection(sec, { autoScan });
-        if (sec === 'instalar-app' && deferredInstallPrompt) {
+        if (sec === 'instalar-app' && (deferredInstallPrompt || window.__MS_DEFERRED_INSTALL_PROMPT__)) {
           triggerNativePwaInstall();
         }
         return;
@@ -11524,7 +11756,7 @@
           <div class="nx-sc-sug-item" data-sc-pick-id="${a.id}">
             <div>
               <strong>${escapeHtml(a.n)}</strong>
-              <div style="font-size:0.75rem; color:#71717a;">Cód. #${escapeHtml(a.c)}</div>
+              ${state.marcasMap.get(Number(a.mk)) ? `<div style="font-size:0.75rem; color:#71717a;">${escapeHtml(state.marcasMap.get(Number(a.mk)))}</div>` : ''}
             </div>
             <strong style="color:#15803d;">${formatArs(getArticleUnitPrice(a))}</strong>
           </div>`

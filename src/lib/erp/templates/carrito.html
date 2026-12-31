@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Rubik:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/carrito.css?v=v83-20261231163000" />
+  <link rel="stylesheet" href="assets/css/carrito.css?v=v86-20261231170000" />
   <script src="../sistema/assets/js/brand.js?v=7"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -78,7 +78,15 @@
     html[data-cn-auth-gate="registering"] #logged-promo-popup-overlay { display: none !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v83-20261231163000';
+    window.CARRITO_APP_VERSION = 'v86-20261231170000';
+    window.__MS_DEFERRED_INSTALL_PROMPT__ = null;
+    window.addEventListener('beforeinstallprompt', function (ev) {
+      ev.preventDefault();
+      window.__MS_DEFERRED_INSTALL_PROMPT__ = ev;
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__MS_DEFERRED_INSTALL_PROMPT__ = null;
+    });
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -198,7 +206,7 @@
                 });
               }
             }
-          }, 1200);
+          }, 6000);
         });
       } catch (e) {}
     })();
@@ -595,11 +603,11 @@
         </div>
 
         <!-- Banner de Invitación Club Fidel (?ref=CF-XXX · +1.000 puntos de regalo para ambos) -->
-        <div id="reg-referral-invite-banner" class="reg-erp-match-banner" hidden style="background:linear-gradient(135deg, #092837 0%, #0e3b50 100%); border:1.5px solid #3ce096; color:#ffffff; margin-bottom:0.85rem;">
+        <div id="reg-referral-invite-banner" class="reg-erp-match-banner" hidden style="background:var(--nx-bonus-bg, linear-gradient(135deg, #1b1b1f 0%, #2b2414 100%)); border:1.5px solid var(--nx-bonus-border, #d4a41e); color:#ffffff; margin-bottom:0.85rem;">
           <span class="reg-erp-match-icon" style="font-size:1.45rem;">🎁</span>
           <div class="reg-erp-match-text">
-            <strong id="reg-referral-invite-title" style="color:#4be39a;">¡Invitación Especial a Club Fidel (+1.000 Puntos)!</strong>
-            <span id="reg-referral-invite-desc" style="color:#e2f1f8;">Completá tu registración y sumás +1.000 puntos de regalo para canjear en el Catálogo de Premios (y tu amigo/a también suma +1.000 puntos).</span>
+            <strong id="reg-referral-invite-title" style="color:var(--nx-bonus-title, #f5cc4d);">¡Invitación Especial a Club Fidel (+1.000 Puntos)!</strong>
+            <span id="reg-referral-invite-desc" style="color:var(--nx-bonus-desc, #f4f4f5);">Completá tu registración y sumás +1.000 puntos de regalo para canjear en el Catálogo de Premios (y tu amigo/a también suma +1.000 puntos).</span>
           </div>
         </div>
 
@@ -1897,15 +1905,15 @@
             </div>
 
             <!-- Banner del Bono de +1.000 puntos por instalar y abrir la App -->
-            <div id="nx-install-bonus-banner" style="margin-top:0.9rem; background:linear-gradient(135deg, #092837 0%, #0e3b50 100%); border:1.5px solid #3ce096; border-radius:14px; padding:0.9rem 1rem; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap;">
+            <div id="nx-install-bonus-banner" class="nx-install-bonus-banner" style="margin-top:0.9rem; background:var(--nx-bonus-bg, linear-gradient(135deg, #1b1b1f 0%, #2b2414 100%)); border:1.5px solid var(--nx-bonus-border, #d4a41e); border-radius:14px; padding:0.9rem 1rem; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:0.7rem;">
-                <svg class="cf-badge-svg" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#092837" stroke="rgba(60,224,150,0.65)" stroke-width="1.5"/><path d="M7.5 22.2V13a5.5 5.5 0 0 1 5.5-5.5h6A5.5 5.5 0 0 1 24.5 13v6a5.5 5.5 0 0 1-5.5 5.5h-3.2" fill="none" stroke="#3ce096" stroke-width="2.8" stroke-linecap="round"/><path d="M11.8 23.5v-9.3a2.6 2.6 0 0 1 2.6-2.6h5.2M11.8 17.3h6.2" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round"/></svg>
+                <span style="width:34px; height:34px; border-radius:50%; background:rgba(212,164,30,0.18); border:1.5px solid var(--nx-bonus-border, #d4a41e); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1.05rem;" aria-hidden="true">🎁</span>
                 <div>
-                  <strong id="nx-install-bonus-title" style="display:block; font-size:0.95rem; color:#4be39a;">🎁 Obsequio de +1.000 puntos por instalar la App</strong>
-                  <span id="nx-install-bonus-desc" style="font-size:0.81rem; color:#e2f1f8;">Instalá la App y abrila desde el ícono de tu pantalla de inicio para recibir +1.000 puntos en el Catálogo de Premios.</span>
+                  <strong id="nx-install-bonus-title" style="display:block; font-size:0.95rem; color:var(--nx-bonus-title, #f5cc4d);">🎁 Obsequio de +1.000 puntos por instalar la App</strong>
+                  <span id="nx-install-bonus-desc" style="font-size:0.81rem; color:var(--nx-bonus-desc, #f4f4f5);">Instalá la App y abrila desde el ícono de tu pantalla de inicio para recibir +1.000 puntos en el Catálogo de Premios.</span>
                 </div>
               </div>
-              <span id="nx-install-bonus-pill" style="background:#3ce096; color:#092837; font-weight:900; font-size:0.78rem; padding:0.28rem 0.7rem; border-radius:999px; white-space:nowrap;">+1.000 PTS</span>
+              <span id="nx-install-bonus-pill" style="background:var(--nx-bonus-pill-bg, #d4a41e); color:var(--nx-bonus-pill-fg, #18181b); font-weight:900; font-size:0.78rem; padding:0.28rem 0.7rem; border-radius:999px; white-space:nowrap;">+1.000 PTS</span>
             </div>
 
             <div id="nx-install-pwa-status" class="form-feedback" hidden style="margin-top:0.9rem;"></div>
@@ -2918,28 +2926,28 @@
   <!-- =========================================================
        MODAL FLYER PERSONALIZADO DE EMBAJADOR CASA NUEVA (9:16 Y 1:1)
        ========================================================= -->
-  <dialog id="nx-embajador-flyer-dialog" class="store-dialog" closedby="any" aria-labelledby="nx-emb-flyer-title" style="max-width:480px; width:calc(100% - 1.5rem); border-radius:20px; border:1.5px solid #d4a41e; background:#0d0d12; color:#ffffff; padding:0; overflow:hidden;">
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.9rem 1.15rem; border-bottom:1px solid rgba(212,164,30,0.28); background:#15130c;">
-      <div style="display:flex; align-items:center; gap:0.6rem;">
-        <img src="../sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:34px; height:34px; border-radius:10px; object-fit:contain;" />
+  <dialog id="nx-embajador-flyer-dialog" class="store-dialog" closedby="any" aria-labelledby="nx-emb-flyer-title" style="max-width:480px; width:calc(100% - 1.5rem); border-radius:20px; border:1.5px solid #DFA91C; background:#15171C; color:#FFFFFF; padding:0; overflow:hidden;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.9rem 1.15rem; border-bottom:1px solid rgba(223,169,28,0.35); background:#15171C;">
+      <div style="display:flex; align-items:center; gap:0.65rem;">
+        <img src="../sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:38px; height:38px; border-radius:50%; object-fit:contain;" />
         <div>
-          <strong id="nx-emb-flyer-title" style="display:block; font-size:0.98rem; color:#f6db88; line-height:1.2;">Mi Flyer de Embajador</strong>
-          <span id="nx-emb-flyer-sub" style="font-size:0.74rem; color:#cbd5e1;">Vigente hasta el 31/01/2027</span>
+          <strong id="nx-emb-flyer-title" style="display:block; font-size:0.98rem; color:#DFA91C; line-height:1.2;">Mi Flyer de Embajador</strong>
+          <span id="nx-emb-flyer-sub" style="font-size:0.74rem; color:#E6E2D8;">Vigente hasta el 31/01/2027</span>
         </div>
       </div>
-      <button type="button" id="btn-nx-emb-flyer-close" aria-label="Cerrar" style="width:34px; height:34px; border-radius:10px; border:1px solid rgba(212,164,30,0.42); background:#1f1c12; color:#ffffff; font-weight:800; cursor:pointer;">✕</button>
+      <button type="button" id="btn-nx-emb-flyer-close" aria-label="Cerrar" style="width:34px; height:34px; border-radius:10px; border:1px solid rgba(223,169,28,0.45); background:#1E2129; color:#FFFFFF; font-weight:800; cursor:pointer;">✕</button>
     </div>
     <div style="padding:1rem 1.15rem 1.15rem; display:flex; flex-direction:column; gap:0.8rem; align-items:center;">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55rem; width:100%;">
-        <button type="button" id="btn-nx-emb-fmt-story" style="height:38px; border-radius:10px; border:1.5px solid #d4a41e; background:linear-gradient(135deg,#f7d060,#d4a41e); color:#09090d; font-weight:900; font-size:0.84rem; cursor:pointer;">Historia 9:16</button>
-        <button type="button" id="btn-nx-emb-fmt-feed" style="height:38px; border-radius:10px; border:1.5px solid rgba(212,164,30,0.4); background:#181820; color:#f6db88; font-weight:800; font-size:0.84rem; cursor:pointer;">Posteo 1:1</button>
+        <button type="button" id="btn-nx-emb-fmt-story" style="height:38px; border-radius:10px; border:1.5px solid #DFA91C; background:#DFA91C; color:#15171C; font-weight:800; font-size:0.84rem; cursor:pointer;">Historia 9:16</button>
+        <button type="button" id="btn-nx-emb-fmt-feed" style="height:38px; border-radius:10px; border:1.5px solid rgba(223,169,28,0.45); background:#1E2129; color:#FFFFFF; font-weight:700; font-size:0.84rem; cursor:pointer;">Posteo 1:1</button>
       </div>
-      <div style="width:100%; display:flex; justify-content:center; background:#050507; border-radius:14px; padding:0.65rem; border:1px solid rgba(212,164,30,0.3);">
+      <div style="width:100%; display:flex; justify-content:center; background:#0F1115; border-radius:14px; padding:0.65rem; border:1px solid rgba(223,169,28,0.35);">
         <canvas id="nx-embajador-flyer-canvas" style="max-width:100%; max-height:54dvh; width:auto; height:auto; border-radius:12px; display:block;"></canvas>
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55rem; width:100%;">
-        <button type="button" id="btn-nx-emb-share" style="height:42px; border-radius:10px; border:none; background:linear-gradient(135deg,#f7d060 0%,#d4a41e 100%); color:#09090d; font-weight:900; font-size:0.86rem; cursor:pointer;">Compartir en Redes</button>
-        <button type="button" id="btn-nx-emb-download" style="height:42px; border-radius:10px; border:1.5px solid #d4a41e; background:#181820; color:#f6db88; font-weight:800; font-size:0.86rem; cursor:pointer;">Descargar PNG</button>
+        <button type="button" id="btn-nx-emb-share" style="height:42px; border-radius:10px; border:none; background:#DFA91C; color:#15171C; font-weight:800; font-size:0.86rem; cursor:pointer;">Compartir en Redes</button>
+        <button type="button" id="btn-nx-emb-download" style="height:42px; border-radius:10px; border:1.5px solid #DFA91C; background:#1E2129; color:#FFFFFF; font-weight:700; font-size:0.86rem; cursor:pointer;">Descargar PNG</button>
       </div>
     </div>
   </dialog>
@@ -2989,6 +2997,6 @@
   <script src="/sistema/assets/js/ruleta-casino-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/pool-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/bingo-engine.js?v=v59-20261206032000"></script>
-  <script src="assets/js/carrito.js?v=v81-20261231131500"></script>
+  <script src="assets/js/carrito.js?v=v85-20261231165500"></script>
 </body>
 </html>

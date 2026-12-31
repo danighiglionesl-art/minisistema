@@ -128,12 +128,6 @@ export async function GET(req: NextRequest) {
       ]
     : undefined;
 
-  const originProto =
-    rawHost === "localhost" || rawHost.startsWith("127.") ? "http" : "https";
-  const manifestSelfUrl = rawHost
-    ? `${originProto}://${rawHost}/carrito/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}`
-    : "";
-
   const manifest = {
     id: startUrl,
     name: `${tenant.fantasy_name} · Usuario Registrado`,
@@ -143,22 +137,13 @@ export async function GET(req: NextRequest) {
     scope: scopeUrl,
     ...(scopeExtensions ? { scope_extensions: scopeExtensions } : {}),
     display: "standalone",
-    orientation: "portrait-primary",
+    display_override: ["standalone", "minimal-ui"],
+    orientation: "portrait",
     launch_handler: {
       client_mode: ["navigate-existing", "auto"],
     },
     handle_links: "preferred",
     prefer_related_applications: false,
-    ...(manifestSelfUrl
-      ? {
-          related_applications: [
-            {
-              platform: "webapp",
-              url: manifestSelfUrl,
-            },
-          ],
-        }
-      : {}),
     background_color: isCasaNueva ? "#ffffff" : brand.primaryHex,
     theme_color: isCasaNueva ? "#d4a41e" : brand.primaryHex,
     categories: ["shopping", "food", "lifestyle"],

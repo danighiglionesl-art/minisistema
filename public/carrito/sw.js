@@ -1,4 +1,4 @@
-const APP_BUILD_VERSION = 'v83-20261231163000';
+const APP_BUILD_VERSION = 'v86-20261231170000';
 
 const IS_PASEO_SW =
   self.location.hostname.includes('paseoalberdi') ||
@@ -76,10 +76,36 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes('/api/') || url.pathname.endsWith('/version.json')) return;
+  if (
+    url.pathname.includes('/api/') ||
+    url.pathname.endsWith('/version.json') ||
+    url.pathname.endsWith('/manifest.webmanifest') ||
+    url.pathname.endsWith('/sw.js')
+  ) {
+    return;
+  }
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+            const clone = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return networkRes;
+        })
+        .catch(() =>
+          caches
+            .match(req)
+            .then((cached) => cached || caches.match('/carrito?panel=1') || caches.match('/carrito'))
+        )
+    );
+    return;
+  }
 
   event.respondWith(
-    fetch(req, { cache: 'no-store' })
+    fetch(req)
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const clone = networkRes.clone();
