@@ -217,7 +217,9 @@
     var style = document.createElement('style');
     style.id = 'ms-slots-3x3-styles';
     style.textContent =
-      '.erp-slots-cabinet{--slot-cell:clamp(84px,13vw,122px);position:relative;background:var(--bg-card);border:none;border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.16);}' +
+      '.erp-slots-cabinet{--slot-cell:clamp(84px,13vw,122px);position:relative;background:#1c1c1e;color:#f8fafc;border:none;border-radius:20px;padding:1.35rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:780px;margin:0 auto;box-shadow:0 16px 40px rgba(0,0,0,0.28);}' +
+      '.erp-slots-cabinet .ms-rc-counter{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.22);color:#f8fafc;}' +
+      '.erp-slots-cabinet .ms-rc-status{color:#f8fafc;}' +
       '.erp-slots-cabinet:fullscreen{--slot-cell:clamp(96px,15.5vh,148px);max-width:none;width:100vw;height:100dvh;border-radius:0;border:none;justify-content:center;padding:clamp(1rem,2.5vw,2rem);overflow-y:auto;background:var(--bg-page,#111827);}' +
       '@media (min-width:900px){' +
         '.erp-slots-cabinet{--slot-cell:clamp(130px,17vh,176px);max-width:940px;padding:1.5rem 1.75rem;}' +
