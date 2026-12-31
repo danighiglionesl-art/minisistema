@@ -3198,8 +3198,12 @@ html[data-brand="minisistema"] .nx-carousel-nav-btn:hover {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 5px;
-  background: linear-gradient(180deg, #f3d791 0%, #d4a41e 50%, #202020 100%);
+  width: 4px;
+  background: #d4a41e;
+}
+
+html[data-brand="minisistema"] .nx-slide-card::before {
+  background: #56D7A1;
 }
 
 .nx-slide-card-head {
@@ -3572,14 +3576,19 @@ html[data-brand="minisistema"] .nx-dot[aria-current="true"]::after {
   flex: 0 0 112px;
   height: 92px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #202020 0%, #332e22 55%, #b88c14 100%);
+  background: #1c1d21;
   color: #ffffff;
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   border: 1px solid #d4a41e;
-  box-shadow: 4px 0 0 #d4a41e;
+  box-shadow: none;
+}
+
+html[data-brand="minisistema"] .nx-promo-card-visual {
+  background: #112D3A;
+  border-color: #56D7A1;
 }
 
 .nx-promo-card-visual span {
@@ -3587,6 +3596,10 @@ html[data-brand="minisistema"] .nx-dot[aria-current="true"]::after {
   font-weight: 700;
   color: #f3d791;
   opacity: 0.96;
+}
+
+html[data-brand="minisistema"] .nx-promo-card-visual span {
+  color: #56D7A1;
 }
 
 .nx-promo-card-visual strong {
@@ -6119,7 +6132,7 @@ html[data-theme="dark"] .nx-slide-card {
 }
 
 html[data-theme="dark"] .nx-slide-card::before {
-  background: linear-gradient(180deg, #f3d791 0%, #d4a41e 60%, #7a5c0c 100%);
+  background: #d4a41e;
 }
 
 html[data-theme="dark"] .nx-slide-title {
