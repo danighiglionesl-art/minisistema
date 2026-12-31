@@ -379,3 +379,30 @@ details > summary::-webkit-details-marker {
     0 10px 28px rgba(7, 21, 28, 0.34),
     0 2px 8px rgba(7, 21, 28, 0.22);
 }
+
+/* Carrusel vivo continuo de Proyectos Terminados */
+@keyframes msProjectsMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ms-projects-marquee-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
+}
+
+.ms-projects-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: msProjectsMarquee 42s linear infinite;
+  will-change: transform;
+}
+
+.ms-projects-marquee-viewport:hover .ms-projects-marquee-track {
+  animation-play-state: paused;
+}

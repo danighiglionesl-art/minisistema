@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import { PORTFOLIO_PROJECTS } from "@/lib/site-data";
 import { PortfolioProject } from "@/types/minisistema";
 import {
@@ -16,8 +16,6 @@ import {
   Building2,
   ArrowUpRight,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 interface CompletedProjectItem {
@@ -30,6 +28,14 @@ interface CompletedProjectItem {
 }
 
 const COMPLETED_PROJECTS_CAROUSEL: CompletedProjectItem[] = [
+  {
+    id: "minisistema",
+    name: "MiniSistema",
+    displayUrl: "www.minisistema.com.ar",
+    href: "https://www.minisistema.com.ar/",
+    image: "/brand/isologotipo-cuadrado.png",
+    cardBg: "bg-[var(--color-petroleo)] ring-1 ring-[var(--color-menta)]/45",
+  },
   {
     id: "casa-nueva",
     name: "Casa Nueva",
@@ -210,39 +216,52 @@ const ILLUSTRATIVE_SHOWCASES = [
 
 export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectionProps) {
   const [selectedExample, setSelectedExample] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const carouselRef = useRef<HTMLDivElement>(null);
   const allProjects = projects && projects.length > 0 ? projects : PORTFOLIO_PROJECTS;
   const publishedProjects = allProjects.filter((p) => p.published);
 
-  const scrollCarousel = useCallback((direction: "prev" | "next") => {
-    const container = carouselRef.current;
-    if (!container) return;
-    const cardWidth = 280;
-    const maxScroll = container.scrollWidth - container.clientWidth;
+  const renderProjectCard = (item: CompletedProjectItem, isClone: boolean) => {
+    const imageBox = (
+      <div
+        className={`flex h-[170px] w-[170px] sm:h-[200px] sm:w-[200px] items-center justify-center overflow-hidden rounded-3xl transition-transform duration-300 group-hover:scale-105 ${
+          item.cardBg || ""
+        }`}
+      >
+        <img
+          src={item.image}
+          alt={isClone ? "" : item.name}
+          width={320}
+          height={320}
+          loading="eager"
+          className="h-full w-full rounded-3xl object-contain"
+        />
+      </div>
+    );
 
-    if (direction === "next") {
-      if (container.scrollLeft >= maxScroll - 16) {
-        container.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        container.scrollBy({ left: cardWidth, behavior: "smooth" });
-      }
-    } else {
-      if (container.scrollLeft <= 16) {
-        container.scrollTo({ left: maxScroll, behavior: "smooth" });
-      } else {
-        container.scrollBy({ left: -cardWidth, behavior: "smooth" });
-      }
+    const key = isClone ? `${item.id}-clone` : item.id;
+
+    if (item.href) {
+      return (
+        <a
+          key={key}
+          href={item.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={item.name}
+          title={item.name}
+          tabIndex={isClone ? -1 : undefined}
+          className="group shrink-0 cursor-pointer focus:outline-none"
+        >
+          {imageBox}
+        </a>
+      );
     }
-  }, []);
 
-  useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => {
-      scrollCarousel("next");
-    }, 3600);
-    return () => clearInterval(interval);
-  }, [isPaused, scrollCarousel]);
+    return (
+      <div key={key} title={item.name} className="group shrink-0">
+        {imageBox}
+      </div>
+    );
+  };
 
   return (
     <section
@@ -272,98 +291,31 @@ export function ProjectsSection({ onOpenConfigurator, projects }: ProjectsSectio
           </p>
         </div>
 
-        {/* Carrusel de Proyectos Terminados */}
-        <div
-          className="mt-14 ms-card-surface rounded-3xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-6 sm:p-8"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)]/60 bg-[var(--color-petroleo)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--color-menta)]">
-                <span>Proyectos terminados</span>
-              </span>
-              <h3 className="mt-2.5 text-2xl font-extrabold text-[var(--color-blanco)] sm:text-3xl">
-                Desarrollos reales impulsados con <BrandWordmark className="mx-1" />
-              </h3>
-              <p className="mt-1 text-xs sm:text-sm text-[var(--color-blanco)]/75">
-                Deslizá el carrusel o hacé clic en cada proyecto para visitar su plataforma online
-                <InverseDot fromColor="blanco" />
-              </p>
-            </div>
-
-            {/* Controles del carrusel */}
-            <div className="flex items-center gap-2.5 self-start sm:self-center">
-              <button
-                type="button"
-                onClick={() => scrollCarousel("prev")}
-                aria-label="Proyecto anterior"
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-[var(--color-menta)] bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:scale-95"
-              >
-                <ChevronLeft className="h-5 w-5 stroke-[2.5]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollCarousel("next")}
-                aria-label="Siguiente proyecto"
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-[var(--color-menta)] bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:scale-95"
-              >
-                <ChevronRight className="h-5 w-5 stroke-[2.5]" />
-              </button>
-            </div>
+        {/* Carrusel vivo continuo de Proyectos Terminados */}
+        <div className="mt-14 ms-card-surface rounded-3xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-6 sm:p-8">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)]/60 bg-[var(--color-petroleo)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--color-menta)]">
+              <span>Proyectos terminados</span>
+            </span>
+            <h3 className="mt-2.5 text-2xl font-extrabold text-[var(--color-blanco)] sm:text-3xl">
+              Desarrollos impulsados con <BrandWordmark className="mx-1" />
+            </h3>
+            <p className="mt-1 text-xs sm:text-sm text-[var(--color-blanco)]/75">
+              Hacé clic en cada proyecto para visitar su plataforma online
+              <InverseDot fromColor="blanco" />
+            </p>
           </div>
 
-          {/* Pista deslizable del carrusel (solo imágenes con link al hacer clic) */}
-          <div
-            ref={carouselRef}
-            className="mt-6 flex snap-x snap-mandatory items-center gap-5 overflow-x-auto pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {COMPLETED_PROJECTS_CAROUSEL.map((item) => {
-              const imageBox = (
-                <div
-                  className={`flex h-[170px] w-[170px] sm:h-[200px] sm:w-[200px] items-center justify-center overflow-hidden rounded-3xl transition-transform duration-300 group-hover:scale-105 ${
-                    item.cardBg || ""
-                  }`}
-                >
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    width={320}
-                    height={320}
-                    loading="lazy"
-                    className="h-full w-full rounded-3xl object-contain"
-                  />
-                </div>
-              );
-
-              if (item.href) {
-                return (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={item.name}
-                    title={item.name}
-                    className="group shrink-0 snap-start cursor-pointer focus:outline-none"
-                  >
-                    {imageBox}
-                  </a>
-                );
-              }
-
-              return (
-                <div
-                  key={item.id}
-                  title={item.name}
-                  className="group shrink-0 snap-start"
-                >
-                  {imageBox}
-                </div>
-              );
-            })}
+          {/* Pista continua infinita sin delay ni flechas */}
+          <div className="ms-projects-marquee-viewport mt-6 py-2">
+            <div className="ms-projects-marquee-track">
+              <div className="flex shrink-0 items-center gap-5 pr-5">
+                {COMPLETED_PROJECTS_CAROUSEL.map((item) => renderProjectCard(item, false))}
+              </div>
+              <div className="flex shrink-0 items-center gap-5 pr-5" aria-hidden="true">
+                {COMPLETED_PROJECTS_CAROUSEL.map((item) => renderProjectCard(item, true))}
+              </div>
+            </div>
           </div>
         </div>
 
