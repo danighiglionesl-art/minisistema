@@ -27,8 +27,8 @@ const ACTIVE_BRAND = window.ERP_BRAND || {
     inicioAct: '02/03/2026 · Alcira Gigena (Cba)'
   },
   assets: {
-    logo1x1: 'assets/img/logo-full.png?v=75',
-    logoHorizontal: 'assets/img/logo-full.png?v=75',
+    logo1x1: 'assets/img/logo-full.webp?v=76',
+    logoHorizontal: 'assets/img/logo-full.webp?v=76',
     logoSymbol: 'assets/img/icon-192.png'
   }
 };
@@ -526,7 +526,7 @@ const PRESET_USER_AVATARS = [
       ]
     : [
         { id: 'cachita', label: 'Cachita (Mascota Oficial)', url: '/sistema/assets/img/casanueva/cachita.jpg' },
-        { id: 'logo-cn', label: 'Logo Casa Nueva', url: ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png' }
+        { id: 'logo-cn', label: 'Logo Casa Nueva', url: ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp' }
       ]),
   {
     id: 'avatar-admin',
@@ -1057,10 +1057,10 @@ function showBrandConfirmDialog(rawMessage, opts = {}) {
         .replace(/"/g, '&quot;');
 
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
       ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
       ? '/sistema/assets/img/minisistema/icon-192.png'
       : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
@@ -1226,10 +1226,10 @@ function showBrandPromptDialog(rawMessage, defaultValue = '', opts = {}) {
         .replace(/"/g, '&quot;');
 
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
       ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
       ? '/sistema/assets/img/minisistema/icon-192.png'
       : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
@@ -18628,10 +18628,10 @@ function initApp() {
     }
 
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
       ? '/sistema/assets/img/minisistema/icon-192.png'
       : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
@@ -20369,10 +20369,10 @@ function initApp() {
     dlg.style.cssText = 'width:min(95vw,660px);max-width:660px;';
 
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
       ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+      : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const fallbackLogoSrc = ACTIVE_BRAND?.isMiniSistema
       ? '/sistema/assets/img/minisistema/icon-192.png'
       : ACTIVE_BRAND?.assets?.logoSymbol || '/sistema/assets/img/casanueva/icon-192.png';
@@ -50755,10 +50755,10 @@ function initApp() {
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const pctOfSales = (v) => (cur.ventasBrutas > 0.009 ? (v / cur.ventasBrutas) * 100 : 0);
     const rubrosHtml =
       cur.gastosPorRubro.length > 0
@@ -70909,7 +70909,7 @@ function initApp() {
     const origin = window.location.origin || '';
     const toAbs = (u) => {
       const s = String(u || '').trim();
-      if (!s) return `${origin}/sistema/assets/img/casanueva/logo-full.png`;
+      if (!s) return `${origin}/sistema/assets/img/casanueva/logo-full.webp`;
       if (/^https?:\/\//i.test(s) || s.startsWith('data:')) return s;
       if (s.startsWith('/')) return `${origin}${s}`;
       return `${origin}/sistema/${s.replace(/^\.?\//, '')}`;
@@ -70917,7 +70917,7 @@ function initApp() {
 
     if (ACTIVE_BRAND?.isMiniSistema) {
       return {
-        logoUrl: toAbs(ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'),
+        logoUrl: toAbs(ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'),
         fallbackLogoUrl: toAbs(ACTIVE_BRAND.assets?.logoSymbol || '/sistema/assets/img/minisistema/icon-192.png'),
         accentColor: '#112D3A',
         brandAlt: ACTIVE_BRAND.fullName || 'MiniSistema'
@@ -70932,7 +70932,7 @@ function initApp() {
         brandAlt: ACTIVE_BRAND.fullName || 'Paseo Alberdi'
       };
     }
-    const rawLogo = ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+    const rawLogo = ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const isCustomBrand = Boolean(window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.slug && window.__ERP_TENANT_BOOT__.slug !== 'casanueva');
     const cssAccent = isCustomBrand
       ? (getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c69d2b')
@@ -80119,10 +80119,10 @@ function initApp() {
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
 
     const compRowsHtml = compRows.length > 0
       ? compRows
@@ -81086,10 +81086,10 @@ function initApp() {
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     const itemsRowsHtml = Array.isArray(op.imputacionesDetalle) && op.imputacionesDetalle.length > 0
       ? op.imputacionesDetalle.map((it) => `
           <tr>
@@ -81246,10 +81246,10 @@ function initApp() {
   function applyBrandLogoToImg(imgEl) {
     if (!imgEl) return;
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
     if (logoSrc) {
       imgEl.src = logoSrc;
       imgEl.alt = ACTIVE_BRAND?.fullName || 'ERP';
@@ -84417,10 +84417,10 @@ function initApp() {
     const brandAddr = ACTIVE_BRAND?.address || window.__ERP_TENANT_BOOT__?.address || '';
     const brandCuit = ACTIVE_BRAND?.cuit || window.__ERP_TENANT_BOOT__?.cuitFmt || '';
     const logoSrc = ACTIVE_BRAND?.isMiniSistema
-      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.png'
+      ? ACTIVE_BRAND.assets?.logo1x1 || '/sistema/assets/img/minisistema/logo-1x1.webp'
       : ACTIVE_BRAND?.isPaseoAlberdi
         ? ACTIVE_BRAND.assets?.logo1x1 || 'assets/img/paseo-alberdi/logo-1x1-original.jpg'
-        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.png';
+        : ACTIVE_BRAND?.assets?.logo1x1 || '/sistema/assets/img/casanueva/logo-full.webp';
 
     const rowsHtml =
       rows.length > 0
@@ -90354,7 +90354,7 @@ function initApp() {
     const logoUrl = String(
       ACTIVE_BRAND?.assets?.logo1x1 ||
         ACTIVE_BRAND?.assets?.logoHorizontal ||
-        '/sistema/assets/img/casanueva/logo-full.png'
+        '/sistema/assets/img/casanueva/logo-full.webp'
     );
 
     const fmtQty = (val) => {
@@ -101856,7 +101856,7 @@ function initApp() {
         const brandLogo =
           ACTIVE_BRAND?.assets?.logoHorizontal ||
           ACTIVE_BRAND?.assets?.logo1x1 ||
-          'assets/img/logo-full.png?v=75';
+          'assets/img/logo-full.webp?v=76';
         logoEl.src = brandLogo;
         logoEl.alt = ACTIVE_BRAND?.name || 'Sistema ERP';
       }
@@ -105968,7 +105968,7 @@ window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
     paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, {});
     const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=15171c&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
     const [cnLogoImg, photoImg, qrImg] = await Promise.all([
-      loadCanvasImg('/sistema/assets/img/casanueva/logo-full.png'),
+      loadCanvasImg('/sistema/assets/img/casanueva/logo-full.webp'),
       activeFlyerEmb.fotoUrl ? loadCanvasImg(activeFlyerEmb.fotoUrl) : Promise.resolve(null),
       loadCanvasImg(qrSrc)
     ]);

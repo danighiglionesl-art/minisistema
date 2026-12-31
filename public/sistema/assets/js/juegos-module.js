@@ -2982,7 +2982,7 @@
 
       '<div class="n11-stage-box" id="n11-bolillero-stage">' +
         '<div style="display:flex;align-items:center;justify-content:center;gap:0.9rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
-          '<img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
+          '<img src="/sistema/assets/img/casanueva/logo-full.webp" alt="Casa Nueva" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
           '<span style="width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#ffe07d,#d4a41e);color:#09090c;font-weight:950;display:inline-flex;align-items:center;justify-content:center;font-size:1.75rem;line-height:1;box-shadow:0 6px 18px rgba(212,164,30,0.4);">+</span>' +
           '<img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:58px;height:58px;border-radius:50%;object-fit:contain;" />' +
           '<div style="text-align:left;">' +

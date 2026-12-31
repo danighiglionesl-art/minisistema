@@ -98,7 +98,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.includes('/api/') ||
     url.pathname.endsWith('/sw.js') ||
-    url.pathname.endsWith('/version.json')
+    url.pathname.endsWith('/version.json') ||
+    url.pathname.endsWith('/manifest.webmanifest')
   ) {
     return;
   }

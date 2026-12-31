@@ -14,6 +14,8 @@
 
   var isPaseoSlug = slug === 'paseoalberdi' || slug === 'paseo-alberdi';
   var isCasaNuevaSlug = slug === 'casanueva' || slug === 'casa-nueva';
+  var isCarritoPath = typeof window !== 'undefined' && /\/carrito(?:\/|$)/i.test(window.location.pathname || '');
+  var isCasaNuevaErp = isCasaNuevaSlug && !isCarritoPath;
   var parsedCuitNum = Number(String(boot.cuitFmt || '').replace(/\D/g, '')) || 0;
 
   var BRAND = {
@@ -68,14 +70,14 @@
       domicilio: boot.address || 'Río Cuarto, Córdoba, Argentina'
     },
     assets: {
-      logo1x1: boot.logo1x1Url || '/sistema/assets/img/minisistema/logo-1x1.png?v=2',
-      logoHorizontal: boot.logoHorizontalUrl || '/sistema/assets/img/minisistema/logo-horizontal.png?v=2',
-      logoSymbol: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/logo-symbol.png?v=2',
-      icon512: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/icon-512.png',
-      icon192: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/icon-192.png',
-      appleTouch: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/apple-touch-icon.png',
-      favicon64: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/favicon-64.png',
-      manifest: '/sistema/manifest.webmanifest?tenant=' + encodeURIComponent(slug)
+      logo1x1: boot.logo1x1Url || '/sistema/assets/img/minisistema/logo-1x1.webp?v=3',
+      logoHorizontal: boot.logoHorizontalUrl || '/sistema/assets/img/minisistema/logo-horizontal.webp?v=3',
+      logoSymbol: boot.logoSymbolUrl || '/sistema/assets/img/minisistema/logo-symbol.webp?v=3',
+      icon512: isCasaNuevaErp ? '/sistema/assets/img/casanueva/erp-icon-512.png?v=27' : (boot.logoSymbolUrl || '/sistema/assets/img/minisistema/icon-512.png'),
+      icon192: isCasaNuevaErp ? '/sistema/assets/img/casanueva/erp-icon-192.png?v=27' : (boot.logoSymbolUrl || '/sistema/assets/img/minisistema/icon-192.png'),
+      appleTouch: isCasaNuevaErp ? '/sistema/assets/img/casanueva/erp-apple-touch-icon.png?v=27' : (boot.logoSymbolUrl || '/sistema/assets/img/minisistema/apple-touch-icon.png'),
+      favicon64: isCasaNuevaErp ? '/sistema/assets/img/casanueva/erp-favicon-64.png?v=27' : (boot.logoSymbolUrl || '/sistema/assets/img/minisistema/favicon-64.png'),
+      manifest: (isCarritoPath ? '/carrito/manifest.webmanifest?tenant=' + encodeURIComponent(slug) + '&v=26' : '/sistema/manifest.webmanifest?tenant=' + encodeURIComponent(slug) + '&v=27')
     }
   };
 

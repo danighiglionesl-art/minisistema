@@ -63,7 +63,7 @@ export function renderInstalarAppHtmlResponse(params: {
   const accentTextOnBtn = "#0b0d11";
 
   const logoSrc = isCasaNueva
-    ? `/sistema/assets/img/casanueva/logo-full.png?v=${assetVer}`
+    ? `/sistema/assets/img/casanueva/logo-full.webp?v=${assetVer}`
     : `${rawBrand.logo1x1Url}?v=${assetVer}`;
   const mascotSrc = isCasaNueva
     ? `/sistema/assets/img/casanueva/cachita-club.jpg?v=${assetVer}`

@@ -225,9 +225,9 @@ export const MINISISTEMA_OFFICIAL_COLORS = {
 } as const;
 
 export const MINISISTEMA_OFFICIAL_LOGOS = {
-  logo1x1Url: "/sistema/assets/img/minisistema/logo-1x1.png?v=2",
-  logoHorizontalUrl: "/sistema/assets/img/minisistema/logo-horizontal.png?v=2",
-  logoSymbolUrl: "/sistema/assets/img/minisistema/logo-symbol.png?v=2",
+  logo1x1Url: "/sistema/assets/img/minisistema/logo-1x1.webp?v=3",
+  logoHorizontalUrl: "/sistema/assets/img/minisistema/logo-horizontal.webp?v=3",
+  logoSymbolUrl: "/sistema/assets/img/minisistema/logo-symbol.webp?v=3",
 } as const;
 
 export const GENERAL_ADMIN_USERNAME = "danielg";
