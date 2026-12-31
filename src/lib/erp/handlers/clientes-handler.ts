@@ -3229,6 +3229,7 @@ export async function handleErpClientes(
         cId,
         f: fStr,
         fi: fiStr,
+        hora: String(movIn.hora || payload.hora || getArDateParts().hora).trim(),
         v: String(movIn.v || payload.v || ""),
         tc: Number(movIn.tc ?? payload.tc ?? (isDebe ? 20 : 21)),
         tcn: String(movIn.tcn || movIn.tipoComprobante || payload.tipoComprobante || (isDebe ? "FACTURA" : "RECIBO")),
@@ -6276,6 +6277,7 @@ export async function handleErpClientes(
 
       const accreditedPvNros = new Set<string>();
       const deductedNcPvNros = new Set<string>();
+      const fidHoraByPvNro = new Map<string, string>();
       let maxFidId = 0;
       for (const mf of db.movimientosFidelizacion) {
         const fid = Number(mf?.id || 0);
@@ -6287,15 +6289,83 @@ export async function handleErpClientes(
           (targetDoc.length >= 6 && mfDoc === targetDoc)
         ) {
           const mfTipo = String(mf?.tipo || "").toUpperCase();
+          const mfHoraClean = /^\d{1,2}:\d{2}/.test(String(mf?.hora || "").trim())
+            ? String(mf.hora).trim().slice(0, 5)
+            : "";
           if (mfTipo === "SUMA") {
             const mC = /(\d{4}-\d{8})/.exec(String(mf.comprobante || ""));
-            if (mC) accreditedPvNros.add(mC[1]);
+            if (mC) {
+              accreditedPvNros.add(mC[1]);
+              if (mfHoraClean && !fidHoraByPvNro.has(mC[1])) {
+                fidHoraByPvNro.set(mC[1], mfHoraClean);
+              }
+            }
           } else if (mfTipo === "NOTA_CREDITO") {
             const mNc = /(\d{4}-\d{8})/.exec(String(mf.comprobante || ""));
-            if (mNc) deductedNcPvNros.add(mNc[1]);
+            if (mNc) {
+              deductedNcPvNros.add(mNc[1]);
+              if (mfHoraClean && !fidHoraByPvNro.has(mNc[1])) {
+                fidHoraByPvNro.set(mNc[1], mfHoraClean);
+              }
+            }
           }
         }
       }
+
+      const resolveComprobanteFechaHora = (
+        rawFechaHora: unknown,
+        rawFechaIso: unknown,
+        fallbackHora?: unknown,
+        createdAtIso?: unknown
+      ): { fechaHora: string; fechaIso: string } => {
+        const fhStr = String(rawFechaHora || "").trim();
+        let fIso = String(rawFechaIso || "").trim().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fIso)) {
+          const mAr = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(fhStr);
+          if (mAr) {
+            fIso = `${mAr[3]}-${mAr[2]}-${mAr[1]}`;
+          } else if (/^\d{4}-\d{2}-\d{2}/.test(fhStr)) {
+            fIso = fhStr.slice(0, 10);
+          } else {
+            fIso = "";
+          }
+        }
+        const mHasTime = /(\d{1,2}:\d{2})/.exec(fhStr);
+        if (mHasTime) {
+          return { fechaHora: fhStr, fechaIso: fIso };
+        }
+        let baseDate = "";
+        const mArDate = /^(\d{2}\/\d{2}\/\d{4})/.exec(fhStr);
+        if (mArDate) {
+          baseDate = mArDate[1];
+        } else if (fIso) {
+          const [y, m, d] = fIso.split("-");
+          baseDate = `${d}/${m}/${y}`;
+        } else {
+          baseDate = fhStr;
+        }
+        let resolvedHora = "";
+        const fbHoraMatch = /^(\d{1,2}:\d{2})/.exec(String(fallbackHora || "").trim());
+        if (fbHoraMatch) {
+          resolvedHora = fbHoraMatch[1].padStart(5, "0");
+        } else if (createdAtIso) {
+          const parsedMs = Date.parse(String(createdAtIso));
+          if (Number.isFinite(parsedMs)) {
+            const arParts = getArDateParts(parsedMs);
+            if (!fIso || arParts.iso === fIso) {
+              resolvedHora = arParts.hora;
+              if (!baseDate) baseDate = arParts.fmt;
+              if (!fIso) fIso = arParts.iso;
+            }
+          }
+        }
+        const finalFh = baseDate
+          ? resolvedHora
+            ? `${baseDate} ${resolvedHora}`
+            : baseDate
+          : "";
+        return { fechaHora: finalFh, fechaIso: fIso };
+      };
 
       const misCompras: AnyObj[] = [];
       const seenCompKeys = new Set<string>();
@@ -6307,20 +6377,58 @@ export async function handleErpClientes(
         Math.round(Number(db.fidelizacionConfig?.diasVigencia ?? 365))
       );
 
-      // Ventas POS desde ventas_db
+      // Ventas POS desde eventos pendientes (erp_pos_events), ventas_db (caliente) y ventas_archive_db (histórico)
       try {
         const ventasFallback = buildCleanTenantSeed({
           businessName: tenant.business_name,
         }).docs.ventas_db as AnyObj;
-        const { payload: vDb } = await getTenantDoc<AnyObj>(
-          tenant,
-          "ventas_db",
-          ventasFallback
-        );
+        const [vDbRes, vArchRes, pendingVentasEvents] = await Promise.all([
+          getTenantDoc<AnyObj>(tenant, "ventas_db", ventasFallback),
+          getTenantDoc<AnyObj>(tenant, "ventas_archive_db", {
+            comprobantesPorCaja: { caja1: [], caja2: [], caja3: [], caja_central: [] },
+          }).catch(() => ({ payload: null as AnyObj | null })),
+          listPendingPosEvents(tenant, "ventas").catch(() => []),
+        ]);
+        const vDb = vDbRes?.payload;
+        const vArch = vArchRes?.payload;
+        const allSales: AnyObj[] = [];
+
+        // 1. Eventos POS pendientes de compactación (más recientes primero, aplicando cambios de medio de pago)
+        const pendingPayUpdates = new Map<string, AnyObj>();
+        if (Array.isArray(pendingVentasEvents) && pendingVentasEvents.length > 0) {
+          for (const ev of pendingVentasEvents) {
+            if (ev?.event_type === "update_comprobante_medio_pago" && ev.payload && typeof ev.payload === "object") {
+              const p = ev.payload as AnyObj;
+              const uKey = String(p.uid || "").trim();
+              if (uKey) pendingPayUpdates.set(`uid:${uKey}`, p);
+              const nKey = String(p.numeroCompleto || "").trim();
+              if (nKey) pendingPayUpdates.set(`nro:${nKey}`, p);
+            }
+          }
+          for (let i = pendingVentasEvents.length - 1; i >= 0; i--) {
+            const ev = pendingVentasEvents[i];
+            if (ev?.event_type !== "record_pos_sale") continue;
+            const sr = ev.payload && typeof ev.payload === "object" ? (ev.payload as AnyObj).saleRecord : null;
+            if (!sr || typeof sr !== "object") continue;
+            const payPatch =
+              pendingPayUpdates.get(`uid:${String(sr.uid || "").trim()}`) ||
+              pendingPayUpdates.get(`nro:${String(sr.numeroCompleto || "").trim()}`);
+            allSales.push(
+              payPatch
+                ? {
+                    ...sr,
+                    medioPago: payPatch.medioPago || sr.medioPago,
+                    payment: payPatch.payment || sr.payment,
+                  }
+                : sr
+            );
+          }
+        }
+
+        // 2. Ventas en ventas_db (snapshot caliente)
         if (vDb && typeof vDb === "object") {
-          const allSales: AnyObj[] = [];
           if (vDb.comprobantesPorCaja && typeof vDb.comprobantesPorCaja === "object") {
-            for (const cKey of ["caja1", "caja2", "caja3"]) {
+            for (const cKey of ["caja1", "caja2", "caja3", "caja_central"]) {
               const arr = vDb.comprobantesPorCaja[cKey];
               if (Array.isArray(arr)) {
                 for (const s of arr) if (s && typeof s === "object") allSales.push(s);
@@ -6342,6 +6450,19 @@ export async function handleErpClientes(
               if (s && typeof s === "object") allSales.push(s);
             }
           }
+        }
+
+        // 3. Ventas en ventas_archive_db (archivo histórico)
+        if (vArch && typeof vArch === "object" && vArch.comprobantesPorCaja && typeof vArch.comprobantesPorCaja === "object") {
+          for (const cKey of ["caja1", "caja2", "caja3", "caja_central"]) {
+            const arr = vArch.comprobantesPorCaja[cKey];
+            if (Array.isArray(arr)) {
+              for (const s of arr) if (s && typeof s === "object") allSales.push(s);
+            }
+          }
+        }
+
+        if (allSales.length > 0) {
 
           for (const sale of allSales) {
             if ((sale.entryType || "venta") !== "venta") continue;
@@ -6487,12 +6608,18 @@ export async function handleErpClientes(
               }
             }
 
+            const resolvedSaleTime = resolveComprobanteFechaHora(
+              sale.fechaHora || sale.fechaIso || "",
+              sale.fechaIso || "",
+              sale.hora || fidHoraByPvNro.get(pvNro),
+              sale.createdAt || sale.emittedAt || ""
+            );
             misCompras.push({
               uid: sale.uid || compKey,
               origen: cajaLabel,
               cajaId: String(sale.cajaId || "caja1").toLowerCase(),
-              fechaHora: sale.fechaHora || sale.fechaIso || "",
-              fechaIso: sale.fechaIso || "",
+              fechaHora: resolvedSaleTime.fechaHora,
+              fechaIso: resolvedSaleTime.fechaIso || sale.fechaIso || "",
               isFiscal: Boolean(sale.isFiscal),
               estadoArca: sale.estadoArca || "interno",
               tipoBase: tipoBaseVenta,
@@ -6653,11 +6780,17 @@ export async function handleErpClientes(
                 },
               ];
 
+        const resolvedMcTime = resolveComprobanteFechaHora(
+          mc.fechaHora || mc.f || mc.fecha || "",
+          mc.fi || "",
+          mc.hora || (pvNroExtract ? fidHoraByPvNro.get(pvNroExtract) : ""),
+          mc.createdAt || ""
+        );
         misCompras.push({
           uid: `CTACTE-${mc.id ?? compName}`,
           origen: "CUENTA CORRIENTE",
-          fechaHora: mc.f || mc.fecha || "",
-          fechaIso: mc.fi || "",
+          fechaHora: resolvedMcTime.fechaHora,
+          fechaIso: resolvedMcTime.fechaIso || mc.fi || "",
           isFiscal: false,
           estadoArca: "interno",
           tipoBase: tipoBaseMc,
@@ -6803,6 +6936,9 @@ export async function handleErpClientes(
         const isoA = String(a.fechaIso || "");
         const isoB = String(b.fechaIso || "");
         if (isoA && isoB && isoA !== isoB) return isoB.localeCompare(isoA);
+        const tA = /(\d{1,2}:\d{2})/.exec(String(a.fechaHora || ""))?.[1]?.padStart(5, "0") || "";
+        const tB = /(\d{1,2}:\d{2})/.exec(String(b.fechaHora || ""))?.[1]?.padStart(5, "0") || "";
+        if (tA && tB && tA !== tB) return tB.localeCompare(tA);
         return Number(b.nro || 0) - Number(a.nro || 0);
       });
 
