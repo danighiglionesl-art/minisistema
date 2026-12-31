@@ -105677,286 +105677,320 @@ window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Paleta estricta oficial Casa Nueva Supermercado (logo-full.svg): SOLO Negro Grafito, Dorado y Blanco
-    const CN_BG = '#15171C';
-    const CN_SURFACE = '#1E2129';
+    const CN_BG = '#0E1014';
     const CN_GOLD = '#DFA91C';
+    const CN_CHAMPAGNE = '#EED07E';
     const CN_WHITE = '#FFFFFF';
-    const CN_MUTED = '#E6E2D8';
+    const CN_SOFT = 'rgba(255, 255, 255, 0.88)';
 
-    const { cnLogoImg, photoImg, qrImg } = assets;
+    const { bgImg, cnLogoImg, photoImg, qrImg } = assets;
     const anio = Number(emb.anioNacimiento || 0);
-    const refCode = String(emb.refCode || `CF-${emb.codigo || emb.id || ''}`);
-    const fullName = String(emb.nombre || 'EMBAJADOR CASA NUEVA').trim().toUpperCase();
+    const refCode = String(emb.refCode || `CF-${emb.codigo || emb.id || ''}`).trim().toUpperCase();
+    const fullName = String(emb.nombre || '').trim().toUpperCase();
     const initials = getEmbajadorInitials(fullName);
 
-    // Fondo sólido oficial Casa Nueva (sin mezclas ni resplandores de otros colores)
+    const drawGoldFoilText = (text, x, y, fontPx, align = 'center') => {
+      ctx.save();
+      ctx.font = `900 ${fontPx}px "Montserrat", "Rubik", "Segoe UI", sans-serif`;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      const g = ctx.createLinearGradient(x, y - fontPx * 0.92, x, y + fontPx * 0.14);
+      g.addColorStop(0.0, '#FFF3BE');
+      g.addColorStop(0.28, '#EBC04A');
+      g.addColorStop(0.55, '#B98311');
+      g.addColorStop(0.82, '#F5D678');
+      g.addColorStop(1.0, '#9E6B09');
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 12;
+      ctx.fillStyle = g;
+      ctx.fillText(text, x, y);
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = Math.max(1.2, fontPx * 0.01);
+      ctx.strokeStyle = 'rgba(255, 245, 200, 0.42)';
+      ctx.strokeText(text, x, y);
+      ctx.restore();
+    };
+
+    const drawCodePill = (cx, cy, pillW, pillH, fontPx) => {
+      const px = Math.round(cx - pillW / 2);
+      const py = Math.round(cy - pillH / 2);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
+      roundRectCanvas(ctx, px, py, pillW, pillH, pillH / 2);
+      const bgPill = ctx.createLinearGradient(px, py, px, py + pillH);
+      bgPill.addColorStop(0, '#1D2027');
+      bgPill.addColorStop(1, '#101216');
+      ctx.fillStyle = bgPill;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      roundRectCanvas(ctx, px, py, pillW, pillH, pillH / 2);
+      const rim = ctx.createLinearGradient(px, py, px + pillW, py + pillH);
+      rim.addColorStop(0, '#F5D678');
+      rim.addColorStop(0.5, '#C79215');
+      rim.addColorStop(1, '#F5D678');
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      const lbl = 'CÓDIGO: ';
+      ctx.font = `800 ${fontPx}px "Montserrat", "Rubik", "Segoe UI", sans-serif`;
+      const lblW = ctx.measureText(lbl).width;
+      ctx.font = `900 ${fontPx}px "JetBrains Mono", "Montserrat", monospace`;
+      const valW = ctx.measureText(refCode).width;
+      const startX = cx - (lblW + valW) / 2;
+      const textY = cy + Math.round(fontPx * 0.35);
+
+      ctx.textAlign = 'left';
+      ctx.font = `800 ${fontPx}px "Montserrat", "Rubik", "Segoe UI", sans-serif`;
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.fillText(lbl, startX, textY);
+
+      ctx.font = `900 ${fontPx}px "JetBrains Mono", "Montserrat", monospace`;
+      ctx.fillStyle = CN_WHITE;
+      ctx.fillText(refCode, startX + lblW, textY);
+      ctx.restore();
+    };
+
     ctx.fillStyle = CN_BG;
     ctx.fillRect(0, 0, W, H);
-
-    // Marco perimetral dorado oficial Casa Nueva
-    roundRectCanvas(ctx, 34, 34, W - 68, H - 68, 36);
-    ctx.strokeStyle = CN_GOLD;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
+    if (bgImg) {
+      const scale = Math.max(W / bgImg.width, H / bgImg.height);
+      const dw = bgImg.width * scale;
+      const dh = bgImg.height * scale;
+      ctx.drawImage(bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
 
     if (!isFeed) {
-      // === FORMATO HISTORIA / ESTADO 9:16 (1080 x 1920) ===
-      // Logo circular oficial real de Casa Nueva centrado arriba
-      const logoSize = 236;
+      const logoSize = 310;
       const logoX = Math.round((W - logoSize) / 2);
-      const logoY = 74;
+      const logoY = 92;
       if (cnLogoImg) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(223, 169, 28, 0.36)';
+        ctx.shadowBlur = 52;
         ctx.drawImage(cnLogoImg, logoX, logoY, logoSize, logoSize);
+        ctx.restore();
       }
 
-      // Línea divisoria horizontal dorada (formato Casa Nueva)
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 110, 336, W - 220, 4, 2);
-      ctx.fill();
-
-      // Píldora oficial EMBAJADOR OFICIAL · CLASE YYYY
-      const pillText = anio ? `EMBAJADOR OFICIAL · CLASE ${anio}` : 'EMBAJADOR OFICIAL';
-      ctx.font = '800 28px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      const pillW = Math.min(820, Math.max(480, ctx.measureText(pillText).width + 88));
-      const pillX = Math.round((W - pillW) / 2);
-      const pillY = 374;
-      roundRectCanvas(ctx, pillX, pillY, pillW, 60, 30);
-      ctx.fillStyle = CN_GOLD;
-      ctx.fill();
-      ctx.fillStyle = CN_BG;
-      ctx.textAlign = 'center';
-      ctx.fillText(pillText, W / 2, pillY + 40);
-
-      // Foto circular del Embajador (o iniciales limpias en blanco/grafito con aro dorado)
-      const avCx = W / 2;
-      const avCy = 556;
-      const avR = 92;
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(avCx, avCy, avR + 6, 0, Math.PI * 2);
-      ctx.fillStyle = CN_GOLD;
-      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.font = '700 28px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      const eyebrow = anio
+        ? `PROGRAMA EMBAJADOR OFICIAL · CLASE ${anio}`
+        : 'PROGRAMA EMBAJADOR OFICIAL';
+      ctx.fillText(eyebrow, W / 2, 496);
       ctx.restore();
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
-      if (photoImg) {
-        ctx.drawImage(photoImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
-      } else {
+      let heroBaseY = 742;
+      if (fullName) {
+        const avR = 30;
+        ctx.save();
+        ctx.font = '700 29px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+        const displayName = fullName.length > 28 ? `${fullName.slice(0, 27)}…` : fullName;
+        const nameW = ctx.measureText(displayName).width;
+        const rowW = avR * 2 + 18 + nameW;
+        const rowStartX = Math.round((W - rowW) / 2);
+        const rowCy = 556;
+
+        ctx.beginPath();
+        ctx.arc(rowStartX + avR, rowCy, avR + 3, 0, Math.PI * 2);
+        ctx.fillStyle = CN_GOLD;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rowStartX + avR, rowCy, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = '#1B1E26';
+        ctx.fillRect(rowStartX, rowCy - avR, avR * 2, avR * 2);
+        if (photoImg) {
+          ctx.drawImage(photoImg, rowStartX, rowCy - avR, avR * 2, avR * 2);
+        } else {
+          ctx.fillStyle = CN_WHITE;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '800 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+          ctx.fillText(initials, rowStartX + avR, rowCy + 1);
+          ctx.textBaseline = 'alphabetic';
+        }
+        ctx.restore();
+
+        ctx.textAlign = 'left';
         ctx.fillStyle = CN_WHITE;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 66px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-        ctx.fillText(initials, avCx, avCy + 4);
-        ctx.textBaseline = 'alphabetic';
+        ctx.font = '700 29px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+        ctx.fillText(displayName, rowStartX + avR * 2 + 18, rowCy + 10);
+        ctx.restore();
+        heroBaseY = 782;
       }
+
+      drawGoldFoilText('+1.500', W / 2, heroBaseY, 214, 'center');
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '900 60px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('PUNTOS DE REGALO', W / 2, heroBaseY + 84);
+
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = CN_SOFT;
+      ctx.font = '500 31px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Registrate gratis en la App con mi recomendación', W / 2, heroBaseY + 144);
       ctx.restore();
 
-      // Nombre del Embajador
-      ctx.fillStyle = CN_WHITE;
+      const qrLabelY = heroBaseY + 258;
+      ctx.save();
       ctx.textAlign = 'center';
-      ctx.font = '800 44px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      const nLines = wrapCanvasLines(ctx, fullName, 860, 2);
-      nLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 712 + i * 50));
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.font = '700 30px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('ESCANEÁ Y SUMÁ', W / 2, qrLabelY);
+      ctx.restore();
 
-      const subY = nLines.length > 1 ? 808 : 764;
-      ctx.fillStyle = CN_MUTED;
-      ctx.font = '500 28px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Te invita a registrarte gratis en nuestra App', W / 2, subY);
-
-      // Tarjeta Hero 100% Casa Nueva (Negro Grafito + Dorado + Blanco)
-      const heroY = subY + 42;
-      const heroH = 266;
-      roundRectCanvas(ctx, 96, heroY, W - 192, heroH, 28);
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fill();
-      ctx.strokeStyle = CN_GOLD;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      ctx.fillStyle = CN_WHITE;
-      ctx.font = '700 26px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('REGISTRATE CON MI RECOMENDACIÓN Y GANÁ', W / 2, heroY + 58);
-
-      ctx.fillStyle = CN_GOLD;
-      ctx.font = '900 88px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('+1.500 PUNTOS', W / 2, heroY + 158);
-
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 260, heroY + 186, W - 520, 3, 2);
-      ctx.fill();
-
-      ctx.fillStyle = CN_WHITE;
-      ctx.font = '600 26px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Canjealos por premios en Casa Nueva Supermercado', W / 2, heroY + 232);
-
-      // Bloque QR escaneable (tarjeta blanca pura con QR en grafito oficial)
-      const qrSize = 440;
+      const qrSize = 468;
       const qrX = Math.round((W - qrSize) / 2);
-      const qrY = heroY + heroH + 46;
-      roundRectCanvas(ctx, qrX, qrY, qrSize, qrSize, 28);
+      const qrY = qrLabelY + 34;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+      ctx.shadowBlur = 46;
+      ctx.shadowOffsetY = 18;
+      roundRectCanvas(ctx, qrX, qrY, qrSize, qrSize, 38);
       ctx.fillStyle = CN_WHITE;
       ctx.fill();
+      ctx.restore();
+
       if (qrImg) {
-        ctx.drawImage(qrImg, qrX + 24, qrY + 24, qrSize - 48, qrSize - 48);
+        ctx.drawImage(qrImg, qrX + 34, qrY + 30, qrSize - 68, qrSize - 68);
       }
 
-      // Código Personal
-      const codeY = qrY + qrSize + 32;
-      roundRectCanvas(ctx, 220, codeY, W - 440, 72, 18);
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fill();
-      ctx.strokeStyle = CN_GOLD;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = CN_GOLD;
-      ctx.font = '800 34px "JetBrains Mono", monospace';
-      ctx.fillText(`CÓDIGO: ${refCode}`, W / 2, codeY + 47);
+      drawCodePill(W / 2, qrY + qrSize + 4, 412, 74, 30);
 
-      // Pie limpio institucional Casa Nueva
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 110, H - 184, W - 220, 3, 2);
-      ctx.fill();
-
+      ctx.save();
+      ctx.textAlign = 'center';
       ctx.fillStyle = CN_WHITE;
-      ctx.font = '800 30px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('www.cn.com.ar', W / 2, H - 134);
+      ctx.font = '700 36px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar', W / 2, H - 122);
 
-      ctx.fillStyle = CN_GOLD;
-      ctx.font = '700 23px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Vigente hasta el 31/01/2027 · Alcira Gigena', W / 2, H - 88);
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.font = '500 25px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Vigente hasta el 31/01/2027 · Alcira Gigena', W / 2, H - 72);
+      ctx.restore();
     } else {
-      // === FORMATO POSTEO CUADRADO 1:1 (1080 x 1080) ===
-      // Cabecera con logo oficial real a la izquierda y píldora oficial a la derecha
+      const logoSize = 192;
       if (cnLogoImg) {
-        ctx.drawImage(cnLogoImg, 74, 66, 152, 152);
+        ctx.save();
+        ctx.shadowColor = 'rgba(223, 169, 28, 0.34)';
+        ctx.shadowBlur = 40;
+        ctx.drawImage(cnLogoImg, 70, 62, logoSize, logoSize);
+        ctx.restore();
       }
 
-      ctx.textAlign = 'left';
-      const pillText = anio ? `EMBAJADOR OFICIAL · CLASE ${anio}` : 'EMBAJADOR OFICIAL';
-      ctx.font = '800 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      const pillW = Math.min(720, Math.max(460, ctx.measureText(pillText).width + 64));
-      const pillX = 258;
-      const pillY = 92;
-      roundRectCanvas(ctx, pillX, pillY, pillW, 52, 26);
-      ctx.fillStyle = CN_GOLD;
-      ctx.fill();
-      ctx.fillStyle = CN_BG;
-      ctx.textAlign = 'center';
-      ctx.fillText(pillText, pillX + pillW / 2, pillY + 35);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = CN_WHITE;
-      ctx.font = '600 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Registrate gratis en la App de Casa Nueva', pillX + 8, 192);
-
-      // Divisor horizontal dorado oficial
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 74, 244, W - 148, 3.5, 2);
-      ctx.fill();
-
-      // Divisor vertical dorado entre columnas (formato oficial .op-flyer de Casa Nueva)
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 594, 278, 3.5, 650, 2);
-      ctx.fill();
-
-      // Columna izquierda: Foto + Nombre + Beneficio +1.500 PUNTOS
-      const leftCx = 334;
-      const avR = 76;
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(leftCx, 368, avR + 5, 0, Math.PI * 2);
-      ctx.fillStyle = CN_GOLD;
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(leftCx, 368, avR, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fillRect(leftCx - avR, 368 - avR, avR * 2, avR * 2);
-      if (photoImg) {
-        ctx.drawImage(photoImg, leftCx - avR, 368 - avR, avR * 2, avR * 2);
-      } else {
-        ctx.fillStyle = CN_WHITE;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 54px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-        ctx.fillText(initials, leftCx, 372);
-        ctx.textBaseline = 'alphabetic';
-      }
-      ctx.restore();
-
-      ctx.fillStyle = CN_WHITE;
-      ctx.textAlign = 'center';
-      ctx.font = '800 32px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      const nLines = wrapCanvasLines(ctx, fullName, 490, 2);
-      nLines.forEach((ln, i) => ctx.fillText(ln, leftCx, 496 + i * 38));
-
-      const boxY = 582;
-      roundRectCanvas(ctx, 74, boxY, 490, 310, 24);
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fill();
-      ctx.strokeStyle = CN_GOLD;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      ctx.fillStyle = CN_WHITE;
-      ctx.font = '700 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('REGISTRATE GRATIS Y GANÁ', leftCx, boxY + 62);
-
-      ctx.fillStyle = CN_GOLD;
-      ctx.font = '900 66px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('+1.500 PTS', leftCx, boxY + 150);
-
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, leftCx - 140, boxY + 180, 280, 3, 2);
-      ctx.fill();
-
-      ctx.fillStyle = CN_WHITE;
-      ctx.font = '600 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Canjealos por premios', leftCx, boxY + 228);
-      ctx.fillText('en Casa Nueva Supermercado', leftCx, boxY + 262);
-
-      // Columna derecha: QR + Código
-      const qrBoxSize = 368;
-      const qrX = 636;
-      const qrY = 296;
-      roundRectCanvas(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 26);
-      ctx.fillStyle = CN_WHITE;
-      ctx.fill();
-      if (qrImg) ctx.drawImage(qrImg, qrX + 20, qrY + 20, qrBoxSize - 40, qrBoxSize - 40);
-
-      roundRectCanvas(ctx, qrX, qrY + qrBoxSize + 28, qrBoxSize, 72, 18);
-      ctx.fillStyle = CN_SURFACE;
-      ctx.fill();
-      ctx.strokeStyle = CN_GOLD;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = CN_GOLD;
-      ctx.font = '800 32px "JetBrains Mono", monospace';
-      ctx.fillText(`CÓDIGO: ${refCode}`, qrX + qrBoxSize / 2, qrY + qrBoxSize + 74);
-
-      ctx.fillStyle = CN_MUTED;
-      ctx.font = '600 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('Escaneá el QR para registrarte', qrX + qrBoxSize / 2, qrY + qrBoxSize + 142);
-
-      // Divisor inferior + Pie institucional
-      ctx.fillStyle = CN_GOLD;
-      roundRectCanvas(ctx, 74, H - 122, W - 148, 3, 2);
-      ctx.fill();
-
-      ctx.fillStyle = CN_WHITE;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = CN_CHAMPAGNE;
       ctx.font = '700 25px "Montserrat", "Rubik", "Segoe UI", sans-serif';
-      ctx.fillText('www.cn.com.ar  ·  Vigente hasta el 31/01/2027  ·  Alcira Gigena', W / 2, H - 72);
+      const eyebrow = anio
+        ? `PROGRAMA EMBAJADOR OFICIAL · CLASE ${anio}`
+        : 'PROGRAMA EMBAJADOR OFICIAL';
+      ctx.fillText(eyebrow, 294, 146);
+
+      if (fullName) {
+        const avR = 24;
+        const avCx = 294 + avR;
+        const avCy = 196;
+        ctx.beginPath();
+        ctx.arc(avCx, avCy, avR + 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = CN_GOLD;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = '#1B1E26';
+        ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+        if (photoImg) {
+          ctx.drawImage(photoImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
+        } else {
+          ctx.fillStyle = CN_WHITE;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '800 18px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+          ctx.fillText(initials, avCx, avCy + 1);
+          ctx.textBaseline = 'alphabetic';
+        }
+        ctx.restore();
+
+        const displayName = fullName.length > 26 ? `${fullName.slice(0, 25)}…` : fullName;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = CN_WHITE;
+        ctx.font = '700 25px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+        ctx.fillText(displayName, avCx + avR + 14, avCy + 9);
+      }
+      ctx.restore();
+
+      const leftCx = 326;
+      drawGoldFoilText('+1.500', leftCx, 540, 152, 'center');
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '900 42px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('PUNTOS DE REGALO', leftCx, 610);
+
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = CN_SOFT;
+      ctx.font = '500 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Registrate gratis en la App', leftCx, 668);
+      ctx.fillText('con mi recomendación', leftCx, 702);
+      ctx.restore();
+
+      const qrBoxSize = 376;
+      const qrX = 628;
+      const qrY = 342;
+      const qrCx = qrX + qrBoxSize / 2;
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.font = '700 24px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('ESCANEÁ Y SUMÁ', qrCx, qrY - 24);
+
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 16;
+      roundRectCanvas(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 32);
+      ctx.fillStyle = CN_WHITE;
+      ctx.fill();
+      ctx.restore();
+
+      if (qrImg) {
+        ctx.drawImage(qrImg, qrX + 28, qrY + 24, qrBoxSize - 56, qrBoxSize - 56);
+      }
+
+      drawCodePill(qrCx, qrY + qrBoxSize + 4, 344, 64, 25);
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = CN_WHITE;
+      ctx.font = '700 30px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar', W / 2, H - 96);
+
+      ctx.fillStyle = CN_CHAMPAGNE;
+      ctx.font = '500 22px "Montserrat", "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Vigente hasta el 31/01/2027 · Alcira Gigena', W / 2, H - 56);
+      ctx.restore();
     }
   };
 
@@ -105965,15 +105999,19 @@ window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
     if (!canvas || !activeFlyerEmb) return;
     const seq = ++flyerSeq;
     const shareUrl = activeFlyerEmb.shareUrl || `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(activeFlyerEmb.refCode || '')}`;
+    const bgSrc = activeFlyerFormat === 'feed'
+      ? '/sistema/assets/img/casanueva/flyer-embajador-bg-1x1.jpg'
+      : '/sistema/assets/img/casanueva/flyer-embajador-bg-9x16.jpg';
     paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, {});
-    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=15171c&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
-    const [cnLogoImg, photoImg, qrImg] = await Promise.all([
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=111318&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
+    const [bgImg, cnLogoImg, photoImg, qrImg] = await Promise.all([
+      loadCanvasImg(bgSrc),
       loadCanvasImg('/sistema/assets/img/casanueva/logo-full.webp'),
       activeFlyerEmb.fotoUrl ? loadCanvasImg(activeFlyerEmb.fotoUrl) : Promise.resolve(null),
       loadCanvasImg(qrSrc)
     ]);
     if (seq === flyerSeq) {
-      paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, { cnLogoImg, photoImg, qrImg });
+      paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, { bgImg, cnLogoImg, photoImg, qrImg });
     }
   };
 
