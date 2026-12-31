@@ -133,16 +133,14 @@ const ALL_SYSTEM_MODULES = [
       { key: 'carrito:banners', label: 'Elección de Banner Homepage', selector: '#sec-menu-carrito [data-open-section="sec-carrito-banners"]', sections: ['sec-carrito-banners'] },
       { key: 'carrito:ventana_emergente', label: 'Ventana Emergente (Clientes Logueados)', selector: '#sec-menu-carrito [data-open-section="sec-carrito-ventana-emergente"]', sections: ['sec-carrito-ventana-emergente'] },
       { key: 'carrito:reg_online', label: 'Registración Online de Clientes', selector: '#card-carrito-online-reg', sections: [] },
-      { key: 'carrito:abrir_tienda', label: 'Abrir Tienda Web', selector: '#card-open-public-carrito', sections: [] },
       { key: 'carrito:mercadolibre', label: 'Mercado Libre', selector: '#card-carrito-mercadolibre', sections: ['sec-carrito-mercadolibre'] }
     ]
   },
   {
     key: 'fidelizacion',
     label: `Fidelización de Clientes (${ACTIVE_BRAND.clubName})`,
-    sections: ['sec-menu-fidelizacion', 'sec-fid-operaciones', 'sec-fid-catalogo', 'sec-fid-clientes', 'sec-fid-config', 'sec-fid-config-notificaciones', 'sec-fid-canjes', 'sec-fid-cumpleanos'],
+    sections: ['sec-menu-fidelizacion', 'sec-fid-catalogo', 'sec-fid-clientes', 'sec-fid-config', 'sec-fid-config-notificaciones', 'sec-fid-canjes', 'sec-fid-cumpleanos'],
     submodules: [
-      { key: 'fidelizacion:operaciones', label: 'Sumar Puntos y Canjear por DNI', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-operaciones"]', sections: ['sec-fid-operaciones'] },
       { key: 'fidelizacion:catalogo', label: 'Catálogo de Productos para Canje', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-catalogo"]', sections: ['sec-fid-catalogo'] },
       { key: 'fidelizacion:clientes', label: 'Clientes Fidelizados y Vencimientos', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-clientes"]', sections: ['sec-fid-clientes'] },
       { key: 'fidelizacion:config', label: 'Configuración de Reglas', selector: '#sec-menu-fidelizacion .module-card[data-open-section="sec-fid-config"]', sections: ['sec-fid-config'] },
@@ -479,7 +477,7 @@ function expandUserModulesWithDefaults(rawModules) {
       return LEGACY_MODULE_KEY_ALIASES[clean] || clean;
     })
     // Ignorar claves legacy que antes se inyectaban automáticamente para todos los usuarios
-    .filter((k) => k && k !== 'manual_usuario' && k !== 'atajos');
+    .filter((k) => k && k !== 'manual_usuario' && k !== 'atajos' && k !== 'carrito:abrir_tienda');
   const set = new Set(normalized);
   set.add('perfil');
   const hasExplicitCarritoSubs = normalized.some((k) => k.startsWith('carrito:'));
@@ -16160,20 +16158,6 @@ function renderFidClientesSection(page = null) {
       btn.style.whiteSpace = 'nowrap';
     };
 
-    const btnOp = document.createElement('button');
-    btnOp.type = 'button';
-    btnOp.className = 'btn-primary btn-sm';
-    applyUniformFidBtnStyle(btnOp);
-    btnOp.innerHTML = `${erpClubFidelBadgeSvg(16)} Operar / Canjear`;
-    btnOp.addEventListener('click', () => {
-      selectFidelizacionClient(c);
-      document.querySelectorAll('.erp-section').forEach((sec) => {
-        sec.hidden = sec.id !== 'sec-fid-operaciones';
-      });
-      updateTopbarModuleState('sec-fid-operaciones');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-
     const btnFicha = document.createElement('button');
     btnFicha.type = 'button';
     btnFicha.className = 'btn-secondary btn-sm';
@@ -16195,7 +16179,6 @@ function renderFidClientesSection(page = null) {
     });
 
     actWrap.appendChild(btnFicha);
-    actWrap.appendChild(btnOp);
     actWrap.appendChild(btnWa);
     tdAct.appendChild(actWrap);
     tr.appendChild(tdAct);
@@ -17056,7 +17039,6 @@ const SECTION_TOPBAR_META = {
   'sec-carrito-carrusel-app': { title: 'Carrusel App', back: 'sec-menu-carrito' },
   'sec-carrito-mercadolibre': { title: 'Mercado Libre', back: 'sec-menu-carrito' },
   'sec-menu-fidelizacion': { title: 'Fidelización de Clientes', back: 'sec-inicio' },
-  'sec-fid-operaciones': { title: 'Sumar Puntos y Canjear', back: 'sec-menu-fidelizacion' },
   'sec-fid-catalogo': { title: 'Catálogo de Canje', back: 'sec-menu-fidelizacion' },
   'sec-fid-clientes': { title: 'Clientes Fidelizados', back: 'sec-menu-fidelizacion' },
   'sec-fid-config': { title: 'Configuración de Reglas', back: 'sec-menu-fidelizacion' },
@@ -18063,9 +18045,12 @@ function initApp() {
     ) {
       window.initOrRefreshCarritoBannersSection();
     }
+    if (targetId === 'sec-fid-catalogo') {
+      const fidCatQ = document.getElementById('fid-cat-q');
+      if (fidCatQ) fidCatQ.value = '';
+    }
     if (
       targetId === 'sec-menu-fidelizacion' ||
-      targetId === 'sec-fid-operaciones' ||
       targetId === 'sec-fid-catalogo' ||
       targetId === 'sec-fid-clientes' ||
       targetId === 'sec-fid-config' ||
@@ -18074,16 +18059,12 @@ function initApp() {
       targetId === 'sec-fid-cumpleanos'
     ) {
       const forceFreshFid =
-        targetId === 'sec-fid-operaciones' ||
         targetId === 'sec-fid-clientes' ||
         targetId === 'sec-fid-canjes' ||
         targetId === 'sec-fid-cumpleanos';
       Promise.all([loadCatalogDatabase(), loadClientesDatabase(forceFreshFid)]).then(() => {
         updateFidelizacionKpisAndSummary();
-        if (targetId === 'sec-fid-operaciones') {
-          renderFidOperacionesClientView();
-          document.getElementById('fid-dni-search-input')?.focus();
-        } else if (targetId === 'sec-fid-catalogo') {
+        if (targetId === 'sec-fid-catalogo') {
           applyFidCatalogoFilters(1);
         } else if (targetId === 'sec-fid-clientes') {
           renderFidClientesSection();
@@ -20774,6 +20755,22 @@ function initApp() {
     return `${p.codigo} · ${p.premioNombre || 'Premio'}${vtoShort}`;
   }
 
+  function isFactPremioCanjeable(p) {
+    if (!p || !p.codigo) return false;
+    const code = String(p.codigo).trim().toUpperCase();
+    if (!code || STATE.factRedeemedPremioCodes.has(code)) return false;
+    if (p.esDemo || p.canjeable === false) return false;
+    if (String(p.estado || 'PENDIENTE').toUpperCase() !== 'PENDIENTE') return false;
+    if (p.tipo === 'orden_compra') return false;
+    const dniKeys = extractPremioDocKeysLocal(p.clienteDni || '');
+    if (dniKeys.includes('22523947')) return false;
+    if (p.expiresAt) {
+      const expMs = Date.parse(p.expiresAt);
+      if (!Number.isNaN(expMs) && expMs < Date.now()) return false;
+    }
+    return true;
+  }
+
   function renderFactPremioDropdownUI(isLoading = false) {
     const sel = document.getElementById('fact-premio-codigo');
     const btnApply = document.getElementById('btn-fact-apply-premio');
@@ -20809,11 +20806,7 @@ function initApp() {
     }
 
     const list = (Array.isArray(STATE.factClientPremios) ? STATE.factClientPremios : []).filter(
-      (p) =>
-        p &&
-        p.codigo &&
-        p.tipo !== 'orden_compra' &&
-        !STATE.factRedeemedPremioCodes.has(String(p.codigo).toUpperCase())
+      isFactPremioCanjeable
     );
 
     sel.innerHTML = '';
@@ -20867,6 +20860,14 @@ function initApp() {
     }
 
     const cliDocKeys = extractPremioDocKeysLocal(cli.nroDoc || cli.cuit || cli.dni || '');
+    if (cliDocKeys.includes('22523947')) {
+      if (STATE.factActivePremio) {
+        clearFactPremioCode({ silent: true, skipDropdownRestore: true });
+      }
+      STATE.factClientPremios = [];
+      renderFactPremioDropdownUI(false);
+      return;
+    }
     if (STATE.factActivePremio) {
       const activeKeys = extractPremioDocKeysLocal(STATE.factActivePremio.clienteDni || '');
       const sameClient =
@@ -20894,14 +20895,7 @@ function initApp() {
       const data = await res.json().catch(() => ({ ok: false }));
       if (reqSeq !== factPremioFetchSeq) return;
       const premios = Array.isArray(data?.premios)
-        ? data.premios.filter(
-            (p) =>
-              p &&
-              p.codigo &&
-              p.estado === 'PENDIENTE' &&
-              p.tipo !== 'orden_compra' &&
-              !STATE.factRedeemedPremioCodes.has(String(p.codigo).toUpperCase())
-          )
+        ? data.premios.filter(isFactPremioCanjeable)
         : [];
       STATE.factClientPremios = premios;
       renderFactPremioDropdownUI(false);
@@ -20984,6 +20978,12 @@ function initApp() {
       });
       const data = await res.json().catch(() => ({ ok: false, message: 'Respuesta inválida.' }));
       if (!data || !data.ok || !data.valid || !data.record) {
+        if (hasRegClient && Array.isArray(STATE.factClientPremios) && STATE.factClientPremios.length > 0) {
+          STATE.factClientPremios = STATE.factClientPremios.filter(
+            (p) => String(p?.codigo || '').toUpperCase() !== code
+          );
+          renderFactPremioDropdownUI(false);
+        }
         showFactPremioFeedback(data?.reason || data?.message || `El código ${code} no es válido.`, true);
         return;
       }
@@ -36969,12 +36969,6 @@ function initApp() {
       action: () => switchSection('sec-menu-fidelizacion')
     },
     {
-      title: 'Sumar y Canjear Puntos por DNI',
-      category: 'Fidelización de Clientes',
-      keywords: 'sumar puntos canjear puntos dni cliente whatsapp email compra',
-      action: () => switchSection('sec-fid-operaciones')
-    },
-    {
       title: 'Catálogo de Canje de Productos (1,12x Minorista)',
       category: 'Fidelización de Clientes',
       keywords: 'catalogo de canje premios productos puntos 1.12 minorista fidelizacion',
@@ -38706,9 +38700,6 @@ function initApp() {
       if (!document.getElementById('sec-fid-catalogo')?.hidden) {
         applyFidCatalogoFilters(STATE.fidCatPage || 1);
       }
-      if (!document.getElementById('sec-fid-operaciones')?.hidden) {
-        renderFidQuickCanjeCards();
-      }
 
       updateKpis();
       if (!document.getElementById('sec-articulos')?.hidden) {
@@ -40406,13 +40397,6 @@ function initApp() {
     const act = () => openOnlineRegModal();
     cardCwOnlineReg.addEventListener('click', act);
     attachButtonRoleKeyboard(cardCwOnlineReg, act);
-  }
-
-  const cardOpenPublicCarrito = document.getElementById('card-open-public-carrito');
-  if (cardOpenPublicCarrito) {
-    const act = () => window.open('/carrito/', '_blank', 'noopener');
-    cardOpenPublicCarrito.addEventListener('click', act);
-    attachButtonRoleKeyboard(cardOpenPublicCarrito, act);
   }
 
   document.getElementById('btn-cw-new-online-reg')?.addEventListener('click', () => openOnlineRegModal());
@@ -46325,10 +46309,6 @@ function initApp() {
     },
     'nav:sec-menu-fidelizacion': {
       nombre: 'ABRIR SUBMENÚ DE FIDELIZACIÓN DE CLIENTES (CLUB FIDEL)',
-      modulo: 'CLUB FIDEL Y CARRITO'
-    },
-    'nav:sec-fid-operaciones': {
-      nombre: 'SUMAR PUNTOS Y CANJEAR POR DNI (CLUB FIDEL)',
       modulo: 'CLUB FIDEL Y CARRITO'
     },
     'nav:sec-fid-catalogo': {
@@ -99661,39 +99641,13 @@ function initApp() {
         openSection: 'sec-menu-fidelizacion',
         processes: [
           {
-            key: 'fidelizacion:operaciones',
-            title: 'Sumar Puntos y Canjear por DNI en Salón',
-            shortcut: 'CTRL + J',
-            openSection: 'sec-fid-operaciones',
-            description:
-              'Permite consultar el saldo de puntos de un cliente por su DNI o QR, sumar puntos manualmente o desde la venta (0,80% redondeado), realizar un canje de premios en el mostrador y enviar el comprobante por WhatsApp o Email.',
-            steps: [
-              'Ingresar a "Fidelización de Clientes -> Sumar Puntos y Canjear por DNI" (CTRL + J).',
-              'Ingresar el DNI o buscar al cliente por nombre para ver sus Puntos Vigentes Disponibles.',
-              'Elegir la operación "Sumar Puntos por Compra" o "Canjear Producto del Catálogo" y confirmar.'
-            ],
-            keyRules: 'Los puntos tienen una vigencia configurable (365 días por defecto) desde la fecha de cada compra.',
-            sampleBadge: 'OPERACIONES CLUB FIDEL POR DNI',
-            sampleTitle: 'Suma de Puntos y Canje en Salón',
-            kpi1: ['Porcentaje Suma', '0,80% s/Compra'],
-            kpi2: ['Vigencia Puntos', '365 Días'],
-            kpi3: ['Notificación', 'WhatsApp / Email + Ticket'],
-            sampleRows: [
-              ['① Búsqueda Rápida por DNI o QR', 'Muestra saldo de puntos vigentes', 'Instantáneo'],
-              ['② Acreditación de Puntos por Compra', 'Redondeo automático a favor', '+ Puntos'],
-              ['③ Canje de Premio con Ticket de Retiro', 'Emite comprobante para el cliente', 'Confirmado']
-            ],
-            sampleCallout: 'Se integra con la pantalla previa de Caja POS y con el Carrito Web',
-            sampleBtn: '🎁 Operar Puntos por DNI'
-          },
-          {
             key: 'fidelizacion:canjes',
             title: 'Canjes Efectuados (Entrega de Premios con Descuento de Stock y Ticket de Retiro)',
             openSection: 'sec-fid-canjes',
             description:
-              'Submódulo específico para auditar todos los canjes realizados por los clientes (tanto desde el Carrito Web como en el Salón), verificar el Ticket de Retiro con el que el cliente se presenta en el supermercado y registrar la entrega física descontando automáticamente el producto del Stock.',
+              'Submódulo específico para auditar todos los canjes realizados por los clientes desde la App / Carrito Web, verificar el Ticket de Retiro con el que el cliente se presenta en el supermercado y registrar la entrega física descontando automáticamente el producto del Stock.',
             steps: [
-              'Cuando el cliente efectúa un canje en la Web o en el Salón, el sistema emite automáticamente un "🎫 Ticket de Retiro de Canje" con número de operación, DNI, detalle del premio y código verificador para dirigirse al supermercado.',
+              'Cuando el cliente efectúa un canje desde la App, el sistema emite automáticamente un "🎫 Ticket de Retiro de Canje" con número de operación, DNI, detalle del premio y código verificador para dirigirse al supermercado.',
               'En el supermercado, el operador ingresa a "Fidelización de Clientes -> Canjes Efectuados".',
               'Filtra por estado ("Pendientes de Entrega" o "Entregados") o busca por número de canje / DNI del cliente.',
               'Al entregar la mercadería al cliente, pulsa el botón "📦 Entregar y Descontar Stock": el sistema cambia el estado a "✅ Entregado", guarda fecha/hora y usuario que entregó, y descuenta automáticamente la cantidad entregada del Stock del artículo en el ERP.'
@@ -105617,6 +105571,703 @@ function enforceInicioTailModulesOrder() {
 }
 
 window.enforceInicioTailModulesOrder = enforceInicioTailModulesOrder;
+
+// =========================================================================
+// PROGRAMA TRANSITORIO "EMBAJADOR CASA NUEVA" (EXCLUSIVO CASA NUEVA · HASTA 31/01/2027)
+// - Embajador gana +2.000 pts por usuario registrado en la App
+// - Usuario registrado gana +1.500 pts por registrarse con recomendación del Embajador
+// - Regla estricta: solo 1 Embajador activo por año de nacimiento
+// - Generador oficial de Flyer (9:16 Historia y 1:1 Posteo) con QR real escaneable
+// =========================================================================
+(function initCasaNuevaEmbajadoresErpModule() {
+  const isCasaNuevaErp = () => {
+    const b = window.__ERP_TENANT_BOOT__;
+    if (b && typeof b === 'object') {
+      return !b.isBase && String(b.slug || '').trim().toLowerCase() === 'casanueva';
+    }
+    return /(?:^|\.)cn\.com\.ar$/i.test(String(window.location.hostname || '').trim());
+  };
+
+  let embajadoresData = [];
+  let programaMeta = {
+    vigente: true,
+    vigenciaHastaIso: '2027-01-31',
+    vigenciaHastaFmt: '31/01/2027',
+    puntosEmbajador: 2000,
+    puntosInvitado: 1500
+  };
+  let selectedCandidate = null;
+  let activeFlyerEmb = null;
+  let activeFlyerFormat = 'story';
+  let flyerSeq = 0;
+
+  const extractBirthYearLocal = (cli) => {
+    const raw = String(cli?.fechaNacimiento || cli?.fn || cli?.fnac || '').trim();
+    if (!raw) return 0;
+    const mIso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw);
+    if (mIso) return Number(mIso[1]) || 0;
+    const mAr = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(raw);
+    if (mAr) return Number(mAr[3]) || 0;
+    return 0;
+  };
+
+  const loadCanvasImg = (src) =>
+    new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      if (/^https?:\/\//i.test(src)) {
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+      }
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 1; c.height = 1;
+          c.getContext('2d').drawImage(img, 0, 0, 1, 1);
+          c.toDataURL('image/png');
+          resolve(img);
+        } catch (_e) { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+  const roundRectCanvas = (ctx, x, y, w, h, r) => {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  };
+
+  const wrapCanvasLines = (ctx, text, maxW, maxLines = 2) => {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width <= maxW || !cur) {
+        cur = test;
+      } else {
+        lines.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, maxLines);
+  };
+
+  const paintEmbajadorFlyerCanvas = (canvas, emb, format, assets = {}) => {
+    if (!canvas || !emb) return;
+    const isFeed = format === 'feed';
+    const W = 1080;
+    const H = isFeed ? 1080 : 1920;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { cnLogoImg, clubLogoImg, photoImg, qrImg } = assets;
+    const anio = Number(emb.anioNacimiento || 0);
+    const refCode = String(emb.refCode || `CF-${emb.codigo || emb.id || ''}`);
+    const fullName = String(emb.nombre || 'EMBAJADOR CASA NUEVA').trim().toUpperCase();
+
+    // Fondo negro mate institucional Casa Nueva con resplandor dorado
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#07070b');
+    bg.addColorStop(0.5, '#12100a');
+    bg.addColorStop(1, '#050508');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowTop = ctx.createRadialGradient(W / 2, isFeed ? 180 : 320, 20, W / 2, isFeed ? 180 : 320, isFeed ? 520 : 640);
+    glowTop.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
+    glowTop.addColorStop(1, 'rgba(212, 175, 55, 0)');
+    ctx.fillStyle = glowTop;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowBot = ctx.createRadialGradient(W / 2, H - 180, 20, W / 2, H - 180, 480);
+    glowBot.addColorStop(0, 'rgba(67, 217, 147, 0.14)');
+    glowBot.addColorStop(1, 'rgba(67, 217, 147, 0)');
+    ctx.fillStyle = glowBot;
+    ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+    // Marco dorado doble elegante
+    roundRectCanvas(ctx, 32, 32, W - 64, H - 64, 42);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    roundRectCanvas(ctx, 48, 48, W - 96, H - 96, 34);
+    ctx.strokeStyle = 'rgba(243, 215, 145, 0.20)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (!isFeed) {
+      // === FORMATO HISTORIA / ESTADO 9:16 (1080 x 1920) ===
+      if (cnLogoImg) {
+        ctx.drawImage(cnLogoImg, 84, 82, 134, 134);
+      }
+      if (clubLogoImg) {
+        const cH = 92;
+        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
+        ctx.drawImage(clubLogoImg, W - 84 - cW, 103, cW, cH);
+      }
+
+      // Píldora EMBAJADOR OFICIAL · CLASE YYYY
+      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
+      ctx.font = '900 28px "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(860, Math.max(540, ctx.measureText(pillText).width + 90));
+      const pillX = Math.round((W - pillW) / 2);
+      const pillY = 258;
+      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+      goldGrad.addColorStop(0, '#c8961e');
+      goldGrad.addColorStop(0.5, '#f6db88');
+      goldGrad.addColorStop(1, '#d4a41e');
+      roundRectCanvas(ctx, pillX, pillY, pillW, 64, 32);
+      ctx.fillStyle = goldGrad;
+      ctx.fill();
+      ctx.fillStyle = '#09090d';
+      ctx.textAlign = 'center';
+      ctx.fillText(pillText, W / 2, pillY + 42);
+
+      // Foto circular del Embajador
+      const avCx = W / 2;
+      const avCy = 468;
+      const avR = 114;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avCx, avCy, avR + 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4af37';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = '#14171f';
+      ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+      const avImg = photoImg || cnLogoImg;
+      if (avImg) ctx.drawImage(avImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
+      ctx.restore();
+
+      // Nombre del Embajador
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 44px "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapCanvasLines(ctx, fullName, 880, 2);
+      nLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 650 + i * 50));
+
+      const afterNameY = nLines.length > 1 ? 748 : 706;
+      ctx.fillStyle = '#e5dcc5';
+      ctx.font = '600 28px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('TE INVITA A SUMARTE GRATIS A LA APP DE CASA NUEVA', W / 2, afterNameY);
+
+      // Bloque Hero Dorado (+1.500 PUNTOS DE REGALO)
+      const heroY = afterNameY + 44;
+      const heroH = 264;
+      roundRectCanvas(ctx, 84, heroY, W - 168, heroH, 34);
+      const heroBg = ctx.createLinearGradient(84, heroY, W - 84, heroY + heroH);
+      heroBg.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
+      heroBg.addColorStop(1, 'rgba(20, 23, 31, 0.92)');
+      ctx.fillStyle = heroBg;
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 30px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE CON MI RECOMENDACIÓN Y GANÁ', W / 2, heroY + 62);
+
+      ctx.fillStyle = '#43d993';
+      ctx.font = '900 84px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('+1.500 PUNTOS', W / 2, heroY + 158);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 27px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios reales en Club Fidel · Casa Nueva', W / 2, heroY + 218);
+
+      // Caja blanca QR escaneable
+      const qrSize = 460;
+      const qrX = Math.round((W - qrSize) / 2);
+      const qrY = heroY + heroH + 46;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 36;
+      ctx.shadowOffsetY = 14;
+      roundRectCanvas(ctx, qrX, qrY, qrSize, qrSize, 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+      if (qrImg) {
+        ctx.drawImage(qrImg, qrX + 26, qrY + 26, qrSize - 52, qrSize - 52);
+      }
+
+      // Código Personal + Vigencia
+      const codeY = qrY + qrSize + 34;
+      roundRectCanvas(ctx, 210, codeY, W - 420, 74, 20);
+      ctx.fillStyle = '#181a22';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '900 36px "JetBrains Mono", monospace';
+      ctx.fillText(`CÓDIGO: ${refCode}`, W / 2, codeY + 49);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Escaneá el QR o ingresá en www.cn.com.ar', W / 2, H - 154);
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 25px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('PROMOCIÓN VIGENTE HASTA EL 31/01/2027 · ALCIRA GIGENA', W / 2, H - 98);
+    } else {
+      // === FORMATO POSTEO CUADRADO 1:1 (1080 x 1080) ===
+      if (cnLogoImg) ctx.drawImage(cnLogoImg, 72, 68, 108, 108);
+      if (clubLogoImg) {
+        const cH = 74;
+        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
+        ctx.drawImage(clubLogoImg, W - 72 - cW, 85, cW, cH);
+      }
+
+      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
+      ctx.font = '900 24px "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(760, Math.max(480, ctx.measureText(pillText).width + 72));
+      const pillX = Math.round((W - pillW) / 2);
+      const pillY = 196;
+      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+      goldGrad.addColorStop(0, '#c8961e');
+      goldGrad.addColorStop(0.5, '#f6db88');
+      goldGrad.addColorStop(1, '#d4a41e');
+      roundRectCanvas(ctx, pillX, pillY, pillW, 54, 27);
+      ctx.fillStyle = goldGrad;
+      ctx.fill();
+      ctx.fillStyle = '#09090d';
+      ctx.textAlign = 'center';
+      ctx.fillText(pillText, W / 2, pillY + 35);
+
+      // Columna izquierda: Foto + Nombre + Beneficio +1.500 PTS
+      const leftCx = 335;
+      const avR = 78;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leftCx, 368, avR + 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4af37';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leftCx, 368, avR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = '#14171f';
+      ctx.fillRect(leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      const avImg = photoImg || cnLogoImg;
+      if (avImg) ctx.drawImage(avImg, leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      ctx.restore();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapCanvasLines(ctx, fullName, 510, 2);
+      nLines.forEach((ln, i) => ctx.fillText(ln, leftCx, 496 + i * 38));
+
+      const boxY = 568;
+      roundRectCanvas(ctx, 72, boxY, 526, 290, 28);
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 24px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE GRATIS Y GANÁ', leftCx, boxY + 60);
+      ctx.fillStyle = '#43d993';
+      ctx.font = '900 66px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('+1.500 PTS', leftCx, boxY + 148);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 22px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios reales', leftCx, boxY + 206);
+      ctx.fillText('en Club Fidel · Casa Nueva', leftCx, boxY + 240);
+
+      // Columna derecha: QR + Código
+      const qrBoxSize = 370;
+      const qrX = 636;
+      const qrY = 304;
+      roundRectCanvas(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 30);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      if (qrImg) ctx.drawImage(qrImg, qrX + 22, qrY + 22, qrBoxSize - 44, qrBoxSize - 44);
+
+      roundRectCanvas(ctx, qrX, qrY + qrBoxSize + 24, qrBoxSize, 72, 18);
+      ctx.fillStyle = '#181a22';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '900 32px "JetBrains Mono", monospace';
+      ctx.fillText(refCode, qrX + qrBoxSize / 2, qrY + qrBoxSize + 70);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 21px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Escaneá el QR para registrarte', qrX + qrBoxSize / 2, qrY + qrBoxSize + 130);
+
+      // Pie
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 26px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar  ·  Vigente hasta el 31/01/2027', W / 2, H - 86);
+    }
+  };
+
+  const renderErpEmbajadorFlyer = async () => {
+    const canvas = document.getElementById('erp-embajador-flyer-canvas');
+    if (!canvas || !activeFlyerEmb) return;
+    const seq = ++flyerSeq;
+    const shareUrl = activeFlyerEmb.shareUrl || `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(activeFlyerEmb.refCode || '')}`;
+    paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, {});
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=09090d&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
+    const [cnLogoImg, clubLogoImg, photoImg, qrImg] = await Promise.all([
+      loadCanvasImg('/sistema/assets/img/casanueva/logo-full.png'),
+      loadCanvasImg('/carrito/assets/img/club-fidel/club-fidel-logo-horiz.png?v=40'),
+      activeFlyerEmb.fotoUrl ? loadCanvasImg(activeFlyerEmb.fotoUrl) : Promise.resolve(null),
+      loadCanvasImg(qrSrc)
+    ]);
+    if (seq === flyerSeq) {
+      paintEmbajadorFlyerCanvas(canvas, activeFlyerEmb, activeFlyerFormat, { cnLogoImg, clubLogoImg, photoImg, qrImg });
+    }
+  };
+
+  const syncFlyerFormatBtns = () => {
+    const bS = document.getElementById('btn-erp-emb-fmt-story');
+    const bF = document.getElementById('btn-erp-emb-fmt-feed');
+    if (bS) bS.className = activeFlyerFormat === 'story' ? 'btn-primary' : 'btn-secondary';
+    if (bF) bF.className = activeFlyerFormat === 'feed' ? 'btn-primary' : 'btn-secondary';
+  };
+
+  const openErpEmbajadorFlyerModal = (emb) => {
+    const dlg = document.getElementById('erp-embajador-flyer-dialog');
+    if (!dlg || !emb) return;
+    activeFlyerEmb = emb;
+    activeFlyerFormat = 'story';
+    const titleEl = document.getElementById('erp-emb-flyer-title');
+    if (titleEl) titleEl.textContent = `Flyer · ${emb.nombre} (Clase ${emb.anioNacimiento || '—'})`;
+    syncFlyerFormatBtns();
+    if (!dlg.open) dlg.showModal();
+    renderErpEmbajadorFlyer();
+  };
+
+  const buildEmbajadorWaShareUrl = (emb) => {
+    const code = emb.refCode || `CF-${emb.codigo}`;
+    const url = emb.shareUrl || `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(code)}`;
+    const txt = [
+      `★ *EMBAJADOR OFICIAL CASA NUEVA${emb.anioNacimiento ? ` · CLASE ${emb.anioNacimiento}` : ''}* ★`,
+      `¡Hola! Te invito a registrarte gratis en la App de *Casa Nueva Supermercado*.`,
+      `Usando mi enlace ganás *+1.500 puntos de regalo* para canjear por premios reales en Club Fidel (vigente hasta el 31/01/2027):`,
+      `👉 ${url}`,
+      `Código: *${code}*`
+    ].join('\n');
+    return `https://wa.me/?text=${encodeURIComponent(txt)}`;
+  };
+
+  const showEmbFeedback = (msg, isErr = false) => {
+    const fb = document.getElementById('fid-emb-feedback');
+    if (!fb) return;
+    fb.textContent = msg;
+    fb.className = isErr ? 'form-alert' : 'alert alert--success';
+    fb.hidden = false;
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => { fb.hidden = true; }, 6000);
+  };
+
+  const renderSelectedCandidateBox = () => {
+    const box = document.getElementById('fid-emb-selected-box');
+    const btnAssign = document.getElementById('btn-fid-emb-assign');
+    if (!box) return;
+    if (!selectedCandidate) {
+      box.hidden = true;
+      box.innerHTML = '';
+      if (btnAssign) btnAssign.disabled = true;
+      return;
+    }
+    const year = extractBirthYearLocal(selectedCandidate);
+    const holder = year ? embajadoresData.find((e) => Number(e.anioNacimiento) === year && Number(e.id) !== Number(selectedCandidate.id)) : null;
+    const alreadyEmb = Boolean(selectedCandidate.esEmbajador);
+    const blocked = !year || Boolean(holder) || alreadyEmb || !programaMeta.vigente;
+    const statusHtml = !programaMeta.vigente
+      ? '<span class="badge badge--danger">Programa finalizado el 31/01/2027</span>'
+      : alreadyEmb
+        ? '<span class="badge badge--gold">Ya es Embajador activo</span>'
+        : !year
+          ? '<span class="badge badge--danger">Sin Fecha de Nacimiento cargada</span>'
+          : holder
+            ? `<span class="badge badge--danger">Año ${year} ocupado por ${escapeHtml(holder.nombre)} (#${holder.codigo})</span>`
+            : `<span class="badge badge--green">Año ${year} disponible</span>`;
+    box.innerHTML = `
+      <div>
+        <strong>#${escapeHtml(String(selectedCandidate.codigo || selectedCandidate.id))} · ${escapeHtml(selectedCandidate.nombre || '')}</strong>
+        <span style="margin-left:0.5rem; color:var(--text-secondary);">DNI/CUIT: ${escapeHtml(selectedCandidate.nroDoc || '—')} · Año Nac.: <strong>${year || 'Sin dato'}</strong></span>
+      </div>
+      <div>${statusHtml}</div>
+    `;
+    box.hidden = false;
+    if (btnAssign) btnAssign.disabled = blocked;
+  };
+
+  const renderEmbajadoresTable = () => {
+    const tbody = document.getElementById('fid-emb-tbody');
+    const kpiAct = document.getElementById('fid-emb-kpi-activos');
+    const kpiRef = document.getElementById('fid-emb-kpi-referidos');
+    const kpiPtsE = document.getElementById('fid-emb-kpi-pts-emb');
+    const kpiPtsI = document.getElementById('fid-emb-kpi-pts-inv');
+    const badgeVig = document.getElementById('fid-emb-vigencia-badge');
+    const statusMsg = document.getElementById('fid-emb-status-msg');
+
+    const totalRef = embajadoresData.reduce((a, e) => a + Number(e.referidosCount || 0), 0);
+    const totalPtsE = embajadoresData.reduce((a, e) => a + Number(e.puntosGanados || 0), 0);
+    const totalPtsI = embajadoresData.reduce((a, e) => a + Number(e.puntosInvitadosTotal || 0), 0);
+
+    if (kpiAct) kpiAct.textContent = String(embajadoresData.length);
+    if (kpiRef) kpiRef.textContent = String(totalRef);
+    if (kpiPtsE) kpiPtsE.textContent = `${totalPtsE.toLocaleString('es-AR')} pts`;
+    if (kpiPtsI) kpiPtsI.textContent = `${totalPtsI.toLocaleString('es-AR')} pts`;
+    if (badgeVig) {
+      badgeVig.textContent = programaMeta.vigente
+        ? `Vigente hasta ${programaMeta.vigenciaHastaFmt} · +2.000 / +1.500 pts · 1 por año`
+        : `Finalizado el ${programaMeta.vigenciaHastaFmt}`;
+    }
+    if (statusMsg) {
+      statusMsg.textContent = `${embajadoresData.length} Embajador(es) activo(s) · 1 por año de nacimiento`;
+    }
+    if (!tbody) return;
+
+    if (embajadoresData.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="table-loading-cell">Aún no hay Embajadores designados. Buscá un cliente arriba para asignar el primero.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = embajadoresData
+      .map((e) => `
+        <tr>
+          <td><span class="badge badge--gold" style="font-weight:900;">${escapeHtml(String(e.anioNacimiento || '—'))}</span></td>
+          <td>
+            <strong>${escapeHtml(e.nombre || '')}</strong>
+            <div style="font-size:0.76rem; color:var(--text-secondary);">#${escapeHtml(String(e.codigo))} · DNI ${escapeHtml(e.nroDoc || '—')}</div>
+          </td>
+          <td><code style="font-weight:800;">${escapeHtml(e.refCode || `CF-${e.codigo}`)}</code></td>
+          <td class="num-col"><strong>${Number(e.referidosCount || 0)}</strong></td>
+          <td class="num-col"><strong style="color:var(--green-ok);">+${Number(e.puntosGanados || 0).toLocaleString('es-AR')} pts</strong></td>
+          <td style="text-align:center;">
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.4rem;">
+              <button type="button" class="btn-primary btn-sm" data-emb-flyer="${e.id}" style="height:34px; border-radius:8px; width:100%; justify-content:center;">Flyer</button>
+              <a href="${buildEmbajadorWaShareUrl(e)}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm" style="height:34px; border-radius:8px; width:100%; justify-content:center; text-decoration:none; display:inline-flex; align-items:center;">WhatsApp</a>
+              <button type="button" class="btn-secondary btn-sm" data-emb-remove="${e.id}" style="height:34px; border-radius:8px; width:100%; justify-content:center;">Quitar</button>
+            </div>
+          </td>
+        </tr>
+      `)
+      .join('');
+
+    tbody.querySelectorAll('[data-emb-flyer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-emb-flyer') || 0);
+        const emb = embajadoresData.find((x) => Number(x.id) === id);
+        if (emb) openErpEmbajadorFlyerModal(emb);
+      });
+    });
+
+    tbody.querySelectorAll('[data-emb-remove]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-emb-remove') || 0);
+        const emb = embajadoresData.find((x) => Number(x.id) === id);
+        if (!emb) return;
+        const ok = await showBrandConfirmDialog(
+          `¿Quitar la designación de Embajador (Año ${emb.anioNacimiento || '—'}) a ${emb.nombre}? El año quedará libre para designar a otra persona.`,
+          { title: 'Quitar Embajador', confirmText: 'Quitar Embajador', cancelText: 'Cancelar' }
+        );
+        if (!ok) return;
+        await setEmbajadorStatus(id, false);
+      });
+    });
+  };
+
+  const loadFidEmbajadoresSection = async () => {
+    if (!isCasaNuevaErp()) return;
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'get_embajadores_admin' })
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.message || 'No se pudo cargar Embajadores.');
+      embajadoresData = Array.isArray(json.embajadores) ? json.embajadores : [];
+      if (json.programa) programaMeta = { ...programaMeta, ...json.programa };
+      renderEmbajadoresTable();
+      renderSelectedCandidateBox();
+    } catch (err) {
+      showEmbFeedback(err?.message || 'Error al cargar Embajadores.', true);
+    }
+  };
+
+  const setEmbajadorStatus = async (cId, esEmbajador) => {
+    const btn = document.getElementById('btn-fid-emb-assign');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('api/clientes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_client_embajador', cId, esEmbajador })
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.message || 'No se pudo actualizar el Embajador.');
+      }
+      embajadoresData = Array.isArray(json.embajadores) ? json.embajadores : embajadoresData;
+      if (json.programa) programaMeta = { ...programaMeta, ...json.programa };
+      if (json.client && Array.isArray(STATE.clientes)) {
+        const localCli = STATE.clientes.find((c) => Number(c.id) === Number(json.client.id));
+        if (localCli) Object.assign(localCli, json.client);
+      }
+      selectedCandidate = null;
+      const sInp = document.getElementById('fid-emb-search-input');
+      if (sInp) sInp.value = '';
+      renderEmbajadoresTable();
+      renderSelectedCandidateBox();
+      showEmbFeedback(
+        esEmbajador
+          ? `Embajador designado correctamente: ${json.client?.nombre || ''} (Clase ${json.client?.embajadorAnioNacimiento || ''}).`
+          : `Designación de Embajador retirada correctamente.`
+      );
+    } catch (err) {
+      showEmbFeedback(err?.message || 'No se pudo guardar.', true);
+      renderSelectedCandidateBox();
+    }
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!isCasaNuevaErp()) return;
+    const card = document.getElementById('fid-card-embajadores');
+    if (card) {
+      card.hidden = false;
+      card.addEventListener('click', () => {
+        setTimeout(loadFidEmbajadoresSection, 60);
+      });
+    }
+
+    document.getElementById('btn-fid-emb-refresh')?.addEventListener('click', loadFidEmbajadoresSection);
+
+    const searchInp = document.getElementById('fid-emb-search-input');
+    const sugEl = document.getElementById('fid-emb-suggestions');
+    searchInp?.addEventListener('input', () => {
+      const q = String(searchInp.value || '').trim().toUpperCase();
+      if (!sugEl) return;
+      if (!q) {
+        sugEl.hidden = true;
+        sugEl.innerHTML = '';
+        return;
+      }
+      const pool = (Array.isArray(STATE.clientes) ? STATE.clientes : []).filter((c) => {
+        if (!c || Number(c.bajaLogica || 0) === 1 || Number(c.codigo || 0) <= 3) return false;
+        if (c.esProveedor && c.esCliente === false) return false;
+        const yr = String(extractBirthYearLocal(c) || '');
+        const hay = `${c.codigo || ''} ${c.nombre || ''} ${c.nroDoc || ''} ${c.email || ''} ${yr}`.toUpperCase();
+        return hay.includes(q);
+      });
+      if (pool.length === 0) {
+        sugEl.hidden = true;
+        return;
+      }
+      sugEl.textContent = '';
+      pool.slice(0, 10).forEach((cli) => {
+        const yr = extractBirthYearLocal(cli);
+        const holder = yr ? embajadoresData.find((e) => Number(e.anioNacimiento) === yr && Number(e.id) !== Number(cli.id)) : null;
+        const tag = cli.esEmbajador
+          ? 'Ya es Embajador'
+          : !yr
+            ? 'Sin Fecha Nac.'
+            : holder
+              ? `Año ${yr} ocupado`
+              : `Año ${yr} libre`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fact-sug-item';
+        btn.innerHTML = `<div><span class="art-code-pill">#${escapeHtml(String(cli.codigo || cli.id))}</span> <strong>${escapeHtml(cli.nombre || '')}</strong> <span class="price-neto-val">(${escapeHtml(cli.nroDoc || 'S/DNI')})</span></div><span class="badge">${escapeHtml(tag)}</span>`;
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          selectedCandidate = cli;
+          searchInp.value = `${cli.nombre || ''} (#${cli.codigo || cli.id})`;
+          sugEl.hidden = true;
+          renderSelectedCandidateBox();
+        });
+        sugEl.appendChild(btn);
+      });
+      sugEl.hidden = false;
+    });
+
+    searchInp?.addEventListener('blur', () => {
+      setTimeout(() => { if (sugEl) sugEl.hidden = true; }, 160);
+    });
+
+    document.getElementById('btn-fid-emb-clear')?.addEventListener('click', () => {
+      selectedCandidate = null;
+      if (searchInp) searchInp.value = '';
+      if (sugEl) sugEl.hidden = true;
+      renderSelectedCandidateBox();
+    });
+
+    document.getElementById('btn-fid-emb-assign')?.addEventListener('click', () => {
+      if (!selectedCandidate) return;
+      setEmbajadorStatus(Number(selectedCandidate.id), true);
+    });
+
+    document.getElementById('btn-erp-emb-flyer-close')?.addEventListener('click', () => {
+      document.getElementById('erp-embajador-flyer-dialog')?.close();
+    });
+    document.getElementById('btn-erp-emb-fmt-story')?.addEventListener('click', () => {
+      activeFlyerFormat = 'story';
+      syncFlyerFormatBtns();
+      renderErpEmbajadorFlyer();
+    });
+    document.getElementById('btn-erp-emb-fmt-feed')?.addEventListener('click', () => {
+      activeFlyerFormat = 'feed';
+      syncFlyerFormatBtns();
+      renderErpEmbajadorFlyer();
+    });
+    document.getElementById('btn-erp-emb-download')?.addEventListener('click', () => {
+      const canvas = document.getElementById('erp-embajador-flyer-canvas');
+      if (!canvas || !activeFlyerEmb) return;
+      const a = document.createElement('a');
+      const slug = String(activeFlyerEmb.refCode || 'EMBAJADOR').replace(/[^A-Z0-9_-]/gi, '');
+      a.download = `Flyer-Embajador-CasaNueva-${slug}-${activeFlyerFormat === 'feed' ? '1x1' : '9x16'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+    document.getElementById('btn-erp-emb-wa')?.addEventListener('click', () => {
+      if (!activeFlyerEmb) return;
+      window.open(buildEmbajadorWaShareUrl(activeFlyerEmb), '_blank', 'noopener,noreferrer');
+    });
+    document.getElementById('btn-erp-emb-copy')?.addEventListener('click', async () => {
+      if (!activeFlyerEmb) return;
+      const url = activeFlyerEmb.shareUrl || `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(activeFlyerEmb.refCode || '')}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showEmbFeedback(`Link copiado: ${url}`);
+      } catch (_e) {
+        showEmbFeedback(`Link: ${url}`);
+      }
+    });
+  });
+
+  window.loadFidEmbajadoresSection = loadFidEmbajadoresSection;
+})();
 
 document.addEventListener('DOMContentLoaded', () => {
   initApp();
