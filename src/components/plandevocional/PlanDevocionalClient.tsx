@@ -800,15 +800,16 @@ export function PlanDevocionalClient() {
 
       {initializing ? (
         <main className="pd-view">
-          <div className="pd-auth-card" style={{ textAlign: "center" }}>
-            <div
-              className="pd-auth-title"
-              style={{ marginBottom: 0, justifyContent: "center" }}
-            >
-              Cargando Plan Devocional...
+          <div className="pd-hero-card pd-loading-card">
+            <div className="pd-hero-emblem">
+              <img
+                src="/plandevocional/logo.jpg"
+                alt="Plan Devocional • Centro Cristiano Nueva Vida"
+              />
             </div>
+            <div className="pd-hero-kicker">CENTRO CRISTIANO NUEVA VIDA</div>
+            <div className="pd-loading-status">Cargando Plan Devocional...</div>
           </div>
-          {footerBrand}
         </main>
       ) : !user ? (
         <main className="pd-view">

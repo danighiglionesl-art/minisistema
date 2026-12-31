@@ -130,10 +130,10 @@ function splitPhone(rawPhone: string): { code: string; local: string } {
 }
 
 const INPUT_CLASS =
-  "h-11 w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-3.5 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 transition-colors focus:border-[var(--color-menta)] focus:outline-none";
+  "h-11 w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-3.5 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none";
 
 const SELECT_CLASS =
-  "h-11 w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-3 text-sm text-[var(--color-blanco)] transition-colors focus:border-[var(--color-menta)] focus:outline-none";
+  "h-11 w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-3 text-sm text-[var(--color-blanco)] [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none";
 
 const LABEL_CLASS =
   "mb-1.5 block text-xs font-bold uppercase tracking-wider text-[var(--color-blanco)]/90";
@@ -1102,7 +1102,7 @@ export function ClientRegistrationForm({ catalogs }: ClientRegistrationFormProps
                     aria-label="Código de país"
                     value={celularCodPais}
                     onChange={(e) => setCelularCodPais(e.target.value)}
-                    className="h-11 w-28 shrink-0 rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-2 text-xs font-bold text-[var(--color-blanco)] focus:border-[var(--color-menta)] focus:outline-none"
+                    className="h-11 w-28 shrink-0 rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-2 text-xs font-bold text-[var(--color-blanco)] [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                   >
                     {COUNTRY_CODES.map((c) => (
                       <option key={c.value} value={c.value}>

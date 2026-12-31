@@ -27982,13 +27982,16 @@ function initApp() {
 
     let titleMsg = 'CÓDIGO DE BARRAS NO ENCONTRADO EN EL SISTEMA';
     let detailMsg = `El código o código de barras "${cleanCode}" no está registrado en ningún artículo del sistema.`;
+    let modalDetailMsg = '';
 
     if (hasBlockedScaleArt) {
       titleMsg = 'ARTÍCULO SIN "PERMITIR FRACCIONAMIENTO" HABILITADO';
       detailMsg = `El ticket de balanza "${cleanCode}" (Prefijo ${sc.prefix}) corresponde a #${sc.art.c} — ${sc.art.n} (${weightFormatted} kg), pero dicho artículo no tiene tildada la opción "Permitir fraccionamiento".`;
+      modalDetailMsg = detailMsg;
     } else if (sc && !sc.art) {
       titleMsg = 'CÓDIGO DE BALANZA NO ENCONTRADO EN EL SISTEMA';
       detailMsg = `El ticket de balanza "${cleanCode}" (Prefijo ${sc.prefix}) busca el artículo código #${sc.artCode5} con peso ${weightFormatted} kg, pero el código #${sc.artCode5} no existe en el catálogo.`;
+      modalDetailMsg = detailMsg;
     }
 
     // 1. Mostrar banner superior inmediato sobre la línea de escaneo
@@ -28035,7 +28038,10 @@ function initApp() {
 
     if (dialogTitle) dialogTitle.textContent = titleMsg;
     if (dialogCode) dialogCode.textContent = cleanCode;
-    if (dialogDetail) dialogDetail.textContent = detailMsg;
+    if (dialogDetail) {
+      dialogDetail.textContent = modalDetailMsg;
+      dialogDetail.hidden = !modalDetailMsg;
+    }
     if (btnModalEnableFrac) {
       btnModalEnableFrac.hidden = !hasBlockedScaleArt;
       if (hasBlockedScaleArt) {

@@ -28,6 +28,9 @@
   - Todo el contenido de **Ayuda** (**Manual del Usuario**, **Bitácora de Actualizaciones**, **PDF descargable**, **chips de consultas rápidas**, **placeholders**, **Asistente IA**, **Atajos de Teclado** y **selector de módulos de Reporte de Mejoras**) debe reflejar **EXCLUSIVAMENTE** los módulos y submódulos habilitados para el usuario/comercio activo.
   - **Prohibición absoluta de filtración entre instancias o funciones internas**: nunca mostrar a comercios clientes mejoras internas de MiniSistema (SuperAdmin, cobranzas, generación de links de Mercado Pago, webhooks, credenciales API, módulos de supermercado/cajas/Club Fidel no contratados ni otros desarrollos a medida hermanos), ni exponer al usuario `@danielg` (`Administrador General`) en selectores de Manual de Usuario de comercios clientes.
   - Cada módulo o submódulo nuevo (incluyendo desarrollos de `MiniSistemas a Medida` como `Plan Devocional`) debe incorporar su documentación acotada en el catálogo del Manual; si el submódulo único se promueve al raíz, también debe figurar con su nombre propio (sin mencionar `MiniSistemas a Medida`) en el Manual, PDF, IA y Reporte de Mejoras.
+- **Sesión Abierta por Dispositivo (`Windows`, `Android` e `iOS`)**:
+  - Todos los usuarios actuales y futuros del ecosistema MiniSistema y sus comercios/instancias hijas pueden mantener **una sesión abierta simultánea por plataforma de dispositivo** (`Windows`/escritorio, `Android` e `iOS`), sin que el acceso desde una plataforma cierre la sesión activa en las otras.
+  - Se mantiene la sesión única activa por plataforma: un nuevo inicio de sesión en el mismo tipo de dispositivo reemplaza únicamente la sesión anterior de esa plataforma.
 
 ## Tarjetas de Módulos y Submódulos (`.modules-grid` / `.module-card`)
 

@@ -35,7 +35,7 @@ export function Header({ onOpenConfigurator }: HeaderProps) {
           : "bg-[var(--color-petroleo)]/85 backdrop-blur-sm border-b border-[var(--color-blanco)]/5 py-3.5"
       }`}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-y-2 px-4 sm:px-6 lg:flex-nowrap lg:px-6 xl:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 min-[1360px]:flex-nowrap min-[1360px]:gap-x-4">
         {/* Isologotipo Oficial (Encabezado) */}
         <a
           href="#inicio"
@@ -48,20 +48,20 @@ export function Header({ onOpenConfigurator }: HeaderProps) {
             width={220}
             height={52}
             fetchPriority="high"
-            className="h-9 w-auto xl:h-11 object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+            className="h-7 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.01] sm:h-9 2xl:h-10"
           />
         </a>
 
         {/* Navegación Desktop */}
         <nav
           aria-label="Navegación principal"
-          className="order-3 hidden w-full flex-wrap items-center justify-center gap-1 border-t border-[var(--color-blanco)]/10 pt-2 mt-1 md:flex lg:order-none lg:mt-0 lg:w-auto lg:flex-nowrap lg:border-0 lg:pt-0 lg:gap-1 xl:gap-2"
+          className="order-3 mt-1 hidden w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-1 border-t border-[var(--color-blanco)]/10 pt-2 md:flex min-[1360px]:order-none min-[1360px]:mt-0 min-[1360px]:w-auto min-[1360px]:min-w-0 min-[1360px]:flex-nowrap min-[1360px]:gap-0.5 min-[1360px]:border-0 min-[1360px]:pt-0 2xl:gap-1.5"
         >
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="whitespace-nowrap rounded-lg px-2.5 xl:px-3 py-1.5 xl:py-2 text-xs xl:text-sm font-medium text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)]/5 hover:text-[var(--color-menta)]"
+              className="whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)]/5 hover:text-[var(--color-menta)] min-[1360px]:text-[13px] 2xl:px-2.5"
             >
               {item.label}
             </a>
@@ -69,19 +69,19 @@ export function Header({ onOpenConfigurator }: HeaderProps) {
         </nav>
 
         {/* Acción Principal Desktop */}
-        <div className="hidden md:flex shrink-0 items-center gap-2">
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
           <Link
             href="/registro"
-            className="inline-flex h-10 xl:h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-2.5 xl:px-3.5 text-xs font-bold tracking-wide text-[var(--color-menta)] transition-all hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
+            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-menta)] bg-[var(--color-blanco)]/5 px-3 text-xs font-bold tracking-wide text-[var(--color-menta)] transition-all hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
           >
-            <UserPlus className="h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" />
+            <UserPlus className="h-3.5 w-3.5 shrink-0" />
             <span>REGISTRO CLIENTES</span>
           </Link>
 
           <button
             type="button"
             onClick={onOpenConfigurator}
-            className="inline-flex h-10 xl:h-11 cursor-pointer items-center gap-1.5 xl:gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-3.5 xl:px-4 text-xs xl:text-sm font-bold tracking-wide text-[var(--color-blanco)] shadow-md shadow-[var(--color-petroleo)]/50 transition-all hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-3 text-xs font-bold tracking-wide text-[var(--color-blanco)] shadow-md shadow-[var(--color-petroleo)]/50 transition-all hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)] active:scale-[0.99]"
           >
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span>QUIERO MI</span>

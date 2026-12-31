@@ -1,3 +1,9 @@
+html:has(.pd-root),
+body:has(.pd-root) {
+  background-color: #F6F3EA;
+  color: #2A271E;
+}
+
 .pd-root {
   /* Paleta oficial Centro Cristiano Nueva Vida (Plan Devocional) */
   --ccnv-olive: #3F3B2E;
@@ -247,6 +253,18 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.pd-loading-card {
+  margin-top: 8px;
+}
+
+.pd-loading-status {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #FBF8F0;
+  margin-top: 4px;
 }
 
 /* Buttons — uniform sizing & rounded corners */

@@ -52,9 +52,33 @@
     html[data-juegos-kiosco="1"] #nx-subview-home { display: none !important; }
     html[data-juegos-kiosco="1"] #view-panel-cliente { display: block !important; }
     html[data-juegos-kiosco="1"] #nx-subview-juegos-sorteos { display: block !important; }
+    html[data-cn-auth-gate="1"],
+    html[data-cn-auth-gate="1"] body { background: #050507 !important; min-height: 100dvh; overflow: hidden !important; }
+    html[data-cn-auth-gate="1"] .store-header,
+    html[data-cn-auth-gate="1"] #view-catalogo,
+    html[data-cn-auth-gate="1"] #view-registro,
+    html[data-cn-auth-gate="1"] #view-panel-cliente,
+    html[data-cn-auth-gate="1"] #productos-hero-wrap,
+    html[data-cn-auth-gate="1"] #guest-promo-banner,
+    html[data-cn-auth-gate="1"] #store-footer,
+    html[data-cn-auth-gate="1"] .store-footer,
+    html[data-cn-auth-gate="1"] #store-floating-dock,
+    html[data-cn-auth-gate="1"] #nx-bottom-nav,
+    html[data-cn-auth-gate="1"] #logged-promo-popup-overlay,
+    html[data-cn-auth-gate="1"] #login-dialog .reiki-close-btn { display: none !important; }
+    html[data-cn-auth-gate="registering"] .store-header,
+    html[data-cn-auth-gate="registering"] #view-catalogo,
+    html[data-cn-auth-gate="registering"] #view-panel-cliente,
+    html[data-cn-auth-gate="registering"] #productos-hero-wrap,
+    html[data-cn-auth-gate="registering"] #guest-promo-banner,
+    html[data-cn-auth-gate="registering"] #store-footer,
+    html[data-cn-auth-gate="registering"] .store-footer,
+    html[data-cn-auth-gate="registering"] #store-floating-dock,
+    html[data-cn-auth-gate="registering"] #nx-bottom-nav,
+    html[data-cn-auth-gate="registering"] #logged-promo-popup-overlay { display: none !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v79-20261226144200';
+    window.CARRITO_APP_VERSION = 'v80-20261231002000';
     (function () {
       try {
         var _qs = new URLSearchParams(window.location.search || '');
@@ -102,6 +126,34 @@
               var fUrl = String(parsedSess.fotoUrl || parsedSess.picture || '').trim();
               if (avSpan && fUrl) {
                 avSpan.innerHTML = '<img src="' + fUrl.replace(/"/g, '&quot;') + '" alt="" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;display:block;" />';
+              }
+            });
+          }
+        }
+
+        var _isCnTenant =
+          document.documentElement.getAttribute('data-tenant') === 'casanueva' ||
+          Boolean(window.__ERP_TENANT_BOOT__ && window.__ERP_TENANT_BOOT__.slug === 'casanueva') ||
+          (/(?:^|\.)cn\.com\.ar$/i.test(String(window.location.hostname || '').trim()) &&
+            document.documentElement.getAttribute('data-brand') !== 'minisistema');
+        var _isKiosco = document.documentElement.getAttribute('data-juegos-kiosco') === '1';
+        if (_isCnTenant && !_isKiosco && !(parsedSess && parsedSess.id)) {
+          var _wantsReg =
+            window.location.hash === '#registro' ||
+            _qs.get('registro') === '1' ||
+            _qs.has('qr') ||
+            Boolean(_qs.get('ref') || _qs.get('invitacion') || _qs.get('referido'));
+          document.documentElement.setAttribute('data-cn-auth-gate', _wantsReg ? 'registering' : '1');
+          if (!_wantsReg) {
+            document.addEventListener('DOMContentLoaded', function () {
+              if (document.documentElement.getAttribute('data-cn-auth-gate') === '1') {
+                var ld = document.getElementById('login-dialog');
+                if (ld) {
+                  ld.setAttribute('closedby', 'none');
+                  if (!ld.open && typeof ld.showModal === 'function') {
+                    try { ld.showModal(); } catch (_err) {}
+                  }
+                }
               }
             });
           }
@@ -2904,6 +2956,6 @@
   <script src="/sistema/assets/js/ruleta-casino-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/pool-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/bingo-engine.js?v=v59-20261206032000"></script>
-  <script src="assets/js/carrito.js?v=v79-20261226144200"></script>
+  <script src="assets/js/carrito.js?v=v80-20261231002000"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 :root {
   --color-petroleo: #112D3A;
+  --color-tapiz: #1C4456;
   --color-menta: #56D7A1;
   --color-blanco: #FFFFFF;
   --in-oklab: ;
@@ -18,6 +19,7 @@
 @theme {
   --color-*: initial;
   --color-petroleo: #112D3A;
+  --color-tapiz: #1C4456;
   --color-menta: #56D7A1;
   --color-blanco: #FFFFFF;
 }

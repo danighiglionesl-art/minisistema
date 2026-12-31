@@ -14,6 +14,12 @@ export const metadata: Metadata = {
   },
   description:
     "Plan Devocional de lectura bíblica continua de 365 días. Centro Cristiano Nueva Vida.",
+  keywords: [
+    "Plan Devocional",
+    "Centro Cristiano Nueva Vida",
+    "Lectura bíblica",
+    "Plan de lectura 365 días",
+  ],
   alternates: {
     canonical: "https://www.plandevocional.com.ar",
   },
@@ -44,6 +50,7 @@ export const metadata: Metadata = {
   manifest: "/plandevocional/manifest.webmanifest",
   icons: {
     icon: "/plandevocional/icon-192.png",
+    shortcut: "/plandevocional/icon-192.png",
     apple: "/plandevocional/icon-192.png",
   },
   appleWebApp: {

@@ -1527,9 +1527,12 @@
       '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
       '<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">' +
       '<style>' +
-        '@page{size:A4 portrait;margin:9mm 10mm;}' +
+        '@page{size:A4 portrait;margin:0;}' +
         '*,*::before,*::after{box-sizing:border-box;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;}' +
         'html,body{margin:0;padding:0;font-family:"Lato","Trebuchet MS",Tahoma,sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:#e2e8f0;color:#0f172a;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}' +
+        '.print-frame{width:100%;border-collapse:collapse;border:none;}' +
+        '.print-frame-cell{padding:0;border:none;vertical-align:top;}' +
+        '.print-spacer{display:none;}' +
         '.toolbar{position:sticky;top:0;z-index:20;background:#112D3A;color:#fff;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(0,0,0,.22);}' +
         '.toolbar-btns{display:flex;gap:10px;flex-wrap:wrap;}' +
         '.tbtn{border:none;border-radius:8px;padding:9px 16px;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}' +
@@ -1545,14 +1548,14 @@
         '.pres-meta{font-size:11.5px;color:#cbd5e1 !important;margin-top:4px;}' +
         '.client-box{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:12px 16px;background:#f8fafc !important;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;}' +
         '.client-box div strong{color:#112D3A;}' +
-        'table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;}' +
-        'thead{display:table-header-group;}' +
-        'tr{break-inside:avoid;page-break-inside:avoid;}' +
-        'th{background:#112D3A !important;color:#fff !important;padding:8px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;}' +
-        'th:first-child{border-top-left-radius:8px;}' +
-        'th:last-child{border-top-right-radius:8px;}' +
-        'th.num,td.num{text-align:right;white-space:nowrap;vertical-align:top;}' +
-        'td{padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top;}' +
+        '.items-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;}' +
+        '.items-table thead{display:table-header-group;}' +
+        '.items-table tr{break-inside:avoid;page-break-inside:avoid;}' +
+        '.items-table th{background:#112D3A !important;color:#fff !important;padding:8px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;}' +
+        '.items-table th:first-child{border-top-left-radius:8px;}' +
+        '.items-table th:last-child{border-top-right-radius:8px;}' +
+        '.items-table th.num,.items-table td.num{text-align:right;white-space:nowrap;vertical-align:top;}' +
+        '.items-table td{padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top;}' +
         '.sub-note{font-size:10.5px;color:#64748b;margin-top:2px;}' +
         '.subs-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;}' +
         '.sub-chip{display:inline-block;background:#f1f5f9 !important;border:1px solid #cbd5e1;border-radius:5px;padding:2px 6px;font-size:10px;color:#1e293b;}' +
@@ -1569,11 +1572,15 @@
         '@media print{' +
           'html,body{background:#fff !important;margin:0 !important;padding:0 !important;}' +
           '.toolbar{display:none !important;}' +
+          'thead.print-spacer{display:table-header-group !important;}' +
+          'tfoot.print-spacer{display:table-footer-group !important;}' +
+          '.print-spacer td{height:9mm !important;padding:0 !important;border:none !important;}' +
+          '.print-frame-cell{padding:0 10mm !important;border:none !important;}' +
           '.sheet{margin:0 !important;padding:0 !important;box-shadow:none !important;border-radius:0 !important;max-width:100% !important;}' +
           '.hdr{padding:14px 18px !important;}' +
           '.client-box{margin-top:9px !important;padding:9px 13px !important;font-size:11.5px !important;}' +
-          'table{margin-top:9px !important;font-size:11.5px !important;}' +
-          'td{padding:6.5px 8px !important;}' +
+          '.items-table{margin-top:9px !important;font-size:11.5px !important;}' +
+          '.items-table td{padding:6.5px 8px !important;}' +
           '.closing-block{margin-top:10px !important;}' +
           '.sign-row{margin-top:12px !important;}' +
           '.sign-line{margin-top:22px !important;}' +
@@ -1587,6 +1594,7 @@
           '<button class="tbtn tbtn--ghost" onclick="window.close()">✕ Cerrar</button>' +
         '</div>' +
       '</div>' +
+      '<table class="print-frame"><thead class="print-spacer"><tr><td></td></tr></thead><tbody><tr><td class="print-frame-cell">' +
       '<div class="sheet">' +
         '<div class="hdr">' +
           '<div>' +
@@ -1606,7 +1614,7 @@
           '<div><strong>Contacto:</strong> ' + esc(quoteRecord.contactName || '—') + (quoteRecord.localidad ? ' (' + esc(quoteRecord.localidad) + ')' : '') + '</div>' +
           '<div><strong>Email / WhatsApp:</strong> ' + esc(quoteRecord.payerEmail ? String(quoteRecord.payerEmail).trim().toLowerCase() : '—') + (quoteRecord.whatsappDigits ? ' · ' + esc(quoteRecord.whatsappDigits) : '') + '</div>' +
         '</div>' +
-        '<table>' +
+        '<table class="items-table">' +
           '<thead><tr><th>Módulo y Submódulos Incluidos</th><th class="num">Valor Lista</th><th class="num">Dto.</th><th class="num">Neto Mensual</th></tr></thead>' +
           '<tbody>' + itemsRowsHtml + '</tbody>' +
         '</table>' +
@@ -1645,7 +1653,9 @@
             '<div><div class="sign-line"><strong>Conformidad del Cliente</strong> · ' + esc(quoteRecord.fantasyName || '') + '</div></div>' +
           '</div>' +
         '</div>' +
-      '</div></body></html>';
+      '</div>' +
+      '</td></tr></tbody><tfoot class="print-spacer"><tr><td></td></tr></tfoot></table>' +
+      '</body></html>';
 
     win.document.open();
     win.document.write(htmlDoc);
@@ -2202,7 +2212,7 @@
     };
     var m = map[st] || map.BORRADOR;
     return (
-      '<span style="display:inline-block;padding:0.2rem 0.58rem;border-radius:999px;font-size:0.73rem;font-weight:800;background:' +
+      '<span class="ms-sa-quote-badge" style="display:inline-block;padding:0.2rem 0.58rem;border-radius:999px;font-size:0.73rem;font-weight:800;background:' +
       m.bg +
       ';color:' +
       m.fg +
@@ -2248,6 +2258,30 @@
       return true;
     });
 
+    var hasAnyTrialActions = filtered.some(function (q) {
+      var lt = q.linkedTenantSlug
+        ? tenants.find(function (t) {
+            return t.slug === q.linkedTenantSlug;
+          })
+        : null;
+      return Boolean(lt && lt.deployment && lt.deployment.trial && lt.deployment.trial.isTrial);
+    });
+    var hasAnyPrimaryActions =
+      hasAnyTrialActions ||
+      filtered.some(function (q) {
+        var lt = q.linkedTenantSlug
+          ? tenants.find(function (t) {
+              return t.slug === q.linkedTenantSlug;
+            })
+          : null;
+        return !lt;
+      });
+    var actionsGridClass = hasAnyTrialActions
+      ? 'ms-sa-quote-actions'
+      : hasAnyPrimaryActions
+        ? 'ms-sa-quote-actions ms-sa-quote-actions--4col'
+        : 'ms-sa-quote-actions ms-sa-quote-actions--3col';
+
     var rowsHtml = filtered
       .map(function (q) {
         var linkedT = q.linkedTenantSlug
@@ -2288,12 +2322,12 @@
         }
 
         return (
-          '<tr style="border-bottom:1px solid #e2ecf0;">' +
-            '<td style="padding:0.55rem;">' +
+          '<tr>' +
+            '<td>' +
               '<strong style="color:#112D3A;">' + esc(q.numero) + '</strong>' +
               '<div style="font-size:0.72rem;opacity:0.75;">' + esc(formatDateTimeAr(q.updatedAt || q.createdAt)) + '</div>' +
             '</td>' +
-            '<td style="padding:0.55rem;">' +
+            '<td>' +
               '<div style="font-weight:800;">' + esc(q.fantasyName) + '</div>' +
               '<div style="font-size:0.73rem;opacity:0.8;">' +
                 esc(q.contactName || q.businessName || '') +
@@ -2301,20 +2335,20 @@
               '</div>' +
               trialNote +
             '</td>' +
-            '<td style="padding:0.55rem;font-size:0.8rem;">' +
+            '<td style="font-size:0.8rem;">' +
               '<div><strong>' + (Number(q.optionType) === 1 ? 'Opción 1 (Marca Propia)' : 'Opción 2 (Subruta)') + '</strong></div>' +
               '<div style="font-size:0.73rem;opacity:0.8;">' +
                 esc((q.selectedModuleKeys || []).length) + ' mód. · ' +
                 esc((q.selectedSubmoduleKeys || []).length) + ' submód. · Demo ' + esc(q.trialHours || 72) + ' hs' +
               '</div>' +
             '</td>' +
-            '<td style="padding:0.55rem;text-align:right;font-weight:900;color:#112D3A;">' +
+            '<td style="text-align:right;font-weight:900;color:#112D3A;">' +
               fmtArs.format(q.totalPromoMensual || 0) + '<small style="font-weight:500;">/mes</small>' +
             '</td>' +
-            '<td style="padding:0.55rem;">' +
-              getQuoteBadgeHtml(q.estado) +
-              '<div style="margin-top:0.25rem;">' +
-                '<select class="ms-sa-select" data-quote-status-sel="' + esc(q.id) + '" style="padding:0.18rem 0.4rem;font-size:0.72rem;width:auto;">' +
+            '<td>' +
+              '<div class="ms-sa-quote-status">' +
+                getQuoteBadgeHtml(q.estado) +
+                '<select class="ms-sa-select" data-quote-status-sel="' + esc(q.id) + '">' +
                   ['BORRADOR', 'ENVIADO', 'ACEPTADO', 'EN_PRUEBA', 'CONFIRMADO', 'RECHAZADO', 'BAJA_DEMO']
                     .map(function (st) {
                       return '<option value="' + st + '"' + (q.estado === st ? ' selected' : '') + '>' + st + '</option>';
@@ -2323,17 +2357,17 @@
                 '</select>' +
               '</div>' +
             '</td>' +
-            '<td style="padding:0.55rem;">' +
-              '<div style="display:flex;flex-wrap:wrap;gap:0.32rem;">' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-edit="' + esc(q.id) + '">✏️ Editar</button>' +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--dark" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-pdf="' + esc(q.id) + '">📄 PDF</button>' +
+            '<td class="ms-sa-quotes-actions-col">' +
+              '<div class="' + actionsGridClass + '">' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-q-act-btn ms-sa-q-act-btn--edit" data-q-edit="' + esc(q.id) + '">✏️ Editar</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--dark ms-sa-q-act-btn ms-sa-q-act-btn--pdf" data-q-pdf="' + esc(q.id) + '">📄 PDF</button>' +
                 (!linkedT
-                  ? '<button type="button" class="ms-sa-btn" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-q-go-enable="' + esc(q.id) + '">🚀 Habilitar Sistema</button>'
+                  ? '<button type="button" class="ms-sa-btn ms-sa-q-act-btn ms-sa-q-act-btn--primary" data-q-go-enable="' + esc(q.id) + '">🚀 Habilitar Sistema</button>'
                   : trial && trial.isTrial
-                    ? '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-extend-trial="' + esc(linkedT.slug) + '">⏱️ +Horas</button>' +
-                      '<button type="button" class="ms-sa-btn" style="padding:0.28rem 0.55rem;font-size:0.73rem;" data-confirm-trial-plan="' + esc(linkedT.slug) + '">✅ Confirmar Plan</button>'
+                    ? '<button type="button" class="ms-sa-btn ms-sa-q-act-btn ms-sa-q-act-btn--primary" data-confirm-trial-plan="' + esc(linkedT.slug) + '">✅ Confirmar Plan</button>' +
+                      '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-q-act-btn ms-sa-q-act-btn--hours" data-extend-trial="' + esc(linkedT.slug) + '">⏱️ +Horas</button>'
                     : '') +
-                '<button type="button" class="ms-sa-btn ms-sa-btn--outline" style="padding:0.28rem 0.5rem;font-size:0.73rem;border-color:#ef4444;color:#991b1b;" data-q-del="' + esc(q.id) + '">🗑️</button>' +
+                '<button type="button" class="ms-sa-btn ms-sa-btn--outline ms-sa-q-act-btn ms-sa-q-act-btn--danger" data-q-del="' + esc(q.id) + '" title="Eliminar presupuesto" aria-label="Eliminar presupuesto">🗑️</button>' +
               '</div>' +
             '</td>' +
           '</tr>'
@@ -2379,14 +2413,14 @@
             '<button type="button" class="ms-sa-btn" id="ms-q-new-blank-btn">+ Nuevo Presupuesto</button>' +
           '</div>' +
           '<div style="overflow-x:auto;">' +
-            '<table class="ms-sa-table" style="width:100%;border-collapse:collapse;font-size:0.84rem;">' +
-              '<thead><tr style="text-align:left;border-bottom:2px solid #112D3A;">' +
-                '<th style="padding:0.5rem;">N° / Fecha</th>' +
-                '<th style="padding:0.5rem;">Cliente / Comercio</th>' +
-                '<th style="padding:0.5rem;">Opción y Alcance</th>' +
-                '<th style="padding:0.5rem;text-align:right;">Mensual</th>' +
-                '<th style="padding:0.5rem;">Estado Seguimiento</th>' +
-                '<th style="padding:0.5rem;">Acciones</th>' +
+            '<table class="ms-sa-table ms-sa-quotes-table">' +
+              '<thead><tr>' +
+                '<th>N° / Fecha</th>' +
+                '<th>Cliente / Comercio</th>' +
+                '<th>Opción y Alcance</th>' +
+                '<th style="text-align:right;">Mensual</th>' +
+                '<th>Estado Seguimiento</th>' +
+                '<th class="ms-sa-quotes-actions-col">Acciones</th>' +
               '</tr></thead>' +
               '<tbody>' +
                 (rowsHtml || '<tr><td colspan="6" style="padding:1.4rem;text-align:center;opacity:0.7;">Todavía no hay presupuestos registrados. Creá uno desde + Nuevo Presupuesto / Sistema.</td></tr>') +

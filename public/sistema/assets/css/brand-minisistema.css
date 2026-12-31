@@ -1023,3 +1023,167 @@ html[data-theme="dark"] .ms-sa-gu-proj-name {
   box-sizing: border-box !important;
   line-height: 1 !important;
 }
+
+/* ==========================================================================
+   TABLA DE SEGUIMIENTO DE PRESUPUESTOS (SUPERADMIN)
+   ========================================================================== */
+.ms-sa-quotes-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.ms-sa-quotes-table thead tr {
+  text-align: left;
+  border-bottom: 2px solid #112D3A;
+}
+
+html[data-theme="dark"] .ms-sa-quotes-table thead tr {
+  border-bottom-color: rgba(86, 215, 161, 0.45);
+}
+
+.ms-sa-quotes-table thead th {
+  padding: 0.55rem 0.6rem;
+  white-space: nowrap;
+}
+
+.ms-sa-quotes-table tbody tr {
+  border-bottom: 1px solid #e2ecf0;
+}
+
+html[data-theme="dark"] .ms-sa-quotes-table tbody tr {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.ms-sa-quotes-table tbody td {
+  padding: 0.55rem 0.6rem;
+  vertical-align: middle;
+}
+
+.ms-sa-quote-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 156px;
+}
+
+.ms-sa-quote-status .ms-sa-quote-badge {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  width: 100%;
+  height: 26px;
+  padding: 0 0.55rem !important;
+  box-sizing: border-box;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.ms-sa-quote-status .ms-sa-select {
+  width: 100% !important;
+  height: 30px;
+  padding: 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.ms-sa-quotes-actions-col {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.ms-sa-quote-actions {
+  display: grid;
+  grid-template-columns: 88px 88px 162px 88px 34px;
+  gap: 0.36rem;
+  align-items: center;
+}
+
+.ms-sa-quote-actions--4col {
+  grid-template-columns: 88px 88px 162px 34px;
+}
+
+.ms-sa-quote-actions--3col {
+  grid-template-columns: 88px 88px 34px;
+}
+
+.ms-sa-q-act-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  padding: 0 0.5rem !important;
+  font-size: 0.73rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-radius: 9px !important;
+  border-width: 1.5px !important;
+  border-style: solid !important;
+  gap: 0.3rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  transition: filter 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.ms-sa-q-act-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.ms-sa-q-act-btn.ms-sa-btn:not(.ms-sa-btn--outline):not(.ms-sa-btn--dark) {
+  border-color: #56D7A1 !important;
+}
+
+.ms-sa-q-act-btn--edit {
+  grid-column: 1;
+}
+
+.ms-sa-q-act-btn--pdf {
+  grid-column: 2;
+}
+
+.ms-sa-q-act-btn--primary {
+  grid-column: 3;
+}
+
+.ms-sa-q-act-btn--hours {
+  grid-column: 4;
+}
+
+.ms-sa-q-act-btn--danger {
+  grid-column: 5;
+  padding: 0 !important;
+  border-color: #ef4444 !important;
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+}
+
+.ms-sa-quote-actions--4col .ms-sa-q-act-btn--danger {
+  grid-column: 4;
+}
+
+.ms-sa-quote-actions--3col .ms-sa-q-act-btn--danger {
+  grid-column: 3;
+}
+
+.ms-sa-q-act-btn--danger:hover:not(:disabled) {
+  background: #fee2e2 !important;
+  border-color: #dc2626 !important;
+  color: #991b1b !important;
+}
+
+html[data-theme="dark"] .ms-sa-q-act-btn--danger {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border-color: #f87171 !important;
+  color: #fecaca !important;
+}
+
+html[data-theme="dark"] .ms-sa-q-act-btn--danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: #fca5a5 !important;
+}

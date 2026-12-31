@@ -609,6 +609,106 @@
     renderPortalHomeCards();
   };
 
+  const isCasaNuevaAuthGateRequired = () => {
+    if (!isCasaNuevaOnlyBrand()) return false;
+    if (state.client && state.client.id) return false;
+    if (state._juegosKioscoMode || document.documentElement.getAttribute('data-juegos-kiosco') === '1') {
+      return false;
+    }
+    return true;
+  };
+
+  const setAuthModalMode = (mode = 'login') => {
+    const titleEl = document.getElementById('login-dialog-title');
+    const paneLogin = document.getElementById('auth-pane-login');
+    const paneRegister = document.getElementById('auth-pane-register');
+    const paneRecover = document.getElementById('auth-pane-recover');
+    const loginFb = document.getElementById('login-feedback');
+    const regFb = document.getElementById('quick-reg-feedback');
+    const recoverForm = document.getElementById('recover-password-form');
+    const recoverSent = document.getElementById('recover-sent-box');
+
+    if (loginFb) loginFb.hidden = true;
+    if (regFb) regFb.hidden = true;
+    if (recoverForm) recoverForm.hidden = false;
+    if (recoverSent) recoverSent.hidden = true;
+
+    if (paneLogin) paneLogin.hidden = mode !== 'login';
+    if (paneRegister) paneRegister.hidden = mode !== 'register';
+    if (paneRecover) paneRecover.hidden = mode !== 'recover';
+
+    if (titleEl) {
+      titleEl.textContent =
+        mode === 'register'
+          ? 'Registrarme'
+          : mode === 'recover'
+            ? 'Recuperar contraseña'
+            : 'Ingresar';
+    }
+  };
+
+  const openAuthModal = (mode = 'login') => {
+    const loginDialog = document.getElementById('login-dialog');
+    setAuthModalMode(mode);
+    if (loginDialog && !loginDialog.open) {
+      try {
+        loginDialog.showModal();
+      } catch (_e) {}
+    }
+  };
+
+  const enforceCasaNuevaAuthGate = ({ preserveRegisterView = false, allowGoogleDialog = false } = {}) => {
+    const loginDialog = document.getElementById('login-dialog');
+    const backToCatalogBtn = document.getElementById('btn-back-to-catalog');
+    if (!isCasaNuevaAuthGateRequired()) {
+      document.documentElement.removeAttribute('data-cn-auth-gate');
+      if (loginDialog) loginDialog.setAttribute('closedby', 'any');
+      if (backToCatalogBtn) backToCatalogBtn.textContent = '← Volver al Catálogo';
+      return false;
+    }
+
+    if (backToCatalogBtn) backToCatalogBtn.textContent = '← Volver a Ingresar';
+    const viewRegistro = document.getElementById('view-registro');
+    const googleDlg = document.getElementById('google-auth-dialog');
+
+    if (
+      preserveRegisterView &&
+      ((viewRegistro && !viewRegistro.hidden) ||
+        document.documentElement.getAttribute('data-cn-auth-gate') === 'registering')
+    ) {
+      document.documentElement.setAttribute('data-cn-auth-gate', 'registering');
+      if (loginDialog) loginDialog.setAttribute('closedby', 'none');
+      return true;
+    }
+
+    if (allowGoogleDialog && googleDlg && googleDlg.open) {
+      document.documentElement.setAttribute('data-cn-auth-gate', '1');
+      if (loginDialog) loginDialog.setAttribute('closedby', 'none');
+      return true;
+    }
+
+    document.documentElement.setAttribute('data-cn-auth-gate', '1');
+    const viewCatalogo = document.getElementById('view-catalogo');
+    const viewPanel = document.getElementById('view-panel-cliente');
+    if (viewCatalogo) {
+      viewCatalogo.hidden = true;
+      viewCatalogo.classList.remove('force-visible');
+    }
+    if (viewRegistro) viewRegistro.hidden = true;
+    if (viewPanel) {
+      viewPanel.hidden = true;
+      viewPanel.classList.add('force-hidden');
+    }
+    if (typeof closeLoggedClientPromoPopup === 'function') {
+      closeLoggedClientPromoPopup();
+    }
+    if (loginDialog) {
+      loginDialog.setAttribute('closedby', 'none');
+    }
+    openAuthModal('login');
+    return true;
+  };
+
   const syncAuthUi = () => {
     const guestActions = document.getElementById('guest-actions');
     const loggedActions = document.getElementById('logged-actions');
@@ -622,6 +722,7 @@
     const heroWrap = document.getElementById('productos-hero-wrap');
 
     if (state.client) {
+      enforceCasaNuevaAuthGate();
       document.documentElement.setAttribute('data-has-client', '1');
       if (guestActions) guestActions.hidden = true;
       if (floatingLoginBtn) floatingLoginBtn.hidden = true;
@@ -675,11 +776,18 @@
       if (storeFooter) storeFooter.hidden = false;
       if (catalogSubbar) catalogSubbar.hidden = true;
       document.body.classList.remove('has-nx-bottom-nav');
-      if (state._promoPopupShownMode === 'logged' && typeof closeLoggedClientPromoPopup === 'function') {
-        closeLoggedClientPromoPopup();
-      }
-      if (typeof showLoggedClientPromoPopupIfNeeded === 'function') {
-        showLoggedClientPromoPopupIfNeeded();
+      if (isCasaNuevaAuthGateRequired()) {
+        if (typeof closeLoggedClientPromoPopup === 'function') {
+          closeLoggedClientPromoPopup();
+        }
+        enforceCasaNuevaAuthGate({ preserveRegisterView: true, allowGoogleDialog: true });
+      } else {
+        if (state._promoPopupShownMode === 'logged' && typeof closeLoggedClientPromoPopup === 'function') {
+          closeLoggedClientPromoPopup();
+        }
+        if (typeof showLoggedClientPromoPopupIfNeeded === 'function') {
+          showLoggedClientPromoPopupIfNeeded();
+        }
       }
     }
     syncStoreWhatsappLinksByLista();
@@ -707,6 +815,13 @@
       }
       tabCatalogo?.classList.remove('is-active');
       tabRegistro?.classList.add('is-active');
+      if (isCasaNuevaAuthGateRequired()) {
+        document.documentElement.setAttribute('data-cn-auth-gate', 'registering');
+        const backBtn = document.getElementById('btn-back-to-catalog');
+        if (backBtn) backBtn.textContent = '← Volver a Ingresar';
+        const loginDlg = document.getElementById('login-dialog');
+        if (loginDlg && loginDlg.open) loginDlg.close();
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (viewName === 'panel') {
       if (viewCatalogo) {
@@ -722,6 +837,10 @@
       tabRegistro?.classList.remove('is-active');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
+      if (isCasaNuevaAuthGateRequired()) {
+        enforceCasaNuevaAuthGate();
+        return;
+      }
       if (viewCatalogo) {
         viewCatalogo.hidden = false;
         viewCatalogo.classList.add('force-visible');
@@ -2932,44 +3051,25 @@
     document.getElementById('nav-tab-catalogo')?.addEventListener('click', () => switchStoreView('catalogo'));
     // Open Unified Auth Dialog (Reikionline format: 'login' | 'register' | 'recover')
     const loginDialog = document.getElementById('login-dialog');
-    const setAuthModalMode = (mode = 'login') => {
-      const titleEl = document.getElementById('login-dialog-title');
-      const paneLogin = document.getElementById('auth-pane-login');
-      const paneRegister = document.getElementById('auth-pane-register');
-      const paneRecover = document.getElementById('auth-pane-recover');
-      const loginFb = document.getElementById('login-feedback');
-      const regFb = document.getElementById('quick-reg-feedback');
-      const recoverForm = document.getElementById('recover-password-form');
-      const recoverSent = document.getElementById('recover-sent-box');
 
-      if (loginFb) loginFb.hidden = true;
-      if (regFb) regFb.hidden = true;
-      if (recoverForm) recoverForm.hidden = false;
-      if (recoverSent) recoverSent.hidden = true;
-
-      if (paneLogin) paneLogin.hidden = mode !== 'login';
-      if (paneRegister) paneRegister.hidden = mode !== 'register';
-      if (paneRecover) paneRecover.hidden = mode !== 'recover';
-
-      if (titleEl) {
-        titleEl.textContent =
-          mode === 'register'
-            ? 'Registrarme'
-            : mode === 'recover'
-              ? 'Recuperar contraseña'
-              : 'Ingresar';
+    loginDialog?.addEventListener('cancel', (e) => {
+      if (isCasaNuevaAuthGateRequired()) {
+        e.preventDefault();
       }
-    };
-
-    const openAuthModal = (mode = 'login') => {
-      setAuthModalMode(mode);
-      if (loginDialog && !loginDialog.open) {
-        loginDialog.showModal();
-      }
-    };
+    });
 
     loginDialog?.addEventListener('close', () => {
       setAuthModalMode('login');
+      if (isCasaNuevaAuthGateRequired()) {
+        requestAnimationFrame(() => {
+          if (!isCasaNuevaAuthGateRequired()) return;
+          const rv = document.getElementById('view-registro');
+          const gd = document.getElementById('google-auth-dialog');
+          if ((!rv || rv.hidden) && (!gd || !gd.open)) {
+            enforceCasaNuevaAuthGate();
+          }
+        });
+      }
     });
 
     document.getElementById('nav-tab-registro')?.addEventListener('click', () => {
@@ -2991,9 +3091,9 @@
     document.getElementById('btn-banner-login')?.addEventListener('click', () => openAuthModal('login'));
     document.getElementById('btn-switch-to-register')?.addEventListener('click', () => {
       const currentLoginVal = (document.getElementById('login-identifier')?.value || '').trim();
-      loginDialog?.close();
       switchStoreView('registro');
       setRegistrationActiveTab('reg-tab-generales');
+      loginDialog?.close();
       if (currentLoginVal && currentLoginVal.includes('@')) {
         const regEm = document.getElementById('reg-email');
         if (regEm) {
@@ -4396,9 +4496,9 @@
         return;
       }
 
-      loginDialog?.close();
       switchStoreView('registro');
       setRegistrationActiveTab('reg-tab-generales');
+      loginDialog?.close();
 
       const regNom = document.getElementById('reg-nombre');
       const regApe = document.getElementById('reg-apellido');
@@ -4501,10 +4601,10 @@
     };
 
     const openRegistrationWithGoogleData = async ({ email = '', nombre = '', givenName = '', familyName = '', googleSub = '', picture = '', existingClient = null } = {}) => {
-      loginDialog?.close();
-      googleAuthDialog?.close();
       switchStoreView('registro');
       setRegistrationActiveTab('reg-tab-generales');
+      loginDialog?.close();
+      googleAuthDialog?.close();
 
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanGiven = String(givenName || '').trim().toUpperCase();
@@ -4725,6 +4825,18 @@
       }
     };
 
+    googleAuthDialog?.addEventListener('close', () => {
+      if (isCasaNuevaAuthGateRequired()) {
+        requestAnimationFrame(() => {
+          if (!isCasaNuevaAuthGateRequired()) return;
+          const rv = document.getElementById('view-registro');
+          if (!rv || rv.hidden) {
+            enforceCasaNuevaAuthGate();
+          }
+        });
+      }
+    });
+
     document.getElementById('btn-google-login')?.addEventListener('click', openGoogleAuthModalFlow);
     document.getElementById('btn-google-from-quick-reg')?.addEventListener('click', openGoogleAuthModalFlow);
     document.getElementById('btn-google-from-register')?.addEventListener('click', openGoogleAuthModalFlow);
@@ -4772,8 +4884,8 @@
       const dniVal = (googleDniInp?.value || '').trim().toUpperCase();
       const celVal = (googleCelInp?.value || '').trim().toUpperCase();
 
-      googleAuthDialog?.close();
       switchStoreView('registro');
+      googleAuthDialog?.close();
 
       const regNom = document.getElementById('reg-nombre');
       const regApe = document.getElementById('reg-apellido');
@@ -5626,6 +5738,8 @@
       state._juegosKioscoMode = true;
       document.documentElement.setAttribute('data-juegos-kiosco', '1');
       openClientPortalSection('juegos-sorteos', { kiosco: true });
+    } else if (isCasaNuevaAuthGateRequired()) {
+      enforceCasaNuevaAuthGate();
     } else if (!state.client && wantsPanel) {
       setTimeout(() => {
         const loginDlg = document.getElementById('login-dialog');
@@ -11204,6 +11318,7 @@
 
   const showLoggedClientPromoPopupIfNeeded = () => {
     const isLogged = Boolean(state.client);
+    if (!isLogged && isCasaNuevaAuthGateRequired()) return;
     if (isLogged && !hasValidClientBirthDate(state.client)) return;
     const allPopups = Array.isArray(state._publicPopups) ? state._publicPopups : [];
     const popups = allPopups.filter((p) => {

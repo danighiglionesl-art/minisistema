@@ -41,6 +41,22 @@ export function middleware(req: NextRequest) {
       url.pathname = "/plandevocional/sw.js";
       return NextResponse.rewrite(url);
     }
+    if (
+      req.nextUrl.pathname === "/favicon.ico" ||
+      req.nextUrl.pathname === "/icon.png" ||
+      req.nextUrl.pathname === "/apple-icon.png" ||
+      req.nextUrl.pathname === "/apple-touch-icon.png" ||
+      req.nextUrl.pathname === "/apple-touch-icon-precomposed.png"
+    ) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/plandevocional/icon-192.png";
+      return NextResponse.rewrite(url);
+    }
+    if (req.nextUrl.pathname === "/manifest.webmanifest") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/plandevocional/manifest.webmanifest";
+      return NextResponse.rewrite(url);
+    }
   }
 
   // Reescribir rutas PWA con barra final (/sistema/, /carrito/, /verificador/) sin 308 redirect
@@ -83,6 +99,12 @@ export const config = {
   matcher: [
     "/",
     "/sw.js",
+    "/favicon.ico",
+    "/icon.png",
+    "/apple-icon.png",
+    "/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png",
+    "/manifest.webmanifest",
     "/app",
     "/clientes",
     "/club",

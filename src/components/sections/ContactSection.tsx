@@ -142,171 +142,130 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
       className="relative border-t border-[var(--color-blanco)]/10 py-20 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-          {/* Columna Izquierda: Canales Oficiales */}
-          <div className="lg:col-span-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
-              <span>Contacto y redes sociales</span>
-            </span>
-
-            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--color-blanco)] sm:text-4xl">
-              Estamos listos para{" "}
-              <span className="text-[var(--color-menta)]">
-                escucharte
-                <InverseDot fromColor="menta" />
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch lg:gap-10">
+          {/* Columna Izquierda: Presentación, Recurso Visual y Redes Sociales */}
+          <div className="flex flex-col justify-between gap-6 lg:col-span-5">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-menta)] bg-[var(--color-petroleo)]/90 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+                <span>Contacto y redes sociales</span>
               </span>
-            </h2>
 
-            <p className="mt-4 text-sm sm:text-base leading-relaxed text-[var(--color-blanco)]/80">
-              Elegí el canal que te quede más cómodo o utilizá nuestro configurador interactivo para
-              contarnos cómo imaginás tu <BrandWordmark className="mx-0.5" />
-            </p>
+              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--color-blanco)] sm:text-4xl">
+                Estamos listos para{" "}
+                <span className="text-[var(--color-menta)]">
+                  escucharte
+                  <InverseDot fromColor="menta" />
+                </span>
+              </h2>
 
-            {/* Recurso visual humano + tecnológico de cierre: Referencia 06 + Confianza, Cercanía e invitación a WhatsApp */}
-            <div className="mt-6 ms-card-surface overflow-hidden rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-4 shadow-xl">
-              <div className="group relative mb-4 overflow-hidden rounded-xl border border-[var(--color-menta)]/35 bg-[var(--color-petroleo)]">
-                <div className="aspect-[16/10] w-full overflow-hidden">
-                  <img
-                    src="/photos/ref-06.png"
-                    alt="Profesional sonriente con computadora listo para conversar sobre tu proyecto por WhatsApp"
-                    width={500}
-                    height={500}
-                    loading="lazy"
-                    className="h-full w-full scale-[1.03] object-cover object-top transition-transform duration-500 group-hover:scale-[1.06]"
+              <p className="mt-4 text-sm sm:text-base leading-relaxed text-[var(--color-blanco)]/80">
+                Elegí el canal que te quede más cómodo o utilizá nuestro configurador interactivo
+                para contarnos cómo imaginás tu <BrandWordmark className="mx-0.5" />
+              </p>
+
+              {/* Recurso visual humano + tecnológico de cierre: Referencia 06 + Confianza, Cercanía e invitación a WhatsApp */}
+              <div className="mt-6 ms-card-surface overflow-hidden rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-4 shadow-xl">
+                <div className="group relative mb-4 overflow-hidden rounded-xl border border-[var(--color-menta)]/35 bg-[var(--color-petroleo)]">
+                  <div className="aspect-[16/10] w-full overflow-hidden">
+                    <img
+                      src="/photos/ref-06.png"
+                      alt="Profesional sonriente con computadora listo para conversar sobre tu proyecto por WhatsApp"
+                      width={500}
+                      height={500}
+                      loading="lazy"
+                      className="h-full w-full scale-[1.03] object-cover object-top transition-transform duration-500 group-hover:scale-[1.06]"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)]/95 px-3.5 py-2">
+                    <span className="text-[11px] font-bold text-[var(--color-blanco)]">
+                      Hablemos por WhatsApp y analicemos tu idea
+                    </span>
+                    <BrandWordmark className="text-[11px] shrink-0" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["Confianza", "Cercanía", "Profesionalismo", "Innovación", "Acompañamiento"].map(
+                      (val) => (
+                        <span
+                          key={val}
+                          className="rounded-md border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-menta)]"
+                        >
+                          {val}
+                        </span>
+                      )
+                    )}
+                  </div>
+                </div>
+                <svg
+                  viewBox="0 0 340 54"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  className="mt-3 w-full h-auto"
+                >
+                  <rect x="6" y="10" width="90" height="34" rx="8" fill="#FFFFFF" fillOpacity="0.06" stroke="#FFFFFF" strokeOpacity="0.25" />
+                  <text x="20" y="31" fill="#FFFFFF" fontSize="10" fontWeight="700">Tu Negocio</text>
+
+                  <path d="M98 27 H124" stroke="#56D7A1" strokeWidth="2" strokeDasharray="3 3" />
+
+                  <rect x="126" y="6" width="92" height="42" rx="10" fill="#56D7A1" fillOpacity="0.18" stroke="#56D7A1" strokeWidth="1.5" />
+                  <text x="140" y="25" fill="#56D7A1" fontSize="9.5" fontWeight="800">DIÁLOGO Y</text>
+                  <text x="139" y="38" fill="#FFFFFF" fontSize="9.5" fontWeight="700">PROPUESTA</text>
+
+                  <path d="M220 27 H240" stroke="#56D7A1" strokeWidth="2" />
+
+                  <rect x="242" y="8" width="92" height="38" rx="8" fill="#112D3A" stroke="#56D7A1" strokeWidth="2" />
+                  <image
+                    href="/brand/minisistema-logo.png"
+                    x="249"
+                    y="19"
+                    width="78"
+                    height="16"
+                    preserveAspectRatio="xMidYMid meet"
                   />
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--color-blanco)]/10 bg-[var(--color-petroleo)]/95 px-3.5 py-2">
-                  <span className="text-[11px] font-bold text-[var(--color-blanco)]">
-                    Hablemos por WhatsApp y analicemos tu idea
-                  </span>
-                  <BrandWordmark className="text-[11px] shrink-0" />
-                </div>
+                </svg>
               </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {["Confianza", "Cercanía", "Profesionalismo", "Innovación", "Acompañamiento"].map(
-                    (val) => (
-                      <span
-                        key={val}
-                        className="rounded-md border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-menta)]"
-                      >
-                        {val}
-                      </span>
-                    )
-                  )}
-                </div>
-              </div>
-              <svg
-                viewBox="0 0 340 54"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-                className="mt-3 w-full h-auto"
-              >
-                <rect x="6" y="10" width="90" height="34" rx="8" fill="#FFFFFF" fillOpacity="0.06" stroke="#FFFFFF" strokeOpacity="0.25" />
-                <text x="20" y="31" fill="#FFFFFF" fontSize="10" fontWeight="700">Tu Negocio</text>
-
-                <path d="M98 27 H124" stroke="#56D7A1" strokeWidth="2" strokeDasharray="3 3" />
-
-                <rect x="126" y="6" width="92" height="42" rx="10" fill="#56D7A1" fillOpacity="0.18" stroke="#56D7A1" strokeWidth="1.5" />
-                <text x="140" y="25" fill="#56D7A1" fontSize="9.5" fontWeight="800">DIÁLOGO Y</text>
-                <text x="139" y="38" fill="#FFFFFF" fontSize="9.5" fontWeight="700">PROPUESTA</text>
-
-                <path d="M220 27 H240" stroke="#56D7A1" strokeWidth="2" />
-
-                <rect x="242" y="8" width="92" height="38" rx="8" fill="#112D3A" stroke="#56D7A1" strokeWidth="2" />
-                <image
-                  href="/brand/minisistema-logo.png"
-                  x="249"
-                  y="19"
-                  width="78"
-                  height="16"
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              </svg>
             </div>
 
             {/* Botones de canales oficiales (uno al lado del otro, solo ícono) */}
-            <div className="mt-8 space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                <a
-                  href={buildWhatsAppLink()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="WhatsApp"
-                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
-                >
-                  <WhatsAppIcon size={26} />
-                </a>
+            <div className="grid grid-cols-3 gap-4">
+              <a
+                href={buildWhatsAppLink()}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+              >
+                <WhatsAppIcon size={26} />
+              </a>
 
-                <a
-                  href={INITIAL_SITE_CONFIG.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
-                >
-                  <InstagramIcon size={26} />
-                </a>
+              <a
+                href={INITIAL_SITE_CONFIG.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+              >
+                <InstagramIcon size={26} />
+              </a>
 
-                <a
-                  href={INITIAL_SITE_CONFIG.facebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
-                >
-                  <FacebookIcon size={26} />
-                </a>
-              </div>
-
-              {/* Registro de Clientes para Presupuesto o Facturación */}
-              <div className="ms-card-surface rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-5">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
-                  <UserPlus className="h-4 w-4" />
-                  <span>Registro de clientes</span>
-                </div>
-                <p className="mt-1.5 text-xs sm:text-sm text-[var(--color-blanco)]/80">
-                  Dejanos tus datos generales y fiscales para emitir un presupuesto o comenzar a
-                  facturar
-                  <InverseDot fromColor="blanco" />
-                </p>
-                <Link
-                  href="/registro"
-                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--color-menta)] bg-[var(--color-menta)]/15 px-4 text-xs font-extrabold text-[var(--color-menta)] transition-colors hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)]"
-                >
-                  <span>REGISTRAR MIS DATOS</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              </div>
-
-              {/* Acceso al Configurador Comercial */}
-              <div className="ms-card-surface rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-5">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
-                  <Sliders className="h-4 w-4" />
-                  <span>¿Preferís describir tu proyecto paso a paso?</span>
-                </div>
-                <p className="mt-1.5 text-xs sm:text-sm text-[var(--color-blanco)]/80">
-                  Usá nuestro configurador interactivo para elegir tu rubro y las funciones que te
-                  gustaría incluir
-                  <InverseDot fromColor="blanco" />
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenConfigurator}
-                  className="mt-4 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[var(--color-menta)] px-4 text-xs font-extrabold text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)]"
-                >
-                  <span>ABRIR CONFIGURADOR DE PROYECTOS</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </button>
-              </div>
+              <a
+                href={INITIAL_SITE_CONFIG.facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="group ms-card-surface flex h-16 items-center justify-center rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] text-[var(--color-menta)] transition-all hover:border-[var(--color-menta)] hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] active:border-[var(--color-menta)] active:bg-[var(--color-menta)] active:text-[var(--color-petroleo)]"
+              >
+                <FacebookIcon size={26} />
+              </a>
             </div>
           </div>
 
           {/* Columna Derecha: Formulario de Contacto Directo */}
-          <div className="lg:col-span-7">
-            <div className="ms-card-surface rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8">
+          <div className="flex flex-col lg:col-span-7">
+            <div className="ms-card-surface flex h-full flex-col rounded-3xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6 sm:p-8">
               <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--color-blanco)]">
                 Envianos tu consulta
               </h3>
@@ -316,7 +275,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
               </p>
 
               {submittedId ? (
-                <div className="mt-6 rounded-2xl border-2 border-[var(--color-menta)] bg-[var(--color-blanco)]/5 p-6 text-center">
+                <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[var(--color-menta)] bg-[var(--color-blanco)]/5 p-6 text-center">
                   <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--color-menta)]" />
                   <h4 className="mt-3 text-xl font-extrabold text-[var(--color-blanco)]">
                     ¡Recibimos tu consulta ({submittedId})!
@@ -343,7 +302,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                   </div>
                 </div>
               ) : (
-                <form ref={formRef} onSubmit={handleSubmit} className="mt-6 space-y-4">
+                <form ref={formRef} onSubmit={handleSubmit} className="mt-6 flex flex-1 flex-col gap-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label
@@ -368,7 +327,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Ej: Martín Gómez"
-                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                       />
                       <div className="ms-error-msg mt-1.5 hidden items-center gap-1.5 text-xs font-semibold text-[var(--color-menta)]">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -401,7 +360,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                         value={businessName}
                         onChange={(e) => setBusinessName(e.target.value)}
                         placeholder="Ej: Distribuidora del Sur"
-                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -430,7 +389,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                         value={whatsapp}
                         onChange={(e) => setWhatsapp(e.target.value)}
                         placeholder="Ej: +54 9 358 ..."
-                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                       />
                       <div className="ms-error-msg mt-1.5 hidden items-center gap-1.5 text-xs font-semibold text-[var(--color-menta)]">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -467,7 +426,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                         value={email}
                         onChange={(e) => setEmail(e.target.value.toLowerCase())}
                         placeholder="vos@tunegocio.com.ar"
-                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm lowercase text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                        className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-4 py-3 text-sm lowercase text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                       />
                       <div className="ms-error-msg mt-1.5 hidden items-center gap-1.5 text-xs font-semibold text-[var(--color-menta)]">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -479,7 +438,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                     </div>
                   </div>
 
-                  <div>
+                  <div className="flex flex-1 flex-col">
                     <label
                       htmlFor="contact-message"
                       className="block text-xs font-bold uppercase tracking-wider text-[var(--color-blanco)]"
@@ -501,7 +460,7 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Hola, me gustaría consultar por un sistema a medida para..."
-                      className="ms-input w-full rounded-xl border border-[var(--color-blanco)]/20 bg-[var(--color-petroleo)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/40 focus:border-[var(--color-menta)] focus:outline-none"
+                      className="ms-input min-h-[116px] w-full flex-1 resize-y rounded-xl border border-[var(--color-blanco)]/25 bg-[var(--color-tapiz,#1C4456)] px-4 py-3 text-sm text-[var(--color-blanco)] placeholder:text-[var(--color-blanco)]/50 [color-scheme:dark] transition-colors focus:border-[var(--color-menta)] focus:outline-none"
                     />
                     <div className="ms-error-msg mt-1.5 hidden items-center gap-1.5 text-xs font-semibold text-[var(--color-menta)]">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -580,6 +539,54 @@ export function ContactSection({ onOpenConfigurator }: ContactSectionProps) {
                 </form>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Fila inferior balanceada a ancho completo: Registro de Clientes y Configurador de Proyectos */}
+        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+          {/* Registro de Clientes para Presupuesto o Facturación */}
+          <div className="ms-card-surface flex h-full flex-col justify-between rounded-2xl border border-[var(--color-menta)]/40 bg-[var(--color-petroleo)] p-6">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+                <UserPlus className="h-4 w-4 shrink-0" />
+                <span>Registro de clientes</span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--color-blanco)]/80">
+                Dejanos tus datos generales y fiscales para emitir un presupuesto o comenzar a
+                facturar
+                <InverseDot fromColor="blanco" />
+              </p>
+            </div>
+            <Link
+              href="/registro"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-menta)] bg-[var(--color-menta)]/15 px-5 text-xs font-extrabold tracking-wide text-[var(--color-menta)] transition-colors hover:bg-[var(--color-menta)] hover:text-[var(--color-petroleo)] sm:w-[304px]"
+            >
+              <span>REGISTRAR MIS DATOS</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" />
+            </Link>
+          </div>
+
+          {/* Acceso al Configurador Comercial */}
+          <div className="ms-card-surface flex h-full flex-col justify-between rounded-2xl border border-[var(--color-blanco)]/15 bg-[var(--color-petroleo)] p-6">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-menta)]">
+                <Sliders className="h-4 w-4 shrink-0" />
+                <span>¿Preferís describir tu proyecto paso a paso?</span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--color-blanco)]/80">
+                Usá nuestro configurador interactivo para elegir tu rubro y las funciones que te
+                gustaría incluir
+                <InverseDot fromColor="blanco" />
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenConfigurator}
+              className="mt-5 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-menta)] px-5 text-xs font-extrabold tracking-wide text-[var(--color-blanco)] transition-colors hover:bg-[var(--color-blanco)] hover:text-[var(--color-petroleo)] sm:w-[304px]"
+            >
+              <span>ABRIR CONFIGURADOR DE PROYECTOS</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" />
+            </button>
           </div>
         </div>
       </div>
