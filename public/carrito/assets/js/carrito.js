@@ -8158,6 +8158,7 @@
     if (!q) {
       clearTimeout(_consRemoteLookupTimer);
       featuredEl.hidden = true;
+      listEl.hidden = false;
       listEl.innerHTML = `
         <div style="text-align:center; padding:1.75rem 1rem; color:var(--text-secondary);">
           Escaneá un código de barras o escribí el nombre del artículo para ver su precio al instante.
@@ -8168,6 +8169,7 @@
     const { exact, scaleMeta, list } = findArticlesByBarcodeOrQuery(q);
     if (!exact) {
       featuredEl.hidden = true;
+      listEl.hidden = false;
       if (state.allArticulos.length === 0 && state.catalogLoading) {
         listEl.innerHTML = `
           <div style="text-align:center; padding:1.5rem; color:var(--text-secondary); font-weight:600;">
@@ -8220,46 +8222,72 @@
     }
 
     const unitPrice = getArticleUnitPrice(exact);
-    const rubroName = state.rubrosMap.get(Number(exact.r)) || 'GENERAL';
-    const marcaName = state.marcasMap.get(Number(exact.mk)) || STORE_BRAND.upperName;
-    const eanText = Array.isArray(exact.bc) && exact.bc.length > 0 ? exact.bc[0].c || exact.bc[0] : 'S/EAN';
+    const formattedPrice = formatArs(unitPrice).replace(/^\$\s*/, '');
+    const resolvedExactImg = resolveStoreArticleImage(exact);
+    const exactImgAlt = escapeHtml(exact.n || 'Producto');
     const scaleLine = scaleMeta
-      ? `<div style="margin-top:0.4rem; font-size:0.86rem; color:#15803d; font-weight:700;">⚖️ Etiqueta Balanza: ${scaleMeta.qtyKg.toFixed(3)} Kg · Total: ${formatArs(unitPrice * scaleMeta.qtyKg)}</div>`
+      ? `<p class="nx-cons-scale-meta">⚖️ ${scaleMeta.qtyKg.toFixed(3)} Kg · Total: ${formatArs(unitPrice * scaleMeta.qtyKg)}</p>`
       : '';
 
     featuredEl.hidden = false;
     featuredEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
-        <div>
-          <span style="font-size:0.74rem; font-weight:800; color:#b45309; text-transform:uppercase;">${escapeHtml(rubroName)} · ${escapeHtml(marcaName)}</span>
-          <h4 style="margin:0.25rem 0; font-size:1.25rem; color:#18181b;">${escapeHtml(exact.n)}</h4>
-          <span style="font-size:0.78rem; color:#52525b;">EAN: ${escapeHtml(eanText)} · Stock: ${Number(exact.sf) > 0 ? 'Disponible' : 'Consultar'}</span>
-          ${scaleLine}
+      <div class="nx-cons-card-grid">
+        <div class="nx-cons-photo-frame">
+          <img
+            src="${escapeHtml(resolvedExactImg.primary)}"
+            data-fb="${escapeHtml(resolvedExactImg.fallback)}"
+            alt="${exactImgAlt}"
+            class="nx-cons-product-img"
+            loading="eager"
+            fetchpriority="high"
+            onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fb;}else{this.onerror=null;this.src='../sistema/assets/img/icon-192.png';}"
+          />
         </div>
-        <div style="text-align:right;">
-          <span style="font-size:0.72rem; font-weight:700; color:#52525b; display:block;">PRECIO ${getClientListaLabel()} FINAL</span>
-          <strong style="font-size:2rem; font-weight:900; color:#15803d; line-height:1.1;">${formatArs(unitPrice)}</strong>
-          <div style="margin-top:0.65rem; display:flex; gap:0.5rem; justify-content:flex-end; flex-wrap:wrap;">
-            <button type="button" class="btn-primary-theme" data-cons-add-sc="${exact.id}">🛒 Sumar a Soy Cajero</button>
-            <button type="button" class="btn-outline-theme" data-cons-add-web="${exact.id}">🛍️ Sumar a Compra Web</button>
+        <div class="nx-cons-info-col">
+          <h4 class="nx-cons-product-name">${escapeHtml(exact.n)}</h4>
+          ${scaleLine}
+          <div class="nx-cons-price-box">
+            <span class="nx-cons-price-label">PRECIO ${escapeHtml(getClientListaLabel())}</span>
+            <div class="nx-cons-price-row">
+              <span class="nx-cons-currency">$</span>
+              <strong class="nx-cons-price-giant">${escapeHtml(formattedPrice)}</strong>
+            </div>
+          </div>
+          <div class="nx-cons-actions">
+            <button type="button" class="btn-primary-theme nx-cons-action-btn" data-cons-add-sc="${exact.id}">🛒 Sumar a Soy Cajero</button>
+            <button type="button" class="btn-outline-theme nx-cons-action-btn" data-cons-add-web="${exact.id}">🛍️ Sumar a Compra Web</button>
           </div>
         </div>
       </div>
     `;
 
-    listEl.innerHTML = list
-      .slice(0, 12)
+    const secondaryList = list.filter((art) => Number(art.id) !== Number(exact.id)).slice(0, 12);
+    listEl.hidden = secondaryList.length === 0;
+    listEl.innerHTML = secondaryList
       .map((art) => {
         const p = getArticleUnitPrice(art);
+        const rImg = resolveStoreArticleImage(art);
         return `
           <div class="nx-cons-row">
-            <div>
-              <strong style="display:block; font-size:0.9rem; color:#18181b;">${escapeHtml(art.n)}</strong>
-              <small style="color:#71717a;">${escapeHtml(state.marcasMap.get(Number(art.mk)) || '')}</small>
+            <div class="nx-cons-row-main">
+              <div class="nx-cons-row-thumb">
+                <img
+                  src="${escapeHtml(rImg.primary)}"
+                  data-fb="${escapeHtml(rImg.fallback)}"
+                  alt="${escapeHtml(art.n)}"
+                  loading="lazy"
+                  decoding="async"
+                  onerror="if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fb;}else{this.onerror=null;this.src='../sistema/assets/img/icon-192.png';}"
+                />
+              </div>
+              <div class="nx-cons-row-text">
+                <strong class="nx-cons-row-title">${escapeHtml(art.n)}</strong>
+                <small class="nx-cons-row-brand">${escapeHtml(state.marcasMap.get(Number(art.mk)) || '')}</small>
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:0.65rem;">
-              <strong style="font-size:1.05rem; color:#18181b;">${formatArs(p)}</strong>
-              <button type="button" class="btn-outline-theme" style="padding:0.35rem 0.65rem; font-size:0.78rem;" data-cons-add-sc="${art.id}">+ Soy Cajero</button>
+            <div class="nx-cons-row-side">
+              <strong class="nx-cons-row-price">${formatArs(p)}</strong>
+              <button type="button" class="btn-outline-theme nx-cons-row-btn" data-cons-add-sc="${art.id}">+ Soy Cajero</button>
             </div>
           </div>`;
       })
