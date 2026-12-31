@@ -12,6 +12,11 @@ interface AssetLinkEntry {
   };
 }
 
+const DEFAULT_CASANUEVA_PLAY_PACKAGE = "ar.com.cn.www.twa";
+const DEFAULT_CASANUEVA_PLAY_SHA256 = [
+  "3E:AD:55:A3:AC:40:6D:47:B5:84:D3:79:9A:BC:31:BD:1B:0E:F1:72:53:97:C2:60:B2:DD:40:C0:D2:5B:91:94",
+];
+
 function parseFingerprints(raw: string | undefined): string[] {
   return String(raw || "")
     .split(/[\s,;]+/)
@@ -46,11 +51,14 @@ export async function GET(req: NextRequest) {
   }
 
   if (tenant.slug === "casanueva") {
-    const fingerprints = parseFingerprints(
+    const envFingerprints = parseFingerprints(
       process.env.CASANUEVA_PLAY_SHA256 || process.env[`${slugKey}_PLAY_SHA256`]
     );
+    const fingerprints = Array.from(
+      new Set([...DEFAULT_CASANUEVA_PLAY_SHA256, ...envFingerprints])
+    );
     const packageName = (
-      process.env.CASANUEVA_PLAY_PACKAGE || "ar.com.cn.app"
+      process.env.CASANUEVA_PLAY_PACKAGE || DEFAULT_CASANUEVA_PLAY_PACKAGE
     ).trim();
     if (fingerprints.length > 0) {
       entries.push({
