@@ -11879,6 +11879,78 @@
       showToast('Sesión cerrada correctamente.');
     });
 
+    // Eliminación de cuenta dentro de la App (Requisito obligatorio Google Play / Ley 25.326)
+    document.getElementById('nx-perfil-btn-delete-account')?.addEventListener('click', () => {
+      if (!state.client) return;
+      const dlg = document.getElementById('nx-delete-account-dialog');
+      const emailEl = document.getElementById('nx-del-acc-email');
+      const credEl = document.getElementById('nx-del-acc-cred');
+      const fbEl = document.getElementById('nx-del-acc-feedback');
+      if (emailEl) emailEl.value = String(state.client.email || '').trim().toLowerCase();
+      if (credEl) credEl.value = '';
+      if (fbEl) {
+        fbEl.hidden = true;
+        fbEl.textContent = '';
+      }
+      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    });
+
+    document.getElementById('nx-delete-account-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.client) return;
+      const dlg = document.getElementById('nx-delete-account-dialog');
+      const emailVal = String(document.getElementById('nx-del-acc-email')?.value || '').trim().toLowerCase();
+      const credVal = String(document.getElementById('nx-del-acc-cred')?.value || '').trim();
+      const fbEl = document.getElementById('nx-del-acc-feedback');
+      const submitBtn = document.getElementById('nx-del-acc-submit');
+      if (fbEl) fbEl.hidden = true;
+      if (!emailVal || !credVal) {
+        if (fbEl) {
+          fbEl.textContent = 'Completá tu correo y contraseña o DNI para confirmar.';
+          fbEl.className = 'form-feedback is-error';
+          fbEl.hidden = false;
+        }
+        return;
+      }
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Eliminando...';
+      }
+      try {
+        const res = await fetch('/sistema/api/clientes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'delete_client_account',
+            cId: Number(state.client.id || 0),
+            email: emailVal,
+            credential: credVal,
+            googleSub: state.client.googleSub || '',
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || 'No se pudo eliminar la cuenta.');
+        }
+        if (dlg && dlg.open) dlg.close();
+        stopPortalCamera();
+        saveSession(null);
+        switchStoreView('catalogo');
+        showToast('✅ Tu cuenta fue eliminada correctamente.');
+      } catch (err) {
+        if (fbEl) {
+          fbEl.textContent = err.message || 'Error al eliminar la cuenta.';
+          fbEl.className = 'form-feedback is-error';
+          fbEl.hidden = false;
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Confirmar baja';
+        }
+      }
+    });
+
     // Consultador de Precios: input, Enter, cámara y botones de sumar
     const consInput = document.getElementById('nx-cons-input');
     consInput?.addEventListener('input', () => renderConsultadorSection());

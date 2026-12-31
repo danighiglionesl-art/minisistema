@@ -38,6 +38,7 @@ const RESERVED_SLUGS = new Set([
   "admin",
   "api",
   "privacidad",
+  "eliminar-cuenta",
   "brand",
   "photos",
   "projects",

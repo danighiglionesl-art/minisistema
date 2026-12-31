@@ -2507,6 +2507,97 @@ export async function handleErpClientes(
       });
     }
 
+    // Baja definitiva / eliminación de cuenta solicitada por el propio cliente (Google Play / Ley 25.326)
+    if (postAction === "delete_client_account") {
+      const cId = Number(payload.cId ?? payload.id ?? 0);
+      const emailIn = String(payload.email ?? "").trim().toLowerCase();
+      const credRaw = String(
+        payload.credential ?? payload.password ?? payload.clave ?? payload.dni ?? ""
+      ).trim();
+      const credUpper = toUpperUtf8(credRaw);
+      const credDocKeys = extractDocKeys(credUpper);
+
+      if (!emailIn || !emailIn.includes("@")) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresá el correo electrónico asociado a tu cuenta." },
+          { status: 400 }
+        );
+      }
+
+      const clientIdx = db.clientes.findIndex((c: AnyObj) => {
+        if (Number(c.codigo) === 1 || c.bajaLogica) return false;
+        const cEmail = String(c.email ?? "").trim().toLowerCase();
+        if (cId > 0) {
+          return Number(c.id || 0) === cId && (cEmail === "" || cEmail === emailIn);
+        }
+        return cEmail === emailIn;
+      });
+
+      if (clientIdx < 0) {
+        return NextResponse.json(
+          { ok: false, message: "No encontramos una cuenta activa con ese correo electrónico." },
+          { status: 404 }
+        );
+      }
+
+      const cliRef = db.clientes[clientIdx];
+      const storedPassRaw = String(cliRef.claveWeb ?? "").trim();
+      const storedPassUpper = toUpperUtf8(storedPassRaw);
+      const passMatch =
+        storedPassRaw !== "" &&
+        (credRaw === storedPassRaw || credUpper === storedPassUpper);
+      const docMatch =
+        credDocKeys.length > 0 &&
+        hasDocIntersection(credDocKeys, extractDocKeys(cliRef.nroDoc));
+      const googleSubMatch =
+        cId > 0 &&
+        Boolean(payload.googleSub) &&
+        String(cliRef.googleSub ?? "").trim() !== "" &&
+        String(payload.googleSub).trim() === String(cliRef.googleSub).trim();
+
+      if (!passMatch && !docMatch && !googleSubMatch) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "La contraseña o DNI ingresado no coincide con tu cuenta. Verificá los datos e intentá nuevamente.",
+          },
+          { status: 401 }
+        );
+      }
+
+      const saldoPendiente = round2(Number(cliRef.saldoActual) || 0);
+      if (saldoPendiente > 0.01) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              "Tu cuenta registra un saldo pendiente en Cuenta Corriente. Regularizá el saldo antes de darla de baja.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      cliRef.bajaLogica = true;
+      cliRef.bajaAppAt = nowIso;
+      cliRef.claveWeb = "";
+      cliRef.googleSub = "";
+      cliRef.fotoUrl = "";
+      cliRef.usuarioWeb = "";
+      cliRef.email = "";
+      cliRef.emailSecundario = "";
+      cliRef.celular = "";
+      cliRef.telefono = "";
+      cliRef.fechaNacimiento = "";
+      cliRef.observacion = `[BAJA APP ${nowIso.slice(0, 10)}] Eliminación solicitada por el usuario.`;
+
+      return commit(`delete_client_account:${cliRef.id}`, {
+        deleted: true,
+        message: "Tu cuenta y datos personales de la App fueron eliminados correctamente.",
+      });
+    }
+
     if (
       postAction === "save_client" ||
       postAction === "save_proveedor" ||

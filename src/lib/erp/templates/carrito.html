@@ -1650,12 +1650,42 @@
 
               <div id="nx-perfil-feedback" class="form-feedback" hidden style="margin-top:0.85rem;"></div>
 
-              <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-top:1.15rem; padding-top:0.9rem; border-top:1px solid var(--surface-border-subtle);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-top:1.15rem; padding-top:0.9rem; border-top:1px solid var(--surface-border-subtle);">
+                <button type="button" class="btn-outline-theme" id="nx-perfil-btn-delete-account" style="border-color:rgba(220,38,38,0.45); color:#ef4444; border-radius:10px;">🗑️ Eliminar mi cuenta</button>
                 <button type="submit" class="btn-primary-theme" id="nx-perfil-btn-save">💾 Guardar Cambios en Mi Perfil</button>
               </div>
             </form>
           </div>
         </div>
+
+        <dialog id="nx-delete-account-dialog" class="store-dialog" closedby="any" aria-labelledby="nx-del-acc-title" style="max-width:440px; width:calc(100% - 1.5rem); border-radius:16px; border:1.5px solid var(--gold-main, #d4a41e); padding:0; overflow:hidden;">
+          <div class="dialog-card" style="margin:0; border-radius:16px;">
+            <header class="dialog-header">
+              <div>
+                <h3 id="nx-del-acc-title" style="margin:0;">Eliminar mi cuenta</h3>
+              </div>
+              <button type="button" class="dialog-close-btn" data-close-dialog="nx-delete-account-dialog" aria-label="Cerrar">✕</button>
+            </header>
+            <form id="nx-delete-account-form" class="dialog-body" style="display:flex; flex-direction:column; gap:0.8rem;" novalidate>
+              <p style="margin:0; font-size:0.85rem; line-height:1.45; color:var(--text-secondary);">
+                Se eliminará tu acceso a la App y tus datos personales de perfil. Los comprobantes fiscales emitidos se conservan únicamente según lo exigido por ARCA/AFIP.
+              </p>
+              <div class="form-field">
+                <label for="nx-del-acc-email">Correo electrónico</label>
+                <input type="email" id="nx-del-acc-email" class="lowercase-input" autocapitalize="off" autocorrect="off" spellcheck="false" required style="border-radius:10px;" />
+              </div>
+              <div class="form-field">
+                <label for="nx-del-acc-cred">Contraseña o DNI para confirmar</label>
+                <input type="password" id="nx-del-acc-cred" required placeholder="Tu contraseña o DNI" style="border-radius:10px;" />
+              </div>
+              <div id="nx-del-acc-feedback" class="form-feedback" hidden></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; margin-top:0.25rem;">
+                <button type="button" class="btn-outline-theme" data-close-dialog="nx-delete-account-dialog" style="border-radius:10px; justify-content:center;">Cancelar</button>
+                <button type="submit" id="nx-del-acc-submit" class="btn-primary-theme" style="background:#dc2626; border-color:#dc2626; color:#ffffff; border-radius:10px; justify-content:center;">Confirmar baja</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
 
         <!-- ==============================================================
              SECCIÓN 2: CONSULTADOR DE PRECIOS
