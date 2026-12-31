@@ -34,12 +34,12 @@
   const getStoreTicketLogoUrl = () => {
     const raw =
       (STORE_BRAND.isPaseoAlberdi &&
-        (STORE_BRAND.assets?.logoHorizontal || '/sistema/assets/img/paseo-alberdi/logo-horizontal.png')) ||
+        (STORE_BRAND.assets?.logoHorizontal || '/sistema/assets/img/paseo-alberdi/logo-horizontal.webp')) ||
       STORE_BRAND.assets?.logo1x1 ||
       STORE_BRAND.assets?.logoHorizontal ||
-      '/sistema/assets/img/casanueva/logo-full.png';
+      '/sistema/assets/img/casanueva/logo-full.webp';
     if (!STORE_BRAND.isBase && /\/sistema\/assets\/img\/logo-full\.png/i.test(String(raw))) {
-      return '/sistema/assets/img/casanueva/logo-full.png';
+      return '/sistema/assets/img/casanueva/logo-full.webp';
     }
     return raw;
   };
@@ -3475,7 +3475,7 @@
       const payload = buildStoreQrPayload(cli);
       const userPhotoSrc = cli.fotoUrl || cli.picture || '';
       const badgeSrc = STORE_BRAND.isPaseoAlberdi
-        ? '../sistema/assets/img/paseo-alberdi/logo-1x1.png?v=1'
+        ? '../sistema/assets/img/paseo-alberdi/logo-1x1.webp?v=2'
         : 'assets/img/club-fidel/casa-nueva-badge.png?v=40';
       const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=560x560&ecc=M&margin=2&color=0b2733&bgcolor=ffffff&data=${encodeURIComponent(payload)}`;
 
@@ -5944,7 +5944,7 @@
     dlg.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.1rem;border-bottom:1px solid rgba(212,164,30,0.3);background:#16140d;">
         <div style="display:flex;align-items:center;gap:0.55rem;">
-          <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
+          <img src="/sistema/assets/img/casanueva/logo-full.webp" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
           <span style="width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#ffe07d,#d4a41e);color:#09090c;font-size:1.15rem;font-weight:950;line-height:1;display:inline-flex;align-items:center;justify-content:center;">+</span>
           <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
           <strong style="font-size:0.96rem;color:#fbd872;">Convenio Activado</strong>
@@ -6024,7 +6024,7 @@
       <div style="background:linear-gradient(135deg,#101016 0%,#1c160b 100%);border:1.5px solid #d4a41e;border-radius:16px;padding:0.95rem 1.05rem;color:#ffffff;box-shadow:0 10px 26px rgba(0,0,0,0.28);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:0.6rem;">
-            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
+            <img src="/sistema/assets/img/casanueva/logo-full.webp" alt="Casa Nueva" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
             <img src="/sistema/assets/img/casanueva/negro11-logo.png" alt="Negro el 11" style="width:34px;height:34px;border-radius:50%;object-fit:contain;" />
             <div>
               <strong style="display:block;font-size:0.92rem;color:#fbd872;line-height:1.2;">Convenio Negro el 11</strong>
@@ -6409,7 +6409,7 @@
     const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=15171c&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
     const userPhoto = String(cli.fotoUrl || cli.picture || '').trim();
     const [cnLogoImg, photoImg, qrImg] = await Promise.all([
-      loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-full.png'),
+      loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-full.webp'),
       userPhoto ? loadStoreFlyerImageSafe(userPhoto) : Promise.resolve(null),
       loadStoreFlyerImageSafe(qrSrc)
     ]);
@@ -6490,7 +6490,7 @@
       <div style="background:#15171C;border:1.5px solid #DFA91C;border-radius:16px;padding:1rem 1.05rem;color:#FFFFFF;box-shadow:0 12px 28px rgba(0,0,0,0.34);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:0.65rem;">
-            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:40px;height:40px;border-radius:50%;object-fit:contain;" />
+            <img src="/sistema/assets/img/casanueva/logo-full.webp" alt="Casa Nueva" style="width:40px;height:40px;border-radius:50%;object-fit:contain;" />
             <div>
               <strong style="display:block;font-size:0.95rem;color:#DFA91C;line-height:1.2;">Embajador Oficial${anio ? ` · Clase ${anio}` : ''}</strong>
               <span style="font-size:0.76rem;color:#E6E2D8;">Código: <strong style="color:#FFFFFF;font-family:'JetBrains Mono',monospace;">${escapeHtml(refCode)}</strong> · Hasta el 31/01/2027</span>
@@ -10827,7 +10827,7 @@
             activeSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const res = await fetch(`version.json?t=${Date.now()}`, {
+        const res = await fetch(`/carrito/version.json?t=${Date.now()}`, {
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache' }
         });
@@ -10906,6 +10906,11 @@
         checkRemotePwaVersion();
       }
     });
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        checkRemotePwaVersion();
+      }
+    }, 90000);
     window.addEventListener('pageshow', (ev) => {
       if (ev.persisted) {
         checkRemotePwaVersion();

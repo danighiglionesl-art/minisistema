@@ -1189,7 +1189,7 @@ html[data-theme="dark"] .ms-sa-q-act-btn--danger:hover:not(:disabled) {
    ========================================================================== */
 html[data-brand="minisistema"]:not([data-theme="dark"]):not([data-theme="black-bg"]) body {
   background-color: color-mix(in srgb, var(--ms-primary, #112D3A) 4.5%, #f8f9fa);
-  background-image: url('/sistema/assets/img/brick-wall-light.svg');
+  background-image: url('/sistema/assets/img/brick-wall-light.svg?v=2');
   background-size: 196px 101px;
   background-repeat: repeat;
 }
@@ -1199,7 +1199,7 @@ html[data-brand="minisistema"][data-theme="black-bg"] body {
   background-color: color-mix(in srgb, var(--ms-primary, #112D3A) 72%, #05080b);
   background-image:
     radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ms-accent, #56D7A1) 12%, transparent) 0%, transparent 52%),
-    url('/sistema/assets/img/brick-wall-dark.svg');
+    url('/sistema/assets/img/brick-wall-dark.svg?v=2');
   background-size: 100% 100%, 196px 101px;
   background-repeat: no-repeat, repeat;
 }

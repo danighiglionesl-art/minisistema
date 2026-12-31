@@ -27,32 +27,57 @@ function readTemplate(kind: "sistema" | "carrito" | "verificador"): string {
   return raw;
 }
 
-function replaceVisibleCopy(str: string, tenant: ErpTenantRecord): string {
-  if (!str) return str;
+function upgradeStaticLogoToWebp(url: string, tenantSlug: string): string {
+  const raw = String(url || "").trim();
+  if (!raw) return raw;
+  const [pathname, query] = raw.split("?");
+  const suffix = query ? `?${query}` : "";
+  if (pathname === "/sistema/assets/img/logo-full.png") {
+    return tenantSlug === "casanueva"
+      ? `/sistema/assets/img/casanueva/logo-full.webp${suffix}`
+      : `/sistema/assets/img/logo-full.webp${suffix}`;
+  }
+  const webpMap: Record<string, string> = {
+    "/sistema/assets/img/casanueva/logo-full.png": "/sistema/assets/img/casanueva/logo-full.webp",
+    "/sistema/assets/img/minisistema/logo-1x1.png": "/sistema/assets/img/minisistema/logo-1x1.webp",
+    "/sistema/assets/img/minisistema/logo-horizontal.png": "/sistema/assets/img/minisistema/logo-horizontal.webp",
+    "/sistema/assets/img/minisistema/logo-symbol.png": "/sistema/assets/img/minisistema/logo-symbol.webp",
+    "/sistema/assets/img/paseo-alberdi/logo-1x1.png": "/sistema/assets/img/paseo-alberdi/logo-1x1.webp",
+    "/sistema/assets/img/paseo-alberdi/logo-horizontal.png": "/sistema/assets/img/paseo-alberdi/logo-horizontal.webp",
+    "/sistema/assets/img/paseo-alberdi/logo-symbol.png": "/sistema/assets/img/paseo-alberdi/logo-symbol.webp",
+  };
+  const mapped = webpMap[pathname];
+  return mapped ? `${mapped}${suffix}` : raw;
+}
+
+function resolveBrandForRender(tenant: ErpTenantRecord) {
   const rawBrand = enforceOptionBranding(
     tenant.option_type,
     tenant.is_base,
     tenant.branding
   );
-  // Resguardo: si el tenant casanueva aún apunta a las rutas viejas pisadas por MiniSistema, mapear a /assets/img/casanueva/
-  const brand =
-    tenant.slug === "casanueva"
-      ? {
-          ...rawBrand,
-          logo1x1Url:
-            rawBrand.logo1x1Url === "/sistema/assets/img/logo-full.png"
-              ? "/sistema/assets/img/casanueva/logo-full.png"
-              : rawBrand.logo1x1Url,
-          logoHorizontalUrl:
-            rawBrand.logoHorizontalUrl === "/sistema/assets/img/logo-full.png"
-              ? "/sistema/assets/img/casanueva/logo-full.png"
-              : rawBrand.logoHorizontalUrl,
-          logoSymbolUrl:
-            rawBrand.logoSymbolUrl === "/sistema/assets/img/icon-192.png"
-              ? "/sistema/assets/img/casanueva/icon-192.png"
-              : rawBrand.logoSymbolUrl,
-        }
-      : rawBrand;
+  const logo1x1Url = upgradeStaticLogoToWebp(rawBrand.logo1x1Url, tenant.slug);
+  const logoHorizontalUrl = upgradeStaticLogoToWebp(
+    rawBrand.logoHorizontalUrl,
+    tenant.slug
+  );
+  const logoSymbolUrl =
+    tenant.slug === "casanueva" &&
+    rawBrand.logoSymbolUrl === "/sistema/assets/img/icon-192.png"
+      ? "/sistema/assets/img/casanueva/icon-192.png"
+      : upgradeStaticLogoToWebp(rawBrand.logoSymbolUrl, tenant.slug);
+
+  return {
+    ...rawBrand,
+    logo1x1Url,
+    logoHorizontalUrl,
+    logoSymbolUrl,
+  };
+}
+
+function replaceVisibleCopy(str: string, tenant: ErpTenantRecord): string {
+  if (!str) return str;
+  const brand = resolveBrandForRender(tenant);
   const fantasy = tenant.fantasy_name || tenant.business_name || "MiniSistema";
   const upperFantasy = fantasy.toUpperCase();
   const erpTitle = tenant.is_base ? "MiniSistema ERP" : `${fantasy} · ERP`;
@@ -161,30 +186,7 @@ export function renderErpHtmlResponse(params: {
   }
 
   let html = readTemplate(kind);
-  const rawBrand = enforceOptionBranding(
-    tenant.option_type,
-    tenant.is_base,
-    tenant.branding
-  );
-  // Resguardo: si el tenant casanueva aún apunta a las rutas viejas pisadas por MiniSistema, mapear a /assets/img/casanueva/
-  const brand =
-    tenant.slug === "casanueva"
-      ? {
-          ...rawBrand,
-          logo1x1Url:
-            rawBrand.logo1x1Url === "/sistema/assets/img/logo-full.png"
-              ? "/sistema/assets/img/casanueva/logo-full.png"
-              : rawBrand.logo1x1Url,
-          logoHorizontalUrl:
-            rawBrand.logoHorizontalUrl === "/sistema/assets/img/logo-full.png"
-              ? "/sistema/assets/img/casanueva/logo-full.png"
-              : rawBrand.logoHorizontalUrl,
-          logoSymbolUrl:
-            rawBrand.logoSymbolUrl === "/sistema/assets/img/icon-192.png"
-              ? "/sistema/assets/img/casanueva/icon-192.png"
-              : rawBrand.logoSymbolUrl,
-        }
-      : rawBrand;
+  const brand = resolveBrandForRender(tenant);
 
   const primaryHex = brand.primaryHex || MS_COLORS.primaryHex;
   const accentHex = brand.accentHex || MS_COLORS.accentHex;
@@ -306,6 +308,10 @@ export function renderErpHtmlResponse(params: {
       );
     }
     html = html.replace(
+      /window\.CARRITO_APP_VERSION\s*=\s*['"][^'"]*['"];?/gi,
+      `window.CARRITO_APP_VERSION = ${JSON.stringify(assetVer)};`
+    );
+    html = html.replace(
       /href="assets\/css\/carrito\.css(?:\?v=[^"]*)?"/gi,
       `href="assets/css/carrito.css?v=${assetVer}"`
     );
@@ -351,32 +357,40 @@ export function renderErpHtmlResponse(params: {
   );
   const withAssetVer = (url: string) =>
     `${url}${url.includes("?") ? "&" : "?"}v=${assetVer}`;
+  const isCasaNuevaErp = tenant.slug === "casanueva" && kind !== "carrito";
   const faviconHref = tenant.is_base
     ? `/sistema/assets/img/minisistema/favicon-64.png?v=4`
-    : tenant.slug === "casanueva"
-      ? `/sistema/assets/img/casanueva/favicon-64.png?v=26`
-      : withAssetVer(brand.logoSymbolUrl);
+    : isCasaNuevaErp
+      ? `/sistema/assets/img/casanueva/erp-favicon-64.png?v=27`
+      : tenant.slug === "casanueva"
+        ? `/sistema/assets/img/casanueva/favicon-64.png?v=26`
+        : withAssetVer(brand.logoSymbolUrl);
   const icon192Href = tenant.is_base
     ? `/sistema/assets/img/minisistema/icon-192.png?v=4`
-    : tenant.slug === "casanueva"
-      ? `/sistema/assets/img/casanueva/icon-192.png?v=26`
-      : withAssetVer(brand.logoSymbolUrl);
+    : isCasaNuevaErp
+      ? `/sistema/assets/img/casanueva/erp-icon-192.png?v=27`
+      : tenant.slug === "casanueva"
+        ? `/sistema/assets/img/casanueva/icon-192.png?v=26`
+        : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="icon"[^>]*>/gi,
     `<link rel="icon" type="image/png" sizes="64x64" href="${faviconHref}">\n  <link rel="icon" type="image/png" sizes="192x192" href="${icon192Href}">`
   );
   const appleTouchIconHref = tenant.is_base
     ? `/sistema/assets/img/minisistema/apple-touch-icon.png?v=4`
-    : tenant.slug === "casanueva"
-      ? `/sistema/assets/img/casanueva/apple-touch-icon.png?v=26`
-      : withAssetVer(brand.logoSymbolUrl);
+    : isCasaNuevaErp
+      ? `/sistema/assets/img/casanueva/erp-apple-touch-icon.png?v=27`
+      : tenant.slug === "casanueva"
+        ? `/sistema/assets/img/casanueva/apple-touch-icon.png?v=26`
+        : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="apple-touch-icon"[^>]*>/gi,
     `<link rel="apple-touch-icon" sizes="180x180" href="${appleTouchIconHref}">`
   );
+  const manifestVer = kind === "carrito" ? "26" : "27";
   html = html.replace(
     /<link\s+rel="manifest"\s+href="[^"]*"\s*\/?>/i,
-    `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}&v=26">`
+    `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}&v=${manifestVer}">`
   );
 
   // 4. Reemplazar logos estáticos iniciales por la identidad oficial activa (MiniSistema u Opción 1)
@@ -442,6 +456,10 @@ export function renderErpHtmlResponse(params: {
   html = html.replace(
     /(<(?:div|span)\s+class="(?:reiki-brand-badge|floating-login-brand|nx-avatar-badge)"[^>]*>\s*<img\s+)src="[^"]*"/gi,
     `$1src="${brand.logoSymbolUrl}"`
+  );
+  html = html.replace(
+    /(<img\s+id="(?:store-req-bday-logo|crm-res-brand-logo)"[^>]*\s)src="[^"]*"/gi,
+    `$1src="${brand.logo1x1Url}"`
   );
   html = html.replace(
     /src="(?:\.\.\/sistema\/)?assets\/img\/icon-192\.png(?:\?v=[^"]*)?"/gi,
