@@ -51860,6 +51860,17 @@ function initApp() {
   // Eventos de la Barra Compartida de Filtros de Estadísticas
   initEstFiltersDOM();
 
+  function syncEstGroupingForDateMode(mode) {
+    const targetGrp = mode === 'meses' ? 'mes' : 'dia';
+    const factSel = document.getElementById('est-fact-group-by');
+    if (factSel) factSel.value = targetGrp;
+    const gbSel = document.getElementById('est-gb-group-by');
+    if (gbSel && (mode === 'meses' || gbSel.value !== 'hora')) {
+      gbSel.value = targetGrp;
+    }
+    EST_STATE.ticketDiarioGroupBy = targetGrp;
+  }
+
   document.getElementById('est-shared-filter-bar')?.addEventListener('change', (e) => {
     const pvChk = e.target.closest('.est-pv-chk');
     if (pvChk) {
@@ -51870,6 +51881,10 @@ function initApp() {
     const mesChk = e.target.closest('.est-mes-chk');
     if (mesChk) {
       mesChk.closest('.est-pv-pill')?.classList.toggle('is-checked', mesChk.checked);
+      const checkedMonthsCount = document.querySelectorAll('.est-mes-chk:checked').length;
+      if (checkedMonthsCount > 1) {
+        syncEstGroupingForDateMode('meses');
+      }
       renderActiveEstSection();
     }
   });
@@ -51890,9 +51905,7 @@ function initApp() {
       const boxMeses = document.getElementById('est-date-meses-panel');
       if (boxRango) boxRango.hidden = mode !== 'rango';
       if (boxMeses) boxMeses.hidden = mode !== 'meses';
-      if (!document.getElementById('sec-est-ticket-diario')?.hidden) {
-        EST_STATE.ticketDiarioGroupBy = mode === 'meses' ? 'mes' : 'dia';
-      }
+      syncEstGroupingForDateMode(mode);
       renderActiveEstSection();
     });
   });
@@ -51923,6 +51936,7 @@ function initApp() {
       const toInp = document.getElementById('est-date-to');
       if (fromInp) fromInp.value = fromIso;
       if (toInp) toInp.value = todayIso;
+      syncEstGroupingForDateMode(preset === 'anio' ? 'meses' : 'rango');
       renderActiveEstSection();
     });
   });
@@ -51935,6 +51949,7 @@ function initApp() {
       chk.checked = true;
       chk.closest('.est-pv-pill')?.classList.add('is-checked');
     });
+    syncEstGroupingForDateMode('meses');
     renderActiveEstSection();
   });
 
@@ -51946,6 +51961,7 @@ function initApp() {
       chk.checked = active;
       chk.closest('.est-pv-pill')?.classList.toggle('is-checked', active);
     });
+    syncEstGroupingForDateMode('meses');
     renderActiveEstSection();
   });
 
@@ -52026,12 +52042,20 @@ function initApp() {
         const mon = new Date(now);
         mon.setDate(now.getDate() - dayOfWeek);
         if (rangoRad) rangoRad.checked = true;
+        const boxR = document.getElementById('est-date-rango-panel');
+        const boxM = document.getElementById('est-date-meses-panel');
+        if (boxR) boxR.hidden = false;
+        if (boxM) boxM.hidden = true;
         if (fromInp) fromInp.value = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
         if (toInp) toInp.value = todayIso;
         if (groupBySel) groupBySel.value = 'dia';
       } else if (preset === 'ult-4-semanas') {
         const start = new Date(now.getTime() - 27 * 86400000);
         if (rangoRad) rangoRad.checked = true;
+        const boxR = document.getElementById('est-date-rango-panel');
+        const boxM = document.getElementById('est-date-meses-panel');
+        if (boxR) boxR.hidden = false;
+        if (boxM) boxM.hidden = true;
         if (fromInp) fromInp.value = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
         if (toInp) toInp.value = todayIso;
         if (groupBySel) groupBySel.value = 'semana';
