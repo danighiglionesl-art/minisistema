@@ -3190,20 +3190,17 @@ html[data-brand="minisistema"] .nx-carousel-nav-btn:hover {
   gap: 0.16rem;
   position: relative;
   overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.nx-slide-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 4px;
-  background: #d4a41e;
+.nx-slide-card:hover {
+  border-color: #d4a41e;
+  box-shadow: 0 8px 22px rgba(212, 164, 30, 0.12);
 }
 
-html[data-brand="minisistema"] .nx-slide-card::before {
-  background: #56D7A1;
+html[data-brand="minisistema"] .nx-slide-card:hover {
+  border-color: #56D7A1;
+  box-shadow: 0 8px 22px rgba(17, 45, 58, 0.1);
 }
 
 .nx-slide-card-head {
@@ -3576,37 +3573,42 @@ html[data-brand="minisistema"] .nx-dot[aria-current="true"]::after {
   flex: 0 0 112px;
   height: 92px;
   border-radius: 14px;
-  background: #1c1d21;
-  color: #ffffff;
+  background: #fdf8e7;
+  color: #202020;
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1px solid #d4a41e;
+  border: 1px solid rgba(212, 164, 30, 0.45);
   box-shadow: none;
 }
 
 html[data-brand="minisistema"] .nx-promo-card-visual {
-  background: #112D3A;
-  border-color: #56D7A1;
+  background: #ecfdf5;
+  border-color: rgba(86, 215, 161, 0.65);
+  color: #112D3A;
 }
 
 .nx-promo-card-visual span {
   font-size: 0.7rem;
   font-weight: 700;
-  color: #f3d791;
+  color: #8a6405;
   opacity: 0.96;
 }
 
 html[data-brand="minisistema"] .nx-promo-card-visual span {
-  color: #56D7A1;
+  color: #0f766e;
 }
 
 .nx-promo-card-visual strong {
   font-size: 0.95rem;
   font-weight: 900;
   line-height: 1.1;
-  color: #ffffff;
+  color: #202020;
+}
+
+html[data-brand="minisistema"] .nx-promo-card-visual strong {
+  color: #112D3A;
 }
 
 .nx-promo-card-info {
@@ -6131,8 +6133,18 @@ html[data-theme="dark"] .nx-slide-card {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
 }
 
-html[data-theme="dark"] .nx-slide-card::before {
-  background: #d4a41e;
+html[data-theme="dark"] .nx-promo-card-visual {
+  background: rgba(212, 164, 30, 0.12);
+  border-color: rgba(212, 164, 30, 0.42);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .nx-promo-card-visual span {
+  color: #f3d791;
+}
+
+html[data-theme="dark"] .nx-promo-card-visual strong {
+  color: #ffffff;
 }
 
 html[data-theme="dark"] .nx-slide-title {
