@@ -228,8 +228,8 @@ function buildCoreFallbackTenant(slug: string): ErpTenantRecord | null {
       external_supabase_key: null,
       status: "active",
       branding: {
-        primaryHex: "#202020",
-        accentHex: "#d4a017",
+        primaryHex: "#24211c",
+        accentHex: "#c5a45c",
         surfaceHex: "#FFFFFF",
         logo1x1Url: "/sistema/assets/img/casanueva/logo-full.webp",
         logoHorizontalUrl: "/sistema/assets/img/casanueva/logo-full.webp",

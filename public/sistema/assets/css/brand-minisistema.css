@@ -1203,3 +1203,262 @@ html[data-brand="minisistema"][data-theme="black-bg"] body {
   background-size: 100% 100%, 105px 54px;
   background-repeat: no-repeat, repeat;
 }
+
+/* ==========================================================================
+   CASA NUEVA ERP — PALETA ARMÓNICA EN GAMA (PIEDRA CÁLIDA · CHAMPAGNE · CARBÓN)
+   Suaviza el mostaza saturado (#d4a017) y reemplaza inputs azulados (#eef2ff)
+   por una gama coherente con el tapiz piedra y el emblema oficial Casa Nueva.
+   ========================================================================== */
+html[data-brand="minisistema"][data-tenant="casanueva"] {
+  --ms-primary: #24211c;
+  --ms-accent: #c5a45c;
+  --ms-surface: #fdfcfa;
+
+  --bg-obsidian: #f4f2ec;
+  --bg-surface: #fdfcfa;
+  --bg-elevated: #f5f2ea;
+  --bg-glass: #fdfcfa;
+
+  --gold-light: #947635;
+  --gold-main: #c5a45c;
+  --gold-dark: #785d24;
+  --gold-border: rgba(184, 154, 90, 0.36);
+  --gold-glow: rgba(184, 154, 90, 0.18);
+
+  --silver-bright: #24211c;
+  --silver-main: #443e34;
+  --silver-muted: #766e60;
+  --text-primary: #24211c;
+  --text-secondary: #5c5448;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]):not([data-theme="black-bg"]) body {
+  background-color: #f4f2ec;
+  background-image: url('/sistema/assets/img/brick-wall-light.svg?v=2');
+  background-size: 105px 54px;
+  background-repeat: repeat;
+}
+
+/* Topbar carbón cálido + línea champagne suave */
+html[data-brand="minisistema"][data-tenant="casanueva"] .erp-topbar {
+  background: #24211c !important;
+  border-block-end: 2px solid #bfa66d !important;
+  box-shadow: 0 6px 18px rgba(36, 33, 28, 0.18);
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"] .topbar-caja-badge {
+  background: rgba(197, 164, 92, 0.14) !important;
+  border: 1px solid rgba(197, 164, 92, 0.5) !important;
+  color: #ead7aa !important;
+  box-shadow: none !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"] .user-avatar {
+  background: #dcc796 !important;
+  color: #24211c !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"] .user-meta span {
+  color: #e2cc99 !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"] .badge--gold {
+  background: #27241e !important;
+  color: #e8d4a2 !important;
+  border: 1px solid rgba(197, 164, 92, 0.45) !important;
+}
+
+/* Botones principales: champagne dorado suave (sin mostaza agresivo) */
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary,
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary-theme,
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-header-search,
+html[data-brand="minisistema"][data-tenant="casanueva"] .pwa-update-toast__btn,
+html[data-brand="minisistema"][data-tenant="casanueva"] .reiki-btn-primary {
+  background: linear-gradient(180deg, #e7d8b5 0%, #dac492 100%) !important;
+  border: 1px solid #bfa66d !important;
+  color: #24211c !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 6px rgba(84, 69, 36, 0.12) !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary-theme:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"] .btn-header-search:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"] .reiki-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dfcb9f 0%, #cfb47a 100%) !important;
+  border-color: #ab8f52 !important;
+  color: #191612 !important;
+  box-shadow: 0 4px 10px rgba(84, 69, 36, 0.16) !important;
+}
+
+/* Botones secundarios y navegación en piedra cálida */
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-secondary,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-back-home,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-geo-plus,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab {
+  background: #f5f2ea;
+  border-color: #ddd6c7;
+  color: #363026;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-secondary:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-back-home:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-geo-plus:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab:hover {
+  background: #ece7da;
+  border-color: #bfa66d;
+  color: #1e1a14;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab.is-active {
+  background: #efe7d4;
+  border-color: #bfa66d;
+  color: #6b521f;
+}
+
+/* Tarjetas, encabezados, barras de filtros y contenedores en piedra/marfil cálido */
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .section-header-card,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .catalog-header,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .welcome-hero {
+  background: linear-gradient(135deg, #f5f1e7 0%, #fdfcfa 72%);
+  border-color: #dfd8c8;
+  box-shadow: 0 3px 12px rgba(42, 37, 28, 0.05);
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .catalog-toolbar,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-card,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .table-wrapper,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .kpi-box,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .module-card,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .price-config-card,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-dialog {
+  background: #fdfcfa;
+  border-color: #e2dcd0;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-fieldset {
+  background: #f8f5ee;
+  border-color: #e0d9ca;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-legend {
+  color: #6b521f;
+}
+
+/* Inputs y selectores: piedra cálida suave (adiós azulado #eef2ff) */
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-select,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) textarea.form-input {
+  background-color: #f4f1ea;
+  border-color: #d6cfc0;
+  color: #24211c;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input::placeholder,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) textarea.form-input::placeholder {
+  color: #847b6c;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input:hover,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-select:hover {
+  border-color: #bfa66d;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input:focus,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-select:focus {
+  background-color: #ffffff;
+  border-color: #bfa66d;
+  box-shadow: 0 0 0 3px rgba(191, 166, 109, 0.22);
+}
+
+/* Tablas, omnibox y tarjetas de módulos en gama cálida */
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .catalog-table thead th {
+  background: #f1ede4;
+  color: #4a4336;
+  border-bottom-color: #dfd8c8;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .catalog-table tbody td {
+  border-bottom-color: #ece7dc;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .catalog-table tbody tr:hover {
+  background: #f8f5ec;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .module-card .module-icon {
+  background: #f3ede0;
+  border-color: #dfd6c2;
+  color: #785d24;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .module-card:hover {
+  border-color: #bfa66d;
+  box-shadow: 0 10px 24px rgba(84, 69, 36, 0.1);
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .module-card:hover .module-icon {
+  background: #e5d5b0 !important;
+  border-color: #bfa66d !important;
+  color: #24211c !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .omnibox-item:hover,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .omnibox-item.is-highlighted {
+  background: #f4efe3;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .omnibox-item-badge {
+  background: #f4efe3;
+  border-color: #d6c7a1;
+  color: #6b521f;
+}
+
+/* Modo oscuro Casa Nueva ERP: también suavizado en champagne cepillado y carbón cálido */
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] {
+  --ms-primary: #1a1815;
+  --ms-accent: #cdb172;
+  --bg-obsidian: #0d0c0a;
+  --bg-surface: #161512;
+  --bg-elevated: #1e1c18;
+  --gold-light: #e5d2a4;
+  --gold-main: #cdb172;
+  --gold-dark: #b69856;
+  --gold-border: rgba(205, 177, 114, 0.3);
+  --gold-glow: rgba(205, 177, 114, 0.16);
+  --silver-bright: #f3efe6;
+  --silver-main: #cfc7b8;
+  --silver-muted: #989081;
+  --text-primary: #f3efe6;
+  --text-secondary: #cfc7b8;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-primary,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-primary-theme {
+  background: linear-gradient(180deg, #e0cd9e 0%, #c7ab6c 100%) !important;
+  border-color: #d6be86 !important;
+  color: #191612 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32) !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-primary:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-primary-theme:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e8d8b0 0%, #d2b87c 100%) !important;
+  color: #14110e !important;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .section-header-card,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .catalog-header,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .welcome-hero {
+  background: linear-gradient(135deg, #1e1c17 0%, #161512 100%);
+  border-color: rgba(205, 177, 114, 0.28);
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .form-input,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .form-select {
+  background-color: #12110e;
+  border-color: rgba(226, 217, 198, 0.22);
+  color: #f3efe6;
+}
