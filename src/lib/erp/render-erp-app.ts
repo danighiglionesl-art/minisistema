@@ -389,7 +389,7 @@ export function renderErpHtmlResponse(params: {
     /<link\s+rel="apple-touch-icon"[^>]*>/gi,
     `<link rel="apple-touch-icon" sizes="180x180" href="${appleTouchIconHref}">`
   );
-  const manifestVer = kind === "carrito" ? "29" : "27";
+  const manifestVer = kind === "carrito" ? "30" : "27";
   html = html.replace(
     /<link\s+rel="manifest"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}&v=${manifestVer}">`

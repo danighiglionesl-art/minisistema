@@ -65,6 +65,8 @@ html[data-theme="dark"] {
 
 html {
   scroll-behavior: smooth;
+  background-color: #f7f6f2;
+  color-scheme: light;
 }
 
 body {
@@ -4566,7 +4568,7 @@ html[data-brand="minisistema"] .nx-promo-card-visual strong {
   right: 0;
   bottom: 0;
   z-index: 90;
-  height: 68px;
+  height: calc(68px + env(safe-area-inset-bottom, 0px));
   background: #ffffff;
   border-top: 1px solid #eceaf2;
   box-shadow: 0 -4px 20px rgba(24, 24, 27, 0.08);
@@ -4574,7 +4576,7 @@ html[data-brand="minisistema"] .nx-promo-card-visual strong {
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
   max-width: 100%;
-  padding: 0 0.5rem;
+  padding: 0 0.5rem env(safe-area-inset-bottom, 0px);
 }
 
 .nx-bottom-nav[hidden] {
@@ -6244,6 +6246,11 @@ html[data-cn-auth-gate="registering"] #view-registro {
 /* ==========================================================================
    MODO FONDO NEGRO (html[data-theme="dark"]) · PANEL CLIENTE Y CARRITO WEB
    ========================================================================== */
+html[data-theme="dark"] {
+  background-color: #0b0c10;
+  color-scheme: dark;
+}
+
 html[data-theme="dark"] body {
   background-color: #0b0c10;
   background-image: url('/sistema/assets/img/brick-wall-dark.svg?v=2');
@@ -6705,6 +6712,11 @@ html[data-theme="dark"] .nx-theme-svg-dark {
    3RA OPCIÓN: FONDO NEGRO CON RECTÁNGULOS EN GRIS CLARO (data-theme="black-bg")
    Fondo exterior negro profundo y tarjetas, atajos y contenedores en gris claro.
    ========================================================================== */
+html[data-theme="black-bg"] {
+  background-color: #0b0c10;
+  color-scheme: dark;
+}
+
 html[data-theme="black-bg"] body {
   background-color: #0b0c10;
   background-image: url('/sistema/assets/img/brick-wall-dark.svg?v=2');
