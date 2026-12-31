@@ -7206,7 +7206,7 @@ export async function handleErpClientes(
       const canAdminN11 = await canSessionAccessTenantModuleAsync(
         erpSession,
         tenant,
-        ["juegos_sorteos", "fidelizacion"]
+        ["juegos_sorteos:convenio_negro11"]
       );
       if (!canAdminN11) {
         return NextResponse.json(

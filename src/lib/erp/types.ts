@@ -320,6 +320,7 @@ export const ALL_ERP_MODULE_KEYS: string[] = [
   "juegos_sorteos:ruleta_casino",
   "juegos_sorteos:pool",
   "juegos_sorteos:bingo",
+  "juegos_sorteos:convenio_negro11",
   "juegos_sorteos:vigente",
   "whatsapp",
   "estadisticas",
@@ -959,6 +960,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       "juegos_sorteos:ruleta_casino",
       "juegos_sorteos:pool",
       "juegos_sorteos:bingo",
+      "juegos_sorteos:convenio_negro11",
     ],
     submodules: [
       { key: "juegos_sorteos:jugar", name: "Jugar Ahora", defaultMonthlyArs: 4000 },
@@ -970,6 +972,7 @@ export const ERP_COMMERCIAL_MODULES: CommercialModuleDef[] = [
       { key: "juegos_sorteos:ruleta_casino", name: "Ruleta", defaultMonthlyArs: 6000 },
       { key: "juegos_sorteos:pool", name: "Pool", defaultMonthlyArs: 6000 },
       { key: "juegos_sorteos:bingo", name: "Bingo", defaultMonthlyArs: 6000 },
+      { key: "juegos_sorteos:convenio_negro11", name: "Convenio Negro el 11", defaultMonthlyArs: 0 },
     ],
   },
   {
@@ -1204,7 +1207,11 @@ export function canSessionAccessTenantModule(
     const colonIdx = clean.indexOf(":");
     if (colonIdx > 0) {
       const parent = clean.slice(0, colonIdx);
-      if (parent === "minisistema_medida" || parent === "mega_sistemas") {
+      if (
+        parent === "minisistema_medida" ||
+        parent === "mega_sistemas" ||
+        clean === "juegos_sorteos:convenio_negro11"
+      ) {
         continue;
       }
       const hasAnyChild = enabled.some((k) => k.startsWith(`${parent}:`));
@@ -1361,6 +1368,9 @@ export function expandCommercialToErpModules(
     } else if (keySet.has(mod.key)) {
       for (const sub of mod.erpModuleKeys) {
         if (mod.key === "facturacion" && /^facturacion:caja\d+$/.test(sub)) {
+          continue;
+        }
+        if (sub === "juegos_sorteos:convenio_negro11") {
           continue;
         }
         out.add(sub);

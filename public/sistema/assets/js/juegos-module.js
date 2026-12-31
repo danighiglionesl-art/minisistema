@@ -568,6 +568,14 @@
   }
 
   function openJuegosSubmodule(subKey, opts) {
+    if (
+      subKey === 'convenio_negro11' &&
+      typeof window.__MS_HAS_MODULE_ACCESS__ === 'function' &&
+      !window.__MS_HAS_MODULE_ACCESS__('juegos_sorteos', 'juegos_sorteos:convenio_negro11')
+    ) {
+      showToast('No tenés permiso asignado para acceder a Convenio Negro el 11.', true);
+      return;
+    }
     JSTATE.sub = subKey || 'jugar';
     if (JSTATE.sub === 'vigente') JSTATE.sub = 'slots';
     if (JSTATE.sub === 'jugar') {
@@ -3156,10 +3164,6 @@
     var menuSec = document.getElementById('sec-menu-juegos');
     if (!menuSec || menuSec.__msJuegosBound) return;
     menuSec.__msJuegosBound = true;
-    var n11Card = document.getElementById('juegos-card-convenio-negro11');
-    if (n11Card && isCasaNuevaTenant()) {
-      n11Card.hidden = false;
-    }
     menuSec.querySelectorAll('[data-juegos-sub]').forEach(function (card) {
       var handler = function () {
         openJuegosSubmodule(card.getAttribute('data-juegos-sub'));

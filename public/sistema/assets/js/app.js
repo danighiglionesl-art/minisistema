@@ -175,7 +175,8 @@ const ALL_SYSTEM_MODULES = [
       { key: 'juegos_sorteos:ruleta', label: 'Rueda de la Fortuna', selector: '#sec-menu-juegos [data-juegos-sub="ruleta"]', sections: [] },
       { key: 'juegos_sorteos:ruleta_casino', label: 'Ruleta', selector: '#sec-menu-juegos [data-juegos-sub="ruleta_casino"]', sections: [] },
       { key: 'juegos_sorteos:pool', label: 'Pool', selector: '#sec-menu-juegos [data-juegos-sub="pool"]', sections: [] },
-      { key: 'juegos_sorteos:bingo', label: 'Bingo', selector: '#sec-menu-juegos [data-juegos-sub="bingo"]', sections: [] }
+      { key: 'juegos_sorteos:bingo', label: 'Bingo', selector: '#sec-menu-juegos [data-juegos-sub="bingo"]', sections: [] },
+      { key: 'juegos_sorteos:convenio_negro11', label: 'Convenio Negro el 11', selector: '#sec-menu-juegos [data-juegos-sub="convenio_negro11"]', sections: [], defaultDenied: true }
     ]
   },
   { key: 'whatsapp', label: 'WhatsApp Oficial (Minorista y Mayorista)', sections: ['sec-whatsapp-cloud'], submodules: [] },
@@ -397,10 +398,12 @@ const DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES.flatMap((m) => [
 ]);
 
 const STANDARD_DEFAULT_MODULE_KEYS = ALL_SYSTEM_MODULES
-  .filter((m) => !m.adminOnlyBase)
+  .filter((m) => !m.adminOnlyBase && !m.defaultDenied)
   .flatMap((m) => [
     m.key,
-    ...(Array.isArray(m.submodules) ? m.submodules.map((s) => s.key) : [])
+    ...(Array.isArray(m.submodules)
+      ? m.submodules.filter((s) => !s.defaultDenied).map((s) => s.key)
+      : [])
   ]);
 
 function normalizeErpUserRole(role, username = '') {
@@ -1890,7 +1893,9 @@ window.__MS_HAS_MODULE_ACCESS__ = function (modKey, subKey) {
   ]);
 
   const strictExplicitParent =
-    cleanMod === 'minisistema_medida' || cleanMod === 'mega_sistemas';
+    cleanMod === 'minisistema_medida' ||
+    cleanMod === 'mega_sistemas' ||
+    cleanSub === 'juegos_sorteos:convenio_negro11';
 
   if (!isBaseTenant) {
     if (tenantMods.length === 0) return false;
@@ -2015,10 +2020,9 @@ function applyUserAllowedModules(user) {
   if (negro11Card) {
     const bootSlug = String(window.__ERP_TENANT_BOOT__?.slug || '').toLowerCase();
     const isCasaNuevaHere = bootSlug === 'casanueva' || (!bootSlug && /cn\.com\.ar/i.test(window.location.hostname || ''));
-    const canSeeN11 =
-      isCasaNuevaHere &&
-      !(hasTenantRestriction && !tenantModSet.has('juegos_sorteos')) &&
-      (isPrimary || allowed.has('juegos_sorteos') || allowed.has('fidelizacion'));
+    const tenantAllowsN11 = !hasTenantRestriction || tenantModSet.has('juegos_sorteos:convenio_negro11');
+    const userAllowsN11 = isPrimary || (allowed.has('juegos_sorteos') && allowed.has('juegos_sorteos:convenio_negro11'));
+    const canSeeN11 = isCasaNuevaHere && tenantAllowsN11 && userAllowsN11;
     negro11Card.hidden = !canSeeN11;
     negro11Card.style.display = canSeeN11 ? '' : 'none';
   }

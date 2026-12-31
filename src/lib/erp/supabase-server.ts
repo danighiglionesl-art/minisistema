@@ -1915,7 +1915,11 @@ export async function canSessionAccessTenantModuleAsync(
     const colonIdx = clean.indexOf(":");
     if (colonIdx > 0) {
       const parent = clean.slice(0, colonIdx);
-      if (parent === "minisistema_medida" || parent === "mega_sistemas") {
+      if (
+        parent === "minisistema_medida" ||
+        parent === "mega_sistemas" ||
+        clean === "juegos_sorteos:convenio_negro11"
+      ) {
         continue;
       }
       const hasAnyChild = userMods.some((k) => k.startsWith(`${parent}:`));
