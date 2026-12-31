@@ -3065,10 +3065,83 @@ body.has-nx-bottom-nav .store-footer,
   font-weight: 800;
 }
 
-/* Carrusel horizontal de las 2 tarjetas principales (Puntos Club Fidel + Soy Cajero) */
+/* Carrusel horizontal en móvil/tablet y grilla 3 columnas en escritorio */
+.nx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .nx-cards-track-wrap {
   position: relative;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+
+.nx-carousel-controls {
+  position: absolute;
+  inset: 0 -0.35rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.nx-carousel-nav-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 164, 30, 0.55);
+  background: rgba(255, 255, 255, 0.96);
+  color: #8a6405;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nx-carousel-nav-btn:hover {
+  background: #fdf8e7;
+  border-color: #d4a41e;
+  transform: scale(1.06);
+  box-shadow: 0 6px 16px rgba(212, 164, 30, 0.24);
+}
+
+.nx-carousel-nav-btn:focus-visible {
+  outline: 2px solid #d4a41e;
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .nx-carousel-nav-btn {
+  background: rgba(22, 25, 34, 0.96);
+  border-color: rgba(212, 164, 30, 0.55);
+  color: #f3d791;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .nx-carousel-nav-btn:hover {
+  background: #222634;
+  border-color: #f3d791;
+}
+
+html[data-brand="minisistema"] .nx-carousel-nav-btn {
+  border-color: rgba(17, 45, 58, 0.28);
+  color: #112D3A;
+}
+
+html[data-brand="minisistema"] .nx-carousel-nav-btn:hover {
+  background: #ecfdf5;
+  border-color: #56D7A1;
 }
 
 .nx-cards-track {
@@ -3078,9 +3151,23 @@ body.has-nx-bottom-nav .store-footer,
   overflow-x: auto;
   overflow-y: visible;
   scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 0.1rem 0.15rem 0.3rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nx-cards-track {
+    scroll-behavior: smooth;
+  }
+}
+
+.nx-cards-track:focus-visible {
+  outline: 2px solid #d4a41e;
+  outline-offset: 2px;
+  border-radius: 16px;
 }
 
 .nx-cards-track::-webkit-scrollbar {
@@ -3088,7 +3175,7 @@ body.has-nx-bottom-nav .store-footer,
 }
 
 .nx-slide-card {
-  flex: 0 0 80%;
+  flex: 0 0 calc(50% - 0.35rem);
   min-width: 0;
   max-width: 420px;
   scroll-snap-align: start;
@@ -3274,21 +3361,88 @@ body.has-nx-bottom-nav .store-footer,
 .nx-carousel-dots {
   display: flex;
   justify-content: center;
-  gap: 0.35rem;
-  margin-top: 0.08rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.12rem;
 }
 
 .nx-dot {
-  width: 6px;
-  height: 6px;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  min-width: 24px;
+  height: 24px;
   border-radius: 999px;
-  background: #d4d4d8;
-  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.nx-dot.is-active {
-  width: 18px;
+.nx-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #b8bcc4;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.nx-dot.is-active::after,
+.nx-dot[aria-current="true"]::after {
+  width: 22px;
   background: #d4a41e;
+}
+
+html[data-brand="minisistema"] .nx-dot.is-active::after,
+html[data-brand="minisistema"] .nx-dot[aria-current="true"]::after {
+  background: #56D7A1;
+}
+
+.nx-dot:focus-visible {
+  outline: 2px solid #d4a41e;
+  outline-offset: 1px;
+}
+
+@media (min-width: 900px) {
+  .nx-cards-track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: stretch;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding: 0.1rem 0 0.25rem;
+  }
+
+  .nx-slide-card {
+    flex: initial;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    padding: 0.65rem 0.82rem;
+  }
+
+  .nx-slide-title {
+    font-size: 0.86rem;
+  }
+
+  .nx-slide-balance {
+    font-size: 1.22rem;
+  }
+
+  .nx-carousel-controls,
+  .nx-carousel-dots {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .nx-carousel-controls {
+    display: none;
+  }
 }
 
 /* Encabezado "Tus atajos" */
@@ -6649,9 +6803,19 @@ html[data-juegos-kiosco="1"] .nx-client-portal {
   gap: 1.1rem;
   padding: 1.25rem 1rem;
   border-radius: 18px;
-  border: 2px solid var(--gold, #d4a017);
+  border: none;
   background: var(--bg-card, #1c1c1e);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.nx-slots-machine .ms-rc-counter {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.nx-slots-machine .ms-rc-status {
+  color: #f8fafc;
 }
 
 .nx-juegos-stage:fullscreen .nx-slots-machine,

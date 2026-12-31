@@ -10670,41 +10670,133 @@
       renderPortalHomeCards();
     });
 
-    // Sincronizar puntos indicadores del carrusel horizontal (Puntos Club Fidel / Soy Cajero / Promo +1.000 pts)
+    // Sincronizar carrusel horizontal (Puntos Club Fidel / Soy Cajero / Promo +1.000 pts)
     const nxCardsTrackEl = document.getElementById('nx-cards-track');
     const nxCardsDotsEl = document.getElementById('nx-cards-dots');
+    const nxCardsControlsEl = document.getElementById('nx-cards-controls');
+    const nxCardsStatusEl = document.getElementById('nx-cards-status');
     if (nxCardsTrackEl && nxCardsDotsEl) {
+      let pendingTargetIdx = null;
+      let settledIdx = 0;
+      let scrollRafId = 0;
+      let settleTimerId = 0;
+
+      const getSlideCards = () => Array.from(nxCardsTrackEl.querySelectorAll('.nx-slide-card'));
+
+      const prefersReducedMotion = () =>
+        Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+      const computeNearestSlideIdx = () => {
+        const cards = getSlideCards();
+        if (cards.length === 0) return 0;
+        const maxScroll = Math.max(0, nxCardsTrackEl.scrollWidth - nxCardsTrackEl.clientWidth);
+        if (maxScroll <= 2) return 0;
+        const scrollLeft = nxCardsTrackEl.scrollLeft;
+        if (scrollLeft >= maxScroll - 6) return cards.length - 1;
+        if (scrollLeft <= 4) return 0;
+        let activeIdx = 0;
+        let minDiff = Infinity;
+        cards.forEach((card, i) => {
+          const diff = Math.abs(card.offsetLeft - scrollLeft);
+          if (diff < minDiff) {
+            minDiff = diff;
+            activeIdx = i;
+          }
+        });
+        return activeIdx;
+      };
+
+      const applyActiveDotUi = (idx) => {
+        nxCardsDotsEl.querySelectorAll('[data-nx-card-dot]').forEach((dot) => {
+          const isCurrent = Number(dot.getAttribute('data-nx-card-dot')) === idx;
+          dot.classList.toggle('is-active', isCurrent);
+          if (isCurrent) {
+            dot.setAttribute('aria-current', 'true');
+          } else {
+            dot.removeAttribute('aria-current');
+          }
+        });
+      };
+
+      const scrollToSlideIdx = (targetIdx) => {
+        const cards = getSlideCards();
+        if (cards.length === 0) return;
+        const total = cards.length;
+        const normIdx = ((targetIdx % total) + total) % total;
+        const maxScroll = Math.max(0, nxCardsTrackEl.scrollWidth - nxCardsTrackEl.clientWidth);
+        const targetLeft =
+          normIdx === total - 1
+            ? maxScroll
+            : Math.min(maxScroll, Math.max(0, cards[normIdx].offsetLeft));
+        if (Math.abs(nxCardsTrackEl.scrollLeft - targetLeft) < 2) {
+          pendingTargetIdx = normIdx;
+          handleCarouselSettled(false);
+          return;
+        }
+        pendingTargetIdx = normIdx;
+        applyActiveDotUi(normIdx);
+        nxCardsTrackEl.scrollTo({
+          left: targetLeft,
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+        });
+      };
+
+      const handleCarouselSettled = (announce) => {
+        const cards = getSlideCards();
+        const nextIdx = pendingTargetIdx !== null ? pendingTargetIdx : computeNearestSlideIdx();
+        pendingTargetIdx = null;
+        applyActiveDotUi(nextIdx);
+        if (announce && nextIdx !== settledIdx && nxCardsStatusEl && cards.length > 0) {
+          nxCardsStatusEl.textContent = `Tarjeta ${nextIdx + 1} de ${cards.length}`;
+        }
+        settledIdx = nextIdx;
+      };
+
+      const supportsScrollEnd = 'onscrollend' in window;
       nxCardsTrackEl.addEventListener(
         'scroll',
         () => {
-          const cards = Array.from(nxCardsTrackEl.querySelectorAll('.nx-slide-card'));
-          if (cards.length === 0) return;
-          const scrollLeft = nxCardsTrackEl.scrollLeft;
-          let activeIdx = 0;
-          let minDiff = Infinity;
-          cards.forEach((card, i) => {
-            const diff = Math.abs(card.offsetLeft - scrollLeft);
-            if (diff < minDiff) {
-              minDiff = diff;
-              activeIdx = i;
-            }
-          });
-          nxCardsDotsEl.querySelectorAll('[data-nx-card-dot]').forEach((dot) => {
-            dot.classList.toggle('is-active', Number(dot.getAttribute('data-nx-card-dot')) === activeIdx);
-          });
+          if (pendingTargetIdx === null && !scrollRafId) {
+            scrollRafId = window.requestAnimationFrame(() => {
+              scrollRafId = 0;
+              if (pendingTargetIdx === null) {
+                applyActiveDotUi(computeNearestSlideIdx());
+              }
+            });
+          }
+          if (!supportsScrollEnd) {
+            if (settleTimerId) window.clearTimeout(settleTimerId);
+            settleTimerId = window.setTimeout(() => {
+              settleTimerId = 0;
+              handleCarouselSettled(true);
+            }, 140);
+          }
         },
         { passive: true }
       );
+
+      if (supportsScrollEnd) {
+        nxCardsTrackEl.addEventListener('scrollend', () => {
+          handleCarouselSettled(true);
+        });
+      }
 
       nxCardsDotsEl.addEventListener('click', (ev) => {
         const dot = ev.target.closest('[data-nx-card-dot]');
         if (!dot) return;
         const idx = Number(dot.getAttribute('data-nx-card-dot')) || 0;
-        const cards = nxCardsTrackEl.querySelectorAll('.nx-slide-card');
-        if (cards[idx]) {
-          nxCardsTrackEl.scrollTo({ left: cards[idx].offsetLeft, behavior: 'smooth' });
-        }
+        scrollToSlideIdx(idx);
       });
+
+      nxCardsControlsEl?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-nx-cards-dir]');
+        if (!btn) return;
+        const dir = btn.getAttribute('data-nx-cards-dir');
+        const baseIdx = pendingTargetIdx !== null ? pendingTargetIdx : computeNearestSlideIdx();
+        scrollToSlideIdx(dir === 'prev' ? baseIdx - 1 : baseIdx + 1);
+      });
+
+      handleCarouselSettled(false);
     }
 
     // Alternar entre las 3 opciones de tema desde "Tus atajos":
