@@ -4919,18 +4919,32 @@ html[data-cn-auth-gate="registering"] #view-registro {
   display: flex;
   align-items: stretch;
   gap: 0.45rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
 }
 
-.reg-phone-country-select {
-  width: 145px;
-  flex-shrink: 0;
+.form-field .reg-phone-wa-row .reg-phone-country-select {
+  width: 178px;
+  min-width: 132px;
+  flex: 0 0 178px;
   font-weight: 700;
 }
 
-.reg-phone-wa-row input {
-  flex: 1;
-  min-width: 135px;
+.form-field .reg-phone-wa-row input {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .form-field .reg-phone-wa-row .reg-phone-country-select {
+    width: 138px;
+    flex-basis: 138px;
+    padding-left: 0.5rem;
+    padding-right: 0.4rem;
+    font-size: 0.8rem;
+  }
 }
 
 .btn-wa-register {
