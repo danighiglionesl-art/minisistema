@@ -6609,21 +6609,25 @@
       }
     }
 
-    // Sección Instalar App / Recomendá a un Amigo
+    // Sección Instalar App
+    const instBannerEl = document.getElementById('nx-install-bonus-banner');
     const instBannerTitle = document.getElementById('nx-install-bonus-title');
     const instBannerDesc = document.getElementById('nx-install-bonus-desc');
     const instBannerPill = document.getElementById('nx-install-bonus-pill');
-    if (appBonusClaimed) {
-      if (instBannerTitle) instBannerTitle.textContent = '✅ ¡Ya recibiste tus +1.000 puntos por instalar la App Oficial!';
-      if (instBannerDesc) {
-        instBannerDesc.textContent = 'Tus +1.000 puntos de regalo ya están acreditados en tu cuenta de Club Fidel.';
-      }
-      if (instBannerPill) {
-        instBannerPill.textContent = '✓ +1.000 PTS ACREDITADOS';
-        instBannerPill.style.background = '#15803d';
-        instBannerPill.style.color = '#ffffff';
-      }
-    } else {
+    const instBtnEl = document.getElementById('nx-btn-install-pwa');
+    const isStandaloneNow = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+    if (instBannerEl) {
+      instBannerEl.hidden = appBonusClaimed;
+    }
+    if (instBtnEl && !isStandaloneNow) {
+      instBtnEl.textContent = appBonusClaimed
+        ? '📲 Instalar App Ahora'
+        : '📲 Instalar App Ahora (+1.000 pts)';
+    }
+    if (!appBonusClaimed) {
       if (instBannerTitle) instBannerTitle.textContent = '¡Regalo de +1.000 Puntos en el Catálogo!';
       if (instBannerDesc) {
         instBannerDesc.innerHTML =

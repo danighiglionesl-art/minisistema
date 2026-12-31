@@ -3582,9 +3582,121 @@ body.has-nx-bottom-nav .store-footer,
 }
 
 #nx-subview-perfil .nx-panel-box,
+#nx-subview-instalar-app .nx-panel-box,
 .registration-container {
   background: #f4f2ec;
   border-color: #dfd9cb;
+}
+
+.nx-install-hero-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #dfd9cb;
+}
+
+.nx-install-app-logo {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: transparent;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(42, 37, 28, 0.16);
+}
+
+.nx-install-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 1.1rem;
+  align-items: stretch;
+}
+
+.nx-install-guide-card {
+  background: #ece9e0;
+  border: 1px solid #d6d0c2;
+  border-radius: 14px;
+  padding: 1.05rem;
+  color: #2b2822;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.nx-install-guide-card--qr {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.nx-install-guide-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #2b2822;
+  font-size: 0.94rem;
+  font-weight: 800;
+  margin-bottom: 0.55rem;
+}
+
+.nx-install-guide-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.84rem;
+  color: #4a453b;
+  line-height: 1.55;
+}
+
+.nx-install-ios-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+  color: #4a453b;
+  line-height: 1.45;
+}
+
+.nx-install-ios-step {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.nx-install-ios-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbc5b7;
+  color: #2b2822;
+  flex-shrink: 0;
+}
+
+.nx-install-qr-img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid #cbc5b7;
+  padding: 5px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.nx-install-guide-text {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #4a453b;
+  line-height: 1.48;
 }
 
 .nx-profile-header-strip {
@@ -5976,6 +6088,7 @@ html[data-theme="dark"] .nx-bottom-fab-label {
 /* Subvistas internas, formularios, catálogo y modales */
 html[data-theme="dark"] .nx-panel-box,
 html[data-theme="dark"] #nx-subview-perfil .nx-panel-box,
+html[data-theme="dark"] #nx-subview-instalar-app .nx-panel-box,
 html[data-theme="dark"] .registration-container,
 html[data-theme="dark"] .product-card,
 html[data-theme="dark"] .store-dialog,
@@ -6008,6 +6121,32 @@ html[data-theme="dark"] .reg-fieldset legend {
 
 html[data-theme="dark"] .form-field label {
   color: #d6d2c8;
+}
+
+html[data-theme="dark"] .nx-install-hero-strip {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .nx-install-guide-card {
+  background: #1a1c22;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f5f2eb;
+}
+
+html[data-theme="dark"] .nx-install-guide-title {
+  color: #f5f2eb;
+}
+
+html[data-theme="dark"] .nx-install-guide-list,
+html[data-theme="dark"] .nx-install-ios-steps,
+html[data-theme="dark"] .nx-install-guide-text {
+  color: #d6d2c8;
+}
+
+html[data-theme="dark"] .nx-install-ios-icon {
+  background: #0c0d11;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f5f2eb;
 }
 
 html[data-theme="dark"] .cart-item-price {
@@ -6246,9 +6385,15 @@ html[data-theme="black-bg"] .nx-cons-row {
 }
 
 html[data-theme="black-bg"] .reg-fieldset,
-html[data-theme="black-bg"] .reg-erp-fieldset {
+html[data-theme="black-bg"] .reg-erp-fieldset,
+html[data-theme="black-bg"] .nx-install-guide-card {
   background: #dcdad3;
   border-color: #c5c1b6;
+}
+
+html[data-theme="black-bg"] #nx-subview-instalar-app .nx-panel-box {
+  background: #e5e7eb;
+  border-color: #cbd5e1;
 }
 
 html[data-theme="black-bg"] .reg-fieldset legend,

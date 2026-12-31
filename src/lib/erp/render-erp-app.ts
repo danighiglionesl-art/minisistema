@@ -458,7 +458,7 @@ export function renderErpHtmlResponse(params: {
     `$1src="${brand.logoSymbolUrl}"`
   );
   html = html.replace(
-    /(<img\s+id="(?:store-req-bday-logo|crm-res-brand-logo)"[^>]*\s)src="[^"]*"/gi,
+    /(<img\s+id="(?:store-req-bday-logo|crm-res-brand-logo|nx-install-app-logo)"[^>]*\s)src="[^"]*"/gi,
     `$1src="${brand.logo1x1Url}"`
   );
   html = html.replace(

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Rubik:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/carrito.css?v=v86-20261231170000" />
+  <link rel="stylesheet" href="assets/css/carrito.css?v=v87-20261231164800" />
   <script src="../sistema/assets/js/brand.js?v=7"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -78,7 +78,7 @@
     html[data-cn-auth-gate="registering"] #logged-promo-popup-overlay { display: none !important; }
   </style>
   <script>
-    window.CARRITO_APP_VERSION = 'v86-20261231170000';
+    window.CARRITO_APP_VERSION = 'v87-20261231164800';
     window.__MS_DEFERRED_INSTALL_PROMPT__ = null;
     window.addEventListener('beforeinstallprompt', function (ev) {
       ev.preventDefault();
@@ -1887,25 +1887,26 @@
         </div>
 
         <!-- ==============================================================
-             SECCIÓN 8: INSTALAR APP OFICIAL CASA NUEVA (+1.000 PTS) Y RECOMENDÁ A UN AMIGO (+1.000 PTS C/U)
+             SECCIÓN 8: INSTALAR APP OFICIAL CASA NUEVA
              ============================================================== -->
         <div id="nx-subview-instalar-app" class="nx-subview" hidden>
           <div class="nx-panel-box">
-            <div style="display:flex; align-items:center; justify-content:center; gap:1.15rem; flex-wrap:wrap; padding-bottom:1rem; border-bottom:1px solid #f1f1f5;">
+            <div class="nx-install-hero-strip">
               <img
-                src="assets/img/icon-192.png?v=25"
+                id="nx-install-app-logo"
+                class="nx-install-app-logo"
+                src="../sistema/assets/img/logo-full.png"
                 alt="App Casa Nueva"
-                width="72"
-                height="72"
-                style="width:72px; height:72px; border-radius:18px; border:2px solid #d4a41e; background:#ffffff; object-fit:contain; box-shadow:0 6px 18px rgba(212,164,30,0.22);"
+                width="76"
+                height="76"
               />
               <button type="button" class="btn-primary-theme btn-lg" id="nx-btn-install-pwa" style="font-weight:800; padding:0.75rem 1.45rem;">
                 📲 Instalar App Ahora (+1.000 pts)
               </button>
             </div>
 
-            <!-- Banner del Bono de +1.000 puntos por instalar y abrir la App -->
-            <div id="nx-install-bonus-banner" class="nx-install-bonus-banner" style="margin-top:0.9rem; background:var(--nx-bonus-bg, linear-gradient(135deg, #1b1b1f 0%, #2b2414 100%)); border:1.5px solid var(--nx-bonus-border, #d4a41e); border-radius:14px; padding:0.9rem 1rem; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap;">
+            <!-- Banner del Bono de +1.000 puntos por instalar y abrir la App (solo si aún no fue acreditado) -->
+            <div id="nx-install-bonus-banner" class="nx-install-bonus-banner" hidden style="margin-top:0.9rem; background:var(--nx-bonus-bg, linear-gradient(135deg, #1b1b1f 0%, #2b2414 100%)); border:1.5px solid var(--nx-bonus-border, #d4a41e); border-radius:14px; padding:0.9rem 1rem; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:0.85rem; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:0.7rem;">
                 <span style="width:34px; height:34px; border-radius:50%; background:rgba(212,164,30,0.18); border:1.5px solid var(--nx-bonus-border, #d4a41e); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1.05rem;" aria-hidden="true">🎁</span>
                 <div>
@@ -1918,36 +1919,36 @@
 
             <div id="nx-install-pwa-status" class="form-feedback" hidden style="margin-top:0.9rem;"></div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem; margin-top:1.1rem;">
-              <div style="background:#fdf8e7; border:1px solid rgba(212,164,30,0.45); border-radius:14px; padding:1rem;">
-                <strong style="display:flex; align-items:center; gap:0.5rem; color:#8a6405; font-size:0.94rem; margin-bottom:0.55rem;">
+            <div class="nx-install-cards-grid">
+              <div class="nx-install-guide-card">
+                <strong class="nx-install-guide-title">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true" style="flex-shrink:0;">
                     <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
                   </svg>
                   <span>En Android / Chrome o PC</span>
                 </strong>
-                <ol style="margin:0; padding-left:1.2rem; font-size:0.84rem; color:#27272a; line-height:1.55;">
+                <ol class="nx-install-guide-list">
                   <li>Tocá el botón <strong>"📲 Instalar App Ahora"</strong>.</li>
                   <li>Si no aparece el aviso automático, tocá el menú <strong>⋮</strong> (arriba a la derecha) y elegí <strong>"Instalar aplicación"</strong>.</li>
                 </ol>
               </div>
 
-              <div style="background:#fafafa; border:1px solid #e4e4e7; border-radius:14px; padding:1rem;">
-                <strong style="display:flex; align-items:center; gap:0.5rem; color:#202020; font-size:0.94rem; margin-bottom:0.55rem;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#18181b" aria-hidden="true" style="flex-shrink:0;">
+              <div class="nx-install-guide-card">
+                <strong class="nx-install-guide-title">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;">
                     <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/>
                   </svg>
                   <span>En iPhone / iPad</span>
                 </strong>
-                <div style="display:flex; flex-direction:column; gap:0.5rem; font-size:0.84rem; color:#27272a; line-height:1.45;">
-                  <div style="display:flex; align-items:center; gap:0.55rem;">
-                    <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:#ffffff; border:1px solid #d4d4d8; color:#007AFF; flex-shrink:0;">
+                <div class="nx-install-ios-steps">
+                  <div class="nx-install-ios-step">
+                    <span class="nx-install-ios-icon" style="color:#007AFF;">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                     </span>
                     <span><strong>1.</strong> Abrí esta página en <strong>Safari</strong> (o Chrome) y tocá el ícono <strong>Compartir</strong> en la barra del navegador.</span>
                   </div>
-                  <div style="display:flex; align-items:center; gap:0.55rem;">
-                    <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:7px; background:#ffffff; border:1px solid #d4d4d8; color:#18181b; flex-shrink:0;">
+                  <div class="nx-install-ios-step">
+                    <span class="nx-install-ios-icon">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
                     </span>
                     <span><strong>2.</strong> Elegí <strong>"Agregar a pantalla de inicio"</strong> y luego tocá <strong>Agregar</strong>.</span>
@@ -1955,60 +1956,19 @@
                 </div>
               </div>
 
-              <div style="background:#ffffff; border:1px solid #e4e4e7; border-radius:14px; padding:1rem; display:flex; align-items:center; gap:0.9rem;">
+              <div class="nx-install-guide-card nx-install-guide-card--qr">
                 <img
+                  class="nx-install-qr-img"
                   src="assets/img/qr-instalar-app.png?v=26"
                   alt="Código QR para instalar App Casa Nueva"
                   width="96"
                   height="96"
-                  style="width:96px; height:96px; object-fit:contain; border-radius:10px; border:1px solid #e4e4e7; padding:4px; background:#ffffff; flex-shrink:0;"
                 />
                 <div>
-                  <strong style="display:block; color:#202020; font-size:0.9rem; margin-bottom:0.25rem;">📷 Código QR Oficial de Instalación</strong>
-                  <p style="margin:0; font-size:0.8rem; color:#52525b; line-height:1.45;">
+                  <strong class="nx-install-guide-title" style="margin-bottom:0.3rem;">📷 Código QR Oficial de Instalación</strong>
+                  <p class="nx-install-guide-text">
                     Escaneá este QR con la cámara de cualquier celular para abrir e instalar directamente la App de Casa Nueva.
                   </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- SECCIÓN RECOMENDÁ A UN AMIGO POR WHATSAPP (+1.000 PTS PARA CADA UNO) -->
-            <div id="nx-referral-share-card" style="margin-top:1.25rem; background:linear-gradient(180deg, #ffffff 0%, #fdf8e7 100%); border:1.5px solid #d4a41e; border-radius:16px; padding:1.1rem;">
-              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:0.85rem; flex-wrap:wrap;">
-                <div>
-                  <span id="nx-ref-share-badge" style="display:inline-block; background:#dcfce7; color:#15803d; font-size:0.72rem; font-weight:800; padding:0.18rem 0.6rem; border-radius:999px; margin-bottom:0.35rem;">+1.000 PTS PARA VOS Y +1.000 PTS PARA TU AMIGO</span>
-                  <h4 id="nx-ref-share-title" style="margin:0; font-size:1.05rem; font-weight:900; color:#202020;">🤝 Recomendá a un Amigo por WhatsApp</h4>
-                  <p id="nx-ref-share-desc" style="margin:0.3rem 0 0; font-size:0.83rem; color:#52525b; line-height:1.45;">
-                    Compartí tu link o código personal. Cuando tu amigo se registre, <strong>ambos reciben +1.000 puntos</strong> automáticamente en el Catálogo de Premios.
-                  </p>
-                </div>
-                <div style="background:#ffffff; border:1px dashed #d4a41e; border-radius:12px; padding:0.5rem 0.85rem; text-align:center; min-width:130px;">
-                  <span style="display:block; font-size:0.68rem; font-weight:700; color:#8a6405; text-transform:uppercase;">Tu Código</span>
-                  <strong id="nx-ref-my-code" style="font-size:1.15rem; font-weight:900; color:#202020; font-family:'JetBrains Mono', monospace;">CF-1</strong>
-                  <small id="nx-ref-friends-count" style="display:block; font-size:0.7rem; color:#15803d; font-weight:700; margin-top:0.1rem;">0 amigos sumados</small>
-                </div>
-              </div>
-
-              <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-top:0.9rem;">
-                <button type="button" class="btn-primary-theme" id="nx-btn-open-embajador-flyer" hidden style="background:linear-gradient(135deg,#f7d060 0%,#d4a41e 100%); border-color:#d4a41e; color:#09090d; font-weight:900; flex:1 1 200px; justify-content:center; border-radius:10px;">
-                  Mi Flyer para Redes
-                </button>
-                <button type="button" class="btn-primary-theme" id="nx-btn-share-ref-wa" style="background:#16a34a; border-color:#15803d; color:#ffffff; font-weight:800; flex:1 1 200px; justify-content:center; border-radius:10px;">
-                  📲 Invitar Amigo por WhatsApp
-                </button>
-                <button type="button" class="btn-outline-theme" id="nx-btn-copy-ref-link" style="font-weight:700; flex:1 1 160px; justify-content:center; border-radius:10px;">
-                  🔗 Copiar mi Link
-                </button>
-              </div>
-
-              <!-- Opción para ingresar manualmente el código de quien lo invitó si aún no lo usó -->
-              <div id="nx-manual-ref-claim-box" style="margin-top:0.9rem; padding-top:0.8rem; border-top:1px solid rgba(212,164,30,0.3); display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap;">
-                <span style="font-size:0.8rem; font-weight:700; color:#52525b;">¿Te recomendó un amigo? Ingresá su código y sumen +1.000 pts c/u:</span>
-                <div style="display:flex; gap:0.45rem; flex:1 1 220px; max-width:320px;">
-                  <input type="text" id="nx-manual-ref-input" class="uppercase-input mono-input" placeholder="EJ: CF-106" maxlength="20" style="flex:1; padding:0.42rem 0.65rem; font-size:0.82rem; border:1px solid #d4d4d8; border-radius:8px;" />
-                  <button type="button" class="btn-outline-theme" id="nx-btn-apply-manual-ref" style="padding:0.42rem 0.8rem; font-size:0.8rem; font-weight:800; white-space:nowrap;">
-                    🎁 Acreditar
-                  </button>
                 </div>
               </div>
             </div>
@@ -2997,6 +2957,6 @@
   <script src="/sistema/assets/js/ruleta-casino-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/pool-engine.js?v=v59-20261206032000"></script>
   <script src="/sistema/assets/js/bingo-engine.js?v=v59-20261206032000"></script>
-  <script src="assets/js/carrito.js?v=v85-20261231165500"></script>
+  <script src="assets/js/carrito.js?v=v87-20261231164800"></script>
 </body>
 </html>
