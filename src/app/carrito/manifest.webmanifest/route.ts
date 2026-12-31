@@ -25,25 +25,25 @@ export async function GET(req: NextRequest) {
   const icons = isCasaNueva
     ? [
         {
-          src: "/sistema/assets/img/casanueva/favicon-64.png?v=28",
+          src: "/sistema/assets/img/casanueva/favicon-64.png?v=29",
           sizes: "64x64",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/sistema/assets/img/casanueva/icon-192.png?v=28",
+          src: "/sistema/assets/img/casanueva/icon-192.png?v=29",
           sizes: "192x192",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/sistema/assets/img/casanueva/icon-512.png?v=28",
+          src: "/sistema/assets/img/casanueva/icon-512.png?v=29",
           sizes: "512x512",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/sistema/assets/img/casanueva/icon-maskable-512.png?v=28",
+          src: "/sistema/assets/img/casanueva/icon-maskable-512.png?v=29",
           sizes: "512x512",
           type: "image/png",
           purpose: "maskable",

@@ -363,14 +363,14 @@ export function renderErpHtmlResponse(params: {
     : isCasaNuevaErp
       ? `/sistema/assets/img/casanueva/erp-favicon-64.png?v=27`
       : tenant.slug === "casanueva"
-        ? `/sistema/assets/img/casanueva/favicon-64.png?v=28`
+        ? `/sistema/assets/img/casanueva/favicon-64.png?v=29`
         : withAssetVer(brand.logoSymbolUrl);
   const icon192Href = tenant.is_base
     ? `/sistema/assets/img/minisistema/icon-192.png?v=4`
     : isCasaNuevaErp
       ? `/sistema/assets/img/casanueva/erp-icon-192.png?v=27`
       : tenant.slug === "casanueva"
-        ? `/sistema/assets/img/casanueva/icon-192.png?v=28`
+        ? `/sistema/assets/img/casanueva/icon-192.png?v=29`
         : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="icon"[^>]*>/gi,
@@ -381,13 +381,13 @@ export function renderErpHtmlResponse(params: {
     : isCasaNuevaErp
       ? `/sistema/assets/img/casanueva/erp-apple-touch-icon.png?v=27`
       : tenant.slug === "casanueva"
-        ? `/sistema/assets/img/casanueva/apple-touch-icon.png?v=28`
+        ? `/sistema/assets/img/casanueva/apple-touch-icon.png?v=29`
         : withAssetVer(brand.logoSymbolUrl);
   html = html.replace(
     /<link\s+rel="apple-touch-icon"[^>]*>/gi,
     `<link rel="apple-touch-icon" sizes="180x180" href="${appleTouchIconHref}">`
   );
-  const manifestVer = kind === "carrito" ? "28" : "27";
+  const manifestVer = kind === "carrito" ? "29" : "27";
   html = html.replace(
     /<link\s+rel="manifest"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="manifest" href="/${kind === "carrito" ? "carrito" : "sistema"}/manifest.webmanifest?tenant=${encodeURIComponent(tenant.slug)}&v=${manifestVer}">`
@@ -458,8 +458,12 @@ export function renderErpHtmlResponse(params: {
     `$1src="${brand.logoSymbolUrl}"`
   );
   html = html.replace(
-    /(<img\s+id="(?:store-req-bday-logo|crm-res-brand-logo|nx-install-app-logo)"[^>]*\s)src="[^"]*"/gi,
+    /(<img\s+id="(?:store-req-bday-logo|crm-res-brand-logo)"[^>]*\s)src="[^"]*"/gi,
     `$1src="${withAssetVer(brand.logo1x1Url)}"`
+  );
+  html = html.replace(
+    /(<img\s+id="nx-install-app-logo"[^>]*\s)src="[^"]*"/gi,
+    `$1src="${icon192Href}"`
   );
   html = html.replace(
     /src="(?:\.\.\/sistema\/)?assets\/img\/icon-192\.png(?:\?v=[^"]*)?"/gi,

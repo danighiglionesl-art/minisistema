@@ -3768,13 +3768,13 @@ html[data-brand="minisistema"] .nx-promo-card-visual strong {
 }
 
 .nx-install-app-logo {
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
+  width: 78px;
+  height: 78px;
+  border-radius: 14px;
   object-fit: contain;
   background: transparent;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(42, 37, 28, 0.16);
+  filter: drop-shadow(0 4px 10px rgba(42, 37, 28, 0.22));
 }
 
 .nx-install-cards-grid {
@@ -3956,13 +3956,163 @@ html[data-brand="minisistema"] .nx-promo-card-visual strong {
   line-height: 1.25;
 }
 
-/* Consultador de Precios */
+/* Consultador de Precios (estética homologada con Verificador de Precios General) */
 .nx-cons-featured {
   margin-top: 1rem;
-  background: linear-gradient(145deg, #fffdf7 0%, #fef9e7 100%);
-  border: 2px solid #d4a41e;
-  border-radius: 16px;
-  padding: 1.15rem;
+  background: var(--surface-card, #ffffff);
+  border: 2px solid var(--theme-default, #d4a41e);
+  border-radius: 20px;
+  padding: clamp(1.1rem, 2.5vw, 1.85rem);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.1);
+}
+
+.nx-cons-card-grid {
+  display: grid;
+  grid-template-columns: minmax(175px, 230px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.1rem, 2.8vw, 2.1rem);
+}
+
+.nx-cons-photo-frame {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 230px;
+  margin-inline: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1.5px solid #e2e8f0;
+  padding: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.nx-cons-product-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #ffffff;
+}
+
+.nx-cons-info-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.95rem;
+  min-width: 0;
+}
+
+.nx-cons-product-name {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.4vw, 1.75rem);
+  font-weight: 900;
+  line-height: 1.18;
+  color: var(--text-primary, #18181b);
+  text-wrap: balance;
+}
+
+.nx-cons-scale-meta {
+  margin: -0.35rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #15803d;
+}
+
+.nx-cons-price-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.75rem 1.45rem 0.85rem;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #11131a 0%, #1e2230 100%);
+  border: 2.5px solid var(--theme-default, #d4a41e);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+}
+
+.nx-cons-price-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.nx-cons-price-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.nx-cons-currency {
+  font-size: clamp(1.55rem, 3vw, 2.2rem);
+  font-weight: 900;
+  color: var(--theme-default, #d4a41e);
+  line-height: 1;
+}
+
+.nx-cons-price-giant {
+  font-size: clamp(2.15rem, 4.4vw, 3.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-cons-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 440px;
+}
+
+.nx-cons-action-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .nx-cons-card-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .nx-cons-photo-frame {
+    max-width: 195px;
+  }
+
+  .nx-cons-info-col {
+    align-items: center;
+  }
+
+  .nx-cons-price-box {
+    align-items: center;
+  }
+
+  .nx-cons-actions {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .nx-cons-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .nx-cons-results-list {
@@ -3977,10 +4127,78 @@ html[data-brand="minisistema"] .nx-promo-card-visual strong {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid #e9e4d5;
-  border-radius: 12px;
-  background: #fafafa;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--surface-border, #e2e8f0);
+  border-radius: 14px;
+  background: var(--surface-card, #ffffff);
+}
+
+.nx-cons-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nx-cons-row-thumb {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.nx-cons-row-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.nx-cons-row-text {
+  min-width: 0;
+}
+
+.nx-cons-row-title {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text-primary, #18181b);
+  line-height: 1.25;
+}
+
+.nx-cons-row-brand {
+  color: var(--text-secondary, #71717a);
+  font-size: 0.76rem;
+}
+
+.nx-cons-row-side {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.nx-cons-row-price {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--text-primary, #18181b);
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-cons-row-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 /* Soy Cajero */
