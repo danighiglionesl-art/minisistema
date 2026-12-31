@@ -10485,17 +10485,6 @@
             </div>
             <h3>Mercado Libre</h3>
           </article>
-
-          <article class="module-card" role="button" tabindex="0" id="card-open-public-carrito">
-            <div class="module-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="9" cy="21" r="1"></circle>
-                <circle cx="20" cy="21" r="1"></circle>
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-              </svg>
-            </div>
-            <h3>Ir a www.cn.com.ar/carrito ↗</h3>
-          </article>
         </div>
       </section>
 
@@ -11745,13 +11734,6 @@
         </div>
 
         <div class="modules-grid" aria-label="Submódulos del Sector Fidelización de Clientes">
-          <article class="module-card" role="button" tabindex="0" data-open-section="sec-fid-operaciones">
-            <div class="module-icon" aria-hidden="true">
-              <svg class="cf-badge-svg" width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#092837" stroke="rgba(60,224,150,0.35)" stroke-width="1"/><path d="M7.5 22.2V13a5.5 5.5 0 0 1 5.5-5.5h6A5.5 5.5 0 0 1 24.5 13v6a5.5 5.5 0 0 1-5.5 5.5h-3.2" fill="none" stroke="#3ce096" stroke-width="2.8" stroke-linecap="round"/><path d="M11.8 23.5v-9.3a2.6 2.6 0 0 1 2.6-2.6h5.2M11.8 17.3h6.2" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round"/></svg>
-            </div>
-            <h3>Sumar Puntos y Canjear por DNI</h3>
-          </article>
-
           <article class="module-card" role="button" tabindex="0" data-open-section="sec-fid-catalogo">
             <div class="module-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -11824,315 +11806,17 @@
             </div>
             <h3>Cumpleaños</h3>
           </article>
+
+          <article class="module-card" id="fid-card-embajadores" role="button" tabindex="0" data-open-section="sec-fid-embajadores" hidden>
+            <div class="module-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+            </div>
+            <h3>Embajadores</h3>
+          </article>
         </div>
-      </section>
-
-      <!-- ================================================================
-           SUBMÓDULO FIDELIZACIÓN 1: SUMAR PUNTOS Y CANJEAR POR DNI
-           ================================================================ -->
-      <section id="sec-fid-operaciones" class="erp-section" hidden>
-        <div class="module-back-bar">
-          <button type="button" class="btn-back-home" data-open-section="sec-menu-fidelizacion">
-            ← Volver a Fidelización de Clientes
-          </button>
-          <span class="module-breadcrumb">
-            Fidelización de Clientes · <strong>Sumar Puntos y Canjear por DNI</strong>
-          </span>
-        </div>
-
-        <!-- PASO 1: BUSCADOR POR DNI Y CONFIGURACIÓN DE WHATSAPP / EMAIL DEL CLIENTE -->
-        <fieldset class="erp-fieldset" style="border-color:var(--gold-border);">
-          <legend class="erp-legend">1. Identificación del Cliente por DNI y Configuración de Envío (WhatsApp / Email)</legend>
-
-          <div class="form-row" style="grid-template-columns: 1.6fr auto auto; align-items:end;">
-            <div class="form-group" style="position:relative;">
-              <label for="fid-dni-search-input" class="form-label">
-                Ingresá el DNI del Cliente (o buscá por Apellido, Nombre o Código)
-              </label>
-              <div class="search-input-wrap">
-                <input
-                  type="search"
-                  id="fid-dni-search-input"
-                  name="dni_search"
-                  class="form-input code-mono-input uppercase-input"
-                  placeholder="EJ: 16955342, 20-16955342-4, GHIGLIONE..."
-                  autocomplete="off"
-                  autocorrect="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  enterkeyhint="search"
-                >
-              </div>
-              <div id="fid-dni-suggestions" class="fact-autocomplete-list" role="listbox" hidden></div>
-            </div>
-
-            <div class="form-group">
-              <button type="button" id="btn-fid-search-dni" class="btn-primary" style="width:auto;">
-                🔍 Buscar por DNI
-              </button>
-            </div>
-
-            <div class="form-group">
-              <button type="button" id="btn-fid-new-client-dni" class="btn-secondary" style="width:auto;" title="Dar de alta un nuevo cliente con este DNI">
-                + Nuevo Cliente con este DNI
-              </button>
-            </div>
-          </div>
-
-          <div id="fid-op-alert" class="form-alert" role="alert" aria-live="assertive" hidden style="margin-top:0.75rem;"></div>
-          <div id="fid-op-success" class="config-precios-bar" style="border-color:var(--success); background:rgba(49,196,141,0.14); margin-top:0.75rem; margin-bottom:0;" hidden></div>
-
-          <!-- Tarjeta del Cliente Identificado + Contacto Configurable -->
-          <div id="fid-selected-client-panel" class="fid-client-banner" hidden>
-            <div class="fid-client-summary-grid">
-              <div>
-                <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.3rem;">
-                  <span id="fid-cli-code-badge" class="art-code-pill">CÓD. -</span>
-                  <span id="fid-cli-dni-badge" class="badge badge--gold">DNI: -</span>
-                  <button type="button" id="btn-fid-edit-client-ficha" class="btn-secondary btn-sm" style="padding:0.2rem 0.55rem; font-size:0.74rem;" title="Ver y editar la ficha completa del cliente">
-                    ✏️ Ver / Editar Ficha
-                  </button>
-                </div>
-                <h3 id="fid-cli-name-heading" style="margin:0 0 0.25rem; font-size:1.15rem; color:var(--silver-bright);">-</h3>
-                <p id="fid-cli-sub-info" style="margin:0; font-size:0.8rem; color:var(--silver-muted);">-</p>
-              </div>
-
-              <div class="fid-points-pill-box">
-                <span class="kpi-label">Puntos Vigentes Disponibles</span>
-                <strong id="fid-cli-pts-vigentes" class="fid-big-points">0 pts</strong>
-                <span id="fid-cli-pts-venc-hint" class="kpi-sub">Vencimiento: 1 año desde fecha de emisión</span>
-              </div>
-            </div>
-
-            <!-- Configuración rápida de WhatsApp y Email de este cliente -->
-            <form id="fid-contact-form" action="api/clientes.php" method="POST" class="fid-contact-config-bar" novalidate>
-              <div class="form-group">
-                <label for="fid-cli-whatsapp" class="form-label">💬 WhatsApp a Enviar (Costo $0 en 1-Clic)</label>
-                <div class="phone-intl-group">
-                  <select
-                    id="fid-cli-whatsapp-cod-pais"
-                    class="form-select form-input--compact phone-country-select"
-                    aria-label="Código telefónico de país"
-                  ></select>
-                  <input
-                    type="tel"
-                    id="fid-cli-whatsapp"
-                    name="celular"
-                    class="form-input form-input--compact uppercase-input phone-local-input"
-                    inputmode="tel"
-                    autocomplete="tel-national"
-                    autocorrect="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="3585XXXXXX"
-                  >
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="fid-cli-email" class="form-label">📧 Email a Enviar (Costo $0)</label>
-                <input
-                  type="email"
-                  id="fid-cli-email"
-                  name="email"
-                  class="form-input form-input--compact lowercase-input"
-                  autocomplete="email"
-                  autocorrect="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  placeholder="cliente@correo.com"
-                >
-              </div>
-
-              <fieldset class="fid-channel-radios">
-                <legend class="form-label">Canal de Notificación Preferido</legend>
-                <div class="fid-radio-row">
-                  <label class="checkbox-pill">
-                    <input type="radio" name="fid_canal_pref" id="fid-canal-wa" value="WHATSAPP" checked>
-                    <span>💬 WhatsApp ($0)</span>
-                  </label>
-                  <label class="checkbox-pill">
-                    <input type="radio" name="fid_canal_pref" id="fid-canal-em" value="EMAIL">
-                    <span>📧 Email ($0)</span>
-                  </label>
-                  <label class="checkbox-pill">
-                    <input type="radio" name="fid_canal_pref" id="fid-canal-ambos" value="AMBOS">
-                    <span>💬+📧 Ambos</span>
-                  </label>
-                  <label class="checkbox-pill">
-                    <input type="radio" name="fid_canal_pref" id="fid-canal-none" value="NO_ENVIAR">
-                    <span>🔕 Sin envío</span>
-                  </label>
-                </div>
-              </fieldset>
-
-              <div style="display:flex; gap:0.5rem; align-items:end; flex-wrap:wrap;">
-                <button type="submit" id="btn-fid-save-contact" class="btn-secondary btn-sm">
-                  💾 Guardar Contacto
-                </button>
-                <button type="button" id="btn-fid-send-balance-wa" class="btn-secondary btn-sm" style="border-color:rgba(49,196,141,0.5); color:var(--success);">
-                  📲 Enviar Saldo por WhatsApp
-                </button>
-              </div>
-            </form>
-          </div>
-        </fieldset>
-
-        <!-- PASO 2: DOS COLUMNAS OPERATIVAS: SUMAR PUNTOS (0,80%) Y CANJEAR PRODUCTOS DEL CATÁLOGO (1,12x) -->
-        <div class="fid-ops-2col">
-          <!-- COLUMNA IZQUIERDA: SUMAR PUNTOS POR COMPRA -->
-          <fieldset class="erp-fieldset">
-            <legend class="erp-legend">➕ 2A. Sumar Puntos por Compra (<span id="fid-op-pct-legend">0,80%</span> s/decimales · Vence en 1 Año)</legend>
-
-            <form id="fid-sumar-form" action="api/clientes.php" method="POST" novalidate>
-              <div class="form-row form-row--2col" style="margin-block-end:0.85rem;">
-                <div class="form-group">
-                  <label for="fid-compra-monto" class="form-label">
-                    <span class="required-mark">*</span> Monto Total de la Compra ($)
-                  </label>
-                  <input
-                    type="number"
-                    id="fid-compra-monto"
-                    name="monto_compra"
-                    class="form-input price-input price-input--highlight"
-                    step="0.01"
-                    min="1"
-                    placeholder="Ej: 25000.00"
-                    required
-                  >
-                </div>
-
-                <div class="form-group">
-                  <label for="fid-compra-comp" class="form-label">N° Comprobante / Ticket</label>
-                  <input
-                    type="text"
-                    id="fid-compra-comp"
-                    name="comprobante"
-                    class="form-input code-mono-input uppercase-input"
-                    autocorrect="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    placeholder="EJ: FA B 0004-00000120"
-                  >
-                </div>
-              </div>
-
-              <!-- Resumen de conversión automática 0,80% a puntos sin decimales -->
-              <div class="fid-calc-preview-box">
-                <div class="fid-calc-row">
-                  <span>Fórmula aplicada (<strong id="fid-calc-pct-txt">0,80%</strong> con redondeo automático):</span>
-                  <strong id="fid-calc-formula-txt">$ 0,00 × 0,80% = 0 puntos</strong>
-                </div>
-                <div class="fid-calc-row">
-                  <label for="fid-compra-puntos-calc" style="font-weight:700; color:var(--gold-light);">Puntos Enteros a Acreditar (sin decimales):</label>
-                  <input
-                    type="number"
-                    id="fid-compra-puntos-calc"
-                    name="puntos_enteros"
-                    class="form-input code-mono-input"
-                    style="width:130px; min-height:38px; text-align:right; font-size:1.1rem;"
-                    step="1"
-                    min="1"
-                    value="0"
-                    required
-                  >
-                </div>
-                <div class="fid-calc-row" style="font-size:0.8rem; color:var(--silver-muted);">
-                  <span>Fecha de Emisión: <strong id="fid-calc-emision-txt">-</strong></span>
-                  <span>Vencimiento (1 año): <strong id="fid-calc-venc-txt" style="color:var(--gold-light);">-</strong></span>
-                </div>
-              </div>
-
-              <div class="form-group" style="margin-block:0.85rem;">
-                <label for="fid-compra-obs" class="form-label">Observación opcional</label>
-                <input
-                  type="text"
-                  id="fid-compra-obs"
-                  name="observacion"
-                  class="form-input uppercase-input"
-                  placeholder="EJ: COMPRA EN CAJA CENTRAL / PROMOCIÓN"
-                >
-              </div>
-
-              <button type="submit" id="btn-fid-submit-points" class="btn-primary" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:0.45rem;">
-                <svg class="cf-badge-svg" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#092837" stroke="rgba(60,224,150,0.35)" stroke-width="1"/><path d="M7.5 22.2V13a5.5 5.5 0 0 1 5.5-5.5h6A5.5 5.5 0 0 1 24.5 13v6a5.5 5.5 0 0 1-5.5 5.5h-3.2" fill="none" stroke="#3ce096" stroke-width="2.8" stroke-linecap="round"/><path d="M11.8 23.5v-9.3a2.6 2.6 0 0 1 2.6-2.6h5.2M11.8 17.3h6.2" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round"/></svg> Acreditar Puntos al DNI y Enviar Notificación
-              </button>
-            </form>
-          </fieldset>
-
-          <!-- COLUMNA DERECHA: CANJEAR PRODUCTOS DEL CATÁLOGO DE CANJE -->
-          <fieldset class="erp-fieldset">
-            <legend class="erp-legend">🎁 2B. Canjear Producto del Catálogo de Canje (Valor <span id="fid-op-factor-legend">1,12x</span> Minorista)</legend>
-
-            <div class="form-row" style="grid-template-columns: 1fr auto; align-items:end; margin-block-end:0.75rem;">
-              <div class="form-group">
-                <label for="fid-canje-quick-q" class="form-label">Buscar en el Catálogo de Canje (Nombre, Código o alcanzables hoy)</label>
-                <input
-                  type="search"
-                  id="fid-canje-quick-q"
-                  name="canje_q"
-                  class="form-input"
-                  placeholder="Buscar producto de canje..."
-                  autocomplete="off"
-                  autocorrect="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                >
-              </div>
-              <div class="form-group">
-                <label class="checkbox-pill" style="min-height:42px;">
-                  <input type="checkbox" id="fid-canje-only-affordable">
-                  <span>Solo los que alcanza con sus puntos</span>
-                </label>
-              </div>
-            </div>
-
-            <div id="fid-canje-products-list" class="fid-canje-cards-scroll"></div>
-          </fieldset>
-        </div>
-
-        <!-- PASO 3: HISTORIAL DE LOTES EMITIDOS (CON VENCIMIENTO A 1 AÑO) Y CANJES -->
-        <fieldset class="erp-fieldset">
-          <legend class="erp-legend">📒 3. Libro de Puntos Emitidos (Vigencia 1 Año desde Emisión) y Canjes Realizados</legend>
-
-          <div class="table-meta-bar">
-            <span id="fid-ledger-status-msg" class="catalog-status-msg">Mostrando movimientos de fidelización...</span>
-            <select id="fid-ledger-filter-tipo" class="form-select" style="width:auto; min-height:36px;">
-              <option value="todos">Todos los movimientos (Sumas y Canjes)</option>
-              <option value="vigentes">Solo lotes con Puntos Vigentes Disponibles</option>
-              <option value="suma">Solo Emisiones de Puntos (+)</option>
-              <option value="canje">Solo Canjes de Productos (-)</option>
-              <option value="vencidos">Solo Lotes Vencidos (&gt; 1 año)</option>
-            </select>
-          </div>
-
-          <div tabindex="0" role="region" aria-labelledby="fid-ledger-caption" class="table-wrapper">
-            <table class="catalog-table">
-              <caption id="fid-ledger-caption" class="visually-hidden">
-                Historial de puntos emitidos con fecha de emisión, fecha de vencimiento a un año, monto de compra, puntos restantes y canjes realizados
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Emisión / Op.</th>
-                  <th scope="col">Vencimiento (1 Año)</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Comprobante / Detalle</th>
-                  <th scope="col" class="num-col">Monto Compra</th>
-                  <th scope="col" class="num-col">Puntos Mov.</th>
-                  <th scope="col" class="num-col">Saldo Lote</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Notificación</th>
-                </tr>
-              </thead>
-              <tbody id="fid-ledger-tbody">
-                <tr>
-                  <td colspan="9" class="table-loading-cell">Aún no se registraron movimientos de puntos.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div id="fid-ledger-pagination-bar"></div>
-        </fieldset>
       </section>
 
       <!-- ================================================================
@@ -12325,12 +12009,8 @@
 
         <div class="section-header-card">
           <div>
-            <h2>Padrón de Clientes Fidelizados por DNI · Vencimiento Anual</h2>
-            <p>Consultá el saldo de puntos vigentes de cada cliente, la fecha de su próximo vencimiento (al año de emisión) y enviales un aviso gratuito en 1 clic por <strong>WhatsApp</strong> o por <strong>Email</strong>.</p>
+            <h2 style="margin:0;">Padrón de Clientes Fidelizados por DNI · Vencimiento Anual</h2>
           </div>
-          <button type="button" class="btn-primary" data-open-section="sec-fid-operaciones" style="width:auto; display:inline-flex; align-items:center; gap:0.42rem;">
-            <svg class="cf-badge-svg" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#092837" stroke="rgba(60,224,150,0.35)" stroke-width="1"/><path d="M7.5 22.2V13a5.5 5.5 0 0 1 5.5-5.5h6A5.5 5.5 0 0 1 24.5 13v6a5.5 5.5 0 0 1-5.5 5.5h-3.2" fill="none" stroke="#3ce096" stroke-width="2.8" stroke-linecap="round"/><path d="M11.8 23.5v-9.3a2.6 2.6 0 0 1 2.6-2.6h5.2M11.8 17.3h6.2" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round"/></svg> Sumar Puntos / Canjear por DNI
-          </button>
         </div>
 
         <div class="catalog-toolbar" style="grid-template-columns: 2fr 1.2fr 1.2fr auto;">
@@ -13211,6 +12891,125 @@
       </section>
 
       <!-- ================================================================
+           SUBMÓDULO FIDELIZACIÓN 8: EMBAJADORES CASA NUEVA (HASTA 31/01/2027)
+           ================================================================ -->
+      <section id="sec-fid-embajadores" class="erp-section" hidden>
+        <div class="module-back-bar">
+          <button type="button" class="btn-back-home" data-open-section="sec-menu-fidelizacion">
+            ← Volver a Fidelización de Clientes
+          </button>
+          <span class="module-breadcrumb">
+            Fidelización de Clientes · <strong>Embajadores</strong>
+          </span>
+        </div>
+
+        <div class="ms-bday-section-head">
+          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <h2 style="margin:0;">Embajadores Casa Nueva</h2>
+            <span id="fid-emb-vigencia-badge" class="badge badge--gold">Vigente hasta 31/01/2027 · +2.000 / +1.500 pts · 1 por año</span>
+          </div>
+          <div class="ms-bday-section-actions">
+            <button type="button" id="btn-fid-emb-refresh" class="btn-secondary" style="width:auto; height:38px; border-radius:10px;">
+              Actualizar
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-strip" style="margin-block-end:1.1rem;">
+          <div class="kpi-box kpi-box--gold">
+            <span class="kpi-label">Embajadores Activos</span>
+            <strong id="fid-emb-kpi-activos" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Registros Logrados</span>
+            <strong id="fid-emb-kpi-referidos" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Puntos Embajadores</span>
+            <strong id="fid-emb-kpi-pts-emb" class="kpi-value">0 pts</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Puntos Invitados</span>
+            <strong id="fid-emb-kpi-pts-inv" class="kpi-value">0 pts</strong>
+          </div>
+        </div>
+
+        <div class="filters-card" style="margin-block-end:1.1rem; border-radius:14px;">
+          <div style="display:grid; grid-template-columns:minmax(260px, 1.8fr) auto auto; gap:0.75rem; align-items:end;">
+            <div class="form-group" style="position:relative; margin:0;">
+              <label for="fid-emb-search-input" class="form-label">Designar Embajador (1 por año de nacimiento · buscar por nombre, DNI o código)</label>
+              <input
+                type="search"
+                id="fid-emb-search-input"
+                class="form-input uppercase-input"
+                placeholder="EJ: 2000, DNI O APELLIDO DEL CLIENTE..."
+                autocomplete="off"
+                style="height:40px; border-radius:10px;"
+              >
+              <div id="fid-emb-suggestions" class="fact-autocomplete-list" role="listbox" hidden></div>
+            </div>
+            <button type="button" id="btn-fid-emb-assign" class="btn-primary" style="width:auto; min-width:175px; height:40px; border-radius:10px;" disabled>
+              Designar Embajador
+            </button>
+            <button type="button" id="btn-fid-emb-clear" class="btn-secondary" style="width:auto; min-width:105px; height:40px; border-radius:10px;">
+              Limpiar
+            </button>
+          </div>
+
+          <div id="fid-emb-selected-box" hidden style="margin-top:0.75rem; padding:0.7rem 0.9rem; border-radius:10px; border:1px solid rgba(212,164,30,0.45); background:rgba(212,164,30,0.08); display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; font-size:0.86rem;"></div>
+          <div id="fid-emb-feedback" class="alert alert--success" role="status" hidden style="margin-top:0.75rem; border-radius:10px;"></div>
+        </div>
+
+        <div class="table-meta-bar">
+          <div id="fid-emb-status-msg" class="catalog-status-msg">Embajadores designados por año de nacimiento</div>
+        </div>
+        <div tabindex="0" role="region" aria-label="Listado de Embajadores Casa Nueva por año de nacimiento" class="table-wrapper">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th scope="col" style="width:95px;">Año Nac.</th>
+                <th scope="col">Embajador</th>
+                <th scope="col" style="width:120px;">Código</th>
+                <th scope="col" class="num-col" style="width:110px;">Registros</th>
+                <th scope="col" class="num-col" style="width:140px;">Puntos Ganados</th>
+                <th scope="col" style="text-align:center; width:275px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="fid-emb-tbody">
+              <tr>
+                <td colspan="6" class="table-loading-cell">Aún no hay Embajadores designados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- MODAL FLYER DEL EMBAJADOR (9:16 HISTORIA / 1:1 FEED) -->
+        <dialog id="erp-embajador-flyer-dialog" class="erp-dialog" aria-labelledby="erp-emb-flyer-title" style="max-width:520px; width:calc(100% - 1.5rem); border-radius:18px; padding:0; overflow:hidden;">
+          <div class="dialog-header" style="padding:0.9rem 1.15rem;">
+            <div>
+              <span class="dialog-kicker">EMBAJADOR CASA NUEVA · HASTA 31/01/2027</span>
+              <h3 id="erp-emb-flyer-title" style="margin:0.15rem 0 0;">Flyer para Redes Sociales</h3>
+            </div>
+            <button type="button" id="btn-erp-emb-flyer-close" class="btn-close-dialog" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="dialog-body" style="padding:1rem 1.15rem; display:flex; flex-direction:column; gap:0.85rem; align-items:center;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55rem; width:100%;">
+              <button type="button" id="btn-erp-emb-fmt-story" class="btn-primary" style="height:38px; border-radius:10px; width:100%; justify-content:center;">Historia 9:16</button>
+              <button type="button" id="btn-erp-emb-fmt-feed" class="btn-secondary" style="height:38px; border-radius:10px; width:100%; justify-content:center;">Posteo 1:1</button>
+            </div>
+            <div style="width:100%; display:flex; justify-content:center; background:#09090d; border-radius:14px; padding:0.75rem; border:1px solid rgba(212,164,30,0.35);">
+              <canvas id="erp-embajador-flyer-canvas" style="max-width:100%; max-height:56vh; width:auto; height:auto; border-radius:12px; display:block;"></canvas>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.55rem; width:100%;">
+              <button type="button" id="btn-erp-emb-download" class="btn-primary" style="height:40px; border-radius:10px; width:100%; justify-content:center;">Descargar PNG</button>
+              <button type="button" id="btn-erp-emb-wa" class="btn-secondary" style="height:40px; border-radius:10px; width:100%; justify-content:center;">WhatsApp</button>
+              <button type="button" id="btn-erp-emb-copy" class="btn-secondary" style="height:40px; border-radius:10px; width:100%; justify-content:center;">Copiar Link</button>
+            </div>
+          </div>
+        </dialog>
+      </section>
+
+      <!-- ================================================================
            SECCIÓN: VERIFICADOR DE PRECIOS (MODO SALÓN PARA CLIENTES)
            ================================================================ -->
       <section id="sec-verificador-precios" class="erp-section" hidden>
@@ -13948,7 +13747,6 @@
                   </optgroup>
                   <optgroup label="Fidelización (Club Fidel) y Carrito Web">
                     <option value="nav:sec-menu-fidelizacion">Menú Fidelización de Clientes (Club Fidel)</option>
-                    <option value="nav:sec-fid-operaciones">Sumar Puntos y Canjear por DNI (Club Fidel)</option>
                     <option value="nav:sec-fid-catalogo">Catálogo de Productos para Canje</option>
                     <option value="nav:sec-fid-clientes">Clientes Fidelizados y Vencimientos</option>
                     <option value="nav:sec-fid-config">Configuración de Fidelización</option>

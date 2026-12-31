@@ -1013,10 +1013,115 @@ function resolveReferrerClientIndex(
   return -1;
 }
 
+const EMBAJADOR_CN_DEADLINE_ISO = "2027-01-31"; // Vigente hasta el 31/01/2027 inclusive (hora Argentina)
+const EMBAJADOR_CN_DEADLINE_FMT = "31/01/2027";
+const EMBAJADOR_CN_PTS_EMBAJADOR = 2000;
+const EMBAJADOR_CN_PTS_INVITADO = 1500;
+
+function extractClientBirthYear(cli: AnyObj): number | null {
+  if (!cli || typeof cli !== "object") return null;
+  const raw = extractClientBirthDateRaw(cli);
+  if (!raw) return null;
+  const parsed = parseBirthDateYmd(raw);
+  if (!parsed || parsed.y < 1900 || parsed.y > 2026) return null;
+  return parsed.y;
+}
+
+function isCasaNuevaEmbajadorProgramActive(todayIsoOverride?: string): boolean {
+  const iso = todayIsoOverride || getArDateParts().iso;
+  return iso <= EMBAJADOR_CN_DEADLINE_ISO;
+}
+
+function isClientActiveCasaNuevaEmbajador(
+  tenant: ErpTenantRecord | null | undefined,
+  cli: AnyObj | null | undefined,
+  todayIsoOverride?: string
+): boolean {
+  if (!tenant || !isCasaNuevaOnlyTenant(tenant)) return false;
+  if (!cli || typeof cli !== "object") return false;
+  if (Number(cli.bajaLogica || 0) === 1 || cli.bajaLogica === true) return false;
+  if (Number(cli.codigo || 0) > 0 && Number(cli.codigo || 0) <= 3) return false;
+  if (!cli.esEmbajador) return false;
+  return isCasaNuevaEmbajadorProgramActive(todayIsoOverride);
+}
+
+function findActiveEmbajadorForBirthYear(
+  db: AnyObj,
+  birthYear: number,
+  excludeClientId = 0
+): AnyObj | null {
+  if (!Number.isFinite(birthYear) || birthYear < 1900 || birthYear > 2026) return null;
+  const list = Array.isArray(db?.clientes) ? db.clientes : [];
+  for (const c of list) {
+    if (!c || !c.esEmbajador) continue;
+    if (Number(c.bajaLogica || 0) === 1 || c.bajaLogica === true) continue;
+    if (excludeClientId > 0 && Number(c.id || 0) === excludeClientId) continue;
+    const cYear = Number(c.embajadorAnioNacimiento || 0) || extractClientBirthYear(c) || 0;
+    if (cYear === birthYear) return c;
+  }
+  return null;
+}
+
+function buildClientEmbajadorPortalInfo(
+  tenant: ErpTenantRecord,
+  db: AnyObj,
+  clientObj: AnyObj
+): AnyObj | null {
+  if (!isCasaNuevaOnlyTenant(tenant) || !clientObj || !clientObj.esEmbajador) {
+    return null;
+  }
+  const { iso: todayIso } = getArDateParts();
+  const vigente = isCasaNuevaEmbajadorProgramActive(todayIso);
+  const targetId = Number(clientObj.id || 0);
+  const refCod = Number(clientObj.codigo || targetId || 0);
+  const refCode = `CF-${refCod}`;
+  const anioNacimiento =
+    Number(clientObj.embajadorAnioNacimiento || 0) || extractClientBirthYear(clientObj) || 0;
+
+  const referidosList = (Array.isArray(db?.clientes) ? db.clientes : [])
+    .filter(
+      (c: AnyObj) =>
+        c &&
+        Number(c.referidoPorId || 0) === targetId &&
+        Boolean(c.referidoPorEsEmbajador)
+    )
+    .map((c: AnyObj) => ({
+      id: Number(c.id || 0),
+      codigo: Number(c.codigo || 0),
+      nombre: String(c.nombre || ""),
+      fecha: String(c.bonoReferidoFecha || c.fechaAlta || ""),
+    }));
+
+  const referidosEmbajadorCount = Math.max(
+    referidosList.length,
+    Number(clientObj.embajadorReferidosCount || 0)
+  );
+  const puntosGanadosEmbajador = Math.max(
+    referidosList.length * EMBAJADOR_CN_PTS_EMBAJADOR,
+    Number(clientObj.embajadorPuntosGanados || 0)
+  );
+
+  return {
+    esEmbajador: true,
+    vigente,
+    anioNacimiento,
+    vigenciaHastaIso: EMBAJADOR_CN_DEADLINE_ISO,
+    vigenciaHastaFmt: EMBAJADOR_CN_DEADLINE_FMT,
+    puntosEmbajador: EMBAJADOR_CN_PTS_EMBAJADOR,
+    puntosInvitado: EMBAJADOR_CN_PTS_INVITADO,
+    refCode,
+    shareUrl: `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(refCode)}`,
+    referidosEmbajadorCount,
+    puntosGanadosEmbajador,
+    referidosRecientes: referidosList.slice(-15).reverse(),
+  };
+}
+
 function processReferralDualBonus(
   db: AnyObj,
   newClientIdx: number,
-  rawRefCode: string
+  rawRefCode: string,
+  tenant?: ErpTenantRecord | null
 ): AnyObj {
   if (newClientIdx < 0 || !db.clientes[newClientIdx]) return { granted: false };
   const cleanRef = String(rawRefCode || "").trim();
@@ -1063,27 +1168,38 @@ function processReferralDualBonus(
     }
   }
 
-  const bonoRefPts = Math.max(1, Math.round(Number(db.fidelizacionConfig?.bonoReferido ?? 1000)));
+  const baseBonoPts = Math.max(1, Math.round(Number(db.fidelizacionConfig?.bonoReferido ?? 1000)));
+  const { iso: todayIso, fmt, hora } = getArDateParts();
+  const isEmbajadorRef = isClientActiveCasaNuevaEmbajador(tenant, refCli, todayIso);
+  const ptsInvitado = isEmbajadorRef ? EMBAJADOR_CN_PTS_INVITADO : baseBonoPts;
+  const ptsReferente = isEmbajadorRef ? EMBAJADOR_CN_PTS_EMBAJADOR : baseBonoPts;
+  const embAnio = isEmbajadorRef
+    ? Number(refCli.embajadorAnioNacimiento || 0) || extractClientBirthYear(refCli) || 0
+    : 0;
+
   const refCodigo = Number(refCli.codigo || refId);
   const refNombre = String(refCli.nombre || "SOCIO CLUB FIDEL");
   const newNombre = String(newCli.nombre || "NUEVO SOCIO");
-  const { fmt, hora } = getArDateParts();
 
   const movAmigo = grantClubFidelBonusPoints(
     db,
     newClientIdx,
-    bonoRefPts,
-    `BONO-BIENV-REF-${newId}`,
-    `BONO BIENVENIDA (+${bonoRefPts} PTS) · INVITADO POR ${refNombre} (CF-${refCodigo})`,
-    "REFERIDO_WHATSAPP"
+    ptsInvitado,
+    isEmbajadorRef ? `BONO-BIENV-EMB-${newId}` : `BONO-BIENV-REF-${newId}`,
+    isEmbajadorRef
+      ? `BONO BIENVENIDA EMBAJADOR (+${ptsInvitado} PTS) · RECOMENDADO POR ${refNombre} (CF-${refCodigo}${embAnio ? ` · CLASE ${embAnio}` : ""})`
+      : `BONO BIENVENIDA (+${ptsInvitado} PTS) · INVITADO POR ${refNombre} (CF-${refCodigo})`,
+    isEmbajadorRef ? "EMBAJADOR_CN" : "REFERIDO_WHATSAPP"
   );
   const movRef = grantClubFidelBonusPoints(
     db,
     refIdx,
-    bonoRefPts,
-    `BONO-AMIGO-REF-${newId}`,
-    `BONO POR RECOMENDAR AMIGO (+${bonoRefPts} PTS): ${newNombre} (#${newCod})`,
-    "REFERIDO_WHATSAPP"
+    ptsReferente,
+    isEmbajadorRef ? `BONO-EMBAJADOR-${newId}` : `BONO-AMIGO-REF-${newId}`,
+    isEmbajadorRef
+      ? `BONO EMBAJADOR (+${ptsReferente} PTS) POR REGISTRAR A ${newNombre} (#${newCod})`
+      : `BONO POR RECOMENDAR AMIGO (+${ptsReferente} PTS): ${newNombre} (#${newCod})`,
+    isEmbajadorRef ? "EMBAJADOR_CN" : "REFERIDO_WHATSAPP"
   );
 
   db.clientes[newClientIdx].bonoReferidoBienvenidaOtorgado = true;
@@ -1091,15 +1207,30 @@ function processReferralDualBonus(
   db.clientes[newClientIdx].referidoPorId = refId;
   db.clientes[newClientIdx].referidoPorCodigo = `CF-${refCodigo}`;
   db.clientes[newClientIdx].referidoPorNombre = refNombre;
+  if (isEmbajadorRef) {
+    db.clientes[newClientIdx].referidoPorEsEmbajador = true;
+    if (embAnio > 0) db.clientes[newClientIdx].referidoPorEmbajadorAnio = embAnio;
+  }
 
   db.clientes[refIdx].amigosReferidosCount =
     Number(db.clientes[refIdx].amigosReferidosCount || 0) + 1;
   db.clientes[refIdx].puntosPorReferidosHist =
-    Number(db.clientes[refIdx].puntosPorReferidosHist || 0) + bonoRefPts;
+    Number(db.clientes[refIdx].puntosPorReferidosHist || 0) + ptsReferente;
+  if (isEmbajadorRef) {
+    db.clientes[refIdx].embajadorReferidosCount =
+      Number(db.clientes[refIdx].embajadorReferidosCount || 0) + 1;
+    db.clientes[refIdx].embajadorPuntosGanados =
+      Number(db.clientes[refIdx].embajadorPuntosGanados || 0) + ptsReferente;
+  }
 
   return {
     granted: true,
-    puntosOtorgados: bonoRefPts,
+    isEmbajador: isEmbajadorRef,
+    embajadorAnio: embAnio || undefined,
+    vigenciaHastaFmt: isEmbajadorRef ? EMBAJADOR_CN_DEADLINE_FMT : undefined,
+    puntosOtorgados: ptsInvitado,
+    puntosInvitado: ptsInvitado,
+    puntosEmbajador: ptsReferente,
     referrerId: refId,
     referrerCodigo: `CF-${refCodigo}`,
     referrerNombre: refNombre,
@@ -2178,7 +2309,8 @@ export async function handleErpClientes(
       } else if (
         tag === "save_client" ||
         tag === "save_proveedor" ||
-        tag === "register_budget_client"
+        tag === "register_budget_client" ||
+        tag === "set_client_embajador"
       ) {
         partialPatch = {
           ...metaPatch,
@@ -2629,7 +2761,7 @@ export async function handleErpClientes(
               origen: merged.googleSub ? "GOOGLE_OAUTH" : "REGISTRO_APP",
             });
           } else {
-            referralBonus = processReferralDualBonus(db, targetIdx, rawRef);
+            referralBonus = processReferralDualBonus(db, targetIdx, rawRef, tenant);
           }
         }
       }
@@ -3004,7 +3136,7 @@ export async function handleErpClientes(
             { isNewAppRegistration: true, origen: "GOOGLE_OAUTH" }
           );
         } else {
-          referralBonusGoogle = processReferralDualBonus(db, newCliIdx, rawRefGoogle);
+          referralBonusGoogle = processReferralDualBonus(db, newCliIdx, rawRefGoogle, tenant);
         }
       }
 
@@ -5865,17 +5997,33 @@ export async function handleErpClientes(
       const refCli = db.clientes[refIdx];
       const refCod = Number(refCli.codigo || refCli.id || 0);
       const refNombre = String(refCli.nombre || "SOCIO CLUB FIDEL");
+      const { iso: todayIsoRef } = getArDateParts();
+      const refIsEmbajador = isClientActiveCasaNuevaEmbajador(tenant, refCli, todayIsoRef);
+      const refEmbAnio = refIsEmbajador
+        ? Number(refCli.embajadorAnioNacimiento || 0) || extractClientBirthYear(refCli) || 0
+        : 0;
+      const finalBonoInvitado = refIsEmbajador ? EMBAJADOR_CN_PTS_INVITADO : bonoPts;
       return NextResponse.json({
         ok: true,
         found: true,
+        isEmbajador: refIsEmbajador,
+        embajadorAnio: refEmbAnio || undefined,
+        embajadorVigente: refIsEmbajador,
+        vigenciaHastaIso: refIsEmbajador ? EMBAJADOR_CN_DEADLINE_ISO : undefined,
+        vigenciaHastaFmt: refIsEmbajador ? EMBAJADOR_CN_DEADLINE_FMT : undefined,
         codigoReferido: `CF-${refCod}`,
         referrerCodigo: refCod,
         referrerNombre: refNombre,
-        bonoPuntos: bonoPts,
+        bonoPuntos: finalBonoInvitado,
+        puntosInvitado: finalBonoInvitado,
+        puntosEmbajador: refIsEmbajador ? EMBAJADOR_CN_PTS_EMBAJADOR : bonoPts,
         referrer: {
           nombre: refNombre,
           refCode: `CF-${refCod}`,
           codigo: refCod,
+          isEmbajador: refIsEmbajador,
+          embajadorAnio: refEmbAnio || undefined,
+          fotoUrl: String(refCli.fotoUrl || "").trim(),
         },
       });
     }
@@ -6041,7 +6189,7 @@ export async function handleErpClientes(
         });
       }
 
-      const resBonus = processReferralDualBonus(db, clientIdx, rawRef);
+      const resBonus = processReferralDualBonus(db, clientIdx, rawRef, tenant);
       if (!resBonus.granted) {
         const msg = resBonus.alreadyGranted
           ? "Ya utilizaste un código de invitación de bienvenida anteriormente."
@@ -6054,8 +6202,13 @@ export async function handleErpClientes(
         );
       }
 
+      const okMsg = resBonus.isEmbajador
+        ? `🎉 ¡Código de Embajador aplicado! Sumaste +${Number(resBonus.puntosInvitado || 1500).toLocaleString("es-AR")} puntos y ${resBonus.referrerNombre} sumó +${Number(resBonus.puntosEmbajador || 2000).toLocaleString("es-AR")} puntos.`
+        : `🎉 ¡Sumaste +${Number(resBonus.puntosOtorgados || 1000).toLocaleString("es-AR")} puntos y tu amigo también sumó +${Number(resBonus.puntosOtorgados || 1000).toLocaleString("es-AR")} puntos!`;
+
       return commit(`apply_referral_code:${cId}`, {
         granted: true,
+        message: okMsg,
         referralBonus: resBonus,
         client: db.clientes[clientIdx],
       });
@@ -6680,12 +6833,18 @@ export async function handleErpClientes(
         db,
         clientObj
       );
+      const embajadorInfo = buildClientEmbajadorPortalInfo(
+        tenant,
+        db,
+        clientObj
+      );
 
       return NextResponse.json({
         ok: true,
         client: clientObj,
         cumpleanosEstado,
         convenioNegro11,
+        embajadorInfo,
         fidelizacionConfig: db.fidelizacionConfig || {
           pesosPorPunto: 1000,
           diasVencimiento: 365,
@@ -6704,6 +6863,188 @@ export async function handleErpClientes(
         ticketsSoyCajero: misSoyCajero.slice(0, 30),
         nextSoyCajeroCode,
         nextSoyCajeroFormatted: `FM-${nextSoyCajeroCode}`,
+      });
+    }
+
+    if (
+      postAction === "get_embajadores_admin" ||
+      postAction === "set_client_embajador"
+    ) {
+      if (!isCasaNuevaOnlyTenant(tenant)) {
+        return NextResponse.json(
+          { ok: false, message: "El programa de Embajadores es exclusivo de Casa Nueva Supermercado." },
+          { status: 403 }
+        );
+      }
+
+      const erpSession = extractErpSessionFromRequest(req, tenant.slug);
+      if (!erpSession) {
+        return NextResponse.json(
+          { ok: false, message: "Sesión ERP requerida." },
+          { status: 401 }
+        );
+      }
+      const canAdminEmb = await canSessionAccessTenantModuleAsync(
+        erpSession,
+        tenant,
+        ["fidelizacion", "clientes"]
+      );
+      if (!canAdminEmb) {
+        return NextResponse.json(
+          { ok: false, message: "Sin permiso para administrar Embajadores." },
+          { status: 403 }
+        );
+      }
+
+      const { iso: todayIso, fmt: todayFmt, hora } = getArDateParts();
+      const vigente = isCasaNuevaEmbajadorProgramActive(todayIso);
+
+      const buildEmbajadoresSnapshot = () => {
+        const list = (Array.isArray(db.clientes) ? db.clientes : [])
+          .filter((c: AnyObj) => c && c.esEmbajador && Number(c.bajaLogica || 0) !== 1 && c.bajaLogica !== true)
+          .map((c: AnyObj) => {
+            const cid = Number(c.id || 0);
+            const cod = Number(c.codigo || cid || 0);
+            const anio = Number(c.embajadorAnioNacimiento || 0) || extractClientBirthYear(c) || 0;
+            const refCode = `CF-${cod}`;
+            const referidos = (Array.isArray(db.clientes) ? db.clientes : []).filter(
+              (x: AnyObj) => x && Number(x.referidoPorId || 0) === cid && Boolean(x.referidoPorEsEmbajador)
+            );
+            const referidosCount = Math.max(referidos.length, Number(c.embajadorReferidosCount || 0));
+            const ptsGanados = Math.max(
+              referidos.length * EMBAJADOR_CN_PTS_EMBAJADOR,
+              Number(c.embajadorPuntosGanados || 0)
+            );
+            return {
+              id: cid,
+              codigo: cod,
+              nombre: String(c.nombre || ""),
+              nroDoc: String(c.nroDoc || ""),
+              celular: String(c.celular || c.telefono || ""),
+              email: String(c.email || "").trim().toLowerCase(),
+              fotoUrl: String(c.fotoUrl || "").trim(),
+              fechaNacimiento: String(c.fechaNacimiento || c.fn || ""),
+              anioNacimiento: anio,
+              refCode,
+              shareUrl: `https://www.cn.com.ar/carrito/?ref=${encodeURIComponent(refCode)}`,
+              desdeIso: String(c.embajadorDesdeIso || ""),
+              hastaIso: EMBAJADOR_CN_DEADLINE_ISO,
+              asignadoPor: String(c.embajadorAsignadoPor || ""),
+              referidosCount,
+              puntosGanados: ptsGanados,
+              puntosInvitadosTotal: referidosCount * EMBAJADOR_CN_PTS_INVITADO,
+            };
+          })
+          .sort((a: AnyObj, b: AnyObj) => (a.anioNacimiento || 9999) - (b.anioNacimiento || 9999));
+
+        const totalReferidos = list.reduce((acc: number, e: AnyObj) => acc + Number(e.referidosCount || 0), 0);
+        const totalPuntosEmbajadores = list.reduce((acc: number, e: AnyObj) => acc + Number(e.puntosGanados || 0), 0);
+        const totalPuntosInvitados = list.reduce((acc: number, e: AnyObj) => acc + Number(e.puntosInvitadosTotal || 0), 0);
+
+        return {
+          programa: {
+            vigente,
+            vigenciaHastaIso: EMBAJADOR_CN_DEADLINE_ISO,
+            vigenciaHastaFmt: EMBAJADOR_CN_DEADLINE_FMT,
+            puntosEmbajador: EMBAJADOR_CN_PTS_EMBAJADOR,
+            puntosInvitado: EMBAJADOR_CN_PTS_INVITADO,
+            maxPorAnioNacimiento: 1,
+            serverIso: todayIso,
+            serverFechaHora: `${todayFmt} ${hora}`,
+          },
+          embajadores: list,
+          totalEmbajadores: list.length,
+          totalReferidos,
+          totalPuntosEmbajadores,
+          totalPuntosInvitados,
+        };
+      };
+
+      if (postAction === "get_embajadores_admin") {
+        return NextResponse.json({ ok: true, ...buildEmbajadoresSnapshot() });
+      }
+
+      const cId = Number(payload.cId ?? payload.id ?? 0);
+      const enable = Boolean(payload.esEmbajador);
+      const cliIdx = db.clientes.findIndex((c: AnyObj) => cId > 0 && Number(c.id || 0) === cId);
+      if (cliIdx < 0 || !db.clientes[cliIdx]) {
+        return NextResponse.json(
+          { ok: false, message: "Cliente no encontrado en el padrón." },
+          { status: 404 }
+        );
+      }
+
+      const cliRef = db.clientes[cliIdx];
+      const adminActor = String(erpSession.username || actor || "admin");
+
+      if (enable) {
+        if (!vigente) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: `La figura transitoria de Embajador estuvo vigente hasta el ${EMBAJADOR_CN_DEADLINE_FMT}.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (Number(cliRef.bajaLogica || 0) === 1 || cliRef.bajaLogica === true) {
+          return NextResponse.json(
+            { ok: false, message: "No se puede designar Embajador a un cliente dado de baja." },
+            { status: 400 }
+          );
+        }
+        if (Number(cliRef.codigo || 0) > 0 && Number(cliRef.codigo || 0) <= 3) {
+          return NextResponse.json(
+            { ok: false, message: "Los clientes genéricos de mostrador no pueden ser Embajadores." },
+            { status: 400 }
+          );
+        }
+
+        const birthYear = extractClientBirthYear(cliRef);
+        if (!birthYear) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "Este cliente no tiene Fecha de Nacimiento cargada. Cargá primero su Fecha de Nacimiento para validar la regla de 1 Embajador por año de nacimiento.",
+            },
+            { status: 400 }
+          );
+        }
+
+        const existingYearHolder = findActiveEmbajadorForBirthYear(db, birthYear, cId);
+        if (existingYearHolder) {
+          return NextResponse.json(
+            {
+              ok: false,
+              code: "BIRTH_YEAR_OCCUPIED",
+              birthYear,
+              holder: {
+                id: Number(existingYearHolder.id || 0),
+                codigo: Number(existingYearHolder.codigo || 0),
+                nombre: String(existingYearHolder.nombre || ""),
+              },
+              message: `Ya existe un Embajador designado nacido en ${birthYear}: ${String(existingYearHolder.nombre || "")} (#${existingYearHolder.codigo}). Solo puede haber 1 Embajador por año de nacimiento.`,
+            },
+            { status: 409 }
+          );
+        }
+
+        cliRef.esEmbajador = true;
+        cliRef.embajadorAnioNacimiento = birthYear;
+        cliRef.embajadorDesdeIso = cliRef.embajadorDesdeIso || todayIso;
+        cliRef.embajadorHastaIso = EMBAJADOR_CN_DEADLINE_ISO;
+        cliRef.embajadorAsignadoPor = adminActor;
+        cliRef.embajadorRevocadoIso = "";
+      } else {
+        cliRef.esEmbajador = false;
+        cliRef.embajadorRevocadoIso = todayIso;
+        cliRef.embajadorRevocadoPor = adminActor;
+      }
+
+      return commit("set_client_embajador", {
+        client: cliRef,
+        ...buildEmbajadoresSnapshot(),
       });
     }
 

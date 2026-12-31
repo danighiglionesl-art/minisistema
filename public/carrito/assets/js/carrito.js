@@ -2821,16 +2821,44 @@
     return `${baseUrl}?ref=${encodeURIComponent(code)}`;
   };
 
+  const isActiveClientCasaNuevaEmbajador = (cli = state.client) => {
+    if (!isCasaNuevaOnlyBrand()) return false;
+    if (!cli || typeof cli !== 'object') return false;
+    const embPortal = state.portalData?.embajadorInfo;
+    const flagged = Boolean(cli.esEmbajador || embPortal?.esEmbajador);
+    if (!flagged) return false;
+    const deadlineIso = String(embPortal?.vigenciaHastaIso || cli.embajadorHastaIso || '2027-01-31');
+    return getTodayArgentinaIsoLocal() <= deadlineIso;
+  };
+
+  const getActiveEmbajadorBirthYear = (cli = state.client) => {
+    const embPortal = state.portalData?.embajadorInfo;
+    const rawY = Number(embPortal?.anioNacimiento || cli?.embajadorAnioNacimiento || 0);
+    if (rawY >= 1900 && rawY <= 2026) return rawY;
+    const dob = normalizeClientBirthDateIso(cli?.fechaNacimiento || cli?.fn || '');
+    return dob ? Number(dob.slice(0, 4)) || 0 : 0;
+  };
+
   const shareClientReferralWhatsApp = (cli = state.client) => {
     if (!cli) return;
     const code = getClientReferralCode(cli);
     const url = getClientReferralUrl(cli);
-    const msg = [
-      `🎁 ¡Hola! Te invito a registrarte en el *${STORE_BRAND.clubName}* de *${STORE_BRAND.name}*.`,
-      `Registrate gratis desde mi enlace y nos regalan *+1.000 puntos a cada uno* para canjear por premios en el catálogo:`,
-      `👉 ${url}`,
-      `(Código de amigo: *${code}*)`
-    ].join('\n');
+    const isEmb = isActiveClientCasaNuevaEmbajador(cli);
+    const embAnio = isEmb ? getActiveEmbajadorBirthYear(cli) : 0;
+    const msg = isEmb
+      ? [
+          `★ *EMBAJADOR OFICIAL CASA NUEVA${embAnio ? ` · CLASE ${embAnio}` : ''}* ★`,
+          `¡Hola! Te invito a registrarte gratis en la App de *${STORE_BRAND.name}*.`,
+          `Usando mi enlace te regalan *+1.500 puntos* para canjear por premios reales en el *${STORE_BRAND.clubName}* (vigente hasta el 31/01/2027):`,
+          `👉 ${url}`,
+          `(Código de Embajador: *${code}*)`
+        ].join('\n')
+      : [
+          `🎁 ¡Hola! Te invito a registrarte en el *${STORE_BRAND.clubName}* de *${STORE_BRAND.name}*.`,
+          `Registrate gratis desde mi enlace y nos regalan *+1.000 puntos a cada uno* para canjear por premios en el catálogo:`,
+          `👉 ${url}`,
+          `(Código de amigo: *${code}*)`
+        ].join('\n');
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -2838,9 +2866,14 @@
     if (!cli) return;
     const code = getClientReferralCode(cli);
     const url = getClientReferralUrl(cli);
+    const isEmb = isActiveClientCasaNuevaEmbajador(cli);
     try {
       await navigator.clipboard.writeText(url);
-      showToast(`🔗 ¡Link de invitación (${code}) copiado! Compartilo por WhatsApp para ganar +1.000 pts c/u.`);
+      showToast(
+        isEmb
+          ? `🔗 ¡Link de Embajador (${code}) copiado! Ganás +2.000 pts por cada registro y tu invitado +1.500 pts.`
+          : `🔗 ¡Link de invitación (${code}) copiado! Compartilo por WhatsApp para ganar +1.000 pts c/u.`
+      );
     } catch (_e) {
       showToast(`🔗 Tu link: ${url}`);
     }
@@ -2936,6 +2969,38 @@
       if (data && data.ok && data.referrer) {
         const refName = String(data.referrer.nombre || 'UN AMIGO').trim();
         const refCodeNorm = String(data.referrer.refCode || code).trim();
+        const isEmbInvite = Boolean(data.isEmbajador && data.embajadorVigente !== false && isCasaNuevaOnlyBrand());
+        const embAnio = Number(data.embajadorAnio || data.referrer?.embajadorAnio || 0);
+        const ptsGuest = isEmbInvite ? Number(data.puntosInvitado || 1500) : Number(data.bonoPuntos || 1000);
+        const ptsGuestFmt = ptsGuest.toLocaleString('es-AR');
+
+        if (isEmbInvite) {
+          const applyEmbBanner = (bannerId, titleId, descId, compact) => {
+            const b = document.getElementById(bannerId);
+            const t = document.getElementById(titleId);
+            const d = document.getElementById(descId);
+            if (!b) return;
+            b.hidden = false;
+            b.style.background = 'linear-gradient(135deg, #101016 0%, #1d170a 100%)';
+            b.style.border = '1.5px solid #d4a41e';
+            b.style.color = '#ffffff';
+            b.style.borderRadius = '12px';
+            if (t) {
+              t.style.color = '#f6db88';
+              t.textContent = `★ Embajador Oficial Casa Nueva${embAnio ? ` · Clase ${embAnio}` : ''} (${refCodeNorm})`;
+            }
+            if (d) {
+              d.style.color = '#e5e5ef';
+              d.innerHTML = compact
+                ? `Te invitó <strong>${escapeHtml(refName)}</strong>: registrate gratis hasta el 31/01/2027 y sumás <strong>+${ptsGuestFmt} puntos</strong>.`
+                : `Recomendación oficial de <strong>${escapeHtml(refName)}</strong>: completá tu registro gratis hasta el <strong>31/01/2027</strong> y sumás <strong>+${ptsGuestFmt} puntos de regalo</strong> para canjear en Club Fidel.`;
+            }
+          };
+          applyEmbBanner('reg-referral-invite-banner', 'reg-referral-invite-title', 'reg-referral-invite-desc', false);
+          applyEmbBanner('quick-reg-referral-banner', 'quick-reg-referral-title', 'quick-reg-referral-desc', true);
+          applyEmbBanner('google-auth-referral-banner', 'google-auth-referral-title', 'google-auth-referral-desc', true);
+          return;
+        }
 
         const b1 = document.getElementById('reg-referral-invite-banner');
         const t1 = document.getElementById('reg-referral-invite-title');
@@ -2943,7 +3008,7 @@
         if (b1) b1.hidden = false;
         if (t1) t1.textContent = `¡${refName} (${refCodeNorm}) te invitó a ${STORE_BRAND.clubName}!`;
         if (d1) {
-          d1.innerHTML = `Completá tu registro gratis y ambos reciben <strong>+1.000 puntos de regalo</strong> para el Catálogo de Premios.`;
+          d1.innerHTML = `Completá tu registro gratis y ambos reciben <strong>+${ptsGuestFmt} puntos de regalo</strong> para el Catálogo de Premios.`;
         }
 
         const b2 = document.getElementById('quick-reg-referral-banner');
@@ -2951,14 +3016,14 @@
         const d2 = document.getElementById('quick-reg-referral-desc');
         if (b2) b2.hidden = false;
         if (t2) t2.textContent = `¡Invitación de ${refName} (${refCodeNorm})!`;
-        if (d2) d2.innerHTML = `Al completar tu registro sumás <strong>+1.000 puntos</strong> gratis.`;
+        if (d2) d2.innerHTML = `Al completar tu registro sumás <strong>+${ptsGuestFmt} puntos</strong> gratis.`;
 
         const b3 = document.getElementById('google-auth-referral-banner');
         const t3 = document.getElementById('google-auth-referral-title');
         const d3 = document.getElementById('google-auth-referral-desc');
         if (b3) b3.hidden = false;
         if (t3) t3.textContent = `¡Invitación de ${refName} (${refCodeNorm})!`;
-        if (d3) d3.innerHTML = `Al registrarte con Google sumás <strong>+1.000 puntos</strong> gratis.`;
+        if (d3) d3.innerHTML = `Al registrarte con Google sumás <strong>+${ptsGuestFmt} puntos</strong> gratis.`;
       }
     } catch (_e) {}
   };
@@ -5187,8 +5252,13 @@
             if (!data.updatedExisting) openStoreClubQrModal(savedCli);
           }
         } else if (data.referralBonus?.granted) {
+          const isEmbReg = Boolean(data.referralBonus?.isEmbajador);
+          const ptsInvReg = Number(data.referralBonus?.puntosInvitado || data.referralBonus?.puntosOtorgados || (isEmbReg ? 1500 : 1000)).toLocaleString('es-AR');
+          const ptsRefReg = Number(data.referralBonus?.puntosEmbajador || data.referralBonus?.puntosOtorgados || (isEmbReg ? 2000 : 1000)).toLocaleString('es-AR');
           showToast(
-            `🎉 ¡Felicitaciones ${savedCli.nombre}! Sumaste +1.000 puntos de bienvenida por la invitación de ${data.referralBonus.referrerNombre || 'tu amigo'} (y tu amigo también sumó +1.000 pts).`
+            isEmbReg
+              ? `🎉 ¡Felicitaciones ${savedCli.nombre}! Sumaste +${ptsInvReg} puntos de bienvenida por recomendación del Embajador ${data.referralBonus.referrerNombre || 'Casa Nueva'} (y sumó +${ptsRefReg} pts).`
+              : `🎉 ¡Felicitaciones ${savedCli.nombre}! Sumaste +${ptsInvReg} puntos de bienvenida por la invitación de ${data.referralBonus.referrerNombre || 'tu amigo'} (y tu amigo también sumó +${ptsRefReg} pts).`
           );
           openStoreClubQrModal(savedCli);
         } else if (data.updatedExisting) {
@@ -5993,8 +6063,422 @@
     }
   };
 
+  let storeEmbajadorFlyerFormat = 'story';
+  let storeEmbajadorFlyerSeq = 0;
+
+  const loadStoreFlyerImageSafe = (src) =>
+    new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      if (/^https?:\/\//i.test(src)) {
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+      }
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 1; c.height = 1;
+          c.getContext('2d').drawImage(img, 0, 0, 1, 1);
+          c.toDataURL('image/png');
+          resolve(img);
+        } catch (_e) { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+  const paintStoreEmbajadorFlyer = (canvas, cli, format, assets = {}) => {
+    if (!canvas || !cli) return;
+    const isFeed = format === 'feed';
+    const W = 1080;
+    const H = isFeed ? 1080 : 1920;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const roundBox = (x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    };
+    const wrapLines = (text, maxW, maxLines = 2) => {
+      const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const test = cur ? `${cur} ${w}` : w;
+        if (ctx.measureText(test).width <= maxW || !cur) cur = test;
+        else { lines.push(cur); cur = w; }
+      }
+      if (cur) lines.push(cur);
+      return lines.slice(0, maxLines);
+    };
+
+    const { cnLogoImg, clubLogoImg, photoImg, qrImg } = assets;
+    const anio = getActiveEmbajadorBirthYear(cli);
+    const refCode = getClientReferralCode(cli);
+    const fullName = String(cli.nombre || cli.no || 'EMBAJADOR CASA NUEVA').trim().toUpperCase();
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#07070b');
+    bg.addColorStop(0.5, '#12100a');
+    bg.addColorStop(1, '#050508');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowTop = ctx.createRadialGradient(W / 2, isFeed ? 180 : 320, 20, W / 2, isFeed ? 180 : 320, isFeed ? 520 : 640);
+    glowTop.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
+    glowTop.addColorStop(1, 'rgba(212, 175, 55, 0)');
+    ctx.fillStyle = glowTop;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowBot = ctx.createRadialGradient(W / 2, H - 180, 20, W / 2, H - 180, 480);
+    glowBot.addColorStop(0, 'rgba(67, 217, 147, 0.14)');
+    glowBot.addColorStop(1, 'rgba(67, 217, 147, 0)');
+    ctx.fillStyle = glowBot;
+    ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+    roundBox(32, 32, W - 64, H - 64, 42);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    roundBox(48, 48, W - 96, H - 96, 34);
+    ctx.strokeStyle = 'rgba(243, 215, 145, 0.20)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (!isFeed) {
+      if (cnLogoImg) ctx.drawImage(cnLogoImg, 84, 82, 134, 134);
+      if (clubLogoImg) {
+        const cH = 92;
+        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
+        ctx.drawImage(clubLogoImg, W - 84 - cW, 103, cW, cH);
+      }
+
+      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
+      ctx.font = '900 28px "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(860, Math.max(540, ctx.measureText(pillText).width + 90));
+      const pillX = Math.round((W - pillW) / 2);
+      const pillY = 258;
+      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+      goldGrad.addColorStop(0, '#c8961e');
+      goldGrad.addColorStop(0.5, '#f6db88');
+      goldGrad.addColorStop(1, '#d4a41e');
+      roundBox(pillX, pillY, pillW, 64, 32);
+      ctx.fillStyle = goldGrad;
+      ctx.fill();
+      ctx.fillStyle = '#09090d';
+      ctx.textAlign = 'center';
+      ctx.fillText(pillText, W / 2, pillY + 42);
+
+      const avCx = W / 2;
+      const avCy = 468;
+      const avR = 114;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avCx, avCy, avR + 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4af37';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = '#14171f';
+      ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+      const avImg = photoImg || cnLogoImg;
+      if (avImg) ctx.drawImage(avImg, avCx - avR, avCy - avR, avR * 2, avR * 2);
+      ctx.restore();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 44px "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapLines(fullName, 880, 2);
+      nLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 650 + i * 50));
+
+      const afterNameY = nLines.length > 1 ? 748 : 706;
+      ctx.fillStyle = '#e5dcc5';
+      ctx.font = '600 28px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('TE INVITA A SUMARTE GRATIS A LA APP DE CASA NUEVA', W / 2, afterNameY);
+
+      const heroY = afterNameY + 44;
+      const heroH = 264;
+      roundBox(84, heroY, W - 168, heroH, 34);
+      const heroBg = ctx.createLinearGradient(84, heroY, W - 84, heroY + heroH);
+      heroBg.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
+      heroBg.addColorStop(1, 'rgba(20, 23, 31, 0.92)');
+      ctx.fillStyle = heroBg;
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 30px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE CON MI RECOMENDACIÓN Y GANÁ', W / 2, heroY + 62);
+
+      ctx.fillStyle = '#43d993';
+      ctx.font = '900 84px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('+1.500 PUNTOS', W / 2, heroY + 158);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 27px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios reales en Club Fidel · Casa Nueva', W / 2, heroY + 218);
+
+      const qrSize = 460;
+      const qrX = Math.round((W - qrSize) / 2);
+      const qrY = heroY + heroH + 46;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 36;
+      ctx.shadowOffsetY = 14;
+      roundBox(qrX, qrY, qrSize, qrSize, 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+      if (qrImg) ctx.drawImage(qrImg, qrX + 26, qrY + 26, qrSize - 52, qrSize - 52);
+
+      const codeY = qrY + qrSize + 34;
+      roundBox(210, codeY, W - 420, 74, 20);
+      ctx.fillStyle = '#181a22';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '900 36px "JetBrains Mono", monospace';
+      ctx.fillText(`CÓDIGO: ${refCode}`, W / 2, codeY + 49);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Escaneá el QR o ingresá en www.cn.com.ar', W / 2, H - 154);
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 25px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('PROMOCIÓN VIGENTE HASTA EL 31/01/2027 · ALCIRA GIGENA', W / 2, H - 98);
+    } else {
+      if (cnLogoImg) ctx.drawImage(cnLogoImg, 72, 68, 108, 108);
+      if (clubLogoImg) {
+        const cH = 74;
+        const cW = Math.round((clubLogoImg.width / clubLogoImg.height) * cH);
+        ctx.drawImage(clubLogoImg, W - 72 - cW, 85, cW, cH);
+      }
+
+      const pillText = anio ? `★ EMBAJADOR OFICIAL · CLASE ${anio} ★` : '★ EMBAJADOR OFICIAL CASA NUEVA ★';
+      ctx.font = '900 24px "Rubik", "Segoe UI", sans-serif';
+      const pillW = Math.min(760, Math.max(480, ctx.measureText(pillText).width + 72));
+      const pillX = Math.round((W - pillW) / 2);
+      const pillY = 196;
+      const goldGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+      goldGrad.addColorStop(0, '#c8961e');
+      goldGrad.addColorStop(0.5, '#f6db88');
+      goldGrad.addColorStop(1, '#d4a41e');
+      roundBox(pillX, pillY, pillW, 54, 27);
+      ctx.fillStyle = goldGrad;
+      ctx.fill();
+      ctx.fillStyle = '#09090d';
+      ctx.textAlign = 'center';
+      ctx.fillText(pillText, W / 2, pillY + 35);
+
+      const leftCx = 335;
+      const avR = 78;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leftCx, 368, avR + 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4af37';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leftCx, 368, avR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = '#14171f';
+      ctx.fillRect(leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      const avImg = photoImg || cnLogoImg;
+      if (avImg) ctx.drawImage(avImg, leftCx - avR, 368 - avR, avR * 2, avR * 2);
+      ctx.restore();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px "Rubik", "Segoe UI", sans-serif';
+      const nLines = wrapLines(fullName, 510, 2);
+      nLines.forEach((ln, i) => ctx.fillText(ln, leftCx, 496 + i * 38));
+
+      const boxY = 568;
+      roundBox(72, boxY, 526, 290, 28);
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '800 24px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('REGISTRATE GRATIS Y GANÁ', leftCx, boxY + 60);
+      ctx.fillStyle = '#43d993';
+      ctx.font = '900 66px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('+1.500 PTS', leftCx, boxY + 148);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 22px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Canjealos por premios reales', leftCx, boxY + 206);
+      ctx.fillText('en Club Fidel · Casa Nueva', leftCx, boxY + 240);
+
+      const qrBoxSize = 370;
+      const qrX = 636;
+      const qrY = 304;
+      roundBox(qrX, qrY, qrBoxSize, qrBoxSize, 30);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      if (qrImg) ctx.drawImage(qrImg, qrX + 22, qrY + 22, qrBoxSize - 44, qrBoxSize - 44);
+
+      roundBox(qrX, qrY + qrBoxSize + 24, qrBoxSize, 72, 18);
+      ctx.fillStyle = '#181a22';
+      ctx.fill();
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f6db88';
+      ctx.font = '900 32px "JetBrains Mono", monospace';
+      ctx.fillText(refCode, qrX + qrBoxSize / 2, qrY + qrBoxSize + 70);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 21px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('Escaneá el QR para registrarte', qrX + qrBoxSize / 2, qrY + qrBoxSize + 130);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 26px "Rubik", "Segoe UI", sans-serif';
+      ctx.fillText('www.cn.com.ar  ·  Vigente hasta el 31/01/2027', W / 2, H - 86);
+    }
+  };
+
+  const renderStoreEmbajadorFlyerPreview = async () => {
+    const canvas = document.getElementById('nx-embajador-flyer-canvas');
+    if (!canvas || !state.client) return;
+    const seq = ++storeEmbajadorFlyerSeq;
+    const cli = state.client;
+    const shareUrl = getClientReferralUrl(cli);
+    paintStoreEmbajadorFlyer(canvas, cli, storeEmbajadorFlyerFormat, {});
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&ecc=M&margin=2&color=09090d&bgcolor=ffffff&data=${encodeURIComponent(shareUrl)}`;
+    const userPhoto = String(cli.fotoUrl || cli.picture || '').trim();
+    const [cnLogoImg, clubLogoImg, photoImg, qrImg] = await Promise.all([
+      loadStoreFlyerImageSafe('/sistema/assets/img/casanueva/logo-full.png'),
+      loadStoreFlyerImageSafe('assets/img/club-fidel/club-fidel-logo-horiz.png?v=40'),
+      userPhoto ? loadStoreFlyerImageSafe(userPhoto) : Promise.resolve(null),
+      loadStoreFlyerImageSafe(qrSrc)
+    ]);
+    if (seq === storeEmbajadorFlyerSeq) {
+      paintStoreEmbajadorFlyer(canvas, cli, storeEmbajadorFlyerFormat, { cnLogoImg, clubLogoImg, photoImg, qrImg });
+    }
+  };
+
+  const syncStoreEmbajadorFmtBtns = () => {
+    const bS = document.getElementById('btn-nx-emb-fmt-story');
+    const bF = document.getElementById('btn-nx-emb-fmt-feed');
+    const activeCss = 'height:38px; border-radius:10px; border:1.5px solid #d4a41e; background:linear-gradient(135deg,#f7d060,#d4a41e); color:#09090d; font-weight:900; font-size:0.84rem; cursor:pointer;';
+    const idleCss = 'height:38px; border-radius:10px; border:1.5px solid rgba(212,164,30,0.4); background:#181820; color:#f6db88; font-weight:800; font-size:0.84rem; cursor:pointer;';
+    if (bS) bS.style.cssText = storeEmbajadorFlyerFormat === 'story' ? activeCss : idleCss;
+    if (bF) bF.style.cssText = storeEmbajadorFlyerFormat === 'feed' ? activeCss : idleCss;
+  };
+
+  const openStoreEmbajadorFlyerModal = () => {
+    if (!state.client || !isActiveClientCasaNuevaEmbajador(state.client)) return;
+    const dlg = document.getElementById('nx-embajador-flyer-dialog');
+    if (!dlg) return;
+    storeEmbajadorFlyerFormat = 'story';
+    const anio = getActiveEmbajadorBirthYear(state.client);
+    const subEl = document.getElementById('nx-emb-flyer-sub');
+    if (subEl) {
+      subEl.textContent = `${anio ? `Clase ${anio} · ` : ''}Vigente hasta el 31/01/2027`;
+    }
+    syncStoreEmbajadorFmtBtns();
+    if (!dlg.open) dlg.showModal();
+    renderStoreEmbajadorFlyerPreview();
+  };
+
+  const renderEmbajadorPortalCard = () => {
+    const slot = document.getElementById('nx-embajador-home-slot');
+    const flyerBtnInRef = document.getElementById('nx-btn-open-embajador-flyer');
+    const refBadge = document.getElementById('nx-ref-share-badge');
+    const refTitle = document.getElementById('nx-ref-share-title');
+    const refDesc = document.getElementById('nx-ref-share-desc');
+    const isEmb = Boolean(state.client && isActiveClientCasaNuevaEmbajador(state.client));
+
+    if (flyerBtnInRef) flyerBtnInRef.hidden = !isEmb;
+
+    if (!isEmb) {
+      if (slot) {
+        slot.hidden = true;
+        slot.innerHTML = '';
+      }
+      if (refBadge) {
+        refBadge.textContent = '+1.000 PTS PARA VOS Y +1.000 PTS PARA TU AMIGO';
+        refBadge.style.background = '#dcfce7';
+        refBadge.style.color = '#15803d';
+      }
+      if (refTitle) refTitle.textContent = '🤝 Recomendá a un Amigo por WhatsApp';
+      if (refDesc) {
+        refDesc.innerHTML = 'Compartí tu link o código personal. Cuando tu amigo se registre, <strong>ambos reciben +1.000 puntos</strong> automáticamente en el Catálogo de Premios.';
+      }
+      return;
+    }
+
+    const embInfo = state.portalData?.embajadorInfo || {};
+    const anio = getActiveEmbajadorBirthYear(state.client);
+    const refCode = getClientReferralCode(state.client);
+    const count = Math.max(0, Number(embInfo.referidosEmbajadorCount ?? state.client.embajadorReferidosCount ?? 0));
+    const ptsEarned = Math.max(count * 2000, Number(embInfo.puntosGanadosEmbajador ?? state.client.embajadorPuntosGanados ?? 0));
+
+    if (refBadge) {
+      refBadge.textContent = '★ EMBAJADOR OFICIAL · +2.000 PTS VOS / +1.500 PTS TU INVITADO';
+      refBadge.style.background = '#15130c';
+      refBadge.style.color = '#f6db88';
+    }
+    if (refTitle) refTitle.textContent = `★ Embajador Oficial Casa Nueva${anio ? ` · Clase ${anio}` : ''}`;
+    if (refDesc) {
+      refDesc.innerHTML = `Hasta el <strong>31/01/2027</strong>: ganás <strong>+2.000 puntos</strong> por cada usuario que registres en la App y cada invitado recibe <strong>+1.500 puntos</strong>.`;
+    }
+
+    if (!slot) return;
+    slot.innerHTML = `
+      <div style="background:linear-gradient(135deg,#0d0d12 0%,#1c160a 100%);border:1.5px solid #d4a41e;border-radius:16px;padding:1rem 1.05rem;color:#ffffff;box-shadow:0 12px 28px rgba(0,0,0,0.34);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:0.6rem;">
+            <img src="/sistema/assets/img/casanueva/logo-full.png" alt="Casa Nueva" style="width:36px;height:36px;border-radius:10px;object-fit:contain;" />
+            <div>
+              <strong style="display:block;font-size:0.95rem;color:#f6db88;line-height:1.2;">★ Embajador Oficial${anio ? ` · Clase ${anio}` : ''}</strong>
+              <span style="font-size:0.76rem;color:#cbd5e1;">Código: <strong style="color:#ffffff;font-family:'JetBrains Mono',monospace;">${escapeHtml(refCode)}</strong> · Hasta el 31/01/2027</span>
+            </div>
+          </div>
+          <span style="padding:0.24rem 0.68rem;border-radius:999px;background:rgba(67,217,147,0.16);border:1px solid #43d993;color:#43d993;font-size:0.73rem;font-weight:900;">${count} registro(s) · +${ptsEarned.toLocaleString('es-AR')} pts</span>
+        </div>
+        <div style="margin-top:0.6rem;font-size:0.81rem;color:#e5e5ef;line-height:1.4;">
+          Ganás <strong style="color:#43d993;">+2.000 pts</strong> por cada persona que registres y cada invitado gana <strong style="color:#f6db88;">+1.500 pts</strong>.
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:0.5rem;margin-top:0.8rem;">
+          <button type="button" data-nx-emb-open-flyer="1" style="height:38px;border-radius:10px;border:none;background:linear-gradient(135deg,#f7d060,#d4a41e);color:#09090d;font-weight:900;font-size:0.79rem;cursor:pointer;">Mi Flyer</button>
+          <button type="button" data-nx-emb-wa="1" style="height:38px;border-radius:10px;border:1px solid rgba(67,217,147,0.55);background:rgba(22,163,74,0.22);color:#ffffff;font-weight:800;font-size:0.79rem;cursor:pointer;">WhatsApp</button>
+          <button type="button" data-nx-emb-copy="1" style="height:38px;border-radius:10px;border:1px solid rgba(212,164,30,0.45);background:rgba(255,255,255,0.06);color:#f6db88;font-weight:800;font-size:0.79rem;cursor:pointer;">Copiar Link</button>
+        </div>
+      </div>
+    `;
+    slot.hidden = false;
+    slot.querySelector('[data-nx-emb-open-flyer]')?.addEventListener('click', openStoreEmbajadorFlyerModal);
+    slot.querySelector('[data-nx-emb-wa]')?.addEventListener('click', () => shareClientReferralWhatsApp(state.client));
+    slot.querySelector('[data-nx-emb-copy]')?.addEventListener('click', () => copyClientReferralLink(state.client));
+  };
+
   const renderPortalHomeCards = () => {
     renderConvenioNegro11PortalCards();
+    renderEmbajadorPortalCard();
     if (!state.client) return;
     const pts = getActiveClientPoints();
     const hidden = state.privacyHidden;
@@ -6030,10 +6514,16 @@
       scSubEl.textContent = 'Confirmá tu compra y presentá el QR o código en Caja.';
     }
 
-    // Tarjeta 3 (Carrusel): Bono +1.000 pts Instalar App & Recomendá a un Amigo (+1.000 pts c/u)
+    // Tarjeta 3 (Carrusel): Bono +1.000 pts Instalar App & Recomendá a un Amigo (o Embajador +2.000 / +1.500 pts)
     const appBonusClaimed = Boolean(state.client.bonoAppInstaladaOtorgado);
+    const isEmbActive = isActiveClientCasaNuevaEmbajador(state.client);
+    const embAnioActive = isEmbActive ? getActiveEmbajadorBirthYear(state.client) : 0;
     const myRefCode = getClientReferralCode(state.client);
     const refFriendsCount = Math.max(0, Number(state.client.amigosReferidosCount) || 0);
+    const embRefCount = Math.max(
+      0,
+      Number(state.portalData?.embajadorInfo?.referidosEmbajadorCount ?? state.client.embajadorReferidosCount ?? 0)
+    );
 
     const promoTitleEl = document.getElementById('nx-card-promo-title');
     const promoBadgeEl = document.getElementById('nx-card-promo-pill') || document.getElementById('nx-card-promo-badge');
@@ -6042,10 +6532,23 @@
     const shortcutBadgeEl = document.getElementById('nx-shortcut-install-badge');
 
     if (shortcutBadgeEl) {
-      shortcutBadgeEl.textContent = appBonusClaimed ? '🎁 +1.000 x Amigo' : '+1.000 pts';
+      shortcutBadgeEl.textContent = isEmbActive
+        ? '★ +2.000 Embajador'
+        : appBonusClaimed
+          ? '🎁 +1.000 x Amigo'
+          : '+1.000 pts';
     }
 
-    if (appBonusClaimed) {
+    if (isEmbActive) {
+      if (promoTitleEl) promoTitleEl.textContent = `Embajador${embAnioActive ? ` · Clase ${embAnioActive}` : ''}`;
+      if (promoBadgeEl) promoBadgeEl.textContent = myRefCode;
+      if (promoHeadEl) {
+        promoHeadEl.innerHTML = `${cfBadgeSvg(24)} <span>+2.000 pts c/u</span>`;
+      }
+      if (promoSubEl) {
+        promoSubEl.textContent = `Ganás +2.000 pts y tu invitado +1.500 pts hasta el 31/01/2027 (${embRefCount} reg.).`;
+      }
+    } else if (appBonusClaimed) {
       if (promoTitleEl) promoTitleEl.textContent = 'Recomendá a un Amigo';
       if (promoBadgeEl) promoBadgeEl.textContent = myRefCode;
       if (promoHeadEl) {
@@ -6098,10 +6601,18 @@
     const manualRefBox = document.getElementById('nx-manual-ref-claim-box');
     if (refCodeEl) refCodeEl.textContent = myRefCode;
     if (refFriendsEl) {
-      refFriendsEl.textContent =
-        refFriendsCount > 0
-          ? `🎉 Ya invitaste a ${refFriendsCount} amigo(s) (+${(refFriendsCount * 1000).toLocaleString('es-AR')} pts ganados)`
-          : 'Invitaciones ilimitadas · +1.000 pts por cada amigo que se registre';
+      if (isEmbActive) {
+        const ptsEmbTotal = Math.max(embRefCount * 2000, Number(state.portalData?.embajadorInfo?.puntosGanadosEmbajador ?? state.client.embajadorPuntosGanados ?? 0));
+        refFriendsEl.textContent =
+          embRefCount > 0
+            ? `★ ${embRefCount} registrado(s) (+${ptsEmbTotal.toLocaleString('es-AR')} pts Embajador)`
+            : '★ +2.000 pts para vos · +1.500 pts para cada invitado';
+      } else {
+        refFriendsEl.textContent =
+          refFriendsCount > 0
+            ? `🎉 Ya invitaste a ${refFriendsCount} amigo(s) (+${(refFriendsCount * 1000).toLocaleString('es-AR')} pts ganados)`
+            : 'Invitaciones ilimitadas · +1.000 pts por cada amigo que se registre';
+      }
     }
     if (manualRefBox) {
       manualRefBox.hidden = Boolean(state.client.bonoReferidoBienvenidaOtorgado);
@@ -6142,6 +6653,7 @@
         }
         state.portalData.fidelizacionConfig = data.fidelizacionConfig || state.portalData.fidelizacionConfig;
         state.portalData.cumpleanosEstado = data.cumpleanosEstado || null;
+        state.portalData.embajadorInfo = data.embajadorInfo || null;
         state.portalData.puntosResumen = data.puntosResumen || state.portalData.puntosResumen;
         state.portalData.movimientosFidelizacion = Array.isArray(data.movimientosFidelizacion)
           ? data.movimientosFidelizacion
@@ -10588,6 +11100,67 @@
     });
     document.getElementById('nx-btn-copy-ref-link')?.addEventListener('click', () => {
       copyClientReferralLink(state.client);
+    });
+    document.getElementById('nx-btn-open-embajador-flyer')?.addEventListener('click', () => {
+      openStoreEmbajadorFlyerModal();
+    });
+    document.getElementById('btn-nx-emb-flyer-close')?.addEventListener('click', () => {
+      document.getElementById('nx-embajador-flyer-dialog')?.close();
+    });
+    document.getElementById('btn-nx-emb-fmt-story')?.addEventListener('click', () => {
+      storeEmbajadorFlyerFormat = 'story';
+      syncStoreEmbajadorFmtBtns();
+      renderStoreEmbajadorFlyerPreview();
+    });
+    document.getElementById('btn-nx-emb-fmt-feed')?.addEventListener('click', () => {
+      storeEmbajadorFlyerFormat = 'feed';
+      syncStoreEmbajadorFmtBtns();
+      renderStoreEmbajadorFlyerPreview();
+    });
+    document.getElementById('btn-nx-emb-download')?.addEventListener('click', () => {
+      const canvas = document.getElementById('nx-embajador-flyer-canvas');
+      if (!canvas || !state.client) return;
+      const code = getClientReferralCode(state.client);
+      const a = document.createElement('a');
+      a.download = `Flyer-Embajador-CasaNueva-${code}-${storeEmbajadorFlyerFormat === 'feed' ? '1x1' : '9x16'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('Flyer descargado en PNG listo para subir a tus redes.');
+    });
+    document.getElementById('btn-nx-emb-share')?.addEventListener('click', async () => {
+      const canvas = document.getElementById('nx-embajador-flyer-canvas');
+      if (!canvas || !state.client) return;
+      const code = getClientReferralCode(state.client);
+      const url = getClientReferralUrl(state.client);
+      const anio = getActiveEmbajadorBirthYear(state.client);
+      const shareText = `★ Embajador Oficial Casa Nueva${anio ? ` · Clase ${anio}` : ''}: registrate gratis hasta el 31/01/2027 y ganá +1.500 puntos en Club Fidel 👉 ${url} (Código: ${code})`;
+      try {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (blob && navigator.share) {
+          const file = new File([blob], `Flyer-Embajador-CasaNueva-${code}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Embajador Oficial Casa Nueva (+1.500 puntos)',
+              text: shareText,
+              files: [file]
+            });
+            return;
+          }
+          await navigator.share({
+            title: 'Embajador Oficial Casa Nueva (+1.500 puntos)',
+            text: shareText,
+            url
+          });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      const a = document.createElement('a');
+      a.download = `Flyer-Embajador-CasaNueva-${code}-${storeEmbajadorFlyerFormat === 'feed' ? '1x1' : '9x16'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      shareClientReferralWhatsApp(state.client);
     });
 
     document.getElementById('nx-btn-apply-manual-ref')?.addEventListener('click', async () => {

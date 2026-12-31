@@ -2293,6 +2293,23 @@ export async function handleErpJuegos(
       }
 
       const docKeySet = new Set<string>(regCheck.docKeys);
+      if (
+        cleanDniDigits(reqClienteDni) === DEMO_UNLIMITED_DNI ||
+        docKeySet.has(DEMO_UNLIMITED_DNI)
+      ) {
+        return NextResponse.json(
+          {
+            ok: true,
+            registered: true,
+            clienteId: regCheck.clienteId,
+            clienteCodigo: regCheck.clienteCodigo,
+            clienteNombre: regCheck.clienteNombre,
+            premios: [],
+          },
+          { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+        );
+      }
+
       const nowMs = Date.now();
       let dirtyLink = false;
       const clientPrizesAlcoholIds = regCheck.esMenorDe18
@@ -2301,7 +2318,7 @@ export async function handleErpJuegos(
 
       const matchingVigentes: PremioEmitidoRecord[] = [];
       for (const c of db.codigos) {
-        if (!c || c.esDemo || c.estado !== "PENDIENTE") continue;
+        if (!c || c.esDemo || c.estado !== "PENDIENTE" || String(c.tipo) === "orden_compra") continue;
         if (cleanDniDigits(c.clienteDni) === DEMO_UNLIMITED_DNI) continue;
         if (
           c.expiresAt &&
@@ -2367,11 +2384,26 @@ export async function handleErpJuegos(
         await putTenantDoc(tenant, "juegos_sorteos_db", db);
       }
 
-      // Incorporar canjes pendientes del Club Fidel del mismo cliente
+      // Incorporar canjes pendientes y canjeables del Club Fidel del mismo cliente
       try {
         const { records: canjeRecords } = await loadClubFidelCanjePrizeRecords(tenant);
         for (const cj of canjeRecords) {
-          if (!cj || cj.estado !== "PENDIENTE") continue;
+          if (
+            !cj ||
+            cj.esDemo ||
+            cj.estado !== "PENDIENTE" ||
+            String(cj.tipo) === "orden_compra" ||
+            cleanDniDigits(cj.clienteDni) === DEMO_UNLIMITED_DNI
+          ) {
+            continue;
+          }
+          if (
+            cj.expiresAt &&
+            !Number.isNaN(Date.parse(cj.expiresAt)) &&
+            Date.parse(cj.expiresAt) < nowMs
+          ) {
+            continue;
+          }
           const cjDocKeys = extractDocKeys(cj.clienteDni);
           const matchesId =
             Boolean(regCheck.clienteId) &&
@@ -4328,6 +4360,16 @@ export async function handleErpJuegos(
           return NextResponse.json(
             { ok: false, message: `No se encontró el código ${code}.` },
             { status: 404 }
+          );
+        }
+        if (
+          canjeRec.esDemo ||
+          canjeRec.estado === "DEMO" ||
+          cleanDniDigits(canjeRec.clienteDni) === DEMO_UNLIMITED_DNI
+        ) {
+          return NextResponse.json(
+            { ok: false, message: `El código ${code} pertenece al DNI de prueba (22.523.947) y no es canjeable.` },
+            { status: 403 }
           );
         }
         if (canjeRec.estado !== "PENDIENTE") {

@@ -541,10 +541,6 @@ html[data-brand="minisistema"][data-theme="dark"] .module-card:hover .module-ico
   flex-shrink: 0 !important;
 }
 
-#card-open-public-carrito h3 {
-  font-size: 0.94rem !important;
-}
-
 /* 5. SECCIÓN EXCLUSIVA ADMINISTRADOR GENERAL (@danielg) */
 .ms-superadmin-topbar-btn {
   display: none !important;

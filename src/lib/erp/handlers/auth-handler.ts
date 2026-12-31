@@ -152,7 +152,9 @@ function buildPublicUserProfile(
       Array.isArray(record.modules) && record.modules.length > 0
         ? [...record.modules]
         : Array.from(tenantAllowed);
-    const hasExplicitCarritoSubs = rawMods.some((m) => m.startsWith("carrito:"));
+    const hasExplicitCarritoSubs = rawMods.some(
+      (m) => m.startsWith("carrito:") && m !== "carrito:abrir_tienda"
+    );
     if (rawMods.includes("carrito") && !hasExplicitCarritoSubs) {
       for (const k of ALL_ERP_MODULE_KEYS) {
         if (k.startsWith("carrito:") && tenantAllowed.has(k)) {

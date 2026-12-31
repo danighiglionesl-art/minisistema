@@ -87,6 +87,11 @@ Estas reglas aplican **sin excepción** a toda pantalla, componente, modal, tabl
    - Toda cifra monetaria o numérica de 4 o más dígitos (en tablas, KPIs, comprobantes, modales y **campos de entrada de importes**) debe mostrarse y escribirse en vivo con **separador de miles con punto (`.`) y decimales con coma (`,`)** (ej. `1.150.000` o `1.150.000,00`, nunca `1150000`).
    - En formularios de importes, usar `<input type="text" inputmode="decimal" autocomplete="off">` con formateo en vivo con puntos de miles (`formatPeMoneyLiveInput` / `parsePeMoney` / `formatArs`) en lugar de `<input type="number">` sin separadores.
 
+## Despliegue Automático a Producción
+
+- **Subir a producción sin preguntar**: Una vez completado y verificado cada cambio en MiniSistema (`node --check` en scripts modificados y `npm run build` sin errores), ejecutar directamente `git add`, `git commit`, `git push origin main` y verificar en Vercel que el deployment pase a estado `READY` (sin errores de alias) antes de dar la tarea por terminada.
+- No detenerse a preguntar si se desea subir a producción, salvo instrucción explícita en contrario del usuario o falla de compilación/validación.
+
 ## Entorno Local (Ruta del Repositorio)
 
 - **Ruta real del proyecto en Windows**: `C:\Users\Usuario\Documents\MiniSistema` (sin `\Desktop`).
