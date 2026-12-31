@@ -10877,9 +10877,9 @@
     // 1) 'light' (Fondo Claro) -> 2) 'black-bg' (Fondo Negro + Tarjetas Claras) -> 3) 'dark' (Todo Oscuro)
     const THEME_MODES = ['light', 'black-bg', 'dark'];
     const THEME_META = {
-      light: { badge: 'Claro', toast: '☀️ Fondo Claro activado', color: '#d4a41e' },
-      'black-bg': { badge: 'Fondo Negro', toast: '◐ Fondo Negro con rectángulos gris claro activado', color: '#050507' },
-      dark: { badge: 'Oscuro Total', toast: '🌙 Fondo Oscuro total activado', color: '#050507' }
+      light: { badge: 'Claro', toast: '☀️ Fondo Claro activado', color: '#f7f6f2' },
+      'black-bg': { badge: 'Fondo Negro', toast: '◐ Fondo Negro con rectángulos gris claro activado', color: '#0b0c10' },
+      dark: { badge: 'Oscuro Total', toast: '🌙 Fondo Oscuro total activado', color: '#0b0c10' }
     };
 
     const syncThemeShortcutBadge = (mode) => {

@@ -75,7 +75,7 @@ body {
   color: var(--text-primary);
   background-color: #f7f6f2;
   background-image: url('/sistema/assets/img/brick-wall-light.svg?v=2');
-  background-size: 196px 101px;
+  background-size: 105px 54px;
   background-repeat: repeat;
   overflow-x: hidden;
 }
@@ -6247,7 +6247,7 @@ html[data-cn-auth-gate="registering"] #view-registro {
 html[data-theme="dark"] body {
   background-color: #0b0c10;
   background-image: url('/sistema/assets/img/brick-wall-dark.svg?v=2');
-  background-size: 196px 101px;
+  background-size: 105px 54px;
   background-repeat: repeat;
   color: var(--text-primary);
 }
@@ -6708,7 +6708,7 @@ html[data-theme="dark"] .nx-theme-svg-dark {
 html[data-theme="black-bg"] body {
   background-color: #0b0c10;
   background-image: url('/sistema/assets/img/brick-wall-dark.svg?v=2');
-  background-size: 196px 101px;
+  background-size: 105px 54px;
   background-repeat: repeat;
 }
 

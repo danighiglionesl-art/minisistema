@@ -351,9 +351,11 @@ export function renderErpHtmlResponse(params: {
   html = html.replace(/<\/head>/i, `${headStyleInjection}\n</head>`);
 
   // 3. Meta theme-color, favicons y manifest dinámico
+  const initialThemeColor =
+    kind === "carrito" && tenant.slug === "casanueva" ? "#f7f6f2" : primaryHex;
   html = html.replace(
     /<meta\s+name="theme-color"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="theme-color" content="${primaryHex}">`
+    `<meta name="theme-color" content="${initialThemeColor}">`
   );
   const withAssetVer = (url: string) =>
     `${url}${url.includes("?") ? "&" : "?"}v=${assetVer}`;

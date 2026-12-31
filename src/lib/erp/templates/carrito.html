@@ -98,7 +98,7 @@
         var t = saved === 'light' || saved === 'black-bg' || saved === 'dark' ? saved : 'black-bg';
         document.documentElement.setAttribute('data-theme', t);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#d4a41e' : '#050507');
+        if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#f7f6f2' : '#0b0c10');
 
         var rawSess = localStorage.getItem(_pfx + 'carrito_client_session_v2');
         var parsedSess = null;
