@@ -1,62 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="280" height="144" viewBox="0 0 280 144">
-  <defs>
-    <filter id="plaster" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" stitchTiles="stitch" result="noise"/>
-      <feColorMatrix type="saturate" values="0"/>
-      <feComponentTransfer>
-        <feFuncA type="linear" slope="0.045"/>
-      </feComponentTransfer>
-    </filter>
-  </defs>
-  <g>
-  <line x1="0" y1="0.7" x2="280" y2="0.7" stroke="rgba(0, 0, 0, 0.52)" stroke-width="1.4"/>
-  <line x1="0" y1="36.7" x2="280" y2="36.7" stroke="rgba(0, 0, 0, 0.52)" stroke-width="1.4"/>
-  <line x1="0" y1="72.7" x2="280" y2="72.7" stroke="rgba(0, 0, 0, 0.52)" stroke-width="1.4"/>
-  <line x1="0" y1="108.7" x2="280" y2="108.7" stroke="rgba(0, 0, 0, 0.52)" stroke-width="1.4"/>
-  <rect x="2" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.038)"/>
-  <line x1="6" y1="3.2" x2="134" y2="3.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 5 33.5 L 135 33.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="0" y1="0.7" x2="280" y2="0.7" stroke="rgba(0, 0, 0, 0.54)" stroke-width="1.4"/>
+  <line x1="0" y1="36.7" x2="280" y2="36.7" stroke="rgba(0, 0, 0, 0.54)" stroke-width="1.4"/>
+  <line x1="0" y1="72.7" x2="280" y2="72.7" stroke="rgba(0, 0, 0, 0.54)" stroke-width="1.4"/>
+  <line x1="0" y1="108.7" x2="280" y2="108.7" stroke="rgba(0, 0, 0, 0.54)" stroke-width="1.4"/>
+  <rect x="2" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.042)"/>
+  <line x1="6" y1="3.2" x2="134" y2="3.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="5" y1="33.5" x2="135" y2="33.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="2" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="142" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.075)"/>
-  <line x1="146" y1="3.2" x2="274" y2="3.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 145 33.5 L 275 33.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="142" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.078)"/>
+  <line x1="146" y1="3.2" x2="274" y2="3.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="145" y1="33.5" x2="275" y2="33.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="142" y="2" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="-68" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.075)"/>
-  <line x1="-64" y1="39.2" x2="64" y2="39.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M -65 69.5 L 65 69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="-68" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.078)"/>
+  <line x1="-64" y1="39.2" x2="64" y2="39.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="-65" y1="69.5" x2="65" y2="69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="-68" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="72" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.02)"/>
-  <line x1="76" y1="39.2" x2="204" y2="39.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 75 69.5 L 205 69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="72" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.022)"/>
+  <line x1="76" y1="39.2" x2="204" y2="39.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="75" y1="69.5" x2="205" y2="69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="72" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="212" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.075)"/>
-  <line x1="216" y1="39.2" x2="344" y2="39.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 215 69.5 L 345 69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="212" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.078)"/>
+  <line x1="216" y1="39.2" x2="344" y2="39.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="215" y1="69.5" x2="345" y2="69.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="212" y="38" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="-18" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.02)"/>
-  <line x1="-14" y1="75.2" x2="114" y2="75.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M -15 105.5 L 115 105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="-18" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.022)"/>
+  <line x1="-14" y1="75.2" x2="114" y2="75.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="-15" y1="105.5" x2="115" y2="105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="-18" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="122" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.038)"/>
-  <line x1="126" y1="75.2" x2="254" y2="75.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 125 105.5 L 255 105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="122" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.042)"/>
+  <line x1="126" y1="75.2" x2="254" y2="75.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="125" y1="105.5" x2="255" y2="105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="122" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="262" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.02)"/>
-  <line x1="266" y1="75.2" x2="394" y2="75.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 265 105.5 L 395 105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="262" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.022)"/>
+  <line x1="266" y1="75.2" x2="394" y2="75.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="265" y1="105.5" x2="395" y2="105.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="262" y="74" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="-88" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.075)"/>
-  <line x1="-84" y1="111.2" x2="44" y2="111.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M -85 141.5 L 45 141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="-88" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.078)"/>
+  <line x1="-84" y1="111.2" x2="44" y2="111.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="-85" y1="141.5" x2="45" y2="141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="-88" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="52" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.02)"/>
-  <line x1="56" y1="111.2" x2="184" y2="111.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 55 141.5 L 185 141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="52" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.022)"/>
+  <line x1="56" y1="111.2" x2="184" y2="111.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="55" y1="141.5" x2="185" y2="141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="52" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  <rect x="192" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.075)"/>
-  <line x1="196" y1="111.2" x2="324" y2="111.2" stroke="rgba(255, 255, 255, 0.075)" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M 195 141.5 L 325 141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="192" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="rgba(255, 255, 255, 0.078)"/>
+  <line x1="196" y1="111.2" x2="324" y2="111.2" stroke="rgba(255, 255, 255, 0.078)" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="195" y1="141.5" x2="325" y2="141.5" stroke="rgba(0, 0, 0, 0.36)" stroke-width="1.6" stroke-linecap="round"/>
   <rect x="192" y="110" width="136" height="32" rx="3.5" ry="3.5" fill="none" stroke="rgba(0, 0, 0, 0.44)" stroke-width="1.15"/>
-  </g>
-  <rect width="280" height="144" fill="#ffffff" filter="url(#plaster)"/>
 </svg>

@@ -73,7 +73,10 @@ body {
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);
-  background-color: var(--surface-ground);
+  background-color: #f7f6f2;
+  background-image: url('/sistema/assets/img/brick-wall-light.svg');
+  background-size: 196px 101px;
+  background-repeat: repeat;
   overflow-x: hidden;
 }
 
@@ -5728,7 +5731,10 @@ html[data-cn-auth-gate="registering"] #view-registro {
    MODO FONDO NEGRO (html[data-theme="dark"]) · PANEL CLIENTE Y CARRITO WEB
    ========================================================================== */
 html[data-theme="dark"] body {
-  background-color: #050507;
+  background-color: #0b0c10;
+  background-image: url('/sistema/assets/img/brick-wall-dark.svg');
+  background-size: 196px 101px;
+  background-repeat: repeat;
   color: var(--text-primary);
 }
 
@@ -6149,7 +6155,10 @@ html[data-theme="dark"] .nx-theme-svg-dark {
    Fondo exterior negro profundo y tarjetas, atajos y contenedores en gris claro.
    ========================================================================== */
 html[data-theme="black-bg"] body {
-  background-color: #050507;
+  background-color: #0b0c10;
+  background-image: url('/sistema/assets/img/brick-wall-dark.svg');
+  background-size: 196px 101px;
+  background-repeat: repeat;
 }
 
 html[data-theme="black-bg"] .nx-section-heading h2,

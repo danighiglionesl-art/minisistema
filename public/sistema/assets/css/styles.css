@@ -55,8 +55,10 @@ body {
 }
 
 body {
-  background-color: #f8f9fa;
-  background-image: none;
+  background-color: #f7f6f2;
+  background-image: url('/sistema/assets/img/brick-wall-light.svg');
+  background-size: 196px 101px;
+  background-repeat: repeat;
 }
 
 /* Canonical visually-hidden utility from modern-web-guidance */
@@ -3838,12 +3840,13 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="dark"] body {
-  background-color: var(--bg-obsidian);
+  background-color: #0b0c10;
   background-image:
     radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, transparent 55%),
     radial-gradient(circle at 85% 90%, rgba(212, 175, 55, 0.08) 0%, transparent 45%),
-    linear-gradient(180deg, #0c0d12 0%, #07080b 100%);
-  background-attachment: fixed;
+    url('/sistema/assets/img/brick-wall-dark.svg');
+  background-size: 100% 100%, 100% 100%, 196px 101px;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 html[data-theme="dark"] .auth-card {
