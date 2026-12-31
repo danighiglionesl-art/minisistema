@@ -80023,6 +80023,19 @@ function initApp() {
     const width = Number(opts?.width) || 880;
     const height = Number(opts?.height) || 760;
 
+    const extractedTitle = (() => {
+      let raw = opts && opts.documentTitle ? String(opts.documentTitle).trim() : '';
+      if (!raw) {
+        const m = String(htmlDoc).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (m) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = m[1];
+          raw = String(tmp.textContent || '');
+        }
+      }
+      return raw.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    })();
+
     const printViaHiddenIframe = () => {
       let frame = document.getElementById('fondos-voucher-print-frame');
       if (frame) {
@@ -80045,21 +80058,45 @@ function initApp() {
       const fDoc = fWin?.document || frame.contentDocument;
       if (!fDoc || !fWin) return;
 
+      if (!window.__MS_BASE_DOC_TITLE__) {
+        window.__MS_BASE_DOC_TITLE__ = document.title;
+      }
+      const baseTitle = window.__MS_BASE_DOC_TITLE__;
+      let restoredTitle = false;
+      const restoreTitle = () => {
+        if (restoredTitle) return;
+        restoredTitle = true;
+        if (extractedTitle && document.title === extractedTitle) {
+          document.title = baseTitle;
+        }
+      };
+
       let triggered = false;
       const triggerPrintOnce = () => {
         if (triggered) return;
         triggered = true;
         setTimeout(() => {
           try {
+            if (extractedTitle) {
+              document.title = extractedTitle;
+              try { fDoc.title = extractedTitle; } catch {}
+            }
+            fWin.addEventListener('afterprint', restoreTitle, { once: true });
+            window.addEventListener('afterprint', restoreTitle, { once: true });
             fWin.focus();
             fWin.print();
-          } catch {}
+          } catch {
+            restoreTitle();
+          }
         }, 120);
       };
 
       fDoc.open();
       fDoc.write(htmlDoc);
       fDoc.close();
+      if (extractedTitle) {
+        try { fDoc.title = extractedTitle; } catch {}
+      }
 
       const imgs = Array.from(fDoc.images || []).filter((img) => !img.complete);
       if (imgs.length === 0) {
@@ -80088,6 +80125,9 @@ function initApp() {
         w.document.open();
         w.document.write(popupHtml);
         w.document.close();
+        if (extractedTitle) {
+          try { w.document.title = extractedTitle; } catch {}
+        }
         return;
       }
     }
@@ -80165,11 +80205,12 @@ function initApp() {
       );
     }
 
+    const gdReceiptTitle = `Recibo ${String(gd.numero || gd.id || 'GD').trim()}`;
     const gdDocHtml = `<!DOCTYPE html>
       <html lang="es-AR">
       <head>
         <meta charset="UTF-8">
-        <title>Recibo de Pago ${escapeHtml(gd.numero || '')}</title>
+        <title>${escapeHtml(gdReceiptTitle)}</title>
         <style>
           @page { size: A4 portrait; margin: 14mm; }
           body { font-family: Arial, sans-serif; color: #0f172a; font-size: 9.8pt; margin: 0; }
@@ -80249,7 +80290,7 @@ function initApp() {
         </div>
       </body>
       </html>`;
-    printFondosHtmlDocument(gdDocHtml, opts);
+    printFondosHtmlDocument(gdDocHtml, { ...opts, documentTitle: gdReceiptTitle });
   }
 
   // =========================================================================
@@ -81202,7 +81243,8 @@ function initApp() {
         </div>
       </body>
       </html>`;
-    printFondosHtmlDocument(opDocHtml, { width: 860, height: 720, ...opts });
+    const opReceiptTitle = `Orden de Pago ${String(op.numero || op.id || 'OP').trim()}`;
+    printFondosHtmlDocument(opDocHtml, { width: 860, height: 720, ...opts, documentTitle: opReceiptTitle });
   }
 
   function populateGastosCategorySelectors() {
