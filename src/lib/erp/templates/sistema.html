@@ -9774,46 +9774,47 @@
               </select>
             </div>
 
-            <div class="form-group">
-              <label for="pp-filter-rubro" class="form-label">Rubro</label>
-              <select id="pp-filter-rubro" class="form-select">
-                <option value="">Todos los rubros</option>
-              </select>
-            </div>
-
-            <div class="form-group pp-exclude-rubros-wrap" id="pp-exclude-rubros-wrap">
-              <label for="pp-exclude-rubros-btn" class="form-label">Excluir Rubros</label>
+            <div class="form-group pp-rubros-wrap" id="pp-rubros-wrap">
+              <label for="pp-rubros-btn" class="form-label">Rubros</label>
               <button
                 type="button"
-                id="pp-exclude-rubros-btn"
-                class="form-select pp-exclude-rubros-trigger"
+                id="pp-rubros-btn"
+                class="form-select pp-rubros-trigger"
                 aria-haspopup="true"
                 aria-expanded="false"
-                aria-controls="pp-exclude-rubros-popover"
+                aria-controls="pp-rubros-popover"
               >
-                <span id="pp-exclude-rubros-label" class="pp-exclude-rubros-label">Ninguno</span>
-                <span class="pp-exclude-rubros-caret" aria-hidden="true">▾</span>
+                <span id="pp-rubros-label" class="pp-rubros-label">Todos los rubros</span>
+                <svg class="pp-rubros-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
               </button>
               <div
-                id="pp-exclude-rubros-popover"
-                class="pp-exclude-rubros-popover"
+                id="pp-rubros-popover"
+                class="pp-rubros-popover"
                 role="region"
-                aria-label="Seleccionar rubros a excluir de este pedido"
+                aria-label="Seleccionar rubros a incluir en este pedido"
                 hidden
               >
-                <div class="pp-exclude-rubros-pop-head">
+                <div class="pp-rubros-pop-head">
                   <input
                     type="search"
-                    id="pp-exclude-rubros-search"
+                    id="pp-rubros-search"
                     class="form-input form-input--compact uppercase-input"
                     placeholder="Buscar rubro..."
                     autocomplete="off"
                   >
-                  <button type="button" id="btn-pp-exclude-rubros-clear" class="btn-secondary btn-sm pp-exclude-clear-btn" hidden>
-                    Limpiar
-                  </button>
                 </div>
-                <div id="pp-exclude-rubros-list" class="pp-exclude-rubros-list"></div>
+                <div id="pp-rubros-all-row" class="pp-rubros-pop-all" hidden>
+                  <label class="pp-rubro-opt pp-rubro-opt--all">
+                    <span class="pp-rubro-opt-left">
+                      <input type="checkbox" id="pp-rubros-select-all" checked>
+                      <span class="pp-rubro-opt-name">Todos los rubros</span>
+                    </span>
+                    <span id="pp-rubros-all-count" class="pp-rubro-opt-count">0/0</span>
+                  </label>
+                </div>
+                <div id="pp-rubros-list" class="pp-rubros-list"></div>
               </div>
             </div>
 
@@ -9835,8 +9836,6 @@
               >
             </div>
           </div>
-
-          <div id="pp-excluded-rubros-bar" class="pp-excluded-rubros-bar" hidden></div>
 
           <div class="table-meta-bar" style="margin-block-top:0.65rem;">
             <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
