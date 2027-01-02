@@ -1007,6 +1007,44 @@ textarea:focus::placeholder,
   border-color: #ad9153;
 }
 
+.btn-page-num {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #c3ad7b;
+  background: linear-gradient(180deg, #eae0ca 0%, #dcd0b4 100%);
+  color: #24211c;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: auto;
+}
+
+.btn-page-num:hover:not(.is-active) {
+  background: linear-gradient(180deg, #e0d1b0 0%, #cfb98c 100%);
+  border-color: #ad9153;
+}
+
+.btn-page-num.is-active {
+  border-color: #9e7d2c;
+  background: linear-gradient(180deg, #cfa443 0%, #b48826 100%);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .btn-page-num {
+  border-color: rgba(212, 175, 55, 0.55);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.28) 0%, rgba(168, 134, 34, 0.22) 100%);
+  color: #f7e3a1;
+}
+
+html[data-theme="dark"] .btn-page-num.is-active {
+  border-color: var(--gold-light);
+  background: linear-gradient(135deg, #f5d77f 0%, #d4af37 55%, #997419 100%);
+  color: #090a0d;
+}
+
 .btn-page:disabled {
   opacity: 0.4;
   cursor: not-allowed;

@@ -118,6 +118,130 @@ html[data-brand="minisistema"] .reiki-btn-primary:hover:not(:disabled) {
   color: var(--ms-primary) !important;
 }
 
+/* Jerarquía visual MiniSistema (Base y Opción 1): botones de comando más oscuros/destacados, campos más claros */
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-secondary,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-page,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-page-num,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-back-home,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-geo-plus,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-pwa,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-mult-chip,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-edit-row {
+  background: var(--ms-primary, #112D3A);
+  border-color: color-mix(in srgb, var(--ms-primary, #112D3A) 85%, #000000);
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(17, 45, 58, 0.14);
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-page-num.is-active {
+  background: var(--ms-accent, #56D7A1);
+  border-color: color-mix(in srgb, var(--ms-accent, #56D7A1) 82%, #000000);
+  color: var(--ms-primary, #112D3A);
+  font-weight: 800;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-secondary:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-page:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-back-home:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-geo-plus:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-pwa:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-mult-chip:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .btn-edit-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ms-primary, #112D3A) 86%, var(--ms-accent, #56D7A1));
+  border-color: var(--ms-accent, #56D7A1);
+  color: #FFFFFF;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .nav-tab {
+  background: color-mix(in srgb, var(--ms-primary, #112D3A) 90%, #ffffff);
+  border-color: color-mix(in srgb, var(--ms-primary, #112D3A) 82%, #000000);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .nav-tab:hover {
+  background: color-mix(in srgb, var(--ms-primary, #112D3A) 82%, var(--ms-accent, #56D7A1));
+  border-color: var(--ms-accent, #56D7A1);
+  color: #FFFFFF;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .nav-tab.is-active {
+  background: var(--ms-accent, #56D7A1);
+  border-color: color-mix(in srgb, var(--ms-accent, #56D7A1) 82%, #000000);
+  color: var(--ms-primary, #112D3A);
+  font-weight: 800;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .form-input,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .form-select,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) textarea.form-input {
+  background-color: #f4f8fa;
+  border-color: #c4d7e0;
+  color: #112D3A;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .erp-fieldset .form-input,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .erp-fieldset .form-select,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .erp-fieldset textarea.form-input {
+  background-color: #ffffff;
+  border-color: #bdd1db;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .form-input:focus,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) .form-select:focus,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"]):not([data-theme="dark"]) textarea.form-input:focus {
+  background-color: #ffffff;
+  border-color: var(--ms-accent, #56D7A1);
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-secondary,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-page,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-page-num,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-back-home,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-geo-plus,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-pwa,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-mult-chip,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-edit-row {
+  background: color-mix(in srgb, var(--ms-primary, #112D3A) 76%, var(--ms-accent, #56D7A1));
+  border-color: color-mix(in srgb, var(--ms-accent, #56D7A1) 60%, transparent);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-page-num.is-active {
+  background: var(--ms-accent, #56D7A1);
+  border-color: var(--ms-accent, #56D7A1);
+  color: var(--ms-primary, #112D3A);
+  font-weight: 800;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-secondary:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-page:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-back-home:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-geo-plus:hover:not(:disabled),
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .btn-edit-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ms-primary, #112D3A) 64%, var(--ms-accent, #56D7A1));
+  border-color: var(--ms-accent, #56D7A1);
+  color: #FFFFFF;
+}
+
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .form-input,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .form-select,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .erp-fieldset .form-input,
+html[data-brand="minisistema"]:not([data-tenant="casanueva"])[data-theme="dark"] .erp-fieldset .form-select {
+  background-color: #0d222c;
+  border-color: rgba(86, 215, 161, 0.3);
+  color: #f8fafc;
+}
+
+/* Mantener botón Volver dentro de la barra superior oscura (.erp-topbar) */
+html[data-brand="minisistema"] .erp-topbar .btn-back-home {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+  color: #ffffff !important;
+}
+
 /* 3. CABECERA SUPERIOR DEL ERP (.erp-topbar) */
 html[data-brand="minisistema"] .erp-topbar {
   background: var(--ms-primary) !important;
@@ -581,8 +705,15 @@ html[data-theme="dark"] .ms-sa-card:not(.ms-sa-card--highlight) {
   border: 1.5px solid #c4d7e0;
   font-size: 0.9rem;
   color: #112D3A;
-  background: #FFFFFF;
+  background: #f4f8fa;
   box-sizing: border-box;
+}
+
+.ms-sa-input:focus,
+.ms-sa-select:focus {
+  background: #FFFFFF;
+  border-color: #56D7A1;
+  outline: none;
 }
 
 html[data-theme="dark"] .ms-sa-input,
@@ -627,15 +758,26 @@ html[data-theme="dark"] .ms-sa-label {
 }
 
 .ms-sa-btn--outline {
-  background: #FFFFFF;
-  color: #112D3A;
+  background: #112D3A;
+  color: #FFFFFF;
   border: 1.5px solid #112D3A;
 }
 
+.ms-sa-btn--outline:hover:not(:disabled) {
+  background: #1a4254;
+  border-color: #56D7A1;
+  color: #FFFFFF;
+}
+
 html[data-theme="dark"] .ms-sa-btn--outline {
-  background: #112D3A;
+  background: #1b4354;
   color: #FFFFFF;
   border-color: #56D7A1;
+}
+
+html[data-theme="dark"] .ms-sa-btn--outline:hover:not(:disabled) {
+  background: #23556a;
+  color: #FFFFFF;
 }
 
 .ms-sa-pill {
@@ -1274,48 +1416,76 @@ html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary-theme,
 html[data-brand="minisistema"][data-tenant="casanueva"] .btn-header-search,
 html[data-brand="minisistema"][data-tenant="casanueva"] .pwa-update-toast__btn,
 html[data-brand="minisistema"][data-tenant="casanueva"] .reiki-btn-primary {
-  background: linear-gradient(180deg, #e7d8b5 0%, #dac492 100%) !important;
-  border: 1px solid #bfa66d !important;
-  color: #24211c !important;
-  font-weight: 700 !important;
-  box-shadow: 0 2px 6px rgba(84, 69, 36, 0.12) !important;
+  background: linear-gradient(180deg, #e2cf9f 0%, #d2b67a 100%) !important;
+  border: 1px solid #ae9253 !important;
+  color: #1f1c17 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 6px rgba(84, 69, 36, 0.14) !important;
 }
 
 html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"] .btn-primary-theme:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"] .btn-header-search:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"] .reiki-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #dfcb9f 0%, #cfb47a 100%) !important;
-  border-color: #ab8f52 !important;
+  background: linear-gradient(180deg, #d8c088 0%, #c4a460 100%) !important;
+  border-color: #997d3f !important;
   color: #191612 !important;
-  box-shadow: 0 4px 10px rgba(84, 69, 36, 0.16) !important;
+  box-shadow: 0 4px 10px rgba(84, 69, 36, 0.18) !important;
 }
 
-/* Botones secundarios y navegación en piedra cálida */
+/* Botones secundarios y de comando: champagne cálido sólido (siempre más oscuros que los campos editables) */
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-secondary,
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page-num,
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-back-home,
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-geo-plus,
-html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab {
-  background: #f5f2ea;
-  border-color: #ddd6c7;
-  color: #363026;
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-pwa,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-mult-chip,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-edit-row {
+  background: linear-gradient(180deg, #e8dbc0 0%, #dac79f 100%);
+  border-color: #bfa66d;
+  color: #24211c;
+  font-weight: 700;
+  box-shadow: 0 2px 5px rgba(84, 69, 36, 0.1);
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page-num.is-active {
+  background: linear-gradient(180deg, #cfa443 0%, #b48826 100%);
+  border-color: #9e7d2c;
+  color: #ffffff;
+  font-weight: 800;
 }
 
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-secondary:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-page:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-back-home:hover:not(:disabled),
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-geo-plus:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-pwa:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-mult-chip:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .btn-edit-row:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dfd0ae 0%, #cdb584 100%);
+  border-color: #a98e54;
+  color: #191612;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab {
+  background: #e7decb;
+  border-color: #cabba0;
+  color: #2b251c;
+  font-weight: 700;
+}
+
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab:hover {
-  background: #ece7da;
-  border-color: #bfa66d;
-  color: #1e1a14;
+  background: #dfd3b8;
+  border-color: #b49654;
+  color: #191612;
 }
 
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .nav-tab.is-active {
-  background: #efe7d4;
-  border-color: #bfa66d;
-  color: #6b521f;
+  background: linear-gradient(180deg, #e5d4ab 0%, #d5bc83 100%);
+  border-color: #b49654;
+  color: #1f1c17;
+  font-weight: 800;
 }
 
 /* Tarjetas, encabezados, barras de filtros y contenedores en piedra/marfil cálido */
@@ -1347,13 +1517,20 @@ html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"])
   color: #6b521f;
 }
 
-/* Inputs y selectores: piedra cálida suave (adiós azulado #eef2ff) */
+/* Inputs y selectores: piedra cálida suave sobre tarjetas blancas y blanco limpio sobre fieldsets sombreados */
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input,
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-select,
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) textarea.form-input {
   background-color: #f4f1ea;
   border-color: #d6cfc0;
   color: #24211c;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-fieldset .form-input,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-fieldset .form-select,
+html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .erp-fieldset textarea.form-input {
+  background-color: #ffffff;
+  border-color: #d4cbb9;
 }
 
 html[data-brand="minisistema"][data-tenant="casanueva"]:not([data-theme="dark"]) .form-input::placeholder,
@@ -1456,8 +1633,42 @@ html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .welc
   border-color: rgba(205, 177, 114, 0.28);
 }
 
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-secondary,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-page,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-page-num,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-back-home,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-geo-plus,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-pwa,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-mult-chip,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-edit-row {
+  background: linear-gradient(180deg, #3c362a 0%, #2f2a20 100%);
+  border-color: rgba(205, 177, 114, 0.58);
+  color: #f0dfb6;
+  font-weight: 700;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-page-num.is-active {
+  background: linear-gradient(180deg, #e0cd9e 0%, #c7ab6c 100%);
+  border-color: #d6be86;
+  color: #191612;
+  font-weight: 800;
+}
+
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-secondary:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-page:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-back-home:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-geo-plus:hover:not(:disabled),
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .btn-edit-row:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4b4333 0%, #3a3326 100%);
+  border-color: #d6be86;
+  color: #fff6df;
+}
+
 html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .form-input,
-html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .form-select {
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .form-select,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .erp-fieldset .form-input,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .erp-fieldset .form-select,
+html[data-brand="minisistema"][data-tenant="casanueva"][data-theme="dark"] .erp-fieldset textarea.form-input {
   background-color: #12110e;
   border-color: rgba(226, 217, 198, 0.22);
   color: #f3efe6;

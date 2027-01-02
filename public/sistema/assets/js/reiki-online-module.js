@@ -170,7 +170,7 @@
             '<span class="module-breadcrumb" id="ro-detail-breadcrumb">Reiki online</span>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:0.5rem;">' +
-            '<button type="button" id="ro-refresh-btn" style="padding:6px 12px;border-radius:8px;border:1px solid #836DAD;background:#fff;color:#836DAD;font-size:12px;font-weight:700;cursor:pointer;">Actualizar datos</button>' +
+            '<button type="button" id="ro-refresh-btn" style="padding:6px 12px;border-radius:8px;border:1px solid #836DAD;background:#836DAD;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Actualizar datos</button>' +
           '</div>' +
         '</div>' +
         '<div id="ro-detail-body" style="padding:1rem 0;"></div>';
@@ -572,7 +572,7 @@
                     }).join('') +
                   '</select>' +
                   '<button type="button" data-ro-prop-approve="' + esc(pr.id) + '" style="padding:6px 10px;border:none;border-radius:6px;background:#836DAD;color:#fff;font-weight:700;cursor:pointer;font-size:12px;">Aprobar y Vincular</button>' +
-                  '<button type="button" data-ro-prop-dismiss="' + esc(pr.id) + '" style="padding:6px 10px;border:1px solid #ccd5db;border-radius:6px;background:#fff;color:#526570;font-weight:700;cursor:pointer;font-size:12px;">Descartar</button>' +
+                  '<button type="button" data-ro-prop-dismiss="' + esc(pr.id) + '" style="padding:6px 10px;border:1px solid #2B1F42;border-radius:6px;background:#2B1F42;color:#fff;font-weight:700;cursor:pointer;font-size:12px;">Descartar</button>' +
                 '</div>' +
               '</div>';
             }).join('') +
@@ -595,9 +595,9 @@
               '<p style="margin:0;font-size:12px;color:#526570;">' + esc(cat.description) + '</p>' +
             '</div>' +
             '<div style="display:flex;gap:6px;">' +
-              '<button type="button" data-ro-cat-up="' + esc(cat.id) + '" style="padding:5px 9px;border:1px solid #ccd5db;border-radius:6px;background:#fff;cursor:pointer;font-weight:700;">↑</button>' +
-              '<button type="button" data-ro-cat-down="' + esc(cat.id) + '" style="padding:5px 9px;border:1px solid #ccd5db;border-radius:6px;background:#fff;cursor:pointer;font-weight:700;">↓</button>' +
-              '<button type="button" data-ro-cat-del="' + esc(cat.id) + '" style="padding:5px 10px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;cursor:pointer;font-weight:700;font-size:12px;">Eliminar Categoría</button>' +
+              '<button type="button" data-ro-cat-up="' + esc(cat.id) + '" style="padding:5px 9px;border:1px solid #2B1F42;border-radius:6px;background:#2B1F42;color:#fff;cursor:pointer;font-weight:700;">↑</button>' +
+              '<button type="button" data-ro-cat-down="' + esc(cat.id) + '" style="padding:5px 9px;border:1px solid #2B1F42;border-radius:6px;background:#2B1F42;color:#fff;cursor:pointer;font-weight:700;">↓</button>' +
+              '<button type="button" data-ro-cat-del="' + esc(cat.id) + '" style="padding:5px 10px;border:1px solid #ef4444;border-radius:6px;background:#fee2e2;color:#991b1b;cursor:pointer;font-weight:700;font-size:12px;">Eliminar Categoría</button>' +
             '</div>' +
           '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + (thBadges || '<em style="font-size:12px;color:#526570;">Sin terapias vinculadas.</em>') + '</div>' +

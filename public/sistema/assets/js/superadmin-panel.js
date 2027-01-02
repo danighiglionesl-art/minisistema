@@ -2525,7 +2525,7 @@
             '</td>' +
             '<td style="padding:0.5rem;">' +
               '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-                '<button type="button" data-tree-toggle="' + esc(m.key) + '" style="border:1px solid rgba(17,45,58,0.2);background:#fff;color:#112D3A;border-radius:6px;padding:0.15rem 0.45rem;font-size:0.74rem;font-weight:900;cursor:pointer;" title="Desplegar / ocultar submódulos">' +
+                '<button type="button" data-tree-toggle="' + esc(m.key) + '" style="border:1px solid #112D3A;background:#112D3A;color:#fff;border-radius:6px;padding:0.15rem 0.45rem;font-size:0.74rem;font-weight:900;cursor:pointer;" title="Desplegar / ocultar submódulos">' +
                   '<span data-tree-arrow="' + esc(m.key) + '">' + (isExpanded ? '▼' : '▶') + '</span> ' +
                   '<span data-tree-count="' + esc(m.key) + '">' + selCnt + '/' + totCnt + '</span>' +
                 '</button>' +
@@ -6464,7 +6464,7 @@
           '<tr data-mp-parent-row="' + esc(m.key) + '" style="border-bottom:1px solid rgba(17,45,58,0.12);">' +
             '<td style="padding:0.5rem;">' +
               '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-                '<button type="button" data-mp-toggle="' + esc(m.key) + '" style="border:1px solid rgba(17,45,58,0.2);background:#fff;color:#112D3A;border-radius:6px;padding:0.15rem 0.45rem;font-size:0.74rem;font-weight:900;cursor:pointer;" title="Desplegar / ocultar submódulos">' +
+                '<button type="button" data-mp-toggle="' + esc(m.key) + '" style="border:1px solid #112D3A;background:#112D3A;color:#fff;border-radius:6px;padding:0.15rem 0.45rem;font-size:0.74rem;font-weight:900;cursor:pointer;" title="Desplegar / ocultar submódulos">' +
                   '<span data-mp-arrow="' + esc(m.key) + '">' + (isExpanded ? '▼' : '▶') + '</span> ' +
                   '<span>' + subs.length + '</span>' +
                 '</button>' +

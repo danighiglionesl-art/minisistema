@@ -230,7 +230,7 @@
             '<span class="module-breadcrumb" id="cf-detail-breadcrumb">Club Fidel</span>' +
           '</div>' +
           '<div style="display:inline-flex;align-items:center;gap:0.55rem;">' +
-            '<button type="button" id="cf-refresh-btn" style="padding:0.38rem 0.8rem;border-radius:8px;border:1px solid #112D3A;background:#fff;color:#112D3A;font-weight:800;font-size:0.78rem;cursor:pointer;">↻ Actualizar en Vivo</button>' +
+            '<button type="button" id="cf-refresh-btn" style="padding:0.38rem 0.8rem;border-radius:8px;border:1px solid #112D3A;background:#1b4457;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;">↻ Actualizar en Vivo</button>' +
             '<a href="https://www.clubfidel.com.ar" target="_blank" rel="noopener" style="padding:0.38rem 0.8rem;border-radius:8px;background:#112D3A;color:#56D7A1;font-weight:800;font-size:0.78rem;text-decoration:none;">Abrir App ↗</a>' +
           '</div>' +
         '</div>' +
@@ -545,7 +545,7 @@
             '<form id="cf-pos-rev-form" style="display:grid;gap:10px;">' +
               '<label style="font-size:12.5px;font-weight:700;">Comprobante Original (externalTxId) *<input name="externalTxId" required placeholder="Ej: FC-123456" style="' + inputStyle() + '"></label>' +
               '<label style="font-size:12.5px;font-weight:700;">Motivo de Anulación *<input name="reason" required placeholder="Nota de crédito / devolución" style="' + inputStyle() + '"></label>' +
-              '<button type="submit" style="padding:9px 16px;border:1px solid #991b1b;border-radius:9px;background:#fff;color:#991b1b;font-weight:800;font-size:13px;cursor:pointer;">Revertir Puntos del Comprobante</button>' +
+              '<button type="submit" style="padding:9px 16px;border:1px solid #ef4444;border-radius:9px;background:#fee2e2;color:#991b1b;font-weight:800;font-size:13px;cursor:pointer;">Revertir Puntos del Comprobante</button>' +
             '</form>' +
           '</div>' +
         '</div>' +
@@ -759,7 +759,7 @@
           '<td style="padding:10px 8px;">' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
               '<button type="button" data-save-merchant="' + esc(m.id) + '" style="' + btnMintStyle() + 'padding:6px 10px;">Guardar</button>' +
-              '<button type="button" data-gen-erpkey="' + esc(m.id) + '" style="padding:6px 10px;border:1px solid #112D3A;border-radius:8px;background:#fff;color:#112D3A;font-size:12px;font-weight:800;cursor:pointer;">+ API Key ERP</button>' +
+              '<button type="button" data-gen-erpkey="' + esc(m.id) + '" style="padding:6px 10px;border:1px solid #112D3A;border-radius:8px;background:#112D3A;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">+ API Key ERP</button>' +
             '</div>' +
           '</td>' +
         '</tr>';
@@ -1500,7 +1500,7 @@
               '<td style="padding:8px;"><code>' + esc(ek.keyPrefix) + '••••••••</code></td>' +
               '<td style="padding:8px;">' + esc(fmtDate(ek.lastUsedAt)) + '</td>' +
               '<td style="padding:8px;">' + (ek.isActive ? '<span style="color:#065f46;font-weight:800;">Activa</span>' : '<span style="color:#991b1b;">Revocada</span>') + '</td>' +
-              '<td style="padding:8px;">' + (ek.isActive ? '<button type="button" data-rev-key="' + esc(ek.id) + '" style="padding:5px 10px;border:1px solid #991b1b;border-radius:6px;background:#fff;color:#991b1b;font-size:12px;font-weight:700;cursor:pointer;">Revocar</button>' : '—') + '</td>' +
+              '<td style="padding:8px;">' + (ek.isActive ? '<button type="button" data-rev-key="' + esc(ek.id) + '" style="padding:5px 10px;border:1px solid #ef4444;border-radius:6px;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:700;cursor:pointer;">Revocar</button>' : '—') + '</td>' +
             '</tr>'
           );
         });

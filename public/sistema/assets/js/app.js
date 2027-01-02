@@ -14686,9 +14686,6 @@ function syncUnifiedPaginationControls(pageIndEl, prevBtnEl, nextBtnEl, currentP
     const btnNum = document.createElement('button');
     btnNum.type = 'button';
     btnNum.className = `btn-page-num${isAct ? ' is-active' : ''}`;
-    btnNum.style.cssText = isAct
-      ? 'min-width:34px; height:34px; padding:0 0.5rem; border-radius:8px; border:1px solid var(--gold-primary, #c89b2b); background:var(--gold-primary, #c89b2b); color:#ffffff; font-size:0.84rem; font-weight:700; cursor:pointer; width:auto;'
-      : 'min-width:34px; height:34px; padding:0 0.5rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:600; cursor:pointer; width:auto;';
     btnNum.textContent = String(p);
     btnNum.addEventListener('click', () => {
       if (p !== cur && typeof onPageChange === 'function') {
@@ -14731,7 +14728,7 @@ function renderTenByTenPaginationBar({
   pagBar.style.border = '1px solid var(--border-subtle, #e2e8f0)';
   pagBar.style.background = 'var(--bg-surface, #ffffff)';
 
-  const navBtnStyle = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:500; cursor:pointer; width:auto;';
+  const navBtnStyle = 'min-height:34px; padding:0.35rem 0.85rem; border-radius:8px; font-size:0.84rem; cursor:pointer; width:auto;';
 
   const btnFirst = document.createElement('button');
   btnFirst.type = 'button';
@@ -14772,9 +14769,6 @@ function renderTenByTenPaginationBar({
     const btnNum = document.createElement('button');
     btnNum.type = 'button';
     btnNum.className = `btn-page-num${isAct ? ' is-active' : ''}`;
-    btnNum.style.cssText = isAct
-      ? 'min-width:34px; height:34px; padding:0 0.5rem; border-radius:8px; border:1px solid var(--gold-primary, #c89b2b); background:var(--gold-primary, #c89b2b); color:#ffffff; font-size:0.84rem; font-weight:700; cursor:pointer; width:auto;'
-      : 'min-width:34px; height:34px; padding:0 0.5rem; border-radius:8px; border:1px solid var(--border-subtle, #e2e8f0); background:#ffffff; color:var(--text-primary, #0f172a); font-size:0.84rem; font-weight:600; cursor:pointer; width:auto;';
     btnNum.textContent = String(p);
     btnNum.addEventListener('click', () => {
       if (p !== cur && typeof onPageChange === 'function') {

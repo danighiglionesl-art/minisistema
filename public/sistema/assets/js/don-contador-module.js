@@ -177,7 +177,7 @@
             '<button type="button" class="btn-back-home" id="dc-back-menu">← Volver a Don Contador</button>' +
             '<span class="module-breadcrumb" id="dc-detail-breadcrumb">Don Contador</span>' +
           '</div>' +
-          '<button type="button" id="dc-refresh-btn" style="padding:6px 12px;border-radius:8px;border:1px solid #D6E4EE;background:#fff;color:#205578;font-size:12px;font-weight:700;cursor:pointer;">Actualizar datos</button>' +
+          '<button type="button" id="dc-refresh-btn" style="padding:6px 12px;border-radius:8px;border:1px solid #112D3A;background:#112D3A;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Actualizar datos</button>' +
         '</div>' +
         '<div id="dc-detail-body" style="padding:1rem 0;"></div>';
       erpMain.appendChild(secDetail);

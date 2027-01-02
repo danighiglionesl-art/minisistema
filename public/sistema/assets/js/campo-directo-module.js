@@ -118,23 +118,23 @@
       '.cd-seg-btn.is-active{background:#112D3A;color:#56D7A1;}' +
       '.cd-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;}' +
       '.cd-filters-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;}' +
-      '.cd-input,.cd-select{height:38px;padding:0 12px;font-size:12.5px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;box-sizing:border-box;}' +
-      '.cd-input:focus,.cd-select:focus{outline:none;border-color:#112D3A;box-shadow:0 0 0 2px rgba(86,215,161,0.28);}' +
+      '.cd-input,.cd-select{height:38px;padding:0 12px;font-size:12.5px;border:1px solid #cbd5e1;border-radius:8px;background:#f4f8fa;color:#0f172a;box-sizing:border-box;}' +
+      '.cd-input:focus,.cd-select:focus{outline:none;background:#ffffff;border-color:#112D3A;box-shadow:0 0 0 2px rgba(86,215,161,0.28);}' +
       '.cd-btn-primary{height:38px;padding:0 16px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid #112D3A;background:#112D3A;color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}' +
       '.cd-btn-primary:hover{background:#183d4e;}' +
       '.cd-btn-accent{height:38px;padding:0 16px;font-size:12.5px;font-weight:800;border-radius:8px;border:1px solid #3ec48c;background:#56D7A1;color:#112D3A;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}' +
       '.cd-btn-accent:hover{background:#46c791;}' +
-      '.cd-btn-secondary{height:38px;padding:0 14px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#112D3A;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}' +
-      '.cd-btn-secondary:hover{background:#f8fafc;border-color:#112D3A;}' +
+      '.cd-btn-secondary{height:38px;padding:0 14px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid #112D3A;background:#1b4457;color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}' +
+      '.cd-btn-secondary:hover{background:#112D3A;border-color:#56D7A1;}' +
       '.cd-btn-danger{height:38px;padding:0 14px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid #dc2626;background:#dc2626;color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}' +
       '.cd-act-group{display:inline-flex;gap:6px;align-items:center;justify-content:flex-end;}' +
       '.cd-act-btn{height:30px;min-width:74px;padding:0 10px;font-size:11.5px;font-weight:700;border-radius:6px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;}' +
       '.cd-act-btn--edit{background:#112D3A;color:#ffffff;}' +
       '.cd-act-btn--edit:hover{background:#1a4254;}' +
-      '.cd-act-btn--del{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}' +
-      '.cd-act-btn--del:hover{background:#fee2e2;}' +
-      '.cd-act-btn--icon{height:28px;min-width:28px;padding:0 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#112D3A;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}' +
-      '.cd-act-btn--icon:hover{border-color:#112D3A;background:#e2e8f0;}' +
+      '.cd-act-btn--del{background:#fee2e2;color:#991b1b;border-color:#ef4444;}' +
+      '.cd-act-btn--del:hover{background:#fecaca;}' +
+      '.cd-act-btn--icon{height:28px;min-width:28px;padding:0 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #112D3A;background:#1b4457;color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}' +
+      '.cd-act-btn--icon:hover{border-color:#56D7A1;background:#112D3A;}' +
       '.cd-table-wrap{overflow-x:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;}' +
       '.cd-table{width:100%;border-collapse:collapse;text-align:left;}' +
       '.cd-table thead tr{background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:11px;text-transform:uppercase;color:#64748b;}' +

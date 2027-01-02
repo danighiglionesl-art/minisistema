@@ -155,6 +155,88 @@ html[data-brand="paseo-alberdi"] .btn-outline-theme:hover {
   color: #1C1B1E !important;
 }
 
+/* Botones de comando secundarios en Carbón sólido (siempre más oscuros que los campos editables) */
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-secondary,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-page,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-page-num,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-back-home,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-geo-plus,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-pwa,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-mult-chip,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-edit-row {
+  background: #1C1B1E;
+  border-color: #2f2e33;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-page-num.is-active {
+  background: #BDF200;
+  border-color: #a6d600;
+  color: #1C1B1E;
+  font-weight: 800;
+}
+
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-secondary:hover:not(:disabled),
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-page:hover:not(:disabled),
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-back-home:hover:not(:disabled),
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-geo-plus:hover:not(:disabled),
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .btn-edit-row:hover:not(:disabled) {
+  background: #2c2b30;
+  border-color: #BDF200;
+  color: #BDF200;
+}
+
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .form-input,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .form-select,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) textarea.form-input {
+  background-color: #f5f6f7;
+  border-color: #cfd4dc;
+  color: #1C1B1E;
+}
+
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .erp-fieldset .form-input,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .erp-fieldset .form-select,
+html[data-brand="paseo-alberdi"]:not([data-theme="dark"]) .erp-fieldset textarea.form-input {
+  background-color: #ffffff;
+  border-color: #cfd4dc;
+}
+
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-secondary,
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-page,
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-page-num,
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-back-home,
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-geo-plus,
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-edit-row {
+  background: #2a292e;
+  border-color: rgba(189, 242, 0, 0.52);
+  color: #f4f4f5;
+  font-weight: 700;
+}
+
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-page-num.is-active {
+  background: #BDF200;
+  border-color: #BDF200;
+  color: #1C1B1E;
+  font-weight: 800;
+}
+
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-secondary:hover:not(:disabled),
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-page:hover:not(:disabled),
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-back-home:hover:not(:disabled),
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-geo-plus:hover:not(:disabled),
+html[data-brand="paseo-alberdi"][data-theme="dark"] .btn-edit-row:hover:not(:disabled) {
+  background: #36353b;
+  border-color: #BDF200;
+  color: #BDF200;
+}
+
+html[data-brand="paseo-alberdi"] .erp-topbar .btn-back-home {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+  color: #ffffff !important;
+}
+
 /* ==========================================================================
    3. CABECERA SUPERIOR DEL ERP (/sistema .erp-topbar)
    Fondo Carbón #1C1B1E + Logotipo Horizontal Oficial (Manual pág. 4 y 8)

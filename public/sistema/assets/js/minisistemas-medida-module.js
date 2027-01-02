@@ -1327,10 +1327,10 @@
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#F7F5EE;padding:8px 12px;border-radius:8px;border:1px solid #d1dfd5;margin-bottom:10px;">' +
             '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#1C4328;">' +
               '<span>Aplicar tarifa general:</span>' +
-              '<button type="button" data-mm-tier="minorista" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#fff;font-size:11px;font-weight:800;">Minorista</button>' +
-              '<button type="button" data-mm-tier="lista1" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#fff;font-size:11px;font-weight:800;">Lista 1</button>' +
-              '<button type="button" data-mm-tier="lista2" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#fff;font-size:11px;font-weight:800;">Lista 2</button>' +
-              '<button type="button" data-mm-tier="lista3" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#fff;font-size:11px;font-weight:800;">Lista 3</button>' +
+              '<button type="button" data-mm-tier="minorista" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#2a5c3a;color:#fff;font-size:11px;font-weight:800;">Minorista</button>' +
+              '<button type="button" data-mm-tier="lista1" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#2a5c3a;color:#fff;font-size:11px;font-weight:800;">Lista 1</button>' +
+              '<button type="button" data-mm-tier="lista2" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#2a5c3a;color:#fff;font-size:11px;font-weight:800;">Lista 2</button>' +
+              '<button type="button" data-mm-tier="lista3" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#2a5c3a;color:#fff;font-size:11px;font-weight:800;">Lista 3</button>' +
               '<button type="button" data-mm-tier="auto" style="cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-size:11px;font-weight:800;">⚡ Cálculo Automático</button>' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
@@ -1391,10 +1391,10 @@
           ? '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px;">' +
               '<span>Página ' + STATE.ordersPage + ' de ' + totalPages + ' (' + filtered.length + ' presupuestos)</span>' +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                '<button type="button" id="mm-page-first" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">« Primero</button>' +
-                '<button type="button" id="mm-page-prev" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">‹ Anterior</button>' +
-                '<button type="button" id="mm-page-next" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">Siguiente ›</button>' +
-                '<button type="button" id="mm-page-last" data-total-pages="' + totalPages + '" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;">Último »</button>' +
+                '<button type="button" id="mm-page-first" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-weight:700;">« Primero</button>' +
+                '<button type="button" id="mm-page-prev" ' + (STATE.ordersPage <= 1 ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-weight:700;">‹ Anterior</button>' +
+                '<button type="button" id="mm-page-next" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-weight:700;">Siguiente ›</button>' +
+                '<button type="button" id="mm-page-last" data-total-pages="' + totalPages + '" ' + (STATE.ordersPage >= totalPages ? 'disabled' : '') + ' style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-weight:700;">Último »</button>' +
               '</div>' +
             '</div>'
           : '') +
@@ -1436,7 +1436,7 @@
         '<div style="background:#F7F5EE;border:2px solid #1C4328;border-radius:12px;padding:16px;margin-bottom:14px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
             '<h4 style="margin:0;color:#1C4328;font-size:15px;">' + (edProd ? '✏️ Editar Producto: ' + esc(edProd.name) : '➕ Alta de Nuevo Producto en Mate-Mática') + '</h4>' +
-            '<button type="button" id="mm-close-prod-form" style="cursor:pointer;padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:800;">✕ Cerrar</button>' +
+            '<button type="button" id="mm-close-prod-form" style="cursor:pointer;padding:4px 10px;border-radius:6px;border:1px solid #1C4328;background:#1C4328;color:#fff;font-weight:800;">✕ Cerrar</button>' +
           '</div>' +
           '<form id="mm-prod-abm-form" style="display:grid;gap:10px;">' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">' +

@@ -982,7 +982,7 @@
               '<div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.7rem;">' +
                 (STATE.profiles || []).map(function (prof) {
                   return (
-                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-lab-add-profile="' + esc(prof.id) + '" style="padding:0.26rem 0.6rem;font-size:0.73rem;background:#fff;">+ ' + esc(prof.nombre) + '</button>'
+                    '<button type="button" class="ms-sa-btn ms-sa-btn--outline" data-lab-add-profile="' + esc(prof.id) + '" style="padding:0.26rem 0.6rem;font-size:0.73rem;">+ ' + esc(prof.nombre) + '</button>'
                   );
                 }).join('') +
               '</div>' +

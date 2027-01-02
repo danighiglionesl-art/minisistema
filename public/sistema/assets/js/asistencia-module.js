@@ -460,7 +460,7 @@
           '</select>' +
         '</div>' +
         '<div style="display:flex;gap:0.45rem;">' +
-          '<button type="button" id="ms-asist-clear-filters" style="padding:0.5rem 0.75rem;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#112D3A;font-size:0.78rem;font-weight:700;cursor:pointer;">Limpiar</button>' +
+          '<button type="button" id="ms-asist-clear-filters" style="padding:0.5rem 0.75rem;border-radius:9px;border:1px solid #112D3A;background:#1b4457;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">Limpiar</button>' +
           '<button type="button" id="ms-asist-export-csv" style="padding:0.5rem 0.85rem;border-radius:9px;border:none;background:#112D3A;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">Exportar CSV</button>' +
         '</div>' +
       '</div>';
@@ -653,9 +653,9 @@
                       : '<span style="font-size:10px;color:#b45309;font-weight:700;">⚠ Datos incompletos</span>') + '</div>' +
                   '</td>' +
                   '<td style="padding:0.65rem 0.75rem;text-align:right;white-space:nowrap;">' +
-                    '<button type="button" data-asist-edit-emp="' + esc(e.id) + '" style="padding:0.35rem 0.6rem;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#112D3A;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:3px;">Editar / Horario</button>' +
-                    '<button type="button" data-asist-reset-bio="' + esc(e.id) + '" title="Reiniciar dispositivo biométrico" style="padding:0.35rem 0.55rem;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:3px;">Reset Bio</button>' +
-                    '<button type="button" data-asist-toggle-emp="' + esc(e.id) + '" style="padding:0.35rem 0.55rem;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:' + (e.active === false ? '#047857' : '#b45309') + ';font-size:0.72rem;font-weight:700;cursor:pointer;">' + (e.active === false ? 'Activar' : 'Pausar') + '</button>' +
+                    '<button type="button" data-asist-edit-emp="' + esc(e.id) + '" style="padding:0.35rem 0.6rem;border-radius:8px;border:1px solid #112D3A;background:#112D3A;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:3px;">Editar / Horario</button>' +
+                    '<button type="button" data-asist-reset-bio="' + esc(e.id) + '" title="Reiniciar dispositivo biométrico" style="padding:0.35rem 0.55rem;border-radius:8px;border:1px solid #112D3A;background:#1b4457;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:3px;">Reset Bio</button>' +
+                    '<button type="button" data-asist-toggle-emp="' + esc(e.id) + '" style="padding:0.35rem 0.55rem;border-radius:8px;border:1px solid ' + (e.active === false ? '#047857' : '#b45309') + ';background:' + (e.active === false ? '#047857' : '#b45309') + ';color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer;">' + (e.active === false ? 'Activar' : 'Pausar') + '</button>' +
                   '</td>' +
                 '</tr>'
               );
@@ -739,7 +739,7 @@
               '<input type="number" min="25" max="50000" id="ms-cfg-geo-rad" value="' + esc(geo.radiusMeters || 150) + '" style="width:100%;padding:0.48rem;border:1px solid #cbd5e1;border-radius:9px;">' +
             '</div>' +
             '<div style="display:flex;align-items:flex-end;">' +
-              '<button type="button" id="ms-cfg-geo-here" style="width:100%;padding:0.5rem;border-radius:9px;border:1px solid #112D3A;background:#f8fafc;color:#112D3A;font-size:0.75rem;font-weight:700;cursor:pointer;">Usar mi ubicación</button>' +
+              '<button type="button" id="ms-cfg-geo-here" style="width:100%;padding:0.5rem;border-radius:9px;border:1px solid #112D3A;background:#112D3A;color:#fff;font-size:0.75rem;font-weight:700;cursor:pointer;">Usar mi ubicación</button>' +
             '</div>' +
           '</div>' +
           '<hr style="margin:1rem 0;border:none;border-top:1px solid #e2e8f0;">' +
@@ -773,7 +773,7 @@
           '<input type="text" readonly value="' + esc(fullUrl) + '" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #cbd5e1;border-radius:10px;font-size:0.84rem;background:#f8fafc;color:#112D3A;font-weight:700;">' +
           '<div style="display:flex;flex-wrap:wrap;gap:0.55rem;">' +
             '<a href="' + esc(fullUrl) + '" target="_blank" rel="noopener" style="padding:0.58rem 1rem;border-radius:10px;background:#56D7A1;color:#112D3A;font-size:0.82rem;font-weight:900;text-decoration:none;">Abrir App PWA ↗</a>' +
-            '<button type="button" id="ms-asist-copy-url" style="padding:0.58rem 1rem;border-radius:10px;border:1px solid #112D3A;background:#fff;color:#112D3A;font-size:0.82rem;font-weight:800;cursor:pointer;">Copiar Enlace</button>' +
+            '<button type="button" id="ms-asist-copy-url" style="padding:0.58rem 1rem;border-radius:10px;border:1px solid #112D3A;background:#112D3A;color:#fff;font-size:0.82rem;font-weight:800;cursor:pointer;">Copiar Enlace</button>' +
           '</div>' +
         '</div>' +
         '<div style="background:#fff;border:1px solid rgba(17,45,58,0.12);border-radius:16px;padding:1.35rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:0.75rem;">' +
@@ -855,7 +855,7 @@
             '</div>' +
             '<div style="font-size:0.75rem;color:#64748b;">Si dejás incompletos los datos básicos, la App PWA le exigirá obligatoriamente al empleado completarlos al iniciar sesión.</div>' +
             '<div style="display:flex;justify-content:flex-end;gap:0.6rem;">' +
-              '<button type="button" id="ms-asist-emp-cancel" style="padding:0.55rem 1rem;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="ms-asist-emp-cancel" style="padding:0.55rem 1rem;border-radius:9px;border:1px solid #112D3A;background:#1b4457;color:#fff;font-weight:700;cursor:pointer;">Cancelar</button>' +
               '<button type="submit" style="padding:0.55rem 1.15rem;border-radius:9px;border:none;background:#56D7A1;color:#112D3A;font-weight:900;cursor:pointer;">Guardar Empleado</button>' +
             '</div>' +
           '</form>' +
