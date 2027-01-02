@@ -89257,6 +89257,7 @@ function initApp() {
     hasUnconfirmedChanges: false,
     orderItems: [],
     dismissedArtIds: new Set(),
+    excludedRubroIds: new Set(),
     historyItems: [],
     historyPage: 1,
     selectedExtraArt: null,
@@ -89389,6 +89390,199 @@ function initApp() {
 
     const hasPrev = prevVal && Array.from(sel.options).some((o) => String(o.value) === prevVal);
     sel.value = hasPrev ? prevVal : '';
+
+    if (ppState.excludedRubroIds instanceof Set && allowedRubroIds) {
+      Array.from(ppState.excludedRubroIds).forEach((rid) => {
+        if (!allowedRubroIds.has(Number(rid))) {
+          ppState.excludedRubroIds.delete(rid);
+        }
+      });
+    }
+    renderPpExcludeRubrosUI();
+  }
+
+  function getPpSupplierRubrosWithCounts() {
+    const provId = Number(ppState.selectedProvId) || 0;
+    if (provId <= 0) return [];
+    const countsByRubro = new Map();
+    const seenIds = new Set();
+    (STATE.articulos || []).forEach((art) => {
+      if (!isArtAssignedToSupplier(art, provId)) return;
+      const aid = Number(art.id || 0);
+      if (aid > 0) {
+        if (seenIds.has(aid)) return;
+        seenIds.add(aid);
+      }
+      const rid = Number(art.r);
+      if (rid > 0) {
+        countsByRubro.set(rid, (countsByRubro.get(rid) || 0) + 1);
+      }
+    });
+    return [...(STATE.rubros || [])]
+      .filter((r) => countsByRubro.has(Number(r.id)))
+      .map((r) => ({
+        id: Number(r.id),
+        nombre: String(r.nombre || '').trim().toUpperCase(),
+        count: countsByRubro.get(Number(r.id)) || 0
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-AR'));
+  }
+
+  function setPpExcludeRubrosPopoverOpen(open) {
+    const pop = document.getElementById('pp-exclude-rubros-popover');
+    const btn = document.getElementById('pp-exclude-rubros-btn');
+    if (!pop || !btn) return;
+    const nextOpen = Boolean(open);
+    pop.hidden = !nextOpen;
+    btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (nextOpen) {
+      renderPpExcludeRubrosUI();
+      const searchInp = document.getElementById('pp-exclude-rubros-search');
+      if (searchInp) {
+        try { searchInp.focus({ preventScroll: true }); } catch (_e) { searchInp.focus(); }
+      }
+    }
+  }
+
+  function togglePpExcludedRubro(rubroId) {
+    const rid = Number(rubroId) || 0;
+    if (rid <= 0) return;
+    if (!(ppState.excludedRubroIds instanceof Set)) {
+      ppState.excludedRubroIds = new Set();
+    }
+    if (ppState.excludedRubroIds.has(rid)) {
+      ppState.excludedRubroIds.delete(rid);
+    } else {
+      ppState.excludedRubroIds.add(rid);
+      const selRubro = document.getElementById('pp-filter-rubro');
+      if (selRubro && Number(selRubro.value) === rid) {
+        selRubro.value = '';
+      }
+    }
+    const prevWinX = window.scrollX || window.pageXOffset || 0;
+    const prevWinY = window.scrollY || window.pageYOffset || 0;
+    populatePpMarcasFilter();
+    renderPpExcludeRubrosUI();
+    applyPpSupplierFilters(1);
+    requestAnimationFrame(() => {
+      window.scrollTo({ left: prevWinX, top: prevWinY, behavior: 'auto' });
+    });
+  }
+
+  function clearPpExcludedRubros() {
+    if (ppState.excludedRubroIds instanceof Set) {
+      ppState.excludedRubroIds.clear();
+    } else {
+      ppState.excludedRubroIds = new Set();
+    }
+    populatePpMarcasFilter();
+    renderPpExcludeRubrosUI();
+    applyPpSupplierFilters(1);
+  }
+
+  function renderPpExcludeRubrosUI() {
+    const btn = document.getElementById('pp-exclude-rubros-btn');
+    const lbl = document.getElementById('pp-exclude-rubros-label');
+    const listEl = document.getElementById('pp-exclude-rubros-list');
+    const clearBtn = document.getElementById('btn-pp-exclude-rubros-clear');
+    const barEl = document.getElementById('pp-excluded-rubros-bar');
+    const searchVal = stripAccentsUpper(document.getElementById('pp-exclude-rubros-search')?.value || '');
+    const excludedSet = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds : new Set();
+    const rubros = getPpSupplierRubrosWithCounts();
+    const excludedRubros = rubros.filter((r) => excludedSet.has(r.id));
+
+    if (lbl) {
+      if (excludedRubros.length === 0) {
+        lbl.textContent = 'Ninguno';
+      } else if (excludedRubros.length === 1) {
+        lbl.textContent = `Sin ${excludedRubros[0].nombre}`;
+      } else {
+        lbl.textContent = `${excludedRubros.length} excluidos`;
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('has-exclusions', excludedRubros.length > 0);
+    }
+    if (clearBtn) {
+      clearBtn.hidden = excludedRubros.length === 0;
+    }
+
+    if (listEl) {
+      const prevListScrollTop = listEl.scrollTop;
+      listEl.textContent = '';
+      if (Number(ppState.selectedProvId) <= 0) {
+        const empty = document.createElement('div');
+        empty.className = 'pp-exclude-rubros-empty';
+        empty.textContent = 'Seleccioná un proveedor primero.';
+        listEl.appendChild(empty);
+      } else {
+        const filtered = searchVal
+          ? rubros.filter((r) => stripAccentsUpper(r.nombre).includes(searchVal))
+          : rubros;
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'pp-exclude-rubros-empty';
+          empty.textContent = 'Sin rubros coincidentes.';
+          listEl.appendChild(empty);
+        } else {
+          const frag = document.createDocumentFragment();
+          filtered.forEach((r) => {
+            const isExcl = excludedSet.has(r.id);
+            const row = document.createElement('label');
+            row.className = 'pp-exclude-rubro-opt' + (isExcl ? ' is-excluded' : '');
+            const left = document.createElement('span');
+            left.className = 'pp-exclude-rubro-opt-left';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.checked = isExcl;
+            chk.addEventListener('change', () => togglePpExcludedRubro(r.id));
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'pp-exclude-rubro-opt-name';
+            nameSpan.textContent = r.nombre;
+            left.appendChild(chk);
+            left.appendChild(nameSpan);
+
+            const cntSpan = document.createElement('span');
+            cntSpan.className = 'pp-exclude-rubro-opt-count';
+            cntSpan.textContent = String(r.count);
+
+            row.appendChild(left);
+            row.appendChild(cntSpan);
+            frag.appendChild(row);
+          });
+          listEl.appendChild(frag);
+          listEl.scrollTop = prevListScrollTop;
+        }
+      }
+    }
+
+    if (barEl) {
+      barEl.textContent = '';
+      if (excludedRubros.length === 0) {
+        barEl.hidden = true;
+      } else {
+        barEl.hidden = false;
+        const frag = document.createDocumentFragment();
+        excludedRubros.forEach((r) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'pp-excluded-rubro-chip';
+          chip.title = `Volver a incluir ${r.nombre}`;
+          chip.textContent = `✕ ${r.nombre}`;
+          chip.addEventListener('click', () => togglePpExcludedRubro(r.id));
+          frag.appendChild(chip);
+        });
+        if (excludedRubros.length >= 2) {
+          const btnAll = document.createElement('button');
+          btnAll.type = 'button';
+          btnAll.className = 'btn-secondary btn-sm pp-excluded-rubros-clear-all';
+          btnAll.textContent = 'Quitar exclusiones';
+          btnAll.addEventListener('click', clearPpExcludedRubros);
+          frag.appendChild(btnAll);
+        }
+        barEl.appendChild(frag);
+      }
+    }
   }
 
   function populatePpMarcasFilter() {
@@ -89397,12 +89591,14 @@ function initApp() {
     const prevVal = String(sel.value || '');
     const provId = Number(ppState.selectedProvId) || 0;
     const rubroId = Number(document.getElementById('pp-filter-rubro')?.value) || 0;
+    const excludedRubros = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds : new Set();
     let allowedMarcaIds = null;
     if (provId > 0) {
       allowedMarcaIds = new Set();
       (STATE.articulos || []).forEach((art) => {
         if (!isArtAssignedToSupplier(art, provId)) return;
         if (rubroId > 0 && Number(art.r) !== rubroId) return;
+        if (excludedRubros.size > 0 && excludedRubros.has(Number(art.r))) return;
         const mid = Number(art.mk);
         if (mid > 0) allowedMarcaIds.add(mid);
       });
@@ -89551,11 +89747,13 @@ function initApp() {
     const allProvs = getCombinedProveedoresList();
     const provObj = allProvs.find((p) => Number(p.id) === provId) || null;
 
+    const excludedRubros = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds : new Set();
     let totalProv = 0;
     let lowProv = 0;
     if (provId > 0) {
       (STATE.articulos || []).forEach((art) => {
         if (isArtAssignedToSupplier(art, provId)) {
+          if (excludedRubros.size > 0 && excludedRubros.has(Number(art.r))) return;
           totalProv += 1;
           if (isArticleBelowStockMinimo(art)) lowProv += 1;
         }
@@ -89632,6 +89830,7 @@ function initApp() {
       (ppState.orderItems || []).map((it) => Number(it.artId)).filter((id) => id > 0)
     );
     const dismissedIds = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds : new Set();
+    const excludedRubros = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds : new Set();
     const matches = (STATE.articulos || []).filter((art) => {
       if (!isArtAssignedToSupplier(art, provId)) return false;
       const aid = Number(art.id || 0);
@@ -89642,6 +89841,7 @@ function initApp() {
         seenIds.add(aid);
       }
       if (rubroId > 0 && Number(art.r) !== rubroId) return false;
+      if (excludedRubros.size > 0 && excludedRubros.has(Number(art.r))) return false;
       if (marcaId > 0 && Number(art.mk) !== marcaId) return false;
       const sf = Number(art.sf ?? 0);
       const sm = getArticleStockMinimo(art);
@@ -89834,7 +90034,10 @@ function initApp() {
     const start = (ppState.currentPage - 1) * pageSize;
     const pageItems = ppState.supplierFiltered.slice(start, start + pageSize);
 
-    const statusText = `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos asignados al proveedor`;
+    const excludedCount = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds.size : 0;
+    const statusText = excludedCount > 0
+      ? `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos (${excludedCount} ${excludedCount === 1 ? 'rubro excluido' : 'rubros excluidos'})`
+      : `Mostrando ${pageItems.length} de ${total.toLocaleString('es-AR')} productos asignados al proveedor`;
     if (statusEl) statusEl.textContent = statusText;
     if (statusBottomEl) statusBottomEl.textContent = statusText;
     syncUnifiedPaginationControls(pageInd, prevBtn, nextBtn, ppState.currentPage, totalPages, goToPpSupplierPage);
@@ -90303,6 +90506,12 @@ function initApp() {
     const rubroLabel = rubroSel && rubroSel.value && rubroSel.selectedIndex >= 0
       ? String(rubroSel.options[rubroSel.selectedIndex].textContent || '').trim()
       : 'Todos los rubros';
+    const excludedRubroNames = ppState.excludedRubroIds instanceof Set && ppState.excludedRubroIds.size > 0
+      ? Array.from(ppState.excludedRubroIds)
+          .map((rid) => String(STATE.rubrosMap?.get(Number(rid))?.nombre || '').trim().toUpperCase())
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, 'es-AR'))
+      : [];
     const marcaSel = document.getElementById('pp-filter-marca');
     const marcaLabel = marcaSel && marcaSel.value && marcaSel.selectedIndex >= 0
       ? String(marcaSel.options[marcaSel.selectedIndex].textContent || '').trim()
@@ -90380,7 +90589,7 @@ function initApp() {
   </div>
   <div class="info-bar">
     <div><strong>PROVEEDOR:</strong> ${escapeHtmlPp(provNombre)}${provCuit ? ` (CUIT: ${escapeHtmlPp(provCuit)})` : ''}</div>
-    <div><strong>Stock:</strong> ${escapeHtmlPp(stockModeLabel)} · <strong>Rubro:</strong> ${escapeHtmlPp(rubroLabel)}${marcaLabel ? ` · <strong>Marca:</strong> ${escapeHtmlPp(marcaLabel)}` : ''}${qVal ? ` · <strong>Búsqueda:</strong> ${escapeHtmlPp(qVal)}` : ''}</div>
+    <div><strong>Stock:</strong> ${escapeHtmlPp(stockModeLabel)} · <strong>Rubro:</strong> ${escapeHtmlPp(rubroLabel)}${excludedRubroNames.length > 0 ? ` · <strong>Excluidos:</strong> ${escapeHtmlPp(excludedRubroNames.join(', '))}` : ''}${marcaLabel ? ` · <strong>Marca:</strong> ${escapeHtmlPp(marcaLabel)}` : ''}${qVal ? ` · <strong>Búsqueda:</strong> ${escapeHtmlPp(qVal)}` : ''}</div>
   </div>
   <table>
     <thead>
@@ -91199,6 +91408,8 @@ function initApp() {
         ppState.hasUnconfirmedChanges = false;
         ppState.selectedProvId = Number(ord.proveedorId) || 0;
         if (ppState.dismissedArtIds instanceof Set) ppState.dismissedArtIds.clear();
+        if (ppState.excludedRubroIds instanceof Set) ppState.excludedRubroIds.clear();
+        setPpExcludeRubrosPopoverOpen(false);
         populatePpProveedoresSelect();
         populatePpRubrosFilter();
         populatePpMarcasFilter();
@@ -91428,6 +91639,15 @@ function initApp() {
     } else {
       ppState.dismissedArtIds = new Set();
     }
+    if (ppState.excludedRubroIds instanceof Set) {
+      ppState.excludedRubroIds.clear();
+    } else {
+      ppState.excludedRubroIds = new Set();
+    }
+    const exSearch = document.getElementById('pp-exclude-rubros-search');
+    if (exSearch) exSearch.value = '';
+    setPpExcludeRubrosPopoverOpen(false);
+    renderPpExcludeRubrosUI();
     syncPpRestoreDismissedButton();
     const inpObs = document.getElementById('pp-order-obs');
     if (inpObs) inpObs.value = '';
@@ -91445,6 +91665,10 @@ function initApp() {
 
     if (targetProvId !== prevProvId) {
       if (ppState.dismissedArtIds instanceof Set) ppState.dismissedArtIds.clear();
+      if (ppState.excludedRubroIds instanceof Set) ppState.excludedRubroIds.clear();
+      const exSearch = document.getElementById('pp-exclude-rubros-search');
+      if (exSearch) exSearch.value = '';
+      setPpExcludeRubrosPopoverOpen(false);
       if (ppState.editingOrderId) {
         // Al cambiar de proveedor mientras se editaba un pedido guardado (ej. PP-0007 de otro proveedor),
         // limpiar automáticamente el editor para no mezclar ítems ni sobrescribir el pedido anterior.
@@ -91699,9 +91923,38 @@ function initApp() {
       });
 
       document.getElementById('pp-stock-mode')?.addEventListener('change', () => applyPpSupplierFilters(1));
-      document.getElementById('pp-filter-rubro')?.addEventListener('change', () => {
+      document.getElementById('pp-filter-rubro')?.addEventListener('change', (e) => {
+        const chosenRid = Number(e.target.value) || 0;
+        if (chosenRid > 0 && ppState.excludedRubroIds instanceof Set && ppState.excludedRubroIds.has(chosenRid)) {
+          ppState.excludedRubroIds.delete(chosenRid);
+          renderPpExcludeRubrosUI();
+        }
         populatePpMarcasFilter();
         applyPpSupplierFilters(1);
+      });
+      document.getElementById('pp-exclude-rubros-btn')?.addEventListener('click', () => {
+        const pop = document.getElementById('pp-exclude-rubros-popover');
+        setPpExcludeRubrosPopoverOpen(pop ? pop.hidden : false);
+      });
+      document.getElementById('pp-exclude-rubros-search')?.addEventListener('input', () => {
+        renderPpExcludeRubrosUI();
+      });
+      document.getElementById('pp-exclude-rubros-popover')?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          setPpExcludeRubrosPopoverOpen(false);
+          document.getElementById('pp-exclude-rubros-btn')?.focus();
+        }
+      });
+      document.getElementById('btn-pp-exclude-rubros-clear')?.addEventListener('click', () => {
+        clearPpExcludedRubros();
+      });
+      document.addEventListener('mousedown', (ev) => {
+        const wrap = document.getElementById('pp-exclude-rubros-wrap');
+        const pop = document.getElementById('pp-exclude-rubros-popover');
+        if (pop && !pop.hidden && wrap && !wrap.contains(ev.target)) {
+          setPpExcludeRubrosPopoverOpen(false);
+        }
       });
       document.getElementById('pp-filter-marca')?.addEventListener('change', () => applyPpSupplierFilters(1));
       document.getElementById('pp-filter-q')?.addEventListener('input', () => applyPpSupplierFilters(1));
@@ -91725,9 +91978,11 @@ function initApp() {
         }
         const seenLowIds = new Set();
         const dismissedIds = ppState.dismissedArtIds instanceof Set ? ppState.dismissedArtIds : new Set();
+        const excludedRubros = ppState.excludedRubroIds instanceof Set ? ppState.excludedRubroIds : new Set();
         const lowArts = (STATE.articulos || [])
           .filter((art) => {
             if (!isArtAssignedToSupplier(art, provId) || !isArticleBelowStockMinimo(art)) return false;
+            if (excludedRubros.size > 0 && excludedRubros.has(Number(art.r))) return false;
             const aid = Number(art.id || 0);
             if (aid > 0) {
               if (dismissedIds.has(aid)) return false;
@@ -91754,9 +92009,17 @@ function initApp() {
           applyPpSupplierFilters(1);
         }
         if (added === 0) {
-          showPpFeedback('ℹ️ Este proveedor no tiene productos por debajo del Stock Mínimo en este momento.');
+          showPpFeedback(
+            excludedRubros.size > 0
+              ? 'ℹ️ No hay productos debajo del Stock Mínimo fuera de los rubros excluidos.'
+              : 'ℹ️ Este proveedor no tiene productos por debajo del Stock Mínimo en este momento.'
+          );
         } else {
-          showPpFeedback(`⚡ Se cargaron ${added} producto(s) debajo del Stock Mínimo al pedido actual.`);
+          showPpFeedback(
+            excludedRubros.size > 0
+              ? `⚡ Se cargaron ${added} producto(s) debajo del Stock Mínimo al pedido actual (excluyendo ${excludedRubros.size} ${excludedRubros.size === 1 ? 'rubro' : 'rubros'}).`
+              : `⚡ Se cargaron ${added} producto(s) debajo del Stock Mínimo al pedido actual.`
+          );
         }
       });
 

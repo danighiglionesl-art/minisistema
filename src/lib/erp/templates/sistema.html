@@ -9781,6 +9781,42 @@
               </select>
             </div>
 
+            <div class="form-group pp-exclude-rubros-wrap" id="pp-exclude-rubros-wrap">
+              <label for="pp-exclude-rubros-btn" class="form-label">Excluir Rubros</label>
+              <button
+                type="button"
+                id="pp-exclude-rubros-btn"
+                class="form-select pp-exclude-rubros-trigger"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="pp-exclude-rubros-popover"
+              >
+                <span id="pp-exclude-rubros-label" class="pp-exclude-rubros-label">Ninguno</span>
+                <span class="pp-exclude-rubros-caret" aria-hidden="true">▾</span>
+              </button>
+              <div
+                id="pp-exclude-rubros-popover"
+                class="pp-exclude-rubros-popover"
+                role="region"
+                aria-label="Seleccionar rubros a excluir de este pedido"
+                hidden
+              >
+                <div class="pp-exclude-rubros-pop-head">
+                  <input
+                    type="search"
+                    id="pp-exclude-rubros-search"
+                    class="form-input form-input--compact uppercase-input"
+                    placeholder="Buscar rubro..."
+                    autocomplete="off"
+                  >
+                  <button type="button" id="btn-pp-exclude-rubros-clear" class="btn-secondary btn-sm pp-exclude-clear-btn" hidden>
+                    Limpiar
+                  </button>
+                </div>
+                <div id="pp-exclude-rubros-list" class="pp-exclude-rubros-list"></div>
+              </div>
+            </div>
+
             <div class="form-group">
               <label for="pp-filter-marca" class="form-label">Marca</label>
               <select id="pp-filter-marca" class="form-select">
@@ -9799,6 +9835,8 @@
               >
             </div>
           </div>
+
+          <div id="pp-excluded-rubros-bar" class="pp-excluded-rubros-bar" hidden></div>
 
           <div class="table-meta-bar" style="margin-block-top:0.65rem;">
             <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
