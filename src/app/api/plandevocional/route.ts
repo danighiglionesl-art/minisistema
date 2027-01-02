@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   PLAN_LAUNCH_DATE_ISO,
   getCurrentCycleNumber,
-  getEffectiveStartDateIso,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
@@ -136,7 +135,7 @@ export async function POST(req: NextRequest) {
         apellido,
         whatsapp,
         startDate,
-        currentCycle: getCurrentCycleNumber(startDate, todayArIso),
+        currentCycle: getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, todayArIso),
         cycles: [],
         chaptersDone,
         notesList,
@@ -228,16 +227,9 @@ export async function POST(req: NextRequest) {
         nextDoneCount > prevDoneCount ||
         nextNotesCount > prevNotesCount;
 
-      const effectiveStartDate = getEffectiveStartDateIso(
-        nextChapters,
-        todayArIso,
-        existing.startDate
-      );
-
       const updated: DevocionalUserRecord = {
         ...existing,
-        startDate: effectiveStartDate,
-        currentCycle: getCurrentCycleNumber(effectiveStartDate, todayArIso),
+        currentCycle: getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, todayArIso),
         chaptersDone: nextChapters,
         notesList: nextNotes,
         lastReadingAt: hasNewActivity ? nowIso : existing.lastReadingAt,

@@ -230,11 +230,10 @@ export function getReadingLabelForIsoDate(iso: string): string {
 export function isIsoDateCompleted(
   iso: string,
   chaptersDone: Record<string, boolean>,
-  startDateIso?: string
+  _startDateIso?: string
 ): boolean {
-  const chaps = startDateIso
-    ? getChaptersForUserDate(startDateIso, iso)
-    : getChaptersForIsoDate(iso);
+  if (iso < PLAN_LAUNCH_DATE_ISO) return false;
+  const chaps = getChaptersForIsoDate(iso);
   if (chaps.length === 0) return false;
   for (let c = 0; c < chaps.length; c++) {
     if (!chaptersDone[`${iso}_${c}`]) return false;
@@ -246,7 +245,7 @@ export function getCompletedIsoDates(
   chaptersDone: Record<string, boolean>,
   rangeStartIso?: string,
   rangeEndIso?: string,
-  startDateIso?: string
+  _startDateIso?: string
 ): string[] {
   const candidateDates = new Set<string>();
   for (const [k, v] of Object.entries(chaptersDone)) {
@@ -261,7 +260,7 @@ export function getCompletedIsoDates(
   }
   const done: string[] = [];
   for (const dIso of candidateDates) {
-    if (isIsoDateCompleted(dIso, chaptersDone, startDateIso)) {
+    if (isIsoDateCompleted(dIso, chaptersDone)) {
       done.push(dIso);
     }
   }
@@ -269,52 +268,31 @@ export function getCompletedIsoDates(
 }
 
 /**
- * Rango continuo de 1 año calendario para un ciclo dado (Año 1, Año 2, Año 3...).
- * Como el 29 de febrero no tiene lectura asignada, cada ciclo contiene exactamente 365 días de lectura.
+ * Rango calendario fijo de 1 año para un ciclo dado (Año 1 = 01/01/2027 al 31/12/2027,
+ * Año 2 = 01/01/2028 al 31/12/2028, etc.). Como el 29 de febrero no tiene lectura asignada,
+ * cada ciclo contiene exactamente 365 días de lectura respetando el cronograma original.
  */
 export function getCycleDateRange(
-  baseStartDateIso: string,
+  _baseStartDateIso: string,
   cycleNum: number
 ): { startIso: string; endIso: string } {
   const safeCycle = Math.max(1, Math.floor(cycleNum));
-  const { year: sy, month: sm, day: sd } = parseIsoDateParts(baseStartDateIso);
-
-  const startY = sy + (safeCycle - 1);
-  const startDateObj =
-    sm === 1 && sd === 29 && !isLeapYear(startY)
-      ? new Date(startY, 2, 1)
-      : new Date(startY, sm, sd);
-
-  const nextStartY = sy + safeCycle;
-  const nextStartObj =
-    sm === 1 && sd === 29 && !isLeapYear(nextStartY)
-      ? new Date(nextStartY, 2, 1)
-      : new Date(nextStartY, sm, sd);
-
-  const endDateObj = new Date(
-    nextStartObj.getFullYear(),
-    nextStartObj.getMonth(),
-    nextStartObj.getDate() - 1
-  );
-
+  const { year: launchYear } = parseIsoDateParts(PLAN_LAUNCH_DATE_ISO);
+  const targetYear = launchYear + (safeCycle - 1);
   return {
-    startIso: formatIsoDate(startDateObj),
-    endIso: formatIsoDate(endDateObj),
+    startIso: `${targetYear}-01-01`,
+    endIso: `${targetYear}-12-31`,
   };
 }
 
 export function getCurrentCycleNumber(
-  baseStartDateIso: string,
+  _baseStartDateIso: string,
   todayIso = getTodayIsoArgentina()
 ): number {
-  if (todayIso <= baseStartDateIso) return 1;
-  let cycle = 1;
-  while (cycle < 100) {
-    const { endIso } = getCycleDateRange(baseStartDateIso, cycle);
-    if (todayIso <= endIso) return cycle;
-    cycle += 1;
-  }
-  return cycle;
+  if (todayIso <= PLAN_LAUNCH_DATE_ISO) return 1;
+  const { year: launchYear } = parseIsoDateParts(PLAN_LAUNCH_DATE_ISO);
+  const { year: currentYear } = parseIsoDateParts(todayIso);
+  return Math.max(1, currentYear - launchYear + 1);
 }
 
 export function countLeapDaysBetweenInclusive(
@@ -337,7 +315,6 @@ export function countLeapDaysBetweenInclusive(
 
 /**
  * Devuelve la fecha ISO más temprana (>= 2027-01-01) en la que el lector marcó al menos un capítulo leído.
- * Esa fecha ancla el "Día 1" real de su Plan Devocional.
  */
 export function getFirstMarkedReadingIso(
   chaptersDone: Record<string, boolean>
@@ -358,70 +335,55 @@ export function getFirstMarkedReadingIso(
 }
 
 /**
- * Fecha efectiva del Día 1 del lector:
- * - Piso oficial del plan: 01/01/2027 (`PLAN_LAUNCH_DATE_ISO`).
- * - Si ya marcó al menos una lectura (>= 01/01/2027), esa primera fecha ancla su Día 1.
- * - Si todavía no marcó ninguna lectura:
- *   - Si eligió una fecha futura >= max(hoy, 01/01/2027), se respeta esa fecha.
- *   - Si hoy es anterior al 01/01/2027, el Día 1 es el 01/01/2027.
- *   - Si hoy es >= 01/01/2027, el Día 1 es hoy (hasta que marque su primera lectura).
+ * Fecha oficial de inicio del cronograma del Plan Devocional:
+ * Siempre fija en el 01/01/2027 (`PLAN_LAUNCH_DATE_ISO`), respetando el cronograma
+ * original (01/01 = Día 1 Génesis 1, 2 y 3; 02/01 = Día 2 Génesis 4, 5, 6, 7; etc.)
+ * sin importar en qué fecha se sume cada lector.
  */
 export function getEffectiveStartDateIso(
-  chaptersDone: Record<string, boolean>,
-  todayIso = getTodayIsoArgentina(),
-  preferredStartDateIso?: string | null
+  _chaptersDone?: Record<string, boolean>,
+  _todayIso = getTodayIsoArgentina(),
+  _preferredStartDateIso?: string | null
 ): string {
-  const firstMarked = getFirstMarkedReadingIso(chaptersDone);
-  if (firstMarked) return firstMarked;
-  const minFloor = todayIso < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : todayIso;
-  if (
-    preferredStartDateIso &&
-    isValidIsoDate(preferredStartDateIso) &&
-    preferredStartDateIso.trim() >= minFloor
-  ) {
-    return preferredStartDateIso.trim();
-  }
-  return minFloor;
+  return PLAN_LAUNCH_DATE_ISO;
 }
 
 /**
- * Calcula el día personal dentro del plan (1..365) y el año/ciclo (1, 2, 3...)
- * para `targetIso` contando desde `startDateIso` (Día 1), excluyendo el 29 de febrero.
- * Devuelve `null` si `targetIso` es anterior al Día 1 del lector o si es 29 de febrero.
+ * Calcula el día del cronograma original (1..365) y el año/ciclo (1, 2, 3...)
+ * para `targetIso` anclado al calendario oficial (01/01 = Día 1, 02/01 = Día 2, ..., 31/12 = Día 365),
+ * independientemente de la fecha en que se haya sumado el lector.
+ * Devuelve `null` si `targetIso` es anterior al 01/01/2027 o si es 29 de febrero.
  */
 export function getPersonalPlanDayInfo(
-  startDateIso: string,
+  _startDateIso: string,
   targetIso: string
 ): { cycle: number; dayInCycle: number; absoluteDay: number } | null {
-  if (getReadingIndexForIsoDate(targetIso) === null) return null;
-  if (targetIso < startDateIso) return null;
-  const calDiff = diffDaysIso(startDateIso, targetIso);
-  const leapDays = countLeapDaysBetweenInclusive(startDateIso, targetIso);
-  const readingOffset = Math.max(0, calDiff - leapDays);
-  const cycle = Math.floor(readingOffset / 365) + 1;
-  const dayInCycle = (readingOffset % 365) + 1;
+  if (targetIso < PLAN_LAUNCH_DATE_ISO) return null;
+  const idx = getReadingIndexForIsoDate(targetIso);
+  if (idx === null) return null;
+  const cycle = getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, targetIso);
+  const dayInCycle = idx + 1;
   return {
     cycle,
     dayInCycle,
-    absoluteDay: readingOffset + 1,
+    absoluteDay: (cycle - 1) * 365 + dayInCycle,
   };
 }
 
 /**
- * Índice de lectura (0..364) relativo al Día 1 del lector:
- * - Día 1 (`startDateIso`) = 0 ("Génesis 1, 2 y 3")
- * - Día 2 (`startDateIso + 1 día`) = 1 ("Génesis 4, 5, 6, 7")
+ * Índice de lectura (0..364) según el cronograma original fijo del calendario:
+ * - 01/01 = Día 1 = 0 ("Génesis 1, 2 y 3")
+ * - 02/01 = Día 2 = 1 ("Génesis 4, 5, 6, 7")
  * - ...
- * - Día 365 = 364 ("Apocalipsis 22"), reiniciando en Año 2 Día 1 = 0.
- * Devuelve `null` si `targetIso` es anterior al Día 1 del lector o 29 de febrero.
+ * - 31/12 = Día 365 = 364 ("Apocalipsis 22"), reiniciando cada 01/01.
+ * Devuelve `null` si `targetIso` es anterior al 01/01/2027 o 29 de febrero.
  */
 export function getReadingIndexForUserDate(
-  startDateIso: string,
+  _startDateIso: string,
   targetIso: string
 ): number | null {
-  const info = getPersonalPlanDayInfo(startDateIso, targetIso);
-  if (!info) return null;
-  return Math.max(0, Math.min(364, info.dayInCycle - 1));
+  if (targetIso < PLAN_LAUNCH_DATE_ISO) return null;
+  return getReadingIndexForIsoDate(targetIso);
 }
 
 export function getChaptersForUserDate(

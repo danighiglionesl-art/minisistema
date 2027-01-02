@@ -1022,7 +1022,7 @@
               '<div class="ms-pd-field"><label>Nombre</label><input class="ms-pd-input" name="nombre" style="text-transform:uppercase;" value="' + esc(String(reader.nombre || '').toLocaleUpperCase('es-AR')) + '" required></div>' +
               '<div class="ms-pd-field"><label>Apellido</label><input class="ms-pd-input" name="apellido" style="text-transform:uppercase;" value="' + esc(String(reader.apellido || '').toLocaleUpperCase('es-AR')) + '" required></div>' +
               '<div class="ms-pd-field"><label>WhatsApp</label><input class="ms-pd-input" name="whatsapp" value="' + esc(reader.whatsapp) + '" required></div>' +
-              '<div class="ms-pd-field"><label>Fecha de inicio (Año ' + esc(reader.currentCycle) + ')</label><input class="ms-pd-input" type="date" min="2027-01-01" name="startDate" value="' + esc(reader.startDate) + '" required></div>' +
+              '<div class="ms-pd-field"><label>Fecha de registro</label><input class="ms-pd-input" type="date" min="2027-01-01" name="startDate" value="' + esc(reader.joinedDate || reader.startDate) + '" required></div>' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:' + (waUrl ? 'repeat(2, minmax(0, 1fr))' : '1fr') + ';gap:10px;margin-bottom:14px;">' +
               '<button type="submit" class="ms-pd-btn ms-pd-btn-primary" style="width:100%;" ' + (STATE.saving ? 'disabled' : '') + '>Guardar cambios</button>' +

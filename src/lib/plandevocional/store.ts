@@ -9,12 +9,12 @@ import {
   getCurrentCycleNumber,
   getCycleDateRange,
   getDateForCycleDay,
-  getEffectiveStartDateIso,
   getPersonalPlanDayInfo,
   getReadingIndexForIsoDate,
   getTodayIsoArgentina,
   isValidIsoDate,
   normalizeWhatsappDigits,
+  shiftIsoDate,
   type DevocionalUserRecord,
   type PlanDevocionalDb,
   type PlanDevocionalSettings,
@@ -219,7 +219,7 @@ export function normalizeUserRecord(raw: unknown): DevocionalUserRecord | null {
     mergedNotes[dIso] = arr;
   }
 
-  const currentCycle = getCurrentCycleNumber(baseStartDate, todayIso);
+  const currentCycle = getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, todayIso);
 
   const lastReadingAt =
     typeof u.lastReadingAt === "string" && u.lastReadingAt.trim()
@@ -300,6 +300,7 @@ export interface AdminReaderMetrics {
   nombre: string;
   apellido: string;
   whatsapp: string;
+  joinedDate: string;
   startDate: string;
   endDate: string;
   currentCycle: number;
@@ -331,54 +332,51 @@ export function computeAdminReaderMetrics(
   alertDaysThreshold: number,
   todayIso = getTodayIsoArgentina()
 ): AdminReaderMetrics {
-  const effectiveStart = getEffectiveStartDateIso(
-    user.chaptersDone,
-    todayIso,
-    user.startDate
-  );
-  const currentCycle = getCurrentCycleNumber(effectiveStart, todayIso);
+  const joinedDate =
+    isValidIsoDate(user.startDate) && user.startDate >= PLAN_LAUNCH_DATE_ISO
+      ? user.startDate
+      : PLAN_LAUNCH_DATE_ISO;
+  const currentCycle = getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, todayIso);
   const { startIso: activeStart, endIso: activeEnd } = getCycleDateRange(
-    effectiveStart,
+    PLAN_LAUNCH_DATE_ISO,
     currentCycle
   );
 
   const activeDoneDates = getCompletedIsoDates(
     user.chaptersDone,
     activeStart,
-    activeEnd,
-    effectiveStart
+    activeEnd
   );
-  const allDoneDates = getCompletedIsoDates(
-    user.chaptersDone,
-    undefined,
-    undefined,
-    effectiveStart
-  );
+  const allDoneDates = getCompletedIsoDates(user.chaptersDone);
 
   const completedDaysCount = activeDoneDates.length;
   const progressPct = Math.round((completedDaysCount / 365) * 100);
-  const personalToday = getPersonalPlanDayInfo(effectiveStart, todayIso);
-  const currentPlanDay = personalToday ? personalToday.dayInCycle : 1;
+  const scheduleToday =
+    getPersonalPlanDayInfo(PLAN_LAUNCH_DATE_ISO, todayIso) ||
+    (todayIso >= PLAN_LAUNCH_DATE_ISO
+      ? getPersonalPlanDayInfo(PLAN_LAUNCH_DATE_ISO, shiftIsoDate(todayIso, -1))
+      : null);
+  const currentPlanDay = scheduleToday ? scheduleToday.dayInCycle : 1;
 
   let totalReflections = 0;
   for (const arr of Object.values(user.notesList)) {
     totalReflections += Array.isArray(arr) ? arr.length : 0;
   }
 
+  const inactivityAnchor = user.lastReadingDate || joinedDate;
   const daysInactive =
-    todayIso < effectiveStart
+    todayIso < inactivityAnchor
       ? 0
-      : Math.max(0, diffDaysIso(user.lastReadingDate || effectiveStart, todayIso));
+      : Math.max(0, diffDaysIso(inactivityAnchor, todayIso));
   const isAlert = daysInactive >= alertDaysThreshold;
 
   const cyclesSummary: AdminReaderMetrics["cycles"] = [];
   for (let c = 1; c <= currentCycle; c++) {
-    const range = getCycleDateRange(effectiveStart, c);
+    const range = getCycleDateRange(PLAN_LAUNCH_DATE_ISO, c);
     const doneInCycle = getCompletedIsoDates(
       user.chaptersDone,
       range.startIso,
-      range.endIso,
-      effectiveStart
+      range.endIso
     );
     cyclesSummary.push({
       cycle: c,
@@ -400,6 +398,7 @@ export function computeAdminReaderMetrics(
     nombre: user.nombre,
     apellido: user.apellido,
     whatsapp: user.whatsapp,
+    joinedDate,
     startDate: activeStart,
     endDate: activeEnd,
     currentCycle,

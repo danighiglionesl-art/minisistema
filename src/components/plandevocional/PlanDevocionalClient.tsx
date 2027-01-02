@@ -40,7 +40,6 @@ import {
   getCompletedIsoDates,
   getCurrentCycleNumber,
   getCycleDateRange,
-  getEffectiveStartDateIso,
   getPersonalPlanDayInfo,
   getReadingIndexForDate,
   getReadingIndexForIsoDate,
@@ -92,7 +91,6 @@ export function PlanDevocionalClient() {
   const [nombreInput, setNombreInput] = useState("");
   const [apellidoInput, setApellidoInput] = useState("");
   const [whatsappInput, setWhatsappInput] = useState("");
-  const [startDateInput, setStartDateInput] = useState(defaultStartIso);
   const [pendingUserForWa, setPendingUserForWa] =
     useState<DevocionalUserRecord | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
@@ -234,12 +232,8 @@ export function PlanDevocionalClient() {
 
   const applyLoggedInUser = useCallback(
     (u: DevocionalUserRecord) => {
-      const effStart = getEffectiveStartDateIso(
-        u.chaptersDone || {},
-        todayIso,
-        u.startDate
-      );
-      const focusIso = todayIso < effStart ? effStart : todayIso;
+      const focusIso =
+        todayIso < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : todayIso;
       const focusParts = parseIsoDateParts(focusIso);
       setUser(u);
       setActiveDateIso(focusIso);
@@ -292,17 +286,14 @@ export function PlanDevocionalClient() {
 
   const chaptersDone = useMemo(() => user?.chaptersDone ?? {}, [user]);
   const notesList = useMemo(() => user?.notesList ?? {}, [user]);
-  const effectiveStartDate = useMemo(
-    () => getEffectiveStartDateIso(chaptersDone, todayIso, user?.startDate),
-    [chaptersDone, todayIso, user?.startDate]
-  );
+  const effectiveStartDate = PLAN_LAUNCH_DATE_ISO;
   const currentCycle = useMemo(
-    () => getCurrentCycleNumber(effectiveStartDate, todayIso),
-    [effectiveStartDate, todayIso]
+    () => getCurrentCycleNumber(PLAN_LAUNCH_DATE_ISO, todayIso),
+    [todayIso]
   );
   const currentCycleRange = useMemo(
-    () => getCycleDateRange(effectiveStartDate, currentCycle),
-    [effectiveStartDate, currentCycle]
+    () => getCycleDateRange(PLAN_LAUNCH_DATE_ISO, currentCycle),
+    [currentCycle]
   );
 
   const completedDatesInCycle = useMemo(
@@ -377,7 +368,6 @@ export function PlanDevocionalClient() {
         }
       } else {
         setDniInput(clean);
-        setStartDateInput(defaultStartIso);
         setAuthStep("register");
       }
     } catch {
@@ -421,7 +411,7 @@ export function PlanDevocionalClient() {
           nombre,
           apellido,
           whatsapp,
-          startDate: startDateInput || defaultStartIso,
+          startDate: defaultStartIso,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -538,14 +528,8 @@ export function PlanDevocionalClient() {
     didReadNow: boolean
   ) {
     if (!user) return;
-    const nextStartDate = getEffectiveStartDateIso(
-      nextChapters,
-      todayIso,
-      user.startDate
-    );
     const nextUser: DevocionalUserRecord = {
       ...user,
-      startDate: nextStartDate,
       chaptersDone: nextChapters,
       notesList: nextNotes,
     };
@@ -825,8 +809,7 @@ export function PlanDevocionalClient() {
               Plan Devocional<span>365 Días</span>
             </h1>
             <p className="pd-hero-desc" style={{ marginBottom: 0 }}>
-              Una aventura continua a través de la Palabra de Dios, comenzando
-              el día que elijas.
+              Una aventura continua de 365 días a través de la Palabra de Dios.
             </p>
           </div>
 
@@ -989,47 +972,26 @@ export function PlanDevocionalClient() {
                   </div>
                 </div>
 
-                <div className="pd-two-col">
-                  <div className="pd-form-group">
-                    <label htmlFor="pd-wa-input" className="pd-form-label">
-                      WhatsApp *
-                    </label>
-                    <input
-                      id="pd-wa-input"
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="tel"
-                      className="pd-input"
-                      placeholder="Ej: 3584123456"
-                      value={whatsappInput}
-                      onChange={(e) => {
-                        setWhatsappInput(
-                          e.target.value.replace(/[^0-9+\s-]/g, "").slice(0, 20)
-                        );
-                        setAuthError("");
-                      }}
-                      required
-                    />
-                  </div>
-                  <div className="pd-form-group">
-                    <label htmlFor="pd-start-input" className="pd-form-label">
-                      Fecha de inicio
-                    </label>
-                    <input
-                      id="pd-start-input"
-                      type="date"
-                      min={PLAN_LAUNCH_DATE_ISO}
-                      className="pd-input"
-                      value={startDateInput}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStartDateInput(
-                          val && val < PLAN_LAUNCH_DATE_ISO ? PLAN_LAUNCH_DATE_ISO : val
-                        );
-                      }}
-                      required
-                    />
-                  </div>
+                <div className="pd-form-group">
+                  <label htmlFor="pd-wa-input" className="pd-form-label">
+                    WhatsApp *
+                  </label>
+                  <input
+                    id="pd-wa-input"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    className="pd-input"
+                    placeholder="Ej: 3584123456"
+                    value={whatsappInput}
+                    onChange={(e) => {
+                      setWhatsappInput(
+                        e.target.value.replace(/[^0-9+\s-]/g, "").slice(0, 20)
+                      );
+                      setAuthError("");
+                    }}
+                    required
+                  />
                 </div>
 
                 <div className="pd-two-col" style={{ marginTop: 6 }}>
@@ -1307,7 +1269,7 @@ export function PlanDevocionalClient() {
                             <div
                               key={dateIso}
                               className="pd-day-tile leap-rest"
-                              title={`Tu Plan Devocional comienza el ${formatIsoToDisplayEs(effectiveStartDate)}`}
+                              title={`El Plan Devocional comienza el ${formatIsoToDisplayEs(effectiveStartDate)}`}
                             >
                               <div className="pd-day-tile-top">
                                 <span>{dayNum}</span>
